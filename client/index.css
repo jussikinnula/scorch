@@ -2144,20 +2144,22 @@ input::placeholder {
   .app--solo:has(.play--playing) {
     --solo-top: max(0.25rem, env(safe-area-inset-top));
     --solo-bottom: max(0.25rem, env(safe-area-inset-bottom));
-    padding-left: env(safe-area-inset-left);
+    --solo-right: env(safe-area-inset-right, 0px);
+    padding-inline: 0;
   }
 
   .controller.online--solo {
     --solo-field-width: calc((100dvh - var(--solo-top) - var(--solo-bottom)) * 16 / 9);
     display: grid;
-    grid-template-columns: min(var(--solo-field-width), 100% - 11rem) minmax(0, 1fr);
-    column-gap: 0;
+    grid-template-columns: min(var(--solo-field-width), 100% - 11rem - var(--solo-right)) minmax(0, 1fr);
+    gap: 0;
     grid-template-rows: minmax(0, 1fr) auto;
   }
 
   .online--solo .bar,
   .online--solo .online__rest {
     grid-column: 2;
+    padding-right: calc(0.25rem + var(--solo-right));
   }
 
   .online--solo .online__field {
