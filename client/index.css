@@ -2106,3 +2106,81 @@ input::placeholder {
     flex-shrink: 1;
   }
 }
+
+/* A solo match can use the space otherwise kept for chat and page margins. */
+@media (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
+  .app--solo:has(.play--playing) {
+    padding: max(0.25rem, env(safe-area-inset-top)) max(0.25rem, env(safe-area-inset-right))
+      max(0.25rem, env(safe-area-inset-bottom)) max(0.25rem, env(safe-area-inset-left));
+  }
+
+  .online--solo,
+  .online--solo .bar,
+  .online--solo .online__rest {
+    gap: 0.25rem;
+  }
+
+  .online--solo .bar,
+  .online--solo .online__rest {
+    padding: 0.25rem;
+  }
+
+  .online--solo .online__rest .button {
+    padding: 0.4rem;
+    font-size: 0.875rem;
+  }
+}
+
+/* In landscape the controls fit beside the field, leaving the full height for the tanks and sky. */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 520px) {
+  .controller.online--solo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(11rem, 27vw, 15rem);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .online--solo .bar,
+  .online--solo .online__rest {
+    grid-column: 2;
+  }
+
+  .online--solo .online__field {
+    grid-area: 1 / 1 / 3 / 2;
+    min-height: 0;
+  }
+
+  .online--solo .play__field {
+    position: absolute;
+    inset: 0;
+  }
+
+  .online--solo .bar {
+    align-content: start;
+    overflow-y: auto;
+  }
+
+  .online--solo .bar .bar__energy {
+    flex: none;
+    width: 3rem;
+  }
+
+  .online--solo .bar__group,
+  .online--solo .bar__status,
+  .online--solo .bar .bar__turn {
+    flex-basis: 100%;
+  }
+
+  .online--solo .bar .weapon__select {
+    max-width: 100%;
+  }
+
+  .online--solo .online__rest .sound {
+    margin-left: 0;
+    gap: 0.25rem;
+  }
+
+  .online--solo .online__rest .sound .button {
+    padding-inline: 0.3rem;
+    font-size: 0.75rem;
+  }
+}

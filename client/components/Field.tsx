@@ -67,6 +67,7 @@ interface Props {
    * whole window: so it is in an online game, where the controls are on the same page.
    */
   boxed?: boolean;
+  solo?: boolean;
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -87,8 +88,16 @@ export function layoutField(field: { width: number; height: number }, width: num
 }
 
 /** Leaves room for high shots on short screens and a visible margin at the field edges. */
-export function layoutOnlineField(field: { width: number; height: number }, width: number, height: number): Layout {
-  const scale = Math.min((width * 0.97) / field.width, (height * 0.98) / (field.height * 1.65));
+export function layoutOnlineField(
+  field: { width: number; height: number },
+  width: number,
+  height: number,
+  compact = false
+): Layout {
+  const scale = Math.min(
+    (width * (compact ? 0.995 : 0.97)) / field.width,
+    (height * 0.98) / (field.height * (compact ? 1.1 : 1.65))
+  );
   return { scale, left: (width - field.width * scale) / 2, top: height * 0.98 - field.height * scale };
 }
 
@@ -859,9 +868,15 @@ function useCanvasSize(canvas: React.RefObject<HTMLCanvasElement | null>, boxed:
 }
 
 /** The playing field: the terrain, the tanks and what flies, drawn on a canvas that covers the whole window. */
-export default function Field({ field, players, bubbles, action, turn, boxed = false }: Props) {
+export default function Field({ field, players, bubbles, action, turn, boxed = false, solo = false }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const background = useRef<{ of: number[][]; width: number; height: number; picture: HTMLCanvasElement } | null>(null);
+  const background = useRef<{
+    of: number[][];
+    width: number;
+    height: number;
+    scale: number;
+    picture: HTMLCanvasElement;
+  } | null>(null);
   const tails = useRef(new Map<number, { x: number; y: number }[]>());
   const shown = useRef(new Map<number, { x: number; y: number; speed: number }>());
   const drawnAt = useRef(performance.now());
@@ -878,7 +893,8 @@ export default function Field({ field, players, bubbles, action, turn, boxed = f
     let lastAction: Action | undefined;
     const draw = () => {
       const { field, players, bubbles, action, turn, width, height } = scene.current;
-      const layout = boxed ? layoutOnlineField(field, width, height) : layoutField(field, width, height);
+      const compact = solo && (window.innerWidth <= 600 || window.innerHeight <= 500);
+      const layout = boxed ? layoutOnlineField(field, width, height, compact) : layoutField(field, width, height);
       if (action !== lastAction) {
         tails.current.clear();
         shown.current.clear();
@@ -887,11 +903,18 @@ export default function Field({ field, players, bubbles, action, turn, boxed = f
 
       // The background is drawn again only when the terrain or the size of the window has changed
       const drawn = background.current;
-      if (!drawn || drawn.of !== field.terrain || drawn.width !== width || drawn.height !== height) {
+      if (
+        !drawn ||
+        drawn.of !== field.terrain ||
+        drawn.width !== width ||
+        drawn.height !== height ||
+        drawn.scale !== layout.scale
+      ) {
         background.current = {
           of: field.terrain,
           width,
           height,
+          scale: layout.scale,
           picture: drawBackground(field, width, height, layout, boxed)
         };
       }

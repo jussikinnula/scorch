@@ -50,6 +50,15 @@ describe("layoutOnlineField", () => {
     expect(atEdge({ x: 400, y: -400 }, skyTop)).toBeNull();
     expect(atEdge({ x: 400, y: skyTop - 100 }, skyTop)).toEqual({ x: 400, y: skyTop + 2 });
   });
+
+  it("uses more of a short solo canvas while keeping the field in bounds", () => {
+    const field = { width: 1280, height: 720 };
+    const layout = layoutOnlineField(field, 605, 380, true);
+    expect(layout.scale).toBeGreaterThan(layoutOnlineField(field, 605, 380).scale);
+    expect(layout.left).toBeGreaterThan(0);
+    expect(layout.top).toBeGreaterThan(0);
+    expect(layout.top + field.height * layout.scale).toBeLessThan(380);
+  });
 });
 
 describe("wrapText", () => {

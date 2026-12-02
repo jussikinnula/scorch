@@ -254,7 +254,7 @@ export default function Controller({ api, room, online = false, field, onAim, lo
     // and fire, and the playing field under it with the rest of the window
     const name = (id: number) => state.players.find((player) => player.id === id)?.name ?? "?";
     return (
-      <section className="controller online">
+      <section className={`controller online${localPlayerKey ? " online--solo" : ""}`}>
         <div className="bar">
           <div className="bar__status">
             <h2 className="bar__name">
@@ -321,7 +321,7 @@ export default function Controller({ api, room, online = false, field, onAim, lo
           )}
         </div>
         <div className="online__rest">
-          <SayControl onSay={(text) => api.send({ type: "say", text })} />
+          {!localPlayerKey && <SayControl onSay={(text) => api.send({ type: "say", text })} />}
           <LeaveButton onLeave={leave} />
           <SoundControls />
         </div>

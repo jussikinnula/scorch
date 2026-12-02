@@ -14,7 +14,7 @@ export default function Solo() {
   const [match, setMatch] = useState<ReturnType<typeof createSoloMatch> | null>(null);
   const current = useRef(match);
   useEffect(() => () => current.current?.close(), []);
-  useMusic(match ? null : "title");
+  useMusic("title", !match);
 
   const changeSettings = () => {
     current.current?.close();

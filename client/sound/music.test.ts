@@ -157,17 +157,32 @@ describe("the music", () => {
     expect(players[1].volume).toBeCloseTo(MUSIC_VOLUME);
   });
 
-  it("fades out when it is turned off or silence is asked for, and is silent for a track that has no files", () => {
-    music.setEnabled(true);
+  it("pauses immediately when switched off even if the player ignores volume writes", () => {
+    music = new Music(
+      tracks,
+      (url) => {
+        const player = new FakePlayer(url);
+        Object.defineProperty(player, "volume", { get: () => 1, set: () => {} });
+        players.push(player);
+        return player;
+      },
+      () => 0
+    );
     music.want("title");
+    music.setEnabled(true);
+    music.want("game");
     vi.advanceTimersByTime(FADE_TIME * 2);
+    expect(playing().map((player) => player.url)).toContain("game1");
     music.setEnabled(false);
-    vi.advanceTimersByTime(FADE_TIME / 2);
-    expect(players[0].playing).toBe(true);
-    expect(players[0].volume).toBeLessThan(MUSIC_VOLUME * 0.6);
-    vi.advanceTimersByTime(FADE_TIME);
     expect(playing()).toEqual([]);
+    music.touched();
+    vi.advanceTimersByTime(FADE_TIME * 2);
+    expect(playing()).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
 
+  it("fades to silence for a track that has no files or when silence is requested", () => {
+    music.want("title");
     music.setEnabled(true);
     vi.advanceTimersByTime(FADE_TIME * 2);
     expect(playing().map((player) => player.url)).toEqual(["title"]);
