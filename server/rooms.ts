@@ -1,5 +1,3 @@
-import { randomBytes, randomInt } from "crypto";
-
 import {
   ClientMessage,
   DEFAULT_MAX_WIND,
@@ -184,13 +182,25 @@ interface Session<Member> {
   player: Player<Member> | null;
 }
 
+function randomInt(max: number) {
+  const values = new Uint32Array(1);
+  const limit = 2 ** 32 - (2 ** 32 % max);
+  do crypto.getRandomValues(values);
+  while (values[0] >= limit);
+  return values[0] % max;
+}
+
 function randomId(length: number) {
   let id = "";
   for (let i = 0; i < length; i++) id += ALPHABET[randomInt(ALPHABET.length)];
   return id;
 }
 
-const randomKey = () => randomBytes(16).toString("base64url");
+const randomKey = () =>
+  btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "");
 
 /**
  * The rooms of the game: who is in them and in what role. See docs/PROTOCOL.md.

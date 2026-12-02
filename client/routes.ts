@@ -5,6 +5,7 @@
 export type Route =
   /** The front page: the name of the game, and the two ways to play. */
   | { view: "home" }
+  | { view: "solo" }
   /** The lobby of the online games: the public games that wait for players, and the way to a new one. */
   | { view: "online" }
   /** Setting up a new online game. */
@@ -23,6 +24,7 @@ const ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** The route of a hash, e.g. "#/screen/abc". An unknown one is the front page. */
 export function parseRoute(hash: string): Route {
   const [view, id, ...rest] = hash.replace(/^#\/?/, "").split("/");
+  if (view === "solo" && !id && rest.length === 0) return { view: "solo" };
   if (view === "online" && rest.length === 0) {
     if (id === undefined || id === "") return { view: "online" };
     if (id === "new") return { view: "new" };
@@ -38,6 +40,7 @@ export function parseRoute(hash: string): Route {
 /** The hash of a route, the opposite of parseRoute. */
 export function toHash(route: Route): string {
   if (route.view === "home") return "#/";
+  if (route.view === "solo") return "#/solo";
   if (route.view === "online") return "#/online";
   if (route.view === "new") return "#/online/new";
   return `#/${route.view}/${route.view === "join" ? route.token : route.room}`;

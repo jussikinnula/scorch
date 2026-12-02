@@ -28,6 +28,7 @@ import { loadPlayerKey, savePlayerKey } from "../session";
 interface Props {
   api: Api;
   room: string;
+  localPlayerKey?: string;
   /** Whether this is the player of an online game, whose page also has the playing field (see Play). */
   online?: boolean;
   /** In an online game: the playing field, which is shown under the bar of the controls during a round. */
@@ -49,7 +50,7 @@ const PROBLEMS: Record<Problem, string> = {
 };
 
 /** A controller of a hotseat game: the lobby before the game, and the controls of the tank during it. */
-export default function Controller({ api, room, online = false, field, onAim }: Props) {
+export default function Controller({ api, room, online = false, field, onAim, localPlayerKey }: Props) {
   const [state, setState] = useState<RoomState | null>(null);
   const [self, setSelf] = useState<number | null>(null);
   const selfNow = useRef<number | null>(null);
@@ -99,7 +100,7 @@ export default function Controller({ api, room, online = false, field, onAim }: 
 
   const stop = (reason: Problem, forget = true) => {
     stopped.current = true;
-    if (forget) savePlayerKey(room, null);
+    if (forget && !localPlayerKey) savePlayerKey(room, null);
     // An online game that is gone leaves nothing to look at: back to where the games are chosen
     if (online && reason === "no-room") {
       leaveNotice("That game has ended.");
@@ -112,10 +113,10 @@ export default function Controller({ api, room, online = false, field, onAim }: 
   useEffect(() => {
     if (!api.connected || stopped.current) return;
 
-    const playerKey = loadPlayerKey(room);
+    const playerKey = localPlayerKey ?? loadPlayerKey(room);
     if (playerKey) api.send({ type: "resume", room, playerKey });
     else stop("not-player");
-  }, [api, room]);
+  }, [api, room, localPlayerKey]);
 
   useApiMessages(api, (message) => {
     if (message.type === "joined" && message.room === room) {
@@ -218,7 +219,7 @@ export default function Controller({ api, room, online = false, field, onAim }: 
 
   const leave = () => {
     api.send({ type: "leave" });
-    savePlayerKey(room, null);
+    if (!localPlayerKey) savePlayerKey(room, null);
     navigate({ view: "home" });
   };
 
@@ -242,7 +243,7 @@ export default function Controller({ api, room, online = false, field, onAim }: 
     return (
       <section className="view">
         <p className="note" role="status">
-          Connecting to the server…
+          {localPlayerKey ? "Starting the match…" : "Connecting to the server…"}
         </p>
       </section>
     );
