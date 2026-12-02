@@ -61,6 +61,8 @@ export const LINK_TOKEN_LENGTH = 20;
 const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 
 export interface RoomsOptions<Member = unknown> {
+  /** Browser-local matches can speed up projectile simulation and reloads after the human is out. */
+  fastForward?: (field: FieldState) => boolean;
   /** How often the join token of a room changes, in milliseconds. */
   tokenPeriod?: number;
   /** How long a room is kept when its screen is away, in milliseconds. */
@@ -209,6 +211,7 @@ const randomKey = () =>
  * that sends a message to a member and one that closes a member, so it can be tested without sockets.
  */
 class Rooms<Member> {
+  private readonly fastForward: RoomsOptions<Member>["fastForward"];
   private readonly rooms = new Map<string, Room<Member>>();
   private readonly tokens = new Map<string, Room<Member>>();
   private readonly sessions = new Map<Member, Session<Member>>();
@@ -239,6 +242,7 @@ class Rooms<Member> {
     private readonly close: (member: Member) => void,
     options: RoomsOptions<Member> = {}
   ) {
+    this.fastForward = options.fastForward;
     this.tokenPeriod = options.tokenPeriod ?? JOIN_TOKEN_PERIOD;
     this.roomTimeout = options.roomTimeout ?? ROOM_TIMEOUT;
     this.seed = options.seed;
@@ -792,8 +796,9 @@ class Rooms<Member> {
       if (Date.now() < player.reloadedAt) return this.refuse(member, "reloading", "fire");
       // The bigger the weapon, the longer the tank reloads after it
       const weapon = this.launch(room, player, tank);
-      player.reloadedAt = Date.now() + weapon.reload * 1000;
-      this.send(member, { type: "reload", time: weapon.reload * 1000 });
+      const time = (weapon.reload * 1000) / this.speed(room.field);
+      player.reloadedAt = Date.now() + time;
+      this.send(member, { type: "reload", time });
     }
     this.startTicker();
   }
@@ -1001,18 +1006,23 @@ class Rooms<Member> {
     this.ticker = null;
   }
 
+  private speed(field: FieldState | null) {
+    return field && this.fastForward?.(field) ? 4 : 1;
+  }
+
   /** Moves the projectiles of all the rooms forward by the time of a tick, and tells the screens what happened. */
   private tick() {
     let flying = false;
     for (const room of this.rooms.values()) {
       if (!room.field || room.shots.length === 0) continue;
 
+      const speed = this.speed(room.field);
       let paid = false;
       // The changes to the dirt during a tick are told together: what digs changes it at every step
       const changes: TerrainChange[] = [];
       // The tanks are told with the dirt, also when only they changed: what burns them does not change the dirt
       let told = false;
-      for (let step = 0; step < (STEPS_PER_SECOND * SHOTS_INTERVAL) / 1000; step++) {
+      for (let step = 0; step < (speed * STEPS_PER_SECOND * SHOTS_INTERVAL) / 1000; step++) {
         // The parachutes of the players are among what they have: one that opens is used up
         const parachutes = Object.fromEntries(room.players.map((player) => [player.id, player.weapons.parachute ?? 0]));
         // With Suspend Dirt the dirt an explosion leaves in the air stays there, as often as the room is set to
@@ -1068,6 +1078,18 @@ class Rooms<Member> {
             changes.push(...event.ops);
             told = true;
           }
+        }
+      }
+      // When fast-forward starts, shorten live reloads that were already running.
+      const nextSpeed = this.speed(room.field);
+      if (nextSpeed !== speed && room.settings.turns === "live") {
+        const now = Date.now();
+        for (const player of room.players) {
+          const left = player.reloadedAt - now;
+          if (left <= 0) continue;
+          const time = Math.ceil((left * speed) / nextSpeed);
+          player.reloadedAt = now + time;
+          if (player.member) this.send(player.member, { type: "reload", time });
         }
       }
       if (told) this.show(room, { type: "terrain", changes, tanks: room.field.tanks });

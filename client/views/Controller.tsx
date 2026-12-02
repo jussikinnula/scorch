@@ -283,7 +283,7 @@ export default function Controller({ api, room, online = false, field, onAim, lo
             </p>
           ) : !aim ? null : energy <= 0 ? (
             <p className="bar__message" role="status">
-              Your tank was destroyed.
+              Your tank was destroyed.{localPlayerKey && " Fast-forwarding the rest of the round."}
             </p>
           ) : (
             <>

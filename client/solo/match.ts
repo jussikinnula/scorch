@@ -1,13 +1,21 @@
 import Rooms, { RoomsOptions } from "../../server/rooms";
 import { RoomSettings, RoomState, FieldState, ServerMessage } from "../../shared/protocol";
 import { createRandom } from "../../shared/sim/random";
-import { DEFAULT_WEAPON } from "../../shared/weapons";
+import { isForSale } from "../../shared/economy";
+import { DEFAULT_WEAPON, findWeapon } from "../../shared/weapons";
 import { Api } from "../hooks/useApiConnection";
 import { AimRequest, Attempt, chooseAim, Difficulty } from "./aim";
 
 const HUMAN = "human";
 const BOT_DELAY = 650;
-const FAST_BOT_DELAY = 180;
+const FAST_BOT_DELAY = 120;
+const BOT_WEAPONS = {
+  easy: ["missile"],
+  normal: ["baby-nuke", "missile"],
+  hard: ["nuke", "baby-nuke", "missile"]
+};
+
+const humanIsOut = (field: FieldState) => field.tanks.some((tank) => tank.id === 0 && tank.energy <= 0);
 
 /** A private rules-engine instance for one browser tab. Its members never have network connections. */
 export function createSoloMatch(settings: RoomSettings, difficulty: Difficulty, options?: RoomsOptions<string>) {
@@ -16,7 +24,8 @@ export function createSoloMatch(settings: RoomSettings, difficulty: Difficulty, 
   const members = [HUMAN, ...bots];
   const random = createRandom(options?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0]);
   const attempts = new Map<number, Attempt>();
-  let active: { shooter: number; attempt: Attempt } | undefined;
+  const active = new Map<number, Attempt>();
+  let roundOver = false;
   let state: RoomState | undefined;
   let field: FieldState | undefined;
   let identity: Extract<ServerMessage, { type: "joined" }> | undefined;
@@ -25,13 +34,19 @@ export function createSoloMatch(settings: RoomSettings, difficulty: Difficulty, 
   let initializing = true;
   let shopProcessed = false;
   const botWeapons = new Map<string, Record<string, number>>();
-  let pending: { id: number; timer: ReturnType<typeof setTimeout>; worker?: Worker } | undefined;
+  const reloadUntil = new Map<string, number>();
+  const pending = new Map<number, { timer: ReturnType<typeof setTimeout>; worker?: Worker }>();
 
   const rules = new Rooms<string>(
     (member, message) => {
       if (closed) return;
       if (member !== HUMAN) {
         if (message.type === "weapons") botWeapons.set(member, { ...message.counts });
+        if (message.type === "reload") {
+          reloadUntil.set(member, Date.now() + message.time);
+          cancelBot(members.indexOf(member));
+          queueMicrotask(advanceBots);
+        }
         return;
       }
       if (message.type === "joined") identity = message;
@@ -39,8 +54,9 @@ export function createSoloMatch(settings: RoomSettings, difficulty: Difficulty, 
       if (message.type === "room") {
         if (message.state.round !== state?.round) {
           field = undefined;
-          active = undefined;
+          active.clear();
           attempts.clear();
+          roundOver = false;
         }
         state = message.state;
         if (state.phase !== "shop") shopProcessed = false;
@@ -48,13 +64,21 @@ export function createSoloMatch(settings: RoomSettings, difficulty: Difficulty, 
       }
       // Rooms owns and mutates the field. The UI gets a detached snapshot, and the worker gets its own copy.
       if (message.type === "field") field = message.field;
-      if (active && message.type === "explode" && message.part === undefined) active.attempt.impactX = message.x;
-      if (active && message.type === "shots") {
-        const shot = message.shots.find(({ owner }) => owner === active?.shooter);
-        if (shot) active.attempt.impactX = shot.x;
-        else if (message.shots.length === 0) {
-          attempts.set(active.shooter, active.attempt);
-          active = undefined;
+      if (message.type === "roundOver") {
+        roundOver = true;
+        queueMicrotask(advanceBots);
+      }
+      if (settings.turns === "classic" && message.type === "explode" && message.part === undefined) {
+        for (const attempt of active.values()) attempt.impactX = message.x;
+      }
+      if (message.type === "shots") {
+        for (const [shooter, attempt] of active) {
+          const shot = message.shots.find(({ owner }) => owner === shooter);
+          if (shot) attempt.impactX = shot.x;
+          else {
+            attempts.set(shooter, attempt);
+            active.delete(shooter);
+          }
         }
       }
 
@@ -66,39 +90,57 @@ export function createSoloMatch(settings: RoomSettings, difficulty: Difficulty, 
       }
     },
     () => {},
-    options
+    { ...options, fastForward: humanIsOut }
   );
 
-  const cancelBot = () => {
-    if (pending) {
-      clearTimeout(pending.timer);
-      pending.worker?.terminate();
-      pending = undefined;
-    }
-  };
+  function cancelBot(id: number) {
+    const job = pending.get(id);
+    if (!job) return;
+    clearTimeout(job.timer);
+    job.worker?.terminate();
+    pending.delete(id);
+  }
 
   function advanceBots() {
     if (closed || !state) return;
     if (state.phase === "shop" && !shopProcessed) {
       shopProcessed = true;
       for (const bot of bots) {
-        // Buy one bundle of conventional missiles per visit, if affordable.
-        rules.handle(bot, { type: "buy", weapon: "missile" });
+        const counts = botWeapons.get(bot) ?? {};
+        const money = state.players.find((player) => members[player.id] === bot)?.money ?? 0;
+        const purchase = BOT_WEAPONS[difficulty]
+          .map(findWeapon)
+          .find(
+            (weapon) => weapon && isForSale(weapon, settings.armsLevel) && weapon.price <= money && !counts[weapon.id]
+          );
+        if (purchase) rules.handle(bot, { type: "buy", weapon: purchase.id });
         rules.handle(bot, { type: "ready" });
       }
     }
 
-    const turn = state.phase === "playing" && state.turn?.time ? state.turn.player : null;
-    if (turn === pending?.id) return;
-    cancelBot();
-    if (turn === null || turn === 0 || !field) return;
-    const id = turn;
-    const now = field;
-    const delay = now.tanks.some((tank) => tank.id === 0 && tank.energy > 0) ? BOT_DELAY : FAST_BOT_DELAY;
+    const ready =
+      state.phase === "playing" && !roundOver && field
+        ? field.tanks
+            .filter(
+              ({ id, energy }) =>
+                id !== 0 &&
+                energy > 0 &&
+                (settings.turns === "live" || (state?.turn?.player === id && state.turn.time > 0))
+            )
+            .map(({ id }) => id)
+        : [];
+    for (const id of pending.keys()) if (!ready.includes(id)) cancelBot(id);
+    for (const id of ready) if (!pending.has(id) && field) scheduleBot(id, field);
+  }
+
+  function scheduleBot(id: number, current: FieldState) {
+    const member = members[id];
+    const delay = humanIsOut(current) ? FAST_BOT_DELAY : BOT_DELAY;
+    const wait = settings.turns === "live" ? Math.max(delay, (reloadUntil.get(member) ?? 0) - Date.now()) : delay;
     const timer = setTimeout(() => {
-      if (!field || closed || pending?.id !== id) return;
-      const member = members[id];
-      const weapon = (botWeapons.get(member)?.missile ?? 0) > 0 ? "missile" : DEFAULT_WEAPON;
+      if (!field || closed) return;
+      const counts = botWeapons.get(member) ?? {};
+      const weapon = BOT_WEAPONS[difficulty].find((item) => counts[item] > 0) ?? DEFAULT_WEAPON;
       const request: AimRequest = {
         field,
         shooter: id,
@@ -108,42 +150,34 @@ export function createSoloMatch(settings: RoomSettings, difficulty: Difficulty, 
         seed: Math.floor(random() * 2 ** 32)
       };
       const fire = (aim: ReturnType<typeof chooseAim>) => {
-        if (
-          closed ||
-          pending?.id !== id ||
-          state?.phase !== "playing" ||
-          state.turn?.player !== id ||
-          !state.turn.time
-        ) {
-          return;
-        }
-        cancelBot();
-        if (!aim) return;
+        if (closed || pending.get(id) !== job || state?.phase !== "playing" || roundOver) return;
+        cancelBot(id);
+        if (!aim || !field?.tanks.some((tank) => tank.id === id && tank.energy > 0)) return;
+        if (settings.turns === "classic" && (state.turn?.player !== id || !state.turn.time)) return;
         const { target, angle, power } = aim;
-        active = {
-          shooter: id,
-          attempt: { target, angle, power, impactX: field?.tanks.find((t) => t.id === id)?.x ?? 0 }
-        };
+        active.set(id, { target, angle, power, impactX: field.tanks.find((t) => t.id === id)?.x ?? 0 });
         rules.handle(member, { type: "weapon", weapon });
         rules.handle(member, { type: "aim", angle, power });
         rules.handle(member, { type: "fire" });
       };
+      const fallback = () => fire(chooseAim({ ...request, difficulty: difficulty === "hard" ? "normal" : difficulty }));
       if (difficulty === "hard" && typeof Worker !== "undefined") {
         try {
           const worker = new Worker(new URL("./aim.worker.ts", import.meta.url), { type: "module" });
-          pending.worker = worker;
+          job.worker = worker;
           worker.onmessage = ({ data }: MessageEvent<ReturnType<typeof chooseAim>>) => fire(data);
-          worker.onerror = () => fire(chooseAim({ ...request, difficulty: "normal" }));
+          worker.onerror = fallback;
           worker.postMessage(request);
           return;
         } catch {
-          fire(chooseAim({ ...request, difficulty: "normal" }));
+          fallback();
           return;
         }
       }
-      fire(chooseAim({ ...request, difficulty: difficulty === "hard" ? "normal" : difficulty }));
-    }, delay);
-    pending = { id, timer };
+      fallback();
+    }, wait);
+    const job: { timer: ReturnType<typeof setTimeout>; worker?: Worker } = { timer };
+    pending.set(id, job);
   }
 
   rules.handle(HUMAN, { type: "create", mode: "online", name: "You", public: false, settings });
@@ -167,7 +201,7 @@ export function createSoloMatch(settings: RoomSettings, difficulty: Difficulty, 
     playerKey,
     close() {
       closed = true;
-      cancelBot();
+      for (const id of pending.keys()) cancelBot(id);
       listeners.clear();
       rules.shutdown();
     }

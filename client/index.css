@@ -369,7 +369,6 @@ a.button {
   display: block;
   width: 100vw;
   height: 100vh;
-  background: #1b1d4a;
 }
 
 .game__notice {
@@ -1533,14 +1532,6 @@ input::placeholder {
   border: 2px solid;
   border-color: var(--metal-dark) var(--metal-light) var(--metal-light) var(--metal-dark);
   border-radius: 0;
-}
-
-/* The field of an online game is a screen set into the panel */
-.field--boxed {
-  border: 2px solid;
-  border-color: var(--metal-dark) var(--metal-light) var(--metal-light) var(--metal-dark);
-  border-radius: 0;
-  box-shadow: 0 0 0 1px #0a0a0c;
 }
 
 .online .field--boxed {
