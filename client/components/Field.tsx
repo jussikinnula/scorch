@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 
 import { FieldState, PlayerInfo, ShotState, SHOTS_INTERVAL, TankState } from "../../shared/protocol";
 import { FIELD_WIDTH, SHIELD_RADIUS, TANK_HEIGHT, TANK_WIDTH, TURRET_LENGTH } from "../../shared/sim/field";
+import { FALL_GRAVITY } from "../../shared/sim/shots";
 import { groundAt, Terrain } from "../../shared/sim/terrain";
 import { findWeapon, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
@@ -769,9 +770,6 @@ function drawAction(
     context.globalAlpha = 1;
   }
 }
-
-/** How fast a tank is drawn to fall when the ground has gone from under it, in pixels a second squared. */
-const FALL_GRAVITY = 900;
 
 /**
  * Where the tanks are drawn. The server moves a tank whose ground went straight to where it lands;

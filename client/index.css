@@ -119,6 +119,10 @@ a {
 /* Buttons */
 
 .button {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
   font: inherit;
   padding: 0.75rem 1.25rem;
   border: 1px solid #3a3a50;
@@ -563,8 +567,7 @@ a.button {
 }
 
 /* The result of a round waits a moment: the last explosion is watched first */
-.game__result,
-.bar .bar__message--result {
+.game__result {
   animation: result-appears 0.4s ease-out 1.5s both;
 }
 
@@ -1107,7 +1110,7 @@ a.button {
   padding: 0.3rem 0;
   font-size: 1.25rem;
   line-height: 1.2;
-  touch-action: manipulation;
+  touch-action: none;
 }
 
 .bar__value {
@@ -1154,16 +1157,9 @@ a.button {
   font-size: 1.125rem;
 }
 
-.bar .bar__message,
 .bar .bar__turn {
   margin: 0;
   color: var(--text);
-}
-
-.bar .bar__message--result {
-  padding: 0.2rem 0.6rem;
-  border-radius: 0.4rem;
-  background: #4a3a10;
 }
 
 .bar .bar__turn {
@@ -1521,12 +1517,6 @@ input::placeholder {
   box-shadow: 0 0 10px rgba(255, 181, 46, 0.8);
 }
 
-.bar .bar__message--result {
-  border-radius: 0;
-  background: #0b0c0f;
-  color: #ffd24a;
-}
-
 .controller__energy,
 .bar .bar__energy {
   border: 2px solid;
@@ -1747,6 +1737,32 @@ input::placeholder {
 /* The standings at the end of an online round: a plate over the field, not a list under it */
 .online__field {
   position: relative;
+}
+
+.bar__aim {
+  display: contents;
+}
+
+.bar__aim[inert] > * {
+  opacity: 0.6;
+}
+
+.bar .bar__turn[hidden] {
+  display: block;
+  visibility: hidden;
+}
+
+.online__eliminated {
+  position: absolute;
+  z-index: 1;
+  inset: 0.5rem 0.5rem auto;
+  margin: 0 auto;
+  padding: 0.4rem;
+  width: fit-content;
+  max-width: 90%;
+  background: #0b0c0f;
+  color: #ffd24a;
+  text-align: center;
 }
 
 .online__result {
@@ -2089,7 +2105,8 @@ input::placeholder {
     flex-wrap: nowrap;
   }
 
-  .play--playing .bar > * {
+  .play--playing .bar > *,
+  .play--playing .bar__aim > * {
     flex-shrink: 0;
   }
 

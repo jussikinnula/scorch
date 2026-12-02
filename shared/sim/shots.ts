@@ -120,10 +120,13 @@ const ROLLER_HEIGHT = 3;
  * the original. Our own value: the original has the damage (Tanks Fall), but it is not measured.
  */
 export const FALL_DAMAGE = 1;
+export const FALL_GRAVITY = 900;
 
 /** A projectile in the air, or one that rolls along the ground. */
 export interface Shot {
   id: number;
+  /** A pending landing keeps the turn open but is not a visible projectile. */
+  landing?: { tank: number; damage: number; steps: number };
   /** The id of the player who fired it. */
   owner: number;
   /** The id of the weapon. */
@@ -200,6 +203,7 @@ export type ShotEvent =
 interface World {
   parachutes: Record<number, number>;
   hangs: () => boolean;
+  land: (tank: TankState, damage: number, fall: number, by: number) => void;
 }
 
 /** The dirt that has nothing under it falls, unless it stays hanging this time. */
@@ -292,9 +296,12 @@ function detonate(
   const ops: TerrainOp[] = [{ op: weapon.kind === "dirt" ? "fill" : "carve", ...at, r }, ...settling(world)];
   events.push({ event: "explode", ...at, radius: r, weapon: weapon.id, ...(part === undefined ? {} : { part }) });
   // The charge of a sandhog comes from below, where a shield does not reach
+  const nuke = weapon.id === "nuke" || weapon.id === "baby-nuke";
   const harm = {
-    to: (tank: TankState) => damageTo(tank, at.x, at.y, r, weapon.damage),
-    through: weapon.kind === "sandhog"
+    // When a nuke hits below a tank, its crater can make the tank fall. Only the landing hurts it.
+    to: (tank: TankState) => (nuke && at.y > tank.y ? 0 : damageTo(tank, at.x, at.y, r, weapon.damage)),
+    through: weapon.kind === "sandhog",
+    deferFall: (tank: TankState) => nuke && at.y > tank.y
   };
   changeField(field, ops, weapon.damage > 0 ? harm : null, by, events, world);
 }
@@ -510,7 +517,7 @@ function charge(field: FieldState, weapon: Weapon, shot: Shot, events: ShotEvent
 function changeField(
   field: FieldState,
   ops: TerrainOp[],
-  harm: { to: (tank: TankState) => number; through?: boolean } | null,
+  harm: { to: (tank: TankState) => number; through?: boolean; deferFall?: (tank: TankState) => boolean } | null,
   by: number,
   events: ShotEvent[],
   world: World
@@ -532,6 +539,7 @@ function changeField(
     }
     // A tank falls with the ground under it, and the fall hurts it. Dirt that lands on it does not lift it.
     // What it falls to is the dirt below it: dirt that hangs above it is not ground
+    const deferFall = tank.energy > 0 && harm?.deferFall?.(tank);
     const fall = groundBelow(field.terrain, tank.x, tank.y, field.height) - tank.y;
     tank.y += fall;
     let hurt = Math.floor((fall / ORIGINAL_SCALE) * FALL_DAMAGE);
@@ -541,15 +549,19 @@ function changeField(
       hurt = 0;
       events.push({ event: "parachute", id: tank.id });
     }
-    amount = Math.min(tank.energy, amount + hurt);
-    if (amount > 0) {
-      tank.energy -= amount;
-      // A tank cannot fire harder than its energy allows
-      tank.power = Math.min(tank.power, tank.energy * 10);
-      events.push({ event: "damage", id: tank.id, energy: tank.energy, amount, by });
-    }
+    if (deferFall && fall > 0) world.land(tank, hurt, fall, by);
+    else damageTank(tank, amount + hurt, by, events);
   }
   events.push({ event: "terrain", ops });
+}
+
+function damageTank(tank: TankState, amount: number, by: number, events: ShotEvent[]) {
+  amount = Math.min(tank.energy, amount);
+  if (amount <= 0) return;
+  tank.energy -= amount;
+  // A tank cannot fire harder than its energy allows.
+  tank.power = Math.min(tank.power, tank.energy * 10);
+  events.push({ event: "damage", id: tank.id, energy: tank.energy, amount, by });
 }
 
 /**
@@ -637,12 +649,36 @@ export function stepShots(
   parachutes: Record<number, number> = {},
   hangs: () => boolean = () => false
 ): { shots: Shot[]; events: ShotEvent[] } {
-  const world = { parachutes, hangs };
   const dt = 1 / STEPS_PER_SECOND;
   const flying: Shot[] = [];
   const events: ShotEvent[] = [];
 
+  const world: World = {
+    parachutes,
+    hangs,
+    land: (tank, damage, fall, by) =>
+      flying.push({
+        id: nextId(),
+        owner: by,
+        weapon: DEFAULT_WEAPON,
+        x: tank.x,
+        y: tank.y,
+        vx: 0,
+        vy: 0,
+        landing: { tank: tank.id, damage, steps: Math.ceil(Math.sqrt((2 * fall) / FALL_GRAVITY) * STEPS_PER_SECOND) }
+      })
+  };
+
   for (const [index, shot] of shots.entries()) {
+    if (shot.landing) {
+      const { steps, tank: id, damage } = shot.landing;
+      if (steps > 1) flying.push({ ...shot, landing: { ...shot.landing, steps: steps - 1 } });
+      else {
+        const tank = field.tanks.find(({ id: tankId }) => tankId === id);
+        if (tank) damageTank(tank, damage, shot.owner, events);
+      }
+      continue;
+    }
     const weapon = findWeapon(shot.weapon) ?? WEAPONS[0];
     if (shot.pour) {
       // Liquid dirt oozes out of where it landed, a little at every step

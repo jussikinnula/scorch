@@ -272,22 +272,15 @@ export default function Controller({ api, room, online = false, field, onAim, lo
             </p>
             <Wind wind={state.wind} className="bar__wind" />
           </div>
-          {result ? (
-            <p className="bar__message bar__message--result" role="alert">
-              {result.winner === null
-                ? "Nobody is left."
-                : result.winner === me.id
-                  ? "You won the round!"
-                  : `${name(result.winner)} won the round.`}{" "}
-              {state.round < state.settings.rounds ? "The next round starts in a moment." : "That was the last round."}
-            </p>
-          ) : !aim ? null : energy <= 0 ? (
-            <p className="bar__message" role="status">
-              Your tank was destroyed.{localPlayerKey && " Fast-forwarding the rest of the round."}
-            </p>
-          ) : (
-            <>
-              <AimBar angle={aim.angle} power={aim.power} maxPower={energy * 10} onChange={changeAim} />
+          {aim && (
+            <div className="bar__aim" inert={energy <= 0 || result !== null}>
+              <AimBar
+                angle={aim.angle}
+                power={aim.power}
+                maxPower={energy * 10}
+                disabled={energy <= 0 || result !== null}
+                onChange={changeAim}
+              />
               {weapons && <WeaponControl selected={weapons.selected} counts={weapons.counts} onSelect={chooseWeapon} />}
               {/* Behind one button, as the inventory of the original: the bar stays a row */}
               {weapons && (
@@ -299,23 +292,45 @@ export default function Controller({ api, room, online = false, field, onAim, lo
                 waiting={turn && !myTurn ? "Wait" : undefined}
                 onFire={fire}
               />
-            </>
+            </div>
           )}
-          {turn && !result && (
-            <p className={`bar__turn${myTurn ? " bar__turn--mine" : ""}`} role="status" aria-label="Turn">
-              {myTurn
-                ? `Your turn${turnTime ? ` · ${turnTime}` : ""}`
-                : turn.player === me.id
-                  ? "Your shot is on its way"
-                  : `${name(turn.player)} is aiming`}
+          {state.settings.turns === "classic" && (
+            <p
+              className={`bar__turn${myTurn ? " bar__turn--mine" : ""}`}
+              role="status"
+              aria-label="Turn"
+              hidden={!turn || result !== null}
+            >
+              {turn
+                ? myTurn
+                  ? `Your turn${turnTime ? ` · ${turnTime}` : ""}`
+                  : turn.player === me.id
+                    ? "Your shot is on its way"
+                    : `${name(turn.player)} is aiming`
+                : "\u00a0"}
             </p>
           )}
         </div>
         {/* The standings of a round that is over are laid over the field: nothing under it moves */}
         <div className="online__field">
           {field}
+          {!result && energy <= 0 && (
+            <p className="online__eliminated" role="status">
+              Your tank was destroyed.{localPlayerKey && " Fast-forwarding the rest of the round."}
+            </p>
+          )}
           {result && (
-            <div className="online__result">
+            <div className="online__result" role="alert">
+              <p>
+                {result.winner === null
+                  ? "Nobody is left."
+                  : result.winner === me.id
+                    ? "You won the round!"
+                    : `${name(result.winner)} won the round.`}{" "}
+                {state.round < state.settings.rounds
+                  ? "The next round starts in a moment."
+                  : "That was the last round."}
+              </p>
               <Standings players={state.players} self={me.id} />
             </div>
           )}

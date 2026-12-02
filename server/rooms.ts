@@ -1032,6 +1032,7 @@ class Rooms<Member> {
         room.shots = shots;
         for (const event of events) {
           if (event.event === "damage") {
+            told = true;
             // The one who fired is paid for the damage to others, and pays for the damage to itself
             const shooter = room.players.find((player) => player.id === event.by);
             if (shooter) shooter.money += damageReward(event.by === event.id, event.amount, event.energy === 0);
@@ -1097,14 +1098,16 @@ class Rooms<Member> {
       if (paid) this.announce(room);
       // Also when the last one has gone: an empty list tells that nothing is in the air any more
       if (this.viewers(room).length > 0) {
-        const shots = room.shots.map(({ id, owner, weapon, x, y, part }) => ({
-          id,
-          owner,
-          weapon,
-          x: Math.round(x),
-          y: Math.round(y),
-          ...(part === undefined ? {} : { part })
-        }));
+        const shots = room.shots
+          .filter((shot) => !shot.landing)
+          .map(({ id, owner, weapon, x, y, part }) => ({
+            id,
+            owner,
+            weapon,
+            x: Math.round(x),
+            y: Math.round(y),
+            ...(part === undefined ? {} : { part })
+          }));
         this.show(room, { type: "shots", shots });
       }
       flying ||= room.shots.length > 0;
