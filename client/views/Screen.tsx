@@ -6,7 +6,7 @@ import PlayerList from "../components/PlayerList";
 import LobbySettings from "../components/LobbySettings";
 import QrCode from "../components/QrCode";
 import Wind from "../components/Wind";
-import Standings, { ranked } from "../components/Standings";
+import Standings, { overallWinner } from "../components/Standings";
 import TestPhoneButton from "../components/TestPhoneButton";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
 import { useCountdown } from "../hooks/useCountdown";
@@ -106,10 +106,10 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
   };
 
   if (phase === "finished") {
-    const [winner, second] = ranked(players);
+    const winner = overallWinner(players);
     return (
       <section className="view results">
-        <h2>{winner && winner.wins > (second?.wins ?? -1) ? `${winner.name} wins the game` : "The game is a draw"}</h2>
+        <h2>{winner ? `${winner.name} wins the game` : "The game is a draw"}</h2>
         <p className="note">
           {state.round} {state.round === 1 ? "round" : "rounds"} played
         </p>

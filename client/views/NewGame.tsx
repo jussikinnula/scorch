@@ -81,6 +81,11 @@ export default function NewGame({ api }: Props) {
             Anyone
           </button>
         </div>
+        <p className="note">
+          {open
+            ? "Anyone can find this game in Online games."
+            : "This game is private and can be joined with its invitation link."}
+        </p>
         <div className="screen__controls">
           <LobbySettings settings={settings} players={1} current={() => wanted.current} change={change} />
         </div>

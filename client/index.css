@@ -1876,12 +1876,6 @@ input::placeholder {
   min-height: 3.3rem;
 }
 
-@media (max-width: 899px) {
-  .bar {
-    min-height: 10.3rem;
-  }
-}
-
 /* A question that has to be answered before anything else: a plate in the middle, over everything */
 .ask {
   position: fixed;
@@ -2062,6 +2056,23 @@ input::placeholder {
 
 .bar .weapon__select {
   max-width: 12rem;
+}
+
+/* A short landscape viewport gives the canvas the space left by the actual controls. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .app:has(.play--playing) {
+    overflow-y: auto;
+  }
+
+  .play--playing .bar,
+  .play--playing .online__rest {
+    gap: 0.3rem 0.45rem;
+    padding: 0.25rem 0.5rem;
+  }
+
+  .play--playing .bar .fire {
+    margin-left: 0;
+  }
 }
 
 /* On a wide window the text of a round grows with the window, so that the bar always has room for

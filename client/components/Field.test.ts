@@ -6,6 +6,7 @@ import {
   fallTanks,
   flameHeight,
   layoutField,
+  layoutOnlineField,
   PLASMA_SIZE,
   plasmaClouds,
   plasmaColor,
@@ -31,6 +32,23 @@ describe("layoutField", () => {
 
   it("is against the bottom of a taller window, with the whole width", () => {
     expect(layoutField(field, 640, 1000)).toEqual({ scale: 0.5, left: 0, top: 640 });
+  });
+});
+
+describe("layoutOnlineField", () => {
+  it.each([
+    [390, 640],
+    [844, 252],
+    [1920, 900]
+  ])("keeps the field and sky visible at %ix%i", (width, height) => {
+    const field = { width: 1280, height: 720 };
+    const { left, top, scale } = layoutOnlineField(field, width, height);
+    expect(left).toBeGreaterThan(0);
+    expect(left + field.width * scale).toBeLessThan(width);
+    expect(top + field.height * scale).toBeLessThan(height);
+    const skyTop = -top / scale;
+    expect(atEdge({ x: 400, y: -400 }, skyTop)).toBeNull();
+    expect(atEdge({ x: 400, y: skyTop - 100 }, skyTop)).toEqual({ x: 400, y: skyTop + 2 });
   });
 });
 

@@ -11,7 +11,7 @@ import LeaveButton from "../components/LeaveButton";
 import PlayerList from "../components/PlayerList";
 import SayControl from "../components/SayControl";
 import Shop from "../components/Shop";
-import Standings, { ranked } from "../components/Standings";
+import Standings, { overallWinner } from "../components/Standings";
 import WeaponControl from "../components/WeaponControl";
 import Wind from "../components/Wind";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
@@ -74,14 +74,14 @@ export default function Controller({ api, room, online = false, field, onAim }: 
   /** The weapons of the player and the one the tank fires next, once the server has told them. */
   const [weapons, setWeapons] = useState<{ selected: string; counts: Record<string, number> } | null>(null);
   // What the player last said, as the server showed it, for as long as the bubble is on the screen
-  const { bubbles, say: showBubble } = useBubbles();
+  const { bubbles, say: showBubble, clear: clearBubbles } = useBubbles();
   const said: string | undefined = self === null ? undefined : bubbles[self];
   /** The aim of the tank of the player, once the server has told it. */
   const [aim, setAim] = useState<{ angle: number; power: number } | null>(null);
   // What has changed in the aim since it was last sent: only the latest values are sent, not every step
   const unsent = useRef<{ angle?: number; power?: number }>({});
   const sendAim = useThrottled(() => {
-    if (api.send({ type: "aim", ...unsent.current })) unsent.current = {};
+    if (Object.keys(unsent.current).length > 0 && api.send({ type: "aim", ...unsent.current })) unsent.current = {};
   }, AIM_INTERVAL);
 
   useEffect(() => {
@@ -122,9 +122,17 @@ export default function Controller({ api, room, online = false, field, onAim }: 
       // Also kept where the next message finds it: the messages can come faster than the view is redrawn
       selfNow.current = message.id;
       setSelf(message.id);
-    } else if (message.type === "room" && message.state.room === room) setState(message.state);
+    } else if (message.type === "room" && message.state.room === room) {
+      setState(message.state);
+      if (message.state.round === 0) {
+        setResult(null);
+        clearBubbles();
+        unsent.current = {};
+      }
+    }
     // The server tells the aim only when the controller cannot know it: at first and after returning
     else if (message.type === "aim" && message.id === selfNow.current) {
+      unsent.current = {};
       setAim({ angle: message.angle, power: message.power });
     } else if (message.type === "energy") {
       setEnergy(message.energy);
@@ -215,6 +223,7 @@ export default function Controller({ api, room, online = false, field, onAim }: 
   };
 
   const me = state?.players.find((player) => player.id === self);
+  const winner = state?.phase === "finished" ? overallWinner(state.players) : null;
   // An online player hears the music of the game, and at its end that of how it went for this player: the
   // one with the most rounds won, alone or with others, has won. A phone of a hotseat game is silent.
   const most = Math.max(0, ...(state?.players ?? []).map((player) => player.wins));
@@ -431,9 +440,11 @@ export default function Controller({ api, room, online = false, field, onAim }: 
       {state.phase === "finished" && (
         <>
           <p className="controller__status" role="status">
-            {ranked(state.players)[0].id === me.id && me.wins > (ranked(state.players)[1]?.wins ?? -1)
-              ? "You won the game!"
-              : "The game is over."}
+            {winner
+              ? !online && winner.id === me.id
+                ? "You won the game!"
+                : `${winner.name} wins the game!`
+              : "The game is a draw."}
           </p>
           <Standings players={state.players} self={me.id} />
         </>

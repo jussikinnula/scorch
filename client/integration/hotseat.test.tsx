@@ -774,7 +774,7 @@ describe("a hotseat game", () => {
 
   describe("online", () => {
     /** Starts an online game as Ann: from the front page to the lobby, and from there to the page of a new game. */
-    const startOnline = async (visibility: "Anyone" | "Those with the link") => {
+    const startOnline = async (visibility: "Anyone" | "Those with the link", rounds = 3) => {
       render(<App apiUrl={backend.url} />);
       expect(screen.getByRole("link", { name: "Play online" }).getAttribute("href")).toBe("#/online");
       await act(async () => {
@@ -788,11 +788,12 @@ describe("a hotseat game", () => {
       await screen.findByRole("heading", { name: "New online game" }, FIND);
       fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Ann" } });
       fireEvent.click(screen.getByRole("button", { name: visibility }));
-      // The settings are chosen before the game is created: live turns, no wind and three rounds
+      // The settings are chosen before the game is created.
       fireEvent.click(screen.getByRole("button", { name: "Live" }));
       for (let clicks = 0; clicks < 4; clicks++) fireEvent.click(screen.getByRole("button", { name: "Less wind" }));
-      for (let clicks = 0; clicks < 7; clicks++) fireEvent.click(screen.getByRole("button", { name: "Fewer rounds" }));
-      expect(screen.getByLabelText("Rounds")).toHaveTextContent("3");
+      for (let clicks = 0; clicks < 10 - rounds; clicks++)
+        fireEvent.click(screen.getByRole("button", { name: "Fewer rounds" }));
+      expect(screen.getByLabelText("Rounds")).toHaveTextContent(String(rounds));
       const button = screen.getByRole("button", { name: "Start an online game" });
       await vi.waitFor(() => expect(button).toBeEnabled(), FIND);
       fireEvent.click(button);
@@ -848,6 +849,35 @@ describe("a hotseat game", () => {
       // The other player is told of the shot too: it shows the field as well
       expect((await bob.next("shots")).shots[0].owner).toBe(0);
       expect((await bob.next("field")).field.tanks).toHaveLength(2);
+    });
+
+    it("names the winner and starts another match from Play again with the same room and controller", async () => {
+      await backend.stop();
+      backend = await startBackend({
+        allowedOrigins: [window.location.origin, "http://localhost"],
+        rooms: { seed: 1, maxWind: 0, kit: true, shopTime: 0 }
+      });
+      const token = await startOnline("Anyone", 1);
+      const bob = await openController(backend, token, "Bob");
+      clients.push(bob);
+      const originalRoute = window.location.hash;
+      await screen.findByText("Bob", {}, FIND);
+      fireEvent.click(screen.getByRole("button", { name: "Start the game" }));
+      await screen.findByRole("img", { name: "The playing field" }, FIND);
+      bob.send({ type: "weapon", weapon: "baby-nuke" });
+      bob.send({ type: "aim", angle: 90, power: 100 });
+      bob.send({ type: "fire" });
+
+      expect(await screen.findByText("Ann wins the game!", {}, { timeout: 8000 })).toBeInTheDocument();
+      expect(screen.getByLabelText("Rounds won by Ann")).toHaveTextContent("1");
+      fireEvent.click(screen.getByRole("button", { name: "Play again" }));
+
+      await screen.findByRole("img", { name: "The playing field" }, FIND);
+      expect(screen.queryByRole("button", { name: "Start the game" })).toBeNull();
+      expect(screen.queryByText("Ann wins the game!")).toBeNull();
+      expect(window.location.hash).toBe(originalRoute);
+      await bob.next("field");
+      expect((await bob.next("field")).field.tanks.map((tank) => tank.id)).toEqual([0, 1]);
     });
 
     it("returns to the lobby of the online games when the game is closed because nobody joined it in time", async () => {

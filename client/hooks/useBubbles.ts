@@ -40,5 +40,11 @@ export function useBubbles(time = BUBBLE_TIME) {
     [time]
   );
 
-  return { bubbles, say };
+  const clear = () => {
+    timers.current.forEach((timer) => window.clearTimeout(timer));
+    timers.current.clear();
+    setBubbles({});
+  };
+
+  return { bubbles, say, clear };
 }
