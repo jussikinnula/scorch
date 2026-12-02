@@ -2122,11 +2122,19 @@ input::placeholder {
   }
 }
 
-/* In landscape the controls fit beside the field, leaving the full height for the tanks and sky. */
+/* Fit the 16:9 field against the left edge and give the controls the remaining width. */
 @media (orientation: landscape) and (max-height: 500px) and (min-width: 520px) {
+  .app--solo:has(.play--playing) {
+    --solo-top: max(0.25rem, env(safe-area-inset-top));
+    --solo-bottom: max(0.25rem, env(safe-area-inset-bottom));
+    padding-left: env(safe-area-inset-left);
+  }
+
   .controller.online--solo {
+    --solo-field-width: calc((100dvh - var(--solo-top) - var(--solo-bottom)) * 16 / 9);
     display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(11rem, 27vw, 15rem);
+    grid-template-columns: min(var(--solo-field-width), 100% - 11rem) minmax(0, 1fr);
+    column-gap: 0;
     grid-template-rows: minmax(0, 1fr) auto;
   }
 
