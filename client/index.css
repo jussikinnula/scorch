@@ -22,6 +22,17 @@ body,
 body {
   background: var(--background);
   color: var(--text);
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Names, messages and the invitation link still support native text editing and copying. */
+input,
+textarea {
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .app {
