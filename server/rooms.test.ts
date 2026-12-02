@@ -2400,6 +2400,80 @@ describe("Rooms", () => {
       expect(rooms.size).toBe(size - 1);
     });
 
+    it.each(["classic", "live"] as const)("resets three consecutive %s matches on the same connections", (turns) => {
+      const ann = createOnline("Ann", true, { turns, rounds: 1, cash: 50000, traces: true });
+      const bob = joinOnline(ann, "Bob");
+      const identities = [last(ann, "joined"), last(bob, "joined")];
+      const token = last(ann, "token").token;
+      const settings = state(ann).settings;
+
+      for (let match = 0; match < 3; match++) {
+        rooms.handle(ann, { type: "start" });
+        expect(state(bob)).toMatchObject({
+          room: identities[0].room,
+          host: identities[0].id,
+          phase: "playing",
+          settings,
+          round: 1,
+          players: identities.map(({ id }, index) => ({
+            id,
+            name: index === 0 ? "Ann" : "Bob",
+            wins: 0,
+            money: 50000,
+            connected: true
+          }))
+        });
+        expect(last(ann, "field").field.tanks).toHaveLength(2);
+        expect(last(ann, "field").field.tanks.every((tank) => tank.energy === 100 && tank.shield === 0)).toBe(true);
+        expect(last(ann, "reload").time).toBe(0);
+        const shooter = state(ann).turn?.player === 0 ? ann : bob;
+        expect(last(shooter, "weapons")).toMatchObject({ selected: "baby-missile" });
+        const startingKit = { ...last(shooter, "weapons").counts };
+
+        rooms.handle(shooter, { type: "weapon", weapon: "baby-nuke" });
+        rooms.handle(shooter, { type: "aim", angle: 90, power: 100 });
+        rooms.handle(shooter, { type: "fire" });
+        vi.advanceTimersByTime(10000);
+        expect(state(ann).phase).toBe("finished");
+        expect(
+          state(ann)
+            .players.map((player) => player.wins)
+            .sort()
+        ).toEqual([0, 1]);
+        expect(last(shooter, "weapons").counts["baby-nuke"]).toBe(startingKit["baby-nuke"] - 1);
+
+        rooms.handle(bob, { type: "lobby" });
+        expect(errors(bob).at(-1)).toMatchObject({ code: "not-allowed", re: "lobby" });
+        rooms.handle(ann, { type: "lobby" });
+        expect(state(bob)).toMatchObject({ phase: "lobby", round: 0, turn: null, shop: null });
+        expect(all(ann, "joined")).toEqual([identities[0]]);
+        expect(all(bob, "joined")).toEqual([identities[1]]);
+        expect(ann.closed || bob.closed).toBe(false);
+        rooms.handle(ann, { type: "list" });
+        expect(last(ann, "rooms").rooms[0].token).toBe(token);
+      }
+    });
+
+    it("releases the creator's online room allowance when they leave a finished match", () => {
+      rooms.shutdown();
+      rooms = createRooms({ addressOf: (who) => who.name, kit: true, shopTime: 0 });
+      const ann = createOnline("Ann", false, { turns: "live", rounds: 1 });
+      const bob = joinOnline(ann, "Bob");
+      rooms.handle(ann, { type: "start" });
+      rooms.handle(bob, { type: "weapon", weapon: "baby-nuke" });
+      rooms.handle(bob, { type: "aim", angle: 90, power: 100 });
+      rooms.handle(bob, { type: "fire" });
+      vi.advanceTimersByTime(10000);
+      expect(state(bob)).toMatchObject({ phase: "finished", players: [{ wins: 1 }, { wins: 0 }] });
+      const oldRoom = state(bob).room;
+
+      rooms.handle(ann, { type: "leave" });
+      rooms.handle(ann, { type: "create", mode: "online", name: "Ann", public: false, settings: defaultSettings() });
+      expect(state(ann).room).not.toBe(oldRoom);
+      expect(state(bob)).toMatchObject({ room: oldRoom, phase: "finished", host: 1 });
+      expect(errors(ann)).toEqual([]);
+    });
+
     it("lets one address have one online room at a time", () => {
       rooms.shutdown();
       rooms = createRooms({ addressOf: (who) => who.name.split(" ")[0] });

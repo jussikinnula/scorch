@@ -18,7 +18,7 @@ import { useBubbles } from "./useBubbles";
 export function useFieldView(api: Api, room: string) {
   const [state, setState] = useState<RoomState | null>(null);
   const [field, setField] = useState<FieldState | null>(null);
-  const { bubbles, say } = useBubbles();
+  const { bubbles, say, clear } = useBubbles();
   // The projectiles and the explosions move too fast to go through the state of the view
   const action = useRef(noAction());
   const [flying, setFlying] = useState(0);
@@ -36,10 +36,18 @@ export function useFieldView(api: Api, room: string) {
     if (message.type === "room" && message.state.room === room) {
       setState(message.state);
       tracesNow.current = message.state.settings.traces;
-      // The traces are of one round: a new round starts with none
-      if (message.state.round !== roundNow.current) action.current.traces.clear();
+      if (message.state.round !== roundNow.current || (message.state.round === 0 && fieldNow.current)) {
+        action.current = noAction();
+        wentOff.current = 0;
+        setFlying(0);
+        setResult(null);
+        clear();
+        setField(null);
+        fieldNow.current = null;
+      }
       roundNow.current = message.state.round;
     } else if (message.type === "field") {
+      fieldNow.current = message.field;
       setField(message.field);
       // A new field is a new round: the result of the old one has been seen
       setResult(null);

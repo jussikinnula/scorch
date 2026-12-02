@@ -13,6 +13,11 @@ interface Props {
 /** The players in the order of the rounds they have won, the most first. Those with as many are in the order they joined. */
 export const ranked = (players: PlayerInfo[]) => [...players].sort((a, b) => b.wins - a.wins || a.id - b.id);
 
+export function overallWinner(players: PlayerInfo[]) {
+  const [winner, second] = ranked(players);
+  return winner && winner.wins > (second?.wins ?? 0) ? winner : null;
+}
+
 /** The standings of a game: the players, their money and the rounds each has won, as in the rankings of the original. */
 export default function Standings({ players, self }: Props) {
   return (

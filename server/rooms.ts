@@ -132,6 +132,8 @@ interface Room<Member> {
   created: number;
   /** The address the room was created from, if it is known. */
   creator: string | undefined;
+  /** Whether the original host explicitly left after finishing a match. */
+  creatorLeftFinished: boolean;
   /** In an online room: the id of the player who is the host, and whether the room is in the list of public games. */
   hostId: number | null;
   public: boolean;
@@ -360,7 +362,8 @@ class Rooms<Member> {
       own.length < this.maxRoomsPerAddress &&
       (mode !== "online" ||
         (all.filter((room) => room.mode === "online").length < this.maxOnlineRooms &&
-          own.filter((room) => room.mode === "online").length < this.maxOnlineRoomsPerAddress));
+          own.filter((room) => room.mode === "online" && !room.creatorLeftFinished).length <
+            this.maxOnlineRoomsPerAddress));
     if (fits) return true;
     this.refuse(member, "busy", "create");
     return false;
@@ -457,6 +460,7 @@ class Rooms<Member> {
       joins: 0,
       created: this.created++,
       creator: this.addressOf(creator),
+      creatorLeftFinished: false,
       hostId: null,
       public: false,
       hostTimer: null,
@@ -675,12 +679,16 @@ class Rooms<Member> {
     room.players = room.players.filter((player) => !player.gone);
     room.field = null;
     room.round = 0;
+    room.shots = [];
+    room.nextShot = 1;
+    room.ready.clear();
+    room.shopEndsAt = 0;
+    room.order = [];
     this.setTurn(room, null);
-    for (const player of room.players) player.wins = 0;
+    this.resetPlayers(room);
     if (room.mode === "online") this.openLobby(room);
-    this.startIfFull(room);
     this.announce(room);
-    this.sendField(room);
+    this.startIfFull(room);
   }
 
   private aim(member: Member, angle: number | undefined, power: number | undefined) {
@@ -819,12 +827,19 @@ class Rooms<Member> {
   private newGame(room: Room<Member>) {
     if (room.lobbyTimer) clearTimeout(room.lobbyTimer);
     room.lobbyTimer = null;
+    this.resetPlayers(room);
+    this.nextRound(room);
+  }
+
+  private resetPlayers(room: Room<Member>) {
     for (const player of room.players) {
+      player.wins = 0;
+      player.reloadedAt = 0;
+      player.saidAt = -Infinity;
       player.money = room.settings.cash;
       player.weapons = this.kit ? starterKit() : {};
       player.weapon = DEFAULT_WEAPON;
     }
-    this.nextRound(room);
   }
 
   /** Before each round the shop opens, if anyone has the money to buy anything. Otherwise the round starts at once. */
@@ -1139,6 +1154,7 @@ class Rooms<Member> {
     if (room.phase === "finished") {
       // A game that is over stays as it ended: the one who leaves is not taken from its result
       player.gone = true;
+      if (player.joined === 0) room.creatorLeftFinished = true;
       player.member = null;
       if (room.mode === "online") {
         if (room.players.every((candidate) => candidate.gone)) return this.remove(room);

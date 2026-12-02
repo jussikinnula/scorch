@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 
 import { MIN_PLAYERS } from "../../shared/protocol";
 import Field from "../components/Field";
@@ -25,6 +25,7 @@ export default function Play({ api, room }: Props) {
   const [self, setSelf] = useState<number | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const playAgain = useRef(false);
   // The aim of this player as the controls have it: its own turret follows them at once, on anyone's turn.
   // The server does not send a player its own aim back.
   const [aim, setAim] = useState<{ angle: number; power: number } | null>(null);
@@ -39,6 +40,20 @@ export default function Play({ api, room }: Props) {
   useApiMessages(api, (message) => {
     if (message.type === "joined" && message.room === room) setSelf(message.id);
     else if (message.type === "token") setToken(message.token);
+    else if (message.type === "room" && message.state.room === room && message.state.phase !== "finished") {
+      const next = message.state;
+      // A full room starts automatically when it returns to the lobby.
+      if (
+        playAgain.current &&
+        next.phase === "lobby" &&
+        next.host === self &&
+        next.players.length >= MIN_PLAYERS &&
+        next.players.length < next.settings.maxPlayers
+      ) {
+        api.send({ type: "start" });
+      }
+      playAgain.current = false;
+    } else if (message.type === "error" && message.re === "lobby") playAgain.current = false;
   });
 
   // How long the lobby is still open, in seconds
@@ -91,7 +106,7 @@ export default function Play({ api, room }: Props) {
                 </div>
                 <p className="note">
                   {state.public
-                    ? "This game is also in the list of public games on the front page."
+                    ? "This game is also listed under Online games."
                     : "This game is private: only those who have the link can join."}
                 </p>
               </div>
@@ -124,8 +139,14 @@ export default function Play({ api, room }: Props) {
         )}
         {state?.phase === "finished" && host && (
           <section className="view">
-            <button className="button button--primary" onClick={() => api.send({ type: "lobby" })}>
-              New game
+            <button
+              className="button button--primary"
+              disabled={!api.connected}
+              onClick={() => {
+                playAgain.current = api.send({ type: "lobby" });
+              }}
+            >
+              Play again
             </button>
           </section>
         )}

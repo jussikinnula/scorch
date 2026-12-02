@@ -15,12 +15,12 @@ const LIST_INTERVAL = 5000;
 
 /** The lobby of the online games: the public games that wait for players, and the way to a new game. */
 export default function Online({ api }: Props) {
-  const [games, setGames] = useState<PublicRoom[]>([]);
+  const [games, setGames] = useState<PublicRoom[] | null>(null);
   // What the page that sent the user here had to tell, e.g. that the game it showed has ended
   const [notice] = useState(takeNotice);
   /** Which of the public games are shown: those of one way of taking turns, or all. */
   const [turns, setTurns] = useState<TurnMode | null>(null);
-  const shown = games.filter((game) => turns === null || game.settings.turns === turns);
+  const shown = (games ?? []).filter((game) => turns === null || game.settings.turns === turns);
 
   useApiMessages(api, (message) => {
     if (message.type === "rooms") setGames(message.rooms);
@@ -28,10 +28,18 @@ export default function Online({ api }: Props) {
 
   // The public games that can be joined, kept fresh while the page is shown
   useEffect(() => {
-    if (!api.connected) return;
-    api.send({ type: "list" });
-    const timer = window.setInterval(() => api.send({ type: "list" }), LIST_INTERVAL);
-    return () => window.clearInterval(timer);
+    if (!api.connected) {
+      setGames(null);
+      return;
+    }
+    const refresh = () => api.send({ type: "list" });
+    refresh();
+    const timer = window.setInterval(refresh, LIST_INTERVAL);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
   }, [api]);
 
   return (
@@ -60,7 +68,9 @@ export default function Online({ api }: Props) {
           </button>
         ))}
       </div>
-      {shown.length === 0 ? (
+      {games === null ? (
+        api.connected && <p role="status">Loading public games…</p>
+      ) : shown.length === 0 ? (
         <p className="note">
           {games.length === 0
             ? "There are no public games to join right now. Create one, and others can join it from here."

@@ -86,11 +86,17 @@ export function layoutField(field: { width: number; height: number }, width: num
   return { scale, left: (width - field.width * scale) / 2, top: height - field.height * scale };
 }
 
+/** Leaves room for high shots on short screens and a visible margin at the field edges. */
+export function layoutOnlineField(field: { width: number; height: number }, width: number, height: number): Layout {
+  const scale = Math.min((width * 0.97) / field.width, (height * 0.98) / (field.height * 1.65));
+  return { scale, left: (width - field.width * scale) / 2, top: height * 0.98 - field.height * scale };
+}
+
 /** The colour of the dirt. The themes of the original, with their own colours of land and sky, come later. */
 const DIRT_COLOR = "#7a5c33";
 
 /** Draws the sky and the terrain, which change rarely, to a canvas of their own to be copied on each redraw. */
-function drawBackground(field: FieldState, width: number, height: number, layout: Layout) {
+function drawBackground(field: FieldState, width: number, height: number, layout: Layout, boxed: boolean) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -134,6 +140,13 @@ function drawBackground(field: FieldState, width: number, height: number, layout
     context.fillStyle = "rgba(0, 0, 0, 0.6)";
     context.fillRect(0, 0, Math.round(left), height);
     context.fillRect(right, 0, width - right, height);
+  }
+  if (boxed) {
+    const bottom = top + field.height * scale;
+    context.strokeStyle = "rgba(255, 255, 255, 0.55)";
+    context.strokeRect(left, top, field.width * scale, field.height * scale);
+    context.fillStyle = "rgba(0, 0, 0, 0.6)";
+    context.fillRect(left, bottom, field.width * scale, height - bottom);
   }
   return canvas;
 }
@@ -453,9 +466,9 @@ const TAIL_LENGTH = 14;
  * Where on the edge of the field a projectile that is outside it is shown: straight below one that
  * is above the field, and level with one that is past a side. Null for one that is on the field.
  */
-export function atEdge(shot: { x: number; y: number }) {
-  if (shot.x >= 0 && shot.x <= FIELD_WIDTH && shot.y >= 0) return null;
-  return { x: Math.min(FIELD_WIDTH - 2, Math.max(2, shot.x)), y: Math.max(2, shot.y) };
+export function atEdge(shot: { x: number; y: number }, skyTop = 0, margin = 2) {
+  if (shot.x >= 0 && shot.x <= FIELD_WIDTH && shot.y >= skyTop) return null;
+  return { x: Math.min(FIELD_WIDTH - margin, Math.max(margin, shot.x)), y: Math.max(skyTop + margin, shot.y) };
 }
 
 /**
@@ -665,7 +678,9 @@ function drawAction(
   context: CanvasRenderingContext2D,
   action: Action,
   tails: Map<number, { x: number; y: number }[]>,
-  now: number
+  now: number,
+  skyTop: number,
+  minDot: number
 ) {
   const shots = placeShots(action, now);
   for (const [id, trace] of action.traces) {
@@ -696,7 +711,8 @@ function drawAction(
     } else {
       // A trace is a row of dots in the colour of the one who fired, as in the original
       context.fillStyle = playerColor(trace.owner);
-      for (const point of points) context.fillRect(point.x - 1, point.y - 1, 2, 2);
+      const size = Math.max(2, minDot);
+      for (const point of points) context.fillRect(point.x - size / 2, point.y - size / 2, size, size);
     }
     context.globalAlpha = 1;
   }
@@ -704,12 +720,13 @@ function drawAction(
   for (const id of tails.keys()) if (!shots.some((shot) => shot.id === id)) tails.delete(id);
 
   for (const shot of shots) {
-    const edge = atEdge(shot);
+    const radius = Math.max(2, minDot);
+    const edge = atEdge(shot, skyTop, radius);
     if (edge) {
       // Outside the field, above it or past a side: a white dot on the edge shows where it is going, as in the original
       tails.delete(shot.id);
       context.fillStyle = "#fff";
-      context.fillRect(edge.x - 2, edge.y - 2, 4, 4);
+      context.fillRect(edge.x - radius, edge.y - radius, 2 * radius, 2 * radius);
       continue;
     }
     const tail = tails.get(shot.id) ?? [];
@@ -729,7 +746,7 @@ function drawAction(
     context.fillStyle = "#fff";
     context.beginPath();
     // A tracer is only a light: smaller than what does harm
-    context.arc(shot.x, shot.y, findWeapon(shot.weapon)?.kind === "tracer" ? 1.5 : 3, 0, 2 * Math.PI);
+    context.arc(shot.x, shot.y, Math.max(minDot, findWeapon(shot.weapon)?.kind === "tracer" ? 1.5 : 3), 0, 2 * Math.PI);
     context.fill();
   }
 
@@ -858,9 +875,15 @@ export default function Field({ field, players, bubbles, action, turn, boxed = f
     if (!context) return;
 
     let frame = 0;
+    let lastAction: Action | undefined;
     const draw = () => {
       const { field, players, bubbles, action, turn, width, height } = scene.current;
-      const layout = layoutField(field, width, height);
+      const layout = boxed ? layoutOnlineField(field, width, height) : layoutField(field, width, height);
+      if (action !== lastAction) {
+        tails.current.clear();
+        shown.current.clear();
+        lastAction = action;
+      }
 
       // The background is drawn again only when the terrain or the size of the window has changed
       const drawn = background.current;
@@ -869,7 +892,7 @@ export default function Field({ field, players, bubbles, action, turn, boxed = f
           of: field.terrain,
           width,
           height,
-          picture: drawBackground(field, width, height, layout)
+          picture: drawBackground(field, width, height, layout, boxed)
         };
       }
 
@@ -885,7 +908,9 @@ export default function Field({ field, players, bubbles, action, turn, boxed = f
       if (action) {
         drawBurns(context, action, field.terrain, field.height, now);
         drawBeams(context, action, now);
-        drawAction(context, action, tails.current, now);
+        const skyTop = boxed ? -layout.top / layout.scale : 0;
+        const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;
+        drawAction(context, action, tails.current, now, skyTop, minDot);
       }
       if (bubbles) drawBubbles(context, seen, bubbles);
       frame = window.requestAnimationFrame(draw);
