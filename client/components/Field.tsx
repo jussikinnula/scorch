@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 
 import { FieldState, PlayerInfo, ShotState, SHOTS_INTERVAL, TankState } from "../../shared/protocol";
 import { FIELD_WIDTH, SHIELD_RADIUS, TANK_HEIGHT, TANK_WIDTH, TURRET_LENGTH } from "../../shared/sim/field";
+import { FALL_GRAVITY } from "../../shared/sim/shots";
 import { groundAt, Terrain } from "../../shared/sim/terrain";
 import { findWeapon, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
@@ -67,6 +68,7 @@ interface Props {
    * whole window: so it is in an online game, where the controls are on the same page.
    */
   boxed?: boolean;
+  solo?: boolean;
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -76,41 +78,40 @@ export interface Layout {
   top: number;
 }
 
-/**
- * Fits the whole playing field on a canvas of any shape, as large as it goes: in the middle
- * sideways and against the bottom. What is left over of the canvas, at the sides or above, is
- * filled with more sky and ground, so there are no empty edges and nothing of the field is cut off.
- */
-export function layoutField(field: { width: number; height: number }, width: number, height: number): Layout {
+/** Fits the entire field at its native aspect ratio, centered in the available canvas. */
+export function layoutField(
+  field: { width: number; height: number },
+  width: number,
+  height: number,
+  alignLeft = false
+): Layout {
   const scale = Math.min(width / field.width, height / field.height);
-  return { scale, left: (width - field.width * scale) / 2, top: height - field.height * scale };
-}
-
-/** Leaves room for high shots on short screens and a visible margin at the field edges. */
-export function layoutOnlineField(field: { width: number; height: number }, width: number, height: number): Layout {
-  const scale = Math.min((width * 0.97) / field.width, (height * 0.98) / (field.height * 1.65));
-  return { scale, left: (width - field.width * scale) / 2, top: height * 0.98 - field.height * scale };
+  return { scale, left: alignLeft ? 0 : (width - field.width * scale) / 2, top: (height - field.height * scale) / 2 };
 }
 
 /** The colour of the dirt. The themes of the original, with their own colours of land and sky, come later. */
 const DIRT_COLOR = "#7a5c33";
 
 /** Draws the sky and the terrain, which change rarely, to a canvas of their own to be copied on each redraw. */
-function drawBackground(field: FieldState, width: number, height: number, layout: Layout, boxed: boolean) {
+function drawBackground(field: FieldState, width: number, height: number, layout: Layout) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext("2d");
   if (!context) return canvas;
 
-  const sky = context.createLinearGradient(0, 0, 0, height);
+  const { scale, left, top } = layout;
+  const right = left + field.width * scale;
+  const bottom = top + field.height * scale;
+  context.beginPath();
+  context.rect(left, top, right - left, bottom - top);
+  context.clip();
+  const sky = context.createLinearGradient(0, top, 0, bottom);
   sky.addColorStop(0, "#1b1d4a");
   sky.addColorStop(0.55, "#6a3d8f");
   sky.addColorStop(1, "#f0705a");
   context.fillStyle = sky;
-  context.fillRect(0, 0, width, height);
-
-  const { scale, left, top } = layout;
+  context.fillRect(left, top, right - left, bottom - top);
 
   /**
    * Draws the dirt of a column of the terrain over the canvas from one x to another. The edges are
@@ -128,26 +129,9 @@ function drawBackground(field: FieldState, width: number, height: number, layout
     }
   };
 
-  // Beside the field the ground goes on at the height it has at the edge
-  if (left > 0) {
-    drawColumn(field.terrain[0], 0, left);
-    drawColumn(field.terrain[field.terrain.length - 1], left + field.width * scale, width);
-  }
   field.terrain.forEach((column, x) => drawColumn(column, left + x * scale, left + (x + 1) * scale));
-  // What is beside the field is not a part of it: it is in the dark, so that the edges of the field show
-  if (left > 0) {
-    const right = Math.round(left + field.width * scale);
-    context.fillStyle = "rgba(0, 0, 0, 0.6)";
-    context.fillRect(0, 0, Math.round(left), height);
-    context.fillRect(right, 0, width - right, height);
-  }
-  if (boxed) {
-    const bottom = top + field.height * scale;
-    context.strokeStyle = "rgba(255, 255, 255, 0.55)";
-    context.strokeRect(left, top, field.width * scale, field.height * scale);
-    context.fillStyle = "rgba(0, 0, 0, 0.6)";
-    context.fillRect(left, bottom, field.width * scale, height - bottom);
-  }
+  context.strokeStyle = "rgba(255, 255, 255, 0.55)";
+  context.strokeRect(left, top, right - left, bottom - top);
   return canvas;
 }
 
@@ -466,9 +450,9 @@ const TAIL_LENGTH = 14;
  * Where on the edge of the field a projectile that is outside it is shown: straight below one that
  * is above the field, and level with one that is past a side. Null for one that is on the field.
  */
-export function atEdge(shot: { x: number; y: number }, skyTop = 0, margin = 2) {
-  if (shot.x >= 0 && shot.x <= FIELD_WIDTH && shot.y >= skyTop) return null;
-  return { x: Math.min(FIELD_WIDTH - margin, Math.max(margin, shot.x)), y: Math.max(skyTop + margin, shot.y) };
+export function atEdge(shot: { x: number; y: number }, margin = 2) {
+  if (shot.x >= 0 && shot.x <= FIELD_WIDTH && shot.y >= 0) return null;
+  return { x: Math.min(FIELD_WIDTH - margin, Math.max(margin, shot.x)), y: Math.max(margin, shot.y) };
 }
 
 /**
@@ -679,7 +663,6 @@ function drawAction(
   action: Action,
   tails: Map<number, { x: number; y: number }[]>,
   now: number,
-  skyTop: number,
   minDot: number
 ) {
   const shots = placeShots(action, now);
@@ -721,7 +704,7 @@ function drawAction(
 
   for (const shot of shots) {
     const radius = Math.max(2, minDot);
-    const edge = atEdge(shot, skyTop, radius);
+    const edge = atEdge(shot, radius);
     if (edge) {
       // Outside the field, above it or past a side: a white dot on the edge shows where it is going, as in the original
       tails.delete(shot.id);
@@ -794,9 +777,6 @@ function drawAction(
   }
 }
 
-/** How fast a tank is drawn to fall when the ground has gone from under it, in pixels a second squared. */
-const FALL_GRAVITY = 900;
-
 /**
  * Where the tanks are drawn. The server moves a tank whose ground went straight to where it lands;
  * here it is shown falling there. A tank that is anywhere else than above its place (a new round)
@@ -859,9 +839,14 @@ function useCanvasSize(canvas: React.RefObject<HTMLCanvasElement | null>, boxed:
 }
 
 /** The playing field: the terrain, the tanks and what flies, drawn on a canvas that covers the whole window. */
-export default function Field({ field, players, bubbles, action, turn, boxed = false }: Props) {
+export default function Field({ field, players, bubbles, action, turn, boxed = false, solo = false }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const background = useRef<{ of: number[][]; width: number; height: number; picture: HTMLCanvasElement } | null>(null);
+  const background = useRef<{
+    of: number[][];
+    width: number;
+    height: number;
+    picture: HTMLCanvasElement;
+  } | null>(null);
   const tails = useRef(new Map<number, { x: number; y: number }[]>());
   const shown = useRef(new Map<number, { x: number; y: number; speed: number }>());
   const drawnAt = useRef(performance.now());
@@ -874,11 +859,12 @@ export default function Field({ field, players, bubbles, action, turn, boxed = f
     const context = canvas.current?.getContext("2d");
     if (!context) return;
 
+    const landscape = window.matchMedia?.("(orientation: landscape) and (max-height: 500px) and (min-width: 520px)");
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
       const { field, players, bubbles, action, turn, width, height } = scene.current;
-      const layout = boxed ? layoutOnlineField(field, width, height) : layoutField(field, width, height);
+      const layout = layoutField(field, width, height, solo && landscape?.matches);
       if (action !== lastAction) {
         tails.current.clear();
         shown.current.clear();
@@ -892,13 +878,18 @@ export default function Field({ field, players, bubbles, action, turn, boxed = f
           of: field.terrain,
           width,
           height,
-          picture: drawBackground(field, width, height, layout, boxed)
+          picture: drawBackground(field, width, height, layout)
         };
       }
 
       context.setTransform(1, 0, 0, 1, 0, 0);
+      context.clearRect(0, 0, width, height);
       context.drawImage(background.current!.picture, 0, 0);
+      context.save();
       context.setTransform(layout.scale, 0, 0, layout.scale, layout.left, layout.top);
+      context.beginPath();
+      context.rect(0, 0, field.width, field.height);
+      context.clip();
       const now = performance.now();
       // The tanks as they are shown: one whose ground went is on its way down
       const seconds = Math.min(0.1, (now - drawnAt.current) / 1000);
@@ -908,16 +899,16 @@ export default function Field({ field, players, bubbles, action, turn, boxed = f
       if (action) {
         drawBurns(context, action, field.terrain, field.height, now);
         drawBeams(context, action, now);
-        const skyTop = boxed ? -layout.top / layout.scale : 0;
         const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;
-        drawAction(context, action, tails.current, now, skyTop, minDot);
+        drawAction(context, action, tails.current, now, minDot);
       }
       if (bubbles) drawBubbles(context, seen, bubbles);
+      context.restore();
       frame = window.requestAnimationFrame(draw);
     };
     draw();
     return () => window.cancelAnimationFrame(frame);
-  }, []);
+  }, [solo]);
 
   return (
     <canvas

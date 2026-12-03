@@ -119,6 +119,10 @@ a {
 /* Buttons */
 
 .button {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
   font: inherit;
   padding: 0.75rem 1.25rem;
   border: 1px solid #3a3a50;
@@ -369,7 +373,6 @@ a.button {
   display: block;
   width: 100vw;
   height: 100vh;
-  background: #1b1d4a;
 }
 
 .game__notice {
@@ -564,8 +567,7 @@ a.button {
 }
 
 /* The result of a round waits a moment: the last explosion is watched first */
-.game__result,
-.bar .bar__message--result {
+.game__result {
   animation: result-appears 0.4s ease-out 1.5s both;
 }
 
@@ -1108,7 +1110,7 @@ a.button {
   padding: 0.3rem 0;
   font-size: 1.25rem;
   line-height: 1.2;
-  touch-action: manipulation;
+  touch-action: none;
 }
 
 .bar__value {
@@ -1155,16 +1157,9 @@ a.button {
   font-size: 1.125rem;
 }
 
-.bar .bar__message,
 .bar .bar__turn {
   margin: 0;
   color: var(--text);
-}
-
-.bar .bar__message--result {
-  padding: 0.2rem 0.6rem;
-  border-radius: 0.4rem;
-  background: #4a3a10;
 }
 
 .bar .bar__turn {
@@ -1522,25 +1517,11 @@ input::placeholder {
   box-shadow: 0 0 10px rgba(255, 181, 46, 0.8);
 }
 
-.bar .bar__message--result {
-  border-radius: 0;
-  background: #0b0c0f;
-  color: #ffd24a;
-}
-
 .controller__energy,
 .bar .bar__energy {
   border: 2px solid;
   border-color: var(--metal-dark) var(--metal-light) var(--metal-light) var(--metal-dark);
   border-radius: 0;
-}
-
-/* The field of an online game is a screen set into the panel */
-.field--boxed {
-  border: 2px solid;
-  border-color: var(--metal-dark) var(--metal-light) var(--metal-light) var(--metal-dark);
-  border-radius: 0;
-  box-shadow: 0 0 0 1px #0a0a0c;
 }
 
 .online .field--boxed {
@@ -1758,6 +1739,32 @@ input::placeholder {
   position: relative;
 }
 
+.bar__aim {
+  display: contents;
+}
+
+.bar__aim[inert] > * {
+  opacity: 0.6;
+}
+
+.bar .bar__turn[hidden] {
+  display: block;
+  visibility: hidden;
+}
+
+.online__eliminated {
+  position: absolute;
+  z-index: 1;
+  inset: 0.5rem 0.5rem auto;
+  margin: 0 auto;
+  padding: 0.4rem;
+  width: fit-content;
+  max-width: 90%;
+  background: #0b0c0f;
+  color: #ffd24a;
+  text-align: center;
+}
+
 .online__result {
   position: absolute;
   z-index: 2;
@@ -1765,6 +1772,8 @@ input::placeholder {
   left: 50%;
   transform: translate(-50%, -50%);
   width: min(32rem, 90%);
+  max-height: calc(100% - 1rem);
+  overflow: auto;
   padding: 1rem 1.5rem;
   --text: var(--ink);
   --dim: var(--ink-dim);
@@ -1880,6 +1889,59 @@ input::placeholder {
   }
 }
 
+/* Keep the item list and Ready reachable when the browser leaves little vertical space. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .app:has(.shop) {
+    padding: max(0.25rem, env(safe-area-inset-top)) max(0.25rem, env(safe-area-inset-right))
+      max(0.25rem, env(safe-area-inset-bottom)) max(0.25rem, env(safe-area-inset-left));
+    gap: 0.25rem;
+    overflow-y: auto;
+  }
+
+  .app:has(.shop) .app__header {
+    flex: none;
+  }
+
+  .app:has(.shop) .app__title {
+    font-size: 1.25rem;
+  }
+
+  .view.controller:has(.shop) {
+    padding: 0.5rem;
+  }
+
+  .view.controller:has(.shop) .controller__top {
+    display: none;
+  }
+
+  .view.controller:has(.shop) .controller__status {
+    min-height: 1.6rem;
+    padding-right: 9rem;
+  }
+
+  .view.controller:has(.shop) .controller__leave {
+    top: 0.4rem;
+    right: 0.5rem;
+    padding: 0.25rem 0.5rem;
+  }
+
+  .view .shop__money {
+    margin-bottom: 0.25rem;
+    font-size: 1.25rem;
+  }
+
+  .shop__items {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    column-gap: 0.75rem;
+    min-height: 3rem;
+  }
+
+  .shop__ready {
+    margin-top: 0.25rem;
+    padding: 0.35rem;
+  }
+}
+
 /* The bar of an online round keeps its height when its controls give way to a message, so that the
    field under it does not move */
 .bar {
@@ -1983,6 +2045,15 @@ input::placeholder {
 .bar,
 .online__rest {
   flex: none;
+}
+
+.online .bar {
+  block-size: var(--round-bar-height, auto);
+}
+
+.online .play__field {
+  position: absolute;
+  inset: 0;
 }
 
 /* The inventory: what the tank has to use or wear, one under another on a plate */
@@ -2098,11 +2169,98 @@ input::placeholder {
     flex-wrap: nowrap;
   }
 
-  .play--playing .bar > * {
+  .play--playing .bar > *,
+  .play--playing .bar__aim > * {
     flex-shrink: 0;
   }
 
   .play--playing .bar > .bar__turn {
     flex-shrink: 1;
+  }
+}
+
+/* A solo match can use the space otherwise kept for chat and page margins. */
+@media (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
+  .app--solo:has(.play--playing) {
+    padding: max(0.25rem, env(safe-area-inset-top)) max(0.25rem, env(safe-area-inset-right))
+      max(0.25rem, env(safe-area-inset-bottom)) max(0.25rem, env(safe-area-inset-left));
+  }
+
+  .online--solo,
+  .online--solo .bar,
+  .online--solo .online__rest {
+    gap: 0.25rem;
+  }
+
+  .online--solo .bar,
+  .online--solo .online__rest {
+    padding: 0.25rem;
+  }
+
+  .online--solo .online__rest .button {
+    padding: 0.4rem;
+    font-size: 0.875rem;
+  }
+}
+
+/* Fit the 16:9 field against the left edge and give the controls the remaining width. */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 520px) {
+  .app--solo:has(.play--playing) {
+    --solo-top: max(0.25rem, env(safe-area-inset-top));
+    --solo-bottom: max(0.25rem, env(safe-area-inset-bottom));
+    --solo-right: env(safe-area-inset-right, 0px);
+    width: 100dvw;
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+
+  .controller.online--solo {
+    --solo-field-width: calc((100dvh - var(--solo-top) - var(--solo-bottom)) * 16 / 9);
+    display: grid;
+    grid-template-columns: min(var(--solo-field-width), 100% - 11rem - var(--solo-right)) minmax(0, 1fr);
+    gap: 0;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .online--solo .bar,
+  .online--solo .online__rest {
+    grid-column: 2;
+    padding-right: calc(0.25rem + var(--solo-right));
+  }
+
+  .online--solo .online__field {
+    grid-area: 1 / 1 / 3 / 2;
+    min-height: 0;
+  }
+
+  .online--solo .bar {
+    block-size: auto;
+    align-content: start;
+    overflow-y: auto;
+  }
+
+  .online--solo .bar .bar__energy {
+    flex: none;
+    width: 3rem;
+  }
+
+  .online--solo .bar__group,
+  .online--solo .bar__status,
+  .online--solo .bar .bar__turn {
+    flex-basis: 100%;
+  }
+
+  .online--solo .bar .weapon__select {
+    max-width: 100%;
+  }
+
+  .online--solo .online__rest .sound {
+    margin-left: 0;
+    gap: 0.25rem;
+  }
+
+  .online--solo .online__rest .sound .button {
+    padding-inline: 0.3rem;
+    font-size: 0.75rem;
   }
 }

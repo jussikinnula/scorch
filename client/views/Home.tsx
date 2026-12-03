@@ -56,6 +56,12 @@ export default function Home({ api }: Props) {
       )}
       <div className="home__ways">
         <div className="home__way">
+          <a className="button button--primary" href={toHash({ view: "solo" })}>
+            Single player
+          </a>
+          <p>Play against computer-controlled tanks on this device.</p>
+        </div>
+        <div className="home__way">
           <button className="button button--primary" onClick={create} disabled={!api.connected || creating}>
             Start a hotseat game
           </button>

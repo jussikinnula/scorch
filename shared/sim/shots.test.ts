@@ -707,6 +707,50 @@ describe("the accessories of a tank", () => {
   };
   const shielded = (shield: number) => flatField(600, [{ x: 100 }, { x: 700, shield, shieldMax: shield }]);
 
+  it.each(["nuke", "baby-nuke"])("applies only landing damage on a %s hit below a tank", (weapon) => {
+    const field = () => {
+      const current = flatField(470, [{ x: 100 }, { x: 700, y: 430, shield: 20, shieldMax: 20 }]);
+      for (let x = 686; x <= 714; x++) current.terrain[x] = [430, FIELD_HEIGHT];
+      return current;
+    };
+
+    const bare = field();
+    const impact = stepShots(bare, [{ id: 1, owner: 0, weapon, x: 730, y: 469, vx: 0, vy: 120 }]);
+    expect(impact.events.some((event) => event.event === "damage")).toBe(false);
+    expect(bare.tanks[1].energy).toBe(100);
+    expect(impact.shots).toHaveLength(1);
+    let { shots } = impact;
+    const events = [...impact.events];
+    for (let step = 0; shots.length > 0 && step < STEPS_PER_SECOND; step++) {
+      const next = stepShots(bare, shots);
+      shots = next.shots;
+      events.push(...next.events);
+    }
+    expect(shots).toEqual([]);
+    const fall = bare.tanks[1].y - 430;
+    expect(fall).toBeGreaterThan(0);
+    const damage = Math.floor(fall / 2);
+    expect(events).toContainEqual({
+      event: "explode",
+      x: 730,
+      y: 470,
+      radius: blastRadius(findWeapon(weapon)!),
+      weapon
+    });
+    expect(events.filter((event) => event.event === "damage")).toEqual([
+      { event: "damage", id: 1, amount: damage, energy: 100 - damage, by: 0 }
+    ]);
+    expect(bare.tanks[1].shield).toBe(20);
+
+    const protectedTank = field();
+    const parachutes = { 1: 1 };
+    const protectedEvents = drop(protectedTank, weapon, 730, parachutes);
+    expect(protectedEvents).toContainEqual({ event: "parachute", id: 1 });
+    expect(protectedEvents.some((event) => event.event === "damage" || event.event === "shield")).toBe(false);
+    expect(protectedTank.tanks[1]).toMatchObject({ y: 430 + fall, energy: 100, shield: 20 });
+    expect(parachutes[1]).toBe(0);
+  });
+
   it("take the damage of an explosion with a shield, as long as the shield lasts", () => {
     const bare = shielded(0);
     drop(bare, "missile", 700);

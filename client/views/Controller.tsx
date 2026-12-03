@@ -28,6 +28,7 @@ import { loadPlayerKey, savePlayerKey } from "../session";
 interface Props {
   api: Api;
   room: string;
+  localPlayerKey?: string;
   /** Whether this is the player of an online game, whose page also has the playing field (see Play). */
   online?: boolean;
   /** In an online game: the playing field, which is shown under the bar of the controls during a round. */
@@ -49,7 +50,7 @@ const PROBLEMS: Record<Problem, string> = {
 };
 
 /** A controller of a hotseat game: the lobby before the game, and the controls of the tank during it. */
-export default function Controller({ api, room, online = false, field, onAim }: Props) {
+export default function Controller({ api, room, online = false, field, onAim, localPlayerKey }: Props) {
   const [state, setState] = useState<RoomState | null>(null);
   const [self, setSelf] = useState<number | null>(null);
   const selfNow = useRef<number | null>(null);
@@ -59,7 +60,8 @@ export default function Controller({ api, room, online = false, field, onAim }: 
   /** What is left of the shield of the tank, 0 when it has none. */
   const [shield, setShield] = useState(0);
   /** The result of the round that just ended, until the next round starts. */
-  const [result, setResult] = useState<{ round: number; winner: number | null } | null>(null);
+  const [result, setResult] = useState<{ round: number; winner: number | null; barHeight?: number } | null>(null);
+  const aimBar = useRef<HTMLDivElement>(null);
   // The turns of the classic mode: whose it is, and how long that player still has
   const turn = state?.turn ?? null;
   const myTurn = turn !== null && turn.player === self && turn.time > 0;
@@ -99,7 +101,7 @@ export default function Controller({ api, room, online = false, field, onAim }: 
 
   const stop = (reason: Problem, forget = true) => {
     stopped.current = true;
-    if (forget) savePlayerKey(room, null);
+    if (forget && !localPlayerKey) savePlayerKey(room, null);
     // An online game that is gone leaves nothing to look at: back to where the games are chosen
     if (online && reason === "no-room") {
       leaveNotice("That game has ended.");
@@ -112,10 +114,10 @@ export default function Controller({ api, room, online = false, field, onAim }: 
   useEffect(() => {
     if (!api.connected || stopped.current) return;
 
-    const playerKey = loadPlayerKey(room);
+    const playerKey = localPlayerKey ?? loadPlayerKey(room);
     if (playerKey) api.send({ type: "resume", room, playerKey });
     else stop("not-player");
-  }, [api, room]);
+  }, [api, room, localPlayerKey]);
 
   useApiMessages(api, (message) => {
     if (message.type === "joined" && message.room === room) {
@@ -142,7 +144,11 @@ export default function Controller({ api, room, online = false, field, onAim }: 
       // A whole tank after a round has ended is the start of the next round
       if (message.energy === MAX_ENERGY) setResult(null);
     } else if (message.type === "roundOver") {
-      setResult({ round: message.round, winner: message.winner });
+      setResult({
+        round: message.round,
+        winner: message.winner,
+        barHeight: aimBar.current?.getBoundingClientRect().height
+      });
     } else if (message.type === "reload") {
       setReload({ until: performance.now() + message.time, time: message.time });
     } else if (message.type === "weapons") {
@@ -218,7 +224,7 @@ export default function Controller({ api, room, online = false, field, onAim }: 
 
   const leave = () => {
     api.send({ type: "leave" });
-    savePlayerKey(room, null);
+    if (!localPlayerKey) savePlayerKey(room, null);
     navigate({ view: "home" });
   };
 
@@ -242,7 +248,7 @@ export default function Controller({ api, room, online = false, field, onAim }: 
     return (
       <section className="view">
         <p className="note" role="status">
-          Connecting to the server…
+          {localPlayerKey ? "Starting the match…" : "Connecting to the server…"}
         </p>
       </section>
     );
@@ -253,8 +259,14 @@ export default function Controller({ api, room, online = false, field, onAim }: 
     // and fire, and the playing field under it with the rest of the window
     const name = (id: number) => state.players.find((player) => player.id === id)?.name ?? "?";
     return (
-      <section className="controller online">
-        <div className="bar">
+      <section className={`controller online${localPlayerKey ? " online--solo" : ""}`}>
+        <div
+          ref={aimBar}
+          className="bar"
+          style={
+            result?.barHeight ? ({ "--round-bar-height": `${result.barHeight}px` } as React.CSSProperties) : undefined
+          }
+        >
           <div className="bar__status">
             <h2 className="bar__name">
               <span className="players__color" style={{ background: playerColor(me.id) }} />
@@ -271,22 +283,15 @@ export default function Controller({ api, room, online = false, field, onAim }: 
             </p>
             <Wind wind={state.wind} className="bar__wind" />
           </div>
-          {result ? (
-            <p className="bar__message bar__message--result" role="alert">
-              {result.winner === null
-                ? "Nobody is left."
-                : result.winner === me.id
-                  ? "You won the round!"
-                  : `${name(result.winner)} won the round.`}{" "}
-              {state.round < state.settings.rounds ? "The next round starts in a moment." : "That was the last round."}
-            </p>
-          ) : !aim ? null : energy <= 0 ? (
-            <p className="bar__message" role="status">
-              Your tank was destroyed.
-            </p>
-          ) : (
-            <>
-              <AimBar angle={aim.angle} power={aim.power} maxPower={energy * 10} onChange={changeAim} />
+          {aim && (
+            <div className="bar__aim" inert={energy <= 0 || result !== null}>
+              <AimBar
+                angle={aim.angle}
+                power={aim.power}
+                maxPower={energy * 10}
+                disabled={energy <= 0 || result !== null}
+                onChange={changeAim}
+              />
               {weapons && <WeaponControl selected={weapons.selected} counts={weapons.counts} onSelect={chooseWeapon} />}
               {/* Behind one button, as the inventory of the original: the bar stays a row */}
               {weapons && (
@@ -298,29 +303,51 @@ export default function Controller({ api, room, online = false, field, onAim }: 
                 waiting={turn && !myTurn ? "Wait" : undefined}
                 onFire={fire}
               />
-            </>
+            </div>
           )}
-          {turn && !result && (
-            <p className={`bar__turn${myTurn ? " bar__turn--mine" : ""}`} role="status" aria-label="Turn">
-              {myTurn
-                ? `Your turn${turnTime ? ` · ${turnTime}` : ""}`
-                : turn.player === me.id
-                  ? "Your shot is on its way"
-                  : `${name(turn.player)} is aiming`}
+          {state.settings.turns === "classic" && (
+            <p
+              className={`bar__turn${myTurn ? " bar__turn--mine" : ""}`}
+              role="status"
+              aria-label="Turn"
+              hidden={!turn || result !== null}
+            >
+              {turn
+                ? myTurn
+                  ? `Your turn${turnTime ? ` · ${turnTime}` : ""}`
+                  : turn.player === me.id
+                    ? "Your shot is on its way"
+                    : `${name(turn.player)} is aiming`
+                : "\u00a0"}
             </p>
           )}
         </div>
         {/* The standings of a round that is over are laid over the field: nothing under it moves */}
         <div className="online__field">
           {field}
+          {!result && energy <= 0 && (
+            <p className="online__eliminated" role="status">
+              Your tank was destroyed.{localPlayerKey && " Fast-forwarding the rest of the round."}
+            </p>
+          )}
           {result && (
-            <div className="online__result">
+            <div className="online__result" role="alert">
+              <p>
+                {result.winner === null
+                  ? "Nobody is left."
+                  : result.winner === me.id
+                    ? "You won the round!"
+                    : `${name(result.winner)} won the round.`}{" "}
+                {state.round < state.settings.rounds
+                  ? "The next round starts in a moment."
+                  : "That was the last round."}
+              </p>
               <Standings players={state.players} self={me.id} />
             </div>
           )}
         </div>
         <div className="online__rest">
-          <SayControl onSay={(text) => api.send({ type: "say", text })} />
+          {!localPlayerKey && <SayControl onSay={(text) => api.send({ type: "say", text })} />}
           <LeaveButton onLeave={leave} />
           <SoundControls />
         </div>

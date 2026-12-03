@@ -12,6 +12,8 @@ import Controller from "./Controller";
 interface Props {
   api: Api;
   room: string;
+  localPlayerKey?: string;
+  onSettings?: () => void;
 }
 
 /**
@@ -20,7 +22,7 @@ interface Props {
  * them are the field, the link to the game and its settings, which were chosen when the game was
  * created and cannot be changed, and for the host the button that starts the game.
  */
-export default function Play({ api, room }: Props) {
+export default function Play({ api, room, localPlayerKey, onSettings }: Props) {
   const { state, field, bubbles, action, flying } = useFieldView(api, room);
   const [self, setSelf] = useState<number | null>(null);
   const [token, setToken] = useState<string | null>(null);
@@ -73,12 +75,14 @@ export default function Play({ api, room }: Props) {
           api={api}
           room={room}
           online
+          localPlayerKey={localPlayerKey}
           onAim={setAim}
           field={
             state?.phase === "playing" && shown ? (
               <div className="play__field">
                 <Field
                   boxed
+                  solo={localPlayerKey !== undefined}
                   field={shown}
                   players={state.players}
                   bubbles={bubbles}
@@ -93,7 +97,7 @@ export default function Play({ api, room }: Props) {
             ) : null
           }
         />
-        {state?.phase === "lobby" && (
+        {!localPlayerKey && state?.phase === "lobby" && (
           <section className="view play__lobby">
             {link && (
               <div className="play__link">
@@ -148,6 +152,11 @@ export default function Play({ api, room }: Props) {
             >
               Play again
             </button>
+            {onSettings && (
+              <button className="button" onClick={onSettings}>
+                Change settings
+              </button>
+            )}
           </section>
         )}
       </div>

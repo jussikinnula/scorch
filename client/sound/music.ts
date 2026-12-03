@@ -4,7 +4,7 @@ import { RoomPhase } from "../../shared/protocol";
  * The music of the game: one piece at a time. When the piece changes, the one that plays fades out
  * to silence and only then the new one fades in: they are never heard on top of each other. A piece
  * also fades out towards its own end and starts again, or the next one starts, with a fade in: the
- * music never stops or starts with a cut.
+ * music transitions without a cut when the browser supports volume changes. Turning music off pauses it immediately.
  */
 
 /** What can be asked to play: the pieces by what they are for. "game" is several pieces, played one after another. */
@@ -60,7 +60,7 @@ export class Music {
   /** What should be heard, whether or not the music is on. */
   private wanted: Track | null = null;
   private enabled = false;
-  private playing: { track: Track; piece: number; player: Player } | null = null;
+  private playing: { track: Track; piece: number; player: Player; volume: number } | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   /** A piece that is played only once has been played to its end: it is not started again until something else has been asked for. */
   private finished: Track | null = null;
@@ -82,7 +82,13 @@ export class Music {
 
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
-    this.run();
+    if (enabled) {
+      this.run();
+    } else {
+      this.stop();
+      if (this.timer !== null) clearInterval(this.timer);
+      this.timer = null;
+    }
   }
 
   /** The user touched the page: music that the browser did not let start is started now. */
@@ -97,6 +103,13 @@ export class Music {
     return this.playing
       ? { track: this.playing.track, piece: this.playing.piece, volume: this.playing.player.volume }
       : null;
+  }
+
+  private stop() {
+    const player = this.playing?.player;
+    this.playing = null;
+    this.blocked = false;
+    player?.pause();
   }
 
   private get target() {
@@ -116,11 +129,10 @@ export class Music {
     const change = (MUSIC_VOLUME * FADE_STEP) / FADE_TIME;
     const { playing, target } = this;
     if (playing && playing.track !== target) {
-      playing.player.volume = Math.max(0, playing.player.volume - change);
-      if (playing.player.volume === 0) {
-        playing.player.pause();
-        this.playing = null;
-      }
+      // Some mobile browsers ignore writes to the audio element's volume.
+      playing.volume = Math.max(0, playing.volume - change);
+      playing.player.volume = playing.volume;
+      if (playing.volume === 0) this.stop();
     } else if (!playing && target && target !== this.finished) {
       // The pieces of a track with several are played one after another, from any of them
       this.begin(target, Math.floor(this.random() * this.tracks[target].length));
@@ -128,7 +140,8 @@ export class Music {
       // As loud as the fade in has got to, and no louder than the end of the piece lets it be
       const left = (playing.player.duration - playing.player.currentTime) * 1000;
       const ending = Number.isFinite(left) ? Math.max(0, Math.min(1, left / FADE_TIME)) * MUSIC_VOLUME : MUSIC_VOLUME;
-      playing.player.volume = Math.min(ending, MUSIC_VOLUME, playing.player.volume + change);
+      playing.volume = Math.min(ending, MUSIC_VOLUME, playing.volume + change);
+      playing.player.volume = playing.volume;
     } else if (this.timer !== null) {
       clearInterval(this.timer);
       this.timer = null;
@@ -147,7 +160,8 @@ export class Music {
       else if (this.target === track) this.begin(track, (piece + 1) % pieces.length);
       this.run();
     });
-    this.playing = { track, piece, player };
+    this.blocked = false;
+    this.playing = { track, piece, player, volume: 0 };
     this.start(player);
   }
 

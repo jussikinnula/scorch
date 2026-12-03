@@ -1,0 +1,209 @@
+import Rooms, { RoomsOptions } from "../../server/rooms";
+import { RoomSettings, RoomState, FieldState, ServerMessage } from "../../shared/protocol";
+import { createRandom } from "../../shared/sim/random";
+import { isForSale } from "../../shared/economy";
+import { DEFAULT_WEAPON, findWeapon } from "../../shared/weapons";
+import { Api } from "../hooks/useApiConnection";
+import { AimRequest, Attempt, chooseAim, Difficulty } from "./aim";
+
+const HUMAN = "human";
+const BOT_DELAY = 650;
+const FAST_BOT_DELAY = 120;
+const BOT_WEAPONS = {
+  easy: ["missile"],
+  normal: ["baby-nuke", "missile"],
+  hard: ["nuke", "baby-nuke", "missile"]
+};
+
+const humanIsOut = (field: FieldState) => field.tanks.some((tank) => tank.id === 0 && tank.energy <= 0);
+
+/** A private rules-engine instance for one browser tab. Its members never have network connections. */
+export function createSoloMatch(settings: RoomSettings, difficulty: Difficulty, options?: RoomsOptions<string>) {
+  const listeners = new Set<(message: ServerMessage) => void>();
+  const bots = Array.from({ length: settings.maxPlayers - 1 }, (_, index) => `Computer ${index + 1}`);
+  const members = [HUMAN, ...bots];
+  const random = createRandom(options?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0]);
+  const attempts = new Map<number, Attempt>();
+  const active = new Map<number, Attempt>();
+  let roundOver = false;
+  let state: RoomState | undefined;
+  let field: FieldState | undefined;
+  let identity: Extract<ServerMessage, { type: "joined" }> | undefined;
+  let token = "";
+  let closed = false;
+  let initializing = true;
+  let shopProcessed = false;
+  const botWeapons = new Map<string, Record<string, number>>();
+  const reloadUntil = new Map<string, number>();
+  const pending = new Map<number, { timer: ReturnType<typeof setTimeout>; worker?: Worker }>();
+
+  const rules = new Rooms<string>(
+    (member, message) => {
+      if (closed) return;
+      if (member !== HUMAN) {
+        if (message.type === "weapons") botWeapons.set(member, { ...message.counts });
+        if (message.type === "reload") {
+          reloadUntil.set(member, Date.now() + message.time);
+          cancelBot(members.indexOf(member));
+          queueMicrotask(advanceBots);
+        }
+        return;
+      }
+      if (message.type === "joined") identity = message;
+      if (message.type === "token") token = message.token;
+      if (message.type === "room") {
+        if (message.state.round !== state?.round) {
+          field = undefined;
+          active.clear();
+          attempts.clear();
+          roundOver = false;
+        }
+        state = message.state;
+        if (state.phase !== "shop") shopProcessed = false;
+        queueMicrotask(advanceBots);
+      }
+      // Rooms owns and mutates the field. The UI gets a detached snapshot, and the worker gets its own copy.
+      if (message.type === "field") field = message.field;
+      if (message.type === "roundOver") {
+        roundOver = true;
+        queueMicrotask(advanceBots);
+      }
+      if (settings.turns === "classic" && message.type === "explode" && message.part === undefined) {
+        for (const attempt of active.values()) attempt.impactX = message.x;
+      }
+      if (message.type === "shots") {
+        for (const [shooter, attempt] of active) {
+          const shot = message.shots.find(({ owner }) => owner === shooter);
+          if (shot) attempt.impactX = shot.x;
+          else {
+            attempts.set(shooter, attempt);
+            active.delete(shooter);
+          }
+        }
+      }
+
+      if (!initializing) {
+        const snapshot = structuredClone(message);
+        queueMicrotask(() => {
+          if (!closed) listeners.forEach((listener) => listener(snapshot));
+        });
+      }
+    },
+    () => {},
+    { ...options, fastForward: humanIsOut }
+  );
+
+  function cancelBot(id: number) {
+    const job = pending.get(id);
+    if (!job) return;
+    clearTimeout(job.timer);
+    job.worker?.terminate();
+    pending.delete(id);
+  }
+
+  function advanceBots() {
+    if (closed || !state) return;
+    if (state.phase === "shop" && !shopProcessed) {
+      shopProcessed = true;
+      for (const bot of bots) {
+        const counts = botWeapons.get(bot) ?? {};
+        const money = state.players.find((player) => members[player.id] === bot)?.money ?? 0;
+        const purchase = BOT_WEAPONS[difficulty]
+          .map(findWeapon)
+          .find(
+            (weapon) => weapon && isForSale(weapon, settings.armsLevel) && weapon.price <= money && !counts[weapon.id]
+          );
+        if (purchase) rules.handle(bot, { type: "buy", weapon: purchase.id });
+        rules.handle(bot, { type: "ready" });
+      }
+    }
+
+    const ready =
+      state.phase === "playing" && !roundOver && field
+        ? field.tanks
+            .filter(
+              ({ id, energy }) =>
+                id !== 0 &&
+                energy > 0 &&
+                (settings.turns === "live" || (state?.turn?.player === id && state.turn.time > 0))
+            )
+            .map(({ id }) => id)
+        : [];
+    for (const id of pending.keys()) if (!ready.includes(id)) cancelBot(id);
+    for (const id of ready) if (!pending.has(id) && field) scheduleBot(id, field);
+  }
+
+  function scheduleBot(id: number, current: FieldState) {
+    const member = members[id];
+    const delay = humanIsOut(current) ? FAST_BOT_DELAY : BOT_DELAY;
+    const wait = settings.turns === "live" ? Math.max(delay, (reloadUntil.get(member) ?? 0) - Date.now()) : delay;
+    const timer = setTimeout(() => {
+      if (!field || closed) return;
+      const counts = botWeapons.get(member) ?? {};
+      const weapon = BOT_WEAPONS[difficulty].find((item) => counts[item] > 0) ?? DEFAULT_WEAPON;
+      const request: AimRequest = {
+        field,
+        shooter: id,
+        difficulty,
+        weapon,
+        attempt: attempts.get(id),
+        seed: Math.floor(random() * 2 ** 32)
+      };
+      const fire = (aim: ReturnType<typeof chooseAim>) => {
+        if (closed || pending.get(id) !== job || state?.phase !== "playing" || roundOver) return;
+        cancelBot(id);
+        if (!aim || !field?.tanks.some((tank) => tank.id === id && tank.energy > 0)) return;
+        if (settings.turns === "classic" && (state.turn?.player !== id || !state.turn.time)) return;
+        const { target, angle, power } = aim;
+        active.set(id, { target, angle, power, impactX: field.tanks.find((t) => t.id === id)?.x ?? 0 });
+        rules.handle(member, { type: "weapon", weapon });
+        rules.handle(member, { type: "aim", angle, power });
+        rules.handle(member, { type: "fire" });
+      };
+      const fallback = () => fire(chooseAim({ ...request, difficulty: difficulty === "hard" ? "normal" : difficulty }));
+      if (difficulty === "hard" && typeof Worker !== "undefined") {
+        try {
+          const worker = new Worker(new URL("./aim.worker.ts", import.meta.url), { type: "module" });
+          job.worker = worker;
+          worker.onmessage = ({ data }: MessageEvent<ReturnType<typeof chooseAim>>) => fire(data);
+          worker.onerror = fallback;
+          worker.postMessage(request);
+          return;
+        } catch {
+          fallback();
+          return;
+        }
+      }
+      fallback();
+    }, wait);
+    const job: { timer: ReturnType<typeof setTimeout>; worker?: Worker } = { timer };
+    pending.set(id, job);
+  }
+
+  rules.handle(HUMAN, { type: "create", mode: "online", name: "You", public: false, settings });
+  for (const bot of bots) rules.handle(bot, { type: "join", token, name: bot });
+  if (!identity) throw new Error("The local player could not be created");
+  const { room, playerKey } = identity;
+  initializing = false;
+
+  const api: Api = {
+    connected: true,
+    mismatch: null,
+    send: (message) => !closed && rules.handle(HUMAN, message),
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    }
+  };
+  return {
+    api,
+    room,
+    playerKey,
+    close() {
+      closed = true;
+      for (const id of pending.keys()) cancelBot(id);
+      listeners.clear();
+      rules.shutdown();
+    }
+  };
+}

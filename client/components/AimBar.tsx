@@ -8,6 +8,7 @@ interface Props {
   power: number;
   /** The most power the tank can fire with now: ten times its energy. */
   maxPower: number;
+  disabled?: boolean;
   onChange: (change: { angle?: number; power?: number }) => void;
 }
 
@@ -23,7 +24,17 @@ const HOLD_FAST = 12;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 /** A button that does its thing once when pressed, and again and again while it is held. */
-function HoldButton({ label, onStep, children }: { label: string; onStep: (held: number) => void; children: string }) {
+function HoldButton({
+  label,
+  onStep,
+  children,
+  disabled
+}: {
+  label: string;
+  onStep: (held: number) => void;
+  children: string;
+  disabled: boolean;
+}) {
   const timers = useRef<{ delay?: number; repeat?: number }>({});
   // The latest of what the button does: it changes with every step, while the timer stays the same
   const step = useRef(onStep);
@@ -34,7 +45,7 @@ function HoldButton({ label, onStep, children }: { label: string; onStep: (held:
     window.clearInterval(timers.current.repeat);
     timers.current = {};
   };
-  useEffect(() => stop, []);
+  useEffect(() => stop, [disabled]);
 
   const start = () => {
     stop();
@@ -48,9 +59,13 @@ function HoldButton({ label, onStep, children }: { label: string; onStep: (held:
     <button
       className="button bar__step"
       aria-label={label}
+      disabled={disabled}
       // A click is the one step of a press, also from the keyboard; holding adds the rest
       onClick={() => step.current(0)}
-      onPointerDown={start}
+      onPointerDown={(event) => {
+        if (event.pointerType === "touch") event.preventDefault();
+        start();
+      }}
       onPointerUp={stop}
       onPointerLeave={stop}
       onPointerCancel={stop}
@@ -66,7 +81,7 @@ function HoldButton({ label, onStep, children }: { label: string; onStep: (held:
  * the power as numbers, with buttons to change them. It takes little room, so that the playing
  * field has the rest. Holding a button repeats it.
  */
-export default function AimBar({ angle, power, maxPower, onChange }: Props) {
+export default function AimBar({ angle, power, maxPower, disabled = false, onChange }: Props) {
   const turn = (by: number) => onChange({ angle: clamp(angle + by, MIN_ANGLE, MAX_ANGLE) });
   const push = (by: number) => onChange({ power: clamp(power + by, MIN_POWER, maxPower) });
   const powerStep = (held: number) => (held > HOLD_FAST ? POWER_STEP_HELD : POWER_STEP);
@@ -76,7 +91,7 @@ export default function AimBar({ angle, power, maxPower, onChange }: Props) {
   return (
     <>
       <div className="bar__group" role="group" aria-label="Turret">
-        <HoldButton label="Turn the turret left" onStep={() => turn(1)}>
+        <HoldButton disabled={disabled} label="Turn the turret left" onStep={() => turn(1)}>
           ↺
         </HoldButton>
         <span className="bar__value">
@@ -85,19 +100,19 @@ export default function AimBar({ angle, power, maxPower, onChange }: Props) {
             {elevation}°{angle === 90 ? "" : angle < 90 ? " →" : " ←"}
           </output>
         </span>
-        <HoldButton label="Turn the turret right" onStep={() => turn(-1)}>
+        <HoldButton disabled={disabled} label="Turn the turret right" onStep={() => turn(-1)}>
           ↻
         </HoldButton>
       </div>
       <div className="bar__group" role="group" aria-label="Power">
-        <HoldButton label="Less power" onStep={(held) => push(-powerStep(held))}>
+        <HoldButton disabled={disabled} label="Less power" onStep={(held) => push(-powerStep(held))}>
           −
         </HoldButton>
         <span className="bar__value">
           <small>Power</small>
           <output aria-label="Power value">{power}</output>
         </span>
-        <HoldButton label="More power" onStep={(held) => push(powerStep(held))}>
+        <HoldButton disabled={disabled} label="More power" onStep={(held) => push(powerStep(held))}>
           +
         </HoldButton>
       </div>

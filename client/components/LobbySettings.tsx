@@ -25,6 +25,7 @@ interface Props {
   settings: RoomSettings;
   /** How many players are in the room: the maximum cannot go below it. */
   players: number;
+  solo?: boolean;
   /**
    * The settings as the host wants them: the latest that were asked for, also when the server has
    * not answered yet. A change is counted from these, so that quick clicks are counted one by one.
@@ -37,7 +38,7 @@ interface Props {
  * The settings of a game, for the one who sets it up to change: in the lobby of a hotseat game on
  * its screen, and on the front page when an online game is created.
  */
-export default function LobbySettings({ settings, players, current, change }: Props) {
+export default function LobbySettings({ settings, players, current, change, solo = false }: Props) {
   const setMaxPlayers = (by: number) => change({ maxPlayers: current().maxPlayers + by });
   const setRounds = (by: number) => change({ rounds: current().rounds + by });
   const setCash = (by: 1 | -1) => {
@@ -49,21 +50,21 @@ export default function LobbySettings({ settings, players, current, change }: Pr
   return (
     <>
       <div className="stepper">
-        <span id="max-players">Players at most</span>
+        <span id="max-players">{solo ? "Computer opponents" : "Players at most"}</span>
         <button
           type="button"
           className="button button--small"
-          aria-label="Fewer players"
+          aria-label={solo ? "Fewer computer opponents" : "Fewer players"}
           onClick={() => setMaxPlayers(-1)}
           disabled={settings.maxPlayers <= Math.max(MIN_PLAYERS, players)}
         >
           −
         </button>
-        <output aria-labelledby="max-players">{settings.maxPlayers}</output>
+        <output aria-labelledby="max-players">{settings.maxPlayers - (solo ? 1 : 0)}</output>
         <button
           type="button"
           className="button button--small"
-          aria-label="More players"
+          aria-label={solo ? "More computer opponents" : "More players"}
           onClick={() => setMaxPlayers(1)}
           disabled={settings.maxPlayers >= MAX_PLAYERS}
         >

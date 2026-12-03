@@ -1,5 +1,3 @@
-import { randomBytes, randomInt } from "crypto";
-
 import {
   ClientMessage,
   DEFAULT_MAX_WIND,
@@ -63,6 +61,8 @@ export const LINK_TOKEN_LENGTH = 20;
 const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 
 export interface RoomsOptions<Member = unknown> {
+  /** Browser-local matches can speed up projectile simulation and reloads after the human is out. */
+  fastForward?: (field: FieldState) => boolean;
   /** How often the join token of a room changes, in milliseconds. */
   tokenPeriod?: number;
   /** How long a room is kept when its screen is away, in milliseconds. */
@@ -184,13 +184,25 @@ interface Session<Member> {
   player: Player<Member> | null;
 }
 
+function randomInt(max: number) {
+  const values = new Uint32Array(1);
+  const limit = 2 ** 32 - (2 ** 32 % max);
+  do crypto.getRandomValues(values);
+  while (values[0] >= limit);
+  return values[0] % max;
+}
+
 function randomId(length: number) {
   let id = "";
   for (let i = 0; i < length; i++) id += ALPHABET[randomInt(ALPHABET.length)];
   return id;
 }
 
-const randomKey = () => randomBytes(16).toString("base64url");
+const randomKey = () =>
+  btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "");
 
 /**
  * The rooms of the game: who is in them and in what role. See docs/PROTOCOL.md.
@@ -199,6 +211,7 @@ const randomKey = () => randomBytes(16).toString("base64url");
  * that sends a message to a member and one that closes a member, so it can be tested without sockets.
  */
 class Rooms<Member> {
+  private readonly fastForward: RoomsOptions<Member>["fastForward"];
   private readonly rooms = new Map<string, Room<Member>>();
   private readonly tokens = new Map<string, Room<Member>>();
   private readonly sessions = new Map<Member, Session<Member>>();
@@ -229,6 +242,7 @@ class Rooms<Member> {
     private readonly close: (member: Member) => void,
     options: RoomsOptions<Member> = {}
   ) {
+    this.fastForward = options.fastForward;
     this.tokenPeriod = options.tokenPeriod ?? JOIN_TOKEN_PERIOD;
     this.roomTimeout = options.roomTimeout ?? ROOM_TIMEOUT;
     this.seed = options.seed;
@@ -782,8 +796,9 @@ class Rooms<Member> {
       if (Date.now() < player.reloadedAt) return this.refuse(member, "reloading", "fire");
       // The bigger the weapon, the longer the tank reloads after it
       const weapon = this.launch(room, player, tank);
-      player.reloadedAt = Date.now() + weapon.reload * 1000;
-      this.send(member, { type: "reload", time: weapon.reload * 1000 });
+      const time = (weapon.reload * 1000) / this.speed(room.field);
+      player.reloadedAt = Date.now() + time;
+      this.send(member, { type: "reload", time });
     }
     this.startTicker();
   }
@@ -991,18 +1006,23 @@ class Rooms<Member> {
     this.ticker = null;
   }
 
+  private speed(field: FieldState | null) {
+    return field && this.fastForward?.(field) ? 4 : 1;
+  }
+
   /** Moves the projectiles of all the rooms forward by the time of a tick, and tells the screens what happened. */
   private tick() {
     let flying = false;
     for (const room of this.rooms.values()) {
       if (!room.field || room.shots.length === 0) continue;
 
+      const speed = this.speed(room.field);
       let paid = false;
       // The changes to the dirt during a tick are told together: what digs changes it at every step
       const changes: TerrainChange[] = [];
       // The tanks are told with the dirt, also when only they changed: what burns them does not change the dirt
       let told = false;
-      for (let step = 0; step < (STEPS_PER_SECOND * SHOTS_INTERVAL) / 1000; step++) {
+      for (let step = 0; step < (speed * STEPS_PER_SECOND * SHOTS_INTERVAL) / 1000; step++) {
         // The parachutes of the players are among what they have: one that opens is used up
         const parachutes = Object.fromEntries(room.players.map((player) => [player.id, player.weapons.parachute ?? 0]));
         // With Suspend Dirt the dirt an explosion leaves in the air stays there, as often as the room is set to
@@ -1012,6 +1032,7 @@ class Rooms<Member> {
         room.shots = shots;
         for (const event of events) {
           if (event.event === "damage") {
+            told = true;
             // The one who fired is paid for the damage to others, and pays for the damage to itself
             const shooter = room.players.find((player) => player.id === event.by);
             if (shooter) shooter.money += damageReward(event.by === event.id, event.amount, event.energy === 0);
@@ -1060,19 +1081,33 @@ class Rooms<Member> {
           }
         }
       }
+      // When fast-forward starts, shorten live reloads that were already running.
+      const nextSpeed = this.speed(room.field);
+      if (nextSpeed !== speed && room.settings.turns === "live") {
+        const now = Date.now();
+        for (const player of room.players) {
+          const left = player.reloadedAt - now;
+          if (left <= 0) continue;
+          const time = Math.ceil((left * speed) / nextSpeed);
+          player.reloadedAt = now + time;
+          if (player.member) this.send(player.member, { type: "reload", time });
+        }
+      }
       if (told) this.show(room, { type: "terrain", changes, tanks: room.field.tanks });
       // The money of the players is in the state of the room
       if (paid) this.announce(room);
       // Also when the last one has gone: an empty list tells that nothing is in the air any more
       if (this.viewers(room).length > 0) {
-        const shots = room.shots.map(({ id, owner, weapon, x, y, part }) => ({
-          id,
-          owner,
-          weapon,
-          x: Math.round(x),
-          y: Math.round(y),
-          ...(part === undefined ? {} : { part })
-        }));
+        const shots = room.shots
+          .filter((shot) => !shot.landing)
+          .map(({ id, owner, weapon, x, y, part }) => ({
+            id,
+            owner,
+            weapon,
+            x: Math.round(x),
+            y: Math.round(y),
+            ...(part === undefined ? {} : { part })
+          }));
         this.show(room, { type: "shots", shots });
       }
       flying ||= room.shots.length > 0;

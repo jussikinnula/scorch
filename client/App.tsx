@@ -1,5 +1,6 @@
-import React from "react";
+import React, { lazy, Suspense, useRef } from "react";
 
+import { useButtonTouch } from "./hooks/useButtonTouch";
 import { useApiConnection } from "./hooks/useApiConnection";
 import SoundControls from "./components/SoundControls";
 import { useRoute } from "./hooks/useRoute";
@@ -11,6 +12,8 @@ import NewGame from "./views/NewGame";
 import Online from "./views/Online";
 import Play from "./views/Play";
 import Screen from "./views/Screen";
+
+const Solo = lazy(() => import("./views/Solo"));
 
 interface Props {
   /** The address of the backend. The default is the one given in the build. */
@@ -29,35 +32,40 @@ function defaultApiUrl() {
 }
 
 export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER_TESTING_MODE__ }: Props) {
+  const root = useRef<HTMLDivElement>(null);
+  useButtonTouch(root);
   const route = useRoute();
-  const api = useApiConnection(apiUrl);
+  const solo = route.view === "solo";
+  const api = useApiConnection(solo ? "" : apiUrl);
   // The pages before a game play the title music. A game chooses its own music (Screen and Controller),
   // and a phone that is the controller of a hotseat game is silent: the big screen plays for everyone.
   const outside = route.view === "home" || route.view === "online" || route.view === "new";
   useMusic(outside ? "title" : null, outside || route.view === "join");
 
   return (
-    <div className={`app app--${route.view}`}>
+    <div ref={root} className={`app app--${route.view}`}>
       <header className="app__header">
         <h1 className="app__title">
           <a href="#/">Scorch</a>
         </h1>
         {route.view !== "join" && route.view !== "controller" && <SoundControls className="app__sound" />}
-        <div
-          className="connection"
-          role="status"
-          aria-label={api.connected ? "Connected to the server" : "No connection to the server"}
-        >
-          {__COMMIT__ && <span>{__COMMIT__}</span>}
-          <span className={`connection__light${api.connected ? " connection__light--on" : ""}`} />
-        </div>
+        {!solo && (
+          <div
+            className="connection"
+            role="status"
+            aria-label={api.connected ? "Connected to the server" : "No connection to the server"}
+          >
+            {__COMMIT__ && <span>{__COMMIT__}</span>}
+            <span className={`connection__light${api.connected ? " connection__light--on" : ""}`} />
+          </div>
+        )}
       </header>
-      {api.mismatch === "backend-older" && (
+      {!solo && api.mismatch === "backend-older" && (
         <p className="app__mismatch" role="alert">
           The server is being updated. The game continues by itself in a moment.
         </p>
       )}
-      {api.mismatch === "backend-newer" && (
+      {!solo && api.mismatch === "backend-newer" && (
         <p className="app__mismatch" role="alert">
           The game has been updated. Reload the page to continue.{" "}
           <button className="button button--small" onClick={() => window.location.reload()}>
@@ -66,6 +74,11 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         </p>
       )}
       <main>
+        {solo && (
+          <Suspense fallback={<p role="status">Loading single player…</p>}>
+            <Solo />
+          </Suspense>
+        )}
         {route.view === "home" && <Home api={api} />}
         {route.view === "online" && <Online api={api} />}
         {route.view === "new" && <NewGame api={api} />}
