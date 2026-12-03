@@ -1889,6 +1889,59 @@ input::placeholder {
   }
 }
 
+/* Keep the item list and Ready reachable when the browser leaves little vertical space. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .app:has(.shop) {
+    padding: max(0.25rem, env(safe-area-inset-top)) max(0.25rem, env(safe-area-inset-right))
+      max(0.25rem, env(safe-area-inset-bottom)) max(0.25rem, env(safe-area-inset-left));
+    gap: 0.25rem;
+    overflow-y: auto;
+  }
+
+  .app:has(.shop) .app__header {
+    flex: none;
+  }
+
+  .app:has(.shop) .app__title {
+    font-size: 1.25rem;
+  }
+
+  .view.controller:has(.shop) {
+    padding: 0.5rem;
+  }
+
+  .view.controller:has(.shop) .controller__top {
+    display: none;
+  }
+
+  .view.controller:has(.shop) .controller__status {
+    min-height: 1.6rem;
+    padding-right: 9rem;
+  }
+
+  .view.controller:has(.shop) .controller__leave {
+    top: 0.4rem;
+    right: 0.5rem;
+    padding: 0.25rem 0.5rem;
+  }
+
+  .view .shop__money {
+    margin-bottom: 0.25rem;
+    font-size: 1.25rem;
+  }
+
+  .shop__items {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    column-gap: 0.75rem;
+    min-height: 3rem;
+  }
+
+  .shop__ready {
+    margin-top: 0.25rem;
+    padding: 0.35rem;
+  }
+}
+
 /* The bar of an online round keeps its height when its controls give way to a message, so that the
    field under it does not move */
 .bar {
