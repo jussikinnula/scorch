@@ -26,6 +26,7 @@ import {
 import { launch, Shot, stepShots, STEPS_PER_SECOND } from "../shared/sim/shots";
 import { changeWind, createField, removeTank } from "../shared/sim/field";
 import { createRandom, Random } from "../shared/sim/random";
+import { drawScenery, strikeLightning } from "../shared/sim/weather";
 import { findAccessory } from "../shared/accessories";
 import {
   damageReward,
@@ -148,6 +149,7 @@ interface Room<Member> {
   field: FieldState | null;
   /** What is random in the round that is being played is drawn from this. */
   random: Random;
+  weather: Random;
   /** The projectiles in the air. */
   shots: Shot[];
   nextShot: number;
@@ -483,6 +485,7 @@ class Rooms<Member> {
       screen: null,
       field: null,
       random: Math.random,
+      weather: Math.random,
       shots: [],
       nextShot: 1,
       round: 0,
@@ -880,6 +883,7 @@ class Rooms<Member> {
     this.begin(room);
     this.announce(room);
     this.sendField(room);
+    this.lightning(room);
   }
 
   /** The shop closes when every player who is connected is ready. */
@@ -993,7 +997,20 @@ class Rooms<Member> {
       if (alive.has(id)) next = id;
     }
     this.setTurn(room, next);
+    if (next !== null) this.lightning(room);
     this.announce(room);
+  }
+
+  private lightning(room: Room<Member>) {
+    if (!room.field) return;
+    const strike = strikeLightning(room.field, room.weather);
+    if (!strike) return;
+    const { x, y, tank } = strike;
+    this.show(room, { type: "beam", x1: x, y1: 0, x2: x, y2: y, weapon: "lightning" });
+    if (!tank) return;
+    const player = room.players.find(({ id }) => id === tank.id);
+    if (player?.member) this.send(player.member, { type: "energy", energy: tank.energy, shield: tank.shield });
+    this.show(room, { type: "terrain", changes: [], tanks: room.field.tanks });
   }
 
   /** Starts moving the projectiles, if they are not moving already. */
@@ -1229,7 +1246,9 @@ class Rooms<Member> {
   /** Starts the game: makes the playing field and tells each player the aim of its tank. */
   private begin(room: Room<Member>) {
     // Each round has a terrain of its own, also when the seed is fixed for a test
-    const random = createRandom((this.seed ?? randomInt(2 ** 32)) + room.round);
+    const seed = (this.seed ?? randomInt(2 ** 32)) + room.round;
+    const random = createRandom(seed);
+    room.weather = createRandom(seed ^ 0x9e3779b9);
     room.random = random;
     room.phase = "playing";
     room.round += 1;
@@ -1254,6 +1273,7 @@ class Rooms<Member> {
       room.settings.maxWind,
       room.settings.walls
     );
+    room.field.scenery = drawScenery(room.weather);
     for (const player of room.players) {
       this.sendOwnAim(room, player);
       this.sendWeapons(player);

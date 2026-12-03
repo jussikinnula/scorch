@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 16;
+export const PROTOCOL_VERSION = 17;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -287,6 +287,16 @@ export type TerrainChange =
   /** Liquid dirt is poured on the ground at a column: it flows downhill, fills the holes it reaches and sets. The amount is in pixels of dirt. */
   | { op: "pour"; x: number; amount: number };
 
+export const SKIES = ["plain", "storm", "stars", "shaded", "sunset"] as const;
+export const GROUND_PALETTES = ["earth", "sand", "grass", "snow", "rock"] as const;
+
+export interface Scenery {
+  sky: (typeof SKIES)[number];
+  ground: (typeof GROUND_PALETTES)[number];
+  /** Makes the sky details identical on every screen. */
+  seed: number;
+}
+
 /** The playing field at the start of a round. */
 export interface FieldState {
   width: number;
@@ -297,6 +307,7 @@ export interface FieldState {
    * A column of plain ground is one pair, e.g. [412, 720].
    */
   terrain: number[][];
+  scenery?: Scenery;
   tanks: TankState[];
   /** The wind of the round, as in the state of the room. */
   wind: number;
@@ -445,7 +456,7 @@ export type ServerMessage =
    * same id while it spreads: each telling is all of it. It burns for a moment after the last one.
    */
   | { type: "burn"; id: number; x: number; depths: number[]; weapon: string }
-  /** To those who show the playing field: a beam went from one point to another (Laser). It is shown for a moment. */
+  /** To those who show the playing field: a beam went from one point to another (Laser or lightning). It is shown for a moment. */
   | { type: "beam"; x1: number; y1: number; x2: number; y2: number; weapon: string }
   /** To those who show the playing field: the dirt changed, and the tanks are as they are after it: where, and with what energy. */
   | { type: "terrain"; changes: TerrainChange[]; tanks: TankState[] }

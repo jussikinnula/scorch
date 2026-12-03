@@ -1,7 +1,14 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DEFAULT_MAX_PLAYERS, MAX_NAME_LENGTH, RoomState, ServerMessage, defaultSettings } from "../shared/protocol";
+import {
+  DEFAULT_MAX_PLAYERS,
+  MAX_NAME_LENGTH,
+  RoomState,
+  ServerMessage,
+  TURN_TIME,
+  defaultSettings
+} from "../shared/protocol";
 import Rooms, { JOIN_TOKEN_LENGTH, LINK_TOKEN_LENGTH, ROOM_ID_LENGTH, RoomsOptions } from "./rooms";
 
 /** A connection of a test: it collects what the rooms send to it. */
@@ -234,6 +241,21 @@ describe("Rooms", () => {
         expiresIn: TOKEN_PERIOD - 10000
       });
     });
+  });
+
+  it("draws one round theme and rolls for storm lightning on each Classic turn", () => {
+    rooms.shutdown();
+    rooms = createRooms({ seed: 367, shopTime: 0 });
+    const screen = createRoom();
+    joinRoom(screen, "Ann");
+    joinRoom(screen, "Bob");
+    rooms.handle(screen, { type: "start" });
+    expect(last(screen, "field").field.scenery?.sky).toBe("storm");
+    expect(all(screen, "beam")).toHaveLength(1);
+    expect(last(screen, "beam")).toMatchObject({ weapon: "lightning", y1: 0 });
+    vi.advanceTimersByTime(TURN_TIME);
+    expect(all(screen, "beam")).toHaveLength(2);
+    expect(last(screen, "beam")).toMatchObject({ weapon: "lightning" });
   });
 
   describe("the lobby", () => {
