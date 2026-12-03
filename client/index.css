@@ -1772,6 +1772,8 @@ input::placeholder {
   left: 50%;
   transform: translate(-50%, -50%);
   width: min(32rem, 90%);
+  max-height: calc(100% - 1rem);
+  overflow: auto;
   padding: 1rem 1.5rem;
   --text: var(--ink);
   --dim: var(--ink-dim);
@@ -1992,6 +1994,15 @@ input::placeholder {
   flex: none;
 }
 
+.online .bar {
+  block-size: var(--round-bar-height, auto);
+}
+
+.online .play__field {
+  position: absolute;
+  inset: 0;
+}
+
 /* The inventory: what the tank has to use or wear, one under another on a plate */
 .gear__list {
   display: flex;
@@ -2145,6 +2156,8 @@ input::placeholder {
     --solo-top: max(0.25rem, env(safe-area-inset-top));
     --solo-bottom: max(0.25rem, env(safe-area-inset-bottom));
     --solo-right: env(safe-area-inset-right, 0px);
+    width: 100dvw;
+    margin-inline: 0;
     padding-inline: 0;
   }
 
@@ -2167,12 +2180,8 @@ input::placeholder {
     min-height: 0;
   }
 
-  .online--solo .play__field {
-    position: absolute;
-    inset: 0;
-  }
-
   .online--solo .bar {
+    block-size: auto;
     align-content: start;
     overflow-y: auto;
   }

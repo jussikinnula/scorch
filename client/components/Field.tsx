@@ -68,6 +68,7 @@ interface Props {
    * whole window: so it is in an online game, where the controls are on the same page.
    */
   boxed?: boolean;
+  solo?: boolean;
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -78,9 +79,14 @@ export interface Layout {
 }
 
 /** Fits the entire field at its native aspect ratio, centered in the available canvas. */
-export function layoutField(field: { width: number; height: number }, width: number, height: number): Layout {
+export function layoutField(
+  field: { width: number; height: number },
+  width: number,
+  height: number,
+  alignLeft = false
+): Layout {
   const scale = Math.min(width / field.width, height / field.height);
-  return { scale, left: (width - field.width * scale) / 2, top: (height - field.height * scale) / 2 };
+  return { scale, left: alignLeft ? 0 : (width - field.width * scale) / 2, top: (height - field.height * scale) / 2 };
 }
 
 /** The colour of the dirt. The themes of the original, with their own colours of land and sky, come later. */
@@ -833,7 +839,7 @@ function useCanvasSize(canvas: React.RefObject<HTMLCanvasElement | null>, boxed:
 }
 
 /** The playing field: the terrain, the tanks and what flies, drawn on a canvas that covers the whole window. */
-export default function Field({ field, players, bubbles, action, turn, boxed = false }: Props) {
+export default function Field({ field, players, bubbles, action, turn, boxed = false, solo = false }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
     of: number[][];
@@ -853,11 +859,12 @@ export default function Field({ field, players, bubbles, action, turn, boxed = f
     const context = canvas.current?.getContext("2d");
     if (!context) return;
 
+    const landscape = window.matchMedia?.("(orientation: landscape) and (max-height: 500px) and (min-width: 520px)");
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
       const { field, players, bubbles, action, turn, width, height } = scene.current;
-      const layout = layoutField(field, width, height);
+      const layout = layoutField(field, width, height, solo && landscape?.matches);
       if (action !== lastAction) {
         tails.current.clear();
         shown.current.clear();
@@ -901,7 +908,7 @@ export default function Field({ field, players, bubbles, action, turn, boxed = f
     };
     draw();
     return () => window.cancelAnimationFrame(frame);
-  }, []);
+  }, [solo]);
 
   return (
     <canvas

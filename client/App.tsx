@@ -1,5 +1,6 @@
-import React, { lazy, Suspense } from "react";
+import React, { lazy, Suspense, useRef } from "react";
 
+import { useButtonTouch } from "./hooks/useButtonTouch";
 import { useApiConnection } from "./hooks/useApiConnection";
 import SoundControls from "./components/SoundControls";
 import { useRoute } from "./hooks/useRoute";
@@ -31,6 +32,8 @@ function defaultApiUrl() {
 }
 
 export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER_TESTING_MODE__ }: Props) {
+  const root = useRef<HTMLDivElement>(null);
+  useButtonTouch(root);
   const route = useRoute();
   const solo = route.view === "solo";
   const api = useApiConnection(solo ? "" : apiUrl);
@@ -40,7 +43,7 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
   useMusic(outside ? "title" : null, outside || route.view === "join");
 
   return (
-    <div className={`app app--${route.view}`}>
+    <div ref={root} className={`app app--${route.view}`}>
       <header className="app__header">
         <h1 className="app__title">
           <a href="#/">Scorch</a>

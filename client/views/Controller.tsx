@@ -60,7 +60,8 @@ export default function Controller({ api, room, online = false, field, onAim, lo
   /** What is left of the shield of the tank, 0 when it has none. */
   const [shield, setShield] = useState(0);
   /** The result of the round that just ended, until the next round starts. */
-  const [result, setResult] = useState<{ round: number; winner: number | null } | null>(null);
+  const [result, setResult] = useState<{ round: number; winner: number | null; barHeight?: number } | null>(null);
+  const aimBar = useRef<HTMLDivElement>(null);
   // The turns of the classic mode: whose it is, and how long that player still has
   const turn = state?.turn ?? null;
   const myTurn = turn !== null && turn.player === self && turn.time > 0;
@@ -143,7 +144,11 @@ export default function Controller({ api, room, online = false, field, onAim, lo
       // A whole tank after a round has ended is the start of the next round
       if (message.energy === MAX_ENERGY) setResult(null);
     } else if (message.type === "roundOver") {
-      setResult({ round: message.round, winner: message.winner });
+      setResult({
+        round: message.round,
+        winner: message.winner,
+        barHeight: aimBar.current?.getBoundingClientRect().height
+      });
     } else if (message.type === "reload") {
       setReload({ until: performance.now() + message.time, time: message.time });
     } else if (message.type === "weapons") {
@@ -255,7 +260,13 @@ export default function Controller({ api, room, online = false, field, onAim, lo
     const name = (id: number) => state.players.find((player) => player.id === id)?.name ?? "?";
     return (
       <section className={`controller online${localPlayerKey ? " online--solo" : ""}`}>
-        <div className="bar">
+        <div
+          ref={aimBar}
+          className="bar"
+          style={
+            result?.barHeight ? ({ "--round-bar-height": `${result.barHeight}px` } as React.CSSProperties) : undefined
+          }
+        >
           <div className="bar__status">
             <h2 className="bar__name">
               <span className="players__color" style={{ background: playerColor(me.id) }} />
