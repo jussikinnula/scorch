@@ -15,6 +15,12 @@ jobs:
         with:
           node-version: "22"
       - run: npm ci
+      # Every pull request raises the version, so that two builds of main never have the same one
+      - name: The version is newer than in the base branch
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --depth=1 origin ${{ github.base_ref }}
+          npm run check:version -- origin/${{ github.base_ref }}
       - run: npm run lint
       - run: npm run format
       - run: npm run typecheck
