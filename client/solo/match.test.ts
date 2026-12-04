@@ -83,7 +83,7 @@ describe("single player match", () => {
       send({ type: "weapon", weapon: "baby-nuke" });
       send({ type: "aim", angle: 90, power: 100 });
       send({ type: "fire" });
-      await vi.advanceTimersByTimeAsync(4000);
+      await vi.advanceTimersByTimeAsync(8000);
       expect(messages.some((message) => message.type === "energy" && message.energy === 0)).toBe(true);
       expect(
         messages.some(

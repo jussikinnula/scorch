@@ -1,4 +1,4 @@
-import { FieldState, TankState } from "../protocol";
+import { FieldState, SHOTS_INTERVAL, TankState } from "../protocol";
 import { SHIELD_RADIUS, TANK_HEIGHT, TANK_WIDTH, TURRET_LENGTH } from "./field";
 import { DEFLECT_COST, PARACHUTE_THRESHOLD, REPEL_COST, REPEL_HEIGHT, REPEL_WIDTH } from "../accessories";
 import {
@@ -122,11 +122,23 @@ const ROLLER_HEIGHT = 3;
 export const FALL_DAMAGE = 1;
 export const FALL_GRAVITY = 900;
 
+/** The fraction of the animation spent growing to full radius. */
+export const EXPLOSION_GROWTH = 0.25;
+
+/** Plasma clouds linger longer than the other explosions. */
+export function explosionTime(radius: number, weapon?: string) {
+  return (400 + radius * 5) * (weapon === "nuke" || weapon === "baby-nuke" || weapon === "plasma-blast" ? 2 : 1);
+}
+
 /** A projectile in the air, or one that rolls along the ground. */
 export interface Shot {
   id: number;
   /** A pending landing keeps the turn open but is not a visible projectile. */
   landing?: { tank: number; damage: number; steps: number };
+  /** The original projectile shared by the warheads, bounces and pending blasts of a shot. */
+  blastGroup?: number;
+  /** A crater opens at peak radius; gravity waits until its whole group has finished. */
+  settlement?: { ops: TerrainOp[]; steps: number; crater: { op: TerrainOp; at: number } };
   /** The id of the player who fired it. */
   owner: number;
   /** The id of the weapon. */
@@ -203,6 +215,7 @@ export type ShotEvent =
 interface World {
   parachutes: Record<number, number>;
   hangs: () => boolean;
+  settleAfterBlast: (at: { x: number; y: number }, settlement: NonNullable<Shot["settlement"]>, shot: Shot) => void;
   land: (tank: TankState, damage: number, fall: number, by: number) => void;
 }
 
@@ -281,29 +294,42 @@ function detonate(
   field: FieldState,
   weapon: Weapon,
   at: { x: number; y: number },
-  by: number,
+  shot: Shot,
   events: ShotEvent[],
   world: World,
   r = blastRadius(weapon),
   part?: number
 ) {
+  const by = shot.owner;
   if (weapon.kind === "tracer") return;
   if (weapon.kind === "disrupter") {
     // An Earth Disrupter brings down all the dirt that hangs in the air, everywhere
     events.push({ event: "explode", ...at, radius: DISRUPTER_FLASH, weapon: weapon.id });
     return changeField(field, [{ op: "settle" }], null, by, events, world);
   }
-  const ops: TerrainOp[] = [{ op: weapon.kind === "dirt" ? "fill" : "carve", ...at, r }, ...settling(world)];
+  const cut: TerrainOp = { op: weapon.kind === "dirt" ? "fill" : "carve", ...at, r };
+  const settle = settling(world);
   events.push({ event: "explode", ...at, radius: r, weapon: weapon.id, ...(part === undefined ? {} : { part }) });
-  // The charge of a sandhog comes from below, where a shield does not reach
   const nuke = weapon.id === "nuke" || weapon.id === "baby-nuke";
   const harm = {
-    // When a nuke hits below a tank, its crater can make the tank fall. Only the landing hurts it.
     to: (tank: TankState) => (nuke && at.y > tank.y ? 0 : damageTo(tank, at.x, at.y, r, weapon.damage)),
-    through: weapon.kind === "sandhog",
-    deferFall: (tank: TankState) => nuke && at.y > tank.y
+    through: weapon.kind === "sandhog"
   };
-  changeField(field, ops, weapon.damage > 0 ? harm : null, by, events, world);
+  if (["blast", "mirv", "funky", "leapfrog", "roller"].includes(weapon.kind)) {
+    // Exposed tanks take blast damage at impact. The crater opens at full radius, and gravity waits for the fade.
+    for (const tank of field.tanks) damageTank(tank, blastDamage(tank, harm, by, events), by, events);
+    const duration = explosionTime(r, weapon.id);
+    // Allow one broadcast interval so the terrain update cannot arrive ahead of the visible blast.
+    const stepsAt = (ms: number) => Math.ceil(((ms + SHOTS_INTERVAL) * STEPS_PER_SECOND) / 1000);
+    const steps = stepsAt(duration);
+    world.settleAfterBlast(
+      at,
+      { ops: settle, steps, crater: { op: cut, at: steps - stepsAt(duration * EXPLOSION_GROWTH) } },
+      shot
+    );
+  } else {
+    changeField(field, [cut, ...settle], weapon.damage > 0 ? harm : null, by, events, world);
+  }
 }
 
 /** The least radius of a Plasma Blast, with no batteries, in pixels of the original game: as in its manual. */
@@ -451,7 +477,7 @@ function digShot(field: FieldState, shot: Shot, weapon: Weapon, alone: boolean, 
   const r = (weapon.kind === "sandhog" ? SANDHOG_TUNNEL : weapon.radius) * ORIGINAL_SCALE;
   const length = (weapon.tunnel ?? 0) * ORIGINAL_SCALE;
   const end = (at: { x: number; y: number }, onward = false): Shot | null => {
-    if (weapon.kind === "sandhog") detonate(field, weapon, at, shot.owner, events, world);
+    if (weapon.kind === "sandhog") detonate(field, weapon, at, shot, events, world);
     else if (alone) changeField(field, settling(world), null, shot.owner, events, world);
     if (!onward || !dig.left) return null;
     const level = Math.cos(dig.angle) < 0 ? Math.PI : 0;
@@ -514,32 +540,36 @@ function charge(field: FieldState, weapon: Weapon, shot: Shot, events: ShotEvent
  *
  * @param harm What damages tanks, if something does: how much it takes from a tank, and whether it gets through a shield.
  */
+interface BlastHarm {
+  to: (tank: TankState) => number;
+  through?: boolean;
+}
+
+function blastDamage(tank: TankState, harm: BlastHarm, by: number, events: ShotEvent[]) {
+  if (tank.energy <= 0) return 0;
+  const amount = harm.to(tank);
+  if (amount <= 0 || tank.shield <= 0 || by === tank.id || harm.through) return amount;
+  const taken = Math.min(tank.shield, amount);
+  tank.shield -= taken;
+  if (tank.shield === 0) dropShield(tank);
+  events.push({ event: "shield", id: tank.id, amount: taken, by });
+  return amount - taken;
+}
+
 function changeField(
   field: FieldState,
   ops: TerrainOp[],
-  harm: { to: (tank: TankState) => number; through?: boolean; deferFall?: (tank: TankState) => boolean } | null,
+  harm: BlastHarm | null,
   by: number,
   events: ShotEvent[],
-  world: World
+  world: World,
+  delayFalls = false
 ) {
   ops.forEach((op) => applyTerrainOp(field.terrain, op, field.height));
   for (const tank of field.tanks) {
-    let amount = 0;
-    if (harm && tank.energy > 0) {
-      // The damage is by where the tank was when the explosion happened, before it came down
-      amount = harm.to(tank);
-      // A shield takes the damage of the shots of others, as long as it lasts. It never protects from one's own shot.
-      if (amount > 0 && tank.shield > 0 && by !== tank.id && !harm.through) {
-        const taken = Math.min(tank.shield, amount);
-        tank.shield -= taken;
-        if (tank.shield === 0) dropShield(tank);
-        amount -= taken;
-        events.push({ event: "shield", id: tank.id, amount: taken, by });
-      }
-    }
+    const amount = harm ? blastDamage(tank, harm, by, events) : 0;
     // A tank falls with the ground under it, and the fall hurts it. Dirt that lands on it does not lift it.
     // What it falls to is the dirt below it: dirt that hangs above it is not ground
-    const deferFall = tank.energy > 0 && harm?.deferFall?.(tank);
     const fall = groundBelow(field.terrain, tank.x, tank.y, field.height) - tank.y;
     tank.y += fall;
     let hurt = Math.floor((fall / ORIGINAL_SCALE) * FALL_DAMAGE);
@@ -549,7 +579,7 @@ function changeField(
       hurt = 0;
       events.push({ event: "parachute", id: tank.id });
     }
-    if (deferFall && fall > 0) world.land(tank, hurt, fall, by);
+    if (delayFalls && tank.energy > 0 && fall > 0) world.land(tank, hurt, fall, by);
     else damageTank(tank, amount + hurt, by, events);
   }
   events.push({ event: "terrain", ops });
@@ -585,7 +615,7 @@ function rollShot(field: FieldState, shot: Shot, weapon: Weapon, events: ShotEve
   const roll = { ...shot.roll! };
   const ground = (x: number) => groundAt(field.terrain, x, field.height);
   const explode = (x: number) => {
-    detonate(field, weapon, { x, y: ground(x) }, shot.owner, events, world);
+    detonate(field, weapon, { x, y: ground(x) }, shot, events, world);
     return null;
   };
   const atTank = (x: number) =>
@@ -656,6 +686,17 @@ export function stepShots(
   const world: World = {
     parachutes,
     hangs,
+    settleAfterBlast: (at, settlement, shot) =>
+      flying.push({
+        ...at,
+        id: nextId(),
+        owner: shot.owner,
+        weapon: shot.weapon,
+        vx: 0,
+        vy: 0,
+        blastGroup: shot.blastGroup ?? shot.id,
+        settlement
+      }),
     land: (tank, damage, fall, by) =>
       flying.push({
         id: nextId(),
@@ -670,6 +711,15 @@ export function stepShots(
   };
 
   for (const [index, shot] of shots.entries()) {
+    if (shot.settlement) {
+      const { steps, crater } = shot.settlement;
+      if (crater.at === steps - 1) {
+        applyTerrainOp(field.terrain, crater.op, field.height);
+        events.push({ event: "terrain", ops: [crater.op] });
+      }
+      flying.push({ ...shot, settlement: { ...shot.settlement, steps: Math.max(0, steps - 1) } });
+      continue;
+    }
     if (shot.landing) {
       const { steps, tank: id, damage } = shot.landing;
       if (steps > 1) flying.push({ ...shot, landing: { ...shot.landing, steps: steps - 1 } });
@@ -812,7 +862,7 @@ export function stepShots(
       const at = { x: Math.round(hit.x), y: Math.round(hit.y) };
       // On a tank a digger fizzles, and a sandhog goes off as the one charge it still is
       if (!hit.tank) flying.push(...burrow(weapon, shot, at, { vx, vy }, nextId, events));
-      else if (weapon.kind === "sandhog") detonate(field, weapon, at, shot.owner, events, world);
+      else if (weapon.kind === "sandhog") detonate(field, weapon, at, shot, events, world);
     } else if (hit && weapon.kind === "liquid") {
       const at = { x: Math.min(field.width - 1, Math.max(0, Math.round(hit.x))), y: Math.round(hit.y) };
       flying.push({ ...shot, ...at, vx: 0, vy: 0, pour: { left: weapon.amount ?? 0 } });
@@ -827,17 +877,25 @@ export function stepShots(
       const stage = shot.stage ?? 0;
       const last = LEAP_FROG_RADII.length - 1;
       const r = LEAP_FROG_RADII[Math.min(stage, last)] * ORIGINAL_SCALE;
-      detonate(field, weapon, at, shot.owner, events, world, r);
+      detonate(field, weapon, at, shot, events, world, r);
       if (stage < last) {
         // From a tank it leaps straight up, and comes down on it again: that is what makes it good against shields
         const leap = hit.tank ? 0 : Math.max(LEAP_LEAST, Math.abs(vx) * LEAP_KEEP) * (vx < 0 ? -1 : 1);
-        flying.push({ ...shot, ...at, vx: leap, vy: -LEAP_SPEED, stage: stage + 1 });
+        flying.push({
+          ...shot,
+          ...at,
+          vx: leap,
+          vy: -LEAP_SPEED,
+          leaving: true,
+          stage: stage + 1,
+          blastGroup: shot.blastGroup ?? shot.id
+        });
       }
     } else if (hit) {
       // A MIRV that hits something on its way up goes off as the one warhead it still is
       const at = { x: Math.round(hit.x), y: Math.round(hit.y) };
       const r = shot.size === undefined ? undefined : Math.round(blastRadius(weapon) * shot.size);
-      detonate(field, weapon, at, shot.owner, events, world, r, shot.part);
+      detonate(field, weapon, at, shot, events, world, r, shot.part);
       if (weapon.kind === "funky" && !shot.warhead) {
         // A Funky Bomb throws bombs around where it went off: each of them explodes where it comes down
         for (let i = 0; i < FUNKY_BOMBS; i++) {
@@ -853,6 +911,7 @@ export function stepShots(
             ...shot,
             ...at,
             id: nextId(),
+            blastGroup: shot.blastGroup ?? shot.id,
             warhead: true,
             leaving: true,
             part: i,
@@ -869,10 +928,32 @@ export function stepShots(
       const warheads = weapon.warheads ?? MIRV_WARHEADS;
       for (let i = 0; i < warheads; i++) {
         const spread = (i - (warheads - 1) / 2) * MIRV_SPREAD;
-        flying.push({ ...shot, ...to, id: i === 0 ? shot.id : nextId(), warhead: true, vx: vx + spread, vy });
+        flying.push({
+          ...shot,
+          ...to,
+          id: i === 0 ? shot.id : nextId(),
+          blastGroup: shot.id,
+          warhead: true,
+          vx: vx + spread,
+          vy
+        });
       }
     } else {
       flying.push({ ...shot, ...to, vx, vy, leaving, ...(repelled ? { repelled } : {}) });
+    }
+  }
+  const ready = flying.filter((shot) => shot.settlement?.steps === 0);
+  if (ready.length > 0) {
+    const groups = new Set(ready.map((shot) => shot.blastGroup));
+    // Settling affects the whole field, so wait for visible blasts and the rest of their groups.
+    const waiting = flying.some((shot) =>
+      shot.settlement ? shot.settlement.steps > 0 : shot.blastGroup !== undefined && groups.has(shot.blastGroup)
+    );
+    if (!waiting) {
+      // One settle operation suffices, even if several craters requested it.
+      const source = ready.find((shot) => shot.settlement!.ops.length > 0) ?? ready[0];
+      changeField(field, source.settlement!.ops, null, source.owner, events, world, true);
+      return { shots: flying.filter((shot) => !shot.settlement), events };
     }
   }
   return { shots: flying, events };

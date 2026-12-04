@@ -2,13 +2,15 @@
 import { describe, expect, it } from "vitest";
 
 import { DEFLECT_COST, REPEL_COST, REPEL_WIDTH } from "../accessories";
-import { FieldState, TankState } from "../protocol";
+import { FieldState, SHOTS_INTERVAL, TankState } from "../protocol";
 import { FIELD_HEIGHT, FIELD_WIDTH, TANK_HEIGHT, TANK_WIDTH, TURRET_LENGTH } from "./field";
 import {
   BABY_MISSILE_RADIUS,
   blastRadius,
   damageTo,
   DIG_SPEED,
+  EXPLOSION_GROWTH,
+  explosionTime,
   GRAVITY,
   launch,
   Shot,
@@ -41,17 +43,19 @@ const flatField = (ground: number, tanks: Partial<TankState>[] = []): FieldState
 });
 
 /** Flies a projectile until it is gone or has exploded. */
-const fly = (field: FieldState, shot: Shot) => {
+const fly = (field: FieldState, shot: Shot, untilRest = false) => {
   let shots = [shot];
   let steps = 0;
   let highest = shot.y;
+  const events = [];
   for (; shots.length > 0 && steps < 100000; steps++) {
     const result = stepShots(field, shots);
     if (result.shots[0]) highest = Math.min(highest, result.shots[0].y);
-    if (result.events.length > 0) return { steps, highest, events: result.events };
+    events.push(...result.events);
+    if (!untilRest && events.length > 0) return { steps, highest, events };
     shots = result.shots;
   }
-  return { steps, highest, events: [] };
+  return { steps, highest, events };
 };
 
 describe("the terrain", () => {
@@ -184,17 +188,19 @@ describe("a projectile", () => {
     const field = flatField(600);
     const { events } = fly(
       field,
-      launch({ id: 0, x: 200, y: 600, angle: 60, power: 300, energy: 100, shield: 0, shieldMax: 0 }, 1)
+      launch({ id: 0, x: 200, y: 600, angle: 60, power: 300, energy: 100, shield: 0, shieldMax: 0 }, 1),
+      true
     );
 
-    const [explosion, terrain] = events;
-    expect(events).toHaveLength(2);
+    const [explosion, terrain, settlement] = events;
+    expect(events).toHaveLength(3);
     expect(explosion).toMatchObject({ event: "explode", y: 600, radius: BABY_MISSILE_RADIUS });
     const { x } = explosion as { x: number };
     expect(terrain).toEqual({
       event: "terrain",
-      ops: [{ op: "carve", x, y: 600, r: BABY_MISSILE_RADIUS }, { op: "settle" }]
+      ops: [{ op: "carve", x, y: 600, r: BABY_MISSILE_RADIUS }]
     });
+    expect(settlement).toEqual({ event: "terrain", ops: [{ op: "settle" }] });
     // A crater: deepest in the middle, nothing at its edge
     expect(field.terrain[x]).toEqual([600 + BABY_MISSILE_RADIUS + 1, FIELD_HEIGHT]);
     expect(field.terrain[x + BABY_MISSILE_RADIUS + 1]).toEqual([600, FIELD_HEIGHT]);
@@ -224,7 +230,7 @@ describe("a projectile", () => {
 
   it("brings the tanks down with the ground under them", () => {
     const field = flatField(600, [{ x: 100 }, { x: 700 }]);
-    fly(field, { id: 1, owner: 0, weapon: "baby-missile", x: 705, y: 300, vx: 0, vy: 0 });
+    fly(field, { id: 1, owner: 0, weapon: "baby-missile", x: 705, y: 300, vx: 0, vy: 0 }, true);
     expect(field.tanks[1].y).toBeGreaterThan(600);
     expect(field.tanks[1].y).toBe(field.terrain[700][0]);
     expect(field.tanks[0].y).toBe(600);
@@ -301,9 +307,11 @@ describe("the damage of an explosion", () => {
 
   it("destroys a tank with a Baby Nuke that comes down on it, and a wreck does not stop projectiles or take damage", () => {
     const field = flatField(600, [{ x: 100 }, { x: 700 }]);
-    const { events } = fly(field, { id: 1, owner: 0, weapon: "baby-nuke", x: 700, y: 300, vx: 0, vy: 0 });
+    const { events } = fly(field, { id: 1, owner: 0, weapon: "baby-nuke", x: 700, y: 300, vx: 0, vy: 0 }, true);
     expect(field.tanks[1]).toMatchObject({ energy: 0, power: 0 });
-    expect(events).toContainEqual({ event: "damage", id: 1, energy: 0, amount: 100, by: 0 });
+    const damage = events.filter((event) => event.event === "damage").filter((event) => event.id === 1);
+    expect(damage).toHaveLength(2);
+    expect(damage.reduce((total, event) => total + event.amount, 0)).toBe(100);
 
     const ground = field.tanks[1].y;
     const next = fly(field, { id: 2, owner: 0, weapon: "baby-missile", x: 700, y: 300, vx: 0, vy: 0 });
@@ -364,7 +372,7 @@ describe("the weapons in the air", () => {
   it("reach further with a bigger weapon", () => {
     const beside = (weapon: string) => {
       const field = flatField(600, [{ x: 100 }, { x: 700 }]);
-      drop(field, weapon, 700 + TANK_WIDTH / 2 + 30);
+      fly(field, { id: 1, owner: 0, weapon, x: 700 + TANK_WIDTH / 2 + 30, y: 300, vx: 0, vy: 0 }, true);
       return field.tanks[1].energy;
     };
     // 44 pixels from the middle of the tank: out of the reach of a Baby Missile and a Missile
@@ -711,16 +719,41 @@ describe("the accessories of a tank", () => {
     const field = () => {
       const current = flatField(470, [{ x: 100 }, { x: 700, y: 430, shield: 20, shieldMax: 20 }]);
       for (let x = 686; x <= 714; x++) current.terrain[x] = [430, FIELD_HEIGHT];
+      current.terrain[1000] = [60, 90, 470, FIELD_HEIGHT];
       return current;
     };
 
     const bare = field();
+    const terrainBefore = bare.terrain.map((column) => [...column]);
     const impact = stepShots(bare, [{ id: 1, owner: 0, weapon, x: 730, y: 469, vx: 0, vy: 120 }]);
     expect(impact.events.some((event) => event.event === "damage")).toBe(false);
     expect(bare.tanks[1].energy).toBe(100);
     expect(impact.shots).toHaveLength(1);
+    const cut = { op: "carve", x: 730, y: 470, r: blastRadius(findWeapon(weapon)!) } as const;
+    expect(impact.events.map((event) => event.event)).toEqual(["explode"]);
+    expect(bare.terrain).toEqual(terrainBefore);
+    const terrainAtPeak = terrainBefore.map((column) => [...column]);
+    applyTerrainOp(terrainAtPeak, cut, bare.height);
+    expect(terrainAtPeak).not.toEqual(terrainBefore);
     let { shots } = impact;
     const events = [...impact.events];
+    const duration = explosionTime(cut.r, weapon);
+    const atPeak = Math.ceil(((duration * EXPLOSION_GROWTH + SHOTS_INTERVAL) * STEPS_PER_SECOND) / 1000);
+    const afterFade = Math.ceil(((duration + SHOTS_INTERVAL) * STEPS_PER_SECOND) / 1000);
+    for (let step = 1; step < afterFade; step++) {
+      const next = stepShots(bare, shots);
+      expect(next.events).toEqual(step === atPeak ? [{ event: "terrain", ops: [cut] }] : []);
+      if (step === atPeak - 1) expect(bare.terrain).toEqual(terrainBefore);
+      if (step === atPeak) expect(bare.terrain).toEqual(terrainAtPeak);
+      expect(bare.tanks[1]).toMatchObject({ y: 430, energy: 100 });
+      shots = next.shots;
+    }
+    expect(bare.terrain).toEqual(terrainAtPeak);
+    const afterFlash = stepShots(bare, shots);
+    expect(afterFlash.events).toEqual([{ event: "terrain", ops: [{ op: "settle" }] }]);
+    expect(bare.terrain).not.toEqual(terrainAtPeak);
+    expect(bare.tanks[1].energy).toBe(100);
+    shots = afterFlash.shots;
     for (let step = 0; shots.length > 0 && step < STEPS_PER_SECOND; step++) {
       const next = stepShots(bare, shots);
       shots = next.shots;
@@ -749,6 +782,32 @@ describe("the accessories of a tank", () => {
     expect(protectedEvents.some((event) => event.event === "damage" || event.event === "shield")).toBe(false);
     expect(protectedTank.tanks[1]).toMatchObject({ y: 430 + fall, energy: 100, shield: 20 });
     expect(parachutes[1]).toBe(0);
+  });
+
+  it("leaves loose dirt hanging after the flash when Suspend Dirt applies", () => {
+    const field = flatField(470);
+    field.terrain[800] = [60, 90, 470, FIELD_HEIGHT];
+    let { shots } = stepShots(
+      field,
+      [{ id: 1, owner: 0, weapon: "nuke", x: 400, y: 469, vx: 0, vy: 120 }],
+      undefined,
+      {},
+      () => true
+    );
+    expect(field.terrain[400][0]).toBe(470);
+    let terrainAtPeak: Terrain | undefined;
+    for (let step = 0; shots.length && step < STEPS_PER_SECOND * 4; step++) {
+      const next = stepShots(field, shots);
+      if (next.events.some((event) => event.event === "terrain" && event.ops.some((op) => op.op === "carve"))) {
+        expect(terrainAtPeak).toBeUndefined();
+        terrainAtPeak = field.terrain.map((column) => [...column]);
+      }
+      shots = next.shots;
+    }
+    expect(terrainAtPeak?.[400][0]).toBeGreaterThan(470);
+    expect(shots).toEqual([]);
+    expect(field.terrain[800]).toEqual([60, 90, 470, FIELD_HEIGHT]);
+    expect(field.terrain).toEqual(terrainAtPeak);
   });
 
   it("take the damage of an explosion with a shield, as long as the shield lasts", () => {
@@ -829,6 +888,53 @@ describe("the weapons of the fourth phase", () => {
   const explosions = (events: ReturnType<typeof play>) =>
     events.flatMap((event) => (event.event === "explode" ? [event] : []));
   const falling = (weapon: string, x: number, vx = 0): Shot => ({ id: 1, owner: 0, weapon, x, y: 300, vx, vy: 0 });
+
+  it.each([
+    ["baby-missile", 1],
+    ["missile", 1],
+    ["funky-bomb", 1 + FUNKY_BOMBS],
+    ["deaths-head", 9]
+  ])("opens each %s crater at full size and settles only after the last blast", (weapon, count) => {
+    const field = flatField(600, [
+      { x: 100, angle: 60, power: 500 },
+      { x: 20, y: 60 }
+    ]);
+    // This dirt is outside the blast area and can move only when gravity resumes.
+    field.terrain[20] = [60, 90, 600, FIELD_HEIGHT];
+    let shots = [weapon === "deaths-head" ? launch(field.tanks[0], 1, weapon) : falling(weapon, 640)];
+    const peakSteps: number[] = [];
+    const carveSteps: number[] = [];
+    const settles: number[] = [];
+    let lastFade = 0;
+    for (let step = 0; shots.length && step < STEPS_PER_SECOND * 15; step++) {
+      const result = stepShots(field, shots);
+      shots = result.shots;
+      for (const event of result.events) {
+        if (event.event === "explode") {
+          const duration = explosionTime(event.radius, weapon);
+          const stepsAt = (ms: number) => step + Math.ceil(((ms + SHOTS_INTERVAL) * STEPS_PER_SECOND) / 1000);
+          peakSteps.push(stepsAt(duration * EXPLOSION_GROWTH));
+          lastFade = Math.max(lastFade, stepsAt(duration));
+        }
+        if (event.event === "terrain") {
+          for (const op of event.ops) {
+            if (op.op === "carve") carveSteps.push(step);
+            if (op.op === "settle") settles.push(step);
+          }
+        }
+      }
+      if (!settles.length) {
+        expect(field.terrain[20]).toEqual([60, 90, 600, FIELD_HEIGHT]);
+        expect(field.tanks[1].y).toBe(60);
+      }
+    }
+    expect(shots).toEqual([]);
+    expect(carveSteps).toHaveLength(count);
+    expect(carveSteps).toEqual(peakSteps.sort((a, b) => a - b));
+    expect(settles).toEqual([lastFade]);
+    expect(field.terrain[20]).toEqual([570, FIELD_HEIGHT]);
+    expect(field.tanks[1].y).toBe(570);
+  });
 
   it("split a Death's Head into nine large warheads", () => {
     const field = flatField(600, [{ x: 100, angle: 60, power: 500 }]);

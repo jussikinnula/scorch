@@ -32,10 +32,18 @@ export function createSoloMatch(settings: RoomSettings, difficulty: Difficulty, 
   let token = "";
   let closed = false;
   let initializing = true;
+  let openingLightning: Extract<ServerMessage, { type: "beam" }> | undefined;
   let shopProcessed = false;
   const botWeapons = new Map<string, Record<string, number>>();
   const reloadUntil = new Map<string, number>();
   const pending = new Map<number, { timer: ReturnType<typeof setTimeout>; worker?: Worker }>();
+
+  const deliver = (message: ServerMessage) => {
+    const snapshot = structuredClone(message);
+    queueMicrotask(() => {
+      if (!closed) listeners.forEach((listener) => listener(snapshot));
+    });
+  };
 
   const rules = new Rooms<string>(
     (member, message) => {
@@ -82,12 +90,8 @@ export function createSoloMatch(settings: RoomSettings, difficulty: Difficulty, 
         }
       }
 
-      if (!initializing) {
-        const snapshot = structuredClone(message);
-        queueMicrotask(() => {
-          if (!closed) listeners.forEach((listener) => listener(snapshot));
-        });
-      }
+      if (!initializing) deliver(message);
+      else if (message.type === "beam" && message.weapon === "lightning") openingLightning = message;
     },
     () => {},
     { ...options, fastForward: humanIsOut }
@@ -189,7 +193,15 @@ export function createSoloMatch(settings: RoomSettings, difficulty: Difficulty, 
   const api: Api = {
     connected: true,
     mismatch: null,
-    send: (message) => !closed && rules.handle(HUMAN, message),
+    send: (message) => {
+      if (closed) return false;
+      const handled = rules.handle(HUMAN, message);
+      if (openingLightning && message.type === "resume" && message.room === room && message.playerKey === playerKey) {
+        deliver(openingLightning);
+        openingLightning = undefined;
+      }
+      return handled;
+    },
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);

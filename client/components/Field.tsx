@@ -2,10 +2,11 @@ import React, { useEffect, useRef, useState } from "react";
 
 import { FieldState, PlayerInfo, ShotState, SHOTS_INTERVAL, TankState } from "../../shared/protocol";
 import { FIELD_WIDTH, SHIELD_RADIUS, TANK_HEIGHT, TANK_WIDTH, TURRET_LENGTH } from "../../shared/sim/field";
-import { FALL_GRAVITY } from "../../shared/sim/shots";
+import { EXPLOSION_GROWTH, explosionTime, FALL_GRAVITY } from "../../shared/sim/shots";
 import { groundAt, Terrain } from "../../shared/sim/terrain";
 import { findWeapon, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
+import { drawScenery } from "./Scenery";
 import { Bubbles } from "../hooks/useBubbles";
 
 /**
@@ -20,7 +21,7 @@ export interface Action {
   at: number;
   explosions: { x: number; y: number; radius: number; weapon: string; part?: number; at: number }[];
   /** The beams that are shown right now: from where to where, and since when. */
-  beams: { x1: number; y1: number; x2: number; y2: number; at: number }[];
+  beams: { x1: number; y1: number; x2: number; y2: number; at: number; lightning?: boolean }[];
   /**
    * What burns on the ground, by its id: how deep it lies on each column from x to the right, and
    * when it was last told: it burns on for a while after that.
@@ -89,9 +90,6 @@ export function layoutField(
   return { scale, left: alignLeft ? 0 : (width - field.width * scale) / 2, top: (height - field.height * scale) / 2 };
 }
 
-/** The colour of the dirt. The themes of the original, with their own colours of land and sky, come later. */
-const DIRT_COLOR = "#7a5c33";
-
 /** Draws the sky and the terrain, which change rarely, to a canvas of their own to be copied on each redraw. */
 function drawBackground(field: FieldState, width: number, height: number, layout: Layout) {
   const canvas = document.createElement("canvas");
@@ -106,12 +104,7 @@ function drawBackground(field: FieldState, width: number, height: number, layout
   context.beginPath();
   context.rect(left, top, right - left, bottom - top);
   context.clip();
-  const sky = context.createLinearGradient(0, top, 0, bottom);
-  sky.addColorStop(0, "#1b1d4a");
-  sky.addColorStop(0.55, "#6a3d8f");
-  sky.addColorStop(1, "#f0705a");
-  context.fillStyle = sky;
-  context.fillRect(left, top, right - left, bottom - top);
+  const dirt = drawScenery(context, left, top, right - left, bottom - top, field.scenery);
 
   /**
    * Draws the dirt of a column of the terrain over the canvas from one x to another. The edges are
@@ -123,8 +116,7 @@ function drawBackground(field: FieldState, width: number, height: number, layout
     const columnWidth = Math.ceil(to) - x;
     for (let i = 0; i + 1 < column.length; i += 2) {
       const y = Math.round(top + column[i] * scale);
-      // The dirt is of one colour all through, as in the original
-      context.fillStyle = DIRT_COLOR;
+      context.fillStyle = dirt;
       context.fillRect(x, y, columnWidth, Math.round(top + column[i + 1] * scale) - y);
     }
   };
@@ -421,9 +413,6 @@ function drawPlasma(context: CanvasRenderingContext2D, x: number, y: number, rad
   context.restore();
 }
 
-/** How long an explosion is shown, in milliseconds: the bigger it is, the longer, and a ball of plasma for twice as long. */
-const explosionTime = (radius: number, weapon?: string) =>
-  (400 + radius * 5) * (weapon !== undefined && PLASMA_WEAPONS.includes(weapon) ? 2 : 1);
 /** The colours of what a weapon does when it goes off, from the middle outwards. */
 const EXPLOSION_COLORS: Record<WeaponKind, [string, string, string]> = {
   blast: ["#fff", "#ffe066", "#f0562a"],
@@ -492,10 +481,10 @@ function drawBeams(context: CanvasRenderingContext2D, action: Action, now: numbe
     // A red glow that fades around a white line that thins
     const left = 1 - (now - beam.at) / BEAM_TIME;
     context.lineCap = "round";
-    context.shadowColor = "#ff2a2a";
+    context.shadowColor = beam.lightning ? "#9dbdff" : "#ff2a2a";
     context.shadowBlur = 16;
     for (const [color, width] of [
-      ["#ff3b3b", 7],
+      [beam.lightning ? "#7c9de9" : "#ff3b3b", 7],
       ["#fff", 2.5]
     ] as const) {
       context.globalAlpha = left;
@@ -503,6 +492,12 @@ function drawBeams(context: CanvasRenderingContext2D, action: Action, now: numbe
       context.lineWidth = Math.max(1, width * left);
       context.beginPath();
       context.moveTo(beam.x1, beam.y1);
+      if (beam.lightning) {
+        for (let segment = 1; segment < 10; segment++) {
+          const x = beam.x1 + Math.sin(beam.x2 + segment * 3.8) * 17;
+          context.lineTo(x, beam.y1 + ((beam.y2 - beam.y1) * segment) / 10);
+        }
+      }
       context.lineTo(beam.x2, beam.y2);
       context.stroke();
     }
@@ -739,7 +734,7 @@ function drawAction(
   for (const explosion of action.explosions) {
     // The ball of fire grows fast to its full size and then fades
     const age = (now - explosion.at) / explosionTime(explosion.radius, explosion.weapon);
-    const radius = Math.max(1, explosion.radius * Math.min(1, age * 4));
+    const radius = Math.max(1, explosion.radius * Math.min(1, age / EXPLOSION_GROWTH));
     if (PLASMA_WEAPONS.includes(explosion.weapon)) {
       // A ball of plasma, as in the original: red clouds whose colours run. It fades only at the very end.
       context.globalAlpha = Math.min(1, (1 - age) * 3);

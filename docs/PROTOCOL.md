@@ -50,6 +50,15 @@ client                              server
   │ ◀──────────────────────── pong ──── │
 ```
 
+### Round scenery and weather
+
+Protocol 17 adds the authoritative round scenery to `field`: the sky, terrain palette and seed for
+procedural details. The server draws both palettes independently at the beginning of each round.
+On a storm sky it rolls for a lightning strike at the start of each Classic turn, or once at the
+start of a Live round. The `beam` message uses `weapon: "lightning"` for its visual. A hit removes
+up to eight energy, leaving at least one, without awarding damage money or changing the terrain.
+The affected player receives `energy` and field viewers receive updated tanks in `terrain`.
+
 ### The version of the protocol
 
 A client and a server talk only if they have the same version of the protocol (`PROTOCOL_VERSION`). The two are deployed separately, and the previews of pull requests use the production server, so they do meet each other in different versions.

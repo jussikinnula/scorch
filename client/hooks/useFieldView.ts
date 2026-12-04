@@ -81,9 +81,9 @@ export function useFieldView(api: Api, room: string) {
       action.current.at = performance.now();
       setFlying(message.shots.length);
     } else if (message.type === "beam") {
-      const { x1, y1, x2, y2 } = message;
-      action.current.beams.push({ x1, y1, x2, y2, at: performance.now() });
-      wentOff.current++;
+      const { x1, y1, x2, y2, weapon } = message;
+      action.current.beams.push({ x1, y1, x2, y2, at: performance.now(), lightning: weapon === "lightning" });
+      if (weapon !== "lightning") wentOff.current++;
       effects.zap();
     } else if (message.type === "burn") {
       // What still spreads is told again and again: the latest telling is all of it
