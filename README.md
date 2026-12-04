@@ -16,6 +16,7 @@ There is no game yet. What works: a screen creates a hotseat room, phones join i
 - `npm run lint` / `npm run lint:fix` = lint (ESLint)
 - `npm run format` / `npm run format:fix` = check format (Prettier)
 - `npm run test` / `npm run test:watch` = run tests (Vitest)
+- `npm run check:version` = check that the version is newer than that of `origin/main` (see `AGENTS.md`)
 
 ## Structure
 
@@ -51,7 +52,7 @@ The frontend and the backend are deployed separately: the frontend is a static s
 | `API_URL`             | frontend | The address of the backend, e.g. `https://api.scorch.mobile`. It is given when the frontend is built. Without it the frontend uses, in development, port 4101 of the machine the page came from.                 |
 | `PLAYER_TESTING_MODE` | frontend | `true` puts the button "Open a test phone" under the QR code of a hotseat game, `false` leaves it out. It is given when the frontend is built. Without it the button is there in development and not in a build. |
 | `BASE_HREF`           | frontend | The path the site is served at, `/` by default. The previews of pull requests set it.                                                                                                                            |
-| `COMMIT_SHA`          | frontend | The hash of the commit of the build, shown beside the light of the connection in place of the version of the game. It is given in the previews of pull requests.                                                 |
+| `COMMIT_SHA`          | frontend | The hash of the commit of the build, shown beside the light of the connection, after the version of the game. It is given in the previews of pull requests.                                                      |
 | `PORT`                | backend  | The port of the server, `4101` by default. Render.com sets it.                                                                                                                                                   |
 | `ALLOWED_ORIGINS`     | backend  | The addresses that are allowed to use the API, separated with commas. Everything is allowed if it is not set.                                                                                                    |
 | `SERVE_FRONTEND`      | backend  | `true` makes the backend also serve the built frontend from `dist`.                                                                                                                                              |

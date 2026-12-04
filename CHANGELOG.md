@@ -8,6 +8,8 @@ The version is in `package.json`. How it is chosen:
 - **Minor** (1.x.0): the protocol grows, so that the game needs an updated client, or small new features and changes.
 - **Patch** (1.0.x): small fixes, with no change to the protocol.
 
+Every change that is merged has a version of its own, so the version in the corner of the game always tells which build is running.
+
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
 ## 0.1.0 – 2026-12-04

@@ -58,8 +58,8 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
             role="status"
             aria-label={api.connected ? "Connected to the server" : "No connection to the server"}
           >
-            {/* A preview of a pull request tells its commit, a released build its version */}
-            <span>{__COMMIT__ || `v${VERSION}`}</span>
+            {/* A preview of a pull request also tells its commit: many builds can have the same version there */}
+            <span>{__COMMIT__ ? `v${VERSION} · ${__COMMIT__}` : `v${VERSION}`}</span>
             <span className={`connection__light${api.connected ? " connection__light--on" : ""}`} />
           </div>
         )}

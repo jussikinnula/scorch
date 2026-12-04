@@ -39,7 +39,9 @@ npm test
 
 ## Versions and the changelog
 
-Every change that reaches `main` and that a player can notice has an entry in `CHANGELOG.md`, and raises the version. The version is in `package.json` and in two places at the top of `package-lock.json`; `client/changelog.test.ts` fails when they and the newest release of the changelog differ.
+Every pull request that is merged to `main` raises the version and adds a release to `CHANGELOG.md`, so that two builds of `main` never have the same version. The version of the game is the one in `package.json` of `main`: nothing else, such as a tag, stores it. It is also in two places at the top of `package-lock.json`; `client/changelog.test.ts` fails when they and the newest release of the changelog differ, and `npm run check:version` (run by the CI for a pull request) fails when the version is not newer than that of `main`.
+
+**Set the version last.** While a branch is worked on, leave the version and the changelog alone. When the branch is ready to be merged, bring it up to date with `main` first, then choose the number from what the whole branch changes, and add the release with the date of that day. Another branch may have taken the next number in between: then the check fails, and the number is chosen again.
 
 - **Major** (x.0.0): something that changes the game fundamentally (a new way to play, for example), or a protocol that an older client or server cannot be used with at all.
 - **Minor** (1.x.0): the protocol grows, so that the game needs an updated client, or small new features and changes.
@@ -62,7 +64,8 @@ The form of a release, the newest at the top:
 ```
 
 - The heading is exactly `## <version> – <date>`, with an en dash and the date as YYYY-MM-DD. The groups are `Added`, `Changed`, `Fixed` and `Removed`, and only those that have something in them.
-- An entry is one line of plain text: no links, no nested lists. Changes that a player cannot notice (refactoring, tests, docs, tools) get no entry and no new version.
+- An entry is one line of plain text: no links, no nested lists.
+- A pull request that a player cannot notice (refactoring, tests, docs, tools) is a patch, with one entry under `Changed` that says so in plain words, e.g. "Work under the hood: nothing new to see."
 - One pull request is one release. When several changes are merged together, they share the release, and the biggest of them decides the number.
 
 ## Commits
