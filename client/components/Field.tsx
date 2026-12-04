@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 
 import { FieldState, PlayerInfo, ShotState, SHOTS_INTERVAL, TankState } from "../../shared/protocol";
 import { FIELD_WIDTH, SHIELD_RADIUS, TANK_HEIGHT, TANK_WIDTH, TURRET_LENGTH } from "../../shared/sim/field";
-import { FALL_GRAVITY } from "../../shared/sim/shots";
+import { explosionTime, FALL_GRAVITY } from "../../shared/sim/shots";
 import { groundAt, Terrain } from "../../shared/sim/terrain";
 import { findWeapon, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
@@ -413,9 +413,6 @@ function drawPlasma(context: CanvasRenderingContext2D, x: number, y: number, rad
   context.restore();
 }
 
-/** How long an explosion is shown, in milliseconds: the bigger it is, the longer, and a ball of plasma for twice as long. */
-const explosionTime = (radius: number, weapon?: string) =>
-  (400 + radius * 5) * (weapon !== undefined && PLASMA_WEAPONS.includes(weapon) ? 2 : 1);
 /** The colours of what a weapon does when it goes off, from the middle outwards. */
 const EXPLOSION_COLORS: Record<WeaponKind, [string, string, string]> = {
   blast: ["#fff", "#ffe066", "#f0562a"],

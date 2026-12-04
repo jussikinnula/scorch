@@ -1,4 +1,4 @@
-import { FieldState, TankState } from "../protocol";
+import { FieldState, SHOTS_INTERVAL, TankState } from "../protocol";
 import { SHIELD_RADIUS, TANK_HEIGHT, TANK_WIDTH, TURRET_LENGTH } from "./field";
 import { DEFLECT_COST, PARACHUTE_THRESHOLD, REPEL_COST, REPEL_HEIGHT, REPEL_WIDTH } from "../accessories";
 import {
@@ -122,11 +122,18 @@ const ROLLER_HEIGHT = 3;
 export const FALL_DAMAGE = 1;
 export const FALL_GRAVITY = 900;
 
+/** Plasma clouds linger longer than the other explosions. */
+export function explosionTime(radius: number, weapon?: string) {
+  return (400 + radius * 5) * (weapon === "nuke" || weapon === "baby-nuke" || weapon === "plasma-blast" ? 2 : 1);
+}
+
 /** A projectile in the air, or one that rolls along the ground. */
 export interface Shot {
   id: number;
   /** A pending landing keeps the turn open but is not a visible projectile. */
   landing?: { tank: number; damage: number; steps: number };
+  /** Terrain changes kept pending while a nuclear blast is visible. */
+  crater?: { ops: TerrainOp[]; steps: number };
   /** The id of the player who fired it. */
   owner: number;
   /** The id of the weapon. */
@@ -203,6 +210,7 @@ export type ShotEvent =
 interface World {
   parachutes: Record<number, number>;
   hangs: () => boolean;
+  crater: (at: { x: number; y: number }, ops: TerrainOp[], steps: number, by: number) => void;
   land: (tank: TankState, damage: number, fall: number, by: number) => void;
 }
 
@@ -295,15 +303,18 @@ function detonate(
   }
   const ops: TerrainOp[] = [{ op: weapon.kind === "dirt" ? "fill" : "carve", ...at, r }, ...settling(world)];
   events.push({ event: "explode", ...at, radius: r, weapon: weapon.id, ...(part === undefined ? {} : { part }) });
-  // The charge of a sandhog comes from below, where a shield does not reach
   const nuke = weapon.id === "nuke" || weapon.id === "baby-nuke";
   const harm = {
-    // When a nuke hits below a tank, its crater can make the tank fall. Only the landing hurts it.
     to: (tank: TankState) => (nuke && at.y > tank.y ? 0 : damageTo(tank, at.x, at.y, r, weapon.damage)),
-    through: weapon.kind === "sandhog",
-    deferFall: (tank: TankState) => nuke && at.y > tank.y
+    through: weapon.kind === "sandhog"
   };
-  changeField(field, ops, weapon.damage > 0 ? harm : null, by, events, world);
+  if (nuke) {
+    // The blast can damage an exposed tank now, but neither the dirt nor the tank moves until it fades.
+    for (const tank of field.tanks) damageTank(tank, blastDamage(tank, harm, by, events), by, events);
+    world.crater(at, ops, Math.ceil(((explosionTime(r, weapon.id) + SHOTS_INTERVAL) * STEPS_PER_SECOND) / 1000), by);
+  } else {
+    changeField(field, ops, weapon.damage > 0 ? harm : null, by, events, world);
+  }
 }
 
 /** The least radius of a Plasma Blast, with no batteries, in pixels of the original game: as in its manual. */
@@ -514,32 +525,36 @@ function charge(field: FieldState, weapon: Weapon, shot: Shot, events: ShotEvent
  *
  * @param harm What damages tanks, if something does: how much it takes from a tank, and whether it gets through a shield.
  */
+interface BlastHarm {
+  to: (tank: TankState) => number;
+  through?: boolean;
+}
+
+function blastDamage(tank: TankState, harm: BlastHarm, by: number, events: ShotEvent[]) {
+  if (tank.energy <= 0) return 0;
+  const amount = harm.to(tank);
+  if (amount <= 0 || tank.shield <= 0 || by === tank.id || harm.through) return amount;
+  const taken = Math.min(tank.shield, amount);
+  tank.shield -= taken;
+  if (tank.shield === 0) dropShield(tank);
+  events.push({ event: "shield", id: tank.id, amount: taken, by });
+  return amount - taken;
+}
+
 function changeField(
   field: FieldState,
   ops: TerrainOp[],
-  harm: { to: (tank: TankState) => number; through?: boolean; deferFall?: (tank: TankState) => boolean } | null,
+  harm: BlastHarm | null,
   by: number,
   events: ShotEvent[],
-  world: World
+  world: World,
+  delayFalls = false
 ) {
   ops.forEach((op) => applyTerrainOp(field.terrain, op, field.height));
   for (const tank of field.tanks) {
-    let amount = 0;
-    if (harm && tank.energy > 0) {
-      // The damage is by where the tank was when the explosion happened, before it came down
-      amount = harm.to(tank);
-      // A shield takes the damage of the shots of others, as long as it lasts. It never protects from one's own shot.
-      if (amount > 0 && tank.shield > 0 && by !== tank.id && !harm.through) {
-        const taken = Math.min(tank.shield, amount);
-        tank.shield -= taken;
-        if (tank.shield === 0) dropShield(tank);
-        amount -= taken;
-        events.push({ event: "shield", id: tank.id, amount: taken, by });
-      }
-    }
+    const amount = harm ? blastDamage(tank, harm, by, events) : 0;
     // A tank falls with the ground under it, and the fall hurts it. Dirt that lands on it does not lift it.
     // What it falls to is the dirt below it: dirt that hangs above it is not ground
-    const deferFall = tank.energy > 0 && harm?.deferFall?.(tank);
     const fall = groundBelow(field.terrain, tank.x, tank.y, field.height) - tank.y;
     tank.y += fall;
     let hurt = Math.floor((fall / ORIGINAL_SCALE) * FALL_DAMAGE);
@@ -549,7 +564,7 @@ function changeField(
       hurt = 0;
       events.push({ event: "parachute", id: tank.id });
     }
-    if (deferFall && fall > 0) world.land(tank, hurt, fall, by);
+    if (delayFalls && tank.energy > 0 && fall > 0) world.land(tank, hurt, fall, by);
     else damageTank(tank, amount + hurt, by, events);
   }
   events.push({ event: "terrain", ops });
@@ -656,6 +671,16 @@ export function stepShots(
   const world: World = {
     parachutes,
     hangs,
+    crater: (at, ops, steps, by) =>
+      flying.push({
+        ...at,
+        id: nextId(),
+        owner: by,
+        weapon: DEFAULT_WEAPON,
+        vx: 0,
+        vy: 0,
+        crater: { ops, steps }
+      }),
     land: (tank, damage, fall, by) =>
       flying.push({
         id: nextId(),
@@ -670,6 +695,12 @@ export function stepShots(
   };
 
   for (const [index, shot] of shots.entries()) {
+    if (shot.crater) {
+      const { steps, ops } = shot.crater;
+      if (steps > 1) flying.push({ ...shot, crater: { ops, steps: steps - 1 } });
+      else changeField(field, ops, null, shot.owner, events, world, true);
+      continue;
+    }
     if (shot.landing) {
       const { steps, tank: id, damage } = shot.landing;
       if (steps > 1) flying.push({ ...shot, landing: { ...shot.landing, steps: steps - 1 } });

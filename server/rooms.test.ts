@@ -1266,7 +1266,7 @@ describe("Rooms", () => {
       rooms.handle(ann, { type: "weapon", weapon: "baby-nuke" });
       rooms.handle(ann, { type: "aim", angle: 90, power: 100 });
       rooms.handle(ann, { type: "fire" });
-      vi.advanceTimersByTime(2000);
+      vi.advanceTimersByTime(4000);
     };
 
     it("tells the players the energy of their tanks at the start", () => {

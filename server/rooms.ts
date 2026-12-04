@@ -1039,7 +1039,10 @@ class Rooms<Member> {
       const changes: TerrainChange[] = [];
       // The tanks are told with the dirt, also when only they changed: what burns them does not change the dirt
       let told = false;
-      for (let step = 0; step < (speed * STEPS_PER_SECOND * SHOTS_INTERVAL) / 1000; step++) {
+      const stepsPerTick = (STEPS_PER_SECOND * SHOTS_INTERVAL) / 1000;
+      for (let step = 0; step < speed * stepsPerTick; step++) {
+        // Keep a nuclear flash at normal speed even while an unattended round is accelerated.
+        if (step >= stepsPerTick && room.shots.some((shot) => shot.crater)) break;
         // The parachutes of the players are among what they have: one that opens is used up
         const parachutes = Object.fromEntries(room.players.map((player) => [player.id, player.weapons.parachute ?? 0]));
         // With Suspend Dirt the dirt an explosion leaves in the air stays there, as often as the room is set to
@@ -1116,7 +1119,7 @@ class Rooms<Member> {
       // Also when the last one has gone: an empty list tells that nothing is in the air any more
       if (this.viewers(room).length > 0) {
         const shots = room.shots
-          .filter((shot) => !shot.landing)
+          .filter((shot) => !shot.landing && !shot.crater)
           .map(({ id, owner, weapon, x, y, part }) => ({
             id,
             owner,
