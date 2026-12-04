@@ -1,0 +1,73 @@
+# AGENTS.md
+
+Instructions for coding agents (Codex, Claude and others) that work in this repository. People: see [README.md](README.md).
+
+## What this is
+
+SCORCH is a browser game after the original Scorched Earth 1.5: hotseat (a big screen with phones as controllers), online (everyone on a device of their own) and single player (against computer tanks, in the browser alone). Being true to the original is valued: when the original does something in a certain way, do it that way, and write down in `docs/ORIGINAL.md` what was measured and what is a value of our own.
+
+- `client/` – the frontend: React, built with Vite into a static site. The field is drawn on a canvas.
+- `server/` – the backend: Express and one WebSocket (`ws`). The server is authoritative, the rooms are in memory.
+- `shared/` – the protocol, the weapons, the accessories, the economy and the simulation (`shared/sim`).
+- `docs/` – `PLAN.md` (the plan and what is done), `PROTOCOL.md`, `ORIGINAL.md`, `ONLINE.md`.
+- `CHANGELOG.md` – what changed in each version. The game shows it on the page "What's new".
+
+## Checks
+
+All four must pass before a change is ready. The pre-commit hook and the CI run the same ones.
+
+```
+npm run lint
+npm run format      # fix with: npm run format:fix
+npm run typecheck
+npm test
+```
+
+- A change in behaviour comes with a test. A bug fix comes with a test that fails without the fix.
+- Do not change a test only to make it pass: when a test pins a behaviour, decide first whether the behaviour or the test is wrong, and say which in the description of the change.
+- Never skip the hook (`--no-verify`), and do not change `.github/workflows` or `.husky` unless that is the task.
+
+## Rules of the code
+
+- **English everywhere**: code, comments, the texts of the user interface, docs, commit messages.
+- **`server/rooms.ts` runs in the browser too.** The single player game (`client/solo`) uses it as its rules. It and everything it imports must not use what only Node has (`crypto`, `fs`, `Buffer`, …): use the web APIs that Node also has.
+- **The simulation is deterministic.** What is random in `shared/sim` comes from the random generator that is passed in, never from `Math.random`.
+- **The protocol has a version** (`PROTOCOL_VERSION` in `shared/protocol.ts`), and `shared/protocol.test.ts` has a fingerprint for each version. When the messages change and the current version is already in `main`, raise the version and add its fingerprint; `docs/PROTOCOL.md` changes with it. The frontend and the backend are deployed separately, and a client and a server of different versions do not play together: say so in the description of the change.
+- **Balance is not changed by the way.** How much a weapon damages, costs or reaches changes only when that is the task. A change to how something looks or is timed must not change what it does.
+- **The docs follow the code.** A feature that is done is marked in `docs/PLAN.md`, and `README.md` tells how the project is used.
+- Comments tell why, in the plain style of the comments already there.
+
+## Versions and the changelog
+
+Every pull request that is merged to `main` raises the version and adds a release to `CHANGELOG.md`, so that two builds of `main` never have the same version. The version of the game is the one in `package.json` of `main`: nothing else, such as a tag, stores it. It is also in two places at the top of `package-lock.json`; `client/changelog.test.ts` fails when they and the newest release of the changelog differ, and `npm run check:version` (run by the CI for a pull request) fails when the version is not newer than that of `main`.
+
+**Set the version last.** While a branch is worked on, leave the version and the changelog alone. When the branch is ready to be merged, bring it up to date with `main` first, then choose the number from what the whole branch changes, and add the release with the date of that day. Another branch may have taken the next number in between: then the check fails, and the number is chosen again.
+
+- **Major** (x.0.0): something that changes the game fundamentally (a new way to play, for example), or a protocol that an older client or server cannot be used with at all.
+- **Minor** (1.x.0): the protocol grows, so that the game needs an updated client, or small new features and changes.
+- **Patch** (1.0.x): small fixes, with no change to the protocol.
+
+Version 1.0.0 is the game with the core of the original done (see "Versions, and what is left for 1.0.0" in `docs/PLAN.md`), and the owner of the project decides when that is. Until then the first number stays 0: what would be a major change is a minor one.
+
+The form of a release, the newest at the top:
+
+```
+## 0.2.0 – 2026-12-24
+
+### Added
+
+- One line for each thing, written for a player: what can be seen or done, not how it was made.
+
+### Changed
+
+### Fixed
+```
+
+- The heading is exactly `## <version> – <date>`, with an en dash and the date as YYYY-MM-DD. The groups are `Added`, `Changed`, `Fixed` and `Removed`, and only those that have something in them.
+- An entry is one line of plain text: no links, no nested lists.
+- A pull request that a player cannot notice (refactoring, tests, docs, tools) is a patch, with one entry under `Changed` that says so in plain words, e.g. "Work under the hood: nothing new to see."
+- One pull request is one release. When several changes are merged together, they share the release, and the biggest of them decides the number.
+
+## Commits
+
+Commit messages are in the form `feat: …`, `fix: …`, `refactor: …`, `docs: …`, in English, with what changed for the player or the developer in the first line.

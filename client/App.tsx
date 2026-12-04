@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useRef } from "react";
 
+import { VERSION } from "./changelog";
 import { useButtonTouch } from "./hooks/useButtonTouch";
 import { useApiConnection } from "./hooks/useApiConnection";
 import SoundControls from "./components/SoundControls";
@@ -9,6 +10,7 @@ import Controller from "./views/Controller";
 import Home from "./views/Home";
 import Join from "./views/Join";
 import NewGame from "./views/NewGame";
+import Changelog from "./views/Changelog";
 import Online from "./views/Online";
 import Play from "./views/Play";
 import Screen from "./views/Screen";
@@ -39,7 +41,8 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
   const api = useApiConnection(solo ? "" : apiUrl);
   // The pages before a game play the title music. A game chooses its own music (Screen and Controller),
   // and a phone that is the controller of a hotseat game is silent: the big screen plays for everyone.
-  const outside = route.view === "home" || route.view === "online" || route.view === "new";
+  const outside =
+    route.view === "home" || route.view === "online" || route.view === "new" || route.view === "changelog";
   useMusic(outside ? "title" : null, outside || route.view === "join");
 
   return (
@@ -55,7 +58,8 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
             role="status"
             aria-label={api.connected ? "Connected to the server" : "No connection to the server"}
           >
-            {__COMMIT__ && <span>{__COMMIT__}</span>}
+            {/* A preview of a pull request also tells its commit: many builds can have the same version there */}
+            <span>{__COMMIT__ ? `v${VERSION} · ${__COMMIT__}` : `v${VERSION}`}</span>
             <span className={`connection__light${api.connected ? " connection__light--on" : ""}`} />
           </div>
         )}
@@ -80,6 +84,7 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
           </Suspense>
         )}
         {route.view === "home" && <Home api={api} />}
+        {route.view === "changelog" && <Changelog />}
         {route.view === "online" && <Online api={api} />}
         {route.view === "new" && <NewGame api={api} />}
         {route.view === "screen" && (

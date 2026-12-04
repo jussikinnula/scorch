@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Backend, BrowserWebSocket, startBackend } from "../../test/backend";
 import { PROTOCOL_VERSION } from "../../shared/protocol";
 import App from "../App";
+import { VERSION } from "../changelog";
 
 // These tests run the real backend, and the frontend connects to it over a real WebSocket.
 vi.setConfig({ testTimeout: 15000 });
@@ -49,6 +50,18 @@ describe("the app with the backend", () => {
     expect(screen.getByRole("link", { name: "Play online" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start a hotseat game" })).toBeDisabled();
     expect(screen.queryByLabelText("Your name")).toBeNull();
+    // The version of the game is told in the corner and under the ways to play, with a link to what is new
+    expect(screen.getByRole("status", { name: "No connection to the server" })).toHaveTextContent(`v${VERSION}`);
+    expect(screen.getByRole("link", { name: `Version ${VERSION} · What's new` })).toHaveAttribute(
+      "href",
+      "#/changelog"
+    );
+    await act(async () => {
+      window.location.hash = "#/changelog";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(screen.getByRole("heading", { name: "What's new" })).toBeInTheDocument();
+    expect(screen.getByRole("article", { name: `Version ${VERSION}` })).toBeInTheDocument();
 
     // The lobby of the online games, and the page a new one is set up on
     await act(async () => {

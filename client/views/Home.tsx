@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
 import { navigate, toHash } from "../routes";
 import { loadLastHost, loadLastPlayer, saveHostKey } from "../session";
+import { VERSION } from "../changelog";
 
 interface Props {
   api: Api;
@@ -79,6 +80,9 @@ export default function Home({ api }: Props) {
           Connecting to the server… If it has been asleep, waking it up can take a minute.
         </p>
       )}
+      <p className="home__version">
+        <a href={toHash({ view: "changelog" })}>Version {VERSION} · What&apos;s new</a>
+      </p>
     </section>
   );
 }

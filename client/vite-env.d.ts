@@ -6,5 +6,5 @@ declare const __API_URL__: string;
 /** Whether the screen of a hotseat game has the button that opens test phones (PLAYER_TESTING_MODE in the build). */
 declare const __PLAYER_TESTING_MODE__: boolean;
 
-/** The start of the hash of the commit the build was made of (COMMIT_SHA in the build), empty if not given. */
+/** The start of the hash of the commit the build was made of (COMMIT_SHA in the build), empty if not given. It is shown after the version of the game. */
 declare const __COMMIT__: string;
