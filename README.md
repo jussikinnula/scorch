@@ -19,16 +19,17 @@ There is no game yet. What works: a screen creates a hotseat room, phones join i
 
 ## Structure
 
-| Folder   | What                                                                                              |
-| -------- | ------------------------------------------------------------------------------------------------- |
-| `client` | The frontend: React, built with Vite into a static site                                           |
-| `server` | The backend: Express and a WebSocket API (`ws`) at `/ws`, a health check at `/health`             |
-| `shared` | What both use: the messages of the WebSocket API, the data of the game and, later, the simulation |
-| `test`   | Helpers of the tests, e.g. `startBackend`, which runs the real backend for a test                 |
-| `docs`   | The plan and the notes about the original game                                                    |
-| `tools`  | Scripts that are not part of the game: measuring the original game                                |
+| Folder         | What                                                                                                                              |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `client`       | The frontend: React, built with Vite into a static site                                                                           |
+| `server`       | The backend: Express and a WebSocket API (`ws`) at `/ws`, a health check at `/health`                                             |
+| `shared`       | What both use: the messages of the WebSocket API, the data of the game and, later, the simulation                                 |
+| `test`         | Helpers of the tests, e.g. `startBackend`, which runs the real backend for a test                                                 |
+| `docs`         | The plan and the notes about the original game                                                                                    |
+| `CHANGELOG.md` | What changed in each version. The game shows it on the page "What's new" (`#/changelog`); how the version is chosen is at its top |
+| `tools`        | Scripts that are not part of the game: measuring the original game                                                                |
 
-The frontend is a static site in GitHub Pages, which cannot serve the same page for every path. That is why the view is in the hash of the address (`client/routes.ts`): `#/screen/<room>`, `#/join/<token>`, `#/controller/<room>`, `#/play/<room>`, `#/online`, `#/online/new` and `#/solo`.
+The frontend is a static site in GitHub Pages, which cannot serve the same page for every path. That is why the view is in the hash of the address (`client/routes.ts`): `#/screen/<room>`, `#/join/<token>`, `#/controller/<room>`, `#/play/<room>`, `#/online`, `#/online/new`, `#/solo` and `#/changelog`.
 
 The single player game (`#/solo`) needs no backend: it runs the rules of the backend (`server/rooms.ts`) in the browser, against computer players (`client/solo`). That is why `server/rooms.ts` and what it imports must not use anything that only Node has.
 
@@ -50,7 +51,7 @@ The frontend and the backend are deployed separately: the frontend is a static s
 | `API_URL`             | frontend | The address of the backend, e.g. `https://api.scorch.mobile`. It is given when the frontend is built. Without it the frontend uses, in development, port 4101 of the machine the page came from.                 |
 | `PLAYER_TESTING_MODE` | frontend | `true` puts the button "Open a test phone" under the QR code of a hotseat game, `false` leaves it out. It is given when the frontend is built. Without it the button is there in development and not in a build. |
 | `BASE_HREF`           | frontend | The path the site is served at, `/` by default. The previews of pull requests set it.                                                                                                                            |
-| `COMMIT_SHA`          | frontend | The hash of the commit of the build, shown beside the light of the connection. It is given in the previews of pull requests.                                                                                     |
+| `COMMIT_SHA`          | frontend | The hash of the commit of the build, shown beside the light of the connection in place of the version of the game. It is given in the previews of pull requests.                                                 |
 | `PORT`                | backend  | The port of the server, `4101` by default. Render.com sets it.                                                                                                                                                   |
 | `ALLOWED_ORIGINS`     | backend  | The addresses that are allowed to use the API, separated with commas. Everything is allowed if it is not set.                                                                                                    |
 | `SERVE_FRONTEND`      | backend  | `true` makes the backend also serve the built frontend from `dist`.                                                                                                                                              |
