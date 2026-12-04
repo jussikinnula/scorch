@@ -1041,8 +1041,8 @@ class Rooms<Member> {
       let told = false;
       const stepsPerTick = (STEPS_PER_SECOND * SHOTS_INTERVAL) / 1000;
       for (let step = 0; step < speed * stepsPerTick; step++) {
-        // Keep a nuclear flash at normal speed even while an unattended round is accelerated.
-        if (step >= stepsPerTick && room.shots.some((shot) => shot.settlement)) break;
+        // Keep a blast animation at normal speed even while an unattended round is accelerated.
+        if (step >= stepsPerTick && room.shots.some((shot) => shot.settlement && shot.settlement.steps > 0)) break;
         // The parachutes of the players are among what they have: one that opens is used up
         const parachutes = Object.fromEntries(room.players.map((player) => [player.id, player.weapons.parachute ?? 0]));
         // With Suspend Dirt the dirt an explosion leaves in the air stays there, as often as the room is set to

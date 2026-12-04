@@ -873,13 +873,12 @@ describe("Rooms", () => {
       vi.advanceTimersByTime(60000);
 
       const [explosion] = of(screen, "explode");
-      const [terrain] = of(screen, "terrain");
+      const changes = of(screen, "terrain");
+      const terrain = changes.find((message) => message.changes.some((op) => op.op === "carve"))!;
       const tank = terrain.tanks[0];
       expect(Math.abs(explosion.x - tank.x)).toBeLessThan(50);
-      expect(terrain.changes).toEqual([
-        { op: "carve", x: explosion.x, y: explosion.y, r: explosion.radius },
-        { op: "settle" }
-      ]);
+      expect(terrain.changes).toEqual([{ op: "carve", x: explosion.x, y: explosion.y, r: explosion.radius }]);
+      expect(changes.flatMap((message) => message.changes)).toEqual([...terrain.changes, { op: "settle" }]);
       // The tanks come with the change: the one beside the explosion has lost energy, the other has not
       expect(terrain.tanks.map((moved) => moved.id)).toEqual([0, 1]);
       expect(terrain.tanks[0].energy).toBeLessThan(100);

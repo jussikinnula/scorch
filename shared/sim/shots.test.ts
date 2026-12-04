@@ -188,17 +188,19 @@ describe("a projectile", () => {
     const field = flatField(600);
     const { events } = fly(
       field,
-      launch({ id: 0, x: 200, y: 600, angle: 60, power: 300, energy: 100, shield: 0, shieldMax: 0 }, 1)
+      launch({ id: 0, x: 200, y: 600, angle: 60, power: 300, energy: 100, shield: 0, shieldMax: 0 }, 1),
+      true
     );
 
-    const [explosion, terrain] = events;
-    expect(events).toHaveLength(2);
+    const [explosion, terrain, settlement] = events;
+    expect(events).toHaveLength(3);
     expect(explosion).toMatchObject({ event: "explode", y: 600, radius: BABY_MISSILE_RADIUS });
     const { x } = explosion as { x: number };
     expect(terrain).toEqual({
       event: "terrain",
-      ops: [{ op: "carve", x, y: 600, r: BABY_MISSILE_RADIUS }, { op: "settle" }]
+      ops: [{ op: "carve", x, y: 600, r: BABY_MISSILE_RADIUS }]
     });
+    expect(settlement).toEqual({ event: "terrain", ops: [{ op: "settle" }] });
     // A crater: deepest in the middle, nothing at its edge
     expect(field.terrain[x]).toEqual([600 + BABY_MISSILE_RADIUS + 1, FIELD_HEIGHT]);
     expect(field.terrain[x + BABY_MISSILE_RADIUS + 1]).toEqual([600, FIELD_HEIGHT]);
@@ -228,7 +230,7 @@ describe("a projectile", () => {
 
   it("brings the tanks down with the ground under them", () => {
     const field = flatField(600, [{ x: 100 }, { x: 700 }]);
-    fly(field, { id: 1, owner: 0, weapon: "baby-missile", x: 705, y: 300, vx: 0, vy: 0 });
+    fly(field, { id: 1, owner: 0, weapon: "baby-missile", x: 705, y: 300, vx: 0, vy: 0 }, true);
     expect(field.tanks[1].y).toBeGreaterThan(600);
     expect(field.tanks[1].y).toBe(field.terrain[700][0]);
     expect(field.tanks[0].y).toBe(600);
@@ -886,6 +888,50 @@ describe("the weapons of the fourth phase", () => {
   const explosions = (events: ReturnType<typeof play>) =>
     events.flatMap((event) => (event.event === "explode" ? [event] : []));
   const falling = (weapon: string, x: number, vx = 0): Shot => ({ id: 1, owner: 0, weapon, x, y: 300, vx, vy: 0 });
+
+  it.each([
+    ["baby-missile", 1],
+    ["missile", 1],
+    ["funky-bomb", 1 + FUNKY_BOMBS],
+    ["deaths-head", 9]
+  ])("opens each %s crater at full size and settles only after the last blast", (weapon, count) => {
+    const field = flatField(600, [{ x: 100, angle: 60, power: 500 }, { x: 20, y: 60 }]);
+    // This dirt is outside the blast area and can move only when gravity resumes.
+    field.terrain[20] = [60, 90, 600, FIELD_HEIGHT];
+    let shots = [weapon === "deaths-head" ? launch(field.tanks[0], 1, weapon) : falling(weapon, 640)];
+    const peakSteps: number[] = [];
+    const carveSteps: number[] = [];
+    const settles: number[] = [];
+    let lastFade = 0;
+    for (let step = 0; shots.length && step < STEPS_PER_SECOND * 15; step++) {
+      const result = stepShots(field, shots);
+      shots = result.shots;
+      for (const event of result.events) {
+        if (event.event === "explode") {
+          const duration = explosionTime(event.radius, weapon);
+          const stepsAt = (ms: number) => step + Math.ceil(((ms + SHOTS_INTERVAL) * STEPS_PER_SECOND) / 1000);
+          peakSteps.push(stepsAt(duration * EXPLOSION_GROWTH));
+          lastFade = Math.max(lastFade, stepsAt(duration));
+        }
+        if (event.event === "terrain") {
+          for (const op of event.ops) {
+            if (op.op === "carve") carveSteps.push(step);
+            if (op.op === "settle") settles.push(step);
+          }
+        }
+      }
+      if (!settles.length) {
+        expect(field.terrain[20]).toEqual([60, 90, 600, FIELD_HEIGHT]);
+        expect(field.tanks[1].y).toBe(60);
+      }
+    }
+    expect(shots).toEqual([]);
+    expect(carveSteps).toHaveLength(count);
+    expect(carveSteps).toEqual(peakSteps.sort((a, b) => a - b));
+    expect(settles).toEqual([lastFade]);
+    expect(field.terrain[20]).toEqual([570, FIELD_HEIGHT]);
+    expect(field.tanks[1].y).toBe(570);
+  });
 
   it("split a Death's Head into nine large warheads", () => {
     const field = flatField(600, [{ x: 100, angle: 60, power: 500 }]);

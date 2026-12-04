@@ -135,8 +135,10 @@ export interface Shot {
   id: number;
   /** A pending landing keeps the turn open but is not a visible projectile. */
   landing?: { tank: number; damage: number; steps: number };
-  /** Falling dirt and tanks kept pending while a nuclear blast is visible. */
-  settlement?: { ops: TerrainOp[]; steps: number; crater?: { op: TerrainOp; at: number } };
+  /** The original projectile shared by the warheads, bounces and pending blasts of a shot. */
+  blastGroup?: number;
+  /** A crater opens at peak radius; gravity waits until its whole group has finished. */
+  settlement?: { ops: TerrainOp[]; steps: number; crater: { op: TerrainOp; at: number } };
   /** The id of the player who fired it. */
   owner: number;
   /** The id of the weapon. */
@@ -213,7 +215,7 @@ export type ShotEvent =
 interface World {
   parachutes: Record<number, number>;
   hangs: () => boolean;
-  settleAfterBlast: (at: { x: number; y: number }, settlement: NonNullable<Shot["settlement"]>, by: number) => void;
+  settleAfterBlast: (at: { x: number; y: number }, settlement: NonNullable<Shot["settlement"]>, shot: Shot) => void;
   land: (tank: TankState, damage: number, fall: number, by: number) => void;
 }
 
@@ -292,12 +294,13 @@ function detonate(
   field: FieldState,
   weapon: Weapon,
   at: { x: number; y: number },
-  by: number,
+  shot: Shot,
   events: ShotEvent[],
   world: World,
   r = blastRadius(weapon),
   part?: number
 ) {
+  const by = shot.owner;
   if (weapon.kind === "tracer") return;
   if (weapon.kind === "disrupter") {
     // An Earth Disrupter brings down all the dirt that hangs in the air, everywhere
@@ -312,7 +315,7 @@ function detonate(
     to: (tank: TankState) => (nuke && at.y > tank.y ? 0 : damageTo(tank, at.x, at.y, r, weapon.damage)),
     through: weapon.kind === "sandhog"
   };
-  if (nuke) {
+  if (["blast", "mirv", "funky", "leapfrog", "roller"].includes(weapon.kind)) {
     // Exposed tanks take blast damage at impact. The crater opens at full radius, and gravity waits for the fade.
     for (const tank of field.tanks) damageTank(tank, blastDamage(tank, harm, by, events), by, events);
     const duration = explosionTime(r, weapon.id);
@@ -322,7 +325,7 @@ function detonate(
     world.settleAfterBlast(
       at,
       { ops: settle, steps, crater: { op: cut, at: steps - stepsAt(duration * EXPLOSION_GROWTH) } },
-      by
+      shot
     );
   } else {
     changeField(field, [cut, ...settle], weapon.damage > 0 ? harm : null, by, events, world);
@@ -474,7 +477,7 @@ function digShot(field: FieldState, shot: Shot, weapon: Weapon, alone: boolean, 
   const r = (weapon.kind === "sandhog" ? SANDHOG_TUNNEL : weapon.radius) * ORIGINAL_SCALE;
   const length = (weapon.tunnel ?? 0) * ORIGINAL_SCALE;
   const end = (at: { x: number; y: number }, onward = false): Shot | null => {
-    if (weapon.kind === "sandhog") detonate(field, weapon, at, shot.owner, events, world);
+    if (weapon.kind === "sandhog") detonate(field, weapon, at, shot, events, world);
     else if (alone) changeField(field, settling(world), null, shot.owner, events, world);
     if (!onward || !dig.left) return null;
     const level = Math.cos(dig.angle) < 0 ? Math.PI : 0;
@@ -612,7 +615,7 @@ function rollShot(field: FieldState, shot: Shot, weapon: Weapon, events: ShotEve
   const roll = { ...shot.roll! };
   const ground = (x: number) => groundAt(field.terrain, x, field.height);
   const explode = (x: number) => {
-    detonate(field, weapon, { x, y: ground(x) }, shot.owner, events, world);
+    detonate(field, weapon, { x, y: ground(x) }, shot, events, world);
     return null;
   };
   const atTank = (x: number) =>
@@ -683,14 +686,15 @@ export function stepShots(
   const world: World = {
     parachutes,
     hangs,
-    settleAfterBlast: (at, settlement, by) =>
+    settleAfterBlast: (at, settlement, shot) =>
       flying.push({
         ...at,
         id: nextId(),
-        owner: by,
-        weapon: DEFAULT_WEAPON,
+        owner: shot.owner,
+        weapon: shot.weapon,
         vx: 0,
         vy: 0,
+        blastGroup: shot.blastGroup ?? shot.id,
         settlement
       }),
     land: (tank, damage, fall, by) =>
@@ -708,13 +712,12 @@ export function stepShots(
 
   for (const [index, shot] of shots.entries()) {
     if (shot.settlement) {
-      const { steps, ops, crater } = shot.settlement;
-      if (crater?.at === steps - 1) {
+      const { steps, crater } = shot.settlement;
+      if (crater.at === steps - 1) {
         applyTerrainOp(field.terrain, crater.op, field.height);
         events.push({ event: "terrain", ops: [crater.op] });
       }
-      if (steps > 1) flying.push({ ...shot, settlement: { ...shot.settlement, steps: steps - 1 } });
-      else changeField(field, ops, null, shot.owner, events, world, true);
+      flying.push({ ...shot, settlement: { ...shot.settlement, steps: Math.max(0, steps - 1) } });
       continue;
     }
     if (shot.landing) {
@@ -859,7 +862,7 @@ export function stepShots(
       const at = { x: Math.round(hit.x), y: Math.round(hit.y) };
       // On a tank a digger fizzles, and a sandhog goes off as the one charge it still is
       if (!hit.tank) flying.push(...burrow(weapon, shot, at, { vx, vy }, nextId, events));
-      else if (weapon.kind === "sandhog") detonate(field, weapon, at, shot.owner, events, world);
+      else if (weapon.kind === "sandhog") detonate(field, weapon, at, shot, events, world);
     } else if (hit && weapon.kind === "liquid") {
       const at = { x: Math.min(field.width - 1, Math.max(0, Math.round(hit.x))), y: Math.round(hit.y) };
       flying.push({ ...shot, ...at, vx: 0, vy: 0, pour: { left: weapon.amount ?? 0 } });
@@ -874,17 +877,25 @@ export function stepShots(
       const stage = shot.stage ?? 0;
       const last = LEAP_FROG_RADII.length - 1;
       const r = LEAP_FROG_RADII[Math.min(stage, last)] * ORIGINAL_SCALE;
-      detonate(field, weapon, at, shot.owner, events, world, r);
+      detonate(field, weapon, at, shot, events, world, r);
       if (stage < last) {
         // From a tank it leaps straight up, and comes down on it again: that is what makes it good against shields
         const leap = hit.tank ? 0 : Math.max(LEAP_LEAST, Math.abs(vx) * LEAP_KEEP) * (vx < 0 ? -1 : 1);
-        flying.push({ ...shot, ...at, vx: leap, vy: -LEAP_SPEED, stage: stage + 1 });
+        flying.push({
+          ...shot,
+          ...at,
+          vx: leap,
+          vy: -LEAP_SPEED,
+          leaving: true,
+          stage: stage + 1,
+          blastGroup: shot.blastGroup ?? shot.id
+        });
       }
     } else if (hit) {
       // A MIRV that hits something on its way up goes off as the one warhead it still is
       const at = { x: Math.round(hit.x), y: Math.round(hit.y) };
       const r = shot.size === undefined ? undefined : Math.round(blastRadius(weapon) * shot.size);
-      detonate(field, weapon, at, shot.owner, events, world, r, shot.part);
+      detonate(field, weapon, at, shot, events, world, r, shot.part);
       if (weapon.kind === "funky" && !shot.warhead) {
         // A Funky Bomb throws bombs around where it went off: each of them explodes where it comes down
         for (let i = 0; i < FUNKY_BOMBS; i++) {
@@ -900,6 +911,7 @@ export function stepShots(
             ...shot,
             ...at,
             id: nextId(),
+            blastGroup: shot.blastGroup ?? shot.id,
             warhead: true,
             leaving: true,
             part: i,
@@ -916,10 +928,32 @@ export function stepShots(
       const warheads = weapon.warheads ?? MIRV_WARHEADS;
       for (let i = 0; i < warheads; i++) {
         const spread = (i - (warheads - 1) / 2) * MIRV_SPREAD;
-        flying.push({ ...shot, ...to, id: i === 0 ? shot.id : nextId(), warhead: true, vx: vx + spread, vy });
+        flying.push({
+          ...shot,
+          ...to,
+          id: i === 0 ? shot.id : nextId(),
+          blastGroup: shot.id,
+          warhead: true,
+          vx: vx + spread,
+          vy
+        });
       }
     } else {
       flying.push({ ...shot, ...to, vx, vy, leaving, ...(repelled ? { repelled } : {}) });
+    }
+  }
+  const ready = flying.filter((shot) => shot.settlement?.steps === 0);
+  if (ready.length > 0) {
+    const groups = new Set(ready.map((shot) => shot.blastGroup));
+    // Settling affects the whole field, so wait for visible blasts and the rest of their groups.
+    const waiting = flying.some((shot) =>
+      shot.settlement ? shot.settlement.steps > 0 : shot.blastGroup !== undefined && groups.has(shot.blastGroup)
+    );
+    if (!waiting) {
+      // One settle operation suffices, even if several craters requested it.
+      const source = ready.find((shot) => shot.settlement!.ops.length > 0) ?? ready[0];
+      changeField(field, source.settlement!.ops, null, source.owner, events, world, true);
+      return { shots: flying.filter((shot) => !shot.settlement), events };
     }
   }
   return { shots: flying, events };
