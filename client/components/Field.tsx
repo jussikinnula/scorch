@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 
 import { FieldState, PlayerInfo, ShotState, SHOTS_INTERVAL, TankState } from "../../shared/protocol";
 import { FIELD_WIDTH, SHIELD_RADIUS, TANK_HEIGHT, TANK_WIDTH, TURRET_LENGTH } from "../../shared/sim/field";
-import { explosionTime, FALL_GRAVITY } from "../../shared/sim/shots";
+import { EXPLOSION_GROWTH, explosionTime, FALL_GRAVITY } from "../../shared/sim/shots";
 import { groundAt, Terrain } from "../../shared/sim/terrain";
 import { findWeapon, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
@@ -734,7 +734,7 @@ function drawAction(
   for (const explosion of action.explosions) {
     // The ball of fire grows fast to its full size and then fades
     const age = (now - explosion.at) / explosionTime(explosion.radius, explosion.weapon);
-    const radius = Math.max(1, explosion.radius * Math.min(1, age * 4));
+    const radius = Math.max(1, explosion.radius * Math.min(1, age / EXPLOSION_GROWTH));
     if (PLASMA_WEAPONS.includes(explosion.weapon)) {
       // A ball of plasma, as in the original: red clouds whose colours run. It fades only at the very end.
       context.globalAlpha = Math.min(1, (1 - age) * 3);

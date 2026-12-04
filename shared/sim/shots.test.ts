@@ -2,13 +2,15 @@
 import { describe, expect, it } from "vitest";
 
 import { DEFLECT_COST, REPEL_COST, REPEL_WIDTH } from "../accessories";
-import { FieldState, TankState } from "../protocol";
+import { FieldState, SHOTS_INTERVAL, TankState } from "../protocol";
 import { FIELD_HEIGHT, FIELD_WIDTH, TANK_HEIGHT, TANK_WIDTH, TURRET_LENGTH } from "./field";
 import {
   BABY_MISSILE_RADIUS,
   blastRadius,
   damageTo,
   DIG_SPEED,
+  EXPLOSION_GROWTH,
+  explosionTime,
   GRAVITY,
   launch,
   Shot,
@@ -726,24 +728,28 @@ describe("the accessories of a tank", () => {
     expect(bare.tanks[1].energy).toBe(100);
     expect(impact.shots).toHaveLength(1);
     const cut = { op: "carve", x: 730, y: 470, r: blastRadius(findWeapon(weapon)!) } as const;
-    expect(impact.events.at(-1)).toEqual({ event: "terrain", ops: [cut] });
-    const terrainAtImpact = terrainBefore.map((column) => [...column]);
-    applyTerrainOp(terrainAtImpact, cut, bare.height);
-    expect(bare.terrain).toEqual(terrainAtImpact);
-    expect(bare.terrain).not.toEqual(terrainBefore);
+    expect(impact.events.map((event) => event.event)).toEqual(["explode"]);
+    expect(bare.terrain).toEqual(terrainBefore);
+    const terrainAtPeak = terrainBefore.map((column) => [...column]);
+    applyTerrainOp(terrainAtPeak, cut, bare.height);
+    expect(terrainAtPeak).not.toEqual(terrainBefore);
     let { shots } = impact;
     const events = [...impact.events];
-    const delay = shots[0].settlement!.steps;
-    for (let step = 1; step < delay; step++) {
+    const duration = explosionTime(cut.r, weapon);
+    const atPeak = Math.ceil(((duration * EXPLOSION_GROWTH + SHOTS_INTERVAL) * STEPS_PER_SECOND) / 1000);
+    const afterFade = Math.ceil(((duration + SHOTS_INTERVAL) * STEPS_PER_SECOND) / 1000);
+    for (let step = 1; step < afterFade; step++) {
       const next = stepShots(bare, shots);
-      expect(next.events).toEqual([]);
+      expect(next.events).toEqual(step === atPeak ? [{ event: "terrain", ops: [cut] }] : []);
+      if (step === atPeak - 1) expect(bare.terrain).toEqual(terrainBefore);
+      if (step === atPeak) expect(bare.terrain).toEqual(terrainAtPeak);
+      expect(bare.tanks[1]).toMatchObject({ y: 430, energy: 100 });
       shots = next.shots;
     }
-    expect(bare.terrain).toEqual(terrainAtImpact);
-    expect(bare.tanks[1]).toMatchObject({ y: 430, energy: 100 });
+    expect(bare.terrain).toEqual(terrainAtPeak);
     const afterFlash = stepShots(bare, shots);
     expect(afterFlash.events).toEqual([{ event: "terrain", ops: [{ op: "settle" }] }]);
-    expect(bare.terrain).not.toEqual(terrainAtImpact);
+    expect(bare.terrain).not.toEqual(terrainAtPeak);
     expect(bare.tanks[1].energy).toBe(100);
     shots = afterFlash.shots;
     for (let step = 0; shots.length > 0 && step < STEPS_PER_SECOND; step++) {
@@ -786,14 +792,20 @@ describe("the accessories of a tank", () => {
       {},
       () => true
     );
-    const terrainAtImpact = field.terrain.map((column) => [...column]);
-    expect(terrainAtImpact[400][0]).toBeGreaterThan(470);
+    expect(field.terrain[400][0]).toBe(470);
+    let terrainAtPeak: Terrain | undefined;
     for (let step = 0; shots.length && step < STEPS_PER_SECOND * 4; step++) {
-      shots = stepShots(field, shots).shots;
+      const next = stepShots(field, shots);
+      if (next.events.some((event) => event.event === "terrain" && event.ops.some((op) => op.op === "carve"))) {
+        expect(terrainAtPeak).toBeUndefined();
+        terrainAtPeak = field.terrain.map((column) => [...column]);
+      }
+      shots = next.shots;
     }
+    expect(terrainAtPeak?.[400][0]).toBeGreaterThan(470);
     expect(shots).toEqual([]);
     expect(field.terrain[800]).toEqual([60, 90, 470, FIELD_HEIGHT]);
-    expect(field.terrain).toEqual(terrainAtImpact);
+    expect(field.terrain).toEqual(terrainAtPeak);
   });
 
   it("take the damage of an explosion with a shield, as long as the shield lasts", () => {
