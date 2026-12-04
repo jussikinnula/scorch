@@ -132,8 +132,8 @@ export interface Shot {
   id: number;
   /** A pending landing keeps the turn open but is not a visible projectile. */
   landing?: { tank: number; damage: number; steps: number };
-  /** Terrain changes kept pending while a nuclear blast is visible. */
-  crater?: { ops: TerrainOp[]; steps: number };
+  /** Falling dirt and tanks kept pending while a nuclear blast is visible. */
+  settlement?: { ops: TerrainOp[]; steps: number };
   /** The id of the player who fired it. */
   owner: number;
   /** The id of the weapon. */
@@ -210,7 +210,7 @@ export type ShotEvent =
 interface World {
   parachutes: Record<number, number>;
   hangs: () => boolean;
-  crater: (at: { x: number; y: number }, ops: TerrainOp[], steps: number, by: number) => void;
+  settleAfterBlast: (at: { x: number; y: number }, ops: TerrainOp[], steps: number, by: number) => void;
   land: (tank: TankState, damage: number, fall: number, by: number) => void;
 }
 
@@ -301,7 +301,8 @@ function detonate(
     events.push({ event: "explode", ...at, radius: DISRUPTER_FLASH, weapon: weapon.id });
     return changeField(field, [{ op: "settle" }], null, by, events, world);
   }
-  const ops: TerrainOp[] = [{ op: weapon.kind === "dirt" ? "fill" : "carve", ...at, r }, ...settling(world)];
+  const cut: TerrainOp = { op: weapon.kind === "dirt" ? "fill" : "carve", ...at, r };
+  const settle = settling(world);
   events.push({ event: "explode", ...at, radius: r, weapon: weapon.id, ...(part === undefined ? {} : { part }) });
   const nuke = weapon.id === "nuke" || weapon.id === "baby-nuke";
   const harm = {
@@ -309,11 +310,18 @@ function detonate(
     through: weapon.kind === "sandhog"
   };
   if (nuke) {
-    // The blast can damage an exposed tank now, but neither the dirt nor the tank moves until it fades.
+    // The blast removes dirt immediately. Unsupported dirt and tanks wait until the flash fades.
     for (const tank of field.tanks) damageTank(tank, blastDamage(tank, harm, by, events), by, events);
-    world.crater(at, ops, Math.ceil(((explosionTime(r, weapon.id) + SHOTS_INTERVAL) * STEPS_PER_SECOND) / 1000), by);
+    applyTerrainOp(field.terrain, cut, field.height);
+    events.push({ event: "terrain", ops: [cut] });
+    world.settleAfterBlast(
+      at,
+      settle,
+      Math.ceil(((explosionTime(r, weapon.id) + SHOTS_INTERVAL) * STEPS_PER_SECOND) / 1000),
+      by
+    );
   } else {
-    changeField(field, ops, weapon.damage > 0 ? harm : null, by, events, world);
+    changeField(field, [cut, ...settle], weapon.damage > 0 ? harm : null, by, events, world);
   }
 }
 
@@ -671,7 +679,7 @@ export function stepShots(
   const world: World = {
     parachutes,
     hangs,
-    crater: (at, ops, steps, by) =>
+    settleAfterBlast: (at, ops, steps, by) =>
       flying.push({
         ...at,
         id: nextId(),
@@ -679,7 +687,7 @@ export function stepShots(
         weapon: DEFAULT_WEAPON,
         vx: 0,
         vy: 0,
-        crater: { ops, steps }
+        settlement: { ops, steps }
       }),
     land: (tank, damage, fall, by) =>
       flying.push({
@@ -695,9 +703,9 @@ export function stepShots(
   };
 
   for (const [index, shot] of shots.entries()) {
-    if (shot.crater) {
-      const { steps, ops } = shot.crater;
-      if (steps > 1) flying.push({ ...shot, crater: { ops, steps: steps - 1 } });
+    if (shot.settlement) {
+      const { steps, ops } = shot.settlement;
+      if (steps > 1) flying.push({ ...shot, settlement: { ops, steps: steps - 1 } });
       else changeField(field, ops, null, shot.owner, events, world, true);
       continue;
     }

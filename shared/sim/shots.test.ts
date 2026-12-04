@@ -715,6 +715,7 @@ describe("the accessories of a tank", () => {
     const field = () => {
       const current = flatField(470, [{ x: 100 }, { x: 700, y: 430, shield: 20, shieldMax: 20 }]);
       for (let x = 686; x <= 714; x++) current.terrain[x] = [430, FIELD_HEIGHT];
+      current.terrain[1000] = [60, 90, 470, FIELD_HEIGHT];
       return current;
     };
 
@@ -724,19 +725,25 @@ describe("the accessories of a tank", () => {
     expect(impact.events.some((event) => event.event === "damage")).toBe(false);
     expect(bare.tanks[1].energy).toBe(100);
     expect(impact.shots).toHaveLength(1);
+    const cut = { op: "carve", x: 730, y: 470, r: blastRadius(findWeapon(weapon)!) } as const;
+    expect(impact.events.at(-1)).toEqual({ event: "terrain", ops: [cut] });
+    const terrainAtImpact = terrainBefore.map((column) => [...column]);
+    applyTerrainOp(terrainAtImpact, cut, bare.height);
+    expect(bare.terrain).toEqual(terrainAtImpact);
+    expect(bare.terrain).not.toEqual(terrainBefore);
     let { shots } = impact;
     const events = [...impact.events];
-    const delay = shots[0].crater!.steps;
+    const delay = shots[0].settlement!.steps;
     for (let step = 1; step < delay; step++) {
       const next = stepShots(bare, shots);
       expect(next.events).toEqual([]);
       shots = next.shots;
     }
-    expect(bare.terrain).toEqual(terrainBefore);
+    expect(bare.terrain).toEqual(terrainAtImpact);
     expect(bare.tanks[1]).toMatchObject({ y: 430, energy: 100 });
     const afterFlash = stepShots(bare, shots);
-    expect(afterFlash.events.map((event) => event.event)).toEqual(["terrain"]);
-    expect(bare.terrain).not.toEqual(terrainBefore);
+    expect(afterFlash.events).toEqual([{ event: "terrain", ops: [{ op: "settle" }] }]);
+    expect(bare.terrain).not.toEqual(terrainAtImpact);
     expect(bare.tanks[1].energy).toBe(100);
     shots = afterFlash.shots;
     for (let step = 0; shots.length > 0 && step < STEPS_PER_SECOND; step++) {
@@ -769,7 +776,7 @@ describe("the accessories of a tank", () => {
     expect(parachutes[1]).toBe(0);
   });
 
-  it("leaves loose dirt hanging after the delayed crater when Suspend Dirt applies", () => {
+  it("leaves loose dirt hanging after the flash when Suspend Dirt applies", () => {
     const field = flatField(470);
     field.terrain[800] = [60, 90, 470, FIELD_HEIGHT];
     let { shots } = stepShots(
@@ -779,12 +786,14 @@ describe("the accessories of a tank", () => {
       {},
       () => true
     );
+    const terrainAtImpact = field.terrain.map((column) => [...column]);
+    expect(terrainAtImpact[400][0]).toBeGreaterThan(470);
     for (let step = 0; shots.length && step < STEPS_PER_SECOND * 4; step++) {
       shots = stepShots(field, shots).shots;
     }
     expect(shots).toEqual([]);
     expect(field.terrain[800]).toEqual([60, 90, 470, FIELD_HEIGHT]);
-    expect(field.terrain[400][0]).toBeGreaterThan(470);
+    expect(field.terrain).toEqual(terrainAtImpact);
   });
 
   it("take the damage of an explosion with a shield, as long as the shield lasts", () => {
