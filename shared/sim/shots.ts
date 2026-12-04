@@ -310,9 +310,8 @@ function detonate(
   const cut: TerrainOp = { op: weapon.kind === "dirt" ? "fill" : "carve", ...at, r };
   const settle = settling(world);
   events.push({ event: "explode", ...at, radius: r, weapon: weapon.id, ...(part === undefined ? {} : { part }) });
-  const nuke = weapon.id === "nuke" || weapon.id === "baby-nuke";
   const harm = {
-    to: (tank: TankState) => (nuke && at.y > tank.y ? 0 : damageTo(tank, at.x, at.y, r, weapon.damage)),
+    to: (tank: TankState) => damageTo(tank, at.x, at.y, r, weapon.damage),
     through: weapon.kind === "sandhog"
   };
   if (["blast", "mirv", "funky", "leapfrog", "roller"].includes(weapon.kind)) {

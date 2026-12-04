@@ -14,7 +14,7 @@ The deliberate differences to the original:
 
 | The original                                 | This game                                                                  |
 | -------------------------------------------- | -------------------------------------------------------------------------- |
-| Computer opponents (Moron … Cyborg)          | No computer players at all                                                 |
+| Computer opponents (Moron … Cyborg)          | Only in the single player game: three levels (easy, normal, hard)          |
 | Everyone on the same keyboard                | Everyone has a device: a phone or a tablet as a controller, or a browser   |
 | Local play only                              | Two ways to join: hotseat (QR code) and online                             |
 | Simultaneous mode without reload times       | Live mode, where each weapon has its own reload time                       |
@@ -172,7 +172,7 @@ The nuclear weapons, the Plasma Blast, the Laser and burning Napalm have sounds 
 
 ### 3.8 What is left out
 
-Computer players, the scanned mountains of the original (the `.MTN` files are under copyright), everything about registering, the hardware settings and saving a game to a file.
+Computer players in the hotseat and online games (the single player game, `#/solo`, has them: it runs the rules of the server in the browser, with no connection), the scanned mountains of the original (the `.MTN` files are under copyright), everything about registering, the hardware settings and saving a game to a file.
 
 ## 4. Architecture
 
@@ -270,7 +270,7 @@ Two things belong to this:
 - **The weapon menu.** The weapon is chosen from a plain dropdown of the browser now. It becomes a menu of our own in the same style: the icon of the weapon, its name and how many are left, as in the status bar and the shop of the original, opened by a tap on the phone and usable with the keys (Tab) on a desktop.
 - **The front page** is done in its first form: the name of the game over a picture and the two ways to play; the online games have a lobby of their own (`#/online`) and a page for setting up a new game (`#/online/new`). The lobby and the other pages still get the look of the original.
 - **The look of the original** is in place in its first form: the text is in the IBM VGA 8x16 font, the name of the game in Black Ops One, and the pages, the bars and the buttons are plates of brushed metal with sunken, lit windows for what is read or written (the end of `client/index.css`). The shop has its items in columns on a wide screen, and its money and its Ready button stay in sight. Still to do in the same look: the weapon menu and the icons of the weapons.
-- **Themes.** The dirt is of one plain colour and the sky is always the same for now. The original has several skies and lands, chosen for a game or drawn by chance for each round: a night sky with stars, a storm sky with dark clouds along the top, a sunset in bands of colour from blue through red to yellow, and the same with a large sun on the horizon; land in plain colours (green, sand, brown, pale grey) and land with a picture on it (rock, snow). In the storm sky lightning strikes now and then, and a tank it hits is damaged (the hostile environment of phase 5).
+- **Themes.** The sky and the colour of the land are drawn by chance for each round (`shared/sim/weather.ts`), and in the storm sky lightning strikes now and then: it takes a little energy from a tank it hits, but never the last of it. Not done: choosing them for a game, and land with a picture on it. For comparison, the original has several skies and lands, chosen for a game or drawn by chance for each round: a night sky with stars, a storm sky with dark clouds along the top, a sunset in bands of colour from blue through red to yellow, and the same with a large sun on the horizon; land in plain colours (green, sand, brown, pale grey) and land with a picture on it (rock, snow). In the storm sky lightning strikes now and then, and a tank it hits is damaged (the hostile environment of phase 5).
 - **The look of the explosions.** Done: the Baby Nuke, the Nuke and the Plasma Blast go off as a ball of plasma, red clouds with black veins whose colours run, and the explosions of a Funky Bomb pulse in the shades of one colour each, as in the original. Still to do: the dark-edged glow of the other explosions.
 - **Everything else in the same style:** the front page, the lobby and its settings, the shop, the standings, the bar of the online view and the controller of the phone.
 
