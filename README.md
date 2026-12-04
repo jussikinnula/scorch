@@ -28,7 +28,9 @@ There is no game yet. What works: a screen creates a hotseat room, phones join i
 | `docs`   | The plan and the notes about the original game                                                    |
 | `tools`  | Scripts that are not part of the game: measuring the original game                                |
 
-The frontend is a static site in GitHub Pages, which cannot serve the same page for every path. That is why the view is in the hash of the address (`client/routes.ts`): `#/screen/<room>`, `#/join/<token>`, `#/controller/<room>` and `#/play/<room>`.
+The frontend is a static site in GitHub Pages, which cannot serve the same page for every path. That is why the view is in the hash of the address (`client/routes.ts`): `#/screen/<room>`, `#/join/<token>`, `#/controller/<room>`, `#/play/<room>`, `#/online`, `#/online/new` and `#/solo`.
+
+The single player game (`#/solo`) needs no backend: it runs the rules of the backend (`server/rooms.ts`) in the browser, against computer players (`client/solo`). That is why `server/rooms.ts` and what it imports must not use anything that only Node has.
 
 ## Trying it with phones
 

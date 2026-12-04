@@ -14,6 +14,7 @@ import {
   GRAVITY,
   launch,
   Shot,
+  ShotEvent,
   SPEED_PER_POWER,
   stepShots,
   STEPS_PER_SECOND,
@@ -715,7 +716,7 @@ describe("the accessories of a tank", () => {
   };
   const shielded = (shield: number) => flatField(600, [{ x: 100 }, { x: 700, shield, shieldMax: shield }]);
 
-  it.each(["nuke", "baby-nuke"])("applies only landing damage on a %s hit below a tank", (weapon) => {
+  it.each(["nuke", "baby-nuke"])("hurts a tank above a %s at once, and with the fall when it lands", (weapon) => {
     const field = () => {
       const current = flatField(470, [{ x: 100 }, { x: 700, y: 430, shield: 20, shieldMax: 20 }]);
       for (let x = 686; x <= 714; x++) current.terrain[x] = [430, FIELD_HEIGHT];
@@ -725,18 +726,24 @@ describe("the accessories of a tank", () => {
 
     const bare = field();
     const terrainBefore = bare.terrain.map((column) => [...column]);
-    const impact = stepShots(bare, [{ id: 1, owner: 0, weapon, x: 730, y: 469, vx: 0, vy: 120 }]);
-    expect(impact.events.some((event) => event.event === "damage")).toBe(false);
-    expect(bare.tanks[1].energy).toBe(100);
-    expect(impact.shots).toHaveLength(1);
     const cut = { op: "carve", x: 730, y: 470, r: blastRadius(findWeapon(weapon)!) } as const;
-    expect(impact.events.map((event) => event.event)).toEqual(["explode"]);
+    // The blast is by where the tank is when it goes off: the shield takes its share, the tank the rest
+    const blast = damageTo(bare.tanks[1], cut.x, cut.y, cut.r, findWeapon(weapon)!.damage);
+    expect(blast).toBeGreaterThan(20);
+    const left = Math.max(0, 100 - (blast - 20));
+    const impact = stepShots(bare, [{ id: 1, owner: 0, weapon, x: 730, y: 469, vx: 0, vy: 120 }]);
+    expect(impact.events).toEqual([
+      { event: "explode", x: 730, y: 470, radius: cut.r, weapon },
+      { event: "shield", id: 1, amount: 20, by: 0 },
+      { event: "damage", id: 1, amount: 100 - left, energy: left, by: 0 }
+    ]);
+    expect(bare.tanks[1]).toMatchObject({ energy: left, shield: 0 });
+    expect(impact.shots).toHaveLength(1);
     expect(bare.terrain).toEqual(terrainBefore);
     const terrainAtPeak = terrainBefore.map((column) => [...column]);
     applyTerrainOp(terrainAtPeak, cut, bare.height);
     expect(terrainAtPeak).not.toEqual(terrainBefore);
     let { shots } = impact;
-    const events = [...impact.events];
     const duration = explosionTime(cut.r, weapon);
     const atPeak = Math.ceil(((duration * EXPLOSION_GROWTH + SHOTS_INTERVAL) * STEPS_PER_SECOND) / 1000);
     const afterFade = Math.ceil(((duration + SHOTS_INTERVAL) * STEPS_PER_SECOND) / 1000);
@@ -745,15 +752,16 @@ describe("the accessories of a tank", () => {
       expect(next.events).toEqual(step === atPeak ? [{ event: "terrain", ops: [cut] }] : []);
       if (step === atPeak - 1) expect(bare.terrain).toEqual(terrainBefore);
       if (step === atPeak) expect(bare.terrain).toEqual(terrainAtPeak);
-      expect(bare.tanks[1]).toMatchObject({ y: 430, energy: 100 });
+      expect(bare.tanks[1]).toMatchObject({ y: 430, energy: left });
       shots = next.shots;
     }
     expect(bare.terrain).toEqual(terrainAtPeak);
     const afterFlash = stepShots(bare, shots);
     expect(afterFlash.events).toEqual([{ event: "terrain", ops: [{ op: "settle" }] }]);
     expect(bare.terrain).not.toEqual(terrainAtPeak);
-    expect(bare.tanks[1].energy).toBe(100);
+    expect(bare.tanks[1].energy).toBe(left);
     shots = afterFlash.shots;
+    const events: ShotEvent[] = [];
     for (let step = 0; shots.length > 0 && step < STEPS_PER_SECOND; step++) {
       const next = stepShots(bare, shots);
       shots = next.shots;
@@ -762,26 +770,24 @@ describe("the accessories of a tank", () => {
     expect(shots).toEqual([]);
     const fall = bare.tanks[1].y - 430;
     expect(fall).toBeGreaterThan(0);
-    const damage = Math.floor(fall / 2);
-    expect(events).toContainEqual({
-      event: "explode",
-      x: 730,
-      y: 470,
-      radius: blastRadius(findWeapon(weapon)!),
-      weapon
-    });
-    expect(events.filter((event) => event.event === "damage")).toEqual([
-      { event: "damage", id: 1, amount: damage, energy: 100 - damage, by: 0 }
-    ]);
-    expect(bare.tanks[1].shield).toBe(20);
+    // The fall hurts only a tank that the blast left alive, and only when it has landed
+    const landing = Math.min(left, Math.floor(fall / 2));
+    expect(events.filter((event) => event.event === "damage")).toEqual(
+      landing > 0 ? [{ event: "damage", id: 1, amount: landing, energy: left - landing, by: 0 }] : []
+    );
 
     const protectedTank = field();
     const parachutes = { 1: 1 };
     const protectedEvents = drop(protectedTank, weapon, 730, parachutes);
-    expect(protectedEvents).toContainEqual({ event: "parachute", id: 1 });
-    expect(protectedEvents.some((event) => event.event === "damage" || event.event === "shield")).toBe(false);
-    expect(protectedTank.tanks[1]).toMatchObject({ y: 430 + fall, energy: 100, shield: 20 });
-    expect(parachutes[1]).toBe(0);
+    if (left > 0) {
+      // A parachute takes the fall, not the blast
+      expect(protectedEvents).toContainEqual({ event: "parachute", id: 1 });
+      expect(parachutes[1]).toBe(0);
+    }
+    expect(protectedEvents.filter((event) => event.event === "damage")).toEqual([
+      { event: "damage", id: 1, amount: 100 - left, energy: left, by: 0 }
+    ]);
+    expect(protectedTank.tanks[1]).toMatchObject({ y: 430 + fall, energy: left, shield: 0 });
   });
 
   it("leaves loose dirt hanging after the flash when Suspend Dirt applies", () => {
