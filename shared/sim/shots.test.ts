@@ -895,7 +895,10 @@ describe("the weapons of the fourth phase", () => {
     ["funky-bomb", 1 + FUNKY_BOMBS],
     ["deaths-head", 9]
   ])("opens each %s crater at full size and settles only after the last blast", (weapon, count) => {
-    const field = flatField(600, [{ x: 100, angle: 60, power: 500 }, { x: 20, y: 60 }]);
+    const field = flatField(600, [
+      { x: 100, angle: 60, power: 500 },
+      { x: 20, y: 60 }
+    ]);
     // This dirt is outside the blast area and can move only when gravity resumes.
     field.terrain[20] = [60, 90, 600, FIELD_HEIGHT];
     let shots = [weapon === "deaths-head" ? launch(field.tanks[0], 1, weapon) : falling(weapon, 640)];
