@@ -12,7 +12,7 @@ import {
   TestClient
 } from "../../test/backend";
 import App from "../App";
-import { defaultSettings } from "../../shared/protocol";
+import { defaultSettings, ROUND_PAUSE } from "../../shared/protocol";
 import { parseRoute } from "../routes";
 import { loadHostKey, loadPlayerKey } from "../session";
 
@@ -864,11 +864,15 @@ describe("a hotseat game", () => {
       await screen.findByText("Bob", {}, FIND);
       fireEvent.click(screen.getByRole("button", { name: "Start the game" }));
       await screen.findByRole("img", { name: "The playing field" }, FIND);
+      await bob.next("field");
       bob.send({ type: "weapon", weapon: "baby-nuke" });
       bob.send({ type: "aim", angle: 90, power: 100 });
       bob.send({ type: "fire" });
 
-      expect(await screen.findByText("Ann wins the game!", {}, { timeout: 8000 })).toBeInTheDocument();
+      expect(await screen.findByRole("alert", {}, FIND)).toHaveTextContent(
+        "You won the round! That was the last round."
+      );
+      expect(await screen.findByText("Ann wins the game!", {}, { timeout: ROUND_PAUSE + 2000 })).toBeInTheDocument();
       expect(screen.getByLabelText("Rounds won by Ann")).toHaveTextContent("1");
       fireEvent.click(screen.getByRole("button", { name: "Play again" }));
 
@@ -876,7 +880,6 @@ describe("a hotseat game", () => {
       expect(screen.queryByRole("button", { name: "Start the game" })).toBeNull();
       expect(screen.queryByText("Ann wins the game!")).toBeNull();
       expect(window.location.hash).toBe(originalRoute);
-      await bob.next("field");
       expect((await bob.next("field")).field.tanks.map((tank) => tank.id)).toEqual([0, 1]);
     });
 
