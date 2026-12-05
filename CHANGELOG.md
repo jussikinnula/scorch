@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.6.3 – 2026-12-05
+
+### Changed
+
+- The Diggers eat twisting, cave-like tunnels in a tenth of a second, and the dirt above them falls a moment later, as in the original.
+
 ## 0.6.2 – 2026-12-05
 
 ### Fixed

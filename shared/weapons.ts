@@ -14,7 +14,8 @@
  * - roller: rolls downhill from where it lands, and explodes at a tank or where it stops.
  * - dirt: makes a ball of dirt, which falls.
  * - riot: destroys dirt but does not damage tanks.
- * - digger: tunnels into the dirt from where it lands. It does nothing to a tank.
+ * - digger: sends heads into the dirt from where it lands, which wander and eat narrow tunnels. It does
+ *   nothing to a tank.
  * - sandhog: tunnels sideways under the ground, one tunnel after another, with a charge at the end
  *   of each: a blast that a shield does not stop, as it comes from below.
  * - charge: is not a projectile: destroys a wedge of dirt from the turret, the way it points, or
@@ -57,7 +58,8 @@ export interface Weapon {
   bundle: number;
   /**
    * The radius of the explosion in pixels of the original game at 640x480, 0 if there is none. Of a
-   * digger, which does not explode, half the width of its tunnels.
+   * digger, which does not explode, half the width of its tunnels: our own value, which with the
+   * length of its tunnels digs out about as much as in the original.
    */
   radius: number;
   /**
@@ -70,9 +72,13 @@ export interface Weapon {
   armsLevel: number;
   /** How long the tank reloads after firing this in the live mode, in seconds. */
   reload: number;
-  /** How many warheads a weapon that splits at the top of its flight splits into, or how many tunnels one that tunnels makes. */
+  /** How many warheads a weapon that splits at the top of its flight splits into, or how many tunnels one that tunnels makes: of a digger our own values. */
   warheads?: number;
-  /** How long the tunnels of a weapon that tunnels are, in pixels of the original game. Our own values. */
+  /**
+   * How long the tunnels of a weapon that tunnels are: for a sandhog in pixels of the original game,
+   * our own values; for a digger in steps of a pixel of the original that each of its heads takes, so
+   * that it digs out about as much dirt as in the original (docs/ORIGINAL.md, "Diggers").
+   */
   tunnel?: number;
   /** A charge that throws dirt instead of destroying it. */
   dirt?: boolean;
@@ -314,12 +320,12 @@ export const WEAPONS: readonly Weapon[] = [
     name: "Baby Digger",
     price: 3000,
     bundle: 10,
-    radius: 3,
+    radius: 2,
     damage: 0,
     armsLevel: 0,
     reload: 3,
     warheads: 1,
-    tunnel: 30
+    tunnel: 800
   },
   {
     id: "digger",
@@ -327,12 +333,12 @@ export const WEAPONS: readonly Weapon[] = [
     name: "Digger",
     price: 2500,
     bundle: 5,
-    radius: 3,
+    radius: 2,
     damage: 0,
     armsLevel: 0,
     reload: 4,
-    warheads: 3,
-    tunnel: 45
+    warheads: 5,
+    tunnel: 380
   },
   {
     id: "heavy-digger",
@@ -340,12 +346,12 @@ export const WEAPONS: readonly Weapon[] = [
     name: "Heavy Digger",
     price: 6750,
     bundle: 2,
-    radius: 4,
+    radius: 2,
     damage: 0,
     armsLevel: 1,
     reload: 6,
-    warheads: 5,
-    tunnel: 60
+    warheads: 7,
+    tunnel: 380
   },
   {
     id: "baby-sandhog",

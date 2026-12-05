@@ -10,7 +10,8 @@ import {
   damageOnShield,
   damageTo,
   DIRT_HOLD,
-  DIG_SPEED,
+  DIG_HOLD,
+  DIG_TIME,
   EXPLOSION_GROWTH,
   explosionTime,
   FUNKY_GAP,
@@ -1249,47 +1250,54 @@ describe("the weapons of the fourth phase", () => {
       .flatMap((event) => (event.event === "terrain" ? event.ops : []))
       .flatMap((op) => (op.op === "carve" ? [op] : []));
 
-  it("tunnel into the dirt with a digger, the way it came down: more and longer tunnels with a bigger one", () => {
+  it("send heads into the dirt with a digger that wander and eat narrow tunnels: more of them with a bigger one", () => {
     const dig = (weapon: string) => carves(play(flatField(300), falling(weapon, 640)));
     const baby = dig("baby-digger");
-    // Straight down from where it landed, 30 pixels of the original deep
-    expect(baby.every((op) => op.x === 640 && op.r === 6)).toBe(true);
-    expect(Math.max(...baby.map((op) => op.y))).toBe(360);
+    // Narrow tunnels, a pixel of the original at a step, the way it came and then this way and that
+    expect(baby.every((op) => op.r === 4)).toBe(true);
+    expect(baby).toHaveLength(800);
+    for (let i = 1; i < baby.length; i++) {
+      expect(Math.max(Math.abs(baby[i].x - baby[i - 1].x), Math.abs(baby[i].y - baby[i - 1].y))).toBe(2);
+    }
+    // The first step goes down, the way it came, or a step to the side of that
+    expect(baby[0].y).toBe(302);
+    expect(Math.abs(baby[0].x - 640)).toBeLessThanOrEqual(2);
+    expect(new Set(baby.map((op) => op.x)).size).toBeGreaterThan(20);
+    // Not a straight line, but not far either: about a hundred pixels of the original across at most
+    const across = (ops: typeof baby) =>
+      Math.max(
+        Math.max(...ops.map((op) => op.x)) - Math.min(...ops.map((op) => op.x)),
+        Math.max(...ops.map((op) => op.y)) - Math.min(...ops.map((op) => op.y))
+      );
+    expect(across(baby)).toBeGreaterThan(40);
+    expect(across(baby)).toBeLessThan(500);
     const heavy = dig("heavy-digger");
-    expect(Math.max(...heavy.map((op) => op.y))).toBe(420);
-    // Five tunnels that fan out to both sides
-    expect(Math.min(...heavy.map((op) => op.x))).toBeLessThan(640 - 60);
-    expect(Math.max(...heavy.map((op) => op.x))).toBeGreaterThan(640 + 60);
-    expect(heavy.length).toBeGreaterThan(baby.length * 4);
+    expect(heavy).toHaveLength(7 * 380);
+    // The same digger at the same place digs the same tunnels
+    expect(dig("heavy-digger")).toEqual(heavy);
   });
 
-  it("eat the dirt a little at a time: the head of a tunnel is a projectile until the tunnel is done", () => {
+  it("dig all the tunnels of a digger in a tenth of a second, and let the ground down a moment later", () => {
     const field = flatField(300);
     let shots = [falling("heavy-digger", 640)];
     let id = 1;
     // Until it has landed
-    while (!shots[0].dig) shots = stepShots(field, shots, () => ++id).shots;
-    expect(shots).toHaveLength(5);
-    expect(new Set(shots.map((shot) => shot.id)).size).toBe(5);
+    while (!shots[0].walk) shots = stepShots(field, shots, () => ++id).shots;
+    expect(shots).toHaveLength(7);
+    expect(new Set(shots.map((shot) => shot.id)).size).toBe(7);
 
-    let steps = 0;
-    let settled = 0;
-    const depths: number[] = [];
-    for (; shots.length > 0 && steps < 1000; steps++) {
+    let dug = -1;
+    let settled = -1;
+    for (let step = 0; shots.length > 0 && step < 1000; step++) {
       const result = stepShots(field, shots, () => ++id);
       const ops = result.events.flatMap((event) => (event.event === "terrain" ? event.ops : []));
-      settled += ops.filter((op) => op.op === "settle").length;
-      // The dirt does not fall before every tunnel is done
-      if (result.shots.length > 0) expect(settled).toBe(0);
-      if (result.shots[2]) depths.push(result.shots[2].y);
+      if (ops.some((op) => op.op === "carve")) dug = step;
+      if (ops.some((op) => op.op === "settle")) settled = step;
       shots = result.shots;
     }
-    // 120 pixels at the speed of digging: more than a second
-    expect(steps).toBeGreaterThan((120 / DIG_SPEED) * STEPS_PER_SECOND - 2);
-    expect(settled).toBe(1);
-    expect(depths[0]).toBeLessThan(310);
-    expect(depths[depths.length - 1]).toBe(420);
-    for (let i = 1; i < depths.length; i++) expect(depths[i]).toBeGreaterThanOrEqual(depths[i - 1]);
+    expect(dug + 1).toBeLessThanOrEqual(DIG_TIME * STEPS_PER_SECOND);
+    expect(settled - dug).toBeGreaterThanOrEqual((DIG_HOLD * STEPS_PER_SECOND) / 1000);
+    expect(settled - dug).toBeLessThanOrEqual((DIG_HOLD * STEPS_PER_SECOND) / 1000 + 2);
   });
 
   it("tell which bomb of a Funky Bomb each explosion is of, and not for the one where it hit", () => {
@@ -1425,10 +1433,11 @@ describe("the weapons of the fourth phase", () => {
       expect(
         events.flatMap((event) => (event.event === "terrain" ? event.ops : [])).some((op) => op.op === "settle")
       ).toBe(false);
-      expect(isDirt(field.terrain, 640, 430)).toBe(false);
-      // Beside the tunnel the ground is as it was, and so is the dirt below its end
-      expect(field.terrain[660]).toEqual([400, FIELD_HEIGHT]);
-      expect(isDirt(field.terrain, 640, 480)).toBe(true);
+      // The tunnel is there under the ground, which is where it was, and the dirt far below is whole
+      expect(isDirt(field.terrain, 640, 402)).toBe(false);
+      expect(field.terrain[100]).toEqual([400, FIELD_HEIGHT]);
+      // Columns with a tunnel through them, and dirt still above it: nothing fell
+      expect(field.terrain.some((column) => column.length > 2 && column[0] === 400)).toBe(true);
     });
 
     it("ask whether the dirt hangs each time, and let it fall when it does not", () => {

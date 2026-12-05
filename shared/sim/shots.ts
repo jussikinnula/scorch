@@ -91,10 +91,31 @@ export const NAPALM_DEEP = 6;
 /** How much of its speed a projectile keeps when it bounces off a shield, and the least speed sideways it leaves with, in pixels a second. Our own values. */
 const DEFLECT_KEEP = 0.7;
 const DEFLECT_ASIDE = 90;
-/** How fast the head of a tunnel eats its way through the dirt, in pixels a second. Our own value. */
+/** How fast the head of a tunnel of a sandhog eats its way through the dirt, in pixels a second. Our own value. */
 export const DIG_SPEED = 100;
-/** How many degrees apart the tunnels of a digger are. Our own value. */
-export const TUNNEL_FAN = 22;
+/**
+ * How long a digger digs, in seconds: in the original all of its tunnels are there in about a tenth
+ * of a second (docs/ORIGINAL.md, "Diggers").
+ */
+export const DIG_TIME = 0.1;
+/** How long after a digger is done the dirt above its tunnels falls, in milliseconds: about 0.1 s in the original. */
+export const DIG_HOLD = 100;
+/**
+ * The chance that the head of a tunnel of a digger turns left at a step, and the same that it turns
+ * right, by an eighth of a turn. Our own value, which makes tunnels that twist as those of the original.
+ */
+const DIG_TURN = 0.45;
+/** The eight ways the head of a tunnel of a digger can go, a pixel of the original at a step: from right, clockwise. */
+const DIG_WAYS = [
+  [1, 0],
+  [1, 1],
+  [0, 1],
+  [-1, 1],
+  [-1, 0],
+  [-1, -1],
+  [0, -1],
+  [1, -1]
+];
 /** How many degrees down from level the first tunnel of a sandhog goes: the rest are level. Our own value. */
 export const SANDHOG_DIVE = 15;
 /** Half the width of the tunnels of a sandhog, in pixels of the original game. */
@@ -146,7 +167,7 @@ export interface Shot {
   settlement?: {
     ops: TerrainOp[];
     steps: number;
-    crater: { op: TerrainOp; at: number };
+    crater?: { op: TerrainOp; at: number };
     /**
      * What the blast takes from each tank it reaches, by the id of the tank: by where the tank was
      * when the blast went off, but taken only when the blast has faded.
@@ -174,11 +195,6 @@ export interface Shot {
   /** How large the explosion of such a bomb is, as a multiple of that of the weapon: they are of different sizes. */
   size?: number;
   /**
-   * The head of a tunnel that a digger or a sandhog digs: where the tunnel starts, which way it goes
-   * in radians, how much of it is dug in pixels, the id of the projectile that it came from, and of
-   * a sandhog how many charges it has left after the one at the end of this tunnel.
-   */
-  /**
    * Napalm that has landed and spills out: how much of it there is, and the tops of the ground it
    * flows over.
    */
@@ -187,7 +203,16 @@ export interface Shot {
   batteries?: number;
   /** Liquid dirt that has landed and oozes out: how much of it is left, in pixels of dirt. */
   pour?: { left: number };
-  dig?: { from: { x: number; y: number }; angle: number; done: number; group: number; left?: number };
+  /**
+   * The head of a tunnel that a sandhog digs: where the tunnel starts, which way it goes in radians,
+   * how much of it is dug in pixels, and how many charges it has left after the one at the end of it.
+   */
+  dig?: { from: { x: number; y: number }; angle: number; done: number; left?: number };
+  /**
+   * The head of a tunnel that a digger digs as it wanders through the dirt: which of the eight ways
+   * it goes (DIG_WAYS), how many steps it has left, and the id of the projectile it came from.
+   */
+  walk?: { way: number; left: number; group: number };
   /**
    * A roller that has landed and rolls along the ground: which way (-1 is left), how far it has
    * still to go towards the next pixel, the lowest ground it has been on and for how long it has
@@ -499,9 +524,9 @@ function spillShot(field: FieldState, shot: Shot, weapon: Weapon, events: ShotEv
 }
 
 /**
- * A weapon that tunnels has come down: it goes on into the dirt, as one tunnel or as several that
- * fan out: a digger the way it was going. A sandhog digs one tunnel after another, sideways under the
- * ground. Each tunnel is dug by a head, which is a projectile like the others and is moved by digShot.
+ * A weapon that tunnels has come down: it goes on into the dirt. A digger sends its heads the way it
+ * was going, which then wander (walkShot). A sandhog digs one tunnel after another, sideways under
+ * the ground (digShot). Each head is a projectile like the others.
  *
  * @param way The speed the weapon came down with: only its direction matters.
  * @returns The heads of the tunnels.
@@ -522,35 +547,33 @@ function burrow(
     // A sandhog goes sideways under the ground, the way it was going: its first tunnel dives a little, and each
     // of its other charges digs on from where the one before it went off
     const dive = (SANDHOG_DIVE * Math.PI) / 180;
-    const dig = { from: at, angle: way.vx < 0 ? Math.PI - dive : dive, done: 0, group: shot.id, left: count - 1 };
+    const dig = { from: at, angle: way.vx < 0 ? Math.PI - dive : dive, done: 0, left: count - 1 };
     return [{ ...shot, ...at, vx: 0, vy: 0, warhead: true, dig }];
   }
+  // The heads of a digger set off the way it came, and wander from there
+  const first = (Math.round(straight / (Math.PI / 4)) + 8) % 8;
   const heads: Shot[] = [];
   for (let i = 0; i < count; i++) {
-    // The tunnels of a digger fan out around the way it came
-    const angle = straight + ((i - (count - 1) / 2) * TUNNEL_FAN * Math.PI) / 180;
-    const dig = { from: at, angle, done: 0, group: shot.id };
-    heads.push({ ...shot, ...at, id: i === 0 ? shot.id : nextId(), vx: 0, vy: 0, warhead: true, dig });
+    const walk = { way: first, left: weapon.tunnel ?? 0, group: shot.id };
+    heads.push({ ...shot, ...at, id: i === 0 ? shot.id : nextId(), vx: 0, vy: 0, warhead: true, walk });
   }
   return heads;
 }
 
 /**
- * Moves the head of a tunnel one step of the simulation forward: it eats the dirt where it goes. At
- * the end of its tunnel a digger is done. A sandhog sets off a charge there, and if it has charges
- * left, the next one digs on from there, level. A tunnel that reaches a tank ends there, and so does
- * one that reaches the edge of the field: a sandhog then goes no further.
+ * Moves the head of a tunnel of a sandhog one step of the simulation forward: it eats the dirt where
+ * it goes. At the end of its tunnel it sets off a charge, and if it has charges left, the next one
+ * digs on from there, level. A tunnel that reaches a tank ends there, and so does one that reaches
+ * the edge of the field: the sandhog then goes no further.
  *
- * @param alone Whether this is the last head of its weapon that still digs: the dirt above the tunnels falls only after all of them are done.
  * @returns The head after the step, or null when its tunnel is done.
  */
-function digShot(field: FieldState, shot: Shot, weapon: Weapon, alone: boolean, events: ShotEvent[], world: World) {
+function digShot(field: FieldState, shot: Shot, weapon: Weapon, events: ShotEvent[], world: World) {
   const dig = { ...shot.dig! };
-  const r = (weapon.kind === "sandhog" ? SANDHOG_TUNNEL : weapon.radius) * ORIGINAL_SCALE;
+  const r = SANDHOG_TUNNEL * ORIGINAL_SCALE;
   const length = (weapon.tunnel ?? 0) * ORIGINAL_SCALE;
   const end = (at: { x: number; y: number }, onward = false): Shot | null => {
-    if (weapon.kind === "sandhog") detonate(field, weapon, at, shot, events, world);
-    else if (alone) changeField(field, settling(world), null, shot.owner, events, world);
+    detonate(field, weapon, at, shot, events, world);
     if (!onward || !dig.left) return null;
     const level = Math.cos(dig.angle) < 0 ? Math.PI : 0;
     return { ...shot, ...at, dig: { ...dig, from: at, angle: level, done: 0, left: dig.left - 1 } };
@@ -568,6 +591,45 @@ function digShot(field: FieldState, shot: Shot, weapon: Weapon, alone: boolean, 
     changeField(field, [{ op: "carve", ...next, r }], null, shot.owner, events, world);
   }
   return { ...shot, ...next, dig };
+}
+
+/**
+ * Moves the head of a tunnel of a digger one step of the simulation forward. As in the original it
+ * wanders through the dirt a pixel of the original at a time, turning this way and that by chance,
+ * and eats a narrow tunnel where it goes; all of its steps take DIG_TIME. A head that reaches a tank
+ * or the edge of the field stops there. When the last head of the digger is done, the dirt above the
+ * tunnels falls a moment later.
+ *
+ * @param alone Whether this is the last head of its weapon that still digs.
+ * @returns The head after the step, or null when it is done.
+ */
+function walkShot(field: FieldState, shot: Shot, weapon: Weapon, alone: boolean, events: ShotEvent[], world: World) {
+  const walk = { ...shot.walk! };
+  const r = weapon.radius * ORIGINAL_SCALE;
+  const pace = Math.ceil((weapon.tunnel ?? 0) / (DIG_TIME * STEPS_PER_SECOND));
+  let { x, y } = shot;
+  const ops: TerrainOp[] = [];
+  for (let i = 0; i < pace && walk.left > 0; i++) {
+    const turn = scatter(shot.id, walk.left, 7.31);
+    if (turn < DIG_TURN) walk.way = (walk.way + 1) % 8;
+    else if (turn < 2 * DIG_TURN) walk.way = (walk.way + 7) % 8;
+    const next = { x: x + DIG_WAYS[walk.way][0] * ORIGINAL_SCALE, y: y + DIG_WAYS[walk.way][1] * ORIGINAL_SCALE };
+    const out = next.x < 0 || next.x >= field.width || next.y >= field.height;
+    if (out || field.tanks.some((tank) => tank.energy > 0 && hitsTank(tank, next.x, next.y))) {
+      walk.left = 0;
+      break;
+    }
+    walk.left -= 1;
+    ({ x, y } = next);
+    ops.push({ op: "carve", x, y, r });
+  }
+  if (ops.length > 0) changeField(field, ops, null, shot.owner, events, world);
+  if (walk.left > 0) return { ...shot, x, y, walk };
+  if (alone && !world.hangs()) {
+    const steps = Math.ceil((DIG_HOLD * STEPS_PER_SECOND) / 1000);
+    world.settleAfterBlast({ x, y }, { ops: [{ op: "settle" }], steps }, shot);
+  }
+  return null;
 }
 
 /**
@@ -785,7 +847,7 @@ export function stepShots(
   for (const [index, shot] of shots.entries()) {
     if (shot.settlement) {
       const { steps, crater, harm } = shot.settlement;
-      if (crater.at === steps - 1) {
+      if (crater && crater.at === steps - 1) {
         applyTerrainOp(field.terrain, crater.op, field.height);
         events.push({ event: "terrain", ops: [crater.op] });
       }
@@ -827,10 +889,15 @@ export function stepShots(
       if (spilling) flying.push(spilling);
       continue;
     }
+    if (shot.walk) {
+      const group = shot.walk.group;
+      const others = [...flying, ...shots.slice(index + 1)].some((other) => other.walk?.group === group);
+      const walking = walkShot(field, shot, weapon, !others, events, world);
+      if (walking) flying.push(walking);
+      continue;
+    }
     if (shot.dig) {
-      const group = shot.dig.group;
-      const others = [...flying, ...shots.slice(index + 1)].some((other) => other.dig?.group === group);
-      const digging = digShot(field, shot, weapon, !others, events, world);
+      const digging = digShot(field, shot, weapon, events, world);
       if (digging) flying.push(digging);
       continue;
     }
