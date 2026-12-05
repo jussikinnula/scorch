@@ -133,7 +133,10 @@ describe("a hotseat game", () => {
       const route = parseRoute(window.location.hash);
       expect(route.view).toBe("screen");
       expect(loadHostKey((route as { room: string }).room)).toHaveLength(22);
-      expect(await shownToken()).toHaveLength(10);
+      const code = await shownToken();
+      expect(code).toHaveLength(6);
+      // The same code is shown to be typed, in upper case and in two halves
+      expect(screen.getByText(`${code.slice(0, 3)} ${code.slice(3)}`.toUpperCase())).toBeInTheDocument();
       expect(screen.getByText("0 of 8 players")).toBeInTheDocument();
       expect(screen.getByText("Nobody has joined yet.")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Start the game" })).toBeDisabled();
@@ -264,7 +267,7 @@ describe("a hotseat game", () => {
 
       fireEvent.click(screen.getByRole("button", { name: "New game" }));
       expect(await screen.findByRole("heading", { name: "Waiting for players" }, FIND)).toBeInTheDocument();
-      expect(await shownToken()).toHaveLength(10);
+      expect(await shownToken()).toHaveLength(6);
     });
 
     it("returns to its room when the page is opened again", async () => {
@@ -275,7 +278,7 @@ describe("a hotseat game", () => {
       cleanup();
       render(<App apiUrl={backend.url} />);
       expect(await screen.findByText("Ann", {}, FIND)).toBeInTheDocument();
-      expect(await shownToken()).toHaveLength(10);
+      expect(await shownToken()).toHaveLength(6);
     });
 
     it("has no button for test phones without the player testing mode", async () => {
@@ -654,7 +657,32 @@ describe("a hotseat game", () => {
       await vi.waitFor(() => expect(button).toBeEnabled(), FIND);
       fireEvent.click(button);
 
-      expect(await screen.findByRole("alert", {}, FIND)).toHaveTextContent("This code is not valid any more.");
+      expect(await screen.findByRole("alert", {}, FIND)).toHaveTextContent("There is no game with this code.");
+    });
+
+    it("joins with a code typed on the front page, in any case and with a space", async () => {
+      window.location.hash = "";
+      render(<App apiUrl={backend.url} />);
+      const typed = `${token.slice(0, 3)} ${token.slice(3)}`.toUpperCase();
+      fireEvent.change(screen.getByLabelText("Join with a code"), { target: { value: typed } });
+      fireEvent.click(screen.getByRole("button", { name: "Join" }));
+
+      expect(parseRoute(window.location.hash)).toEqual({ view: "join", token });
+      fireEvent.change(await screen.findByLabelText("Your name", {}, FIND), { target: { value: "Ann" } });
+      const button = screen.getByRole("button", { name: "Join" });
+      await vi.waitFor(() => expect(button).toBeEnabled(), FIND);
+      fireEvent.click(button);
+      expect(await screen.findByRole("heading", { name: "Ann" }, FIND)).toBeInTheDocument();
+    });
+
+    it("tells on the front page when what was typed cannot be a code", async () => {
+      window.location.hash = "";
+      render(<App apiUrl={backend.url} />);
+      fireEvent.change(screen.getByLabelText("Join with a code"), { target: { value: "abc" } });
+      fireEvent.click(screen.getByRole("button", { name: "Join" }));
+
+      expect(screen.getByRole("alert")).toHaveTextContent("A code has 6 letters and digits");
+      expect(parseRoute(window.location.hash)).toEqual({ view: "home" });
     });
 
     it("tells when the player is removed, and forgets the key", async () => {
@@ -813,7 +841,7 @@ describe("a hotseat game", () => {
     it("starts a private game with a link, which another player joins, and plays it on one page", async () => {
       const token = await startOnline("Those with the link");
       expect(window.location.hash).toMatch(/^#\/play\//);
-      expect(screen.getByText(/only those who have the link can join/)).toBeInTheDocument();
+      expect(screen.getByText(/only those who have the link or the code can join/)).toBeInTheDocument();
       // The host has the start button, and cannot start alone. The settings are as they were chosen, and only to read.
       expect(screen.getByRole("button", { name: "Start the game" })).toBeDisabled();
       const settings = screen.getByRole("list", { name: "Settings" });

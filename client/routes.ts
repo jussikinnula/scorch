@@ -15,7 +15,7 @@ export type Route =
   | { view: "new" }
   /** The big screen of a hotseat game: the playing field and the QR code. */
   | { view: "screen"; room: string }
-  /** Joining a hotseat game as a controller, opened by scanning the QR code. The token is short-lived. */
+  /** Joining a game, opened by the QR code, a link or a code typed on the front page. The token is the code of the room. */
   | { view: "join"; token: string }
   /** A controller of a hotseat game, after joining. */
   | { view: "controller"; room: string }

@@ -57,7 +57,7 @@ New and changed messages (**done**, as described in [PROTOCOL.md](PROTOCOL.md)):
 | Client | `join { token, name }`                                                 | As now. The token of an online room does not rotate: it is the link.                          |
 | Server | `joined { room, id, playerKey }`                                       | As now.                                                                                       |
 
-- **The link** of a private room is `#/join/<token>`, the same address a QR code leads to in hotseat. The token of an online room is longer (it must not be guessable, and it does not change) and is valid while the room is in the lobby.
+- **The link** of a private room is `#/join/<token>`, the same address a QR code leads to in hotseat. The code of an online room does not change and is valid while the room is in the lobby. Since protocol 18 it has six characters, like every room, and wrong tries are limited by address (see PROTOCOL.md).
 - **The list** is asked for when the front page is opened and refreshed every few seconds while it is shown. It is not pushed: there is no need for a subscription.
 - **Nobody new joins once the game has started**, as in hotseat. A room that has started is not in the list.
 

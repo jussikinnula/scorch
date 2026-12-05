@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 17;
+export const PROTOCOL_VERSION = 18;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -60,8 +60,19 @@ export const MAX_ANGLE = 180;
 /** The firing power. The maximum of a tank is ten times its energy, as in the original. */
 export const MIN_POWER = 0;
 export const MAX_POWER = 1000;
-/** How often the token of the QR code changes, in milliseconds. The previous token still works. */
-export const JOIN_TOKEN_PERIOD = 30000;
+/**
+ * The code of a room, which is in its link and its QR code and can also be typed or read aloud. It
+ * does not change while the room is there. Its characters leave out those that are easy to mix up
+ * (i, l, o, 0 and 1), and it is typed without caring about upper and lower case.
+ */
+export const JOIN_CODE_LENGTH = 6;
+export const JOIN_CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
+/**
+ * How many codes that are not of a room an address can try in a while, before it is refused for the
+ * rest of the while. A private online room is behind its code alone, so it must not be found by trying.
+ */
+export const MAX_WRONG_CODES = 5;
+export const WRONG_CODES_PERIOD = 10 * 60 * 1000;
 /** How often a client sends its aim at most, in milliseconds. Only the latest aim is sent. */
 export const AIM_INTERVAL = 50;
 /** The shortest time between the speech bubbles of a player, in milliseconds. */
@@ -322,8 +333,10 @@ export type ErrorCode =
   | "wrong-version"
   /** The message was not a message of the API. */
   | "bad-message"
-  /** The token of the QR code is not valid (any more). */
+  /** The code of the room is not of a room (any more). */
   | "bad-token"
+  /** The address has tried too many codes that were not of a room: it can try again later. */
+  | "too-many-codes"
   /** There is no such room (any more). */
   | "no-room"
   /** The key does not open the room: not its host, or not a player of it. */
@@ -368,7 +381,7 @@ export type ClientMessage =
   | { type: "list" }
   /** A screen returns to its room, e.g. after a reload. Answered with "created". */
   | { type: "host"; room: string; hostKey: string }
-  /** A controller joins the room of a token of the QR code. Answered with "joined". */
+  /** A controller joins the room of a code, from the QR code, a link or typed. Answered with "joined". */
   | { type: "join"; token: string; name: string }
   /** A controller returns to its player, e.g. after the phone was locked. Answered with "joined". */
   | { type: "resume"; room: string; playerKey: string }
@@ -424,10 +437,10 @@ export type ServerMessage =
   /** The public online rooms that can be joined right now: those in the lobby that are not full. */
   | { type: "rooms"; rooms: PublicRoom[] }
   /**
-   * To the screen: the token to show in the QR code, and for how long it is the newest, in milliseconds.
-   * To a player of an online room: the token of the link to the room, which does not change (expiresIn is 0).
+   * The code of the room (JOIN_CODE_LENGTH characters), which does not change: to the screen, to show
+   * with the QR code, and to a player of an online room, for the link to the room.
    */
-  | { type: "token"; token: string; expiresIn: number }
+  | { type: "token"; token: string }
   /** To everyone in the room: the state of the room, whenever something in it changes. */
   | { type: "room"; state: RoomState }
   /** To those who show the playing field: the field at the start of a round. */
@@ -476,6 +489,16 @@ function isText(value: unknown, maxLength: number): value is string {
   const length = [...value].length;
   // eslint-disable-next-line no-control-regex
   return length > 0 && length <= maxLength && value.trim().length > 0 && !/[\u0000-\u001f\u007f]/.test(value);
+}
+
+/**
+ * A code as a player typed it, in the form the server knows: in lower case, without the spaces and
+ * dashes that the code is easier to read with. Null when it cannot be the code of a room.
+ */
+export function parseJoinCode(text: string): string | null {
+  const code = text.toLowerCase().replace(/[\s-]/g, "");
+  if (code.length !== JOIN_CODE_LENGTH || [...code].some((char) => !JOIN_CODE_ALPHABET.includes(char))) return null;
+  return code;
 }
 
 export function isRoomSettings(value: unknown): value is RoomSettings {

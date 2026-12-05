@@ -207,6 +207,37 @@ a.button {
   width: 16rem;
 }
 
+.home__code {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 1.5rem;
+  text-shadow: 0 1px 3px #000;
+}
+
+.home__code > div {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.home__code input {
+  width: 8.5rem;
+  font: inherit;
+  font-size: 1.15rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--dim);
+  border-radius: 0.5rem;
+  background: #1c1c2a;
+  color: inherit;
+}
+
+.home__code .error {
+  margin: 0;
+}
+
 .home__way .button {
   width: 100%;
   padding: 1rem;
@@ -334,6 +365,22 @@ a.button {
 .screen__hint {
   max-width: none;
   font-size: 1.25rem;
+}
+
+.screen__code {
+  max-width: none;
+  margin-top: 0.75rem;
+}
+
+.screen__code strong,
+.play__code strong {
+  font-size: 1.6em;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.play__code {
+  margin: 0.5rem 0 0;
 }
 
 .screen__room {

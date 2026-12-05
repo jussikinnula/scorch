@@ -7,7 +7,10 @@ import {
   MAX_ENERGY,
   ErrorCode,
   FieldState,
-  JOIN_TOKEN_PERIOD,
+  JOIN_CODE_ALPHABET,
+  JOIN_CODE_LENGTH,
+  MAX_WRONG_CODES,
+  WRONG_CODES_PERIOD,
   MAX_NAME_LENGTH,
   MIN_PLAYERS,
   PlayerInfo,
@@ -54,18 +57,13 @@ export const MAX_ONLINE_ROOMS_PER_ADDRESS = 1;
 export const MAX_ROOMS_PER_ADDRESS = 5;
 
 export const ROOM_ID_LENGTH = 8;
-export const JOIN_TOKEN_LENGTH = 10;
-/** The token of an online room is its link: it does not change, so it is long enough not to be guessed. */
-export const LINK_TOKEN_LENGTH = 20;
 
-/** The characters of room ids and join tokens: no i, l, o, 0 or 1, which are easy to mix up. */
-const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
+/** The characters of room ids and codes: no i, l, o, 0 or 1, which are easy to mix up. */
+const ALPHABET = JOIN_CODE_ALPHABET;
 
 export interface RoomsOptions<Member = unknown> {
   /** Browser-local matches can speed up projectile simulation and reloads after the human is out. */
   fastForward?: (field: FieldState) => boolean;
-  /** How often the join token of a room changes, in milliseconds. */
-  tokenPeriod?: number;
   /** How long a room is kept when its screen is away, in milliseconds. */
   roomTimeout?: number;
   /** The seed of what is random in the games, for tests. Without it each game is different. */
@@ -170,12 +168,8 @@ interface Room<Member> {
   /** When the turn is skipped if the player has not fired by then, and the timer that skips it. */
   turnEndsAt: number;
   turnTimer: ReturnType<typeof setTimeout> | null;
+  /** The code to join the room with. It does not change, so that it can be read aloud and typed. */
   token: string;
-  /** The token before the newest one, which still lets a controller join. */
-  previousToken: string | null;
-  tokenChangedAt: number;
-  /** Changes the token of a hotseat room now and then. The token of an online room does not change. */
-  tokenTimer: ReturnType<typeof setInterval> | null;
   /** Removes the room, when the screen has been away for too long. */
   removeTimer: ReturnType<typeof setTimeout> | null;
 }
@@ -217,7 +211,8 @@ class Rooms<Member> {
   private readonly rooms = new Map<string, Room<Member>>();
   private readonly tokens = new Map<string, Room<Member>>();
   private readonly sessions = new Map<Member, Session<Member>>();
-  private readonly tokenPeriod: number;
+  /** When each address lately tried a code that was not of a room. */
+  private readonly wrongCodes = new Map<string, number[]>();
   private readonly roomTimeout: number;
   private readonly seed: number | undefined;
   private readonly maxWind: number;
@@ -245,7 +240,6 @@ class Rooms<Member> {
     options: RoomsOptions<Member> = {}
   ) {
     this.fastForward = options.fastForward;
-    this.tokenPeriod = options.tokenPeriod ?? JOIN_TOKEN_PERIOD;
     this.roomTimeout = options.roomTimeout ?? ROOM_TIMEOUT;
     this.seed = options.seed;
     this.maxWind = options.maxWind ?? DEFAULT_MAX_WIND;
@@ -391,7 +385,6 @@ class Rooms<Member> {
     this.disconnect(member);
     const room = this.newRoom("hotseat", member);
     room.screen = member;
-    room.tokenTimer = setInterval(() => this.rotateToken(room), this.tokenPeriod);
     this.sessions.set(member, { room, player: null });
     this.welcomeScreen(room, member);
   }
@@ -495,10 +488,7 @@ class Rooms<Member> {
       turnFired: false,
       turnEndsAt: 0,
       turnTimer: null,
-      token: this.newToken(mode === "online" ? LINK_TOKEN_LENGTH : JOIN_TOKEN_LENGTH),
-      previousToken: null,
-      tokenChangedAt: Date.now(),
-      tokenTimer: null,
+      token: this.newToken(),
       removeTimer: null,
       ready: new Set(),
       shopEndsAt: 0,
@@ -525,9 +515,33 @@ class Rooms<Member> {
     this.welcomeScreen(room, member);
   }
 
+  /**
+   * The room of a code, or undefined after telling the member why there is none. An address that has
+   * lately tried too many codes that were not of a room is not told, so that rooms are not found by trying.
+   */
+  private roomOfCode(member: Member, code: string, re: "join" | "rejoin") {
+    const address = this.addressOf(member);
+    // Without an address (a game in the browser alone) nothing is counted
+    const since = Date.now() - WRONG_CODES_PERIOD;
+    const wrong = address === undefined ? [] : (this.wrongCodes.get(address) ?? []).filter((at) => at > since);
+    if (wrong.length >= MAX_WRONG_CODES) {
+      this.refuse(member, "too-many-codes", re);
+      return undefined;
+    }
+    const room = this.tokens.get(code.toLowerCase());
+    if (room) return room;
+    if (address !== undefined) {
+      // The old tries of other addresses are forgotten here too, so that the map does not grow
+      for (const [other, times] of this.wrongCodes) if (!times.some((at) => at > since)) this.wrongCodes.delete(other);
+      this.wrongCodes.set(address, [...wrong, Date.now()]);
+    }
+    this.refuse(member, "bad-token", re);
+    return undefined;
+  }
+
   private join(member: Member, token: string, name: string) {
-    const room = this.tokens.get(token);
-    if (!room) return this.refuse(member, "bad-token", "join");
+    const room = this.roomOfCode(member, token, "join");
+    if (!room) return;
     // Nobody new comes in once the game has started: not during a round, and not in the shop between two
     if (room.phase !== "lobby") return this.refuse(member, "wrong-phase", "join");
     if (room.players.length >= room.settings.maxPlayers) return this.refuse(member, "room-full", "join");
@@ -575,8 +589,8 @@ class Rooms<Member> {
   }
 
   private rejoin(member: Member, token: string, playerKey: string) {
-    const room = this.tokens.get(token);
-    if (!room) return this.refuse(member, "bad-token", "rejoin");
+    const room = this.roomOfCode(member, token, "rejoin");
+    if (!room) return;
     const player = room.players.find((candidate) => candidate.key === playerKey && !candidate.gone);
     if (!player) return this.refuse(member, "no-session", "rejoin");
     this.returnPlayer(member, room, player);
@@ -1315,28 +1329,17 @@ class Rooms<Member> {
     return name;
   }
 
-  private newToken(length = JOIN_TOKEN_LENGTH) {
-    let token = randomId(length);
-    while (this.tokens.has(token)) token = randomId(length);
+  private newToken() {
+    let token = randomId(JOIN_CODE_LENGTH);
+    while (this.tokens.has(token)) token = randomId(JOIN_CODE_LENGTH);
     return token;
   }
 
-  private rotateToken(room: Room<Member>) {
-    if (room.previousToken) this.tokens.delete(room.previousToken);
-    room.previousToken = room.token;
-    room.token = this.newToken();
-    room.tokenChangedAt = Date.now();
-    this.tokens.set(room.token, room);
-    if (room.screen) this.sendToken(room, room.screen);
+  private sendToken(room: Room<Member>, member: Member) {
+    this.send(member, { type: "token", token: room.token });
   }
 
-  private sendToken(room: Room<Member>, screen: Member) {
-    // The token of an online room does not change
-    const expiresIn = room.tokenTimer ? Math.max(0, room.tokenChangedAt + this.tokenPeriod - Date.now()) : 0;
-    this.send(screen, { type: "token", token: room.token, expiresIn });
-  }
-
-  /** What a screen is told when it gets its room: the key, the state and the token of the QR code. */
+  /** What a screen is told when it gets its room: the key, the state and the code of the QR code. */
   private welcomeScreen(room: Room<Member>, screen: Member) {
     this.send(screen, { type: "created", room: room.id, hostKey: room.hostKey });
     this.announce(room);
@@ -1377,7 +1380,6 @@ class Rooms<Member> {
   }
 
   private remove(room: Room<Member>) {
-    if (room.tokenTimer) clearInterval(room.tokenTimer);
     if (room.hostTimer) clearTimeout(room.hostTimer);
     if (room.lobbyTimer) clearTimeout(room.lobbyTimer);
     if (room.removeTimer) clearTimeout(room.removeTimer);
@@ -1385,7 +1387,6 @@ class Rooms<Member> {
     if (room.turnTimer) clearTimeout(room.turnTimer);
     if (room.shopTimer) clearTimeout(room.shopTimer);
     this.tokens.delete(room.token);
-    if (room.previousToken) this.tokens.delete(room.previousToken);
     this.rooms.delete(room.id);
 
     if (room.screen) this.sessions.delete(room.screen);

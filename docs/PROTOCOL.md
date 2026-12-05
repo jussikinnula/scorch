@@ -30,15 +30,15 @@ A connection has at most one role in one room at a time. The screen is the host 
 | What       | Looks like            | Who knows it             | What it is for                                                      |
 | ---------- | --------------------- | ------------------------ | ------------------------------------------------------------------- |
 | Room id    | 8 characters          | Everyone in the room     | Names the room. Knowing it does not let anyone in.                  |
-| Join token | 10 characters         | Whoever sees the QR code | Lets a controller join. Changes every 30 seconds.                   |
+| Join code  | 6 characters          | Whoever sees the QR code | Lets a controller join. Does not change while the room is there.    |
 | Host key   | 22 characters, random | The screen               | Lets the screen return to its room after a reload.                  |
 | Player key | 22 characters, random | One controller           | Lets a controller return to its player after losing the connection. |
 
 The keys are secrets: they are sent once, to the device they belong to, and never to anyone else. The device stores them in `localStorage` by the id of the room.
 
-**The join token.** The server makes a new random token every 30 seconds (`JOIN_TOKEN_PERIOD`) and sends it to the screen. The newest token and the one before it are accepted, so a code that is scanned just before it changes still works: a token is good for 30–60 seconds. Joining needs nothing else, and nobody approves it.
+**The join code.** Every room, hotseat and online, has a random code of six characters (`JOIN_CODE_LENGTH`), which the server sends to the screen and to the players of an online room. It is in the link and the QR code (`#/join/<code>`), and it can also be read aloud and typed on the front page ("Join with a code"), so it does not change while the room is there. Its characters leave out those that are easy to mix up (i, l, o, 0 and 1), and the server takes it in upper or lower case; it is shown in upper case and in two halves, e.g. `ABC DEF`. Joining needs nothing else, and nobody approves it. In the messages it is still called `token`.
 
-A token is short on purpose, to keep the QR code coarse enough to scan from across a room: `https://scorch.mobile/#/join/a1b2c3d4e5` is 40 characters. Ten characters cannot be guessed in a minute when the attempts are rate limited.
+Six characters are 887 million codes, and a private online room is behind its code alone, so codes cannot be tried freely: an address that has given `MAX_WRONG_CODES` (5) codes that are not of a room in `WRONG_CODES_PERIOD` (10 minutes) is answered `too-many-codes` to every `join` and `rejoin`, also with a right code, until the oldest of those tries is ten minutes old. A game in the browser alone has no address, and nothing is counted there.
 
 ## Connecting
 
@@ -49,6 +49,12 @@ client                              server
   │ ── ping ──────────────────────────▶ │   every 25 s
   │ ◀──────────────────────── pong ──── │
 ```
+
+### Join codes
+
+Protocol 18 makes the code of every room six characters long and keeps it for the life of the room,
+so that it can be typed and read aloud (see "The join code" above). The `token` message no longer
+has `expiresIn`, and an address that tries too many wrong codes is answered `too-many-codes`.
 
 ### Round scenery and weather
 
@@ -81,7 +87,7 @@ screen                              server
   │ ── create { mode: "hotseat" } ───▶ │
   │ ◀── created { room, hostKey } ──── │
   │ ◀── room { state } ─────────────── │
-  │ ◀── token { token, expiresIn } ─── │   again every 30 s
+  │ ◀── token { token } ────────────── │
 ```
 
 The screen stores the host key, moves to `#/screen/<room>` and draws the QR code of `<address of the site>#/join/<token>`.
@@ -141,14 +147,14 @@ player                                server
   │ ── create { mode: "online", name, public, settings } ─▶ │
   │ ◀── joined { room, id: 0, playerKey } ─────── │
   │ ◀── room { state: { mode: "online", host: 0, public } } │
-  │ ◀── token { token, expiresIn: 0 } ─────────── │
+  │ ◀── token { token } ───────────────────────── │
 ```
 
 - **A game that is over stays as it ended.** A player who leaves after the last round is still among the players of the room, with `connected: false`, so that the result everyone sees does not change; it is taken from the room when the room goes back to the lobby, and it cannot return as that player. An online room is gone when all of its players have left. When the original creator explicitly leaves after finishing, the room still counts toward the global and total per-address room limits, but it no longer uses the creator’s online-specific room allowance.
 - **The one who creates the room is its first player and its host.** The host plays as everyone else does; being the host matters for setting the game up: `start`, `kick` and `lobby` are the host's, and anyone else gets `not-allowed`. The state of the room tells who the host is (`host`, the id of the player; null in a hotseat room). The host cannot `kick` itself: it leaves with `leave`, as anyone.
 - **The settings are fixed.** They are given in `create` and stay as they are: those who see the room in the list choose it by them. A `settings` message is refused with `not-allowed` in an online room, also from its host. The front page is where they are chosen.
 - **The lobby is open for five minutes** (`LOBBY_TIME`). The state of the room tells how long is left (`startsIn`, in milliseconds; null outside the lobby and in a hotseat room), and so does each room of the list. When the time is out, the game starts by itself with those who are there; if they are fewer than two, the room is closed, and its player is told `no-room`. The host can start the game sooner, and a room that is full starts at once. After a game, a new lobby has a new five minutes. **Play again** uses the existing `lobby` message and follows it with `start` when enough players remain. A full room starts automatically. The same room, token, host, settings, and remaining player sessions carry over.
-- **The link.** The token of an online room does not change (`expiresIn` is 0) and is twenty characters long. The address `#/join/<token>` is the link to the room. Every player of the room is told the token, at first and on return.
+- **The link.** The address `#/join/<code>` is the link to the room, and the code can also be typed. Every player of the room is told the code, at first and on return.
 - **Joining** is the same `join { token, name }` as in hotseat, and only in the lobby. The page of a player is `#/play/<room>`.
 - **The list of public games.** `list` is answered with `rooms { rooms }`: the public rooms that are in the lobby and not full, each with its `room`, `token`, the name of its `host`, the number of its `players` and its `settings`. Those with the most players come first, as they are the nearest to starting, and the older of two with as many. A room that is full has started, and is not in the list. The front page can show only the games of one way of taking turns. The front page asks for it every five seconds while it is shown. A private room is never in the list.
 - **Every player shows the field.** What goes to the screen of a hotseat room (`field`, `shots`, `explode`, `terrain`, the `aim` of the others, `say`) goes to every connected player of an online room. A player's own `aim` is not sent back to it. A player who returns gets the whole `field` as it is, with what a controller gets.
@@ -352,26 +358,27 @@ controller                          server                          screen
 
 When the server refuses something, it answers `error { code, re }`, where `re` is the type of the message that was refused. An error that is not an answer to a message (`replaced`, a removed player, a removed room) has no `re`.
 
-| Code            | Meaning                                                                                                             |
-| --------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `wrong-version` | The client has another version of the protocol than the server.                                                     |
-| `bad-message`   | Not a message of the API: not JSON, an unknown type, a missing or wrong field.                                      |
-| `bad-token`     | The join token is not valid (any more).                                                                             |
-| `no-room`       | There is no such room (any more).                                                                                   |
-| `no-session`    | The key does not open the room.                                                                                     |
-| `room-full`     | The room has its maximum number of players.                                                                         |
-| `busy`          | The server has as many games as it takes: in all (200), online (50), or from this address (5, of which one online). |
-| `bad-name`      | The name was refused (the word filter, later).                                                                      |
-| `not-allowed`   | The client is not in a room, or its role may not do this.                                                           |
-| `wrong-phase`   | The room is not in a phase where this can be done, e.g. joining a game that has started.                            |
-| `reloading`     | The tank is still reloading after its last shot.                                                                    |
-| `no-weapon`     | There is no such weapon, or the player has none of it.                                                              |
-| `no-money`      | In the shop: the player does not have the money for it.                                                             |
-| `too-many`      | In the shop: the player would have more than 99 of the weapon.                                                      |
-| `destroyed`     | The tank of the player has been destroyed.                                                                          |
-| `not-your-turn` | In the classic mode: it is not the turn of the player, or the player has already fired on this turn.                |
-| `rate-limited`  | Too many messages.                                                                                                  |
-| `replaced`      | Another connection took over this screen or player. The connection is closed.                                       |
+| Code             | Meaning                                                                                                             |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `wrong-version`  | The client has another version of the protocol than the server.                                                     |
+| `bad-message`    | Not a message of the API: not JSON, an unknown type, a missing or wrong field.                                      |
+| `bad-token`      | The join code is not of a room (any more).                                                                          |
+| `too-many-codes` | The address has given too many codes that are not of a room lately; it can try again later.                         |
+| `no-room`        | There is no such room (any more).                                                                                   |
+| `no-session`     | The key does not open the room.                                                                                     |
+| `room-full`      | The room has its maximum number of players.                                                                         |
+| `busy`           | The server has as many games as it takes: in all (200), online (50), or from this address (5, of which one online). |
+| `bad-name`       | The name was refused (the word filter, later).                                                                      |
+| `not-allowed`    | The client is not in a room, or its role may not do this.                                                           |
+| `wrong-phase`    | The room is not in a phase where this can be done, e.g. joining a game that has started.                            |
+| `reloading`      | The tank is still reloading after its last shot.                                                                    |
+| `no-weapon`      | There is no such weapon, or the player has none of it.                                                              |
+| `no-money`       | In the shop: the player does not have the money for it.                                                             |
+| `too-many`       | In the shop: the player would have more than 99 of the weapon.                                                      |
+| `destroyed`      | The tank of the player has been destroyed.                                                                          |
+| `not-your-turn`  | In the classic mode: it is not the turn of the player, or the player has already fired on this turn.                |
+| `rate-limited`   | Too many messages.                                                                                                  |
+| `replaced`       | Another connection took over this screen or player. The connection is closed.                                       |
 
 A connection that sends more than 40 messages within a second gets `rate-limited` once, and the extra messages are dropped.
 

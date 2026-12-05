@@ -2,6 +2,7 @@ import React, { FormEvent, useEffect, useRef, useState } from "react";
 
 import { ErrorCode, MAX_NAME_LENGTH } from "../../shared/protocol";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
+import { formatCode } from "../code";
 import { navigate } from "../routes";
 import { loadLastPlayer, loadName, saveName, savePlayerKey } from "../session";
 
@@ -11,7 +12,8 @@ interface Props {
 }
 
 const ERRORS: Partial<Record<ErrorCode, string>> = {
-  "bad-token": "This code is not valid any more. Scan the QR code on the screen again.",
+  "bad-token": "There is no game with this code. Check the code, or scan the QR code again.",
+  "too-many-codes": "Too many codes that were not of a game. Try again in a few minutes.",
   "room-full": "The game is full.",
   "wrong-phase": "The game has already started. You can join when it is over.",
   "bad-name": "That name cannot be used. Try another one."
@@ -42,12 +44,12 @@ export default function Join({ api, token }: Props) {
       savePlayerKey(message.room, message.playerKey);
       // A device that returned was not asked for a name
       if (joining) saveName(name.trim());
-      // The address of the controller replaces this one, whose token soon goes stale
+      // The address of the controller replaces this one, so that going back does not join again
       navigate({ view: "controller", room: message.room }, true);
     } else if (message.type === "error" && message.re === "rejoin") {
-      // Not a player of this game: the device can join as a new one. A token that is not valid is told at once.
+      // Not a player of this game: the device can join as a new one. A code that is not valid is told at once.
       setChecking(false);
-      if (message.code === "bad-token") setError(ERRORS["bad-token"]!);
+      if (message.code === "bad-token" || message.code === "too-many-codes") setError(ERRORS[message.code]!);
     } else if (message.type === "error" && message.re === "join") {
       setJoining(false);
       setError(ERRORS[message.code] ?? "Joining did not work. Try again.");
@@ -72,7 +74,7 @@ export default function Join({ api, token }: Props) {
 
   return (
     <section className="view join">
-      <h2>Join the game</h2>
+      <h2>Join the game {formatCode(token)}</h2>
       <form onSubmit={join}>
         <label htmlFor="name">Your name</label>
         <input
