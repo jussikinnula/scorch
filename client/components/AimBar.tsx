@@ -77,8 +77,8 @@ function HoldButton({
 }
 
 /**
- * The aim of a tank as a part of a narrow bar, as in the status bar of the original: the angle and
- * the power as numbers, with buttons to change them. It takes little room, so that the playing
+ * The aim of a tank as a part of a narrow bar, as in the status bar of the original: the power and
+ * the angle as numbers, with buttons to change them. It takes little room, so that the playing
  * field has the rest. Holding a button repeats it.
  */
 export default function AimBar({ angle, power, maxPower, disabled = false, onChange }: Props) {
@@ -90,6 +90,18 @@ export default function AimBar({ angle, power, maxPower, disabled = false, onCha
 
   return (
     <>
+      <div className="bar__group" role="group" aria-label="Power">
+        <HoldButton disabled={disabled} label="Less power" onStep={(held) => push(-powerStep(held))}>
+          −
+        </HoldButton>
+        <span className="bar__value">
+          <small>Power</small>
+          <output aria-label="Power value">{power}</output>
+        </span>
+        <HoldButton disabled={disabled} label="More power" onStep={(held) => push(powerStep(held))}>
+          +
+        </HoldButton>
+      </div>
       <div className="bar__group" role="group" aria-label="Turret">
         <HoldButton disabled={disabled} label="Turn the turret left" onStep={() => turn(1)}>
           ↺
@@ -102,18 +114,6 @@ export default function AimBar({ angle, power, maxPower, disabled = false, onCha
         </span>
         <HoldButton disabled={disabled} label="Turn the turret right" onStep={() => turn(-1)}>
           ↻
-        </HoldButton>
-      </div>
-      <div className="bar__group" role="group" aria-label="Power">
-        <HoldButton disabled={disabled} label="Less power" onStep={(held) => push(-powerStep(held))}>
-          −
-        </HoldButton>
-        <span className="bar__value">
-          <small>Power</small>
-          <output aria-label="Power value">{power}</output>
-        </span>
-        <HoldButton disabled={disabled} label="More power" onStep={(held) => push(powerStep(held))}>
-          +
         </HoldButton>
       </div>
     </>

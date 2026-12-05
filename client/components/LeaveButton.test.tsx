@@ -7,6 +7,16 @@ import LeaveButton from "./LeaveButton";
 describe("LeaveButton", () => {
   afterEach(cleanup);
 
+  it("as a picture, still asks before it leaves", () => {
+    const onLeave = vi.fn();
+    render(<LeaveButton compact onLeave={onLeave} />);
+    fireEvent.click(screen.getByRole("button", { name: "Leave the game" }));
+    expect(screen.getByRole("alertdialog", { name: "Leave the game?" })).toBeInTheDocument();
+    expect(onLeave).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Leave" }));
+    expect(onLeave).toHaveBeenCalledOnce();
+  });
+
   it("asks before it leaves, and leaves only when told to", () => {
     const onLeave = vi.fn();
     render(<LeaveButton onLeave={onLeave} />);

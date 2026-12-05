@@ -1,14 +1,18 @@
 import React, { useEffect, useRef, useState } from "react";
 
+import { LeaveIcon } from "./Icons";
+
 interface Props {
   onLeave: () => void;
+  /** Only a picture on the button, for the bar of a round. */
+  compact?: boolean;
 }
 
 /**
  * The button that leaves the game. Leaving cannot be undone, and the button is easy to hit by
  * accident: it asks first, and leaves only when the player says so.
  */
-export default function LeaveButton({ onLeave }: Props) {
+export default function LeaveButton({ onLeave, compact = false }: Props) {
   const [asking, setAsking] = useState(false);
   const stay = useRef<HTMLButtonElement>(null);
 
@@ -27,9 +31,21 @@ export default function LeaveButton({ onLeave }: Props) {
 
   return (
     <>
-      <button type="button" className="button controller__leave" onClick={() => setAsking(true)}>
-        Leave the game
-      </button>
+      {compact ? (
+        <button
+          type="button"
+          className="button button--icon"
+          aria-label="Leave the game"
+          title="Leave the game"
+          onClick={() => setAsking(true)}
+        >
+          <LeaveIcon />
+        </button>
+      ) : (
+        <button type="button" className="button controller__leave" onClick={() => setAsking(true)}>
+          Leave the game
+        </button>
+      )}
       {asking && (
         <div className="ask" onClick={() => setAsking(false)}>
           <div

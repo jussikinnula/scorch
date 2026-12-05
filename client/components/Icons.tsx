@@ -1,0 +1,52 @@
+import React from "react";
+
+/**
+ * Small pictures for the buttons of a round, drawn in the colour of the text: they take less room
+ * than words, so that the field has more. Each button that shows one has its name in words for
+ * those who cannot see it.
+ */
+const Icon = ({ children }: { children: React.ReactNode }) => (
+  <svg className="icon" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">
+    {children}
+  </svg>
+);
+
+/** A door with an arrow out of it. */
+export const LeaveIcon = () => (
+  <Icon>
+    <path d="M2 2h7v3H8V3H3v10h5v-2h1v3H2z" fill="currentColor" />
+    <path d="M7 7.5h5V5l3 3-3 3V8.5H7z" fill="currentColor" />
+  </Icon>
+);
+
+/** A note of music, struck through when the music is off. */
+export const MusicIcon = ({ off }: { off: boolean }) => (
+  <Icon>
+    <path d="M6 2l8-1.5v10a2.5 2 0 1 1-1.5-1.8V4L7.5 5v7.5a2.5 2 0 1 1-1.5-1.8z" fill="currentColor" />
+    {off && <path d="M1 1l14 14" stroke="currentColor" strokeWidth="1.6" />}
+  </Icon>
+);
+
+/** A loudspeaker with its waves, or with a cross when the sound effects are off. */
+export const EffectsIcon = ({ off }: { off: boolean }) => (
+  <Icon>
+    <path d="M1 5.5h3L8 2v12l-4-3.5H1z" fill="currentColor" />
+    {off ? (
+      <path d="M10 5.5l5 5M15 5.5l-5 5" stroke="currentColor" strokeWidth="1.6" />
+    ) : (
+      <path d="M10 5a4 4 0 0 1 0 6M12 3a7 7 0 0 1 0 10" stroke="currentColor" strokeWidth="1.4" fill="none" />
+    )}
+  </Icon>
+);
+
+/** Four corners: the whole screen, or turned inwards to leave it. */
+export const FullScreenIcon = ({ full }: { full: boolean }) => (
+  <Icon>
+    <path
+      d={full ? "M5 1v4H1M11 1v4h4M5 15v-4H1M11 15v-4h4" : "M1 5V1h4M15 5V1h-4M1 11v4h4M15 11v4h-4"}
+      stroke="currentColor"
+      strokeWidth="1.8"
+      fill="none"
+    />
+  </Icon>
+);

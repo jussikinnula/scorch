@@ -8,6 +8,7 @@ import AimBar from "../components/AimBar";
 import AimControl from "../components/AimControl";
 import FireControl from "../components/FireControl";
 import GearControl from "../components/GearControl";
+import FullScreenButton from "../components/FullScreenButton";
 import LeaveButton from "../components/LeaveButton";
 import MoveControl from "../components/MoveControl";
 import PlayerList from "../components/PlayerList";
@@ -311,21 +312,19 @@ export default function Controller({
             result?.barHeight ? ({ "--round-bar-height": `${result.barHeight}px` } as React.CSSProperties) : undefined
           }
         >
+          {/* As in the status bar of the original: the name in the colour of the tank, and the most power
+              it can fire with, which is ten times its energy. The wind is written on the field. */}
           <div className="bar__status">
-            <h2 className="bar__name">
-              <span className="players__color" style={{ background: playerColor(me.id) }} />
+            <h2 className="bar__name" style={{ color: playerColor(me.id) }}>
               {me.name}
             </h2>
-            <p className="controller__energy bar__energy" aria-label="Energy">
-              <span
-                style={{
-                  width: `${energy}%`,
-                  background: energy > 50 ? "#2f8f5b" : energy > 25 ? "#b8860b" : "#c0392b"
-                }}
-              />
-              {energy}
+            <p className="bar__max">
+              Max: {energy * 10}
+              <span className="visually-hidden" aria-label="Energy">
+                {energy}
+              </span>
             </p>
-            <Wind wind={state.wind} className="bar__wind" />
+            <Wind wind={state.wind} className="visually-hidden" />
           </div>
           {aim && (
             <div className="bar__aim" inert={energy <= 0 || result !== null}>
@@ -375,6 +374,13 @@ export default function Controller({
                 : "\u00a0"}
             </p>
           )}
+          {/* Leaving, the whole screen and the sound: small pictures at the end of the bar, so that no
+              bar under the field takes its room */}
+          <div className="bar__tools">
+            <LeaveButton compact onLeave={leave} />
+            <FullScreenButton />
+            <SoundControls compact />
+          </div>
         </div>
         {/* The standings of a round that is over are laid over the field: nothing under it moves */}
         <div className="online__field">
@@ -400,11 +406,12 @@ export default function Controller({
             </div>
           )}
         </div>
-        <div className="online__rest">
-          {!localPlayerKey && <SayControl onSay={(text) => api.send({ type: "say", text })} />}
-          <LeaveButton onLeave={leave} />
-          <SoundControls />
-        </div>
+        {/* What is said goes under the field in an online game; single player has no one to talk to */}
+        {!localPlayerKey && (
+          <div className="online__rest">
+            <SayControl onSay={(text) => api.send({ type: "say", text })} />
+          </div>
+        )}
       </section>
     );
   }
