@@ -24,6 +24,7 @@ import {
   ROLLER_SPEED,
   ROLLER_TIME,
   launch,
+  SCALE_FACTORS,
   Shot,
   ShotEvent,
   SPEED_PER_POWER,
@@ -1988,5 +1989,64 @@ describe("the explosion of a destroyed tank", () => {
     // The second tank explodes too: a second explosion, somewhere else
     const second = events.filter((event) => event.event !== "explode" || event.x !== 600);
     expect(second.length).toBeGreaterThan(0);
+  });
+});
+
+describe("the size of the explosions", () => {
+  /** Where a weapon that falls straight down goes off on level ground, at a scale. */
+  const blastAt = (weapon: string, scale?: FieldState["scale"], x = 640) => {
+    const field = { ...flatField(600), scale };
+    let shots: Shot[] = [{ id: 1, owner: 0, weapon, x, y: 500, vx: 0, vy: 50 }];
+    const events: ShotEvent[] = [];
+    for (let step = 0; shots.length > 0 && step < STEPS_PER_SECOND * 20; step++) {
+      const result = stepShots(field, shots);
+      events.push(...result.events);
+      shots = result.shots;
+    }
+    return { field, blasts: events.flatMap((event) => (event.event === "explode" ? [event] : [])) };
+  };
+
+  it("are of the radius of the weapon at Normal, twice that at Medium and three times at Large, as measured", () => {
+    expect(SCALE_FACTORS).toEqual({ normal: 1, medium: 2, large: 3 });
+    for (const weapon of ["missile", "baby-nuke", "nuke"]) {
+      const radius = blastRadius(findWeapon(weapon)!);
+      expect(blastAt(weapon).blasts[0].radius).toBe(radius);
+      expect(blastAt(weapon, "normal").blasts[0].radius).toBe(radius);
+      expect(blastAt(weapon, "medium").blasts[0].radius).toBe(2 * radius);
+      expect(blastAt(weapon, "large").blasts[0].radius).toBe(3 * radius);
+    }
+  });
+
+  it("dig craters as large as they are drawn", () => {
+    const { field } = blastAt("missile", "large");
+    const radius = 3 * blastRadius(findWeapon("missile")!);
+    // The middle of the crater is where it went off, on the ground: its edges are a radius away to the sides
+    expect(field.terrain[640 + radius - 2][0]).toBeGreaterThan(600);
+    expect(field.terrain[640 + radius + 2][0]).toBe(600);
+  });
+
+  it("throw the bombs of a Funky Bomb of radii from 12 to 24 pixels of the original at Normal, as measured", () => {
+    const radii: number[] = [];
+    const sizes = (scale: FieldState["scale"], x = 640) =>
+      blastAt("funky-bomb", scale, x)
+        .blasts.slice(1)
+        .map((blast) => blast.radius)
+        .sort((a, b) => a - b);
+    for (let x = 300; x < 1000; x += 50) radii.push(...sizes("normal", x));
+    expect(Math.min(...radii)).toBeGreaterThanOrEqual(12 * 2);
+    expect(Math.max(...radii)).toBeLessThanOrEqual(24 * 2);
+    // And three times as large at Large
+    const normal = sizes("normal");
+    sizes("large").forEach((radius, i) => expect(Math.abs(radius - 3 * normal[i])).toBeLessThanOrEqual(3));
+  });
+
+  it("make the charges reach further", () => {
+    const reach = (scale?: FieldState["scale"]) => {
+      const field = { ...flatField(600, [{ x: 640, angle: 90 }]), scale };
+      for (let x = 0; x < FIELD_WIDTH; x++) field.terrain[x] = [0, FIELD_HEIGHT];
+      stepShots(field, [launch(field.tanks[0], 1, "riot-charge")]);
+      return field.terrain[640][0];
+    };
+    expect(reach("medium")).toBeGreaterThan(reach());
   });
 });

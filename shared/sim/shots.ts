@@ -1,4 +1,4 @@
-import { FieldState, SHOTS_INTERVAL, TankState } from "../protocol";
+import { ExplosionScale, FieldState, SHOTS_INTERVAL, TankState } from "../protocol";
 import { SHIELD_RADIUS, TANK_HEIGHT, TURRET_LENGTH, widthOf } from "./field";
 import { DEFLECT_COST, PARACHUTE_THRESHOLD, REPEL_COST, REPEL_HEIGHT, REPEL_WIDTH } from "../accessories";
 import {
@@ -45,6 +45,11 @@ export const SPEED_PER_POWER = (0.02 * ORIGINAL_SCALE) / ORIGINAL_STEP;
 export const BORDER = 75 * ORIGINAL_SCALE;
 /** The radius of the explosion of a weapon in pixels of this field. */
 export const blastRadius = (weapon: Weapon) => weapon.radius * ORIGINAL_SCALE;
+
+/** How many times larger than the radius of the weapon the explosions are at each Scale: measured from the original. */
+export const SCALE_FACTORS: Record<ExplosionScale, number> = { normal: 1, medium: 2, large: 3 };
+/** How many times larger than the radius of the weapon the explosions of a field are. */
+export const scaleOf = (field: Pick<FieldState, "scale">) => SCALE_FACTORS[field.scale ?? "normal"];
 /** The radius of the explosion of the weapon everyone has, the Baby Missile. */
 export const BABY_MISSILE_RADIUS = blastRadius(WEAPONS[0]);
 /**
@@ -392,6 +397,7 @@ function detonate(
     events.push({ event: "explode", ...at, radius: DISRUPTER_FLASH, weapon: weapon.id });
     return changeField(field, [{ op: "settle" }], null, by, events, world);
   }
+  r = Math.round(r * scaleOf(field));
   const cut: TerrainOp = { op: weapon.kind === "dirt" ? "fill" : "carve", ...at, r };
   const settle = settling(world);
   events.push({ event: "explode", ...at, radius: r, weapon: weapon.id, ...(part === undefined ? {} : { part }) });
@@ -648,7 +654,7 @@ function charge(field: FieldState, weapon: Weapon, shot: Shot, events: ShotEvent
   const way = speed > 0 ? { x: shot.vx / speed, y: shot.vy / speed } : { x: 0, y: -1 };
   const narrow = Math.sin(((weapon.spread ?? 30) * Math.PI) / 180);
   // The middle of the last circle is where the circle just reaches the radius of the weapon
-  const far = blastRadius(weapon) / (1 + narrow);
+  const far = (blastRadius(weapon) * scaleOf(field)) / (1 + narrow);
   const ops: TerrainOp[] = [];
   const near = weapon.dirt ? DIRT_CHARGE_START : 0;
   for (let i = 0; i <= CHARGE_CIRCLES; i++) {
@@ -799,7 +805,13 @@ function rollShot(field: FieldState, shot: Shot, weapon: Weapon, events: ShotEve
 }
 
 /** A Funky Bomb throws bombs around where it went off: each of them explodes where it comes down. */
-function funkyBombs(shot: Shot, at: { x: number; y: number }, weapon: Weapon, nextId: () => number): Shot[] {
+function funkyBombs(
+  shot: Shot,
+  at: { x: number; y: number },
+  weapon: Weapon,
+  nextId: () => number,
+  scale: number
+): Shot[] {
   return Array.from({ length: FUNKY_BOMBS }, (_, i) => {
     // By turns to the left and to the right, so that as many go each way, each to a distance of its
     // own by chance: more of them near, some far
@@ -808,8 +820,9 @@ function funkyBombs(shot: Shot, at: { x: number; y: number }, weapon: Weapon, ne
     const up = FUNKY_SPEED * (0.8 + 0.4 * scatter(at.x, shot.id, i + FUNKY_BOMBS));
     // On level ground a bomb thrown up at this speed is in the air for this long
     const time = (2 * up) / GRAVITY;
-    // From seven tenths of the size of the weapon to nearly half as large again
-    const size = 0.7 + 0.7 * scatter(shot.id + 1, at.x, i);
+    // From six tenths of the size of the weapon to a fifth larger: radii of 12 to 24 pixels of the
+    // original at Normal, as measured
+    const size = 0.6 + 0.6 * scatter(shot.id + 1, at.x, i);
     return {
       ...shot,
       // A bomb thrown from a tank that explodes is a bomb as any other
@@ -819,7 +832,7 @@ function funkyBombs(shot: Shot, at: { x: number; y: number }, weapon: Weapon, ne
       weapon: weapon.id,
       blastGroup: shot.blastGroup ?? shot.id,
       warhead: true,
-      leaving: blastRadius(weapon),
+      leaving: blastRadius(weapon) * scale,
       part: i,
       // They are thrown one after another, the first at once
       ...(i > 0 ? { wait: Math.round(i * FUNKY_GAP * STEPS_PER_SECOND) } : {}),
@@ -945,7 +958,7 @@ function deathBlast(
     }
     case "funky-bomb":
       detonate(field, weapon, at, shot, events, world);
-      flying.push(...funkyBombs({ ...shot, ...at }, at, weapon, nextId));
+      flying.push(...funkyBombs({ ...shot, ...at }, at, weapon, nextId, scaleOf(field)));
       return;
     default:
       detonate(field, weapon, at, shot, events, world);
@@ -1218,7 +1231,7 @@ export function stepShots(
           ...at,
           vx: leap,
           vy: -LEAP_SPEED,
-          leaving: r,
+          leaving: r * scaleOf(field),
           stage: stage + 1,
           blastGroup: shot.blastGroup ?? shot.id
         });
@@ -1228,7 +1241,8 @@ export function stepShots(
       const at = { x: Math.round(hit.x), y: Math.round(hit.y) };
       const r = shot.size === undefined ? undefined : Math.round(blastRadius(weapon) * shot.size);
       detonate(field, weapon, at, shot, events, world, r, shot.part);
-      if (weapon.kind === "funky" && !shot.warhead) flying.push(...funkyBombs(shot, at, weapon, nextId));
+      if (weapon.kind === "funky" && !shot.warhead)
+        flying.push(...funkyBombs(shot, at, weapon, nextId, scaleOf(field)));
     } else if (to.x < -BORDER || to.x > field.width + BORDER || to.y >= field.height) {
       // Past the sides a projectile is gone. Above the field it flies on: it comes back down.
     } else if (weapon.kind === "mirv" && !shot.warhead && shot.vy < 0 && vy >= 0) {
