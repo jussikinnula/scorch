@@ -25,6 +25,7 @@ import {
   ROLLER_TIME,
   launch,
   SANDHOG_HOLD,
+  WALL_BOUNCE,
   SCALE_FACTORS,
   Shot,
   ShotEvent,
@@ -750,6 +751,35 @@ describe("the walls", () => {
     expect(left.explosion!.x).toBeGreaterThan(100);
   });
 
+  it("stop a projectile at a side or at the top when they are concrete: it goes off there", () => {
+    const side = follow(walled("concrete"), out());
+    expect(side.right).toBeLessThanOrEqual(FIELD_WIDTH);
+    expect(side.explosion!.x).toBe(FIELD_WIDTH - 1);
+    expect(side.explosion!.y).toBeLessThan(400);
+    const up = follow(walled("concrete"), { id: 1, owner: 0, weapon: "baby-missile", x: 640, y: 300, vx: 0, vy: -900 });
+    expect(up.explosion).toEqual(expect.objectContaining({ x: 640, y: 0 }));
+  });
+
+  it("throw a projectile back slower when they are padded, and faster when they are spring", () => {
+    // Straight up: how high it comes back down from shows how fast it was thrown back from the top
+    const back = (walls: FieldState["walls"]) => {
+      let shots: Shot[] = [{ id: 1, owner: 0, weapon: "baby-missile", x: 640, y: 300, vx: 0, vy: -900 }];
+      let fastest = 0;
+      for (let step = 0; shots.length > 0 && step < 100000; step++) {
+        shots = stepShots(walled(walls), shots).shots;
+        for (const shot of shots) if (shot.vy > 0 && shot.y < 50) fastest = Math.max(fastest, shot.vy);
+      }
+      return fastest;
+    };
+    const rubber = back("rubber");
+    expect(back("padded") / rubber).toBeCloseTo(WALL_BOUNCE.padded!, 1);
+    expect(back("spring") / rubber).toBeCloseTo(WALL_BOUNCE.spring!, 1);
+    // From a side, the same
+    const side = (walls: FieldState["walls"]) => follow(walled(walls), out()).explosion!.x;
+    expect(side("padded")).toBeGreaterThan(side("rubber"));
+    expect(side("spring")).toBeLessThan(side("rubber"));
+  });
+
   it("bring a projectile in from the other side when the field wraps around", () => {
     const seen = follow(walled("wraparound"), {
       id: 1,
@@ -791,6 +821,9 @@ describe("the walls", () => {
     };
     expect(slope("none").explosion).toBeNull();
     expect(slope("rubber").explosion!.x).toBeGreaterThan(FIELD_WIDTH - 200);
+    expect(slope("padded").explosion!.x).toBeGreaterThan(FIELD_WIDTH - 200);
+    // Against concrete it goes off at the edge
+    expect(slope("concrete").explosion!.x).toBe(FIELD_WIDTH - 1);
     expect(slope("wraparound").explosion!.x).toBeLessThan(400);
   });
 });

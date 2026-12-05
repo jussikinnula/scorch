@@ -373,9 +373,11 @@ describe("the walls of a room", () => {
     scale: "normal"
   };
 
-  it("are none, rubber or wraparound", () => {
-    for (const walls of ["none", "rubber", "wraparound"]) expect(isRoomSettings({ ...settings, walls })).toBe(true);
-    for (const walls of [undefined, "concrete", "", 1]) expect(isRoomSettings({ ...settings, walls })).toBe(false);
+  it("are those of the original: one of the walls, or random or erratic", () => {
+    for (const walls of ["none", "concrete", "padded", "rubber", "spring", "wraparound", "random", "erratic"]) {
+      expect(isRoomSettings({ ...settings, walls })).toBe(true);
+    }
+    for (const walls of [undefined, "wrap", "", 1]) expect(isRoomSettings({ ...settings, walls })).toBe(false);
   });
 });
 
@@ -444,7 +446,8 @@ describe("the version of the protocol", () => {
     18: "eb96183ab15f8f19",
     19: "1ca73df82f7d10af",
     20: "47cb0534fe81ef0b",
-    21: "5ca24c42938da95e"
+    21: "5ca24c42938da95e",
+    22: "9848a07f167b7790"
   };
 
   it("is raised when the protocol changes", () => {

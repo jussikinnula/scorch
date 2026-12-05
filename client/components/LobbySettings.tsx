@@ -11,6 +11,8 @@ import {
   MIN_PLAYERS,
   MIN_ROUNDS,
   RoomSettings,
+  WALL_SETTINGS,
+  WallSetting,
   WIND_STEP
 } from "../../shared/protocol";
 import { formatMoney } from "../money";
@@ -20,6 +22,18 @@ const CASH_STEPS = [0, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 100000
 
 /** How much a press changes the chance that dirt stays in the air, in per cent. */
 const SUSPEND_STEP = 10;
+
+/** The names of the walls, as in the original. */
+const WALL_NAMES: Record<WallSetting, string> = {
+  none: "None",
+  concrete: "Concrete",
+  padded: "Padded",
+  rubber: "Rubber",
+  spring: "Spring",
+  wraparound: "Wraparound",
+  random: "Random",
+  erratic: "Erratic"
+};
 
 interface Props {
   /** The settings as they are shown: those the server last told. */
@@ -206,9 +220,9 @@ export default function LobbySettings({ settings, players, current, change, solo
           +
         </button>
       </div>
-      <div className="stepper" role="group" aria-label="Walls">
+      <div className="stepper stepper--wrap" role="group" aria-label="Walls">
         <span>Walls</span>
-        {(["none", "rubber", "wraparound"] as const).map((walls) => (
+        {WALL_SETTINGS.map((walls) => (
           <button
             type="button"
             key={walls}
@@ -216,7 +230,7 @@ export default function LobbySettings({ settings, players, current, change, solo
             aria-pressed={settings.walls === walls}
             onClick={() => change({ walls })}
           >
-            {{ none: "None", rubber: "Rubber", wraparound: "Wraparound" }[walls]}
+            {WALL_NAMES[walls]}
           </button>
         ))}
       </div>

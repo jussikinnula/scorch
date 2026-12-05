@@ -1,4 +1,4 @@
-import { ExplosionScale, FieldState, SHOTS_INTERVAL, TankState } from "../protocol";
+import { ExplosionScale, FieldState, SHOTS_INTERVAL, TankState, WallMode } from "../protocol";
 import { SHIELD_RADIUS, TANK_HEIGHT, TURRET_LENGTH, widthOf } from "./field";
 import { DEFLECT_COST, PARACHUTE_THRESHOLD, REPEL_COST, REPEL_HEIGHT, REPEL_WIDTH } from "../accessories";
 import {
@@ -119,6 +119,11 @@ const DIG_WAYS = [
   [0, -1],
   [1, -1]
 ];
+/**
+ * How fast the walls that throw a projectile back throw it, for the speed it comes with: Rubber as
+ * fast, Padded slower and Spring faster (docs/ORIGINAL.md, "Walls").
+ */
+export const WALL_BOUNCE: Partial<Record<WallMode, number>> = { padded: 0.5, rubber: 1, spring: 1.3 };
 /** Half the width of the tunnels of a sandhog, in pixels of the original game: they are a pixel or two wide. */
 const SANDHOG_TUNNEL = 1;
 /**
@@ -797,9 +802,11 @@ function rollShot(field: FieldState, shot: Shot, weapon: Weapon, events: ShotEve
     if (next < 0 || next >= field.width) {
       if (roll.progress < 1) break;
       roll.progress -= 1;
-      // At the edge of the field a roller does what the walls say: rolls out, turns back or comes in from the other side
+      // At the edge of the field a roller does what the walls say: rolls out, goes off against it, turns back
+      // or comes in from the other side
       if (field.walls === "none") return null;
-      if (field.walls === "rubber") {
+      if (field.walls === "concrete") return explode(x);
+      if (WALL_BOUNCE[field.walls] !== undefined) {
         roll.direction = roll.direction === 1 ? -1 : 1;
         continue;
       }
@@ -1131,15 +1138,17 @@ export function stepShots(
     }
     const from = { x: shot.x, y: shot.y };
     const to = { x: shot.x + vx * dt, y: shot.y + vy * dt };
-    if (field.walls === "rubber") {
-      // Rubber walls: the sides and the top of the field throw a projectile back as fast as it came
+    const bounce = WALL_BOUNCE[field.walls];
+    if (bounce !== undefined) {
+      // Walls that throw back: the sides and the top of the field turn the projectile back, Rubber as fast
+      // as it came, Padded slower and Spring faster
       if (to.x < 0 || to.x > field.width) {
-        to.x = to.x < 0 ? -to.x : 2 * field.width - to.x;
-        vx = -vx;
+        to.x = to.x < 0 ? -to.x * bounce : field.width - (to.x - field.width) * bounce;
+        vx = -vx * bounce;
       }
       if (to.y < 0) {
-        to.y = -to.y;
-        vy = -vy;
+        to.y = -to.y * bounce;
+        vy = -vy * bounce;
       }
     } else if (field.walls === "wraparound" && (to.x < 0 || to.x >= field.width)) {
       // What leaves from one side comes in from the other, at the same height and speed
@@ -1154,6 +1163,7 @@ export function stepShots(
     let hit: { x: number; y: number; tank: boolean } | null = null;
     let leaving = shot.leaving;
     let bounced: Shot | null = null;
+    let wall = false;
     let before = from;
     for (let i = 1; i <= steps && !hit && !bounced; i++) {
       const x = from.x + ((to.x - from.x) * i) / steps;
@@ -1193,18 +1203,25 @@ export function stepShots(
       );
       // The bottom of the field is ground too: what falls down a hole dug to it goes off there
       const bottom = y >= field.height && x >= 0 && x < field.width;
-      const stopped = tank || bottom || isDirt(field.terrain, x, y);
+      // A Concrete wall stops what reaches a side or the top of the field: it goes off there
+      wall = field.walls === "concrete" && (x < 0 || x > field.width || y < 0);
+      const stopped = tank || bottom || wall || isDirt(field.terrain, x, y);
       // What was thrown from inside something is not stopped by it: only by what it meets after it has come out
       if (leaving && stopped && leaving > 1) leaving -= 1;
       else if (leaving && !stopped) leaving = 0;
-      else if (stopped) hit = { x, y: Math.min(y, field.height), tank };
+      else if (stopped && wall) {
+        hit = { x: Math.min(field.width - 1, Math.max(0, x)), y: Math.max(0, y), tank };
+      } else if (stopped) hit = { x, y: Math.min(y, field.height), tank };
     }
 
     if (bounced) {
       flying.push(bounced);
       continue;
     }
-    if (hit && weapon.kind === "roller" && !hit.tank) {
+    if (hit && wall && ["roller", "digger", "sandhog"].includes(weapon.kind)) {
+      // What rolls or tunnels has no ground at a wall to do it on: it goes off as it is
+      detonate(field, weapon, { x: Math.round(hit.x), y: Math.round(hit.y) }, shot, events, world);
+    } else if (hit && weapon.kind === "roller" && !hit.tank) {
       // A roller that lands on the ground rolls downhill, as in the original even when it came the
       // other way; on level ground the way it was going
       const x = Math.min(field.width - 1, Math.max(0, Math.round(hit.x)));

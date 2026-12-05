@@ -409,6 +409,12 @@ a.button {
   gap: 0.75rem;
 }
 
+/* A choice of many: its buttons go on to the next row when the row is full */
+.stepper--wrap {
+  flex-wrap: wrap;
+  row-gap: 0.4rem;
+}
+
 .stepper output {
   min-width: 1.5em;
   text-align: center;

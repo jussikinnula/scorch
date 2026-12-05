@@ -32,7 +32,7 @@ import {
   TURN_TIME
 } from "../shared/protocol";
 import { deathShot, launch, Shot, stepShots, STEPS_PER_SECOND } from "../shared/sim/shots";
-import { changeWind, createField, removeTank, TANK_WIDTHS } from "../shared/sim/field";
+import { changeWind, createField, drawWalls, removeTank, TANK_WIDTHS } from "../shared/sim/field";
 import { applyMove, MOVE_INTERVAL, planMove } from "../shared/sim/move";
 import { createRandom, Random } from "../shared/sim/random";
 import { drawScenery, strikeLightning } from "../shared/sim/weather";
@@ -1226,6 +1226,11 @@ class Rooms<Member> {
         room.field.wind = changeWind(room.field.wind, room.settings.maxWind, room.random);
         this.announce(room);
       }
+      // With Erratic walls other walls are drawn for the next shot, as in the original before each shot
+      if (room.settings.walls === "erratic" && room.shots.length === 0 && !room.nextRoundTimer) {
+        room.field.walls = drawWalls("erratic", room.random);
+        this.announce(room);
+      }
       // In the classic mode the turn passes when the shot of the turn is over
       if (room.turnFired && room.shots.length === 0 && !room.nextRoundTimer) this.passTurn(room);
     }
@@ -1363,11 +1368,12 @@ class Rooms<Member> {
       room.players.map((player) => player.id),
       random,
       room.settings.maxWind,
-      room.settings.walls,
+      "none",
       Object.fromEntries(room.players.map((player) => [player.id, TANK_WIDTHS[player.tank]]))
     );
     room.field.scenery = drawScenery(room.weather);
     room.field.scale = room.settings.scale;
+    room.field.walls = drawWalls(room.settings.walls, random);
     for (const player of room.players) {
       this.sendOwnAim(room, player);
       this.sendWeapons(player);
@@ -1445,6 +1451,7 @@ class Rooms<Member> {
       round: room.round,
       turn: room.turn === null ? null : { player: room.turn, time: Math.max(0, room.turnEndsAt - Date.now()) },
       wind: room.phase === "playing" && room.field ? room.field.wind : 0,
+      walls: room.phase === "playing" && room.field ? room.field.walls : "none",
       shop: room.phase === "shop" ? { time: Math.max(0, room.shopEndsAt - Date.now()), ready: [...room.ready] } : null
     };
   }
