@@ -12,6 +12,14 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.6.2 – 2026-12-05
+
+### Fixed
+
+- Rollers roll at an even, slower pace, as in the original: downhill and along level ground, never up, and they explode where the ground starts to rise.
+- Napalm and Hot Napalm spill all at once and burn for under a second, as in the original.
+- A bomb of a Funky Bomb thrown into a slope explodes there, instead of flying on through the dirt.
+
 ## 0.6.1 – 2026-12-05
 
 ### Fixed

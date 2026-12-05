@@ -551,8 +551,10 @@ function drawBeams(context: CanvasRenderingContext2D, action: Action, now: numbe
   }
 }
 
-/** How long what was spilled burns on the ground, in milliseconds. */
-export const BURN_TIME = 2500;
+/** How long what was spilled burns on the ground, in milliseconds: about 0.9 s in the original (docs/ORIGINAL.md, "Napalm"). */
+export const BURN_TIME = 900;
+/** How long the flames take to rise to their full height, in milliseconds: about 0.2 s in the original. */
+export const FLAME_GROWTH = 200;
 
 /** A number from 0 up to 1 that looks like chance but is always the same for the same number. */
 const chance = (seed: number) => {
@@ -577,7 +579,7 @@ function tongueAt(column: number, now: number, width: number, shift: number) {
 
 /**
  * How high the flame of something that burns stands on a column, in pixels: by how deep it lies
- * there, dying down towards the end. The height changes smoothly from a column to the next and from
+ * there, rising at the start and going out quickly at the end, as in the original. The height changes smoothly from a column to the next and from
  * a moment to the next, but each tongue of the fire moves in its own time.
  *
  * @param age How much of its time it has burned, from 0 to 1.
@@ -586,7 +588,8 @@ export function flameHeight(depth: number, column: number, now: number, age: num
   if (depth <= 0 || age >= 1) return 0;
   // Narrow tongues in front of wider ones that are out of step with them
   const tongue = Math.max(tongueAt(column, now, 13, 0), 0.8 * tongueAt(column, now, 21, 7));
-  return (7 + depth * 2.6) * (0.4 + 1.1 * tongue) * Math.min(1, (1 - age) * 3);
+  const rise = Math.min(1, (age * BURN_TIME) / FLAME_GROWTH);
+  return (7 + depth * 2.6) * (0.4 + 1.1 * tongue) * Math.min(rise, (1 - age) * 10);
 }
 
 /** A wisp of smoke rises from every this many columns of a fire. */

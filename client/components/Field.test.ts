@@ -4,6 +4,7 @@ import {
   showsExplosion,
   atEdge,
   BURN_TIME,
+  FLAME_GROWTH,
   drainTanks,
   eraseTraces,
   fallTanks,
@@ -272,16 +273,21 @@ describe("shieldShade", () => {
 
 describe("flameHeight", () => {
   it("stands higher where what burns lies deeper, and is none where nothing lies", () => {
-    expect(flameHeight(0, 10, 1000, 0.1)).toBe(0);
+    expect(flameHeight(0, 10, 1000, 0.5)).toBe(0);
     const heights = (depth: number) =>
-      Array.from({ length: 50 }, (_, tick) => flameHeight(depth, 10, tick * 16, 0.1)).reduce((a, b) => a + b) / 50;
+      Array.from({ length: 50 }, (_, tick) => flameHeight(depth, 10, tick * 16, 0.5)).reduce((a, b) => a + b) / 50;
     expect(heights(10)).toBeGreaterThan(heights(2) * 2);
     expect(heights(1)).toBeGreaterThan(3);
   });
 
-  it("dies down at the end of its time", () => {
-    expect(BURN_TIME).toBeGreaterThan(1000);
-    expect(flameHeight(10, 10, 1000, 0.95)).toBeLessThan(flameHeight(10, 10, 1000, 0.5) / 2);
+  it("rises at the start and goes out at the end of its time, as in the original", () => {
+    // It burns for about 0.9 s in the original, its flames at their full height after about 0.2 s
+    expect(BURN_TIME).toBeGreaterThanOrEqual(800);
+    expect(BURN_TIME).toBeLessThanOrEqual(1000);
+    expect(flameHeight(10, 10, 1000, 0)).toBe(0);
+    expect(flameHeight(10, 10, 1000, 50 / BURN_TIME)).toBeLessThan(flameHeight(10, 10, 1000, 0.5) / 2);
+    expect(flameHeight(10, 10, 1000, FLAME_GROWTH / BURN_TIME)).toBeCloseTo(flameHeight(10, 10, 1000, 0.5), 5);
+    expect(flameHeight(10, 10, 1000, 0.97)).toBeLessThan(flameHeight(10, 10, 1000, 0.5) / 2);
     expect(flameHeight(10, 10, 1000, 1)).toBe(0);
   });
 });
@@ -289,7 +295,7 @@ describe("flameHeight", () => {
 describe("flameHeight over a fire", () => {
   it("changes smoothly from a column to the next", () => {
     for (let x = 100; x < 400; x++) {
-      expect(Math.abs(flameHeight(10, x + 1, 5000, 0.1) - flameHeight(10, x, 5000, 0.1))).toBeLessThan(9);
+      expect(Math.abs(flameHeight(10, x + 1, 5000, 0.5) - flameHeight(10, x, 5000, 0.5))).toBeLessThan(9);
     }
   });
 
@@ -298,7 +304,7 @@ describe("flameHeight over a fire", () => {
     const highest = (x: number) => {
       let [best, at] = [0, 0];
       for (let now = 0; now < 4000; now += 20) {
-        const flame = flameHeight(10, x, now, 0.1);
+        const flame = flameHeight(10, x, now, 0.5);
         if (flame > best) [best, at] = [flame, now];
       }
       return at;

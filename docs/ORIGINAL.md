@@ -313,6 +313,27 @@ Measured at 640x480 with no wind, firing a Ton of Dirt, a Dirt Ball and a Dirt C
 
 SCORCH draws no explosion for a dirt weapon (`showsExplosion` in `client/components/Field.tsx`), adds the ball at once, and lets what hangs fall `DIRT_HOLD` (150 ms, the measured value) later (`shared/sim/shots.ts`).
 
+### Rollers
+
+Measured at 640x480 with no wind and Firing Delay 400 (to slow the game down), on generated hills (`MTN_PERCENT=0`), grabbing the screen about every 28 ms and finding the roller as the pixels that differ from the frames before it (`dirt.py` and `track.py` in the scratch of the measurement). The steps of the original were counted from the flight of the same shot: a parabola fitted to it, with the gravity of 0.2 pixels a step squared, gave 25.7 steps a second in each of three shots.
+
+- **A roller rolls at an even pace**, from where it lands to where it explodes: it does not speed up down a long slope. Counting a pixel sideways and a pixel down alike, it goes about 1.6 pixels a step on level ground and 1.8 down slopes (gentle and steep); a Heavy Roller goes as fast as a Roller.
+- **It rolls downhill from where it lands**, also when it came from the other side, and goes on along level ground the way it was going.
+- **It never rolls up**: it explodes where the ground ahead of it rises, even by a pixel. So it explodes at the foot of a slope, not on the far side of a valley.
+- It explodes when it reaches a tank, as the manual says.
+
+SCORCH rolls a roller at 1.7 pixels of the original a step (`ROLLER_SPEED`), a pixel down taking as long as one sideways, downhill from where it lands and on along level ground, and explodes it where the ground ahead rises above the lowest it has been on by more than one of its own pixels (half a pixel of the original, which its ground is drawn in). How long it rolls at most (`ROLLER_TIME`, 20 s) is our own value: only level ground between walls that throw it back could keep it rolling for ever.
+
+### Napalm
+
+Measured in the same way as the rollers (Firing Delay 400, about 26 steps a second, frames every 30 ms), with Napalm on two steep slopes and Hot Napalm once, finding the fire as the red and yellow pixels that were not there before it landed (`fire.py` in the scratch of the measurement).
+
+- **Napalm spills all at once.** In the first frame after it lands, about 30 ms, it already lies all the way down the slope and in the hollow at its foot: a thin yellow film on the slope and a pool below. It does not flow down visibly.
+- **The flames rise in about 0.15 to 0.25 s** over all of it, and then stand still.
+- **They go out at once about 0.9 s after it landed** (0.95 and 0.83 s for Napalm, about 0.9 s for Hot Napalm), and leave the dirt they burned on blackened.
+
+SCORCH spills all of its Napalm in one step, burns it for 0.9 s (`BURN_TIME` in `client/components/Field.tsx`) with the flames rising in the first 0.2 s (`FLAME_GROWTH`), and lets them go out in the last tenth of the time. The blackened dirt is not done. Our flames flicker; those of the original stand still.
+
 ### Scoring (first finding)
 
 With the Standard scoring and no cash at start, the rankings after a round that a tank ended by destroying itself were: the survivor one win and $5,000, the one that destroyed itself no wins and $-1,500. So surviving a round is worth money, destroying oneself costs, and the money of a player can be negative.
@@ -330,14 +351,14 @@ The manual does not give these, and the simulation needs them. They are measured
 **Before phase 1**
 
 - The damage of an explosion by the distance from the tank, for each weapon of phase 1. The energy before and after a hit can be read; what is missing is a good enough place for the explosion. The dotted trace ends several pixels short, and a circle fitted to the crater is thrown off by the traces drawn over the dirt. Next: traces off, and the circle fitted only to the dirt that went.
-- How the weapons of phase 4 behave. SCORCH has its own values for all of this: how far and how high a Leap Frog leaps, how many bombs a Funky Bomb throws (six, one after another; the original throws five to ten) and where (by turns to the left and to the right, to random distances, more of them near), how wide the wedges of the Riot Charge and the Riot Blast are (30 and 40 degrees to each side), and how the nine warheads of a Death's Head spread; how many tunnels the Diggers and the Sandhogs make, how long they are and which way they go, and how strong the charges of the Sandhogs are; and how far a Dirt Charge throws its dirt; how much there is of Liquid Dirt and of Napalm, how runny they are, how hot Napalm is and for how long it burns; how many batteries the Plasma Blast and the Laser use and how they are chosen (by the power of the shot), how much they do with each, and that a Plasma Blast leaves the dirt as it is. The radius of 80 that the manual gives the Funky Bomb is taken as how far its bombs are scattered; each of its explosions is of the size of that of a Missile.
+- How the weapons of phase 4 behave. SCORCH has its own values for all of this: how far and how high a Leap Frog leaps, how many bombs a Funky Bomb throws (six, one after another; the original throws five to ten) and where (by turns to the left and to the right, to random distances, more of them near), how wide the wedges of the Riot Charge and the Riot Blast are (30 and 40 degrees to each side), and how the nine warheads of a Death's Head spread; how many tunnels the Diggers and the Sandhogs make, how long they are and which way they go, and how strong the charges of the Sandhogs are; and how far a Dirt Charge throws its dirt; how much there is of Liquid Dirt and of Napalm, how runny they are and how hot Napalm is; how many batteries the Plasma Blast and the Laser use and how they are chosen (by the power of the shot), how much they do with each, and that a Plasma Blast leaves the dirt as it is. The radius of 80 that the manual gives the Funky Bomb is taken as how far its bombs are scattered; each of its explosions is of the size of that of a Missile.
 - Fall damage by height. SCORCH takes a point of energy for each pixel of the original that a tank falls (`FALL_DAMAGE`), as its own value.
 - The points of the Standard scoring: for damage, for a kill, for surviving, and the penalty for hitting oneself. This also decides the default of Cash at Start in PLAN.md.
 - How interest is paid (on what amount, at which moment, how it is rounded).
 - The selling price of an item by quantity. The shop of the original could not be driven from a script: it has the buttons Update, Inventory and Done, the Inventory button opens a list of what the player has, but buying and selling take the mouse, which did not reach the game under Xvfb. SCORCH buys items back at four fifths of their price (`SELL_RATE`), as its own value.
 - Whether the Baby Missile should run out. The shop of the original shows a new player with 99 Baby Missiles and sells more at $400 for 10; in SCORCH there is no end of them.
 - The shape of the terrain at different values of Bumpiness and Slope, and how fast dirt falls.
-- How exactly Rollers, the MIRV and the dirt weapons behave. SCORCH has them and the riot bombs by the descriptions of the manual, with values of our own where the manual has none: how fast and how far a roller rolls and how much of a hill it climbs (the `ROLLER_` values), how far the warheads of a MIRV spread (`MIRV_SPREAD`), what a MIRV does when it hits something before it splits (explodes as one warhead), how much a buried tank is hurt when it fires, and whether a riot bomb really does no damage at all.
+- How exactly the MIRV behaves. SCORCH has it and the riot bombs by the descriptions of the manual, with values of our own where the manual has none: how far the warheads of a MIRV spread (`MIRV_SPREAD`), what a MIRV does when it hits something before it splits (explodes as one warhead), how much a buried tank is hurt when it fires, and whether a riot bomb really does no damage at all.
 
 **Before phase 4**
 
