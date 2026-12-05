@@ -4,17 +4,22 @@ import { createRandom } from "../../shared/sim/random";
 /** The height of the playing area of the original in 640x480, to which its skies were measured. */
 const ORIGINAL_HEIGHT = 440;
 
+/** The flat dirt colours of the original, one of which a round draws. */
+export const DIRT_COLORS = ["#d7d7be", "#9a6545", "#51fb51", "#248e24", "#db9271", "#92db71"];
+
 /**
- * The flat dirt colours of the original, one of which a round draws. The names on the wire are from
- * before the original colours came; they stay, so that an older client still plays with the server.
+ * The dirt colour of a round. The server draws one of five palettes, whose names are from before the
+ * colours of the original were measured; the original has six colours, so the colour is drawn from
+ * the seed of the round instead, the same on every screen, and the protocol stays as it was.
  */
-export const DIRT_COLORS: Record<Scenery["ground"], string> = {
-  earth: "#9a6545",
-  sand: "#d7d7be",
-  grass: "#51fb51",
-  rock: "#db9271",
-  snow: "#92db71"
-};
+export function dirtColor(scenery: Pick<Scenery, "seed">) {
+  // A generator of its own, so that the details of the sky do not change the colour
+  const random = createRandom(scenery.seed ^ 0x5eed);
+  return DIRT_COLORS[Math.floor(random() * DIRT_COLORS.length)];
+}
+
+/** How many of the Sunset skies have a sun: our own value, as the original has it in some of them. */
+export const SUN_CHANCE = 0.5;
 
 /** The bands of the Sunset sky of the original, from the top: where each starts (in its 440 rows) and its colour. */
 const SUNSET: [number, string][] = [
@@ -81,7 +86,7 @@ export function drawScenery(
   height: number,
   scenery: Scenery = { sky: "sunset", ground: "earth", seed: 0 }
 ) {
-  const { sky, ground, seed } = scenery;
+  const { sky, seed } = scenery;
   const random = createRandom(seed);
   const unit = height / ORIGINAL_HEIGHT;
 
@@ -111,11 +116,14 @@ export function drawScenery(
     }
   } else if (sky === "sunset") {
     drawBands(context, left, top, width, height, SUNSET);
-    // A yellow sun half set in the middle of the bottom, as wide as half the field is high
-    context.fillStyle = "#ffff00";
-    context.beginPath();
-    context.arc(left + width / 2, top + height, 215 * unit, Math.PI, 2 * Math.PI);
-    context.fill();
+    // A yellow sun half set in the middle of the bottom, as wide as half the field is high. The
+    // original has it in some of its sunsets only: half of ours have it
+    if (random() < SUN_CHANCE) {
+      context.fillStyle = "#ffff00";
+      context.beginPath();
+      context.arc(left + width / 2, top + height, 215 * unit, Math.PI, 2 * Math.PI);
+      context.fill();
+    }
   } else {
     // Storm: from #20209a, 4 darker every 49 rows, to #000079
     const bands: [number, string][] = [];
@@ -138,5 +146,5 @@ export function drawScenery(
       context.fill();
     }
   }
-  return DIRT_COLORS[ground];
+  return dirtColor(scenery);
 }

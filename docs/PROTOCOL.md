@@ -72,8 +72,8 @@ Protocol 20 adds `move { direction }`, with which a player moves the tank a step
 
 Protocol 17 adds the authoritative round scenery to `field`: the sky, terrain palette and seed for
 procedural details. The server draws both palettes independently at the beginning of each round.
-The names of the terrain palettes are older than the flat dirt colours of the original that the
-client now draws for them; they are kept so that the messages stay the same.
+The terrain palette is no longer used by the client: it draws the dirt colour from the seed, among
+the six flat colours of the original. The palette is kept so that the messages stay the same.
 On a storm sky it rolls for a lightning strike at the start of each Classic turn, or once at the
 start of a Live round. The `beam` message uses `weapon: "lightning"` for its visual. A hit removes
 up to eight energy, leaving at least one, without awarding damage money or changing the terrain.

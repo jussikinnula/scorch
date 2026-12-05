@@ -186,6 +186,12 @@ function drawTanks(
       context.lineTo(tank.x + width / 4, tank.y - TANK_HEIGHT * 0.7);
       context.lineTo(tank.x + width / 2, tank.y);
       context.fill();
+      if (player) {
+        context.font = '16px "IBM VGA", ui-monospace, monospace';
+        context.textAlign = "center";
+        context.fillStyle = "rgba(255, 255, 255, 0.45)";
+        context.fillText(player.name, tank.x, tank.y - TANK_HEIGHT - 6);
+      }
       continue;
     }
     const color = playerColor(tank.id);
@@ -232,9 +238,20 @@ function drawTanks(
 
     drawTankBody(context, type, tank.x, tank.y, color);
 
+    // The name of the player over the tank: the original has none, but on a shared screen it tells
+    // whose tank is whose
+    if (player) {
+      context.font = '16px "IBM VGA", ui-monospace, monospace';
+      context.textAlign = "center";
+      context.lineWidth = 3;
+      context.strokeStyle = "rgba(0, 0, 0, 0.6)";
+      context.strokeText(player.name, tank.x, tank.y - TANK_HEIGHT - TURRET_LENGTH - 10);
+      context.fillStyle = "#fff";
+      context.fillText(player.name, tank.x, tank.y - TANK_HEIGHT - TURRET_LENGTH - 10);
+    }
     if (tank.id === turn) {
       // An arrow that bobs above the tank whose turn it is
-      const top = tank.y - TANK_HEIGHT - TURRET_LENGTH - 22 + Math.sin(now / 200) * 3;
+      const top = tank.y - TANK_HEIGHT - TURRET_LENGTH - 44 + Math.sin(now / 200) * 3;
       context.fillStyle = "#fff";
       context.beginPath();
       context.moveTo(tank.x - 8, top);
@@ -242,8 +259,8 @@ function drawTanks(
       context.lineTo(tank.x, top + 12);
       context.fill();
     }
-    // The energy of the tank, as a bar over it. The original has none, but the energy of the others
-    // is worth seeing at a glance
+    // The energy of the tank, as a bar under its name. The original has none, but the energy of the
+    // others is worth seeing at a glance
     const bar = { x: tank.x - 16, y: tank.y - TANK_HEIGHT - TURRET_LENGTH - 6, width: 32, height: 3 };
     context.fillStyle = "rgba(0, 0, 0, 0.5)";
     context.fillRect(bar.x, bar.y, bar.width, bar.height);
