@@ -1,6 +1,7 @@
 import React from "react";
 
 import {
+  EXPLOSION_SCALES,
   MAX_ARMS_LEVEL,
   MAX_CASH,
   MAX_INTEREST,
@@ -216,6 +217,20 @@ export default function LobbySettings({ settings, players, current, change, solo
             onClick={() => change({ walls })}
           >
             {{ none: "None", rubber: "Rubber", wraparound: "Wraparound" }[walls]}
+          </button>
+        ))}
+      </div>
+      <div className="stepper" role="group" aria-label="Explosions">
+        <span>Explosions</span>
+        {EXPLOSION_SCALES.map((scale) => (
+          <button
+            type="button"
+            key={scale}
+            className={`button button--small${settings.scale === scale ? " button--chosen" : ""}`}
+            aria-pressed={settings.scale === scale}
+            onClick={() => change({ scale })}
+          >
+            {{ normal: "Normal", medium: "Medium", large: "Large" }[scale]}
           </button>
         ))}
       </div>

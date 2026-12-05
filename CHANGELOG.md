@@ -12,6 +12,16 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.9.0 – 2026-12-05
+
+### Added
+
+- The size of the explosions is a setting, as Scale in the original: Normal, Medium or Large. Medium makes every explosion twice as large and Large three times, craters and all.
+
+### Changed
+
+- The bombs of a Funky Bomb are a little smaller, of the sizes measured from the original.
+
 ## 0.8.1 – 2026-12-05
 
 ### Fixed

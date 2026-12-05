@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 20;
+export const PROTOCOL_VERSION = 21;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -128,6 +128,13 @@ export type TurnMode = "classic" | "live";
  */
 export type WallMode = "none" | "rubber" | "wraparound";
 
+/**
+ * How large the explosions are (the Scale of the original, `EXPLOSION_SCALE`): at Normal of the radius
+ * of the weapon, at Medium twice and at Large three times as large, as measured from the original.
+ */
+export const EXPLOSION_SCALES = ["normal", "medium", "large"] as const;
+export type ExplosionScale = (typeof EXPLOSION_SCALES)[number];
+
 export interface RoomSettings {
   /** The room is full, and in the lobby the game starts by itself, when this many have joined. */
   maxPlayers: number;
@@ -155,6 +162,8 @@ export interface RoomSettings {
    */
   suspendDirt: number;
   walls: WallMode;
+  /** How large the explosions are (Scale). */
+  scale: ExplosionScale;
 }
 
 /**
@@ -198,7 +207,8 @@ export const defaultSettings = (): RoomSettings => ({
   traces: false,
   changingWind: false,
   suspendDirt: 0,
-  walls: "none"
+  walls: "none",
+  scale: "normal"
 });
 
 /** Everything about a room that everyone in it may know. There are no keys or tokens in it. */
@@ -343,6 +353,8 @@ export interface FieldState {
   wind: number;
   /** What the edges of the field do to a projectile, as in the settings of the room. */
   walls: WallMode;
+  /** How large the explosions are, as in the settings of the room. Normal when it is not told. */
+  scale?: ExplosionScale;
 }
 
 // The messages
@@ -529,8 +541,20 @@ export function parseJoinCode(text: string): string | null {
 
 export function isRoomSettings(value: unknown): value is RoomSettings {
   if (typeof value !== "object" || value === null) return false;
-  const { maxPlayers, rounds, turns, maxWind, cash, interest, armsLevel, traces, changingWind, suspendDirt, walls } =
-    value as RoomSettings;
+  const {
+    maxPlayers,
+    rounds,
+    turns,
+    maxWind,
+    cash,
+    interest,
+    armsLevel,
+    traces,
+    changingWind,
+    suspendDirt,
+    walls,
+    scale
+  } = value as RoomSettings;
   return (
     isInteger(maxPlayers, MIN_PLAYERS, MAX_PLAYERS) &&
     isInteger(rounds, MIN_ROUNDS, MAX_ROUNDS) &&
@@ -542,6 +566,7 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
     typeof changingWind === "boolean" &&
     isInteger(suspendDirt, 0, 100) &&
     (walls === "none" || walls === "rubber" || walls === "wraparound") &&
+    EXPLOSION_SCALES.includes(scale) &&
     (turns === "classic" || turns === "live")
   );
 }

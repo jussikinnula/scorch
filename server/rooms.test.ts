@@ -109,7 +109,8 @@ describe("Rooms", () => {
           traces: false,
           changingWind: false,
           suspendDirt: 0,
-          walls: "none"
+          walls: "none",
+          scale: "normal"
         },
         players: [],
         screen: true,
@@ -199,7 +200,8 @@ describe("Rooms", () => {
           traces: false,
           changingWind: false,
           suspendDirt: 0,
-          walls: "none"
+          walls: "none",
+          scale: "normal"
         }
       });
       joinRoom(screen, "Ann");
@@ -339,7 +341,8 @@ describe("Rooms", () => {
           traces: false,
           changingWind: false,
           suspendDirt: 0,
-          walls: "none"
+          walls: "none",
+          scale: "normal"
         }
       });
       joinRoom(screen, "Ann");
@@ -366,7 +369,8 @@ describe("Rooms", () => {
           traces: false,
           changingWind: false,
           suspendDirt: 0,
-          walls: "none"
+          walls: "none",
+          scale: "normal"
         }
       });
       expect(state(screen).phase).toBe("playing");
@@ -391,7 +395,8 @@ describe("Rooms", () => {
           traces: false,
           changingWind: false,
           suspendDirt: 0,
-          walls: "none"
+          walls: "none",
+          scale: "normal"
         }
       });
       expect(state(ann).settings).toEqual({
@@ -405,7 +410,8 @@ describe("Rooms", () => {
         traces: false,
         changingWind: false,
         suspendDirt: 0,
-        walls: "none"
+        walls: "none",
+        scale: "normal"
       });
 
       rooms.handle(screen, {
@@ -421,7 +427,8 @@ describe("Rooms", () => {
           traces: false,
           changingWind: false,
           suspendDirt: 0,
-          walls: "none"
+          walls: "none",
+          scale: "normal"
         }
       });
       expect(errors(screen)).toEqual([{ type: "error", code: "not-allowed", re: "settings" }]);
@@ -436,7 +443,8 @@ describe("Rooms", () => {
         traces: false,
         changingWind: false,
         suspendDirt: 0,
-        walls: "none"
+        walls: "none",
+        scale: "normal"
       });
     });
 
@@ -458,7 +466,8 @@ describe("Rooms", () => {
           traces: false,
           changingWind: false,
           suspendDirt: 0,
-          walls: "none"
+          walls: "none",
+          scale: "normal"
         }
       });
       expect(errors(screen)).toEqual([{ type: "error", code: "wrong-phase", re: "settings" }]);
@@ -496,7 +505,8 @@ describe("Rooms", () => {
             traces: false,
             changingWind: false,
             suspendDirt: 0,
-            walls: "none"
+            walls: "none",
+            scale: "normal"
           }
         });
         expect(errors(who)).toEqual([
@@ -518,7 +528,8 @@ describe("Rooms", () => {
           traces: false,
           changingWind: false,
           suspendDirt: 0,
-          walls: "none"
+          walls: "none",
+          scale: "normal"
         }
       });
       expect(state(screen).players).toHaveLength(2);
@@ -725,7 +736,8 @@ describe("Rooms", () => {
           traces: false,
           changingWind: false,
           suspendDirt: 0,
-          walls: "none"
+          walls: "none",
+          scale: "normal"
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -764,7 +776,8 @@ describe("Rooms", () => {
           traces: false,
           changingWind: false,
           suspendDirt: 0,
-          walls: "none"
+          walls: "none",
+          scale: "normal"
         }
       });
       joinRoom(screen, "Ann");
@@ -872,7 +885,8 @@ describe("Rooms", () => {
           traces: false,
           changingWind: false,
           suspendDirt: 0,
-          walls: "none"
+          walls: "none",
+          scale: "normal"
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1197,6 +1211,15 @@ describe("Rooms", () => {
       expect(last(screen, "field").field.walls).toBe("rubber");
     });
 
+    it("gives the field the size of the explosions the room is set to", () => {
+      const screen = createRoom();
+      joinRoom(screen, "Ann");
+      joinRoom(screen, "Bob");
+      rooms.handle(screen, { type: "settings", settings: { ...state(screen).settings, scale: "large" } });
+      rooms.handle(screen, { type: "start" });
+      expect(last(screen, "field").field.scale).toBe("large");
+    });
+
     it("draws a wind for each round, within what the room allows, and tells it to everyone", () => {
       const screen = createRoom();
       const ann = joinRoom(screen, "Ann");
@@ -1215,7 +1238,8 @@ describe("Rooms", () => {
           traces: false,
           changingWind: false,
           suspendDirt: 0,
-          walls: "none"
+          walls: "none",
+          scale: "normal"
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1248,7 +1272,8 @@ describe("Rooms", () => {
           traces: false,
           changingWind: false,
           suspendDirt: 0,
-          walls: "none"
+          walls: "none",
+          scale: "normal"
         }
       } as never);
     });
@@ -1341,7 +1366,8 @@ describe("Rooms", () => {
           traces: false,
           changingWind: false,
           suspendDirt: 0,
-          walls: "none"
+          walls: "none",
+          scale: "normal"
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1464,7 +1490,8 @@ describe("Rooms", () => {
           traces: false,
           changingWind: false,
           suspendDirt: 0,
-          walls: "none"
+          walls: "none",
+          scale: "normal"
         }
       });
       const ann = joinRoom(screen, "Ann");
@@ -1676,7 +1703,8 @@ describe("Rooms", () => {
           traces: false,
           changingWind: false,
           suspendDirt: 0,
-          walls: "none"
+          walls: "none",
+          scale: "normal"
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1705,7 +1733,8 @@ describe("Rooms", () => {
           traces: false,
           changingWind: false,
           suspendDirt: 0,
-          walls: "none"
+          walls: "none",
+          scale: "normal"
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1781,6 +1810,7 @@ describe("Rooms", () => {
           changingWind: false,
           suspendDirt: 0,
           walls: "none",
+          scale: "normal",
           ...more
         }
       });
@@ -1967,7 +1997,8 @@ describe("Rooms", () => {
         traces: false,
         changingWind: false,
         suspendDirt: 0,
-        walls: "none"
+        walls: "none",
+        scale: "normal"
       });
       const [ann] = players;
       rooms.handle(ann, { type: "buy", weapon: "nuke" });

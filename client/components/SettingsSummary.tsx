@@ -11,6 +11,7 @@ export function describeSettings(settings: RoomSettings): string[] {
     `up to ${settings.maxPlayers} players`,
     settings.maxWind === 0 ? "no wind" : `wind up to ${settings.maxWind}${settings.changingWind ? ", changing" : ""}`,
     `walls: ${settings.walls}`,
+    ...(settings.scale !== "normal" ? [`${settings.scale} explosions`] : []),
     `${formatMoney(settings.cash)} at start`,
     `${settings.interest} % interest`,
     `arms level ${settings.armsLevel}`,

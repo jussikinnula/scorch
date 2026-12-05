@@ -217,6 +217,38 @@ const randomKey = () =>
  * A member is a connection. The class does not know what a connection is: it is given a function
  * that sends a message to a member and one that closes a member, so it can be tested without sockets.
  */
+/** Only what is known of the settings is kept: a client may send more. */
+function knownSettings(settings: RoomSettings): RoomSettings {
+  const {
+    maxPlayers,
+    rounds,
+    turns,
+    maxWind,
+    cash,
+    interest,
+    armsLevel,
+    traces,
+    changingWind,
+    suspendDirt,
+    walls,
+    scale
+  } = settings;
+  return {
+    maxPlayers,
+    rounds,
+    turns,
+    maxWind,
+    cash,
+    interest,
+    armsLevel,
+    traces,
+    changingWind,
+    suspendDirt,
+    walls,
+    scale
+  };
+}
+
 class Rooms<Member> {
   private readonly fastForward: RoomsOptions<Member>["fastForward"];
   private readonly rooms = new Map<string, Room<Member>>();
@@ -413,22 +445,7 @@ class Rooms<Member> {
     this.disconnect(member);
     const room = this.newRoom("online", member);
     room.public = open;
-    // Only what is known of the settings is kept
-    const { maxPlayers, rounds, turns, maxWind, cash, interest, armsLevel, traces, changingWind, suspendDirt, walls } =
-      settings;
-    room.settings = {
-      maxPlayers,
-      rounds,
-      turns,
-      maxWind,
-      cash,
-      interest,
-      armsLevel,
-      traces,
-      changingWind,
-      suspendDirt,
-      walls
-    };
+    room.settings = knownSettings(settings);
     const player = this.addPlayer(room, member, name, tank);
     room.hostId = player.id;
     this.openLobby(room);
@@ -671,22 +688,7 @@ class Rooms<Member> {
     if (room.mode === "online") return this.refuse(member, "not-allowed", "settings");
     if (settings.maxPlayers < room.players.length) return this.refuse(member, "not-allowed", "settings");
 
-    // Only what is known of the settings is kept
-    const { maxPlayers, rounds, turns, maxWind, cash, interest, armsLevel, traces, changingWind, suspendDirt, walls } =
-      settings;
-    room.settings = {
-      maxPlayers,
-      rounds,
-      turns,
-      maxWind,
-      cash,
-      interest,
-      armsLevel,
-      traces,
-      changingWind,
-      suspendDirt,
-      walls
-    };
+    room.settings = knownSettings(settings);
     this.startIfFull(room);
     this.announce(room);
     this.sendField(room);
@@ -1365,6 +1367,7 @@ class Rooms<Member> {
       Object.fromEntries(room.players.map((player) => [player.id, TANK_WIDTHS[player.tank]]))
     );
     room.field.scenery = drawScenery(room.weather);
+    room.field.scale = room.settings.scale;
     for (const player of room.players) {
       this.sendOwnAim(room, player);
       this.sendWeapons(player);
