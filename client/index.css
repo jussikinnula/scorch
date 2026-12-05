@@ -6,6 +6,10 @@
   --ok: #3ddc84;
   --error: #ff5a5a;
   font-family: system-ui, sans-serif;
+  /* Safari on an iPhone held sideways enlarges the text on its own, so that the controls no longer
+     fit the space measured for them: the text keeps the size the page gives it */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 * {
@@ -2331,8 +2335,10 @@ input::placeholder {
   }
 
   /* The column is narrow: the name of a value goes above it, between its buttons, and nothing
-     makes the column scroll sideways */
+     makes the column scroll sideways. A phone held sideways can be wider than 900 pixels, where a
+     bar at the top keeps to one row: this one wraps all the same */
   .controller.online--solo .bar {
+    flex-wrap: wrap;
     overflow-x: hidden;
   }
 
