@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 
-import { AIM_INTERVAL, MAX_ANGLE, MAX_ENERGY, MIN_ANGLE, MIN_POWER, RoomState } from "../../shared/protocol";
+import { AIM_INTERVAL, canMove, MAX_ANGLE, MAX_ENERGY, MIN_ANGLE, MIN_POWER, RoomState } from "../../shared/protocol";
 import { WEAPONS } from "../../shared/weapons";
 import { playerColor } from "../colors";
 import AimBar from "../components/AimBar";
@@ -8,6 +8,7 @@ import AimControl from "../components/AimControl";
 import FireControl from "../components/FireControl";
 import GearControl from "../components/GearControl";
 import LeaveButton from "../components/LeaveButton";
+import MoveControl from "../components/MoveControl";
 import PlayerList from "../components/PlayerList";
 import SayControl from "../components/SayControl";
 import Shop from "../components/Shop";
@@ -40,6 +41,8 @@ interface Props {
   onAim?: (aim: { angle: number; power: number }) => void;
   /** Whether the round has a storm sky: it has music of its own. */
   storm?: boolean;
+  /** What can be done when the game is finished, e.g. play again: shown in a row with the button that leaves. */
+  endActions?: React.ReactNode;
 }
 
 /** Why this device cannot be a controller of the room. */
@@ -55,7 +58,16 @@ const PROBLEMS: Record<Problem, string> = {
 const ENDINGS: Record<Ending, string> = { won: "Victory!", lost: "Defeat", draw: "It's a draw!" };
 
 /** A controller of a hotseat game: the lobby before the game, and the controls of the tank during it. */
-export default function Controller({ api, room, online = false, field, onAim, storm, localPlayerKey }: Props) {
+export default function Controller({
+  api,
+  room,
+  online = false,
+  field,
+  onAim,
+  storm,
+  localPlayerKey,
+  endActions
+}: Props) {
   const [state, setState] = useState<RoomState | null>(null);
   const [self, setSelf] = useState<number | null>(null);
   const selfNow = useRef<number | null>(null);
@@ -189,7 +201,17 @@ export default function Controller({ api, room, online = false, field, onAim, st
     api.send({ type: "weapon", weapon });
   };
 
-  // In an online game the keys work as in the original: the arrows aim, the space bar fires, Tab changes the weapon
+  /** Takes a step with the fuel of the tank. */
+  const moveTank = (direction: -1 | 1) => api.send({ type: "move", direction });
+  // The fuel of the tank, and whether it can be used now: not by a fixed emplacement, and in the
+  // classic mode only on the player's own turn, before the shot
+  const fuel = weapons?.counts.fuel ?? 0;
+  const mobile = state?.players.some((player) => player.id === self && canMove(player.tank)) ?? false;
+  const canMoveNow =
+    mobile && fuel > 0 && energy > 0 && result === null && (state?.settings.turns === "live" || myTurn);
+
+  // In an online game the keys work as in the original: the arrows aim, the space bar fires, Tab changes
+  // the weapon. A and D move the tank, which the original does with the arrows of its own panel.
   const canAim = online && state?.phase === "playing" && aim !== null && energy > 0 && result === null;
   const keys = useRef<(event: KeyboardEvent) => void>(() => {});
   keys.current = (event) => {
@@ -208,6 +230,12 @@ export default function Controller({ api, room, online = false, field, onAim, st
       " ": () => {
         if (!event.repeat && (!turn || myTurn) && reload.until <= performance.now()) fire();
       },
+      a: () => {
+        if (canMoveNow) moveTank(-1);
+      },
+      d: () => {
+        if (canMoveNow) moveTank(1);
+      },
       Tab: () => {
         if (!weapons) return;
         const owned = WEAPONS.filter((weapon) => !Number.isFinite(weapon.bundle) || weapons.counts[weapon.id] > 0);
@@ -215,7 +243,7 @@ export default function Controller({ api, room, online = false, field, onAim, st
         chooseWeapon(owned[(now + (event.shiftKey ? owned.length - 1 : 1)) % owned.length].id);
       }
     };
-    const change = changes[event.key];
+    const change = changes[event.key.length === 1 ? event.key.toLowerCase() : event.key];
     if (!change) return;
     event.preventDefault();
     change();
@@ -304,6 +332,7 @@ export default function Controller({ api, room, online = false, field, onAim, st
               {weapons && (
                 <GearControl compact counts={weapons.counts} energy={energy} shield={shield} onUse={useItem} />
               )}
+              {mobile && fuel > 0 && <MoveControl fuel={fuel} disabled={!canMoveNow} onMove={moveTank} />}
               <FireControl
                 reloadedAt={reload.until}
                 reloadTime={reload.time}
@@ -432,6 +461,7 @@ export default function Controller({ api, room, online = false, field, onAim, st
             onChange={changeAim}
           />
           {weapons && <WeaponControl selected={weapons.selected} counts={weapons.counts} onSelect={chooseWeapon} />}
+          {mobile && fuel > 0 && <MoveControl fuel={fuel} disabled={!canMoveNow} onMove={moveTank} />}
           <FireControl
             reloadedAt={reload.until}
             reloadTime={reload.time}
@@ -458,6 +488,7 @@ export default function Controller({ api, room, online = false, field, onAim, st
             ready={state.shop.ready.includes(me.id)}
             time={shopTime}
             armsLevel={state.settings.armsLevel}
+            mobile={canMove(me.tank)}
             onBuy={(weapon) => api.send({ type: "buy", weapon })}
             onSell={(weapon) => api.send({ type: "sell", weapon })}
             onReady={() => api.send({ type: "ready" })}
@@ -484,7 +515,14 @@ export default function Controller({ api, room, online = false, field, onAim, st
           <Standings players={state.players} self={me.id} />
         </>
       )}
-      <LeaveButton onLeave={leave} />
+      {state.phase === "finished" && endActions ? (
+        <div className="controller__end">
+          {endActions}
+          <LeaveButton onLeave={leave} />
+        </div>
+      ) : (
+        <LeaveButton onLeave={leave} />
+      )}
     </section>
   );
 }

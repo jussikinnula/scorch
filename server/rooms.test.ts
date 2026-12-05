@@ -8,12 +8,14 @@ import {
   MAX_WRONG_CODES,
   RoomState,
   ServerMessage,
+  TankType,
   TURN_TIME,
   WRONG_CODES_PERIOD,
   defaultSettings
 } from "../shared/protocol";
 import Rooms, { ROOM_ID_LENGTH, RoomsOptions } from "./rooms";
 import { TANK_WIDTHS } from "../shared/sim/field";
+import { MOVE_INTERVAL, planMove } from "../shared/sim/move";
 
 /** A connection of a test: it collects what the rooms send to it. */
 interface Member {
@@ -2127,6 +2129,104 @@ describe("Rooms", () => {
       const energy = last(screen, "terrain").tanks.find((tank) => tank.id === to.id)!.energy;
       expect(energy).toBeLessThan(100);
       expect(paid).toBe((100 - energy) * 20 + (energy === 0 ? 2000 : 0));
+    });
+  });
+
+  describe("fuel and moving", () => {
+    /** A game of two in a mode of turns, where Ann has bought fuel: Ann's tank is of a type, Bob's a tank. */
+    const startWithFuel = (turns: "classic" | "live", tank: TankType = "tank") => {
+      rooms.shutdown();
+      rooms = createRooms({});
+      const screen = createRoom();
+      const ann = member("Ann");
+      rooms.handle(ann, { type: "join", token: last(screen, "token").token, name: "Ann", tank });
+      const bob = joinRoom(screen, "Bob");
+      rooms.handle(screen, {
+        type: "settings",
+        settings: { ...defaultSettings(), maxPlayers: 8, rounds: 3, turns, maxWind: 0, cash: 50000, armsLevel: 4 }
+      });
+      rooms.handle(screen, { type: "start" });
+      rooms.handle(ann, { type: "buy", weapon: "fuel" });
+      for (const player of [ann, bob]) rooms.handle(player, { type: "ready" });
+      return { screen, ann, bob };
+    };
+    /** The field as the screen got it, with the tanks as they are now. */
+    const fieldNow = (screen: Member) => {
+      const field = last(screen, "field").field;
+      const told = screen.messages.filter((message) => message.type === "terrain").pop();
+      return { ...field, tanks: told ? told.tanks : field.tanks };
+    };
+    /** A way that Ann's tank can go with a step that does not slip, and where it gets. */
+    const wayToGo = (screen: Member) => {
+      const field = fieldNow(screen);
+      const tank = field.tanks.find((candidate) => candidate.id === 0)!;
+      for (const direction of [1, -1] as const) {
+        // Where the tank can make two steps in a row
+        const step = planMove(field, tank, direction);
+        const next = step && planMove(field, { ...tank, x: step.x, y: step.y }, direction);
+        if (step && step.fall === 0 && next) return { direction, step, tank };
+      }
+      throw new Error("Ann's tank cannot go anywhere");
+    };
+
+    it("sells fuel by the unit, a hundred for $10,000, but not to a fixed emplacement", () => {
+      const { screen, ann } = startWithFuel("live");
+      expect(last(ann, "weapons").counts).toEqual({ fuel: 100 });
+      expect(state(screen).players[0].money).toBe(40000);
+
+      const bunker = startWithFuel("live", "bunker");
+      expect(last(bunker.ann, "weapons").counts).toEqual({});
+      expect(errors(bunker.ann)).toEqual([{ type: "error", code: "not-allowed", re: "buy" }]);
+    });
+
+    it("moves a tank a step at a time for its fuel, and shows it to the screen", () => {
+      const { screen, ann } = startWithFuel("live");
+      const { direction, step } = wayToGo(screen);
+      rooms.handle(ann, { type: "move", direction });
+      expect(last(ann, "weapons").counts).toEqual({ fuel: 100 - step.cost });
+      const tank = last(screen, "terrain").tanks.find((candidate) => candidate.id === 0)!;
+      expect([tank.x, tank.y]).toEqual([step.x, step.y]);
+
+      // A step that comes sooner than a tank takes them is dropped
+      rooms.handle(ann, { type: "move", direction });
+      expect(last(ann, "weapons").counts).toEqual({ fuel: 100 - step.cost });
+      vi.advanceTimersByTime(MOVE_INTERVAL);
+      rooms.handle(ann, { type: "move", direction });
+      expect(last(ann, "weapons").counts.fuel).toBeLessThan(100 - step.cost);
+      expect(errors(ann)).toEqual([]);
+    });
+
+    it("does not move a tank without fuel, or a fixed emplacement", () => {
+      const { bob } = startWithFuel("live");
+      rooms.handle(bob, { type: "move", direction: 1 });
+      expect(errors(bob)).toEqual([{ type: "error", code: "no-weapon", re: "move" }]);
+
+      const bunker = startWithFuel("live", "bunker");
+      rooms.handle(bunker.ann, { type: "move", direction: 1 });
+      expect(errors(bunker.ann)).toContainEqual({ type: "error", code: "not-allowed", re: "move" });
+    });
+
+    it("moves a tank in the classic mode only on the player's own turn, before the shot", () => {
+      const { screen, ann, bob } = startWithFuel("classic");
+      // Bob's turn first, if it is his
+      if (state(screen).turn?.player === 1) {
+        rooms.handle(ann, { type: "move", direction: 1 });
+        expect(errors(ann)).toEqual([{ type: "error", code: "not-your-turn", re: "move" }]);
+        ann.messages.length = 0;
+        rooms.handle(bob, { type: "aim", angle: 90, power: 0 });
+        rooms.handle(bob, { type: "fire" });
+        vi.advanceTimersByTime(5000);
+      }
+      expect(state(screen).turn?.player).toBe(0);
+      const { direction, step } = wayToGo(screen);
+      rooms.handle(ann, { type: "move", direction });
+      expect(last(ann, "weapons").counts.fuel).toBe(100 - step.cost);
+
+      rooms.handle(ann, { type: "aim", angle: 90, power: 0 });
+      rooms.handle(ann, { type: "fire" });
+      vi.advanceTimersByTime(MOVE_INTERVAL);
+      rooms.handle(ann, { type: "move", direction });
+      expect(errors(ann)).toEqual([{ type: "error", code: "not-your-turn", re: "move" }]);
     });
   });
 

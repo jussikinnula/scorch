@@ -4,6 +4,7 @@ import {
   atEdge,
   BURN_TIME,
   drainTanks,
+  eraseTraces,
   fallTanks,
   flameHeight,
   layoutField,
@@ -14,10 +15,14 @@ import {
   shadesOf,
   placeShots,
   shieldShade,
+  SINK_MOST,
+  sinkTanks,
+  SLIDE_SPEED,
   smokeWisps,
   tracePoints,
   wrapText
 } from "./Field";
+import { TANK_WIDTH } from "../../shared/sim/field";
 
 describe("layoutField", () => {
   const field = { width: 1280, height: 720 };
@@ -112,6 +117,129 @@ describe("fallTanks", () => {
     fallTanks([tank], shown, 0.016);
     expect(fallTanks([{ ...tank, x: 700, y: 650 }], shown, 0.016)[0]).toMatchObject({ x: 700, y: 650 });
     expect(fallTanks([{ ...tank, x: 700, y: 600 }], shown, 0.016)[0].y).toBe(600);
+  });
+
+  it("shows a tank that slipped sliding down along the ground, and not at once where it stops", () => {
+    // A slope from x 100 down to the right, to level ground at 660 from x 260 on
+    const terrain = Array.from({ length: 400 }, (_, x) => [Math.min(500 + Math.max(0, x - 100), 660), 720]);
+    const ground = { terrain, height: 720 };
+    const shown = new Map<number, { x: number; y: number; speed: number }>();
+    fallTanks([tank], shown, 0.016, ground);
+
+    const slipped = { ...tank, x: 300, y: 660 };
+    const path: { x: number; y: number }[] = [];
+    for (let frame = 0; frame < 120; frame++) path.push(fallTanks([slipped], shown, 0.016, ground)[0]);
+    // It goes a little at a time, never into the ground, and gets there
+    for (let i = 1; i < path.length; i++) {
+      expect(Math.abs(path[i].x - path[i - 1].x)).toBeLessThanOrEqual(SLIDE_SPEED * 0.016 + 1e-9);
+      expect(path[i].y).toBeGreaterThanOrEqual(path[i - 1].y);
+      const under = terrain.slice(Math.round(path[i].x - TANK_WIDTH / 2), Math.round(path[i].x + TANK_WIDTH / 2) + 1);
+      expect(path[i].y).toBeLessThanOrEqual(Math.min(...under.map((column) => column[0])));
+    }
+    expect(path[0].x).toBeLessThan(110);
+    expect(path.at(-1)).toMatchObject({ x: 300, y: 660 });
+  });
+});
+
+describe("sinkTanks", () => {
+  const tank = { id: 0, x: 100, y: 500, angle: 45, power: 500, energy: 100, shield: 0, shieldMax: 0 };
+  const ground = (top: (x: number) => number) => ({
+    terrain: Array.from({ length: 200 }, (_, x) => [top(x), 720]),
+    height: 720
+  });
+
+  it("draws a tank on level ground where it stands", () => {
+    expect(
+      sinkTanks(
+        [tank],
+        ground(() => 500)
+      )[0]
+    ).toBe(tank);
+  });
+
+  it("draws a tank down on the lower side of uneven ground, but not into a hole", () => {
+    // Higher on the left under the tank, three pixels lower on the right
+    expect(
+      sinkTanks(
+        [tank],
+        ground((x) => (x < 100 ? 500 : 503))
+      )[0].y
+    ).toBe(503);
+    // A deep hole under it: down by SINK_MOST at most
+    expect(
+      sinkTanks(
+        [tank],
+        ground((x) => (x === 105 ? 700 : 500))
+      )[0].y
+    ).toBe(500 + SINK_MOST);
+  });
+});
+
+describe("eraseTraces", () => {
+  const line = (points: [number, number][]) => ({ owner: 0, smoke: true, points: points.map(([x, y]) => ({ x, y })) });
+
+  it("takes away the points an explosion covers, and the trace goes on after a gap", () => {
+    const traces = new Map([
+      [
+        1,
+        line([
+          [0, 100],
+          [40, 100],
+          [80, 100],
+          [120, 100],
+          [160, 100]
+        ])
+      ]
+    ]);
+    eraseTraces(traces, 80, 100, 20);
+    expect(traces.get(1)!.points).toEqual([
+      { x: 0, y: 100 },
+      { x: 40, y: 100 },
+      { x: 120, y: 100, gap: true },
+      { x: 160, y: 100 }
+    ]);
+  });
+
+  it("cuts the line between two points that goes through an explosion, and leaves the traces it does not reach", () => {
+    const traces = new Map([
+      [
+        1,
+        line([
+          [0, 100],
+          [200, 100]
+        ])
+      ],
+      [
+        2,
+        line([
+          [0, 300],
+          [200, 300]
+        ])
+      ]
+    ]);
+    eraseTraces(traces, 100, 105, 20);
+    expect(traces.get(1)!.points).toEqual([
+      { x: 0, y: 100 },
+      { x: 200, y: 100, gap: true }
+    ]);
+    expect(traces.get(2)!.points).toEqual([
+      { x: 0, y: 300 },
+      { x: 200, y: 300 }
+    ]);
+  });
+
+  it("forgets a trace that is all gone", () => {
+    const traces = new Map([
+      [
+        1,
+        line([
+          [95, 100],
+          [105, 100]
+        ])
+      ]
+    ]);
+    eraseTraces(traces, 100, 100, 20);
+    expect(traces.has(1)).toBe(false);
   });
 });
 

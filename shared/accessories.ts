@@ -9,11 +9,12 @@
  * What an accessory does:
  * - parachute: opens by itself when the tank falls far enough to be hurt, and takes the damage of the fall. One for a fall.
  * - battery: gives the tank ten of its energy back, when the player uses one.
+ * - fuel: moves the tank along the ground, a unit for a pixel of the original and more uphill (shared/sim/move.ts).
  * - shield: when the player puts one up, it takes the damage of the explosions of others until it is used up.
  *   One that deflects also throws back the projectiles of others that fly into it, at a cost to itself.
  *   One that repels pushes the projectiles of others that come down over the tank up and aside, as a magnet would.
  */
-export type AccessoryKind = "parachute" | "battery" | "shield";
+export type AccessoryKind = "parachute" | "battery" | "fuel" | "shield";
 
 export interface Accessory {
   id: string;
@@ -25,6 +26,8 @@ export interface Accessory {
   bundle: number;
   /** The lowest arms level (0-4) of a game where it can be bought. */
   armsLevel: number;
+  /** How many a player can have at most, when it is not MAX_ITEMS. */
+  most?: number;
   /** For a shield: how much damage it takes before it is gone. For a battery: how much energy it gives. */
   strength: number;
   /** For a shield: whether the projectiles of others bounce off it (the Force Shield). */
@@ -41,6 +44,18 @@ export interface Accessory {
 export const ACCESSORIES: readonly Accessory[] = [
   { id: "parachute", name: "Parachute", kind: "parachute", price: 10000, bundle: 8, armsLevel: 2, strength: 0 },
   { id: "battery", name: "Battery", kind: "battery", price: 5000, bundle: 10, armsLevel: 2, strength: 10 },
+  {
+    id: "fuel",
+    name: "Fuel Tank",
+    kind: "fuel",
+    price: 10000,
+    // The original sells ten Fuel Tanks of ten units: here what a player has of fuel is counted in units,
+    // as the original shows it when the tank moves, and at most 99 Fuel Tanks of it
+    bundle: 100,
+    armsLevel: 3,
+    strength: 0,
+    most: 990
+  },
   {
     id: "mag-deflector",
     name: "Mag Deflector",

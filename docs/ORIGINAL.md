@@ -132,7 +132,7 @@ Some skies attack by themselves (lightning in Stormy) when Hostile Environment i
 - Choose a shield and energise it. Energising replaces the shield that was on, which is lost.
 - Arm a contact trigger for the next shot.
 - Choose a guidance system for the next shot. It is reset to none after the shot.
-- Move the tank with fuel: one unit per pixel, more uphill. Too steep a hill cannot be climbed, and down too steep a hill the tank slips and falls.
+- Move the tank with fuel: one unit per pixel, more uphill. Too steep a hill cannot be climbed, and down too steep a hill the tank slips and falls (see "Moving with fuel" below).
 
 ## Buying and selling
 
@@ -274,6 +274,19 @@ Measured in the default graphics mode (360x480) by choosing each icon for the fi
 
 So the narrowest tank is 7 pixels wide and the widest 11, against the 9 of the usual tank: about a fifth less and a fifth more. Some rows at the bottom of a tank can be in the dirt, so the heights are rough. Which of the icons are fixed emplacements (no wheels or treads) is not certain from their looks: 2 and 6, perhaps 1. That a narrower tank is harder to hit is likely but not measured: what the original counts as a hit on a tank is not known.
 
+### Moving with fuel
+
+Measured at 640x480 by buying Fuel Tanks in the shop and moving a tank with the Moving Control Panel (the key `f`, then the arrows), reading the fuel from the panel and the place of the tank from the screen after each press. The scripts are in the scratch of the measurement, not in `tools/original`: they are the shop and the in-game drivers of `icons.py` with a step loop added.
+
+- **A purchase of Fuel Tank ($10,000) gives 100 units of fuel**: the ten Fuel Tanks of ten units of the equipment list. The status bar shows the units with a fuel can, and the panel `Fuel: 100`.
+- **A press of an arrow moves the tank one pixel.** On level ground and downhill it takes one unit, also when the tank goes three pixels down in the step.
+- **Uphill it takes one unit more for each pixel the tank climbs**: steps of three pixels up took four units each, again and again.
+- **A step that would climb too high does nothing**: the tank stays, and no fuel is used (in one run the first press against a wall took a unit, the others none). Steps of 9, 38 and 45 pixels up were refused, steps of 3 were climbed: the limit is somewhere from 3 to 8 pixels, not measured more closely.
+- **A step down of more than three pixels makes the tank slip**: steps of 4 and 5 pixels down did, steps of 3 did not. The tank slides on down the slope as long as the ground goes down, takes the damage of the fall, and the Moving Control Panel closes. A slide of 177 pixels down destroyed a tank of full energy.
+- A tank stands on the highest dirt under its width: it went on level for as long as one column under it was still at its height, past the edge of a ledge.
+
+SCORCH (`shared/sim/move.ts`) takes a step of a pixel of the original (2 of its own), one unit for it and one more for each pixel of the original climbed, refuses a step of more than three pixels of the original up, and makes a tank that goes down more than three slide on and fall, with the fall damage of a fall with the ground and a parachute when one is worth opening. The limit of three up is our own value inside the measured range, the same as that of slipping. As in the original, a tank of SCORCH stands on the highest ground under its width, when it moves and when the ground goes from under it (`standBelow` in `shared/sim/terrain.ts`): it rides over a dip narrower than itself, and falls only when the ground under all of it is gone. A slide happens at once in the simulation; the screen shows the tank sliding along the ground (`SLIDE_SPEED`, our own value) and falling where the ground drops. On uneven ground the screen draws a tank down on the lowest ground under it, at most half its height lower than where it stands (`SINK_MOST`, our own value), so that it does not seem to hover; what hits it is still where it stands. In the original fuel can only be used in the classic mode; SCORCH lets a tank move in the live mode too, at most 20 pixels of the original a second (`MOVE_INTERVAL`, our own value).
+
 ### Scoring (first finding)
 
 With the Standard scoring and no cash at start, the rankings after a round that a tank ended by destroying itself were: the survivor one win and $5,000, the one that destroyed itself no wins and $-1,500. So surviving a round is worth money, destroying oneself costs, and the money of a player can be negative.
@@ -304,8 +317,8 @@ The manual does not give these, and the simulation needs them. They are measured
 
 - The Basic and Greedy scoring, and how the inventory is depreciated in Greedy.
 - The price of Auto Defense by the rounds left and the interest rate.
-- How long each shield lasts, and how the shields deflect. SCORCH has the Shield and the Heavy Shield with strengths of its own (100 and 200 of damage), and they only take damage. The Force Shield (150) also throws back the projectiles of others, at a cost of 30 to itself for each: how the original deflects, and how much it costs the shield, is not measured. The Mag Deflector (50) and the Super Mag (200) push the projectiles above the tank upwards and onwards, and the Super Mag stops lasers: how hard and how far they push, and what it costs them, are SCORCH's own values.
-- The fuel a slope takes, and the steepest slope that can be climbed.
+- How long each shield lasts, and how the shields deflect. SCORCH has the Shield and the Heavy Shield with strengths of its own (100 and 200 of damage), and they only take damage. The Force Shield (150) also throws back the projectiles of others, at a cost of 30 to itself for each: how the original deflects, and how much it costs the shield, is not measured. The Mag Deflector (50) and the Super Mag (200) push the projectiles above the tank upwards and onwards, and the Super Mag stops lasers: how hard and how far they push, and what it costs them, are SCORCH's own values. A projectile of another tank that flies into a Shield or a Heavy Shield goes off on the face of the shield, as in the original, not on the tank; the shield takes such a blast as one on the top of the tank (`damageOnShield`), so that it lasts as long as it did when the projectiles went through it to the tank.
+- The steepest step that a tank climbs with fuel: from 3 to 8 pixels at 640x480 (see "Moving with fuel").
 - The damage of Napalm by the depth of the pool, and of the energy weapons by the batteries used.
 
 **Before phase 5**

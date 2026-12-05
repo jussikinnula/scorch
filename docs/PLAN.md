@@ -97,7 +97,7 @@ Gravity, wind (a maximum and "changing wind" as settings), air viscosity and the
 
 ### 3.3 Tanks
 
-A tank has an energy of 0–100. As in the original, the maximum firing power is ten times the energy, so a damaged tank shoots shorter. The type of the tank is only its looks in phase 1 (a few bodies). Moving with fuel comes in phase 4, and with it the difference of the original between tanks with treads and fixed emplacements, which cannot move.
+A tank has an energy of 0–100. As in the original, the maximum firing power is ten times the energy, so a damaged tank shoots shorter. The player chooses the type of the tank, which is its looks and its width. A tank moves along the ground with fuel, as in the original (ORIGINAL.md, "Moving with fuel"): in the classic mode on its own turn before the shot, in the live mode at any time but no faster than 20 pixels of the original a second. The Bunker is a fixed emplacement, which cannot buy or use fuel. **Done.**
 
 ### 3.4 Weapons and reload times
 
@@ -250,12 +250,13 @@ Designed for portrait and one thumb:
 - Power: a slider and fine adjustment.
 - Weapon: a list with the number left and, in the live mode, the reload time.
 - A fire button, which in the live mode shows how the reload proceeds. The other controls work during the reload.
+- With fuel: two buttons that move the tank to the left and to the right while they are held, with the fuel left between them.
 - One's own energy, money and the wind are visible; in the classic mode a clear "your turn" state and a vibration.
 - When dead: a text field for the speech bubbles.
 - Later (phase 5): the controller shows the damage of one's own tank. The picture of the tank gets holes, scratches and wreckage as the energy goes down, and a DANGER light blinks on the gauges when the damage is critical.
 - The screen is kept awake (Wake Lock), because the player looks at the TV for long stretches.
 
-In the online view the same controls are below the playing field, and on a desktop the keys work as well (the arrows, the space bar), as in the original.
+In the online view the same controls are below the playing field, and on a desktop the keys work as well (the arrows, the space bar), as in the original. A and D move the tank with fuel, which the original does with the arrows of its Moving Control Panel.
 
 **The look of the original** (phase 5). The menus and the controls are to look like those of the original game, instead of the plain dark pages of today. What that look is, from the screens of the original (ORIGINAL.md):
 
@@ -323,7 +324,7 @@ Online is phase 3 on purpose: with hotseat the core of the game can be played an
 
 ### Versions, and what is left for 1.0.0
 
-The versions are counted from 0.1.0, which is everything made before 4 December 2026 (see `CHANGELOG.md`, and `AGENTS.md` for how a version is chosen). Version 1.0.0 is the game with the core of the original done. What is left of that core are the issues with the label `1.0.0`: the guidance systems (#22), fuel and moving (#23), Auto Defense (#24), the Contact Trigger (#25), the rest of the walls (#26), air viscosity (#27), the Basic and Greedy scoring (#28) and choosing the type of the tank (#29).
+The versions are counted from 0.1.0, which is everything made before 4 December 2026 (see `CHANGELOG.md`, and `AGENTS.md` for how a version is chosen). Version 1.0.0 is the game with the core of the original done. What is left of that core are the issues with the label `1.0.0`: the guidance systems (#22), Auto Defense (#24), the Contact Trigger (#25), the rest of the walls (#26), air viscosity (#27) and the Basic and Greedy scoring (#28).
 
 ### What to do next
 

@@ -3,10 +3,11 @@ import { describe, expect, it } from "vitest";
 
 import { DEFLECT_COST, REPEL_COST, REPEL_WIDTH } from "../accessories";
 import { FieldState, SHOTS_INTERVAL, TankState } from "../protocol";
-import { FIELD_HEIGHT, FIELD_WIDTH, TANK_HEIGHT, TANK_WIDTH, TANK_WIDTHS, TURRET_LENGTH } from "./field";
+import { FIELD_HEIGHT, FIELD_WIDTH, SHIELD_RADIUS, TANK_HEIGHT, TANK_WIDTH, TANK_WIDTHS, TURRET_LENGTH } from "./field";
 import {
   BABY_MISSILE_RADIUS,
   blastRadius,
+  damageOnShield,
   damageTo,
   DIG_SPEED,
   EXPLOSION_GROWTH,
@@ -254,10 +255,22 @@ describe("a projectile", () => {
 
   it("brings the tanks down with the ground under them", () => {
     const field = flatField(600, [{ x: 100 }, { x: 700 }]);
-    fly(field, { id: 1, owner: 0, weapon: "baby-missile", x: 705, y: 300, vx: 0, vy: 0 }, true);
+    fly(field, { id: 1, owner: 0, weapon: "missile", x: 705, y: 300, vx: 0, vy: 0 }, true);
     expect(field.tanks[1].y).toBeGreaterThan(600);
-    expect(field.tanks[1].y).toBe(field.terrain[700][0]);
+    // It stands on the highest ground under its width, not on the bottom of the crater at its middle
+    const under = field.terrain.slice(700 - TANK_WIDTH / 2, 700 + TANK_WIDTH / 2 + 1).map((column) => column[0]);
+    expect(field.tanks[1].y).toBe(Math.min(...under));
+    expect(field.tanks[1].y).toBeLessThan(field.terrain[700][0]);
     expect(field.tanks[0].y).toBe(600);
+  });
+
+  it("leaves a tank standing while any of the ground under it is left", () => {
+    const field = flatField(600, [{ x: 700 }]);
+    // A narrow shaft under the middle of the tank, down to the bottom
+    for (let x = 695; x <= 705; x++) field.terrain[x] = [];
+    fly(field, { id: 1, owner: 0, weapon: "baby-missile", x: 300, y: 300, vx: 0, vy: 0 }, true);
+    expect(field.tanks[0].y).toBe(600);
+    expect(field.tanks[0].energy).toBe(100);
   });
 
   it("does not hit the tank that fires it", () => {
@@ -859,9 +872,19 @@ describe("the accessories of a tank", () => {
     const taken = 100 - field.tanks[1].shield;
     expect(taken).toBeGreaterThan(30);
     expect(events).toContainEqual({ event: "shield", id: 1, amount: taken, by: 0 });
-    // Not a scratch from the explosion: only the fall into the crater hurt, and the two make what a bare tank lost
-    expect(100 - field.tanks[1].energy).toBe(damage - taken);
-    expect(100 - field.tanks[1].energy).toBeLessThan(25);
+    // It went off on the face of the shield, above the tank, not on the tank
+    const blast = events.find((event) => event.event === "explode") as { x: number; y: number };
+    expect(blast.x).toBe(700);
+    expect(Math.abs(600 - TANK_HEIGHT / 2 - SHIELD_RADIUS - blast.y)).toBeLessThanOrEqual(1);
+    // Not a scratch from the explosion: only the fall into the crater hurt
+    expect(100 - field.tanks[1].energy).toBeLessThan(damage - taken);
+  });
+
+  it("go off on the shield of another tank as hitting its top did before, so that a shield lasts as long", () => {
+    const top = { ...shielded(0).tanks[1] };
+    expect(damageOnShield({ ...top, shield: 100 }, 700, 600 - TANK_HEIGHT / 2 - SHIELD_RADIUS, 40, 100)).toBe(
+      damageTo(top, 700, 600 - TANK_HEIGHT, 40, 100)
+    );
   });
 
   it("let through what is more than the shield takes, and are gone then", () => {
@@ -926,6 +949,19 @@ describe("the weapons of the fourth phase", () => {
   const explosions = (events: ReturnType<typeof play>) =>
     events.flatMap((event) => (event.event === "explode" ? [event] : []));
   const falling = (weapon: string, x: number, vx = 0): Shot => ({ id: 1, owner: 0, weapon, x, y: 300, vx, vy: 0 });
+
+  it("goes off at the bottom of the field, where a hole goes down to it, as on the ground", () => {
+    // A shaft from the top to the bottom of the field
+    const field = flatField(600);
+    for (let x = 600; x <= 680; x++) field.terrain[x] = [];
+    const missile = explosions(play(field, falling("missile", 640)));
+    expect(missile).toHaveLength(1);
+    expect(missile[0]).toMatchObject({ x: 640, y: FIELD_HEIGHT });
+
+    const funky = explosions(play(field, falling("funky-bomb", 640)));
+    expect(funky).toHaveLength(1 + FUNKY_BOMBS);
+    expect(funky[0]).toMatchObject({ x: 640, y: FIELD_HEIGHT });
+  });
 
   it.each([
     ["baby-missile", 1],

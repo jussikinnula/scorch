@@ -33,8 +33,9 @@ describe("GearControl", () => {
     const game = vi.fn();
     window.addEventListener("keydown", game);
     render(<GearControl compact counts={counts} energy={80} shield={50} onUse={onUse} />);
-    // The shield that is up is told beside the button; the rest is in the list
+    // The shield that is up is told beside the button, in a window as the angle and the power; the rest is in the list
     expect(screen.getByLabelText("Shield")).toHaveTextContent("Shield 50");
+    expect(screen.getByLabelText("Shield")).toHaveClass("bar__value");
     expect(screen.queryByRole("button", { name: "Use Battery" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Inventory" }));

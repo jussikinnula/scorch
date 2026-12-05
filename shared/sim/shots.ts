@@ -15,7 +15,7 @@ import {
   WeaponKind,
   WEAPONS
 } from "../weapons";
-import { flow, groundAt, groundBelow, isDirt, TerrainOp, applyTerrainOp } from "./terrain";
+import { flow, groundAt, isDirt, standBelow, TerrainOp, applyTerrainOp } from "./terrain";
 
 /**
  * The flight of the projectiles.
@@ -26,7 +26,7 @@ import { flow, groundAt, groundBelow, isDirt, TerrainOp, applyTerrainOp } from "
  * step of the original takes is ours to choose: with this, a shot across the whole field at 45
  * degrees is in the air for three seconds.
  */
-const ORIGINAL_SCALE = 2;
+export const ORIGINAL_SCALE = 2;
 const ORIGINAL_STEP = 0.0375;
 
 /** How many times a second the simulation moves the projectiles. */
@@ -319,6 +319,24 @@ export function damageTo(tank: TankState, x: number, y: number, radius: number, 
   return distance >= radius ? 0 : Math.round(most * (1 - distance / radius));
 }
 
+/** Whether a point is on or inside the shield of a tank that is up, and that shield is not of the one who fired. */
+export const onShield = (tank: TankState, x: number, y: number, by: number) =>
+  tank.energy > 0 &&
+  tank.shield > 0 &&
+  tank.id !== by &&
+  Math.hypot(x - tank.x, y - (tank.y - TANK_HEIGHT / 2)) <= SHIELD_RADIUS + 1;
+
+/**
+ * The energy an explosion takes from a tank, when it goes off on its shield. The shield takes it as
+ * a hit on the top of the tank was taken before the projectile met the shield there, so that the
+ * shield lasts as long as it did: the distance from its face counts as from the top of the tank.
+ */
+export function damageOnShield(tank: TankState, x: number, y: number, radius: number, most = 100) {
+  const face = Math.max(0, Math.hypot(x - tank.x, y - (tank.y - TANK_HEIGHT / 2)) - SHIELD_RADIUS);
+  const distance = face + TANK_HEIGHT / 2;
+  return distance >= radius ? 0 : Math.round(most * (1 - distance / radius));
+}
+
 /**
  * A weapon goes off at a point of the field.
  *
@@ -350,9 +368,13 @@ function detonate(
   const cut: TerrainOp = { op: weapon.kind === "dirt" ? "fill" : "carve", ...at, r };
   const settle = settling(world);
   events.push({ event: "explode", ...at, radius: r, weapon: weapon.id, ...(part === undefined ? {} : { part }) });
+  const through = weapon.kind === "sandhog";
   const harm = {
-    to: (tank: TankState) => damageTo(tank, at.x, at.y, r, weapon.damage),
-    through: weapon.kind === "sandhog"
+    to: (tank: TankState) =>
+      !through && onShield(tank, at.x, at.y, by)
+        ? damageOnShield(tank, at.x, at.y, r, weapon.damage)
+        : damageTo(tank, at.x, at.y, r, weapon.damage),
+    through
   };
   if (["blast", "mirv", "funky", "leapfrog", "roller"].includes(weapon.kind)) {
     // The crater opens at full radius. The tanks lose their energy when the blast has faded, so that
@@ -622,8 +644,9 @@ function changeField(
   for (const tank of field.tanks) {
     const amount = harm ? blastDamage(tank, harm, by, events) : 0;
     // A tank falls with the ground under it, and the fall hurts it. Dirt that lands on it does not lift it.
-    // What it falls to is the dirt below it: dirt that hangs above it is not ground
-    const fall = groundBelow(field.terrain, tank.x, tank.y, field.height) - tank.y;
+    // What it falls to is the dirt below it: dirt that hangs above it is not ground. It stands while
+    // any of the columns under it has ground at its height
+    const fall = standBelow(field.terrain, tank.x, widthOf(tank) / 2, tank.y, field.height) - tank.y;
     tank.y += fall;
     let hurt = Math.floor((fall / ORIGINAL_SCALE) * FALL_DAMAGE);
     // A parachute opens when the fall would hurt enough to be worth one, and takes all of its damage
@@ -906,12 +929,24 @@ export function stepShots(
         break;
       }
       if (bounced) break;
+      const last = before;
       before = { x, y };
-      const tank = field.tanks.some((candidate) => hitsTank(candidate, x, y));
-      const stopped = tank || isDirt(field.terrain, x, y);
+      // A shield that is up stops what flies into it from outside, and it goes off on its face. One that
+      // deflects or lifts what comes has done that above
+      const tank = field.tanks.some(
+        (candidate) =>
+          hitsTank(candidate, x, y) ||
+          (!candidate.deflects &&
+            !candidate.repels &&
+            onShield(candidate, x, y, shot.owner) &&
+            !onShield(candidate, last.x, last.y, shot.owner))
+      );
+      // The bottom of the field is ground too: what falls down a hole dug to it goes off there
+      const bottom = y >= field.height && x >= 0 && x < field.width;
+      const stopped = tank || bottom || isDirt(field.terrain, x, y);
       // What was thrown from inside something is not stopped by it: only by what it meets after it has come out
       if (leaving) leaving = stopped;
-      else if (stopped) hit = { x, y, tank };
+      else if (stopped) hit = { x, y: Math.min(y, field.height), tank };
     }
 
     if (bounced) {
@@ -992,7 +1027,7 @@ export function stepShots(
         }
       }
     } else if (to.x < -BORDER || to.x > field.width + BORDER || to.y >= field.height) {
-      // Past the sides or the bottom a projectile is gone. Above the field it flies on: it comes back down.
+      // Past the sides a projectile is gone. Above the field it flies on: it comes back down.
     } else if (weapon.kind === "mirv" && !shot.warhead && shot.vy < 0 && vy >= 0) {
       // At the top of its flight a MIRV splits into warheads that spread sideways
       const warheads = weapon.warheads ?? MIRV_WARHEADS;

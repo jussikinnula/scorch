@@ -418,7 +418,8 @@ describe("the version of the protocol", () => {
     16: "e70e67cfd1f61914",
     17: "569b08b9e44fb7a5",
     18: "eb96183ab15f8f19",
-    19: "1ca73df82f7d10af"
+    19: "1ca73df82f7d10af",
+    20: "47cb0534fe81ef0b"
   };
 
   it("is raised when the protocol changes", () => {

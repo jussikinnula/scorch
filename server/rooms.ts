@@ -3,6 +3,7 @@ import {
   DEFAULT_TANK,
   MAX_ANGLE,
   MIN_ANGLE,
+  canMove,
   TankType,
   DEFAULT_MAX_WIND,
   defaultSettings,
@@ -32,6 +33,7 @@ import {
 } from "../shared/protocol";
 import { launch, Shot, stepShots, STEPS_PER_SECOND } from "../shared/sim/shots";
 import { changeWind, createField, removeTank, TANK_WIDTHS } from "../shared/sim/field";
+import { applyMove, MOVE_INTERVAL, planMove } from "../shared/sim/move";
 import { createRandom, Random } from "../shared/sim/random";
 import { drawScenery, strikeLightning } from "../shared/sim/weather";
 import { findAccessory } from "../shared/accessories";
@@ -40,21 +42,14 @@ import {
   findItem,
   isForSale,
   ITEMS,
+  mostOf,
   ROUND_WIN,
   sellCount,
   sellPrice,
   SHOP_TIME,
   withInterest
 } from "../shared/economy";
-import {
-  batteriesFor,
-  DEFAULT_WEAPON,
-  findWeapon,
-  MAX_ITEMS,
-  starterKit,
-  TRIPLE_SPREAD,
-  TRIPLE_WEAPONS
-} from "../shared/weapons";
+import { batteriesFor, DEFAULT_WEAPON, findWeapon, starterKit, TRIPLE_SPREAD, TRIPLE_WEAPONS } from "../shared/weapons";
 
 /** How long a room is kept when its screen is away, in milliseconds. */
 export const ROOM_TIMEOUT = 5 * 60 * 1000;
@@ -111,6 +106,8 @@ interface Player<Member> {
   saidAt: number;
   /** When the tank of the player can fire again. */
   reloadedAt: number;
+  /** When the tank of the player last took a step with fuel. */
+  movedAt: number;
   /** The order in which the players came into the room: the one with the smallest has been there the longest. */
   joined: number;
   /** How many rounds of the game the player has won. */
@@ -331,6 +328,9 @@ class Rooms<Member> {
         return true;
       case "fire":
         this.fire(member);
+        return true;
+      case "move":
+        this.move(member, message.direction);
         return true;
       case "say":
         this.say(member, message.text);
@@ -583,6 +583,7 @@ class Rooms<Member> {
       member,
       saidAt: -Infinity,
       reloadedAt: 0,
+      movedAt: 0,
       joined: room.joins++,
       wins: 0,
       money: 0,
@@ -844,6 +845,49 @@ class Rooms<Member> {
   }
 
   /**
+   * A tank takes a step to the left or to the right with its fuel: in the classic mode on its own turn
+   * before it fires, in the live mode at any time. A step that the ground does not let it take costs
+   * nothing and is not refused: the player may hold the button against a wall. A tank that slips
+   * falls, and the fall hurts it as a fall with the ground does.
+   */
+  private move(member: Member, direction: -1 | 1) {
+    const session = this.sessions.get(member);
+    if (!session?.player) return this.refuse(member, "not-allowed", "move");
+    const { room, player } = session;
+    const tank = room.phase === "playing" && room.field?.tanks.find((candidate) => candidate.id === player.id);
+    if (!tank || room.nextRoundTimer) return this.refuse(member, "wrong-phase", "move");
+    if (tank.energy <= 0) return this.refuse(member, "destroyed", "move");
+    if (!canMove(player.tank)) return this.refuse(member, "not-allowed", "move");
+    if (room.settings.turns === "classic" && (room.turn !== player.id || room.turnFired)) {
+      return this.refuse(member, "not-your-turn", "move");
+    }
+    // A held button sends steps as fast as the tank takes them: those that come sooner are dropped
+    const now = Date.now();
+    if (now - player.movedAt < MOVE_INTERVAL) return;
+    const step = planMove(room.field!, tank, direction);
+    if (!step) return;
+    const fuel = player.weapons.fuel ?? 0;
+    if (fuel < step.cost) return this.refuse(member, "no-weapon", "move");
+    player.movedAt = now;
+
+    player.weapons.fuel = fuel - step.cost;
+    if (player.weapons.fuel <= 0) delete player.weapons.fuel;
+    const { hurt, parachute } = applyMove(tank, step, player.weapons.parachute ?? 0);
+    if (parachute) {
+      player.weapons.parachute -= 1;
+      if (player.weapons.parachute <= 0) delete player.weapons.parachute;
+    }
+    this.sendWeapons(player);
+    if (hurt > 0 || parachute) this.send(member, { type: "energy", energy: tank.energy, shield: tank.shield });
+    this.show(room, { type: "terrain", changes: [], tanks: room.field!.tanks });
+    if (tank.energy <= 0) {
+      // A tank that fell to pieces on its own turn has no turn left
+      this.endRoundIfOver(room);
+      if (room.turn === player.id && !room.nextRoundTimer) this.passTurn(room);
+    }
+  }
+
+  /**
    * A round is over when at most one tank is left and nothing is in the air any more. Its result is
    * told to everyone and shown for a while, and then the next round starts.
    */
@@ -937,9 +981,11 @@ class Rooms<Member> {
     if (room.phase !== "shop") return this.refuse(member, "wrong-phase", "buy");
     const weapon = findItem(id);
     if (!weapon || !isForSale(weapon, room.settings.armsLevel)) return this.refuse(member, "no-weapon", "buy");
+    // A fixed emplacement has no wheels or treads to use fuel with
+    if (id === "fuel" && !canMove(player.tank)) return this.refuse(member, "not-allowed", "buy");
     if (player.money < weapon.price) return this.refuse(member, "no-money", "buy");
     const count = (player.weapons[id] ?? 0) + weapon.bundle;
-    if (count > MAX_ITEMS) return this.refuse(member, "too-many", "buy");
+    if (count > mostOf(weapon)) return this.refuse(member, "too-many", "buy");
 
     player.money -= weapon.price;
     player.weapons[id] = count;

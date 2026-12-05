@@ -927,7 +927,10 @@ describe("a hotseat game", () => {
       expect(await screen.findByText("You won the game!", {}, { timeout: ROUND_PAUSE + 2000 })).toBeInTheDocument();
       expect(screen.getByRole("heading", { name: "Victory!" })).toBeInTheDocument();
       expect(screen.getByLabelText("Rounds won by Ann")).toHaveTextContent("1");
-      fireEvent.click(screen.getByRole("button", { name: "Play again" }));
+      // Playing again and leaving are on one row under the standings
+      const again = screen.getByRole("button", { name: "Play again" });
+      expect(again.parentElement).toBe(screen.getByRole("button", { name: "Leave the game" }).parentElement);
+      fireEvent.click(again);
 
       await screen.findByRole("img", { name: "The playing field" }, FIND);
       expect(screen.queryByRole("button", { name: "Start the game" })).toBeNull();

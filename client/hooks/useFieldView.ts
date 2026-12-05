@@ -5,7 +5,7 @@ import { explosionTime, FUNKY_FLIGHT, FUNKY_FURTHEST } from "../../shared/sim/sh
 import { applyTerrainOp } from "../../shared/sim/terrain";
 import { TANK_HEIGHT } from "../../shared/sim/field";
 import { findWeapon } from "../../shared/weapons";
-import { noAction } from "../components/Field";
+import { eraseTraces, noAction } from "../components/Field";
 import { effects } from "../sound/sound";
 import { explosionSound, landed, launched, thrown } from "../sound/events";
 import { Api, useApiMessages } from "./useApiConnection";
@@ -101,6 +101,8 @@ export function useFieldView(api: Api, room: string) {
     } else if (message.type === "explode") {
       const { x, y, radius, weapon, part } = message;
       action.current.explosions.push({ x, y, radius, weapon, part, at: performance.now() });
+      // An explosion blows away the traces it covers
+      eraseTraces(action.current.traces, x, y, radius);
       wentOff.current++;
       // A rumble for what explodes, by its size; a click for what only digs, fills or flashes
       const sound = explosionSound(weapon, radius);

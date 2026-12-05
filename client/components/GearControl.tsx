@@ -20,10 +20,11 @@ interface Props {
 /**
  * The accessories of the tank that the player uses during a round: a battery for energy, a shield to
  * put up. Only those the player has are shown. The parachutes are shown too, but not as a button:
- * one opens by itself when the tank falls.
+ * one opens by itself when the tank falls. The fuel is not here: it is used with the buttons that move
+ * the tank (MoveControl).
  */
 export default function GearControl({ counts, energy, shield, onUse, compact = false }: Props) {
-  const owned = ACCESSORIES.filter((accessory) => counts[accessory.id] > 0);
+  const owned = ACCESSORIES.filter((accessory) => accessory.kind !== "fuel" && counts[accessory.id] > 0);
   const [open, setOpen] = useState(false);
   const close = useRef<HTMLButtonElement>(null);
 
@@ -44,6 +45,12 @@ export default function GearControl({ counts, energy, shield, onUse, compact = f
   const worn = shield > 0 && (
     <span className="gear__shield" aria-label="Shield">
       Shield {shield}
+    </span>
+  );
+  // In the bar the shield is a window as the angle and the power are, which takes less room
+  const wornInBar = shield > 0 && (
+    <span className="bar__value" aria-label="Shield">
+      <small>Shield</small> {shield}
     </span>
   );
   const items = owned.map((accessory) =>
@@ -75,7 +82,7 @@ export default function GearControl({ counts, energy, shield, onUse, compact = f
 
   return (
     <div className="gear" role="group" aria-label="Accessories">
-      {worn}
+      {wornInBar}
       {owned.length > 0 && (
         <button type="button" className="button button--small" onClick={() => setOpen(true)}>
           Inventory

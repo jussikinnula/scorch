@@ -22,10 +22,11 @@ describe("the accessories", () => {
     const sold = (armsLevel: number) => ACCESSORIES.filter((item) => isForSale(item, armsLevel)).map((item) => item.id);
     expect(sold(1)).toEqual([]);
     expect(sold(2)).toEqual(["parachute", "battery", "mag-deflector"]);
-    expect(sold(3)).toEqual(["parachute", "battery", "mag-deflector", "shield", "force-shield"]);
+    expect(sold(3)).toEqual(["parachute", "battery", "fuel", "mag-deflector", "shield", "force-shield"]);
     expect(sold(4)).toEqual([
       "parachute",
       "battery",
+      "fuel",
       "mag-deflector",
       "shield",
       "force-shield",
@@ -47,6 +48,11 @@ describe("the accessories", () => {
     expect(strong.strength).toBe(findAccessory("heavy-shield")!.strength);
     expect(strong.laserproof).toBe(true);
     expect(weak.laserproof).toBeUndefined();
+  });
+
+  it("have fuel, sold by the unit as ten Fuel Tanks of ten units for $10,000, up to 99 Fuel Tanks", () => {
+    const fuel = findAccessory("fuel")!;
+    expect([fuel.name, fuel.price, fuel.bundle, fuel.armsLevel, fuel.most]).toEqual(["Fuel Tank", 10000, 100, 3, 990]);
   });
 
   it("have a heavy shield that takes more than a shield", () => {

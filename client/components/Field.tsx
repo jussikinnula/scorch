@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { DEFAULT_TANK, FieldState, PlayerInfo, ShotState, SHOTS_INTERVAL, TankState } from "../../shared/protocol";
 import { FIELD_WIDTH, SHIELD_RADIUS, TANK_HEIGHT, TURRET_LENGTH, widthOf } from "../../shared/sim/field";
 import { EXPLOSION_GROWTH, explosionTime, FALL_GRAVITY } from "../../shared/sim/shots";
-import { groundAt, Terrain } from "../../shared/sim/terrain";
+import { groundAt, groundBelow, standBelow, Terrain } from "../../shared/sim/terrain";
 import { findWeapon, TRIPLE_SPREAD, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
 import { drawTankBody } from "../tanks";
@@ -44,7 +44,42 @@ export interface Trace {
   part?: number;
   /** When its projectile was first seen to be gone, on the clock of performance.now(). */
   gone?: number;
-  points: { x: number; y: number }[];
+  /** Where it went. A point with gap is where the trace goes on after an explosion took a piece of it. */
+  points: { x: number; y: number; gap?: boolean }[];
+}
+
+/**
+ * Takes away what an explosion covers of the traces: the points inside it, and the line from one
+ * point to the next where it goes through it. What is left of a trace goes on after a gap.
+ */
+export function eraseTraces(traces: Map<number, Trace>, x: number, y: number, radius: number) {
+  const inside = (point: { x: number; y: number }) => Math.hypot(point.x - x, point.y - y) < radius;
+  // Whether the line between two points passes through the explosion
+  const crosses = (a: { x: number; y: number }, b: { x: number; y: number }) => {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const along = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+    return inside({ x: a.x + along * dx, y: a.y + along * dy });
+  };
+  for (const [id, trace] of traces) {
+    if (!trace.points.some(inside) && !trace.points.some((point, i) => i > 0 && crosses(trace.points[i - 1], point))) {
+      continue;
+    }
+    const kept: Trace["points"] = [];
+    let cut = false;
+    trace.points.forEach((point, i) => {
+      if (inside(point)) {
+        cut = true;
+        return;
+      }
+      const before = trace.points[i - 1];
+      const gap = point.gap || cut || (before !== undefined && crosses(before, point));
+      kept.push(gap && kept.length > 0 ? { ...point, gap: true } : { x: point.x, y: point.y });
+      cut = false;
+    });
+    if (kept.length === 0) traces.delete(id);
+    else trace.points = kept;
+  }
 }
 
 export const noAction = (): Action => ({
@@ -684,7 +719,9 @@ function drawAction(
       context.lineJoin = "round";
       context.beginPath();
       points.forEach((point, index) =>
-        index === 0 ? context.moveTo(point.x, point.y) : context.lineTo(point.x, point.y)
+        index === 0 || ("gap" in point && point.gap)
+          ? context.moveTo(point.x, point.y)
+          : context.lineTo(point.x, point.y)
       );
       context.stroke();
     } else {
@@ -773,14 +810,6 @@ function drawAction(
   }
 }
 
-/**
- * Where the tanks are drawn. The server moves a tank whose ground went straight to where it lands;
- * here it is shown falling there. A tank that is anywhere else than above its place (a new round)
- * is drawn where it is.
- *
- * @param shown Where each tank was drawn the last time, by its id. It is brought up to date.
- * @param seconds The time since the last drawing.
- */
 /** How fast the energy bar of a tank runs down to what the tank has left, in units of energy a second. */
 export const DRAIN_SPEED = 60;
 
@@ -802,21 +831,67 @@ export function drainTanks(tanks: TankState[], shown: Map<number, number>, secon
   });
 }
 
+/** How much lower than the ground it stands on a tank is drawn at most, in pixels. Our own value. */
+export const SINK_MOST = TANK_HEIGHT / 2;
+
+/**
+ * The tanks where they are drawn on uneven ground. A tank stands on the highest ground under it, and
+ * drawn there it seems to hover over the lower side, so it is drawn down on the lowest ground under
+ * it, as if it leant on it, but at most SINK_MOST lower: over a narrow hole it does not go into the
+ * hole. Only how it looks: what hits it is where it stands.
+ */
+export function sinkTanks(tanks: TankState[], ground: Pick<FieldState, "terrain" | "height">): TankState[] {
+  return tanks.map((tank) => {
+    const half = widthOf(tank) / 2;
+    const from = Math.max(0, Math.round(tank.x - half));
+    const to = Math.min(ground.terrain.length - 1, Math.round(tank.x + half));
+    let lowest = tank.y;
+    for (let column = from; column <= to; column++) {
+      lowest = Math.max(lowest, groundBelow(ground.terrain, column, tank.y, ground.height));
+    }
+    const y = Math.min(lowest, tank.y + SINK_MOST);
+    return y === tank.y ? tank : { ...tank, y };
+  });
+}
+
+/** How fast a tank that slipped with fuel is shown sliding sideways, in pixels a second. Our own value. */
+export const SLIDE_SPEED = 160;
+
+/**
+ * Where the tanks are drawn. The server moves a tank whose ground went straight to where it lands;
+ * here it is shown falling there. One that went sideways and down, as a tank that slips with fuel
+ * does, is shown sliding there along the ground and falling where the ground drops. Without the
+ * terrain, and when it is higher than it was shown, a tank is drawn where it is.
+ *
+ * @param shown Where each tank was drawn the last time, by its id. It is brought up to date. It is
+ *   emptied for a new round, so that a tank is not shown sliding to its new place.
+ * @param seconds The time since the last drawing.
+ * @param ground The terrain the tanks slide along.
+ */
 export function fallTanks(
   tanks: TankState[],
   shown: Map<number, { x: number; y: number; speed: number }>,
-  seconds: number
+  seconds: number,
+  ground?: Pick<FieldState, "terrain" | "height">
 ): TankState[] {
   return tanks.map((tank) => {
     const was = shown.get(tank.id);
-    if (!was || was.x !== tank.x || was.y >= tank.y) {
+    if (!was || was.y > tank.y || (was.x !== tank.x && !ground)) {
       shown.set(tank.id, { x: tank.x, y: tank.y, speed: 0 });
       return tank;
     }
+    const reach = SLIDE_SPEED * seconds;
+    const x = Math.abs(tank.x - was.x) <= reach ? tank.x : was.x + Math.sign(tank.x - was.x) * reach;
+    // Down to the ground under the tank where it is now, at most as fast as it falls. Where it ends,
+    // the server has already found its ground
+    const floor =
+      ground && x !== tank.x ? standBelow(ground.terrain, x, widthOf(tank) / 2, was.y, ground.height) : tank.y;
     const speed = was.speed + FALL_GRAVITY * seconds;
-    const y = Math.min(tank.y, was.y + speed * seconds);
-    shown.set(tank.id, { x: tank.x, y, speed: y === tank.y ? 0 : speed });
-    return { ...tank, y };
+    const y = Math.min(tank.y, floor, was.y + speed * seconds);
+    // On the ground it goes no faster than the ground goes down
+    const landed = x === tank.x && y === tank.y;
+    shown.set(tank.id, { x, y, speed: landed ? 0 : y === floor ? (y - was.y) / Math.max(seconds, 1e-3) : speed });
+    return { ...tank, x, y };
   });
 }
 
@@ -915,7 +990,10 @@ export default function Field({ field, players, bubbles, action, turn, boxed = f
       drawnAt.current = now;
       const seen = {
         ...field,
-        tanks: drainTanks(fallTanks(field.tanks, shown.current, seconds), drained.current, seconds)
+        tanks: sinkTanks(
+          drainTanks(fallTanks(field.tanks, shown.current, seconds, field), drained.current, seconds),
+          field
+        )
       };
       drawTanks(context, seen, players, turn, now);
       if (action) {

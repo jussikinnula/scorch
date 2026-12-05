@@ -12,6 +12,31 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.5.0 – 2026-12-05
+
+### Added
+
+- Fuel Tank in the shop: 100 units of fuel for $10,000, as in the original.
+- Move your tank with fuel: hold the arrow buttons beside the fuel, or press A and D in an online game. A step takes a unit of fuel, and a unit more for each pixel climbed.
+- A tank cannot climb a slope that is too steep, and down a steep slope it slips, slides to the bottom and is hurt by the fall unless a parachute opens.
+- In the classic mode a tank moves on its own turn before it fires; in the live mode at any time, but not faster than a set speed.
+- The Bunker is a fixed emplacement: it cannot buy fuel or move.
+
+### Changed
+
+- A tank stands on the highest ground under it, as in the original: it drives over small dips, and falls only when the ground under all of it is gone.
+- A tank that slips is seen sliding down the slope and falling, not jumping to the bottom.
+- A tank on uneven ground is drawn down on its lower side, so that it does not seem to hover.
+- An explosion blows away the traces it covers, of a Smoke Tracer and of every shot.
+- At the end of a game Play again, Change settings and Leave the game are on one row under the standings.
+
+### Fixed
+
+- The shop no longer hides how many of an item you own under the Sell button on a narrow row.
+- A shot that falls down a hole to the bottom of the field explodes there, as on the ground, instead of vanishing.
+- The bar of a round fits on one row with a shield up and fuel, without hiding whose turn it is.
+- A shot that hits a Shield or a Heavy Shield explodes on the shield, not inside it on the tank.
+
 ## 0.4.0 – 2026-12-05
 
 ### Added
