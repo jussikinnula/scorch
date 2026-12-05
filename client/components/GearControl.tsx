@@ -15,6 +15,8 @@ interface Props {
    * the original: for where there is no room for a button of each.
    */
   compact?: boolean;
+  /** Set to what opens the list, for a key to open it with (the I of the original). */
+  opener?: React.MutableRefObject<(() => void) | null>;
 }
 
 /**
@@ -23,10 +25,18 @@ interface Props {
  * one opens by itself when the tank falls. The fuel is not here: it is used with the buttons that move
  * the tank (MoveControl).
  */
-export default function GearControl({ counts, energy, shield, onUse, compact = false }: Props) {
+export default function GearControl({ counts, energy, shield, onUse, compact = false, opener }: Props) {
   const owned = ACCESSORIES.filter((accessory) => accessory.kind !== "fuel" && counts[accessory.id] > 0);
   const [open, setOpen] = useState(false);
   const close = useRef<HTMLButtonElement>(null);
+  const openable = compact && owned.length > 0;
+  useEffect(() => {
+    if (!opener) return;
+    opener.current = openable ? () => setOpen(true) : null;
+    return () => {
+      opener.current = null;
+    };
+  }, [opener, openable]);
 
   // While the list is open the keys of the game do nothing, and Escape closes it
   useEffect(() => {

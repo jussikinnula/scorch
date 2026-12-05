@@ -884,13 +884,16 @@ describe("a hotseat game", () => {
       expect(screen.queryByText("The screen of the game is away.")).toBeNull();
       await vi.waitFor(() => expect(fire).toBeEnabled(), FIND);
 
-      // The keys work as in the original: the arrows aim, Tab changes the weapon, the space bar fires
+      // The keys work as in the original: the arrows aim, with Shift finely, Tab changes the weapon, the space bar fires
       const power = Number(screen.getByLabelText("Power value").textContent);
       const angle = screen.getByLabelText("Angle").textContent;
       fireEvent.keyDown(window, { key: "ArrowUp" });
       fireEvent.keyDown(window, { key: "ArrowUp" });
       fireEvent.keyDown(window, { key: "ArrowDown", shiftKey: true });
-      expect(screen.getByLabelText("Power value")).toHaveTextContent(String(power - 15));
+      expect(screen.getByLabelText("Power value")).toHaveTextContent(String(power + 9));
+      // They aim even when the list of the weapons has the focus, as it does after a weapon is chosen with the mouse
+      fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+      expect(screen.getByLabelText("Power value")).toHaveTextContent(String(power + 4));
       fireEvent.keyDown(window, { key: "ArrowLeft" });
       expect(screen.getByLabelText("Angle").textContent).not.toBe(angle);
       // The other player is told of the aim

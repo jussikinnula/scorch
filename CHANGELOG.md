@@ -12,6 +12,23 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.6.0 – 2026-12-05
+
+### Added
+
+- Enter fires, as the space bar does.
+- B uses a battery and I opens the inventory, as in the original.
+- F makes the arrow keys move your tank with fuel, until F or Escape, as the Moving Control Panel of the original.
+
+### Changed
+
+- Shift with an arrow key now aims finely, as in the original, instead of in big steps.
+
+### Fixed
+
+- The arrow keys aim again after a weapon is chosen with the mouse, instead of changing the weapon.
+- The lines between the players in the standings no longer touch the names, and there is no line under the last.
+
 ## 0.5.0 – 2026-12-05
 
 ### Added

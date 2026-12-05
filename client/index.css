@@ -1328,6 +1328,11 @@ a.button {
   margin: 0;
 }
 
+/* While the arrow keys move the tank, its buttons are lit as if held */
+.move--active .move__button:not(:disabled) {
+  box-shadow: 0 0 0 2px var(--lamp);
+}
+
 .move__button {
   font-size: 1rem;
   user-select: none;
@@ -1544,6 +1549,16 @@ input::placeholder {
 .standings li {
   border-bottom: 1px solid var(--metal-shade);
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+/* The rows of the standings have room above and below their line, and the last has none: a line is between rows */
+.standings li {
+  padding: 0.35rem 0;
+}
+
+.standings li:last-child {
+  border-bottom: none;
+  box-shadow: none;
 }
 
 .qr {

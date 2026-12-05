@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 
 import { AIM_INTERVAL, canMove, MAX_ANGLE, MAX_ENERGY, MIN_ANGLE, MIN_POWER, RoomState } from "../../shared/protocol";
 import { WEAPONS } from "../../shared/weapons";
+import { gameKey } from "../keys";
 import { playerColor } from "../colors";
 import AimBar from "../components/AimBar";
 import AimControl from "../components/AimControl";
@@ -210,43 +211,51 @@ export default function Controller({
   const canMoveNow =
     mobile && fuel > 0 && energy > 0 && result === null && (state?.settings.turns === "live" || myTurn);
 
-  // In an online game the keys work as in the original: the arrows aim, the space bar fires, Tab changes
-  // the weapon. A and D move the tank, which the original does with the arrows of its own panel.
+  // In an online game, and in single player, the keys work as in the original (client/keys.ts)
   const canAim = online && state?.phase === "playing" && aim !== null && energy > 0 && result === null;
+  // Whether the arrows move the tank instead of aiming: the Moving Control Panel of the original, opened with F
+  const [moving, setMoving] = useState(false);
+  const isMoving = moving && canMoveNow;
+  useEffect(() => {
+    if (!canMoveNow) setMoving(false);
+  }, [canMoveNow]);
+  const openInventory = useRef<(() => void) | null>(null);
   const keys = useRef<(event: KeyboardEvent) => void>(() => {});
   keys.current = (event) => {
-    if (!canAim || !aim) return;
+    if (!canAim || !aim || event.ctrlKey || event.metaKey || event.altKey) return;
     // Not while something is being written, e.g. a speech bubble
     const target = event.target as HTMLElement | null;
-    if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT")) return;
-    const big = event.shiftKey;
-    const changes: Record<string, () => void> = {
-      ArrowLeft: () => changeAim({ angle: Math.min(MAX_ANGLE, aim.angle + (big ? 5 : 1)) }),
-      ArrowRight: () => changeAim({ angle: Math.max(MIN_ANGLE, aim.angle - (big ? 5 : 1)) }),
-      ArrowUp: () => changeAim({ power: Math.min(energy * 10, aim.power + (big ? 25 : 5)) }),
-      ArrowDown: () => changeAim({ power: Math.max(MIN_POWER, aim.power - (big ? 25 : 5)) }),
-      PageUp: () => changeAim({ power: Math.min(energy * 10, aim.power + 50) }),
-      PageDown: () => changeAim({ power: Math.max(MIN_POWER, aim.power - 50) }),
-      " ": () => {
+    if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+    // Enter on a button presses the button
+    if (event.key === "Enter" && target?.tagName === "BUTTON") return;
+    const action = gameKey(event, isMoving);
+    if (!action) return;
+    event.preventDefault();
+    switch (action.do) {
+      case "turn":
+        return changeAim({ angle: Math.min(MAX_ANGLE, Math.max(MIN_ANGLE, aim.angle + action.by)) });
+      case "power":
+        return changeAim({ power: Math.min(energy * 10, Math.max(MIN_POWER, aim.power + action.by)) });
+      case "fire":
         if (!event.repeat && (!turn || myTurn) && reload.until <= performance.now()) fire();
-      },
-      a: () => {
-        if (canMoveNow) moveTank(-1);
-      },
-      d: () => {
-        if (canMoveNow) moveTank(1);
-      },
-      Tab: () => {
+        return;
+      case "weapon": {
         if (!weapons) return;
         const owned = WEAPONS.filter((weapon) => !Number.isFinite(weapon.bundle) || weapons.counts[weapon.id] > 0);
         const now = owned.findIndex((weapon) => weapon.id === weapons.selected);
-        chooseWeapon(owned[(now + (event.shiftKey ? owned.length - 1 : 1)) % owned.length].id);
+        return chooseWeapon(owned[(now + owned.length + action.by) % owned.length].id);
       }
-    };
-    const change = changes[event.key.length === 1 ? event.key.toLowerCase() : event.key];
-    if (!change) return;
-    event.preventDefault();
-    change();
+      case "move":
+        if (canMoveNow) moveTank(action.direction);
+        return;
+      case "moving":
+        return setMoving(action.on && canMoveNow);
+      case "battery":
+        if ((weapons?.counts.battery ?? 0) > 0 && energy < MAX_ENERGY) useItem("battery");
+        return;
+      case "inventory":
+        return openInventory.current?.();
+    }
   };
   useEffect(() => {
     if (!online) return;
@@ -330,9 +339,18 @@ export default function Controller({
               {weapons && <WeaponControl selected={weapons.selected} counts={weapons.counts} onSelect={chooseWeapon} />}
               {/* Behind one button, as the inventory of the original: the bar stays a row */}
               {weapons && (
-                <GearControl compact counts={weapons.counts} energy={energy} shield={shield} onUse={useItem} />
+                <GearControl
+                  compact
+                  counts={weapons.counts}
+                  energy={energy}
+                  shield={shield}
+                  onUse={useItem}
+                  opener={openInventory}
+                />
               )}
-              {mobile && fuel > 0 && <MoveControl fuel={fuel} disabled={!canMoveNow} onMove={moveTank} />}
+              {mobile && fuel > 0 && (
+                <MoveControl fuel={fuel} disabled={!canMoveNow} active={isMoving} onMove={moveTank} />
+              )}
               <FireControl
                 reloadedAt={reload.until}
                 reloadTime={reload.time}
