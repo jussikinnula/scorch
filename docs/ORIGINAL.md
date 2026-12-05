@@ -119,7 +119,7 @@ Some skies attack by themselves (lightning in Stormy) when Hostile Environment i
 
 - 2–10 tanks, each a human or one of the computer players (Moron, Shooter, Poolshark, Tosser, Chooser, Spoiler, Cyborg, Unknown).
 - Each player has a fixed colour and chooses a name and one of seven tank icons **(seen)**. An icon without wheels or treads is a fixed emplacement, which cannot buy or use fuel. One icon, the triple-turreted tank, is for computer players only in the shareware version: it fires three Missiles or Baby Missiles at a time.
-  - SCORCH has seven types too (`TANK_TYPES` in `shared/protocol.ts`), drawn in shapes of its own: Tank, Heavy tank, Armoured car, Half-track, Hovercraft, Bunker (the fixed emplacement, with no wheels or treads) and Triple turret. Our own values, as they are not measured: every type is hit the same (`TANK_WIDTH` by `TANK_HEIGHT`); a triple turret uses up one missile for its three, and the other two fly from barrels turned 6 degrees to each side (`TRIPLE_SPREAD`). Whether the icons of the original differ in size is still to be measured.
+  - SCORCH has seven types too (`TANK_TYPES` in `shared/protocol.ts`), drawn in shapes of its own: Tank, Heavy tank, Armoured car, Half-track, Hovercraft, Bunker (the fixed emplacement, with no wheels or treads) and Triple turret. Our own values, as they are not measured: every type is hit the same (`TANK_WIDTH` by `TANK_HEIGHT`); a triple turret uses up one missile for its three, and the other two fly from barrels turned 6 degrees to each side (`TRIPLE_SPREAD`). The tanks of the original differ in size (see "Tank icons" under Measured), which SCORCH does not follow yet.
 - The energy of a tank is 0–100. The maximum firing power is ten times the energy (1000 at full strength), and a tank with no energy is dead.
 - The angle is 0–90 from the horizon, to either side.
 - A tank falls when the dirt under it goes, and takes damage from the fall. A tank that lands on another damages it.
@@ -257,6 +257,22 @@ Measured with Baby Missiles and Tanks Fall off, reading the energy of a tank fro
 SCORCH does not follow the first of these (`shared/sim/shots.ts`, `shared/weapons.ts`). Its damage falls evenly with the distance from the middle of the tank to nothing a blast radius away, which fits the one hit whose distance is known (see below), and each weapon has a most that it takes at the middle: 50 for a Baby Missile, 75 for a Missile, all 100 for the nukes. So a Baby Missile takes a few hits to destroy a tank, where in the original one that comes down on a tank destroys it. This is a choice for the sake of the game: with the damage of the original the weapon that everyone has no end of decided the rounds.
 
 A later try to get the distance, with shots a degree off straight up (they come down a few pixels from the tank that fires them, with no wind), did not settle it. One clean hit took 37 of the energy with the middle of the crater about 7 pixels from the middle of the tank, which is less than the rule above gives (about 80) and close to a damage that falls evenly with the distance from the middle of the tank (33). Other hits did not fit either rule: the tanks stood on slopes and peaks, the shots fell past them into earlier craters, and Tanks Fall off did not seem to keep a tank from coming down. Level ground would make this measurable, but neither Flatten Peaks nor Bumpiness and Slope at 0 gave any.
+
+### Tank icons
+
+Measured in the default graphics mode (360x480) by choosing each icon for the first player with the mouse and starting a game (`tools/original/icons.py`). The tanks on the field are the icons of the player screen in the colour of the player, with the barrel drawn at the angle of the turret. Sizes are in pixels of the game, without the barrel:
+
+| Icon (from the left) | Width | Height | Looks                                                       |
+| -------------------- | ----- | ------ | ----------------------------------------------------------- |
+| 1                    | 9     | 5      | A low, solid hull with a small turret, no wheels to be seen |
+| 2                    | 9     | 4      | A turret on a base with legs to each side                   |
+| 3                    | 11    | 4–5    | A long hull on wheels                                       |
+| 4                    | 9     | 4–5    | A hull with a turret, on treads: the icon of a new player   |
+| 5                    | 11    | 4      | A long, flat hull with a turret, on treads                  |
+| 6                    | 7     | 3      | A small mount on two legs                                   |
+| 7 (triple turret)    | 9     | 5      | Measured from the player screen only: grayed for humans     |
+
+So the narrowest tank is 7 pixels wide and the widest 11, against the 9 of the usual tank: about a fifth less and a fifth more. Some rows at the bottom of a tank can be in the dirt, so the heights are rough. Which of the icons are fixed emplacements (no wheels or treads) is not certain from their looks: 2 and 6, perhaps 1. That a narrower tank is harder to hit is likely but not measured: what the original counts as a hit on a tank is not known.
 
 ### Scoring (first finding)
 
