@@ -1,5 +1,9 @@
 import {
   ClientMessage,
+  DEFAULT_TANK,
+  MAX_ANGLE,
+  MIN_ANGLE,
+  TankType,
   DEFAULT_MAX_WIND,
   defaultSettings,
   HOST_GRACE,
@@ -27,7 +31,7 @@ import {
   TURN_TIME
 } from "../shared/protocol";
 import { launch, Shot, stepShots, STEPS_PER_SECOND } from "../shared/sim/shots";
-import { changeWind, createField, removeTank } from "../shared/sim/field";
+import { changeWind, createField, removeTank, TANK_WIDTHS } from "../shared/sim/field";
 import { createRandom, Random } from "../shared/sim/random";
 import { drawScenery, strikeLightning } from "../shared/sim/weather";
 import { findAccessory } from "../shared/accessories";
@@ -42,7 +46,15 @@ import {
   SHOP_TIME,
   withInterest
 } from "../shared/economy";
-import { batteriesFor, DEFAULT_WEAPON, findWeapon, MAX_ITEMS, starterKit } from "../shared/weapons";
+import {
+  batteriesFor,
+  DEFAULT_WEAPON,
+  findWeapon,
+  MAX_ITEMS,
+  starterKit,
+  TRIPLE_SPREAD,
+  TRIPLE_WEAPONS
+} from "../shared/weapons";
 
 /** How long a room is kept when its screen is away, in milliseconds. */
 export const ROOM_TIMEOUT = 5 * 60 * 1000;
@@ -109,6 +121,8 @@ interface Player<Member> {
   weapons: Record<string, number>;
   /** The id of the weapon the tank fires next. */
   weapon: string;
+  /** The looks of the tank. A triple turret fires three Missiles or Baby Missiles at a time. */
+  tank: TankType;
   /**
    * The player left after the game had finished: it is still among the players, so that the result
    * of the game stays as it was, until the room goes back to the lobby.
@@ -263,7 +277,8 @@ class Rooms<Member> {
   handle(member: Member, message: ClientMessage) {
     switch (message.type) {
       case "create":
-        if (message.mode === "online") this.createOnline(member, message.name, message.public, message.settings);
+        if (message.mode === "online")
+          this.createOnline(member, message.name, message.public, message.settings, message.tank);
         else this.create(member);
         return true;
       case "list":
@@ -273,7 +288,7 @@ class Rooms<Member> {
         this.host(member, message.room, message.hostKey);
         return true;
       case "join":
-        this.join(member, message.token, message.name);
+        this.join(member, message.token, message.name, message.tank);
         return true;
       case "resume":
         this.resume(member, message.room, message.playerKey);
@@ -393,7 +408,7 @@ class Rooms<Member> {
    * An online room, whose first player and host is the one who creates it. Its settings are given
    * when it is created and stay as they are, so that those who see the room can choose it by them.
    */
-  private createOnline(member: Member, name: string, open: boolean, settings: RoomSettings) {
+  private createOnline(member: Member, name: string, open: boolean, settings: RoomSettings, tank?: TankType) {
     if (!this.hasRoomFor(member, "online")) return;
     this.disconnect(member);
     const room = this.newRoom("online", member);
@@ -414,7 +429,7 @@ class Rooms<Member> {
       suspendDirt,
       walls
     };
-    const player = this.addPlayer(room, member, name);
+    const player = this.addPlayer(room, member, name, tank);
     room.hostId = player.id;
     this.openLobby(room);
     this.send(member, { type: "joined", room: room.id, id: player.id, playerKey: player.key });
@@ -539,7 +554,7 @@ class Rooms<Member> {
     return undefined;
   }
 
-  private join(member: Member, token: string, name: string) {
+  private join(member: Member, token: string, name: string, tank?: TankType) {
     const room = this.roomOfCode(member, token, "join");
     if (!room) return;
     // Nobody new comes in once the game has started: not during a round, and not in the shop between two
@@ -547,7 +562,7 @@ class Rooms<Member> {
     if (room.players.length >= room.settings.maxPlayers) return this.refuse(member, "room-full", "join");
     this.disconnect(member);
 
-    const player = this.addPlayer(room, member, name);
+    const player = this.addPlayer(room, member, name, tank);
     this.send(member, { type: "joined", room: room.id, id: player.id, playerKey: player.key });
     if (room.mode === "online") this.sendToken(room, member);
     this.startIfFull(room);
@@ -556,7 +571,7 @@ class Rooms<Member> {
   }
 
   /** Makes a member a new player of a room. */
-  private addPlayer(room: Room<Member>, member: Member, name: string) {
+  private addPlayer(room: Room<Member>, member: Member, name: string, tank: TankType = DEFAULT_TANK) {
     // The lowest free number, so that the colours of those who left are used again
     let id = 0;
     while (room.players.some((player) => player.id === id)) id += 1;
@@ -572,7 +587,8 @@ class Rooms<Member> {
       wins: 0,
       money: 0,
       weapons: {},
-      weapon: DEFAULT_WEAPON
+      weapon: DEFAULT_WEAPON,
+      tank
     };
     room.players.push(player);
     room.players.sort((a, b) => a.id - b.id);
@@ -788,6 +804,13 @@ class Rooms<Member> {
     }
     const weapon = this.useWeapon(player);
     room.shots.push(launch(tank, room.nextShot++, weapon.id, batteries));
+    // A triple turret fires two more of a missile, from turrets turned a little to each side, for the one it uses up
+    if (player.tank === "triple" && TRIPLE_WEAPONS.includes(weapon.id)) {
+      for (const turn of [-TRIPLE_SPREAD, TRIPLE_SPREAD]) {
+        const angle = Math.min(MAX_ANGLE, Math.max(MIN_ANGLE, tank.angle + turn));
+        room.shots.push(launch({ ...tank, angle }, room.nextShot++, weapon.id));
+      }
+    }
     return weapon;
   }
 
@@ -1289,7 +1312,8 @@ class Rooms<Member> {
       room.players.map((player) => player.id),
       random,
       room.settings.maxWind,
-      room.settings.walls
+      room.settings.walls,
+      Object.fromEntries(room.players.map((player) => [player.id, TANK_WIDTHS[player.tank]]))
     );
     room.field.scenery = drawScenery(room.weather);
     for (const player of room.players) {
@@ -1348,12 +1372,13 @@ class Rooms<Member> {
   }
 
   private state(room: Room<Member>): RoomState {
-    const players: PlayerInfo[] = room.players.map(({ id, name, member, wins, money }) => ({
+    const players: PlayerInfo[] = room.players.map(({ id, name, member, wins, money, tank }) => ({
       id,
       name,
       connected: member !== null,
       wins,
-      money
+      money,
+      tank
     }));
     return {
       room: room.id,

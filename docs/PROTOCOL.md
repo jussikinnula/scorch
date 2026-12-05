@@ -56,6 +56,14 @@ Protocol 18 makes the code of every room six characters long and keeps it for th
 so that it can be typed and read aloud (see "The join code" above). The `token` message no longer
 has `expiresIn`, and an address that tries too many wrong codes is answered `too-many-codes`.
 
+### Tank types
+
+Protocol 19 adds the type of the tank (`TankType`): `join` and an online `create` take `tank`, and
+each player of the room state has one. Without it the tank is a plain `tank`. A tank on the field has
+its `width` by its type, which is where it is hit. A client may choose any
+type but `triple`, which only the computer players of a game in the browser have: it fires three
+Missiles or Baby Missiles at a time.
+
 ### Round scenery and weather
 
 Protocol 17 adds the authoritative round scenery to `field`: the sky, terrain palette and seed for

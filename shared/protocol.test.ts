@@ -51,6 +51,11 @@ describe("isClientMessage", () => {
       { type: "say", text: "Eat this!" }
     ];
     expect(isClientMessage({ type: "weapon", weapon: "baby-nuke" })).toBe(true);
+    // A player chooses any tank but the triple turret, which only computer players have
+    expect(isClientMessage({ type: "join", token: "abc", name: "Ann", tank: "bunker" })).toBe(true);
+    expect(isClientMessage({ type: "join", token: "abc", name: "Ann" })).toBe(true);
+    expect(isClientMessage({ type: "join", token: "abc", name: "Ann", tank: "triple" })).toBe(false);
+    expect(isClientMessage({ type: "join", token: "abc", name: "Ann", tank: "boat" })).toBe(false);
     expect(isClientMessage({ type: "buy", weapon: "missile" })).toBe(true);
     expect(isClientMessage({ type: "sell", weapon: "missile" })).toBe(true);
     expect(isClientMessage({ type: "sell" })).toBe(false);
@@ -412,7 +417,8 @@ describe("the version of the protocol", () => {
     15: "67d3a431a0c1cceb",
     16: "e70e67cfd1f61914",
     17: "569b08b9e44fb7a5",
-    18: "eb96183ab15f8f19"
+    18: "eb96183ab15f8f19",
+    19: "1ca73df82f7d10af"
   };
 
   it("is raised when the protocol changes", () => {

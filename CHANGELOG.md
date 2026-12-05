@@ -12,6 +12,13 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.4.0 – 2026-12-05
+
+### Added
+
+- Choose your tank when you join: Tank, Heavy tank, Armoured car, Half-track, Hovercraft or Bunker. As in the original, a wider tank is easier to hit and the small Bunker harder.
+- Computer players have tanks of all kinds, and some have a triple turret, which fires three Missiles or Baby Missiles at a time.
+
 ## 0.3.0 – 2026-12-05
 
 ### Added

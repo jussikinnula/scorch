@@ -1,3 +1,5 @@
+import { DEFAULT_TANK, PLAYER_TANK_TYPES, TankType } from "../shared/protocol";
+
 /**
  * What the device remembers between visits: the keys with which it returns to a room as its screen
  * or as a player (see docs/PROTOCOL.md), and the name the player used last.
@@ -75,6 +77,13 @@ export function loadName() {
   return read("name") ?? (device === null ? "" : `Phone ${device}`);
 }
 export const saveName = (name: string) => write("name", name);
+
+/** The tank the player chose last. */
+export function loadTank(): TankType {
+  const tank = read("tank");
+  return PLAYER_TANK_TYPES.find((type) => type === tank) ?? DEFAULT_TANK;
+}
+export const saveTank = (tank: TankType) => write("tank", tank);
 
 /** The number of the next test phone of this browser, from 1. */
 export function nextTestDevice() {

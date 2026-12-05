@@ -14,7 +14,7 @@ import {
 import App from "../App";
 import { defaultSettings, ROUND_PAUSE } from "../../shared/protocol";
 import { parseRoute } from "../routes";
-import { loadHostKey, loadPlayerKey } from "../session";
+import { loadHostKey, loadPlayerKey, loadTank } from "../session";
 
 // These tests run the real backend. The frontend is one end of a hotseat game, and bare clients
 // of the WebSocket API are the others.
@@ -369,6 +369,24 @@ describe("a hotseat game", () => {
       expect(loadPlayerKey(room)).toHaveLength(22);
       expect(screen.getByText("Waiting for the game to start…")).toBeInTheDocument();
       expect(screen.getByText("Ann (you)")).toBeInTheDocument();
+    });
+
+    it("joins with the tank the player chose, and remembers it", async () => {
+      render(<App apiUrl={backend.url} />);
+      fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Ann" } });
+      fireEvent.click(screen.getByRole("button", { name: "Half-track" }));
+      expect(screen.getByRole("button", { name: "Half-track" })).toHaveAttribute("aria-pressed", "true");
+      const button = screen.getByRole("button", { name: "Join" });
+      await vi.waitFor(() => expect(button).toBeEnabled(), FIND);
+      fireEvent.click(button);
+      await screen.findByRole("heading", { name: "Ann" }, FIND);
+
+      await vi.waitFor(() => {
+        const rooms = host.messages.filter((message) => message.type === "room");
+        const last = rooms[rooms.length - 1];
+        expect(last?.type === "room" && last.state.players.map((player) => player.tank)).toEqual(["halftrack"]);
+      }, FIND);
+      expect(loadTank()).toBe("halftrack");
     });
 
     it("remembers the name for the next game", async () => {

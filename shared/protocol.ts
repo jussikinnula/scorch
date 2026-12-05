@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 18;
+export const PROTOCOL_VERSION = 19;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -157,6 +157,19 @@ export interface RoomSettings {
   walls: WallMode;
 }
 
+/**
+ * The looks of a tank, which a player chooses when joining. As in the original there are seven, and
+ * they differ only in looks, with two exceptions: the bunker has no wheels or treads, so it is a fixed
+ * emplacement (it will not be able to use fuel), and the triple turret is for computer players only:
+ * it fires three Missiles or Baby Missiles at a time. The shapes are our own drawings; how wide each
+ * is, and so how wide it is hit, follows the tanks of the original (TANK_WIDTHS in shared/sim/field.ts).
+ */
+export const TANK_TYPES = ["tank", "heavy", "car", "halftrack", "hover", "bunker", "triple"] as const;
+export type TankType = (typeof TANK_TYPES)[number];
+/** The types a player can choose: all but the triple turret. */
+export const PLAYER_TANK_TYPES: readonly TankType[] = TANK_TYPES.filter((type) => type !== "triple");
+export const DEFAULT_TANK: TankType = "tank";
+
 export interface PlayerInfo {
   /** The number of the player in the room, from 0. It also picks the colour of the tank. */
   id: number;
@@ -167,6 +180,8 @@ export interface PlayerInfo {
   wins: number;
   /** The money of the player in dollars. It can be below zero. Everyone sees it, as in the rankings of the original. */
   money: number;
+  /** The looks of the tank of the player. */
+  tank: TankType;
 }
 
 /** The settings of a new room: those of the original where it has them. */
@@ -250,6 +265,8 @@ export interface TankState {
   power: number;
   /** From 100 down to 0. A tank with no energy is destroyed: it stays on the field as a wreck. */
   energy: number;
+  /** How wide the tank is, by its type, in pixels: where it is hit. Without it, TANK_WIDTH. */
+  width?: number;
   /**
    * How much damage the shield of the tank still takes, and how much it took when it was put up.
    * Both are 0 when the tank has no shield.
@@ -376,13 +393,13 @@ export type ClientMessage =
    * online room are given here and stay as they are: those who see the room choose it by them.
    * Answered with "joined".
    */
-  | { type: "create"; mode: "online"; name: string; public: boolean; settings: RoomSettings }
+  | { type: "create"; mode: "online"; name: string; public: boolean; settings: RoomSettings; tank?: TankType }
   /** Asks for the public online rooms that can be joined. Answered with "rooms". */
   | { type: "list" }
   /** A screen returns to its room, e.g. after a reload. Answered with "created". */
   | { type: "host"; room: string; hostKey: string }
   /** A controller joins the room of a code, from the QR code, a link or typed. Answered with "joined". */
-  | { type: "join"; token: string; name: string }
+  | { type: "join"; token: string; name: string; tank?: TankType }
   /** A controller returns to its player, e.g. after the phone was locked. Answered with "joined". */
   | { type: "resume"; room: string; playerKey: string }
   /**
@@ -521,6 +538,9 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
 }
 
 /** Whether something received from a client is a message of the API. */
+/** Whether a tank type can be chosen by a player: not given (the default), or one of PLAYER_TANK_TYPES. */
+const isPlayerTank = (value: unknown) => value === undefined || PLAYER_TANK_TYPES.includes(value as TankType);
+
 export function isClientMessage(value: unknown): value is ClientMessage {
   if (typeof value !== "object" || value === null) return false;
   const message = value as Record<string, unknown>;
@@ -539,14 +559,15 @@ export function isClientMessage(value: unknown): value is ClientMessage {
         return (
           isText(message.name, MAX_NAME_LENGTH) &&
           typeof message.public === "boolean" &&
-          isRoomSettings(message.settings)
+          isRoomSettings(message.settings) &&
+          isPlayerTank(message.tank)
         );
       }
       return message.mode === "hotseat";
     case "host":
       return isId(message.room) && isId(message.hostKey);
     case "join":
-      return isId(message.token) && isText(message.name, MAX_NAME_LENGTH);
+      return isId(message.token) && isText(message.name, MAX_NAME_LENGTH) && isPlayerTank(message.tank);
     case "resume":
       return isId(message.room) && isId(message.playerKey);
     case "rejoin":

@@ -1,5 +1,5 @@
 import { FieldState, SHOTS_INTERVAL, TankState } from "../protocol";
-import { SHIELD_RADIUS, TANK_HEIGHT, TANK_WIDTH, TURRET_LENGTH } from "./field";
+import { SHIELD_RADIUS, TANK_HEIGHT, TURRET_LENGTH, widthOf } from "./field";
 import { DEFLECT_COST, PARACHUTE_THRESHOLD, REPEL_COST, REPEL_HEIGHT, REPEL_WIDTH } from "../accessories";
 import {
   chargeOf,
@@ -281,7 +281,7 @@ function dropShield(tank: TankState) {
 
 /** Whether a point is inside the body of a tank. A wreck does not stop a projectile. */
 const hitsTank = (tank: TankState, x: number, y: number) =>
-  tank.energy > 0 && Math.abs(x - tank.x) <= TANK_WIDTH / 2 && y <= tank.y && y >= tank.y - TANK_HEIGHT;
+  tank.energy > 0 && Math.abs(x - tank.x) <= widthOf(tank) / 2 && y <= tank.y && y >= tank.y - TANK_HEIGHT;
 
 /** How far from a tank the middle of a beam can pass and still hit it, in pixels: half the width of the beam. Our own value. */
 const BEAM_WIDTH = 3;
@@ -293,7 +293,7 @@ const BEAM_WIDTH = 3;
  */
 function beamHitsTank(tank: TankState, x: number, y: number) {
   if (tank.energy <= 0) return false;
-  const beside = Math.abs(x - tank.x) <= TANK_WIDTH / 2 + BEAM_WIDTH;
+  const beside = Math.abs(x - tank.x) <= widthOf(tank) / 2 + BEAM_WIDTH;
   if (beside && y <= tank.y + BEAM_WIDTH && y >= tank.y - TANK_HEIGHT - BEAM_WIDTH) return true;
   // The turret: a line from the top of the body to its tip
   const from = { x: tank.x, y: tank.y - TANK_HEIGHT };
@@ -399,7 +399,9 @@ function plasma(field: FieldState, weapon: Weapon, shot: Shot, events: ShotEvent
   const at = { x: Math.round(tank.x), y: Math.round(tank.y - TANK_HEIGHT / 2) };
   events.push({ event: "explode", ...at, radius: r, weapon: weapon.id });
   const to = (other: TankState) =>
-    other.id === shot.owner ? 0 : damageTo(other, at.x, at.y, r + TANK_WIDTH / 2, Math.round(weapon.damage * charge));
+    other.id === shot.owner
+      ? 0
+      : damageTo(other, at.x, at.y, r + widthOf(other) / 2, Math.round(weapon.damage * charge));
   changeField(field, [], { to }, shot.owner, events, world);
 }
 
@@ -467,7 +469,7 @@ function spillShot(field: FieldState, shot: Shot, weapon: Weapon, events: ShotEv
     // As deep as it lies anywhere under the tank or right beside it, where its flames reach the tank: a tank on a
     // ledge over a pool of it burns too. What lies far below does not reach it.
     let deepest = 0;
-    const reach = TANK_WIDTH / 2 + NAPALM_BESIDE;
+    const reach = widthOf(tank) / 2 + NAPALM_BESIDE;
     for (let x = Math.max(0, Math.round(tank.x - reach)); x <= Math.min(tops.length - 1, tank.x + reach); x++) {
       if (depths[x] > 0 && tops[x] - flameReach(depths[x]) <= tank.y) deepest = Math.max(deepest, depths[x]);
     }
@@ -671,7 +673,8 @@ function rollShot(field: FieldState, shot: Shot, weapon: Weapon, events: ShotEve
   };
   const atTank = (x: number) =>
     field.tanks.some(
-      (tank) => tank.energy > 0 && Math.abs(x - tank.x) <= TANK_WIDTH / 2 && Math.abs(ground(x) - tank.y) <= TANK_HEIGHT
+      (tank) =>
+        tank.energy > 0 && Math.abs(x - tank.x) <= widthOf(tank) / 2 && Math.abs(ground(x) - tank.y) <= TANK_HEIGHT
     );
 
   let x = Math.round(shot.x);

@@ -542,3 +542,8 @@ export function starterKit(): Record<string, number> {
   for (const weapon of WEAPONS) if (Number.isFinite(weapon.bundle)) kit[weapon.id] = weapon.bundle;
   return kit;
 }
+
+/** What the triple turret of a computer player fires three of at a time, as in the original. */
+export const TRIPLE_WEAPONS = ["missile", "baby-missile"];
+/** How many degrees the two other barrels of a triple turret point to each side. Our own value: the original is not measured. */
+export const TRIPLE_SPREAD = 6;

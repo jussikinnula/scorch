@@ -1,5 +1,5 @@
 import { FieldState, GROUND_PALETTES, Scenery, SKIES } from "../protocol";
-import { TANK_HEIGHT, TANK_WIDTH } from "./field";
+import { TANK_HEIGHT, widthOf } from "./field";
 import { Random, randomInteger } from "./random";
 import { groundAt } from "./terrain";
 
@@ -19,7 +19,7 @@ export function strikeLightning(field: FieldState, random: Random) {
   const x = randomInteger(random, 0, field.width - 1);
   const ground = groundAt(field.terrain, x, field.height);
   const tank = field.tanks
-    .filter((tank) => tank.energy > 0 && Math.abs(tank.x - x) <= TANK_WIDTH / 2 && tank.y - TANK_HEIGHT < ground)
+    .filter((tank) => tank.energy > 0 && Math.abs(tank.x - x) <= widthOf(tank) / 2 && tank.y - TANK_HEIGHT < ground)
     .sort((a, b) => a.y - b.y)[0];
   if (!tank) return { x, y: ground };
   // Weather chips away at a tank but leaves the outcome of the round to its players.

@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 
 import { defaultSettings, RoomSettings } from "../../shared/protocol";
 import LobbySettings from "../components/LobbySettings";
+import TankPicker from "../components/TankPicker";
+import { loadTank, saveTank } from "../session";
 import { toHash } from "../routes";
 import { useMusic } from "../sound/sound";
 import { Difficulty } from "../solo/aim";
@@ -19,6 +21,7 @@ export default function Solo() {
   const [settings, setSettings] = useState<RoomSettings>(() => ({ ...defaultSettings(), maxPlayers: 4, rounds: 3 }));
   const wanted = useRef(settings);
   const [difficulty, setDifficulty] = useState<Difficulty>("normal");
+  const [tank, setTank] = useState(loadTank);
   const [match, setMatch] = useState<ReturnType<typeof createSoloMatch> | null>(null);
   const current = useRef(match);
   useEffect(() => () => current.current?.close(), []);
@@ -48,10 +51,12 @@ export default function Solo() {
         onSubmit={(event) => {
           event.preventDefault();
           if (current.current) return;
-          current.current = createSoloMatch(wanted.current, difficulty);
+          saveTank(tank);
+          current.current = createSoloMatch(wanted.current, difficulty, { tank });
           setMatch(current.current);
         }}
       >
+        <TankPicker value={tank} onChange={setTank} />
         <div className="screen__controls">
           <div className="stepper" role="group" aria-label="Difficulty">
             <span>Difficulty</span>

@@ -1,5 +1,13 @@
 import Rooms, { RoomsOptions } from "../../server/rooms";
-import { RoomSettings, RoomState, FieldState, ServerMessage } from "../../shared/protocol";
+import {
+  DEFAULT_TANK,
+  RoomSettings,
+  RoomState,
+  FieldState,
+  ServerMessage,
+  TANK_TYPES,
+  TankType
+} from "../../shared/protocol";
 import { createRandom } from "../../shared/sim/random";
 import { Api } from "../hooks/useApiConnection";
 import { AimRequest, Attempt, chooseAim, Difficulty } from "./aim";
@@ -12,7 +20,15 @@ const FAST_BOT_DELAY = 120;
 const humanIsOut = (field: FieldState) => field.tanks.some((tank) => tank.id === 0 && tank.energy <= 0);
 
 /** A private rules-engine instance for one browser tab. Its members never have network connections. */
-export function createSoloMatch(settings: RoomSettings, difficulty: Difficulty, options?: RoomsOptions<string>) {
+export function createSoloMatch(
+  settings: RoomSettings,
+  difficulty: Difficulty,
+  options?: RoomsOptions<string> & {
+    /** The tank of the human player. */
+    tank?: TankType;
+  }
+) {
+  const { tank: humanTank = DEFAULT_TANK, ...roomOptions } = options ?? {};
   const listeners = new Set<(message: ServerMessage) => void>();
   const bots = Array.from({ length: settings.maxPlayers - 1 }, (_, index) => `Computer ${index + 1}`);
   const members = [HUMAN, ...bots];
@@ -88,7 +104,7 @@ export function createSoloMatch(settings: RoomSettings, difficulty: Difficulty, 
       else if (message.type === "beam" && message.weapon === "lightning") openingLightning = message;
     },
     () => {},
-    { ...options, fastForward: humanIsOut }
+    { ...roomOptions, fastForward: humanIsOut }
   );
 
   function cancelBot(id: number) {
@@ -175,8 +191,19 @@ export function createSoloMatch(settings: RoomSettings, difficulty: Difficulty, 
     pending.set(id, job);
   }
 
-  rules.handle(HUMAN, { type: "create", mode: "online", name: "You", public: false, settings });
-  for (const bot of bots) rules.handle(bot, { type: "join", token, name: bot });
+  rules.handle(HUMAN, {
+    type: "create",
+    mode: "online",
+    name: "You",
+    public: false,
+    settings,
+    tank: humanTank
+  });
+  // A computer player has any of the tanks, the triple turret too, which only computers have
+  for (const bot of bots) {
+    const tank = TANK_TYPES[Math.floor(random() * TANK_TYPES.length)];
+    rules.handle(bot, { type: "join", token, name: bot, tank });
+  }
   if (!identity) throw new Error("The local player could not be created");
   const { room, playerKey } = identity;
   initializing = false;
