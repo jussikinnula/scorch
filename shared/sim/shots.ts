@@ -163,9 +163,10 @@ export interface Shot {
   stage?: number;
   /**
    * A bomb that was thrown from where something else went off: nothing stops it until it has come
-   * out of whatever it started inside of, a tank or the ground.
+   * out of whatever it started inside of, a tank or the ground, but only for this many pixels more,
+   * the radius of the crater it was thrown from. Its crater opens a moment later: dirt beyond it stays.
    */
-  leaving?: boolean;
+  leaving?: number;
   /** The ids of the tanks whose shields have pushed this projectile away: each shield pays for a projectile once. */
   repelled?: number[];
   /** Which of the bombs that a Funky Bomb threw this is, from 0. */
@@ -939,7 +940,8 @@ export function stepShots(
       const bottom = y >= field.height && x >= 0 && x < field.width;
       const stopped = tank || bottom || isDirt(field.terrain, x, y);
       // What was thrown from inside something is not stopped by it: only by what it meets after it has come out
-      if (leaving) leaving = stopped;
+      if (leaving && stopped && leaving > 1) leaving -= 1;
+      else if (leaving && !stopped) leaving = 0;
       else if (stopped) hit = { x, y: Math.min(y, field.height), tank };
     }
 
@@ -986,7 +988,7 @@ export function stepShots(
           ...at,
           vx: leap,
           vy: -LEAP_SPEED,
-          leaving: true,
+          leaving: r,
           stage: stage + 1,
           blastGroup: shot.blastGroup ?? shot.id
         });
@@ -1014,7 +1016,7 @@ export function stepShots(
             id: nextId(),
             blastGroup: shot.blastGroup ?? shot.id,
             warhead: true,
-            leaving: true,
+            leaving: blastRadius(weapon),
             part: i,
             // They are thrown one after another, the first at once
             ...(i > 0 ? { wait: Math.round(i * FUNKY_GAP * STEPS_PER_SECOND) } : {}),
@@ -1042,7 +1044,7 @@ export function stepShots(
         });
       }
     } else {
-      flying.push({ ...shot, ...to, vx, vy, leaving, ...(repelled ? { repelled } : {}) });
+      flying.push({ ...shot, ...to, vx, vy, leaving: leaving || undefined, ...(repelled ? { repelled } : {}) });
     }
   }
   const ready = flying.filter((shot) => shot.settlement?.steps === 0);

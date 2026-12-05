@@ -1153,6 +1153,16 @@ describe("the weapons of the fourth phase", () => {
     );
   });
 
+  it("set off each bomb of a Funky Bomb, also one thrown from inside a slope that it does not come out of", () => {
+    // Hills whose valleys are deeper than the field: a bomb thrown from the slope where the Funky Bomb hit
+    // went on inside the dirt and fell out of the bottom of a valley, as it had not yet come out of where
+    // it started. Only the dirt of the crater it was thrown from lets it through.
+    const field = flatField(600);
+    field.terrain = field.terrain.map((_, x) => [Math.round(540 + 170 * Math.sin(x * 0.022 + 94)), FIELD_HEIGHT]);
+    const blasts = explosions(play(field, { id: 94, owner: 0, weapon: "funky-bomb", x: 338, y: 0, vx: 0, vy: 0 }));
+    expect(blasts).toHaveLength(1 + FUNKY_BOMBS);
+  });
+
   it("do nothing with a smoke tracer", () => {
     const field = flatField(600, [{ x: 100 }, { x: 700 }]);
     const before = JSON.stringify(field);

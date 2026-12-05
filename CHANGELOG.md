@@ -18,6 +18,7 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 - Rollers roll at an even, slower pace, as in the original: downhill and along level ground, never up, and they explode where the ground starts to rise.
 - Napalm and Hot Napalm spill all at once and burn for under a second, as in the original.
+- A bomb of a Funky Bomb thrown into a slope explodes there, instead of flying on through the dirt.
 
 ## 0.6.1 – 2026-12-05
 
