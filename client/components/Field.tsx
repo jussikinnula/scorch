@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 
 import { DEFAULT_TANK, FieldState, PlayerInfo, ShotState, SHOTS_INTERVAL, TankState } from "../../shared/protocol";
 import { FIELD_WIDTH, SHIELD_RADIUS, TANK_HEIGHT, TURRET_LENGTH, widthOf } from "../../shared/sim/field";
-import { EXPLOSION_GROWTH, explosionTime, FALL_GRAVITY } from "../../shared/sim/shots";
+import { DEATH_BEAM, EXPLOSION_GROWTH, explosionTime, FALL_GRAVITY } from "../../shared/sim/shots";
 import { groundAt, groundBelow, standBelow, Terrain } from "../../shared/sim/terrain";
 import { findWeapon, TRIPLE_SPREAD, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
@@ -23,7 +23,7 @@ export interface Action {
   at: number;
   explosions: { x: number; y: number; radius: number; weapon: string; part?: number; at: number }[];
   /** The beams that are shown right now: from where to where, and since when. */
-  beams: { x1: number; y1: number; x2: number; y2: number; at: number; lightning?: boolean }[];
+  beams: { x1: number; y1: number; x2: number; y2: number; at: number; lightning?: boolean; death?: boolean }[];
   /**
    * What burns on the ground, by its id: how deep it lies on each column from x to the right, and
    * when it was last told: it burns on for a while after that.
@@ -541,10 +541,36 @@ export function tracePoints(trace: Pick<Trace, "points">, flying: { x: number; y
 
 /** How long a beam is shown, in milliseconds. */
 export const BEAM_TIME = 450;
+/**
+ * How long the beam that a destroyed tank goes up in is shown, in milliseconds: in the original it
+ * was still there when the recordings ended, after 1.9 seconds.
+ */
+export const DEATH_BEAM_TIME = 2000;
+/** The stripes of that beam, from the edge to the middle, as it flickers in the original: light blue and white. */
+const DEATH_BEAM_LOOKS = [
+  ["#5050e8", "#a0a0ff", "#ffffff"],
+  ["#7878ff", "#d0d0ff", "#a0a0ff"],
+  ["#a0a0ff", "#ffffff", "#e8e8ff"]
+];
+
+function drawDeathBeam(context: CanvasRenderingContext2D, beam: Action["beams"][number], now: number) {
+  const look = DEATH_BEAM_LOOKS[Math.floor((now - beam.at) / 60) % DEATH_BEAM_LOOKS.length];
+  const top = Math.min(beam.y1, beam.y2);
+  const height = Math.abs(beam.y2 - beam.y1);
+  look.forEach((color, stripe) => {
+    const half = DEATH_BEAM * (1 - stripe / look.length);
+    context.fillStyle = color;
+    context.fillRect(beam.x1 - half, top, 2 * half, height);
+  });
+}
 
 function drawBeams(context: CanvasRenderingContext2D, action: Action, now: number) {
-  action.beams = action.beams.filter((beam) => now - beam.at < BEAM_TIME);
+  action.beams = action.beams.filter((beam) => now - beam.at < (beam.death ? DEATH_BEAM_TIME : BEAM_TIME));
   for (const beam of action.beams) {
+    if (beam.death) {
+      drawDeathBeam(context, beam, now);
+      continue;
+    }
     // A red glow that fades around a white line that thins
     const left = 1 - (now - beam.at) / BEAM_TIME;
     context.lineCap = "round";

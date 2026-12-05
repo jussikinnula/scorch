@@ -31,7 +31,7 @@ import {
   TerrainChange,
   TURN_TIME
 } from "../shared/protocol";
-import { launch, Shot, stepShots, STEPS_PER_SECOND } from "../shared/sim/shots";
+import { deathShot, launch, Shot, stepShots, STEPS_PER_SECOND } from "../shared/sim/shots";
 import { changeWind, createField, removeTank, TANK_WIDTHS } from "../shared/sim/field";
 import { applyMove, MOVE_INTERVAL, planMove } from "../shared/sim/move";
 import { createRandom, Random } from "../shared/sim/random";
@@ -881,6 +881,9 @@ class Rooms<Member> {
     if (hurt > 0 || parachute) this.send(member, { type: "energy", energy: tank.energy, shield: tank.shield });
     this.show(room, { type: "terrain", changes: [], tanks: room.field!.tanks });
     if (tank.energy <= 0) {
+      // It explodes a moment later, as a tank that a shot destroyed does
+      room.shots.push(deathShot(tank, player.id, room.nextShot++));
+      this.startTicker();
       // A tank that fell to pieces on its own turn has no turn left
       this.endRoundIfOver(room);
       if (room.turn === player.id && !room.nextRoundTimer) this.passTurn(room);

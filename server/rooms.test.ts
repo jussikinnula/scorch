@@ -44,6 +44,16 @@ describe("Rooms", () => {
     of.messages.filter((candidate) => candidate.type === type) as Extract<ServerMessage, { type: Type }>[];
   const state = (of: Member): RoomState => last(of, "room").state;
   const errors = (of: Member) => of.messages.filter((message) => message.type === "error");
+  /**
+   * Lets the time go on until nothing is in the air in any room any more: a tank that is destroyed
+   * explodes a while later, and the round is over only then.
+   */
+  const untilStill = () => {
+    const all = (rooms as unknown as { rooms: Map<string, { shots: unknown[] }> }).rooms;
+    for (let ms = 0; ms < 20000 && [...all.values()].some((room) => room.shots.length > 0); ms += 100) {
+      vi.advanceTimersByTime(100);
+    }
+  };
 
   /** A screen with a room of its own. */
   const createRoom = () => {
@@ -1350,7 +1360,7 @@ describe("Rooms", () => {
       rooms.handle(ann, { type: "weapon", weapon: "baby-nuke" });
       rooms.handle(ann, { type: "aim", angle: 90, power: 100 });
       rooms.handle(ann, { type: "fire" });
-      vi.advanceTimersByTime(4000);
+      untilStill();
     };
 
     it("tells the players the energy of their tanks at the start", () => {
@@ -1414,6 +1424,20 @@ describe("Rooms", () => {
       rooms.handle(ann, { type: "fire" });
       expect(errors(ann)).toHaveLength(2);
       expect(of(ann, "roundOver")).toHaveLength(1);
+    });
+
+    it("ends the round only when the destroyed tank has exploded", () => {
+      const { screen, ann } = startGame();
+      rooms.handle(ann, { type: "weapon", weapon: "baby-nuke" });
+      rooms.handle(ann, { type: "aim", angle: 90, power: 100 });
+      rooms.handle(ann, { type: "fire" });
+      for (let ms = 0; ms < 10000 && last(ann, "energy").energy > 0; ms += 50) vi.advanceTimersByTime(50);
+      expect(last(ann, "energy").energy).toBe(0);
+      // Its turret spins for a while before it explodes, and the round goes on until then
+      vi.advanceTimersByTime(1000);
+      expect(all(screen, "roundOver")).toEqual([]);
+      untilStill();
+      expect(last(screen, "roundOver")).toMatchObject({ round: 1 });
     });
 
     it("counts the rounds each player has won", () => {
@@ -1585,7 +1609,7 @@ describe("Rooms", () => {
       rooms.handle(byId(first), { type: "weapon", weapon: "baby-nuke" });
       rooms.handle(byId(first), { type: "aim", angle: 90, power: 100 });
       rooms.handle(byId(first), { type: "fire" });
-      vi.advanceTimersByTime(3000);
+      untilStill();
 
       const second = whose(screen)!;
       expect(second).not.toBe(first);
@@ -1616,7 +1640,7 @@ describe("Rooms", () => {
       rooms.handle(players[first], { type: "weapon", weapon: "baby-nuke" });
       rooms.handle(players[first], { type: "aim", angle: 90, power: 100 });
       rooms.handle(players[first], { type: "fire" });
-      vi.advanceTimersByTime(3000);
+      untilStill();
 
       expect(last(screen, "roundOver")).toEqual({ type: "roundOver", round: 1, winner: 1 - first });
       expect(state(screen).turn).toBeNull();
@@ -1768,7 +1792,9 @@ describe("Rooms", () => {
       for (let shot = 0; shot < 20 && last(who, "energy").energy > 0; shot++) {
         rooms.handle(who, { type: "aim", angle: 90, power: 100 });
         rooms.handle(who, { type: "fire" });
+        // Long enough to reload, too
         vi.advanceTimersByTime(3100);
+        untilStill();
       }
     };
 

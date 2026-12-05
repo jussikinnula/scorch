@@ -9,6 +9,11 @@ import {
   blastRadius,
   damageOnShield,
   damageTo,
+  DEATH_BEAM,
+  DEATH_DELAY,
+  DEATH_KINDS,
+  deathKind,
+  deathShot,
   DIRT_HOLD,
   DIG_HOLD,
   DIG_TIME,
@@ -855,7 +860,8 @@ describe("the accessories of a tank", () => {
       const events: ShotEvent[] = [];
       for (let step = 0; shots.length > 0 && step < STEPS_PER_SECOND; step++) {
         const next = stepShots(bare, shots);
-        shots = next.shots;
+        // A tank that the blast destroyed explodes later: that is tested on its own
+        shots = next.shots.filter((shot) => !shot.death);
         events.push(...next.events);
       }
       expect(shots).toEqual([]);
@@ -981,7 +987,10 @@ describe("the accessories of a tank", () => {
 });
 
 describe("the weapons of the fourth phase", () => {
-  /** Flies everything until nothing is in the air, and tells all that happened. */
+  /**
+   * Flies everything until nothing is in the air, and tells all that happened. A tank that is
+   * destroyed does not explode here: that is tested on its own.
+   */
   const play = (field: FieldState, first: Shot) => {
     let shots = [first];
     let id = first.id;
@@ -989,7 +998,7 @@ describe("the weapons of the fourth phase", () => {
     for (let step = 0; shots.length > 0 && step < 100000; step++) {
       const result = stepShots(field, shots, () => ++id);
       events.push(...result.events);
-      shots = result.shots;
+      shots = result.shots.filter((shot) => !shot.death);
     }
     return events;
   };
@@ -1029,7 +1038,8 @@ describe("the weapons of the fourth phase", () => {
     let lastFade = 0;
     for (let step = 0; shots.length && step < STEPS_PER_SECOND * 15; step++) {
       const result = stepShots(field, shots);
-      shots = result.shots;
+      // The explosion of a tank that the blasts destroy is not what is measured here
+      shots = result.shots.filter((shot) => !shot.death);
       for (const event of result.events) {
         if (event.event === "explode") {
           const duration = explosionTime(event.radius, weapon);
@@ -1653,7 +1663,11 @@ describe("the weapons of the fourth phase", () => {
       for (let x = 980; x < 1020; x++) field.terrain[x] = [200, FIELD_HEIGHT];
       const shot = launch(field.tanks[0], 1, "laser", 5);
       const { shots, events } = stepShots(field, [shot]);
-      expect(shots).toEqual([]);
+      // Nothing is left of the beam: only the two tanks it destroyed, which explode a moment later
+      expect(shots.map((left) => [left.death !== undefined, left.x])).toEqual([
+        [true, 600],
+        [true, 900]
+      ]);
       const beam = events[0];
       if (beam.event !== "beam") throw new Error("no beam");
       expect(beam).toMatchObject({ x1: Math.round(shot.x), y1: Math.round(shot.y), weapon: "laser" });
@@ -1847,5 +1861,132 @@ describe("the weapons of the fourth phase", () => {
       expect(beam(undefined).energy).toBe(0);
       expect(beam(true)).toMatchObject({ energy: 100, shield: 200 });
     });
+  });
+});
+
+describe("the explosion of a destroyed tank", () => {
+  /** Steps everything until nothing is left, and tells all that happened. */
+  const run = (field: FieldState, shots: Shot[]) => {
+    let id = Math.max(...shots.map((shot) => shot.id));
+    const events: ShotEvent[] = [];
+    for (let step = 0; shots.length > 0 && step < STEPS_PER_SECOND * 30; step++) {
+      const result = stepShots(field, shots, () => ++id);
+      events.push(...result.events);
+      shots = result.shots;
+    }
+    return events;
+  };
+  const kind = (death: string) => DEATH_KINDS.find((candidate) => candidate.death === death)!;
+  /** A tank that has just been destroyed by the player 0, at x 600, and one more beside it. */
+  const dying = (death: string, other: Partial<TankState> = { x: 300 }) => {
+    const field = flatField(600, [other, { x: 600, energy: 0 }]);
+    return { field, shot: deathShot(field.tanks[1], 0, 1, kind(death)) };
+  };
+
+  it("goes off a while after the tank was destroyed, where the tank is, in the name of the one who destroyed it", () => {
+    const field = flatField(600, [{ x: 100 }, { x: 700, energy: 10 }]);
+    const missile: Shot = { id: 1, owner: 0, weapon: "missile", x: 700, y: 560, vx: 0, vy: 100 };
+    let shots = [missile];
+    let destroyedAt = -1;
+    let id = 1;
+    for (let step = 0; destroyedAt < 0 && step < STEPS_PER_SECOND * 5; step++) {
+      const result = stepShots(field, shots, () => ++id);
+      shots = result.shots;
+      if (result.events.some((event) => event.event === "damage" && event.energy === 0)) destroyedAt = step;
+    }
+    expect(field.tanks[1].energy).toBe(0);
+    const death = shots.find((shot) => shot.death)!;
+    expect(death).toMatchObject({ owner: 0, x: 700, y: 600 - TANK_HEIGHT / 2, wait: DEATH_DELAY });
+    expect(death.death).toEqual({ kind: deathKind({ ...field.tanks[1], y: 600 }).death, tank: 1 });
+    // About 1.2 seconds, as the turret of a tank spins in the original before it explodes
+    expect(DEATH_DELAY / STEPS_PER_SECOND).toBeCloseTo(1.2);
+  });
+
+  it("is one of the ways a tank explodes in the original, drawn by chance, each about as often as it was seen", () => {
+    const counts = new Map<string, number>();
+    for (let x = 0; x < 4000; x++) {
+      const death = deathKind({ id: x % 7, x: 50 + (x % 1180), y: 300 + (x % 200) } as TankState).death;
+      counts.set(death, (counts.get(death) ?? 0) + 1);
+    }
+    const seen = DEATH_KINDS.reduce((sum, death) => sum + death.seen, 0);
+    for (const death of DEATH_KINDS) expect(counts.get(death.death)! / 4000).toBeCloseTo(death.seen / seen, 1);
+    // The same tank at the same place explodes the same way on every screen
+    const tank = { id: 2, x: 345, y: 510 } as TankState;
+    expect(deathKind(tank)).toBe(deathKind({ ...tank }));
+  });
+
+  it("blows up as a Baby Nuke or a Nuke, and hurts the tanks it reaches", () => {
+    for (const death of ["baby-nuke", "nuke"]) {
+      const { field, shot } = dying(death, { x: 600 + 60 });
+      const events = run(field, [shot]);
+      const radius = blastRadius(findWeapon(death)!);
+      expect(events.filter((event) => event.event === "explode")).toEqual([
+        { event: "explode", x: 600, y: 600 - TANK_HEIGHT / 2, radius, weapon: death }
+      ]);
+      expect(field.tanks[0].energy).toBeLessThan(100);
+      expect(events.find((event) => event.event === "damage")).toMatchObject({ id: 0, by: 0 });
+    }
+  });
+
+  it("throws the bombs of a Funky Bomb out of the tank", () => {
+    const { field, shot } = dying("funky-bomb");
+    const blasts = run(field, [shot]).filter((event) => event.event === "explode");
+    expect(blasts).toHaveLength(1 + FUNKY_BOMBS);
+    expect(blasts[0]).toMatchObject({ x: 600, weapon: "funky-bomb" });
+    expect(new Set(blasts.slice(1).map((blast) => blast.event === "explode" && blast.x)).size).toBe(FUNKY_BOMBS);
+  });
+
+  it("burns in Napalm that spills from the tank", () => {
+    const { field, shot } = dying("napalm");
+    const burns = run(field, [shot]).filter((event) => event.event === "burn");
+    expect(burns.length).toBeGreaterThan(0);
+    const burn = burns[0];
+    if (burn.event !== "burn") throw new Error("no burn");
+    expect(burn.x).toBeLessThanOrEqual(600);
+    expect(burn.x + burn.depths.length).toBeGreaterThan(600);
+  });
+
+  it("goes up in a beam of light that burns a shaft down through the dirt and hurts the tanks in it", () => {
+    const { field, shot } = dying("beam", { x: 600 + DEATH_BEAM, energy: 100 });
+    // The moment it goes off: the tank it destroys would explode later
+    const { events } = stepShots(field, [{ ...shot, wait: undefined }]);
+    expect(events[0]).toEqual({ event: "beam", x1: 600, y1: 0, x2: 600, y2: FIELD_HEIGHT, weapon: "death-beam" });
+    // Down to the bottom of the field under the tank, and no wider than the beam
+    expect(field.terrain[600]).toEqual([]);
+    expect(field.terrain[600 + 2 * DEATH_BEAM + 1]).toEqual([600, FIELD_HEIGHT]);
+    expect(field.tanks[0].energy).toBe(0);
+  });
+
+  it("bursts in sparks that burn rays of holes in the dirt around it, and hurt no one", () => {
+    const field = flatField(600, [{ x: 640 }, { x: 600, energy: 0 }]);
+    // The tank stands in a hollow, so that the rays have dirt to go through on both sides
+    for (let x = 0; x < FIELD_WIDTH; x++) field.terrain[x] = [Math.min(600, 300 + Math.abs(x - 600)), FIELD_HEIGHT];
+    const before = field.terrain.map((column) => [...column]);
+    const events = run(field, [deathShot(field.tanks[1], 0, 1, kind("sparks"))]);
+    expect(events.some((event) => event.event === "damage")).toBe(false);
+    const changed = field.terrain.flatMap((column, x) => (column.join() === before[x].join() ? [] : [x]));
+    expect(changed.some((x) => x < 600)).toBe(true);
+    expect(changed.some((x) => x > 600)).toBe(true);
+  });
+
+  it("makes a ball of dirt around it", () => {
+    const { field, shot } = dying("dirt");
+    run(field, [shot]);
+    expect(isDirt(field.terrain, 600, 600 - TANK_HEIGHT - 20)).toBe(true);
+  });
+
+  it("is gone with nothing to be seen", () => {
+    const { field, shot } = dying("vanish");
+    expect(run(field, [shot])).toEqual([]);
+  });
+
+  it("destroys the tanks it reaches, which explode in turn, all in the name of the one who started it", () => {
+    const field = flatField(600, [{ x: 100 }, { x: 600, energy: 0 }, { x: 680, energy: 5 }]);
+    const events = run(field, [deathShot(field.tanks[1], 0, 1, kind("nuke"))]);
+    expect(field.tanks[2].energy).toBe(0);
+    expect(events).toContainEqual({ event: "damage", id: 2, amount: 5, energy: 0, by: 0 });
+    // The second tank explodes too: a second explosion, somewhere else
+    const second = events.filter((event) => event.event !== "explode" || event.x !== 600);
+    expect(second.length).toBeGreaterThan(0);
   });
 });

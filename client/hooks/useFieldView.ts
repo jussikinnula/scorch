@@ -87,7 +87,15 @@ export function useFieldView(api: Api, room: string) {
       setFlying(message.shots.length);
     } else if (message.type === "beam") {
       const { x1, y1, x2, y2, weapon } = message;
-      action.current.beams.push({ x1, y1, x2, y2, at: performance.now(), lightning: weapon === "lightning" });
+      action.current.beams.push({
+        x1,
+        y1,
+        x2,
+        y2,
+        at: performance.now(),
+        lightning: weapon === "lightning",
+        death: weapon === "death-beam"
+      });
       if (weapon !== "lightning") wentOff.current++;
       effects.zap();
     } else if (message.type === "burn") {

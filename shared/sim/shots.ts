@@ -199,6 +199,11 @@ export interface Shot {
    * flows over.
    */
   spill?: { left: number; ground: number[] };
+  /**
+   * The explosion of a destroyed tank, which goes off when it has waited: how it explodes
+   * (DEATH_KINDS), and which tank it is. It goes off where the tank is then: it may have fallen.
+   */
+  death?: { kind: DeathKind; tank: number };
   /** How many batteries an energy weapon uses for this shot. */
   batteries?: number;
   /** Liquid dirt that has landed and oozes out: how much of it is left, in pixels of dirt. */
@@ -793,6 +798,160 @@ function rollShot(field: FieldState, shot: Shot, weapon: Weapon, events: ShotEve
   return { ...shot, roll, x, y: ground(x) - ROLLER_HEIGHT, vx: 0, vy: 0 };
 }
 
+/** A Funky Bomb throws bombs around where it went off: each of them explodes where it comes down. */
+function funkyBombs(shot: Shot, at: { x: number; y: number }, weapon: Weapon, nextId: () => number): Shot[] {
+  return Array.from({ length: FUNKY_BOMBS }, (_, i) => {
+    // By turns to the left and to the right, so that as many go each way, each to a distance of its
+    // own by chance: more of them near, some far
+    const side = (i + (scatter(shot.id, at.x, 0) < 0.5 ? 0 : 1)) % 2 === 0 ? -1 : 1;
+    const reach = side * funkyThrow(scatter(at.x + 1, shot.id, i)) * FUNKY_REACH * ORIGINAL_SCALE;
+    const up = FUNKY_SPEED * (0.8 + 0.4 * scatter(at.x, shot.id, i + FUNKY_BOMBS));
+    // On level ground a bomb thrown up at this speed is in the air for this long
+    const time = (2 * up) / GRAVITY;
+    // From seven tenths of the size of the weapon to nearly half as large again
+    const size = 0.7 + 0.7 * scatter(shot.id + 1, at.x, i);
+    return {
+      ...shot,
+      // A bomb thrown from a tank that explodes is a bomb as any other
+      death: undefined,
+      ...at,
+      id: nextId(),
+      weapon: weapon.id,
+      blastGroup: shot.blastGroup ?? shot.id,
+      warhead: true,
+      leaving: blastRadius(weapon),
+      part: i,
+      // They are thrown one after another, the first at once
+      ...(i > 0 ? { wait: Math.round(i * FUNKY_GAP * STEPS_PER_SECOND) } : {}),
+      size,
+      vx: reach / time,
+      vy: -up
+    };
+  });
+}
+
+/**
+ * How long a destroyed tank stays before it explodes, in steps: its turret spins for about 1.2
+ * seconds in the original (docs/ORIGINAL.md, "Death explosions").
+ */
+export const DEATH_DELAY = Math.round(1.2 * STEPS_PER_SECOND);
+
+/**
+ * The ways a destroyed tank explodes in the original, with how many times each was seen in 21 deaths
+ * (docs/ORIGINAL.md, "Death explosions"), and the weapon each is like. One is drawn by chance.
+ */
+export const DEATH_KINDS = [
+  { death: "baby-nuke", weapon: "baby-nuke", seen: 3 },
+  { death: "nuke", weapon: "nuke", seen: 2 },
+  { death: "funky-bomb", weapon: "funky-bomb", seen: 2 },
+  { death: "napalm", weapon: "napalm", seen: 2 },
+  { death: "beam", weapon: "laser", seen: 3 },
+  { death: "sparks", weapon: "riot-blast", seen: 2 },
+  { death: "dirt", weapon: "dirt-ball", seen: 1 },
+  { death: "missile", weapon: "missile", seen: 1 },
+  { death: "vanish", weapon: DEFAULT_WEAPON, seen: 5 }
+] as const;
+
+export type DeathKind = (typeof DEATH_KINDS)[number]["death"];
+
+/** Which way a tank explodes: by chance, but the same whenever the same tank dies at the same place. */
+export function deathKind(tank: TankState): (typeof DEATH_KINDS)[number] {
+  const all = DEATH_KINDS.reduce((sum, kind) => sum + kind.seen, 0);
+  let left = scatter(tank.id + 0.5, tank.x, tank.y) * all;
+  for (const kind of DEATH_KINDS) {
+    left -= kind.seen;
+    if (left < 0) return kind;
+  }
+  return DEATH_KINDS[0];
+}
+
+/**
+ * The explosion of a tank that was destroyed, waiting to go off where the tank is. What it does to the
+ * others is done in the name of the one who destroyed the tank.
+ */
+export function deathShot(tank: TankState, by: number, id: number, kind = deathKind(tank)): Shot {
+  return {
+    id,
+    owner: by,
+    weapon: kind.weapon,
+    death: { kind: kind.death, tank: tank.id },
+    x: Math.round(tank.x),
+    y: Math.round(tank.y - TANK_HEIGHT / 2),
+    // What goes off at the tank goes up from it
+    vx: 0,
+    vy: -1,
+    wait: DEATH_DELAY
+  };
+}
+
+/** Half the width of the beam that a tank can go up in, in pixels: about 8 pixels of the original wide. */
+export const DEATH_BEAM = 8;
+/** How many rays of sparks burst from a tank, and how far each reaches at most, in pixels. Our own values. */
+const SPARK_RAYS = 9;
+const SPARK_REACH = 60 * ORIGINAL_SCALE;
+
+/** A destroyed tank explodes, in one of the ways of DEATH_KINDS. */
+function deathBlast(
+  field: FieldState,
+  shot: Shot,
+  events: ShotEvent[],
+  world: World,
+  nextId: () => number,
+  flying: Shot[]
+) {
+  const weapon = findWeapon(shot.weapon) ?? WEAPONS[0];
+  const tank = field.tanks.find(({ id }) => id === shot.death?.tank);
+  const at = tank
+    ? { x: Math.round(tank.x), y: Math.round(tank.y - TANK_HEIGHT / 2) }
+    : { x: Math.round(shot.x), y: Math.round(shot.y) };
+  const settle = settling(world);
+  switch (shot.death?.kind) {
+    case "vanish":
+      // It is gone, with nothing to be seen
+      return;
+    case "napalm": {
+      const x = Math.min(field.width - 1, Math.max(0, at.x));
+      const ground = field.terrain.map((_, column) => groundAt(field.terrain, column, field.height));
+      flying.push({ ...shot, death: undefined, x, y: at.y, vx: 0, vy: 0, spill: { left: weapon.amount ?? 0, ground } });
+      return;
+    }
+    case "beam": {
+      // A beam of light from the top of the field to the bottom, through the tank: it burns a shaft
+      // through the dirt and hurts the tanks it goes through as a Laser does
+      events.push({ event: "beam", x1: at.x, y1: 0, x2: at.x, y2: field.height, weapon: "death-beam" });
+      const ops: TerrainOp[] = [];
+      for (let y = 0; y <= field.height; y += DEATH_BEAM) ops.push({ op: "carve", x: at.x, y, r: DEATH_BEAM });
+      const to = (tank: TankState) =>
+        (tank.laserproof && tank.shield > 0) || Math.abs(tank.x - at.x) > DEATH_BEAM + widthOf(tank) / 2
+          ? 0
+          : weapon.damage;
+      changeField(field, [...ops, ...settle], { to, through: true }, shot.owner, events, world);
+      return;
+    }
+    case "sparks": {
+      // Sparks burst up and to the sides, and burn rays of holes into the dirt they fly through. They hurt no one.
+      events.push({ event: "explode", ...at, radius: CHARGE_START, weapon: weapon.id });
+      const ops: TerrainOp[] = [];
+      for (let ray = 0; ray < SPARK_RAYS; ray++) {
+        const angle = Math.PI * (0.05 + (0.9 * (ray + scatter(shot.id, ray, 1))) / SPARK_RAYS);
+        const reach = SPARK_REACH * (0.4 + 0.6 * scatter(ray, shot.id, 2));
+        for (let distance = 8; distance <= reach; distance += 8) {
+          const x = Math.round(at.x + Math.cos(angle) * distance);
+          ops.push({ op: "carve", x, y: Math.round(at.y - Math.sin(angle) * distance), r: 4 });
+        }
+      }
+      changeField(field, [...ops, ...settle], null, shot.owner, events, world);
+      return;
+    }
+    case "funky-bomb":
+      detonate(field, weapon, at, shot, events, world);
+      flying.push(...funkyBombs({ ...shot, ...at }, at, weapon, nextId));
+      return;
+    default:
+      detonate(field, weapon, at, shot, events, world);
+  }
+}
+
 /**
  * Moves the projectiles one step of the simulation forward, and makes what follows happen to the
  * field: an explosion destroys the dirt around it, the dirt above falls, and the tanks come down
@@ -874,6 +1033,10 @@ export function stepShots(
         const tank = field.tanks.find(({ id: tankId }) => tankId === id);
         if (tank) damageTank(tank, damage, shot.owner, events);
       }
+      continue;
+    }
+    if (shot.death) {
+      deathBlast(field, shot, events, world, nextId, flying);
       continue;
     }
     const weapon = findWeapon(shot.weapon) ?? WEAPONS[0];
@@ -1065,34 +1228,7 @@ export function stepShots(
       const at = { x: Math.round(hit.x), y: Math.round(hit.y) };
       const r = shot.size === undefined ? undefined : Math.round(blastRadius(weapon) * shot.size);
       detonate(field, weapon, at, shot, events, world, r, shot.part);
-      if (weapon.kind === "funky" && !shot.warhead) {
-        // A Funky Bomb throws bombs around where it went off: each of them explodes where it comes down
-        for (let i = 0; i < FUNKY_BOMBS; i++) {
-          // By turns to the left and to the right, so that as many go each way, each to a distance of its
-          // own by chance: more of them near, some far
-          const side = (i + (scatter(shot.id, at.x, 0) < 0.5 ? 0 : 1)) % 2 === 0 ? -1 : 1;
-          const reach = side * funkyThrow(scatter(at.x + 1, shot.id, i)) * FUNKY_REACH * ORIGINAL_SCALE;
-          const up = FUNKY_SPEED * (0.8 + 0.4 * scatter(at.x, shot.id, i + FUNKY_BOMBS));
-          // On level ground a bomb thrown up at this speed is in the air for this long
-          const time = (2 * up) / GRAVITY;
-          // From seven tenths of the size of the weapon to nearly half as large again
-          const size = 0.7 + 0.7 * scatter(shot.id + 1, at.x, i);
-          flying.push({
-            ...shot,
-            ...at,
-            id: nextId(),
-            blastGroup: shot.blastGroup ?? shot.id,
-            warhead: true,
-            leaving: blastRadius(weapon),
-            part: i,
-            // They are thrown one after another, the first at once
-            ...(i > 0 ? { wait: Math.round(i * FUNKY_GAP * STEPS_PER_SECOND) } : {}),
-            size,
-            vx: reach / time,
-            vy: -up
-          });
-        }
-      }
+      if (weapon.kind === "funky" && !shot.warhead) flying.push(...funkyBombs(shot, at, weapon, nextId));
     } else if (to.x < -BORDER || to.x > field.width + BORDER || to.y >= field.height) {
       // Past the sides a projectile is gone. Above the field it flies on: it comes back down.
     } else if (weapon.kind === "mirv" && !shot.warhead && shot.vy < 0 && vy >= 0) {
@@ -1113,6 +1249,11 @@ export function stepShots(
     } else {
       flying.push({ ...shot, ...to, vx, vy, leaving: leaving || undefined, ...(repelled ? { repelled } : {}) });
     }
+  }
+  // A tank that was destroyed explodes a moment later, in the name of the one who destroyed it
+  for (const event of events) {
+    const tank = event.event === "damage" && event.energy === 0 && field.tanks.find(({ id }) => id === event.id);
+    if (tank && event.event === "damage") flying.push(deathShot(tank, event.by, nextId()));
   }
   const ready = flying.filter((shot) => shot.settlement?.steps === 0);
   if (ready.length > 0) {
