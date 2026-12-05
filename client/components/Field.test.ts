@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  showsExplosion,
   atEdge,
   BURN_TIME,
   drainTanks,
@@ -417,5 +418,13 @@ describe("drainTanks", () => {
   it("shows energy that a tank gains at once", () => {
     const shown = new Map<number, number>([[1, 20]]);
     expect(drainTanks([tank], shown, 0.016)[0].energy).toBe(100);
+  });
+});
+
+describe("showsExplosion", () => {
+  it("draws no explosion for a dirt weapon, as in the original, and one for the others", () => {
+    expect(showsExplosion("ton-of-dirt")).toBe(false);
+    expect(showsExplosion("dirt-ball")).toBe(false);
+    expect(showsExplosion("missile")).toBe(true);
   });
 });

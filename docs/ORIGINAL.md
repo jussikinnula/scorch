@@ -302,6 +302,17 @@ Measured at 640x480 by buying Fuel Tanks in the shop and moving a tank with the 
 
 SCORCH (`shared/sim/move.ts`) takes a step of a pixel of the original (2 of its own), one unit for it and one more for each pixel of the original climbed, refuses a step of more than three pixels of the original up, and makes a tank that goes down more than three slide on and fall, with the fall damage of a fall with the ground and a parachute when one is worth opening. The limit of three up is our own value inside the measured range, the same as that of slipping. As in the original, a tank of SCORCH stands on the highest ground under its width, when it moves and when the ground goes from under it (`standBelow` in `shared/sim/terrain.ts`): it rides over a dip narrower than itself, and falls only when the ground under all of it is gone. A slide happens at once in the simulation; the screen shows the tank sliding along the ground (`SLIDE_SPEED`, our own value) and falling where the ground drops. On uneven ground the screen draws a tank down on the lowest ground under it, at most half its height lower than where it stands (`SINK_MOST`, our own value), so that it does not seem to hover; what hits it is still where it stands. In the original fuel can only be used in the classic mode; SCORCH lets a tank move in the live mode too, at most 20 pixels of the original a second (`MOVE_INTERVAL`, our own value).
 
+### Dirt weapons
+
+Measured at 640x480 with no wind, firing a Ton of Dirt, a Dirt Ball and a Dirt Clod and grabbing the screen about every 50 to 80 ms (`dirt.py` in the scratch of the measurement, built on the shop and in-game drivers of `icons.py`).
+
+- **There is no explosion.** Where the projectile lands, a whole ball of dirt is there in the next frame, in one go: it does not grow, and nothing like fire is drawn. The ball is of a speckled dirt colour.
+- **The ball is of the radius of the equipment list**: about 70 pixels for the Ton of Dirt, 35 for the Dirt Ball and 20 for the Dirt Clod.
+- **What of the ball has nothing under it falls a moment later, all at once**: for the Ton of Dirt about 150 ms (three frames) after the ball came. The part that rests on dirt stays round, as a dome.
+- A tank in the ball is buried, not harmed, and is still drawn over the dirt.
+
+SCORCH draws no explosion for a dirt weapon (`showsExplosion` in `client/components/Field.tsx`), adds the ball at once, and lets what hangs fall `DIRT_HOLD` (150 ms, the measured value) later (`shared/sim/shots.ts`).
+
 ### Scoring (first finding)
 
 With the Standard scoring and no cash at start, the rankings after a round that a tank ended by destroying itself were: the survivor one win and $5,000, the one that destroyed itself no wins and $-1,500. So surviving a round is worth money, destroying oneself costs, and the money of a player can be negative.
