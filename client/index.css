@@ -1744,11 +1744,6 @@ input::placeholder {
   }
 }
 
-/* What an item costs and how many the player owns stay on one row under its name */
-.shop__name small {
-  white-space: nowrap;
-}
-
 .shop__name {
   min-width: 0;
 }

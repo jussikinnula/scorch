@@ -39,7 +39,8 @@ export default function Shop({ money, counts, ready, time, armsLevel, mobile = t
               <span className="shop__name">
                 {weapon.name}
                 <small>
-                  {weapon.bundle} for {formatMoney(weapon.price)} · own {owned}
+                  {/* Broken, when the row is too narrow, only before how many the player owns, not under the buttons */}
+                  {`${weapon.bundle}\u00a0for\u00a0${formatMoney(weapon.price)} ·\u00a0own\u00a0${owned}`}
                 </small>
               </span>
               <button
