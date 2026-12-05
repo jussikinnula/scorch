@@ -1305,6 +1305,34 @@ a.button {
   color: var(--dim);
 }
 
+/* The buttons that move the tank with its fuel */
+
+.move {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  margin: 0.6rem auto 0;
+}
+
+.bar .move {
+  margin: 0;
+}
+
+.move__button {
+  min-width: 2.75rem;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.move__fuel {
+  min-width: 5.5rem;
+  text-align: center;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
 /* The look of the original: its text font, a stencil for the name of the game, and panels and
    buttons of metal. This is laid over what is above: the rules above say where things are and how
    large, these say what they are made of. */

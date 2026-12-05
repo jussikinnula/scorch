@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 19;
+export const PROTOCOL_VERSION = 20;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -160,7 +160,7 @@ export interface RoomSettings {
 /**
  * The looks of a tank, which a player chooses when joining. As in the original there are seven, and
  * they differ only in looks, with two exceptions: the bunker has no wheels or treads, so it is a fixed
- * emplacement (it will not be able to use fuel), and the triple turret is for computer players only:
+ * emplacement, which cannot buy or use fuel, and the triple turret is for computer players only:
  * it fires three Missiles or Baby Missiles at a time. The shapes are our own drawings; how wide each
  * is, and so how wide it is hit, follows the tanks of the original (TANK_WIDTHS in shared/sim/field.ts).
  */
@@ -169,6 +169,8 @@ export type TankType = (typeof TANK_TYPES)[number];
 /** The types a player can choose: all but the triple turret. */
 export const PLAYER_TANK_TYPES: readonly TankType[] = TANK_TYPES.filter((type) => type !== "triple");
 export const DEFAULT_TANK: TankType = "tank";
+/** Whether a tank of a type moves with fuel: all but the bunker, a fixed emplacement. */
+export const canMove = (type: TankType) => type !== "bunker";
 
 export interface PlayerInfo {
   /** The number of the player in the room, from 0. It also picks the colour of the tank. */
@@ -438,6 +440,13 @@ export type ClientMessage =
   | { type: "use"; item: string }
   /** A player fires the tank, with the aim and the weapon it has. */
   | { type: "fire" }
+  /**
+   * A player moves the tank a step to the left (-1) or to the right (1) with its fuel: in the classic
+   * mode on its own turn before it fires. Held, it is sent again every MOVE_INTERVAL (shared/sim/move.ts):
+   * steps that come sooner are dropped. The tanks are told to those who show the field with "terrain",
+   * and the fuel left to the player with "weapons".
+   */
+  | { type: "move"; direction: -1 | 1 }
   /** A player says something in a speech bubble above the tank. */
   | { type: "say"; text: string };
 
@@ -590,6 +599,8 @@ export function isClientMessage(value: unknown): value is ClientMessage {
       return isId(message.weapon);
     case "use":
       return isId(message.item);
+    case "move":
+      return message.direction === -1 || message.direction === 1;
     case "say":
       return isText(message.text, MAX_SAY_LENGTH);
     default:

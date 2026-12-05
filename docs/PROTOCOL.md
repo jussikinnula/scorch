@@ -64,6 +64,10 @@ its `width` by its type, which is where it is hit. A client may choose any
 type but `triple`, which only the computer players of a game in the browser have: it fires three
 Missiles or Baby Missiles at a time.
 
+### Fuel and moving
+
+Protocol 20 adds `move { direction }`, with which a player moves the tank a step to the left (-1) or to the right (1) with its fuel (see "Moving with fuel" below).
+
 ### Round scenery and weather
 
 Protocol 17 adds the authoritative round scenery to `field`: the sky, terrain palette and seed for
@@ -316,7 +320,22 @@ controller                          server                          those who sh
 - A player of an online game is not sent its own `aim` back: its page shows the turret of its own tank from its own controls at once, on anyone's turn.
 - **A parachute** is not used: one opens by itself when the tank falls far enough to lose more than five of its energy, and takes all the damage of that fall.
 - `use` is answered with `energy`, which also tells what is left of the shield, and with `weapons`. Those who show the field are sent the tanks again (a `terrain` with no changes), whose `shield` and `shieldMax` they draw as a ring around the tank. `use` is refused with `no-weapon` when the player has none of the item or it is not one that is used, with `destroyed` for a tank that is gone, and with `wrong-phase` outside a round.
-- The rest of the accessories of the original (the other shields, the guidance systems, fuel, Auto Defense) come later.
+- The rest of the accessories of the original (the guidance systems, Auto Defense) come later.
+
+### Moving with fuel
+
+```
+controller                          server                          those who show the field
+  │ ── move { direction: 1 } ───────▶ │
+  │ ◀── weapons { selected, counts } ─ │ ── terrain { changes: [], tanks } ─▶
+```
+
+- **Fuel** (`"fuel"`) is bought in the shop as the other accessories are, a hundred units for $10,000 (the ten Fuel Tanks of ten units of the original), up to 990. It is in the `counts` of `weapons` in units. A fixed emplacement (a tank of the type `bunker`) is not sold any: `buy` is refused with `not-allowed`.
+- `move { direction }` takes the tank a step: a pixel of the original, 2 of the field. The step takes a unit of fuel and a unit more for each pixel of the original that the tank climbs (`shared/sim/move.ts`). A step that would climb more than three pixels of the original, or go past the end of the field, does not happen, costs nothing and is not refused: the player may hold the button against a wall.
+- A step down of more than three pixels of the original makes the tank slip: it slides on as long as the ground goes down, and falls where it stops. The fall takes energy from it as a fall with the ground does, and a parachute opens for it in the same way; the player is sent `energy` when it does.
+- A held button sends `move` again every `MOVE_INTERVAL` (50 ms): the server drops the steps that come sooner, so that a tank moves at most 20 pixels of the original a second.
+- In the classic mode a tank moves only on its own turn, before the shot: otherwise `move` is refused with `not-your-turn`. In the live mode it moves at any time.
+- `move` is refused with `no-weapon` when the tank does not have the fuel for the step, with `not-allowed` for a fixed emplacement, with `destroyed` for a tank that is gone, and with `wrong-phase` outside a round. The player is sent `weapons` with the fuel left, and those who show the field the tanks.
 
 ### Turns: classic and live
 

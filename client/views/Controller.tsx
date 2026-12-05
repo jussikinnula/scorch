@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 
-import { AIM_INTERVAL, MAX_ANGLE, MAX_ENERGY, MIN_ANGLE, MIN_POWER, RoomState } from "../../shared/protocol";
+import { AIM_INTERVAL, canMove, MAX_ANGLE, MAX_ENERGY, MIN_ANGLE, MIN_POWER, RoomState } from "../../shared/protocol";
 import { WEAPONS } from "../../shared/weapons";
 import { playerColor } from "../colors";
 import AimBar from "../components/AimBar";
@@ -8,6 +8,7 @@ import AimControl from "../components/AimControl";
 import FireControl from "../components/FireControl";
 import GearControl from "../components/GearControl";
 import LeaveButton from "../components/LeaveButton";
+import MoveControl from "../components/MoveControl";
 import PlayerList from "../components/PlayerList";
 import SayControl from "../components/SayControl";
 import Shop from "../components/Shop";
@@ -189,7 +190,17 @@ export default function Controller({ api, room, online = false, field, onAim, st
     api.send({ type: "weapon", weapon });
   };
 
-  // In an online game the keys work as in the original: the arrows aim, the space bar fires, Tab changes the weapon
+  /** Takes a step with the fuel of the tank. */
+  const moveTank = (direction: -1 | 1) => api.send({ type: "move", direction });
+  // The fuel of the tank, and whether it can be used now: not by a fixed emplacement, and in the
+  // classic mode only on the player's own turn, before the shot
+  const fuel = weapons?.counts.fuel ?? 0;
+  const mobile = state?.players.some((player) => player.id === self && canMove(player.tank)) ?? false;
+  const canMoveNow =
+    mobile && fuel > 0 && energy > 0 && result === null && (state?.settings.turns === "live" || myTurn);
+
+  // In an online game the keys work as in the original: the arrows aim, the space bar fires, Tab changes
+  // the weapon. A and D move the tank, which the original does with the arrows of its own panel.
   const canAim = online && state?.phase === "playing" && aim !== null && energy > 0 && result === null;
   const keys = useRef<(event: KeyboardEvent) => void>(() => {});
   keys.current = (event) => {
@@ -208,6 +219,12 @@ export default function Controller({ api, room, online = false, field, onAim, st
       " ": () => {
         if (!event.repeat && (!turn || myTurn) && reload.until <= performance.now()) fire();
       },
+      a: () => {
+        if (canMoveNow) moveTank(-1);
+      },
+      d: () => {
+        if (canMoveNow) moveTank(1);
+      },
       Tab: () => {
         if (!weapons) return;
         const owned = WEAPONS.filter((weapon) => !Number.isFinite(weapon.bundle) || weapons.counts[weapon.id] > 0);
@@ -215,7 +232,7 @@ export default function Controller({ api, room, online = false, field, onAim, st
         chooseWeapon(owned[(now + (event.shiftKey ? owned.length - 1 : 1)) % owned.length].id);
       }
     };
-    const change = changes[event.key];
+    const change = changes[event.key.length === 1 ? event.key.toLowerCase() : event.key];
     if (!change) return;
     event.preventDefault();
     change();
@@ -304,6 +321,7 @@ export default function Controller({ api, room, online = false, field, onAim, st
               {weapons && (
                 <GearControl compact counts={weapons.counts} energy={energy} shield={shield} onUse={useItem} />
               )}
+              {mobile && fuel > 0 && <MoveControl fuel={fuel} disabled={!canMoveNow} onMove={moveTank} />}
               <FireControl
                 reloadedAt={reload.until}
                 reloadTime={reload.time}
@@ -432,6 +450,7 @@ export default function Controller({ api, room, online = false, field, onAim, st
             onChange={changeAim}
           />
           {weapons && <WeaponControl selected={weapons.selected} counts={weapons.counts} onSelect={chooseWeapon} />}
+          {mobile && fuel > 0 && <MoveControl fuel={fuel} disabled={!canMoveNow} onMove={moveTank} />}
           <FireControl
             reloadedAt={reload.until}
             reloadTime={reload.time}
@@ -458,6 +477,7 @@ export default function Controller({ api, room, online = false, field, onAim, st
             ready={state.shop.ready.includes(me.id)}
             time={shopTime}
             armsLevel={state.settings.armsLevel}
+            mobile={canMove(me.tank)}
             onBuy={(weapon) => api.send({ type: "buy", weapon })}
             onSell={(weapon) => api.send({ type: "sell", weapon })}
             onReady={() => api.send({ type: "ready" })}

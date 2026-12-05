@@ -1,5 +1,5 @@
 import { ACCESSORIES, findAccessory } from "./accessories";
-import { findWeapon, WEAPONS } from "./weapons";
+import { findWeapon, MAX_ITEMS, WEAPONS } from "./weapons";
 
 /** What the shop sells: a weapon or an accessory. */
 export interface Item {
@@ -11,12 +11,17 @@ export interface Item {
   bundle: number;
   /** The lowest arms level (0-4) of a game where it can be bought. */
   armsLevel: number;
+  /** How many a player can have at most, when it is not MAX_ITEMS. */
+  most?: number;
 }
 
 /** Everything the shop knows of, the weapons first. */
 export const ITEMS: readonly Item[] = [...WEAPONS, ...ACCESSORIES];
 
 export const findItem = (id: string): Item | undefined => findWeapon(id) ?? findAccessory(id);
+
+/** How many of an item a player can have at most. */
+export const mostOf = (item: Item) => item.most ?? MAX_ITEMS;
 
 /**
  * The money of the game: what a player earns in a round, and what is done with it between the

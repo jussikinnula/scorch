@@ -12,6 +12,16 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.5.0 – 2026-12-05
+
+### Added
+
+- Fuel Tank in the shop: 100 units of fuel for $10,000, as in the original.
+- Move your tank with fuel: hold the arrow buttons beside the fuel, or press A and D in an online game. A step takes a unit of fuel, and a unit more for each pixel climbed.
+- A tank cannot climb a slope that is too steep, and down a steep slope it slips, slides to the bottom and is hurt by the fall unless a parachute opens.
+- In the classic mode a tank moves on its own turn before it fires; in the live mode at any time, but not faster than a set speed.
+- The Bunker is a fixed emplacement: it cannot buy fuel or move.
+
 ## 0.4.0 – 2026-12-05
 
 ### Added

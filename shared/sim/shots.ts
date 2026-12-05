@@ -26,7 +26,7 @@ import { flow, groundAt, groundBelow, isDirt, TerrainOp, applyTerrainOp } from "
  * step of the original takes is ours to choose: with this, a shot across the whole field at 45
  * degrees is in the air for three seconds.
  */
-const ORIGINAL_SCALE = 2;
+export const ORIGINAL_SCALE = 2;
 const ORIGINAL_STEP = 0.0375;
 
 /** How many times a second the simulation moves the projectiles. */
