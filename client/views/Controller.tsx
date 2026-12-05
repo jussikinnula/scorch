@@ -41,6 +41,8 @@ interface Props {
   onAim?: (aim: { angle: number; power: number }) => void;
   /** Whether the round has a storm sky: it has music of its own. */
   storm?: boolean;
+  /** What can be done when the game is finished, e.g. play again: shown in a row with the button that leaves. */
+  endActions?: React.ReactNode;
 }
 
 /** Why this device cannot be a controller of the room. */
@@ -56,7 +58,16 @@ const PROBLEMS: Record<Problem, string> = {
 const ENDINGS: Record<Ending, string> = { won: "Victory!", lost: "Defeat", draw: "It's a draw!" };
 
 /** A controller of a hotseat game: the lobby before the game, and the controls of the tank during it. */
-export default function Controller({ api, room, online = false, field, onAim, storm, localPlayerKey }: Props) {
+export default function Controller({
+  api,
+  room,
+  online = false,
+  field,
+  onAim,
+  storm,
+  localPlayerKey,
+  endActions
+}: Props) {
   const [state, setState] = useState<RoomState | null>(null);
   const [self, setSelf] = useState<number | null>(null);
   const selfNow = useRef<number | null>(null);
@@ -504,7 +515,14 @@ export default function Controller({ api, room, online = false, field, onAim, st
           <Standings players={state.players} self={me.id} />
         </>
       )}
-      <LeaveButton onLeave={leave} />
+      {state.phase === "finished" && endActions ? (
+        <div className="controller__end">
+          {endActions}
+          <LeaveButton onLeave={leave} />
+        </div>
+      ) : (
+        <LeaveButton onLeave={leave} />
+      )}
     </section>
   );
 }

@@ -28,6 +28,7 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 - A tank that slips is seen sliding down the slope and falling, not jumping to the bottom.
 - A tank on uneven ground is drawn down on its lower side, so that it does not seem to hover.
 - An explosion blows away the traces it covers, of a Smoke Tracer and of every shot.
+- At the end of a game Play again, Change settings and Leave the game are on one row under the standings.
 
 ### Fixed
 

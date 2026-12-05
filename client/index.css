@@ -783,6 +783,18 @@ a.button {
   margin-top: 2rem;
 }
 
+/* When the game is over: playing again first, and leaving last, on one row under the standings */
+.controller__end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+.controller__end .controller__leave {
+  margin: 0 0 0 auto;
+}
+
 /* The choice of the weapon, on the phone */
 
 .weapon {

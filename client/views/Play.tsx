@@ -79,6 +79,26 @@ export default function Play({ api, room, localPlayerKey, onSettings }: Props) {
           localPlayerKey={localPlayerKey}
           onAim={setAim}
           storm={field?.scenery?.sky === "storm"}
+          endActions={
+            host ? (
+              <>
+                <button
+                  className="button button--primary"
+                  disabled={!api.connected}
+                  onClick={() => {
+                    playAgain.current = api.send({ type: "lobby" });
+                  }}
+                >
+                  Play again
+                </button>
+                {onSettings && (
+                  <button className="button" onClick={onSettings}>
+                    Change settings
+                  </button>
+                )}
+              </>
+            ) : undefined
+          }
           field={
             state?.phase === "playing" && shown ? (
               <div className="play__field">
@@ -145,24 +165,6 @@ export default function Play({ api, room, localPlayerKey, onSettings }: Props) {
               <p className="note" role="status">
                 {state.players.find((player) => player.id === state.host)?.name ?? "The host"} starts the game.
               </p>
-            )}
-          </section>
-        )}
-        {state?.phase === "finished" && host && (
-          <section className="view">
-            <button
-              className="button button--primary"
-              disabled={!api.connected}
-              onClick={() => {
-                playAgain.current = api.send({ type: "lobby" });
-              }}
-            >
-              Play again
-            </button>
-            {onSettings && (
-              <button className="button" onClick={onSettings}>
-                Change settings
-              </button>
             )}
           </section>
         )}
