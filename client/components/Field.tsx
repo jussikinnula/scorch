@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 
-import { FieldState, PlayerInfo, ShotState, SHOTS_INTERVAL, TankState } from "../../shared/protocol";
+import { DEFAULT_TANK, FieldState, PlayerInfo, ShotState, SHOTS_INTERVAL, TankState } from "../../shared/protocol";
 import { FIELD_WIDTH, SHIELD_RADIUS, TANK_HEIGHT, TANK_WIDTH, TURRET_LENGTH } from "../../shared/sim/field";
 import { EXPLOSION_GROWTH, explosionTime, FALL_GRAVITY } from "../../shared/sim/shots";
 import { groundAt, Terrain } from "../../shared/sim/terrain";
-import { findWeapon, WeaponKind } from "../../shared/weapons";
+import { findWeapon, TRIPLE_SPREAD, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
+import { drawTankBody } from "../tanks";
 import { drawScenery } from "./Scenery";
 import { Bubbles } from "../hooks/useBubbles";
 
@@ -160,13 +161,19 @@ function drawTanks(
 
     // The turret turns around the top of the body: 0 degrees points right and 180 left
     const pivot = { x: tank.x, y: tank.y - TANK_HEIGHT };
-    const angle = (tank.angle * Math.PI) / 180;
+    const type = player?.tank ?? DEFAULT_TANK;
     context.strokeStyle = color;
     context.lineWidth = 3;
     context.lineCap = "round";
     context.beginPath();
-    context.moveTo(pivot.x, pivot.y);
-    context.lineTo(pivot.x + Math.cos(angle) * TURRET_LENGTH, pivot.y - Math.sin(angle) * TURRET_LENGTH);
+    // A triple turret has two more, shorter barrels, turned to each side as its other missiles fly
+    const barrels = type === "triple" ? [0, -TRIPLE_SPREAD, TRIPLE_SPREAD] : [0];
+    for (const turn of barrels) {
+      const angle = (Math.min(180, Math.max(0, tank.angle + turn)) * Math.PI) / 180;
+      const length = turn === 0 ? TURRET_LENGTH : TURRET_LENGTH * 0.75;
+      context.moveTo(pivot.x, pivot.y);
+      context.lineTo(pivot.x + Math.cos(angle) * length, pivot.y - Math.sin(angle) * length);
+    }
     context.stroke();
 
     if (tank.shield > 0) {
@@ -190,14 +197,7 @@ function drawTanks(
       context.stroke();
     }
 
-    // The body: a dome on top of a base
-    context.fillStyle = color;
-    context.beginPath();
-    context.arc(tank.x, pivot.y + 2, TANK_WIDTH / 4, Math.PI, 0);
-    context.fill();
-    context.fillRect(tank.x - TANK_WIDTH / 2, tank.y - TANK_HEIGHT + 2, TANK_WIDTH, TANK_HEIGHT - 2);
-    context.fillStyle = "rgba(0, 0, 0, 0.35)";
-    context.fillRect(tank.x - TANK_WIDTH / 2, tank.y - 4, TANK_WIDTH, 4);
+    drawTankBody(context, type, tank.x, tank.y, color);
 
     if (player) {
       context.font = '16px "IBM VGA", ui-monospace, monospace';

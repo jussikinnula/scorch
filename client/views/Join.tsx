@@ -4,7 +4,8 @@ import { ErrorCode, MAX_NAME_LENGTH } from "../../shared/protocol";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
 import { formatCode } from "../code";
 import { navigate } from "../routes";
-import { loadLastPlayer, loadName, saveName, savePlayerKey } from "../session";
+import TankPicker from "../components/TankPicker";
+import { loadLastPlayer, loadName, loadTank, saveName, savePlayerKey, saveTank } from "../session";
 
 interface Props {
   api: Api;
@@ -27,6 +28,7 @@ const ERRORS: Partial<Record<ErrorCode, string>> = {
  */
 export default function Join({ api, token }: Props) {
   const [name, setName] = useState(loadName);
+  const [tank, setTank] = useState(loadTank);
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Whether the server is being asked if this device already is a player of the game
@@ -43,7 +45,10 @@ export default function Join({ api, token }: Props) {
     if (message.type === "joined") {
       savePlayerKey(message.room, message.playerKey);
       // A device that returned was not asked for a name
-      if (joining) saveName(name.trim());
+      if (joining) {
+        saveName(name.trim());
+        saveTank(tank);
+      }
       // The address of the controller replaces this one, so that going back does not join again
       navigate({ view: "controller", room: message.room }, true);
     } else if (message.type === "error" && message.re === "rejoin") {
@@ -59,7 +64,7 @@ export default function Join({ api, token }: Props) {
   const join = (event: FormEvent) => {
     event.preventDefault();
     setError(null);
-    setJoining(api.send({ type: "join", token, name: name.trim() }));
+    setJoining(api.send({ type: "join", token, name: name.trim(), tank }));
   };
 
   if (checking) {
@@ -86,6 +91,7 @@ export default function Join({ api, token }: Props) {
           autoCapitalize="words"
           autoFocus
         />
+        <TankPicker value={tank} onChange={setTank} />
         <button className="button button--primary" disabled={!api.connected || joining || name.trim() === ""}>
           Join
         </button>

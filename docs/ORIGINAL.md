@@ -119,6 +119,7 @@ Some skies attack by themselves (lightning in Stormy) when Hostile Environment i
 
 - 2–10 tanks, each a human or one of the computer players (Moron, Shooter, Poolshark, Tosser, Chooser, Spoiler, Cyborg, Unknown).
 - Each player has a fixed colour and chooses a name and one of seven tank icons **(seen)**. An icon without wheels or treads is a fixed emplacement, which cannot buy or use fuel. One icon, the triple-turreted tank, is for computer players only in the shareware version: it fires three Missiles or Baby Missiles at a time.
+  - SCORCH has seven types too (`TANK_TYPES` in `shared/protocol.ts`), drawn in shapes of its own: Tank, Heavy tank, Armoured car, Half-track, Hovercraft, Bunker (the fixed emplacement, with no wheels or treads) and Triple turret. Our own values, as they are not measured: every type is hit the same (`TANK_WIDTH` by `TANK_HEIGHT`); a triple turret uses up one missile for its three, and the other two fly from barrels turned 6 degrees to each side (`TRIPLE_SPREAD`). Whether the icons of the original differ in size is still to be measured.
 - The energy of a tank is 0–100. The maximum firing power is ten times the energy (1000 at full strength), and a tank with no energy is dead.
 - The angle is 0–90 from the horizon, to either side.
 - A tank falls when the dirt under it goes, and takes damage from the fall. A tank that lands on another damages it.

@@ -2400,3 +2400,31 @@ select option,
   background: #0b0c0f;
   color: var(--lamp);
 }
+
+/* The choice of the looks of one's tank */
+
+.tank-picker {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 0.4rem;
+}
+
+.tank-picker .tank-picker__types {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 0.4rem;
+}
+
+.tank-picker .tank-picker__type {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.4rem 0.25rem;
+  font-size: 0.85rem;
+}
+
+.tank-picker .note {
+  margin: 0;
+}

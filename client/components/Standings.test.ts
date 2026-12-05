@@ -8,7 +8,8 @@ const player = (id: number, wins: number, money: number): PlayerInfo => ({
   name: `Player ${id}`,
   wins,
   money,
-  connected: true
+  connected: true,
+  tank: "tank"
 });
 
 describe("overallWinner", () => {

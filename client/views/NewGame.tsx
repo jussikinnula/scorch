@@ -4,7 +4,8 @@ import { defaultSettings, MAX_NAME_LENGTH, RoomSettings } from "../../shared/pro
 import LobbySettings from "../components/LobbySettings";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
 import { navigate, toHash } from "../routes";
-import { loadName, saveName, savePlayerKey } from "../session";
+import TankPicker from "../components/TankPicker";
+import { loadName, loadTank, saveName, savePlayerKey, saveTank } from "../session";
 
 interface Props {
   api: Api;
@@ -13,6 +14,7 @@ interface Props {
 /** Setting up a new online game: who starts it, who can join it, and its settings. */
 export default function NewGame({ api }: Props) {
   const [name, setName] = useState(loadName);
+  const [tank, setTank] = useState(loadTank);
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   // The settings of the game that is being set up: they are fixed when the game is created
@@ -28,6 +30,7 @@ export default function NewGame({ api }: Props) {
     if (message.type === "joined" && creating) {
       savePlayerKey(message.room, message.playerKey);
       saveName(name.trim());
+      saveTank(tank);
       navigate({ view: "play", room: message.room });
     } else if (message.type === "error" && message.re === "create") {
       setCreating(false);
@@ -41,7 +44,7 @@ export default function NewGame({ api }: Props) {
 
   const create = (event: FormEvent) => {
     event.preventDefault();
-    setCreating(api.send({ type: "create", mode: "online", name: name.trim(), public: open, settings }));
+    setCreating(api.send({ type: "create", mode: "online", name: name.trim(), public: open, settings, tank }));
   };
 
   return (
@@ -62,6 +65,7 @@ export default function NewGame({ api }: Props) {
           autoComplete="nickname"
           autoCapitalize="words"
         />
+        <TankPicker value={tank} onChange={setTank} />
         <div className="stepper" role="group" aria-label="Who can join">
           <span>Who can join</span>
           <button

@@ -134,8 +134,8 @@ describe("Rooms", () => {
       });
       expect(last(bob, "joined").id).toBe(1);
       const players = [
-        { id: 0, name: "Ann", connected: true, wins: 0, money: 0 },
-        { id: 1, name: "Bob", connected: true, wins: 0, money: 0 }
+        { id: 0, name: "Ann", connected: true, wins: 0, money: 0, tank: "tank" },
+        { id: 1, name: "Bob", connected: true, wins: 0, money: 0, tank: "tank" }
       ];
       for (const who of [screen, ann, bob]) expect(state(who).players).toEqual(players);
     });
@@ -548,12 +548,14 @@ describe("Rooms", () => {
       const { room, playerKey } = last(ann, "joined");
 
       rooms.disconnect(ann);
-      expect(state(screen).players).toEqual([{ id: 0, name: "Ann", connected: false, wins: 0, money: 0 }]);
+      expect(state(screen).players).toEqual([
+        { id: 0, name: "Ann", connected: false, wins: 0, money: 0, tank: "tank" }
+      ]);
 
       const again = member("Ann again");
       rooms.handle(again, { type: "resume", room, playerKey });
       expect(last(again, "joined")).toEqual({ type: "joined", room, id: 0, playerKey });
-      expect(state(screen).players).toEqual([{ id: 0, name: "Ann", connected: true, wins: 0, money: 0 }]);
+      expect(state(screen).players).toEqual([{ id: 0, name: "Ann", connected: true, wins: 0, money: 0, tank: "tank" }]);
     });
 
     it("closes the old connection when a player returns on another one", () => {
@@ -568,7 +570,7 @@ describe("Rooms", () => {
 
       // The old connection going away does not take the player with it
       rooms.disconnect(ann);
-      expect(state(screen).players).toEqual([{ id: 0, name: "Ann", connected: true, wins: 0, money: 0 }]);
+      expect(state(screen).players).toEqual([{ id: 0, name: "Ann", connected: true, wins: 0, money: 0, tank: "tank" }]);
     });
 
     it("returns a device that scans the QR code again to the player it already is", () => {
@@ -585,8 +587,8 @@ describe("Rooms", () => {
       expect(last(again, "joined")).toEqual({ type: "joined", room, id: 0, playerKey });
       expect(last(again, "aim")).toMatchObject({ type: "aim", id: 0 });
       expect(state(screen).players).toEqual([
-        { id: 0, name: "Ann", connected: true, wins: 0, money: 0 },
-        { id: 1, name: "Bob", connected: true, wins: 0, money: 0 }
+        { id: 0, name: "Ann", connected: true, wins: 0, money: 0, tank: "tank" },
+        { id: 1, name: "Bob", connected: true, wins: 0, money: 0, tank: "tank" }
       ]);
     });
 
@@ -686,8 +688,8 @@ describe("Rooms", () => {
       const ann = joinRoom(first, "Ann");
 
       rooms.handle(ann, { type: "join", token: last(second, "token").token, name: "Ann" });
-      expect(state(first).players).toEqual([{ id: 0, name: "Ann", connected: false, wins: 0, money: 0 }]);
-      expect(state(second).players).toEqual([{ id: 0, name: "Ann", connected: true, wins: 0, money: 0 }]);
+      expect(state(first).players).toEqual([{ id: 0, name: "Ann", connected: false, wins: 0, money: 0, tank: "tank" }]);
+      expect(state(second).players).toEqual([{ id: 0, name: "Ann", connected: true, wins: 0, money: 0, tank: "tank" }]);
     });
   });
 
@@ -956,6 +958,34 @@ describe("Rooms", () => {
       expect(of(screen, "shots")[0].shots[0].weapon).toBe("missile");
       vi.advanceTimersByTime(5000);
       expect(last(screen, "explode")).toMatchObject({ radius: 40, weapon: "missile" });
+    });
+
+    it("fires three missiles at a time from a triple turret, for one of them, and one of anything else", () => {
+      const screen = createRoom();
+      const ann = member("Ann");
+      rooms.handle(ann, { type: "join", token: last(screen, "token").token, name: "Ann", tank: "triple" });
+      joinRoom(screen, "Bob");
+      expect(state(screen).players.map((player) => player.tank)).toEqual(["triple", "tank"]);
+      rooms.handle(screen, { type: "settings", settings: { ...state(screen).settings, turns: "live" } });
+      rooms.handle(screen, { type: "start" });
+
+      rooms.handle(ann, { type: "weapon", weapon: "missile" });
+      rooms.handle(ann, { type: "aim", angle: 60, power: 500 });
+      rooms.handle(ann, { type: "fire" });
+      expect(last(ann, "weapons").counts.missile).toBe(4);
+      vi.advanceTimersByTime(50);
+      const shots = of(screen, "shots")[0].shots;
+      expect(shots.map((shot) => shot.weapon)).toEqual(["missile", "missile", "missile"]);
+      // The other two fly to each side of the one that was aimed: lower and so further to the right, and higher
+      const [aimed, left, right] = shots;
+      expect(left.x).toBeGreaterThan(aimed.x);
+      expect(right.x).toBeLessThan(aimed.x);
+
+      vi.advanceTimersByTime(10000);
+      rooms.handle(ann, { type: "weapon", weapon: "nuke" });
+      rooms.handle(ann, { type: "fire" });
+      vi.advanceTimersByTime(50);
+      expect(last(screen, "shots").shots.filter((shot) => shot.owner === 0)).toHaveLength(1);
     });
 
     it("goes back to the Baby Missile when the last one of a weapon is fired", () => {
