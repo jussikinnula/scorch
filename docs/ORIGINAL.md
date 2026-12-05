@@ -334,6 +334,20 @@ Measured in the same way as the rollers (Firing Delay 400, about 26 steps a seco
 
 SCORCH spills all of its Napalm in one step, burns it for 0.9 s (`BURN_TIME` in `client/components/Field.tsx`) with the flames rising in the first 0.2 s (`FLAME_GROWTH`), and lets them go out in the last tenth of the time. The blackened dirt is not done. Our flames flicker; those of the original stand still.
 
+### Diggers
+
+Measured in the same way as the rollers (Firing Delay 400, frames every 30 ms), with one Baby Digger, one Digger and one Heavy Digger, counting the pixels of dirt that became sky (`dug.py` in the scratch of the measurement).
+
+- **A digger eats twisting tunnels**, not straight ones: narrow passages, a pixel or two wide, that wander this way and that and branch, so that what is dug looks like a cave. They spread mostly the way the digger came, over about 100 pixels (Baby Digger and Digger) to 150 (Heavy Digger).
+- **It is quick**: all of the tunnels are there in about a tenth of a second, in three or four frames.
+- **About 0.1 s later the dirt above the tunnels falls**, all at once.
+- The dirt dug out was about 1,700 pixels for the Baby Digger, 3,100 for the Digger and 3,700 for the Heavy Digger.
+- How many heads dig, and how each of them turns, cannot be told from the frames.
+
+SCORCH sends heads into the dirt the way the digger came, a pixel of the original at a step in one of eight ways, each turning by an eighth of a turn to the left or to the right at a step by chance (`walkShot` and `DIG_TURN` in `shared/sim/shots.ts`), and eats a tunnel two pixels of the original wide (the `radius` of the digger) where they go. All of it takes `DIG_TIME` (0.1 s), and the dirt above falls `DIG_HOLD` (0.1 s) later, as measured. How many heads (1, 5 and 7) and how many steps each takes (800, 380 and 380) are our own values, chosen so that about as much dirt is dug out as in the original, over about as wide an area.
+
+The Sandhogs work in another way in the original: their tunnels are straight and thin, in the eight directions of the compass, and the charges go off at their ends. SCORCH keeps its own tunnels for them for now.
+
 ### Scoring (first finding)
 
 With the Standard scoring and no cash at start, the rankings after a round that a tank ended by destroying itself were: the survivor one win and $5,000, the one that destroyed itself no wins and $-1,500. So surviving a round is worth money, destroying oneself costs, and the money of a player can be negative.
@@ -351,7 +365,7 @@ The manual does not give these, and the simulation needs them. They are measured
 **Before phase 1**
 
 - The damage of an explosion by the distance from the tank, for each weapon of phase 1. The energy before and after a hit can be read; what is missing is a good enough place for the explosion. The dotted trace ends several pixels short, and a circle fitted to the crater is thrown off by the traces drawn over the dirt. Next: traces off, and the circle fitted only to the dirt that went.
-- How the weapons of phase 4 behave. SCORCH has its own values for all of this: how far and how high a Leap Frog leaps, how many bombs a Funky Bomb throws (six, one after another; the original throws five to ten) and where (by turns to the left and to the right, to random distances, more of them near), how wide the wedges of the Riot Charge and the Riot Blast are (30 and 40 degrees to each side), and how the nine warheads of a Death's Head spread; how many tunnels the Diggers and the Sandhogs make, how long they are and which way they go, and how strong the charges of the Sandhogs are; and how far a Dirt Charge throws its dirt; how much there is of Liquid Dirt and of Napalm, how runny they are and how hot Napalm is; how many batteries the Plasma Blast and the Laser use and how they are chosen (by the power of the shot), how much they do with each, and that a Plasma Blast leaves the dirt as it is. The radius of 80 that the manual gives the Funky Bomb is taken as how far its bombs are scattered; each of its explosions is of the size of that of a Missile.
+- How the weapons of phase 4 behave. SCORCH has its own values for all of this: how far and how high a Leap Frog leaps, how many bombs a Funky Bomb throws (six, one after another; the original throws five to ten) and where (by turns to the left and to the right, to random distances, more of them near), how wide the wedges of the Riot Charge and the Riot Blast are (30 and 40 degrees to each side), and how the nine warheads of a Death's Head spread; how many tunnels the Sandhogs make, how long they are and which way they go, and how strong their charges are; and how far a Dirt Charge throws its dirt; how much there is of Liquid Dirt and of Napalm, how runny they are and how hot Napalm is; how many batteries the Plasma Blast and the Laser use and how they are chosen (by the power of the shot), how much they do with each, and that a Plasma Blast leaves the dirt as it is. The radius of 80 that the manual gives the Funky Bomb is taken as how far its bombs are scattered; each of its explosions is of the size of that of a Missile.
 - Fall damage by height. SCORCH takes a point of energy for each pixel of the original that a tank falls (`FALL_DAMAGE`), as its own value.
 - The points of the Standard scoring: for damage, for a kill, for surviving, and the penalty for hitting oneself. This also decides the default of Cash at Start in PLAN.md.
 - How interest is paid (on what amount, at which moment, how it is rounded).

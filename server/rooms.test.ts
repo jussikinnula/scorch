@@ -1074,10 +1074,10 @@ describe("Rooms", () => {
       rooms.handle(ann, { type: "aim", angle: 80, power: 300 });
       rooms.handle(ann, { type: "fire" });
       vi.advanceTimersByTime(10000);
-      // Many tellings of the dirt, each with a little more of the tunnels, and the heads among the shots
+      // The tunnels are told as they are dug, in a tenth of a second, and the heads are among the shots
       const digs = all(screen, "terrain").filter((message) => message.changes.some((change) => change.op === "carve"));
-      expect(digs.length).toBeGreaterThan(10);
-      expect(all(screen, "shots").some((message) => message.shots.length === 5)).toBe(true);
+      expect(digs.length).toBeGreaterThan(0);
+      expect(all(screen, "shots").some((message) => message.shots.length === 7)).toBe(true);
       expect(last(screen, "shots").shots).toEqual([]);
 
       rooms.handle(ann, { type: "weapon", weapon: "funky-bomb" });
