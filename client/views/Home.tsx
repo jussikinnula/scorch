@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { FormEvent, useState } from "react";
 
+import { JOIN_CODE_LENGTH, parseJoinCode } from "../../shared/protocol";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
 import { navigate, toHash } from "../routes";
 import { loadLastHost, loadLastPlayer, saveHostKey } from "../session";
@@ -32,6 +33,16 @@ export default function Home({ api }: Props) {
   });
 
   const create = () => setCreating(api.send({ type: "create", mode: "hotseat" }));
+
+  // A code from a screen or from another player, typed or read aloud
+  const [code, setCode] = useState("");
+  const [badCode, setBadCode] = useState(false);
+  const joinWithCode = (event: FormEvent) => {
+    event.preventDefault();
+    const parsed = parseJoinCode(code);
+    setBadCode(parsed === null);
+    if (parsed) navigate({ view: "join", token: parsed });
+  };
 
   return (
     <section className="view home">
@@ -75,6 +86,33 @@ export default function Home({ api }: Props) {
           <p>Everyone on a device of their own.</p>
         </div>
       </div>
+      <form className="home__code" onSubmit={joinWithCode}>
+        <label htmlFor="code">Join with a code</label>
+        <div>
+          <input
+            id="code"
+            value={code}
+            onChange={(event) => {
+              setCode(event.target.value);
+              setBadCode(false);
+            }}
+            // Room for the space or dash that the code may be written with
+            maxLength={JOIN_CODE_LENGTH + 2}
+            placeholder="ABC DEF"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+          />
+          <button className="button" disabled={code.trim() === ""}>
+            Join
+          </button>
+        </div>
+        {badCode && (
+          <p className="error" role="alert">
+            A code has {JOIN_CODE_LENGTH} letters and digits, e.g. ABC DEF.
+          </p>
+        )}
+      </form>
       {!api.connected && (
         <p className="note" role="status">
           Connecting to the server… If it has been asleep, waking it up can take a minute.

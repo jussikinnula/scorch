@@ -14,6 +14,7 @@ import { useFieldView } from "../hooks/useFieldView";
 import { trackOf } from "../sound/music";
 import { useMusic } from "../sound/sound";
 import SoundControls from "../components/SoundControls";
+import { formatCode } from "../code";
 import { toUrl } from "../routes";
 import { loadHostKey, saveHostKey } from "../session";
 
@@ -205,6 +206,11 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
           <>
             <QrCode value={joinUrl} label="QR code for joining the game" />
             <p className="screen__hint">Scan with the camera of your phone to join</p>
+            {token && (
+              <p className="screen__code">
+                or open {new URL(document.baseURI).host} and join with the code <strong>{formatCode(token)}</strong>
+              </p>
+            )}
             {playerTesting && <TestPhoneButton joinUrl={joinUrl} />}
           </>
         ) : (

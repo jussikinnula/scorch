@@ -3,22 +3,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   DEFAULT_MAX_PLAYERS,
+  JOIN_CODE_LENGTH,
   MAX_NAME_LENGTH,
+  MAX_WRONG_CODES,
   RoomState,
   ServerMessage,
   TURN_TIME,
+  WRONG_CODES_PERIOD,
   defaultSettings
 } from "../shared/protocol";
-import Rooms, { JOIN_TOKEN_LENGTH, LINK_TOKEN_LENGTH, ROOM_ID_LENGTH, RoomsOptions } from "./rooms";
+import Rooms, { ROOM_ID_LENGTH, RoomsOptions } from "./rooms";
 
 /** A connection of a test: it collects what the rooms send to it. */
 interface Member {
   name: string;
   messages: ServerMessage[];
   closed: boolean;
+  /** Where the connection comes from. Without one, tries of wrong codes are not counted. */
+  address?: string;
 }
 
-const TOKEN_PERIOD = 30000;
 const ROOM_TIMEOUT = 300000;
 
 describe("Rooms", () => {
@@ -57,7 +61,7 @@ describe("Rooms", () => {
     new Rooms<Member>(
       (to, message) => to.messages.push(message),
       (who) => (who.closed = true),
-      { tokenPeriod: TOKEN_PERIOD, roomTimeout: ROOM_TIMEOUT, seed: 1, maxWind: 0, ...options }
+      { roomTimeout: ROOM_TIMEOUT, seed: 1, maxWind: 0, addressOf: (who) => who.address, ...options }
     );
 
   beforeEach(() => {
@@ -106,8 +110,7 @@ describe("Rooms", () => {
       });
       expect(last(screen, "token")).toEqual({
         type: "token",
-        token: expect.stringMatching(new RegExp(`^[a-z2-9]{${JOIN_TOKEN_LENGTH}}$`)),
-        expiresIn: TOKEN_PERIOD
+        token: expect.stringMatching(new RegExp(`^[a-km-np-z2-9]{${JOIN_CODE_LENGTH}}$`))
       });
       expect(rooms.size).toBe(1);
     });
@@ -206,40 +209,72 @@ describe("Rooms", () => {
     });
   });
 
-  describe("the join token", () => {
-    it("changes, and the previous one still works", () => {
+  describe("the code of a room", () => {
+    it("does not change, so that it can be read aloud and typed", () => {
       const screen = createRoom();
-      const first = last(screen, "token").token;
+      const code = last(screen, "token").token;
 
-      vi.advanceTimersByTime(TOKEN_PERIOD);
-      const second = last(screen, "token").token;
-      expect(second).not.toBe(first);
-
+      vi.advanceTimersByTime(ROOM_TIMEOUT);
+      expect(all(screen, "token")).toHaveLength(1);
       const ann = member("Ann");
-      rooms.handle(ann, { type: "join", token: first, name: "Ann" });
+      rooms.handle(ann, { type: "join", token: code, name: "Ann" });
       expect(last(ann, "joined").id).toBe(0);
-
-      vi.advanceTimersByTime(TOKEN_PERIOD);
-      const bob = member("Bob");
-      rooms.handle(bob, { type: "join", token: first, name: "Bob" });
-      expect(bob.messages).toEqual([{ type: "error", code: "bad-token", re: "join" }]);
-      const cat = member("Cat");
-      rooms.handle(cat, { type: "join", token: second, name: "Cat" });
-      expect(last(cat, "joined").id).toBe(1);
     });
 
-    it("tells a returning screen how long the token is still the newest", () => {
+    it("is the same for a screen that returns", () => {
       const screen = createRoom();
-      vi.advanceTimersByTime(TOKEN_PERIOD + 10000);
       const { room, hostKey } = last(screen, "created");
 
       const again = member("screen again");
       rooms.handle(again, { type: "host", room, hostKey });
-      expect(last(again, "token")).toEqual({
-        type: "token",
-        token: last(screen, "token").token,
-        expiresIn: TOKEN_PERIOD - 10000
-      });
+      expect(last(again, "token")).toEqual({ type: "token", token: last(screen, "token").token });
+    });
+
+    it("can be typed in upper case", () => {
+      const screen = createRoom();
+      const ann = member("Ann");
+      rooms.handle(ann, { type: "join", token: last(screen, "token").token.toUpperCase(), name: "Ann" });
+      expect(last(ann, "joined").id).toBe(0);
+    });
+
+    it("cannot be found by trying: an address with too many wrong codes is refused for a while", () => {
+      const screen = createRoom();
+      const code = last(screen, "token").token;
+      const guesser = () => ({ ...member("guesser"), address: "203.0.113.7" });
+
+      for (let i = 0; i < MAX_WRONG_CODES; i++) {
+        const tries = guesser();
+        rooms.handle(tries, { type: "join", token: `wrong${i}`, name: "Guesser" });
+        expect(tries.messages).toEqual([{ type: "error", code: "bad-token", re: "join" }]);
+      }
+      // Now not even the right code is let in, from this address, also when it asks to return
+      const right = guesser();
+      rooms.handle(right, { type: "join", token: code, name: "Guesser" });
+      rooms.handle(right, { type: "rejoin", token: code, playerKey: "x" });
+      expect(right.messages).toEqual([
+        { type: "error", code: "too-many-codes", re: "join" },
+        { type: "error", code: "too-many-codes", re: "rejoin" }
+      ]);
+
+      // Others are let in
+      const ann = { ...member("Ann"), address: "198.51.100.1" };
+      rooms.handle(ann, { type: "join", token: code, name: "Ann" });
+      expect(last(ann, "joined").id).toBe(0);
+
+      // When the oldest of the wrong tries is old enough, the address can try again
+      vi.advanceTimersByTime(WRONG_CODES_PERIOD);
+      const later = guesser();
+      rooms.handle(later, { type: "join", token: code, name: "Guesser" });
+      expect(last(later, "joined").id).toBe(1);
+    });
+
+    it("counts a wrong code of a returning device too", () => {
+      createRoom();
+      const someone = { ...member("someone"), address: "203.0.113.7" };
+      for (let i = 0; i < MAX_WRONG_CODES; i++)
+        rooms.handle(someone, { type: "rejoin", token: `wrong${i}`, playerKey: "x" });
+      rooms.handle(someone, { type: "rejoin", token: "wrong", playerKey: "x" });
+      expect(errors(someone).pop()).toEqual({ type: "error", code: "too-many-codes", re: "rejoin" });
     });
   });
 
@@ -544,8 +579,7 @@ describe("Rooms", () => {
       rooms.disconnect(ann);
       rooms.handle(screen, { type: "start" });
 
-      // Also in the middle of the game, when nobody new can join, and with a newer token
-      vi.advanceTimersByTime(TOKEN_PERIOD);
+      // Also in the middle of the game, when nobody new can join
       const again = member("Ann again");
       rooms.handle(again, { type: "rejoin", token: last(screen, "token").token, playerKey });
       expect(last(again, "joined")).toEqual({ type: "joined", room, id: 0, playerKey });
@@ -2079,11 +2113,10 @@ describe("Rooms", () => {
         screen: false,
         players: [{ id: 0, name: "Ann", connected: true }]
       });
-      // The token of the link does not change, and is too long to guess
-      const { token, expiresIn } = last(ann, "token");
-      expect(token).toHaveLength(LINK_TOKEN_LENGTH);
-      expect(expiresIn).toBe(0);
-      vi.advanceTimersByTime(TOKEN_PERIOD * 3);
+      // The code of the link does not change
+      const { token } = last(ann, "token");
+      expect(token).toHaveLength(JOIN_CODE_LENGTH);
+      vi.advanceTimersByTime(60000);
       expect(of(ann, "token")).toHaveLength(1);
       const bob = joinOnline(ann, "Bob");
       expect(last(bob, "joined").id).toBe(1);

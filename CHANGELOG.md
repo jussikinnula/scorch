@@ -12,6 +12,18 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.3.0 – 2026-12-05
+
+### Added
+
+- Join a game with its code of six characters: type it on the front page under "Join with a code", or read it aloud to the others.
+- The screen of a hotseat game shows the code under the QR code, and an online game shows it next to its link.
+
+### Changed
+
+- The code of a game no longer changes every 30 seconds: it stays the same as long as the game is there.
+- Trying too many wrong codes stops joining from that address for ten minutes, so that a private game cannot be found by guessing.
+
 ## 0.2.0 – 2026-12-05
 
 ### Added

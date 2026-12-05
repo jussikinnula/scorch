@@ -6,6 +6,7 @@ import SettingsSummary from "../components/SettingsSummary";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
 import { useCountdown } from "../hooks/useCountdown";
 import { useFieldView } from "../hooks/useFieldView";
+import { formatCode } from "../code";
 import { toUrl } from "../routes";
 import Controller from "./Controller";
 
@@ -109,10 +110,15 @@ export default function Play({ api, room, localPlayerKey, onSettings }: Props) {
                     {copied ? "Copied" : "Copy"}
                   </button>
                 </div>
+                {token && (
+                  <p className="play__code">
+                    The code of the game: <strong>{formatCode(token)}</strong>
+                  </p>
+                )}
                 <p className="note">
                   {state.public
                     ? "This game is also listed under Online games."
-                    : "This game is private: only those who have the link can join."}
+                    : "This game is private: only those who have the link or the code can join."}
                 </p>
               </div>
             )}

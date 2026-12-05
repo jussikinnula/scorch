@@ -33,7 +33,7 @@ There are two independent choices: how the game is joined and how the turns go. 
 - The game is started from the screen. It also starts by itself when the maximum number of players has joined.
 - The maximum is set on the screen before the game: 8 by default, at most 10 (see 2.4).
 - The room is not listed anywhere, and it cannot be joined with a room code.
-- A QR code is technically just a link, so it carries a short-lived token that changes about every 30 seconds. A screenshot or a forwarded link goes stale quickly. Nobody has to approve a player who joins.
+- A QR code is technically just a link to the room, with its code of six characters. The same code is shown on the screen, so it can also be read aloud and typed on the front page when the QR code does not work. It does not change while the room is there. Nobody has to approve a player who joins.
 - The QR code is shown in the lobby. During the game the playing field has the whole screen, with no QR code, title or list of players, and nobody new can join. That holds for the whole game, the shop between the rounds included: new players come in only in the lobby, before a game.
 - A device is one player. The server knows the device and keeps what the player chose before the game (the name, the tank, the equipment), so a device that scans the code again, or whose connection was lost, returns to the player it is and cannot join under another name.
 - A player can be removed from the screen in the lobby.
@@ -41,7 +41,7 @@ There are two independent choices: how the game is joined and how the turns go. 
 **Online.** Everyone plays on their own device, which shows both the playing field and the controls. The one who creates the room chooses its visibility:
 
 - Public: the room is in the list of open games, and anyone can join.
-- Private: the room is not in the list. It can only be joined with a link that can be copied, which has a token that cannot be guessed.
+- Private: the room is not in the list. It can only be joined with a link that can be copied, or with its code. An address that tries too many wrong codes is refused for a while, so that the room cannot be found by trying.
 
 The creator of the room is the host (starts the game, changes the settings, removes players). If the host leaves, the one who has been in the room the longest becomes the host.
 
