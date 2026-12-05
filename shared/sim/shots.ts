@@ -319,6 +319,24 @@ export function damageTo(tank: TankState, x: number, y: number, radius: number, 
   return distance >= radius ? 0 : Math.round(most * (1 - distance / radius));
 }
 
+/** Whether a point is on or inside the shield of a tank that is up, and that shield is not of the one who fired. */
+export const onShield = (tank: TankState, x: number, y: number, by: number) =>
+  tank.energy > 0 &&
+  tank.shield > 0 &&
+  tank.id !== by &&
+  Math.hypot(x - tank.x, y - (tank.y - TANK_HEIGHT / 2)) <= SHIELD_RADIUS + 1;
+
+/**
+ * The energy an explosion takes from a tank, when it goes off on its shield. The shield takes it as
+ * a hit on the top of the tank was taken before the projectile met the shield there, so that the
+ * shield lasts as long as it did: the distance from its face counts as from the top of the tank.
+ */
+export function damageOnShield(tank: TankState, x: number, y: number, radius: number, most = 100) {
+  const face = Math.max(0, Math.hypot(x - tank.x, y - (tank.y - TANK_HEIGHT / 2)) - SHIELD_RADIUS);
+  const distance = face + TANK_HEIGHT / 2;
+  return distance >= radius ? 0 : Math.round(most * (1 - distance / radius));
+}
+
 /**
  * A weapon goes off at a point of the field.
  *
@@ -350,9 +368,13 @@ function detonate(
   const cut: TerrainOp = { op: weapon.kind === "dirt" ? "fill" : "carve", ...at, r };
   const settle = settling(world);
   events.push({ event: "explode", ...at, radius: r, weapon: weapon.id, ...(part === undefined ? {} : { part }) });
+  const through = weapon.kind === "sandhog";
   const harm = {
-    to: (tank: TankState) => damageTo(tank, at.x, at.y, r, weapon.damage),
-    through: weapon.kind === "sandhog"
+    to: (tank: TankState) =>
+      !through && onShield(tank, at.x, at.y, by)
+        ? damageOnShield(tank, at.x, at.y, r, weapon.damage)
+        : damageTo(tank, at.x, at.y, r, weapon.damage),
+    through
   };
   if (["blast", "mirv", "funky", "leapfrog", "roller"].includes(weapon.kind)) {
     // The crater opens at full radius. The tanks lose their energy when the blast has faded, so that
@@ -907,8 +929,18 @@ export function stepShots(
         break;
       }
       if (bounced) break;
+      const last = before;
       before = { x, y };
-      const tank = field.tanks.some((candidate) => hitsTank(candidate, x, y));
+      // A shield that is up stops what flies into it from outside, and it goes off on its face. One that
+      // deflects or lifts what comes has done that above
+      const tank = field.tanks.some(
+        (candidate) =>
+          hitsTank(candidate, x, y) ||
+          (!candidate.deflects &&
+            !candidate.repels &&
+            onShield(candidate, x, y, shot.owner) &&
+            !onShield(candidate, last.x, last.y, shot.owner))
+      );
       // The bottom of the field is ground too: what falls down a hole dug to it goes off there
       const bottom = y >= field.height && x >= 0 && x < field.width;
       const stopped = tank || bottom || isDirt(field.terrain, x, y);

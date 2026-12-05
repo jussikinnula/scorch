@@ -44,7 +44,42 @@ export interface Trace {
   part?: number;
   /** When its projectile was first seen to be gone, on the clock of performance.now(). */
   gone?: number;
-  points: { x: number; y: number }[];
+  /** Where it went. A point with gap is where the trace goes on after an explosion took a piece of it. */
+  points: { x: number; y: number; gap?: boolean }[];
+}
+
+/**
+ * Takes away what an explosion covers of the traces: the points inside it, and the line from one
+ * point to the next where it goes through it. What is left of a trace goes on after a gap.
+ */
+export function eraseTraces(traces: Map<number, Trace>, x: number, y: number, radius: number) {
+  const inside = (point: { x: number; y: number }) => Math.hypot(point.x - x, point.y - y) < radius;
+  // Whether the line between two points passes through the explosion
+  const crosses = (a: { x: number; y: number }, b: { x: number; y: number }) => {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const along = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+    return inside({ x: a.x + along * dx, y: a.y + along * dy });
+  };
+  for (const [id, trace] of traces) {
+    if (!trace.points.some(inside) && !trace.points.some((point, i) => i > 0 && crosses(trace.points[i - 1], point))) {
+      continue;
+    }
+    const kept: Trace["points"] = [];
+    let cut = false;
+    trace.points.forEach((point, i) => {
+      if (inside(point)) {
+        cut = true;
+        return;
+      }
+      const before = trace.points[i - 1];
+      const gap = point.gap || cut || (before !== undefined && crosses(before, point));
+      kept.push(gap && kept.length > 0 ? { ...point, gap: true } : { x: point.x, y: point.y });
+      cut = false;
+    });
+    if (kept.length === 0) traces.delete(id);
+    else trace.points = kept;
+  }
 }
 
 export const noAction = (): Action => ({
@@ -684,7 +719,9 @@ function drawAction(
       context.lineJoin = "round";
       context.beginPath();
       points.forEach((point, index) =>
-        index === 0 ? context.moveTo(point.x, point.y) : context.lineTo(point.x, point.y)
+        index === 0 || ("gap" in point && point.gap)
+          ? context.moveTo(point.x, point.y)
+          : context.lineTo(point.x, point.y)
       );
       context.stroke();
     } else {

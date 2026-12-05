@@ -4,6 +4,7 @@ import {
   atEdge,
   BURN_TIME,
   drainTanks,
+  eraseTraces,
   fallTanks,
   flameHeight,
   layoutField,
@@ -171,6 +172,74 @@ describe("sinkTanks", () => {
         ground((x) => (x === 105 ? 700 : 500))
       )[0].y
     ).toBe(500 + SINK_MOST);
+  });
+});
+
+describe("eraseTraces", () => {
+  const line = (points: [number, number][]) => ({ owner: 0, smoke: true, points: points.map(([x, y]) => ({ x, y })) });
+
+  it("takes away the points an explosion covers, and the trace goes on after a gap", () => {
+    const traces = new Map([
+      [
+        1,
+        line([
+          [0, 100],
+          [40, 100],
+          [80, 100],
+          [120, 100],
+          [160, 100]
+        ])
+      ]
+    ]);
+    eraseTraces(traces, 80, 100, 20);
+    expect(traces.get(1)!.points).toEqual([
+      { x: 0, y: 100 },
+      { x: 40, y: 100 },
+      { x: 120, y: 100, gap: true },
+      { x: 160, y: 100 }
+    ]);
+  });
+
+  it("cuts the line between two points that goes through an explosion, and leaves the traces it does not reach", () => {
+    const traces = new Map([
+      [
+        1,
+        line([
+          [0, 100],
+          [200, 100]
+        ])
+      ],
+      [
+        2,
+        line([
+          [0, 300],
+          [200, 300]
+        ])
+      ]
+    ]);
+    eraseTraces(traces, 100, 105, 20);
+    expect(traces.get(1)!.points).toEqual([
+      { x: 0, y: 100 },
+      { x: 200, y: 100, gap: true }
+    ]);
+    expect(traces.get(2)!.points).toEqual([
+      { x: 0, y: 300 },
+      { x: 200, y: 300 }
+    ]);
+  });
+
+  it("forgets a trace that is all gone", () => {
+    const traces = new Map([
+      [
+        1,
+        line([
+          [95, 100],
+          [105, 100]
+        ])
+      ]
+    ]);
+    eraseTraces(traces, 100, 100, 20);
+    expect(traces.has(1)).toBe(false);
   });
 });
 

@@ -3,10 +3,11 @@ import { describe, expect, it } from "vitest";
 
 import { DEFLECT_COST, REPEL_COST, REPEL_WIDTH } from "../accessories";
 import { FieldState, SHOTS_INTERVAL, TankState } from "../protocol";
-import { FIELD_HEIGHT, FIELD_WIDTH, TANK_HEIGHT, TANK_WIDTH, TANK_WIDTHS, TURRET_LENGTH } from "./field";
+import { FIELD_HEIGHT, FIELD_WIDTH, SHIELD_RADIUS, TANK_HEIGHT, TANK_WIDTH, TANK_WIDTHS, TURRET_LENGTH } from "./field";
 import {
   BABY_MISSILE_RADIUS,
   blastRadius,
+  damageOnShield,
   damageTo,
   DIG_SPEED,
   EXPLOSION_GROWTH,
@@ -871,9 +872,19 @@ describe("the accessories of a tank", () => {
     const taken = 100 - field.tanks[1].shield;
     expect(taken).toBeGreaterThan(30);
     expect(events).toContainEqual({ event: "shield", id: 1, amount: taken, by: 0 });
-    // Not a scratch from the explosion: only the fall into the crater hurt, and the two make what a bare tank lost
-    expect(100 - field.tanks[1].energy).toBe(damage - taken);
-    expect(100 - field.tanks[1].energy).toBeLessThan(25);
+    // It went off on the face of the shield, above the tank, not on the tank
+    const blast = events.find((event) => event.event === "explode") as { x: number; y: number };
+    expect(blast.x).toBe(700);
+    expect(Math.abs(600 - TANK_HEIGHT / 2 - SHIELD_RADIUS - blast.y)).toBeLessThanOrEqual(1);
+    // Not a scratch from the explosion: only the fall into the crater hurt
+    expect(100 - field.tanks[1].energy).toBeLessThan(damage - taken);
+  });
+
+  it("go off on the shield of another tank as hitting its top did before, so that a shield lasts as long", () => {
+    const top = { ...shielded(0).tanks[1] };
+    expect(damageOnShield({ ...top, shield: 100 }, 700, 600 - TANK_HEIGHT / 2 - SHIELD_RADIUS, 40, 100)).toBe(
+      damageTo(top, 700, 600 - TANK_HEIGHT, 40, 100)
+    );
   });
 
   it("let through what is more than the shield takes, and are gone then", () => {
