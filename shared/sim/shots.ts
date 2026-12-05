@@ -138,6 +138,9 @@ export function explosionTime(radius: number, weapon?: string) {
   return (400 + radius * 5) * (weapon === "nuke" || weapon === "baby-nuke" || weapon === "plasma-blast" ? 2 : 1);
 }
 
+/** How long the ball of a dirt weapon hangs in the air before what has nothing under it falls, in milliseconds: about 150 in the original. */
+export const DIRT_HOLD = 150;
+
 /** A projectile in the air, or one that rolls along the ground. */
 export interface Shot {
   id: number;
@@ -376,12 +379,19 @@ function detonate(
         : damageTo(tank, at.x, at.y, r, weapon.damage),
     through
   };
+  // Allow one broadcast interval so the terrain update cannot arrive ahead of what is seen.
+  const stepsAt = (ms: number) => Math.ceil(((ms + SHOTS_INTERVAL) * STEPS_PER_SECOND) / 1000);
+  if (weapon.kind === "dirt" && settle.length > 0) {
+    // The ball of dirt is there at once, as in the original, and what of it has nothing under it falls
+    // a moment later (docs/ORIGINAL.md, "Dirt weapons")
+    const steps = stepsAt(DIRT_HOLD);
+    world.settleAfterBlast(at, { ops: settle, steps, crater: { op: cut, at: steps - 1 } }, shot);
+    return;
+  }
   if (["blast", "mirv", "funky", "leapfrog", "roller"].includes(weapon.kind)) {
     // The crater opens at full radius. The tanks lose their energy when the blast has faded, so that
     // nothing is seen to be hurt before the explosion is over, and gravity waits for the fade too.
     const duration = explosionTime(r, weapon.id);
-    // Allow one broadcast interval so the terrain update cannot arrive ahead of the visible blast.
-    const stepsAt = (ms: number) => Math.ceil(((ms + SHOTS_INTERVAL) * STEPS_PER_SECOND) / 1000);
     const steps = stepsAt(duration);
     world.settleAfterBlast(
       at,

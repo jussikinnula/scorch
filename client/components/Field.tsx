@@ -449,6 +449,14 @@ function drawPlasma(context: CanvasRenderingContext2D, x: number, y: number, rad
   context.restore();
 }
 
+/**
+ * Whether what a weapon does when it goes off is drawn as a ball. A dirt weapon draws none: in the original
+ * its ball of dirt is in the ground at once, with no explosion (docs/ORIGINAL.md, "Dirt weapons").
+ */
+export function showsExplosion(weapon: string) {
+  return findWeapon(weapon)?.kind !== "dirt";
+}
+
 /** The colours of what a weapon does when it goes off, from the middle outwards. */
 const EXPLOSION_COLORS: Record<WeaponKind, [string, string, string]> = {
   blast: ["#fff", "#ffe066", "#f0562a"],
@@ -456,6 +464,7 @@ const EXPLOSION_COLORS: Record<WeaponKind, [string, string, string]> = {
   leapfrog: ["#fff", "#c8f76a", "#3fae4a"],
   funky: ["#fff", "#7cf5ff", "#d94cff"],
   roller: ["#fff", "#ffe066", "#f0562a"],
+  // Not drawn (showsExplosion), but every kind has its colours
   dirt: ["#b98a52", "#a3743f", "#8a5f31"],
   riot: ["#fff", "#bfe6ff", "#5aa9e6"],
   charge: ["#fff", "#bfe6ff", "#5aa9e6"],
@@ -770,6 +779,7 @@ function drawAction(
     (explosion) => now - explosion.at < explosionTime(explosion.radius, explosion.weapon)
   );
   for (const explosion of action.explosions) {
+    if (!showsExplosion(explosion.weapon)) continue;
     // The ball of fire grows fast to its full size and then fades
     const age = (now - explosion.at) / explosionTime(explosion.radius, explosion.weapon);
     const radius = Math.max(1, explosion.radius * Math.min(1, age / EXPLOSION_GROWTH));

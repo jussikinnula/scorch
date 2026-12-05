@@ -9,6 +9,7 @@ import {
   blastRadius,
   damageOnShield,
   damageTo,
+  DIRT_HOLD,
   DIG_SPEED,
   EXPLOSION_GROWTH,
   explosionTime,
@@ -448,20 +449,43 @@ describe("the weapons in the air", () => {
 
   it("bury a tank with a dirt weapon: the tank stays where it is, unharmed", () => {
     const field = flatField(600, [{ x: 100 }, { x: 700 }]);
-    const { events } = drop(field, "dirt-ball", 700);
+    const { events } = fly(field, { id: 1, owner: 0, weapon: "dirt-ball", x: 700, y: 300, vx: 0, vy: 0 }, true);
     expect(events[0]).toMatchObject({ event: "explode", radius: 70, weapon: "dirt-ball" });
-    expect(events[1]).toMatchObject({ event: "terrain", ops: [{ op: "fill", x: 700, r: 70 }, { op: "settle" }] });
+    // The ball is there first, and what has nothing under it falls after it
+    const terrain = events.filter((event) => event.event === "terrain");
+    expect(terrain[0]).toMatchObject({ ops: [{ op: "fill", x: 700, r: 70 }] });
+    expect(terrain[1]).toMatchObject({ ops: [{ op: "settle" }] });
     expect(field.tanks[1]).toMatchObject({ y: 600, energy: 100, shield: 0, shieldMax: 0 });
     expect(field.terrain[700][0]).toBeLessThan(600 - TANK_HEIGHT);
   });
 
+  it("show the ball of dirt a moment before what of it hangs falls, as in the original", () => {
+    const field = flatField(600, [{ x: 100 }]);
+    // Over the edge of a cliff: the half of the ball beyond it has nothing under it
+    for (let x = 700; x < FIELD_WIDTH; x++) field.terrain[x] = [];
+    let shots: Shot[] = [{ id: 1, owner: 0, weapon: "dirt-ball", x: 700, y: 300, vx: 0, vy: 0 }];
+    const at: Record<string, number> = {};
+    for (let step = 0; shots.length > 0 && step < 10000; step++) {
+      const result = stepShots(field, shots);
+      for (const event of result.events) {
+        if (event.event === "terrain") at[event.ops[0].op] ??= step;
+      }
+      shots = result.shots;
+    }
+    const hold = at.settle - at.fill;
+    expect(hold).toBeGreaterThanOrEqual((DIRT_HOLD * STEPS_PER_SECOND) / 1000);
+    expect(hold).toBeLessThanOrEqual(((DIRT_HOLD + 2 * SHOTS_INTERVAL) * STEPS_PER_SECOND) / 1000);
+    // The dirt beyond the edge fell to the bottom
+    expect(field.terrain[740][0]).toBeGreaterThan(FIELD_HEIGHT - 70);
+  });
+
   it("hurt a buried tank that fires: its shot goes off at the turret", () => {
     const field = flatField(600, [{ x: 100 }, { x: 700, angle: 90, power: 500 }]);
-    drop(field, "dirt-ball", 700);
+    fly(field, { id: 1, owner: 0, weapon: "dirt-ball", x: 700, y: 300, vx: 0, vy: 0 }, true);
     // A Baby Missile is too small to reach the tank from the end of its turret, a Missile is not
     fly(field, launch(field.tanks[1], 2), true);
     expect(field.tanks[1].energy).toBe(100);
-    drop(field, "dirt-ball", 700);
+    fly(field, { id: 4, owner: 0, weapon: "dirt-ball", x: 700, y: 300, vx: 0, vy: 0 }, true);
     const { events } = fly(field, launch(field.tanks[1], 3, "missile"), true);
     expect(events[0]).toMatchObject({ event: "explode", x: 700 });
     expect(field.tanks[1].energy).toBeGreaterThan(0);
