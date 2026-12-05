@@ -96,12 +96,12 @@ describe("a hotseat game", () => {
       const ann = await openController(backend, token, "Ann");
       clients.push(ann, await openController(backend, token, "Bob"));
       fireEvent.click(await screen.findByRole("button", { name: "Start the game" }, FIND));
-      await vi.waitFor(() => expect(screen.getByLabelText("Wind")).toHaveTextContent(/Wind \d+/), FIND);
+      await vi.waitFor(() => expect(screen.getByLabelText("Wind")).toHaveTextContent(/Wind: \d+/), FIND);
       const shown = screen.getByLabelText("Wind").textContent!;
       let room = (await ann.next("room")).state;
       while (room.phase !== "playing") room = (await ann.next("room")).state;
       const { wind } = room;
-      expect(shown).toBe(wind < 0 ? `◀ Wind ${-wind}` : `Wind ${wind} ▶`);
+      expect(shown).toBe(wind < 0 ? `◀ Wind: ${-wind}` : `Wind: ${wind} ▶`);
     });
 
     it("shows whose turn it is in the classic mode, and passes the turn after a shot", async () => {

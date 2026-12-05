@@ -12,6 +12,14 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.7.0 – 2026-12-05
+
+### Changed
+
+- The skies are those of the original: Plain, Shaded, Stars, Stormy and Sunset with its big yellow sun, and the land is of one flat colour for a round.
+- No names or energy bars over the tanks any more, as in the original: the wind is written in the top right corner of the field.
+- The bar above the field in an online game and in single player looks like the status bar of the original: grey, with black text, the power and the angle first, the name in the colour of the tank and the most power it can fire with.
+
 ## 0.6.3 – 2026-12-05
 
 ### Changed

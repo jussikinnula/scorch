@@ -311,21 +311,19 @@ export default function Controller({
             result?.barHeight ? ({ "--round-bar-height": `${result.barHeight}px` } as React.CSSProperties) : undefined
           }
         >
+          {/* As in the status bar of the original: the name in the colour of the tank, and the most power
+              it can fire with, which is ten times its energy. The wind is written on the field. */}
           <div className="bar__status">
-            <h2 className="bar__name">
-              <span className="players__color" style={{ background: playerColor(me.id) }} />
+            <h2 className="bar__name" style={{ color: playerColor(me.id) }}>
               {me.name}
             </h2>
-            <p className="controller__energy bar__energy" aria-label="Energy">
-              <span
-                style={{
-                  width: `${energy}%`,
-                  background: energy > 50 ? "#2f8f5b" : energy > 25 ? "#b8860b" : "#c0392b"
-                }}
-              />
-              {energy}
+            <p className="bar__max">
+              Max: {energy * 10}
+              <span className="visually-hidden" aria-label="Energy">
+                {energy}
+              </span>
             </p>
-            <Wind wind={state.wind} className="bar__wind" />
+            <Wind wind={state.wind} className="visually-hidden" />
           </div>
           {aim && (
             <div className="bar__aim" inert={energy <= 0 || result !== null}>
