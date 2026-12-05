@@ -78,10 +78,6 @@ const CHARGE_CIRCLES = 8;
 const DIRT_CHARGE_START = 24;
 /** How fast liquid dirt oozes out of where it landed, in pixels of dirt a second. Our own value. */
 export const POUR_SPEED = 6000;
-/** How fast Napalm spills out of where it landed, in pixels of it a second. Our own value. */
-export const NAPALM_SPEED = 1200;
-/** Every how many steps of the simulation it is told where Napalm that still spreads burns. */
-const SPILL_TELL = 3;
 /** Over how many columns Napalm rises by a pixel where it lies: it is runnier than liquid dirt. Our own value. */
 export const NAPALM_REACH = 16;
 /** How thick a film of Napalm sticks to the ground it flows over, in pixels: a slope burns too, not only the hollow under it. Our own value. */
@@ -103,23 +99,19 @@ export const TUNNEL_FAN = 22;
 export const SANDHOG_DIVE = 15;
 /** Half the width of the tunnels of a sandhog, in pixels of the original game. */
 const SANDHOG_TUNNEL = 3;
-/** The fastest a roller starts to roll at, whatever speed it landed with, in pixels a second. */
-export const ROLLER_START_SPEED = 200;
-/** The fastest a roller rolls, in pixels a second. */
-export const ROLLER_MAX_SPEED = 300;
-/** The speed a roller sets off with when it turns back down a slope it could not climb, in pixels a second. */
-export const ROLLER_TURN_SPEED = 40;
-/** How much the ground slows a roller, as a part of gravity. Our own value, as the rest of the rolling: the original is not measured yet. */
-export const ROLLER_FRICTION = 0.25;
 /**
- * A roller feels the slope of the ground over this many pixels ahead, not the step from a pixel to
- * the next: the ground is made of whole pixels, and a gentle slope is a staircase of them.
+ * How fast a roller rolls, in pixels of the original for each of its steps: about 1.6 on level
+ * ground and 1.8 down slopes, counting a pixel sideways and a pixel down alike, and the same from the
+ * start of a slope to its foot (docs/ORIGINAL.md, "Rollers").
  */
-const ROLLER_REACH = 6;
-/** A step up in the ground higher than this, in pixels, is a wall to a roller. */
-const ROLLER_WALL = 6;
-/** How long a roller rolls at most before it explodes, in seconds. */
-export const ROLLER_TIME = 6;
+const ROLLER_STEP = 1.7;
+/** How fast a roller rolls, in pixels a second: a pixel sideways and a pixel down count alike. */
+export const ROLLER_SPEED = (ROLLER_STEP * ORIGINAL_SCALE) / ORIGINAL_STEP;
+/**
+ * How long a roller rolls at most before it explodes, in seconds: on level ground between rubber
+ * walls it would roll for ever. Our own value, longer than a roll across the whole field.
+ */
+export const ROLLER_TIME = 20;
 /** How high above the ground a rolling projectile is shown, in pixels. */
 const ROLLER_HEIGHT = 3;
 
@@ -186,20 +178,21 @@ export interface Shot {
    * a sandhog how many charges it has left after the one at the end of this tunnel.
    */
   /**
-   * Napalm that has landed and spills out: how much of it is left, the tops of the ground it flows
-   * over, the tops of what lies on that ground so far, and for how many steps it has spilled.
+   * Napalm that has landed and spills out: how much of it there is, and the tops of the ground it
+   * flows over.
    */
-  spill?: { left: number; ground: number[]; tops: number[]; steps: number };
+  spill?: { left: number; ground: number[] };
   /** How many batteries an energy weapon uses for this shot. */
   batteries?: number;
   /** Liquid dirt that has landed and oozes out: how much of it is left, in pixels of dirt. */
   pour?: { left: number };
   dig?: { from: { x: number; y: number }; angle: number; done: number; group: number; left?: number };
   /**
-   * A roller that has landed and rolls along the ground: which way (-1 is left), its speed squared
-   * in pixels a second, how far into the next pixel it is, and for how long it has rolled in seconds.
+   * A roller that has landed and rolls along the ground: which way (-1 is left), how far it has
+   * still to go towards the next pixel, the lowest ground it has been on and for how long it has
+   * rolled in seconds.
    */
-  roll?: { direction: 1 | -1; speed2: number; progress: number; time: number };
+  roll?: { direction: 1 | -1; progress: number; low: number; time: number };
   x: number;
   y: number;
   /** The speed in pixels a second. y grows downwards. */
@@ -472,31 +465,24 @@ function laser(field: FieldState, weapon: Weapon, shot: Shot, events: ShotEvent[
 }
 
 /**
- * Moves Napalm that has landed one step of the simulation forward: a little more of it spills out
- * and flows over the ground like a liquid, downhill and into the holes, burning where it lies. When
- * all of it is out it takes energy from the tanks by how deep it lies on them, so a tank in a hollow
- * is hurt the most. The dirt does not burn.
+ * Spills Napalm that has landed: all of it at once, as in the original (docs/ORIGINAL.md, "Napalm"),
+ * flowing over the ground like a liquid, downhill and into the holes, and burning where it lies. It
+ * takes energy from the tanks by how deep it lies on them, so a tank in a hollow is hurt the most.
+ * The dirt does not burn.
  *
- * @returns The Napalm after the step, or null when all of it has spilled.
+ * @returns Null: nothing of it is left to spill.
  */
 function spillShot(field: FieldState, shot: Shot, weapon: Weapon, events: ShotEvent[], world: World): Shot | null {
   const { ground } = shot.spill!;
-  const tops = [...shot.spill!.tops];
-  const amount = Math.min(shot.spill!.left, Math.ceil(NAPALM_SPEED / STEPS_PER_SECOND));
-  const left = shot.spill!.left - amount;
-  const steps = shot.spill!.steps + 1;
-  flow(tops, shot.x, amount, NAPALM_REACH, { under: ground, film: NAPALM_FILM });
+  const tops = [...ground];
+  flow(tops, shot.x, shot.spill!.left, NAPALM_REACH, { under: ground, film: NAPALM_FILM });
   const depths = ground.map((top, x) => top - tops[x]);
-  // Where it burns is told a few times a second while it spreads, and once more when it has stopped
-  if (left === 0 || steps % SPILL_TELL === 0) {
-    const from = depths.findIndex((depth) => depth > 0);
-    let to = depths.length - 1;
-    while (to > from && depths[to] === 0) to--;
-    if (from >= 0) {
-      events.push({ event: "burn", id: shot.id, x: from, depths: depths.slice(from, to + 1), weapon: weapon.id });
-    }
+  const from = depths.findIndex((depth) => depth > 0);
+  let to = depths.length - 1;
+  while (to > from && depths[to] === 0) to--;
+  if (from >= 0) {
+    events.push({ event: "burn", id: shot.id, x: from, depths: depths.slice(from, to + 1), weapon: weapon.id });
   }
-  if (left > 0) return { ...shot, spill: { ground, tops, left, steps } };
   const taken = (tank: TankState) => {
     // As deep as it lies anywhere under the tank or right beside it, where its flames reach the tank: a tank on a
     // ledge over a pool of it burns too. What lies far below does not reach it.
@@ -690,10 +676,10 @@ function scatter(a: number, b: number, c: number) {
 }
 
 /**
- * Moves a roller that is on the ground one step of the simulation forward. It rolls like a ball:
- * going down speeds it up, going up and the ground itself slow it down. Where it cannot go on it
- * turns back if the ground falls behind it, and explodes if it does not: it is in a valley. It also
- * explodes when it reaches a tank, and when it has rolled for too long.
+ * Moves a roller that is on the ground one step of the simulation forward. As in the original it
+ * rolls at an even pace, down slopes and along level ground but never up: where the ground rises
+ * ahead of it, it is in a valley and explodes. It also explodes when it reaches a tank, and when it
+ * has rolled for too long.
  *
  * @returns The roller after the step, or null when it has exploded or rolled off the field.
  */
@@ -714,10 +700,12 @@ function rollShot(field: FieldState, shot: Shot, weapon: Weapon, events: ShotEve
   roll.time += 1 / STEPS_PER_SECOND;
   if (roll.time > ROLLER_TIME || atTank(x)) return explode(x);
 
-  roll.progress += Math.max(ROLLER_TURN_SPEED, Math.sqrt(roll.speed2)) / STEPS_PER_SECOND;
-  for (; roll.progress >= 1; roll.progress -= 1) {
+  roll.progress += ROLLER_SPEED / STEPS_PER_SECOND;
+  for (;;) {
     let next = x + roll.direction;
     if (next < 0 || next >= field.width) {
+      if (roll.progress < 1) break;
+      roll.progress -= 1;
       // At the edge of the field a roller does what the walls say: rolls out, turns back or comes in from the other side
       if (field.walls === "none") return null;
       if (field.walls === "rubber") {
@@ -726,22 +714,18 @@ function rollShot(field: FieldState, shot: Shot, weapon: Weapon, events: ShotEve
       }
       next = next < 0 ? field.width - 1 : 0;
       x = next;
+      roll.low = Math.max(roll.low, ground(x));
       continue;
     }
-    // y grows downwards: a positive drop is downhill
-    const drop = (ground(x + roll.direction * ROLLER_REACH) - ground(x)) / ROLLER_REACH;
-    const behind = (ground(x - roll.direction * ROLLER_REACH) - ground(x)) / ROLLER_REACH;
-    const speed2 = roll.speed2 + 2 * GRAVITY * (drop - ROLLER_FRICTION);
-    if (speed2 > 0 && ground(x) - ground(next) <= ROLLER_WALL) {
-      x = next;
-      roll.speed2 = Math.min(speed2, ROLLER_MAX_SPEED ** 2);
-      if (atTank(x)) return explode(x);
-    } else if (behind > ROLLER_FRICTION) {
-      roll.direction = roll.direction === 1 ? -1 : 1;
-      roll.speed2 = ROLLER_TURN_SPEED ** 2;
-    } else {
-      return explode(x);
-    }
+    // y grows downwards. Ground a pixel of ours higher is still level in the original, whose pixels are two of ours.
+    if (ground(next) < roll.low - 1) return explode(x);
+    // A pixel down takes as long as a pixel sideways
+    const cost = 1 + Math.max(0, ground(next) - ground(x));
+    if (roll.progress < cost) break;
+    roll.progress -= cost;
+    x = next;
+    roll.low = Math.max(roll.low, ground(x));
+    if (atTank(x)) return explode(x);
   }
   return { ...shot, roll, x, y: ground(x) - ROLLER_HEIGHT, vx: 0, vy: 0 };
 }
@@ -964,11 +948,15 @@ export function stepShots(
       continue;
     }
     if (hit && weapon.kind === "roller" && !hit.tank) {
-      // A roller that lands on the ground starts to roll, the way it was going
+      // A roller that lands on the ground rolls downhill, as in the original even when it came the
+      // other way; on level ground the way it was going
       const x = Math.min(field.width - 1, Math.max(0, Math.round(hit.x)));
-      const speed2 = Math.min(Math.abs(vx), ROLLER_START_SPEED) ** 2;
-      const roll = { direction: vx < 0 ? (-1 as const) : (1 as const), speed2, progress: 0, time: 0 };
-      const y = groundAt(field.terrain, x, field.height) - ROLLER_HEIGHT;
+      const ground = (x: number) => groundAt(field.terrain, Math.min(field.width - 1, Math.max(0, x)), field.height);
+      const way = vx < 0 ? -1 : 1;
+      // A few pixels to each side: a gentle slope is a staircase of whole pixels
+      const direction: 1 | -1 = ground(x - 4 * way) > ground(x + 4 * way) ? (way === 1 ? -1 : 1) : way;
+      const roll = { direction, progress: 0, low: ground(x), time: 0 };
+      const y = ground(x) - ROLLER_HEIGHT;
       flying.push({ ...shot, x, y, vx: 0, vy: 0, roll });
     } else if (hit && (weapon.kind === "digger" || weapon.kind === "sandhog")) {
       const at = { x: Math.round(hit.x), y: Math.round(hit.y) };
@@ -981,7 +969,7 @@ export function stepShots(
     } else if (hit && weapon.kind === "napalm") {
       const at = { x: Math.min(field.width - 1, Math.max(0, Math.round(hit.x))), y: Math.round(hit.y) };
       const ground = field.terrain.map((_, x) => groundAt(field.terrain, x, field.height));
-      const spill = { left: weapon.amount ?? 0, ground, tops: ground, steps: 0 };
+      const spill = { left: weapon.amount ?? 0, ground };
       flying.push({ ...shot, ...at, vx: 0, vy: 0, spill });
     } else if (hit && weapon.kind === "leapfrog") {
       // A Leap Frog explodes three times, each time larger: after the first two it leaps on the way it was going

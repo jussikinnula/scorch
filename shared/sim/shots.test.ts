@@ -15,6 +15,8 @@ import {
   explosionTime,
   FUNKY_GAP,
   GRAVITY,
+  ROLLER_SPEED,
+  ROLLER_TIME,
   launch,
   Shot,
   ShotEvent,
@@ -574,24 +576,47 @@ describe("a roller", () => {
 
   it("explodes where it lands when it lands in a hollow", () => {
     const field = shaped((x) => 600 - Math.abs(x - 600) * 0.5);
-    expect(Math.abs(roll(field, 600).explosion!.x - 600)).toBeLessThanOrEqual(2);
+    // Within a pixel of the original, which is two of ours
+    expect(Math.abs(roll(field, 600).explosion!.x - 600)).toBeLessThanOrEqual(4);
   });
 
-  it("rolls on along level ground for a while, the way it was going, and stops", () => {
-    // It comes down some 280 pixels from where it was dropped, and rolls on from there
-    const right = roll(flatField(600), 400, 150).explosion!;
-    const left = roll(flatField(600), 900, -150).explosion!;
-    expect(right.x).toBeGreaterThan(720);
-    expect(right.x).toBeLessThan(900);
-    expect(Math.abs(900 - left.x - (right.x - 400))).toBeLessThanOrEqual(1);
+  it("rolls along level ground at an even pace, the way it was going, until the ground rises", () => {
+    // Level ground with a step of a pixel of the original up at x = 900, and at x = 300
+    const field = shaped((x) => (x > 900 || x < 300 ? 598 : 600));
+    const right = roll(field, 500, 1);
+    const left = roll(
+      shaped((x) => (x > 900 || x < 300 ? 598 : 600)),
+      700,
+      -150
+    );
+    expect(right.explosion!.x).toBe(900);
+    expect(left.explosion!.x).toBe(300);
+    // It drops from y = 100 to the ground, then rolls 400 pixels at the speed measured from the original
+    const fall = Math.sqrt((2 * (600 - 100)) / GRAVITY);
+    expect(right.seconds - fall).toBeCloseTo(400 / ROLLER_SPEED, 0);
+    expect(ROLLER_SPEED).toBeGreaterThan(80);
+    expect(ROLLER_SPEED).toBeLessThan(100);
   });
 
-  it("turns back from a slope it cannot climb, and rolls down the other way", () => {
-    // A slope that rises to the right, with level ground at its foot on the left
-    const field = shaped((x) => (x < 300 ? 700 : 700 - (x - 300) * 0.5));
+  it("rolls down a slope no faster than along level ground, a pixel down taking as long as one sideways", () => {
+    // From x = 200 down to x = 600, 200 pixels lower, and a rise at x = 600
+    const slope = shaped((x) => (x < 600 ? 300 + Math.max(0, x - 200) * 0.5 : 400));
+    const level = shaped((x) => (x < 600 ? 500 : 400));
+    const down = roll(slope, 200);
+    const flat = roll(level, 200);
+    expect(down.explosion!.x).toBeGreaterThanOrEqual(598);
+    expect(flat.explosion!.x).toBeGreaterThanOrEqual(598);
+    // 400 sideways and 200 down take half as long again as 400 sideways; the fall from y = 100 differs
+    const rolled = (result: { seconds: number }, y: number) => result.seconds - Math.sqrt((2 * (y - 100)) / GRAVITY);
+    expect(rolled(down, 300) / rolled(flat, 500)).toBeCloseTo(1.5, 1);
+  });
+
+  it("rolls downhill, also when it came the other way", () => {
+    // A slope that rises to the right, with a rise at its foot on the left
+    const field = shaped((x) => (x < 300 ? 600 : 700 - (x - 300) * 0.5));
     const { explosion } = roll(field, 450, 20);
-    expect(explosion!.x).toBeLessThan(300);
-    expect(explosion!.x).toBeGreaterThan(0);
+    expect(explosion!.x).toBeGreaterThanOrEqual(298);
+    expect(explosion!.x).toBeLessThanOrEqual(302);
   });
 
   it("explodes at a tank it rolls into, and at once when it comes down on one", () => {
@@ -614,14 +639,11 @@ describe("a roller", () => {
         1000
       ).explosion
     ).toBeNull();
-    // A slope so long and gentle that the time runs out
-    const { explosion, seconds } = roll(
-      shaped((x) => 300 + x * 0.41),
-      5,
-      0,
-      "baby-roller"
-    );
-    if (explosion) expect(seconds).toBeLessThan(8);
+    // Level ground between rubber walls: it would roll back and forth for ever, so the time runs out
+    const { explosion, seconds } = roll({ ...flatField(600), walls: "rubber" }, 640, 1, "baby-roller");
+    expect(explosion).not.toBeNull();
+    expect(seconds).toBeGreaterThan(ROLLER_TIME);
+    expect(seconds).toBeLessThan(ROLLER_TIME + 2);
   });
 });
 
@@ -1515,17 +1537,10 @@ describe("the weapons of the fourth phase", () => {
         return { field, events, lost: 100 - field.tanks[1].energy };
       };
       const near = burnt("napalm", 20);
-      // It is told where it burns again and again as it spreads, and the damage comes when all of it is out
+      // All of it spills at once, as in the original: it is told where it burns once, and the damage comes with it
       const kinds = near.events.map((event) => event.event);
-      expect(kinds.slice(-2)).toEqual(["damage", "terrain"]);
-      expect(kinds.slice(0, -2).every((kind) => kind === "burn")).toBe(true);
+      expect(kinds).toEqual(["burn", "damage", "terrain"]);
       const burns = near.events.flatMap((event) => (event.event === "burn" ? [event] : []));
-      expect(burns.length).toBeGreaterThan(10);
-      const amounts = burns.map((told) => told.depths.reduce((sum, depth) => sum + depth, 0));
-      for (let i = 1; i < amounts.length; i++) expect(amounts[i]).toBeGreaterThan(amounts[i - 1]);
-      expect(amounts[0]).toBeLessThan(200);
-      expect(new Set(burns.map((told) => told.id)).size).toBe(1);
-      expect(burns[0].depths.length).toBeLessThan(burns[burns.length - 1].depths.length);
       const burn = burns[burns.length - 1];
       expect(burn.depths.reduce((sum, depth) => sum + depth, 0)).toBe(1500);
       expect(burn.x).toBeLessThan(640 - 100);

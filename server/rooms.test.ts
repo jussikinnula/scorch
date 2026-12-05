@@ -1096,13 +1096,14 @@ describe("Rooms", () => {
       ).toEqual([0, 1, 2, 3, 4, 5]);
     });
 
-    it("tells where napalm burns and how deep, and pours liquid dirt a little at a time", () => {
+    it("tells where napalm burns and how deep, all at once, and pours liquid dirt a little at a time", () => {
       const { screen, ann } = startGame();
       rooms.handle(ann, { type: "weapon", weapon: "napalm" });
       rooms.handle(ann, { type: "aim", angle: 85, power: 300 });
       rooms.handle(ann, { type: "fire" });
       vi.advanceTimersByTime(15000);
-      expect(all(screen, "burn").length).toBeGreaterThan(5);
+      // All of it spills at once, as in the original
+      expect(all(screen, "burn")).toHaveLength(1);
       // The tanks are told again when it has burned, though the dirt did not change: their energy is shown from that
       const after = last(screen, "terrain");
       expect(after.changes).toEqual([]);

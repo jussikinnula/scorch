@@ -118,7 +118,8 @@ export class Effects {
     if (!audio) return;
     const { context, out } = audio;
     const now = context.currentTime;
-    const time = hot ? 4 : 3;
+    // The flames burn for 0.9 s, as in the original (BURN_TIME): the roar dies away just after them
+    const time = 1.1;
     // The whoosh as it catches fire, then the low roar of the flames with crackles on top
     this.rumble(context, out, 2500, 500, now, 0.5, hot ? 0.6 : 0.45);
     this.rumble(context, out, hot ? 700 : 500, 200, now + 0.1, time, hot ? 0.5 : 0.35);
