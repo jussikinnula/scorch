@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { DEFAULT_TANK, FieldState, PlayerInfo, ShotState, SHOTS_INTERVAL, TankState } from "../../shared/protocol";
 import { FIELD_WIDTH, SHIELD_RADIUS, TANK_HEIGHT, TURRET_LENGTH, widthOf } from "../../shared/sim/field";
 import { EXPLOSION_GROWTH, explosionTime, FALL_GRAVITY } from "../../shared/sim/shots";
-import { groundAt, standBelow, Terrain } from "../../shared/sim/terrain";
+import { groundAt, groundBelow, standBelow, Terrain } from "../../shared/sim/terrain";
 import { findWeapon, TRIPLE_SPREAD, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
 import { drawTankBody } from "../tanks";
@@ -794,6 +794,29 @@ export function drainTanks(tanks: TankState[], shown: Map<number, number>, secon
   });
 }
 
+/** How much lower than the ground it stands on a tank is drawn at most, in pixels. Our own value. */
+export const SINK_MOST = TANK_HEIGHT / 2;
+
+/**
+ * The tanks where they are drawn on uneven ground. A tank stands on the highest ground under it, and
+ * drawn there it seems to hover over the lower side, so it is drawn down on the lowest ground under
+ * it, as if it leant on it, but at most SINK_MOST lower: over a narrow hole it does not go into the
+ * hole. Only how it looks: what hits it is where it stands.
+ */
+export function sinkTanks(tanks: TankState[], ground: Pick<FieldState, "terrain" | "height">): TankState[] {
+  return tanks.map((tank) => {
+    const half = widthOf(tank) / 2;
+    const from = Math.max(0, Math.round(tank.x - half));
+    const to = Math.min(ground.terrain.length - 1, Math.round(tank.x + half));
+    let lowest = tank.y;
+    for (let column = from; column <= to; column++) {
+      lowest = Math.max(lowest, groundBelow(ground.terrain, column, tank.y, ground.height));
+    }
+    const y = Math.min(lowest, tank.y + SINK_MOST);
+    return y === tank.y ? tank : { ...tank, y };
+  });
+}
+
 /** How fast a tank that slipped with fuel is shown sliding sideways, in pixels a second. Our own value. */
 export const SLIDE_SPEED = 160;
 
@@ -930,7 +953,10 @@ export default function Field({ field, players, bubbles, action, turn, boxed = f
       drawnAt.current = now;
       const seen = {
         ...field,
-        tanks: drainTanks(fallTanks(field.tanks, shown.current, seconds, field), drained.current, seconds)
+        tanks: sinkTanks(
+          drainTanks(fallTanks(field.tanks, shown.current, seconds, field), drained.current, seconds),
+          field
+        )
       };
       drawTanks(context, seen, players, turn, now);
       if (action) {

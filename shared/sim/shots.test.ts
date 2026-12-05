@@ -939,6 +939,19 @@ describe("the weapons of the fourth phase", () => {
     events.flatMap((event) => (event.event === "explode" ? [event] : []));
   const falling = (weapon: string, x: number, vx = 0): Shot => ({ id: 1, owner: 0, weapon, x, y: 300, vx, vy: 0 });
 
+  it("goes off at the bottom of the field, where a hole goes down to it, as on the ground", () => {
+    // A shaft from the top to the bottom of the field
+    const field = flatField(600);
+    for (let x = 600; x <= 680; x++) field.terrain[x] = [];
+    const missile = explosions(play(field, falling("missile", 640)));
+    expect(missile).toHaveLength(1);
+    expect(missile[0]).toMatchObject({ x: 640, y: FIELD_HEIGHT });
+
+    const funky = explosions(play(field, falling("funky-bomb", 640)));
+    expect(funky).toHaveLength(1 + FUNKY_BOMBS);
+    expect(funky[0]).toMatchObject({ x: 640, y: FIELD_HEIGHT });
+  });
+
   it.each([
     ["baby-missile", 1],
     ["missile", 1],

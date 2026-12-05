@@ -909,10 +909,12 @@ export function stepShots(
       if (bounced) break;
       before = { x, y };
       const tank = field.tanks.some((candidate) => hitsTank(candidate, x, y));
-      const stopped = tank || isDirt(field.terrain, x, y);
+      // The bottom of the field is ground too: what falls down a hole dug to it goes off there
+      const bottom = y >= field.height && x >= 0 && x < field.width;
+      const stopped = tank || bottom || isDirt(field.terrain, x, y);
       // What was thrown from inside something is not stopped by it: only by what it meets after it has come out
       if (leaving) leaving = stopped;
-      else if (stopped) hit = { x, y, tank };
+      else if (stopped) hit = { x, y: Math.min(y, field.height), tank };
     }
 
     if (bounced) {
@@ -993,7 +995,7 @@ export function stepShots(
         }
       }
     } else if (to.x < -BORDER || to.x > field.width + BORDER || to.y >= field.height) {
-      // Past the sides or the bottom a projectile is gone. Above the field it flies on: it comes back down.
+      // Past the sides a projectile is gone. Above the field it flies on: it comes back down.
     } else if (weapon.kind === "mirv" && !shot.warhead && shot.vy < 0 && vy >= 0) {
       // At the top of its flight a MIRV splits into warheads that spread sideways
       const warheads = weapon.warheads ?? MIRV_WARHEADS;

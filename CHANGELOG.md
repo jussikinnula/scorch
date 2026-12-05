@@ -26,10 +26,12 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 - A tank stands on the highest ground under it, as in the original: it drives over small dips, and falls only when the ground under all of it is gone.
 - A tank that slips is seen sliding down the slope and falling, not jumping to the bottom.
+- A tank on uneven ground is drawn down on its lower side, so that it does not seem to hover.
 
 ### Fixed
 
 - The shop no longer hides how many of an item you own under the Sell button on a narrow row.
+- A shot that falls down a hole to the bottom of the field explodes there, as on the ground, instead of vanishing.
 
 ## 0.4.0 – 2026-12-05
 

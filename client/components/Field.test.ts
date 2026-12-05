@@ -14,6 +14,8 @@ import {
   shadesOf,
   placeShots,
   shieldShade,
+  SINK_MOST,
+  sinkTanks,
   SLIDE_SPEED,
   smokeWisps,
   tracePoints,
@@ -135,6 +137,40 @@ describe("fallTanks", () => {
     }
     expect(path[0].x).toBeLessThan(110);
     expect(path.at(-1)).toMatchObject({ x: 300, y: 660 });
+  });
+});
+
+describe("sinkTanks", () => {
+  const tank = { id: 0, x: 100, y: 500, angle: 45, power: 500, energy: 100, shield: 0, shieldMax: 0 };
+  const ground = (top: (x: number) => number) => ({
+    terrain: Array.from({ length: 200 }, (_, x) => [top(x), 720]),
+    height: 720
+  });
+
+  it("draws a tank on level ground where it stands", () => {
+    expect(
+      sinkTanks(
+        [tank],
+        ground(() => 500)
+      )[0]
+    ).toBe(tank);
+  });
+
+  it("draws a tank down on the lower side of uneven ground, but not into a hole", () => {
+    // Higher on the left under the tank, three pixels lower on the right
+    expect(
+      sinkTanks(
+        [tank],
+        ground((x) => (x < 100 ? 500 : 503))
+      )[0].y
+    ).toBe(503);
+    // A deep hole under it: down by SINK_MOST at most
+    expect(
+      sinkTanks(
+        [tank],
+        ground((x) => (x === 105 ? 700 : 500))
+      )[0].y
+    ).toBe(500 + SINK_MOST);
   });
 });
 
