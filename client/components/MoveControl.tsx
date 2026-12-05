@@ -36,7 +36,7 @@ export default function MoveControl({ fuel, disabled = false, onMove }: Props) {
   const button = (direction: -1 | 1, label: string, arrow: string) => (
     <button
       type="button"
-      className="button button--small move__button"
+      className="button bar__step move__button"
       aria-label={label}
       disabled={disabled}
       onPointerDown={(event) => {
@@ -62,10 +62,12 @@ export default function MoveControl({ fuel, disabled = false, onMove }: Props) {
   );
 
   return (
-    <div className="move" role="group" aria-label="Move">
+    // As the angle and the power beside it: the value in a window between its two buttons
+    <div className="bar__group move" role="group" aria-label="Move">
       {button(-1, "Move left", "◀")}
-      <span className="move__fuel" aria-label="Fuel">
-        Fuel {fuel}
+      <span className="bar__value move__fuel">
+        <small>Fuel</small>
+        <output aria-label="Fuel">{fuel}</output>
       </span>
       {button(1, "Move right", "▶")}
     </div>

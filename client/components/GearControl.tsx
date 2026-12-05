@@ -47,6 +47,12 @@ export default function GearControl({ counts, energy, shield, onUse, compact = f
       Shield {shield}
     </span>
   );
+  // In the bar the shield is a window as the angle and the power are, which takes less room
+  const wornInBar = shield > 0 && (
+    <span className="bar__value" aria-label="Shield">
+      <small>Shield</small> {shield}
+    </span>
+  );
   const items = owned.map((accessory) =>
     accessory.kind === "parachute" ? (
       <span key={accessory.id} className="gear__worn" aria-label="Parachutes">
@@ -76,7 +82,7 @@ export default function GearControl({ counts, energy, shield, onUse, compact = f
 
   return (
     <div className="gear" role="group" aria-label="Accessories">
-      {worn}
+      {wornInBar}
       {owned.length > 0 && (
         <button type="button" className="button button--small" onClick={() => setOpen(true)}>
           Inventory

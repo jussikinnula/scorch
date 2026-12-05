@@ -1308,10 +1308,7 @@ a.button {
 /* The buttons that move the tank with its fuel */
 
 .move {
-  display: flex;
-  align-items: center;
   justify-content: center;
-  gap: 0.4rem;
   margin: 0.6rem auto 0;
 }
 
@@ -1320,17 +1317,9 @@ a.button {
 }
 
 .move__button {
-  min-width: 2.75rem;
-  touch-action: none;
+  font-size: 1rem;
   user-select: none;
   -webkit-user-select: none;
-}
-
-.move__fuel {
-  min-width: 5.5rem;
-  text-align: center;
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
 }
 
 /* The look of the original: its text font, a stencil for the name of the game, and panels and
@@ -2228,10 +2217,10 @@ input::placeholder {
 }
 
 /* On a wide window the text of a round grows with the window, so that the bar always has room for
-   everything on one row */
+   everything on one row: with a shield up, the inventory and the fuel too */
 @media (min-width: 900px) {
   :root:has(.play--playing) {
-    font-size: clamp(12px, 100vw / 80, 32px);
+    font-size: clamp(10px, 100vw / 90, 32px);
   }
 
   /* And the bar never wraps there, whoever's turn it is: the lamp of the turn gives way instead */

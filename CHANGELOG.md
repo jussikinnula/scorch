@@ -32,6 +32,7 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 - The shop no longer hides how many of an item you own under the Sell button on a narrow row.
 - A shot that falls down a hole to the bottom of the field explodes there, as on the ground, instead of vanishing.
+- The bar of a round fits on one row with a shield up and fuel, without hiding whose turn it is.
 
 ## 0.4.0 – 2026-12-05
 
