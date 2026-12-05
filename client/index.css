@@ -6,6 +6,10 @@
   --ok: #3ddc84;
   --error: #ff5a5a;
   font-family: system-ui, sans-serif;
+  /* Safari on an iPhone held sideways enlarges the text on its own, so that the controls no longer
+     fit the space measured for them: the text keeps the size the page gives it */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 * {
