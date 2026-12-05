@@ -1551,6 +1551,16 @@ input::placeholder {
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 
+/* The rows of the standings have room above and below their line, and the last has none: a line is between rows */
+.standings li {
+  padding: 0.35rem 0;
+}
+
+.standings li:last-child {
+  border-bottom: none;
+  box-shadow: none;
+}
+
 .qr {
   border-radius: 0;
   box-shadow: 0 0 0 2px var(--metal-dark);

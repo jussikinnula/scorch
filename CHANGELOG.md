@@ -27,6 +27,7 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 ### Fixed
 
 - The arrow keys aim again after a weapon is chosen with the mouse, instead of changing the weapon.
+- The lines between the players in the standings no longer touch the names, and there is no line under the last.
 
 ## 0.5.0 – 2026-12-05
 
