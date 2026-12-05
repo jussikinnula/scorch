@@ -2275,13 +2275,19 @@ input::placeholder {
 
 /* Fit the 16:9 field against the left edge and give the controls the remaining width. */
 @media (orientation: landscape) and (max-height: 500px) and (min-width: 520px) {
+  /* The field goes to the edges of the screen: only the controls keep clear of the notch and the
+     home bar */
   .app--solo:has(.play--playing) {
-    --solo-top: max(0.25rem, env(safe-area-inset-top));
-    --solo-bottom: max(0.25rem, env(safe-area-inset-bottom));
+    --solo-top: 0px;
+    --solo-bottom: 0px;
     --solo-right: env(safe-area-inset-right, 0px);
     width: 100dvw;
     margin-inline: 0;
-    padding-inline: 0;
+    padding: 0;
+  }
+
+  .online--solo .online__rest {
+    padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
   }
 
   .controller.online--solo {
@@ -2322,6 +2328,24 @@ input::placeholder {
 
   .online--solo .bar .weapon__select {
     max-width: 100%;
+  }
+
+  /* The column is narrow: the name of a value goes above it, between its buttons, and nothing
+     makes the column scroll sideways */
+  .controller.online--solo .bar {
+    overflow-x: hidden;
+  }
+
+  .controller.online--solo .bar__group {
+    flex-wrap: nowrap;
+  }
+
+  .controller.online--solo .bar .bar__value {
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    white-space: nowrap;
   }
 
   .online--solo .online__rest .sound {
@@ -2540,4 +2564,57 @@ select option,
   background: #000;
   color: #b6b6b6;
   box-shadow: none;
+}
+
+/* A round has the whole window: no margins around it and no gaps between the bars and the field.
+   Only the bars keep clear of the notch and the home bar of a phone. */
+.app:has(.play--playing) {
+  gap: 0;
+  padding: 0;
+}
+
+.play--playing,
+.controller.online {
+  gap: 0;
+}
+
+.play--playing .bar {
+  padding-top: max(0.25rem, env(safe-area-inset-top));
+}
+
+.play--playing .online__rest {
+  padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
+}
+
+/* The buttons of a round that are only a picture: square, with the picture as large as the text */
+.button--icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.3rem;
+  line-height: 1;
+}
+
+.button--icon .icon {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.bar__tools,
+.bar__tools .sound {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0;
+}
+
+.online .bar > .bar__tools {
+  order: 3;
+  margin-left: auto;
+}
+
+/* A sound switch that is on looks pressed in */
+.online .bar .button--icon.button--chosen {
+  border-color: #3c3c3c #dfdfdf #dfdfdf #3c3c3c;
 }

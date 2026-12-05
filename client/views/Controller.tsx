@@ -8,6 +8,7 @@ import AimBar from "../components/AimBar";
 import AimControl from "../components/AimControl";
 import FireControl from "../components/FireControl";
 import GearControl from "../components/GearControl";
+import FullScreenButton from "../components/FullScreenButton";
 import LeaveButton from "../components/LeaveButton";
 import MoveControl from "../components/MoveControl";
 import PlayerList from "../components/PlayerList";
@@ -373,6 +374,13 @@ export default function Controller({
                 : "\u00a0"}
             </p>
           )}
+          {/* Leaving, the whole screen and the sound: small pictures at the end of the bar, so that no
+              bar under the field takes its room */}
+          <div className="bar__tools">
+            <LeaveButton compact onLeave={leave} />
+            <FullScreenButton />
+            <SoundControls compact />
+          </div>
         </div>
         {/* The standings of a round that is over are laid over the field: nothing under it moves */}
         <div className="online__field">
@@ -398,11 +406,12 @@ export default function Controller({
             </div>
           )}
         </div>
-        <div className="online__rest">
-          {!localPlayerKey && <SayControl onSay={(text) => api.send({ type: "say", text })} />}
-          <LeaveButton onLeave={leave} />
-          <SoundControls />
-        </div>
+        {/* What is said goes under the field in an online game; single player has no one to talk to */}
+        {!localPlayerKey && (
+          <div className="online__rest">
+            <SayControl onSay={(text) => api.send({ type: "say", text })} />
+          </div>
+        )}
       </section>
     );
   }

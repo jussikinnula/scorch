@@ -14,11 +14,20 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 ## 0.7.0 – 2026-12-05
 
+### Added
+
+- A Full screen button in the bar of a round, where the browser can show the game on the whole screen. On an iPhone, add the game to the home screen to play it without the bars of the browser.
+
 ### Changed
 
+- A round fills the whole window, with no margins around it, and the bar under the field is gone: leaving the game and the music and sound switches are small pictures at the end of the bar above it.
 - The skies are those of the original: Plain, Shaded, Stars, Stormy and Sunset with its big yellow sun, and the land is of one flat colour for a round.
 - No names or energy bars over the tanks any more, as in the original: the wind is written in the top right corner of the field.
 - The bar above the field in an online game and in single player looks like the status bar of the original: grey, with black text, the power and the angle first, the name in the colour of the tank and the most power it can fire with.
+
+### Fixed
+
+- The controls beside the field on a phone held sideways no longer scroll sideways.
 
 ## 0.6.3 – 2026-12-05
 
