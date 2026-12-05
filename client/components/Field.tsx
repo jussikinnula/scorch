@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 
 import { DEFAULT_TANK, FieldState, PlayerInfo, ShotState, SHOTS_INTERVAL, TankState } from "../../shared/protocol";
-import { FIELD_WIDTH, SHIELD_RADIUS, TANK_HEIGHT, TANK_WIDTH, TURRET_LENGTH } from "../../shared/sim/field";
+import { FIELD_WIDTH, SHIELD_RADIUS, TANK_HEIGHT, TURRET_LENGTH, widthOf } from "../../shared/sim/field";
 import { EXPLOSION_GROWTH, explosionTime, FALL_GRAVITY } from "../../shared/sim/shots";
 import { groundAt, Terrain } from "../../shared/sim/terrain";
 import { findWeapon, TRIPLE_SPREAD, WeaponKind } from "../../shared/weapons";
@@ -138,14 +138,15 @@ function drawTanks(
   for (const tank of field.tanks) {
     const player = players.find((candidate) => candidate.id === tank.id);
     if (tank.energy <= 0) {
-      // A destroyed tank is a wreck: a dark heap with no turret
+      // A destroyed tank is a wreck: a dark heap with no turret, as wide as the tank was
+      const width = widthOf(tank);
       context.fillStyle = "#2a2a30";
       context.beginPath();
-      context.moveTo(tank.x - TANK_WIDTH / 2, tank.y);
-      context.lineTo(tank.x - TANK_WIDTH / 3, tank.y - TANK_HEIGHT / 2);
+      context.moveTo(tank.x - width / 2, tank.y);
+      context.lineTo(tank.x - width / 3, tank.y - TANK_HEIGHT / 2);
       context.lineTo(tank.x - 2, tank.y - TANK_HEIGHT / 3);
-      context.lineTo(tank.x + TANK_WIDTH / 4, tank.y - TANK_HEIGHT * 0.7);
-      context.lineTo(tank.x + TANK_WIDTH / 2, tank.y);
+      context.lineTo(tank.x + width / 4, tank.y - TANK_HEIGHT * 0.7);
+      context.lineTo(tank.x + width / 2, tank.y);
       context.fill();
       if (player) {
         context.font = '16px "IBM VGA", ui-monospace, monospace';

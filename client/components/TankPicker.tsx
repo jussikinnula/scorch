@@ -1,12 +1,13 @@
 import React, { useEffect, useRef } from "react";
 
 import { PLAYER_TANK_TYPES, TankType } from "../../shared/protocol";
-import { TANK_HEIGHT, TANK_WIDTH, TURRET_LENGTH } from "../../shared/sim/field";
+import { TANK_HEIGHT, TANK_WIDTHS, TURRET_LENGTH } from "../../shared/sim/field";
 import { drawTankBody, TANK_NAMES } from "../tanks";
 
 /** How much bigger a tank is drawn in the picker than on the field. */
 const SCALE = 2;
-const WIDTH = (TANK_WIDTH + 8) * SCALE;
+// Room for the widest tank, so that each is drawn as much wider or narrower than the others as it is
+const WIDTH = (Math.max(...Object.values(TANK_WIDTHS)) + 8) * SCALE;
 const HEIGHT = (TANK_HEIGHT + TURRET_LENGTH + 2) * SCALE;
 
 /** A tank of a type, drawn as on the field with its barrel up at an angle. */

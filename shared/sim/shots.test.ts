@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { DEFLECT_COST, REPEL_COST, REPEL_WIDTH } from "../accessories";
 import { FieldState, SHOTS_INTERVAL, TankState } from "../protocol";
-import { FIELD_HEIGHT, FIELD_WIDTH, TANK_HEIGHT, TANK_WIDTH, TURRET_LENGTH } from "./field";
+import { FIELD_HEIGHT, FIELD_WIDTH, TANK_HEIGHT, TANK_WIDTH, TANK_WIDTHS, TURRET_LENGTH } from "./field";
 import {
   BABY_MISSILE_RADIUS,
   blastRadius,
@@ -237,6 +237,19 @@ describe("a projectile", () => {
     const { y } = events[0] as { y: number };
     expect(y).toBeGreaterThanOrEqual(600 - TANK_HEIGHT);
     expect(y).toBeLessThanOrEqual(600 - TANK_HEIGHT + 2);
+  });
+
+  it("hits a tank as wide as its type: a shot that would hit a usual tank falls past a bunker", () => {
+    const beside = 700 + TANK_WIDTHS.bunker / 2 + 2;
+    expect(beside).toBeLessThan(700 + TANK_WIDTH / 2);
+    const shot: Shot = { id: 1, owner: 0, weapon: "baby-missile", x: beside, y: 300, vx: 0, vy: 0 };
+
+    const usual = fly(flatField(600, [{ x: 100 }, { x: 700 }]), { ...shot }).events[0] as { y: number };
+    expect(usual.y).toBeLessThanOrEqual(600 - TANK_HEIGHT + 2);
+    const bunker = fly(flatField(600, [{ x: 100 }, { x: 700, width: TANK_WIDTHS.bunker }]), { ...shot }).events[0] as {
+      y: number;
+    };
+    expect(bunker.y).toBeGreaterThan(600 - 3);
   });
 
   it("brings the tanks down with the ground under them", () => {

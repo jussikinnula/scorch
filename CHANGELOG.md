@@ -16,7 +16,7 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 ### Added
 
-- Choose your tank when you join: Tank, Heavy tank, Armoured car, Half-track, Hovercraft or Bunker.
+- Choose your tank when you join: Tank, Heavy tank, Armoured car, Half-track, Hovercraft or Bunker. As in the original, a wider tank is easier to hit and the small Bunker harder.
 - Computer players have tanks of all kinds, and some have a triple turret, which fires three Missiles or Baby Missiles at a time.
 
 ## 0.3.0 – 2026-12-05

@@ -1,5 +1,5 @@
 import { TankType } from "../shared/protocol";
-import { TANK_HEIGHT, TANK_WIDTH } from "../shared/sim/field";
+import { TANK_HEIGHT, TANK_WIDTHS } from "../shared/sim/field";
 
 /** The names of the tank types, as the players see them. */
 export const TANK_NAMES: Record<TankType, string> = {
@@ -12,7 +12,6 @@ export const TANK_NAMES: Record<TankType, string> = {
   triple: "Triple turret"
 };
 
-const W = TANK_WIDTH;
 const H = TANK_HEIGHT;
 const SHADE = "rgba(0, 0, 0, 0.35)";
 
@@ -37,11 +36,12 @@ function treads(context: CanvasRenderingContext2D, x: number, y: number, from: n
 }
 
 /**
- * Draws the body of a tank of a type, with its middle bottom at (x, y). Every type stays inside the
- * same box of TANK_WIDTH by TANK_HEIGHT, which is what is hit, and has the top of its turret at the
- * top of the box, where the barrel turns. The barrel is drawn by the caller.
+ * Draws the body of a tank of a type, with its middle bottom at (x, y). It fills the box of its width
+ * (TANK_WIDTHS) by TANK_HEIGHT, which is where it is hit, and has the top of its turret at the top of
+ * the box, where the barrel turns. The barrel is drawn by the caller.
  */
 export function drawTankBody(context: CanvasRenderingContext2D, type: TankType, x: number, y: number, color: string) {
+  const W = TANK_WIDTHS[type];
   const top = y - H;
   context.fillStyle = color;
   context.beginPath();

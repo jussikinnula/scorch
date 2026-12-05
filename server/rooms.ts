@@ -31,7 +31,7 @@ import {
   TURN_TIME
 } from "../shared/protocol";
 import { launch, Shot, stepShots, STEPS_PER_SECOND } from "../shared/sim/shots";
-import { changeWind, createField, removeTank } from "../shared/sim/field";
+import { changeWind, createField, removeTank, TANK_WIDTHS } from "../shared/sim/field";
 import { createRandom, Random } from "../shared/sim/random";
 import { drawScenery, strikeLightning } from "../shared/sim/weather";
 import { findAccessory } from "../shared/accessories";
@@ -1312,7 +1312,8 @@ class Rooms<Member> {
       room.players.map((player) => player.id),
       random,
       room.settings.maxWind,
-      room.settings.walls
+      room.settings.walls,
+      Object.fromEntries(room.players.map((player) => [player.id, TANK_WIDTHS[player.tank]]))
     );
     room.field.scenery = drawScenery(room.weather);
     for (const player of room.players) {

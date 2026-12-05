@@ -59,7 +59,8 @@ has `expiresIn`, and an address that tries too many wrong codes is answered `too
 ### Tank types
 
 Protocol 19 adds the type of the tank (`TankType`): `join` and an online `create` take `tank`, and
-each player of the room state has one. Without it the tank is a plain `tank`. A client may choose any
+each player of the room state has one. Without it the tank is a plain `tank`. A tank on the field has
+its `width` by its type, which is where it is hit. A client may choose any
 type but `triple`, which only the computer players of a game in the browser have: it fires three
 Missiles or Baby Missiles at a time.
 

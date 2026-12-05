@@ -1,4 +1,4 @@
-import { FieldState, MAX_ENERGY, MAX_POWER, TankState, WallMode } from "../protocol";
+import { FieldState, MAX_ENERGY, MAX_POWER, TankState, TankType, WallMode } from "../protocol";
 import { Random } from "./random";
 import { flatten, generateTerrain, groundAt } from "./terrain";
 
@@ -11,6 +11,25 @@ export const TANK_WIDTH = 28;
 export const TANK_HEIGHT = 12;
 export const TURRET_LENGTH = 18;
 
+/**
+ * How wide a tank of each type is, and so how wide it is hit. The tanks of the original are 7 to 11
+ * pixels wide against the 9 of the usual one (docs/ORIGINAL.md, "Tank icons"), and each type here is
+ * as much wider or narrower than TANK_WIDTH as the tank of the original it is most like. The height
+ * is the same for all: those of the original could not be measured well enough.
+ */
+export const TANK_WIDTHS: Record<TankType, number> = {
+  tank: TANK_WIDTH,
+  heavy: Math.round((TANK_WIDTH * 11) / 9),
+  car: Math.round((TANK_WIDTH * 11) / 9),
+  halftrack: TANK_WIDTH,
+  hover: TANK_WIDTH,
+  bunker: Math.round((TANK_WIDTH * 7) / 9),
+  triple: TANK_WIDTH
+};
+
+/** How wide a tank is. */
+export const widthOf = (tank: TankState) => tank.width ?? TANK_WIDTH;
+
 /** How far from the edges of the field the tanks are at least, in pixels. */
 const EDGE = 40;
 /** How far from the middle of a tank its shield is, in pixels: the ring it is drawn as, and where a projectile bounces off one that deflects. */
@@ -20,8 +39,8 @@ const START_ANGLE = 60;
 const START_POWER = MAX_POWER / 2;
 
 /** Puts a tank on the ground at x, on a level spot made for it. */
-function placeTank(field: FieldState, id: number, x: number): TankState {
-  flatten(field.terrain, x, TANK_WIDTH / 2 + 2, field.height);
+function placeTank(field: FieldState, id: number, x: number, width = TANK_WIDTH): TankState {
+  flatten(field.terrain, x, width / 2 + 2, field.height);
   const tank: TankState = {
     id,
     x,
@@ -30,7 +49,8 @@ function placeTank(field: FieldState, id: number, x: number): TankState {
     power: START_POWER,
     energy: MAX_ENERGY,
     shield: 0,
-    shieldMax: 0
+    shieldMax: 0,
+    width
   };
   field.tanks.push(tank);
   field.tanks.sort((a, b) => a.id - b.id);
@@ -69,7 +89,14 @@ export function changeWind(wind: number, maxWind: number, random: Random) {
  * A new playing field: a terrain, and the tanks of the players spread more or less evenly across
  * it, in a random order.
  */
-export function createField(players: number[], random: Random, maxWind = 0, walls: WallMode = "none"): FieldState {
+export function createField(
+  players: number[],
+  random: Random,
+  maxWind = 0,
+  walls: WallMode = "none",
+  /** How wide the tank of each player is, by its id. Those not here are TANK_WIDTH. */
+  widths: Record<number, number> = {}
+): FieldState {
   const field: FieldState = {
     width: FIELD_WIDTH,
     height: FIELD_HEIGHT,
@@ -90,7 +117,7 @@ export function createField(players: number[], random: Random, maxWind = 0, wall
   const slot = (FIELD_WIDTH - 2 * EDGE) / Math.max(1, order.length);
   order.forEach((id, index) => {
     const x = EDGE + slot * (index + 0.5) + (random() - 0.5) * slot * 0.4;
-    placeTank(field, id, Math.round(x));
+    placeTank(field, id, Math.round(x), widths[id]);
   });
   // Drawn last, so that the wind does not change what the same seed gives for the rest
   field.wind = drawWind(maxWind, random);
@@ -98,7 +125,7 @@ export function createField(players: number[], random: Random, maxWind = 0, wall
 }
 
 /** Adds a tank for a player who joined in the middle of a game: in the widest gap between the others. */
-export function addTank(field: FieldState, id: number): TankState {
+export function addTank(field: FieldState, id: number, width = TANK_WIDTH): TankState {
   const taken = [EDGE, ...field.tanks.map((tank) => tank.x).sort((a, b) => a - b), FIELD_WIDTH - EDGE];
   let x = FIELD_WIDTH / 2;
   let widest = -1;
@@ -108,7 +135,7 @@ export function addTank(field: FieldState, id: number): TankState {
       x = (taken[i] + taken[i - 1]) / 2;
     }
   }
-  return placeTank(field, id, Math.round(x));
+  return placeTank(field, id, Math.round(x), width);
 }
 
 /** Takes the tank of a player off the field. */

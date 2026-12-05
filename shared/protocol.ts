@@ -161,8 +161,8 @@ export interface RoomSettings {
  * The looks of a tank, which a player chooses when joining. As in the original there are seven, and
  * they differ only in looks, with two exceptions: the bunker has no wheels or treads, so it is a fixed
  * emplacement (it will not be able to use fuel), and the triple turret is for computer players only:
- * it fires three Missiles or Baby Missiles at a time. The shapes are our own drawings, and every
- * tank is hit the same (TANK_WIDTH and TANK_HEIGHT), as the sizes of the original are not measured.
+ * it fires three Missiles or Baby Missiles at a time. The shapes are our own drawings; how wide each
+ * is, and so how wide it is hit, follows the tanks of the original (TANK_WIDTHS in shared/sim/field.ts).
  */
 export const TANK_TYPES = ["tank", "heavy", "car", "halftrack", "hover", "bunker", "triple"] as const;
 export type TankType = (typeof TANK_TYPES)[number];
@@ -265,6 +265,8 @@ export interface TankState {
   power: number;
   /** From 100 down to 0. A tank with no energy is destroyed: it stays on the field as a wreck. */
   energy: number;
+  /** How wide the tank is, by its type, in pixels: where it is hit. Without it, TANK_WIDTH. */
+  width?: number;
   /**
    * How much damage the shield of the tank still takes, and how much it took when it was put up.
    * Both are 0 when the tank has no shield.

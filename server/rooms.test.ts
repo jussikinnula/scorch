@@ -13,6 +13,7 @@ import {
   defaultSettings
 } from "../shared/protocol";
 import Rooms, { ROOM_ID_LENGTH, RoomsOptions } from "./rooms";
+import { TANK_WIDTHS } from "../shared/sim/field";
 
 /** A connection of a test: it collects what the rooms send to it. */
 interface Member {
@@ -986,6 +987,23 @@ describe("Rooms", () => {
       rooms.handle(ann, { type: "fire" });
       vi.advanceTimersByTime(50);
       expect(last(screen, "shots").shots.filter((shot) => shot.owner === 0)).toHaveLength(1);
+    });
+
+    it("puts each tank on the field as wide as its type", () => {
+      const screen = createRoom();
+      const ann = member("Ann");
+      rooms.handle(ann, { type: "join", token: last(screen, "token").token, name: "Ann", tank: "bunker" });
+      const bob = member("Bob");
+      rooms.handle(bob, { type: "join", token: last(screen, "token").token, name: "Bob", tank: "heavy" });
+      joinRoom(screen, "Cat");
+      rooms.handle(screen, { type: "start" });
+      expect(last(screen, "field").field.tanks.map((tank) => tank.width)).toEqual([
+        TANK_WIDTHS.bunker,
+        TANK_WIDTHS.heavy,
+        TANK_WIDTHS.tank
+      ]);
+      expect(TANK_WIDTHS.bunker).toBeLessThan(TANK_WIDTHS.tank);
+      expect(TANK_WIDTHS.heavy).toBeGreaterThan(TANK_WIDTHS.tank);
     });
 
     it("goes back to the Baby Missile when the last one of a weapon is fired", () => {
