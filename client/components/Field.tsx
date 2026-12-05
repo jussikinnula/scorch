@@ -234,7 +234,7 @@ function drawTanks(
 
     if (tank.id === turn) {
       // An arrow that bobs above the tank whose turn it is
-      const top = tank.y - TANK_HEIGHT - TURRET_LENGTH - 20 + Math.sin(now / 200) * 3;
+      const top = tank.y - TANK_HEIGHT - TURRET_LENGTH - 22 + Math.sin(now / 200) * 3;
       context.fillStyle = "#fff";
       context.beginPath();
       context.moveTo(tank.x - 8, top);
@@ -242,6 +242,13 @@ function drawTanks(
       context.lineTo(tank.x, top + 12);
       context.fill();
     }
+    // The energy of the tank, as a bar over it. The original has none, but the energy of the others
+    // is worth seeing at a glance
+    const bar = { x: tank.x - 16, y: tank.y - TANK_HEIGHT - TURRET_LENGTH - 6, width: 32, height: 3 };
+    context.fillStyle = "rgba(0, 0, 0, 0.5)";
+    context.fillRect(bar.x, bar.y, bar.width, bar.height);
+    context.fillStyle = tank.energy > 50 ? "#3ddc84" : tank.energy > 25 ? "#ffd23f" : "#ff5a5a";
+    context.fillRect(bar.x, bar.y, (bar.width * tank.energy) / 100, bar.height);
     context.globalAlpha = 1;
   }
 }
