@@ -28,8 +28,10 @@ export default function Changelog() {
           </article>
         ))}
       </div>
-      <p>
-        <a href={toHash({ view: "home" })}>Back to the front page</a>
+      <p className="view__back">
+        <a className="button" href={toHash({ view: "home" })}>
+          Back to the front page
+        </a>
       </p>
     </section>
   );

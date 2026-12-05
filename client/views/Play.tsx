@@ -77,6 +77,7 @@ export default function Play({ api, room, localPlayerKey, onSettings }: Props) {
           online
           localPlayerKey={localPlayerKey}
           onAim={setAim}
+          storm={field?.scenery?.sky === "storm"}
           field={
             state?.phase === "playing" && shown ? (
               <div className="play__field">

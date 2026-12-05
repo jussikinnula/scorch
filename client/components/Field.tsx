@@ -590,7 +590,7 @@ const FIRE: Fire = {
   blur: 14,
   tall: 1
 };
-/** What burns hotter is whiter, brighter and taller: yellow where an ordinary fire is red, with a white heart. */
+/** What burns hotter is whiter and brighter, and only a little taller: yellow where an ordinary fire is red, with a white heart. */
 const HOT_FIRE: Fire = {
   layers: [
     [1, "#ff8a1f"],
@@ -599,7 +599,7 @@ const HOT_FIRE: Fire = {
   ],
   glow: "#ffd98a",
   blur: 26,
-  tall: 1.4
+  tall: 1.1
 };
 const fireOf = (weapon: string) => (weapon === "hot-napalm" ? HOT_FIRE : FIRE);
 /** Over how many columns to each side the depth of what burns is evened out, so that the fire has no steps. */
@@ -780,6 +780,27 @@ function drawAction(
  * @param shown Where each tank was drawn the last time, by its id. It is brought up to date.
  * @param seconds The time since the last drawing.
  */
+/** How fast the energy bar of a tank runs down to what the tank has left, in units of energy a second. */
+export const DRAIN_SPEED = 60;
+
+/**
+ * The tanks with the energy that is shown for each: when a tank loses energy, its bar runs down to
+ * what is left and does not jump there. A tank that was destroyed is a wreck only when its bar is
+ * empty. Energy that a tank gains, at the start of a round or from a battery, is shown at once.
+ */
+export function drainTanks(tanks: TankState[], shown: Map<number, number>, seconds: number): TankState[] {
+  return tanks.map((tank) => {
+    const was = shown.get(tank.id);
+    if (was === undefined || was <= tank.energy) {
+      shown.set(tank.id, tank.energy);
+      return tank;
+    }
+    const energy = Math.max(tank.energy, was - DRAIN_SPEED * seconds);
+    shown.set(tank.id, energy);
+    return { ...tank, energy };
+  });
+}
+
 export function fallTanks(
   tanks: TankState[],
   shown: Map<number, { x: number; y: number; speed: number }>,
@@ -844,6 +865,8 @@ export default function Field({ field, players, bubbles, action, turn, boxed = f
   } | null>(null);
   const tails = useRef(new Map<number, { x: number; y: number }[]>());
   const shown = useRef(new Map<number, { x: number; y: number; speed: number }>());
+  // The energy that is shown for each tank, while its bar runs down
+  const drained = useRef(new Map<number, number>());
   const drawnAt = useRef(performance.now());
   const { width, height } = useCanvasSize(canvas, boxed);
   // What to draw is kept where the drawing of each frame finds the latest of it
@@ -889,7 +912,10 @@ export default function Field({ field, players, bubbles, action, turn, boxed = f
       // The tanks as they are shown: one whose ground went is on its way down
       const seconds = Math.min(0.1, (now - drawnAt.current) / 1000);
       drawnAt.current = now;
-      const seen = { ...field, tanks: fallTanks(field.tanks, shown.current, seconds) };
+      const seen = {
+        ...field,
+        tanks: drainTanks(fallTanks(field.tanks, shown.current, seconds), drained.current, seconds)
+      };
       drawTanks(context, seen, players, turn, now);
       if (action) {
         drawBurns(context, action, field.terrain, field.height, now);

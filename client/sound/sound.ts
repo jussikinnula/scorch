@@ -39,9 +39,11 @@ export const effects = new Effects();
 music.setEnabled(settings.music);
 effects.setEnabled(settings.effects);
 
-// A browser lets a page make sound only after the user has touched it
+// A browser lets a page make sound only after the user has touched it. Which event counts as a touch
+// differs: the press of a mouse does, but of a finger only its lifting, and some browsers want the
+// click itself. So each of them is a new try, until the music has started.
 if (typeof window !== "undefined") {
-  for (const event of ["pointerdown", "keydown"] as const) {
+  for (const event of ["pointerdown", "pointerup", "touchend", "click", "keydown"] as const) {
     window.addEventListener(event, () => {
       music.touched();
       effects.touched();

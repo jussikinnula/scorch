@@ -12,6 +12,30 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.2.0 – 2026-12-05
+
+### Added
+
+- A Nuke and a Baby Nuke growl low for as long as their explosion lasts.
+- Each bomb that a Funky Bomb throws whines as it flies, the higher the further it is thrown.
+- The end of a game has a heading for how it went: Victory!, Defeat or It's a draw! A drawn game has music of its own.
+- A round under a storm sky has thunder music of its own.
+- The computer players buy different weapons each, and parachutes now and then, and do not all turn up with the same thing.
+
+### Changed
+
+- A Funky Bomb throws its bombs one after another, to the left and to the right, to random distances: more of them land near, and some fly far.
+- A tank loses its energy when the explosion has faded, not while it is still growing, and its energy bar runs down and does not jump.
+- The way back from a page is a button like the others.
+- The flames of Hot Napalm are lower.
+
+### Fixed
+
+- The difficulty of a single player game is chosen from buttons like the other settings, not from a tiny menu.
+- The list of the weapon menu can be read: it was dark text on a dark background.
+- A Laser also hits a tank when its beam goes through the turret, or right beside the body: it was easy to miss a tank that the beam was seen to touch.
+- Music that is on starts at the first touch of the page, also in browsers that hold it back without telling.
+
 ## 0.1.0 – 2026-12-04
 
 Everything made before the versions were counted.

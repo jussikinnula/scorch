@@ -6,7 +6,9 @@ import {
   DEFAULT_WEAPON,
   findWeapon,
   FUNKY_BOMBS,
+  FUNKY_FAR,
   FUNKY_REACH,
+  funkyThrow,
   LEAP_FROG_RADII,
   MIRV_WARHEADS,
   Weapon,
@@ -60,6 +62,12 @@ export const LEAP_KEEP = 0.5;
 export const LEAP_LEAST = 50;
 /** How fast a Funky Bomb throws its bombs upwards, in pixels a second: a little less or more for each. Our own value. */
 export const FUNKY_SPEED = 220;
+/** How long a bomb of a Funky Bomb flies over level ground, in seconds, when it is thrown up at FUNKY_SPEED. */
+export const FUNKY_FLIGHT = (2 * FUNKY_SPEED) / GRAVITY;
+/** How long after the one before it each bomb of a Funky Bomb is thrown, in seconds. Our own value. */
+export const FUNKY_GAP = 0.15;
+/** The furthest a Funky Bomb throws a bomb, in pixels. */
+export const FUNKY_FURTHEST = FUNKY_REACH * FUNKY_FAR * ORIGINAL_SCALE;
 /** How close to the turret a charge starts to destroy dirt from, as the radius of what is destroyed there, in pixels. */
 const CHARGE_START = 8;
 /** How large the flash of an Earth Disrupter is shown, in pixels. It destroys nothing. */
@@ -133,12 +141,23 @@ export function explosionTime(radius: number, weapon?: string) {
 /** A projectile in the air, or one that rolls along the ground. */
 export interface Shot {
   id: number;
+  /** How many steps a bomb that a Funky Bomb throws still waits before it leaves: they leave one after another. */
+  wait?: number;
   /** A pending landing keeps the turn open but is not a visible projectile. */
   landing?: { tank: number; damage: number; steps: number };
   /** The original projectile shared by the warheads, bounces and pending blasts of a shot. */
   blastGroup?: number;
   /** A crater opens at peak radius; gravity waits until its whole group has finished. */
-  settlement?: { ops: TerrainOp[]; steps: number; crater: { op: TerrainOp; at: number } };
+  settlement?: {
+    ops: TerrainOp[];
+    steps: number;
+    crater: { op: TerrainOp; at: number };
+    /**
+     * What the blast takes from each tank it reaches, by the id of the tank: by where the tank was
+     * when the blast went off, but taken only when the blast has faded.
+     */
+    harm?: Record<number, number>;
+  };
   /** The id of the player who fired it. */
   owner: number;
   /** The id of the weapon. */
@@ -264,6 +283,27 @@ function dropShield(tank: TankState) {
 const hitsTank = (tank: TankState, x: number, y: number) =>
   tank.energy > 0 && Math.abs(x - tank.x) <= TANK_WIDTH / 2 && y <= tank.y && y >= tank.y - TANK_HEIGHT;
 
+/** How far from a tank the middle of a beam can pass and still hit it, in pixels: half the width of the beam. Our own value. */
+const BEAM_WIDTH = 3;
+
+/**
+ * Whether a point of a beam is on a tank: on its body or on its turret, or right beside them. A beam
+ * is aimed at what is seen of a tank, and the turret is a part of that: a body alone is a thin target
+ * for a beam that comes level.
+ */
+function beamHitsTank(tank: TankState, x: number, y: number) {
+  if (tank.energy <= 0) return false;
+  const beside = Math.abs(x - tank.x) <= TANK_WIDTH / 2 + BEAM_WIDTH;
+  if (beside && y <= tank.y + BEAM_WIDTH && y >= tank.y - TANK_HEIGHT - BEAM_WIDTH) return true;
+  // The turret: a line from the top of the body to its tip
+  const from = { x: tank.x, y: tank.y - TANK_HEIGHT };
+  const tip = turretTip(tank);
+  const along = { x: tip.x - from.x, y: tip.y - from.y };
+  const length = along.x * along.x + along.y * along.y;
+  const part = length === 0 ? 0 : Math.max(0, Math.min(1, ((x - from.x) * along.x + (y - from.y) * along.y) / length));
+  return Math.hypot(x - from.x - along.x * part, y - from.y - along.y * part) <= BEAM_WIDTH;
+}
+
 /**
  * The energy an explosion takes from a tank: the most at the middle of the tank, less in proportion
  * to the distance from it, and none a blast radius away or further.
@@ -315,15 +355,26 @@ function detonate(
     through: weapon.kind === "sandhog"
   };
   if (["blast", "mirv", "funky", "leapfrog", "roller"].includes(weapon.kind)) {
-    // Exposed tanks take blast damage at impact. The crater opens at full radius, and gravity waits for the fade.
-    for (const tank of field.tanks) damageTank(tank, blastDamage(tank, harm, by, events), by, events);
+    // The crater opens at full radius. The tanks lose their energy when the blast has faded, so that
+    // nothing is seen to be hurt before the explosion is over, and gravity waits for the fade too.
     const duration = explosionTime(r, weapon.id);
     // Allow one broadcast interval so the terrain update cannot arrive ahead of the visible blast.
     const stepsAt = (ms: number) => Math.ceil(((ms + SHOTS_INTERVAL) * STEPS_PER_SECOND) / 1000);
     const steps = stepsAt(duration);
     world.settleAfterBlast(
       at,
-      { ops: settle, steps, crater: { op: cut, at: steps - stepsAt(duration * EXPLOSION_GROWTH) } },
+      {
+        ops: settle,
+        steps,
+        crater: { op: cut, at: steps - stepsAt(duration * EXPLOSION_GROWTH) },
+        ...(weapon.damage > 0
+          ? {
+              harm: Object.fromEntries(
+                field.tanks.map((tank) => [tank.id, harm.to(tank)]).filter(([, amount]) => amount > 0)
+              )
+            }
+          : {})
+      },
       shot
     );
   } else {
@@ -354,7 +405,8 @@ function plasma(field: FieldState, weapon: Weapon, shot: Shot, events: ShotEvent
 
 /**
  * A Laser fires: a straight beam from the end of the turret to the edge of the field, through the
- * dirt. It takes the same energy from every other tank on its way, the more the more batteries it
+ * dirt. It takes the same energy from every other tank on its way, whether it goes through the body
+ * of the tank or through its turret, the more the more batteries it
  * uses, and a shield does not stop it.
  */
 function laser(field: FieldState, weapon: Weapon, shot: Shot, events: ShotEvent[], world: World) {
@@ -376,9 +428,9 @@ function laser(field: FieldState, weapon: Weapon, shot: Shot, events: ShotEvent[
     if (tank.id === shot.owner) return 0;
     // A shield that is proof against lasers lets nothing of the beam to the tank
     if (tank.laserproof && tank.shield > 0) return 0;
-    // The beam is walked a few pixels at a time: a tank is not thinner than that
-    for (let distance = 0; distance <= reach; distance += 4) {
-      if (hitsTank(tank, shot.x + way.x * distance, shot.y + way.y * distance)) return most;
+    // The beam is walked a couple of pixels at a time: no part of a tank is thinner than that
+    for (let distance = 0; distance <= reach; distance += 2) {
+      if (beamHitsTank(tank, shot.x + way.x * distance, shot.y + way.y * distance)) return most;
     }
     return 0;
   };
@@ -711,12 +763,25 @@ export function stepShots(
 
   for (const [index, shot] of shots.entries()) {
     if (shot.settlement) {
-      const { steps, crater } = shot.settlement;
+      const { steps, crater, harm } = shot.settlement;
       if (crater.at === steps - 1) {
         applyTerrainOp(field.terrain, crater.op, field.height);
         events.push({ event: "terrain", ops: [crater.op] });
       }
+      if (harm && steps === 1) {
+        // The blast has faded: now it is seen what it did
+        const to = (tank: TankState) => harm[tank.id] ?? 0;
+        for (const tank of field.tanks) {
+          damageTank(tank, blastDamage(tank, { to }, shot.owner, events), shot.owner, events);
+        }
+      }
       flying.push({ ...shot, settlement: { ...shot.settlement, steps: Math.max(0, steps - 1) } });
+      continue;
+    }
+    if (shot.wait) {
+      // Not thrown yet: it waits where the weapon went off
+      const { wait, ...thrown } = shot;
+      flying.push(wait > 1 ? { ...thrown, wait: wait - 1 } : thrown);
       continue;
     }
     if (shot.landing) {
@@ -898,9 +963,10 @@ export function stepShots(
       if (weapon.kind === "funky" && !shot.warhead) {
         // A Funky Bomb throws bombs around where it went off: each of them explodes where it comes down
         for (let i = 0; i < FUNKY_BOMBS; i++) {
-          // One bomb for each part of the reach, so that they are scattered over all of it; where in its part, by chance
-          const part = (i + scatter(shot.id, at.x, i)) / FUNKY_BOMBS;
-          const reach = (2 * part - 1) * FUNKY_REACH * ORIGINAL_SCALE;
+          // By turns to the left and to the right, so that as many go each way, each to a distance of its
+          // own by chance: more of them near, some far
+          const side = (i + (scatter(shot.id, at.x, 0) < 0.5 ? 0 : 1)) % 2 === 0 ? -1 : 1;
+          const reach = side * funkyThrow(scatter(at.x + 1, shot.id, i)) * FUNKY_REACH * ORIGINAL_SCALE;
           const up = FUNKY_SPEED * (0.8 + 0.4 * scatter(at.x, shot.id, i + FUNKY_BOMBS));
           // On level ground a bomb thrown up at this speed is in the air for this long
           const time = (2 * up) / GRAVITY;
@@ -914,6 +980,8 @@ export function stepShots(
             warhead: true,
             leaving: true,
             part: i,
+            // They are thrown one after another, the first at once
+            ...(i > 0 ? { wait: Math.round(i * FUNKY_GAP * STEPS_PER_SECOND) } : {}),
             size,
             vx: reach / time,
             vy: -up

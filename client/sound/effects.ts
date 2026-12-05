@@ -50,23 +50,54 @@ export class Effects {
   }
 
   /**
-   * A nuclear weapon goes off: a sharp crack, then a deep roar that rolls on for seconds. The larger
-   * the weapon, the deeper and the longer: a Baby Nuke is a small one of these, a Nuke a large one.
+   * A nuclear weapon goes off: a sharp crack, then a low, creaking growl for as long as the ball of
+   * plasma is shown, over a deep roar that rolls on a little after it. The growl is after the PC
+   * speaker of the original: a square wave that jumps between low pitches. The larger the weapon,
+   * the deeper: a Baby Nuke is a small one of these, a Nuke a large one.
+   *
+   * @param time How long the explosion is shown, in seconds.
    */
-  nuke(radius: number) {
+  nuke(radius: number, time: number) {
     const audio = this.audio();
     if (!audio) return;
     const { context, out } = audio;
     const now = context.currentTime;
     const size = Math.min(1, Math.max(0, (radius - 60) / 100));
-    const time = 1.8 + 1.8 * size;
     // The crack of the flash
     this.rumble(context, out, 6000, 1200, now, 0.12, 0.8);
+    this.growl(context, out, 62 - 14 * size, now + 0.03, time, 0.55);
     // The roar: noise that grows dull slowly, over a tone that sinks below hearing
-    this.rumble(context, out, 900 - 300 * size, 50, now + 0.05, time, 1);
-    this.tone(context, out, "sine", 70 - 20 * size, 22, now + 0.05, time, 1);
-    // It rolls: a second, quieter wave comes after the first
-    this.rumble(context, out, 400, 60, now + 0.5 + 0.3 * size, time * 0.8, 0.5);
+    this.rumble(context, out, 900 - 300 * size, 50, now + 0.05, time * 1.25, 0.9);
+    this.tone(context, out, "sine", 70 - 20 * size, 22, now + 0.05, time * 1.25, 0.9);
+  }
+
+  /**
+   * A bomb that a Funky Bomb threw flies: a whine that falls as the bomb does. The further the bomb
+   * is thrown, the higher its whine starts, so each bomb has a voice of its own.
+   *
+   * @param far How far the bomb is thrown, from 0 (the nearest) to 1 (the furthest).
+   * @param time How long it flies, in seconds.
+   */
+  whine(far: number, time: number) {
+    const audio = this.audio();
+    if (!audio || time <= 0) return;
+    const { context, out } = audio;
+    const now = context.currentTime;
+    const from = 700 + 1500 * Math.min(1, Math.max(0, far));
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = "triangle";
+    // It rises for a moment as the bomb is thrown, then falls with it
+    oscillator.frequency.setValueAtTime(from * 0.85, now);
+    oscillator.frequency.linearRampToValueAtTime(from, now + time * 0.2);
+    oscillator.frequency.exponentialRampToValueAtTime(from * 0.45, now + time);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.16, now + 0.03);
+    gain.gain.setValueAtTime(0.16, now + time * 0.8);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + time);
+    oscillator.connect(gain).connect(out);
+    oscillator.start(now);
+    oscillator.stop(now + time + 0.02);
   }
 
   /** A Plasma Blast: a rising hum of energy that breaks into a crackle. */
@@ -158,6 +189,31 @@ export class Effects {
     gain.gain.setValueAtTime(volume, at);
     gain.gain.exponentialRampToValueAtTime(0.001, at + time);
     oscillator.connect(gain).connect(out);
+    oscillator.start(at);
+    oscillator.stop(at + time + 0.02);
+  }
+
+  /**
+   * A growl: a square wave that jumps from one low pitch to another many times a second, dulled so
+   * that it creaks more than it buzzes. It swells at once, sinks a little in pitch as it goes on, and
+   * dies away over its last third.
+   */
+  private growl(context: AudioContext, out: AudioNode, pitch: number, at: number, time: number, volume: number) {
+    const oscillator = context.createOscillator();
+    oscillator.type = "square";
+    for (let moment = 0; moment < time; moment += 0.035 + Math.random() * 0.045) {
+      const sunk = 1 - 0.3 * (moment / time);
+      oscillator.frequency.setValueAtTime(pitch * sunk * (0.6 + 0.8 * Math.random()), at + moment);
+    }
+    const filter = context.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 420;
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(0.001, at);
+    gain.gain.linearRampToValueAtTime(volume, at + 0.05);
+    gain.gain.setValueAtTime(volume, at + time * 0.66);
+    gain.gain.exponentialRampToValueAtTime(0.001, at + time);
+    oscillator.connect(filter).connect(gain).connect(out);
     oscillator.start(at);
     oscillator.stop(at + time + 0.02);
   }

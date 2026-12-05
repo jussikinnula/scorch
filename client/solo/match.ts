@@ -1,19 +1,13 @@
 import Rooms, { RoomsOptions } from "../../server/rooms";
 import { RoomSettings, RoomState, FieldState, ServerMessage } from "../../shared/protocol";
 import { createRandom } from "../../shared/sim/random";
-import { isForSale } from "../../shared/economy";
-import { DEFAULT_WEAPON, findWeapon } from "../../shared/weapons";
 import { Api } from "../hooks/useApiConnection";
 import { AimRequest, Attempt, chooseAim, Difficulty } from "./aim";
+import { chooseShopping, chooseWeapon } from "./shop";
 
 const HUMAN = "human";
 const BOT_DELAY = 650;
 const FAST_BOT_DELAY = 120;
-const BOT_WEAPONS = {
-  easy: ["missile"],
-  normal: ["baby-nuke", "missile"],
-  hard: ["nuke", "baby-nuke", "missile"]
-};
 
 const humanIsOut = (field: FieldState) => field.tanks.some((tank) => tank.id === 0 && tank.energy <= 0);
 
@@ -112,12 +106,9 @@ export function createSoloMatch(settings: RoomSettings, difficulty: Difficulty, 
       for (const bot of bots) {
         const counts = botWeapons.get(bot) ?? {};
         const money = state.players.find((player) => members[player.id] === bot)?.money ?? 0;
-        const purchase = BOT_WEAPONS[difficulty]
-          .map(findWeapon)
-          .find(
-            (weapon) => weapon && isForSale(weapon, settings.armsLevel) && weapon.price <= money && !counts[weapon.id]
-          );
-        if (purchase) rules.handle(bot, { type: "buy", weapon: purchase.id });
+        for (const item of chooseShopping(difficulty, money, settings.armsLevel, counts, random)) {
+          rules.handle(bot, { type: "buy", weapon: item });
+        }
         rules.handle(bot, { type: "ready" });
       }
     }
@@ -144,7 +135,7 @@ export function createSoloMatch(settings: RoomSettings, difficulty: Difficulty, 
     const timer = setTimeout(() => {
       if (!field || closed) return;
       const counts = botWeapons.get(member) ?? {};
-      const weapon = BOT_WEAPONS[difficulty].find((item) => counts[item] > 0) ?? DEFAULT_WEAPON;
+      const weapon = chooseWeapon(difficulty, counts, random);
       const request: AimRequest = {
         field,
         shooter: id,

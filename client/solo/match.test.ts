@@ -19,7 +19,7 @@ describe("single player match", () => {
       expect(state()).toMatchObject({
         phase: "shop",
         public: false,
-        players: [{ name: "You" }, { name: "Computer 1", money: 40000 }],
+        players: [{ name: "You" }, { name: "Computer 1" }],
         shop: { ready: [1] }
       });
       send({ type: "buy", weapon: "baby-nuke" });
@@ -27,11 +27,7 @@ describe("single player match", () => {
       await vi.advanceTimersByTimeAsync(0);
       if (state()?.turn?.player === 0) await vi.advanceTimersByTimeAsync(TURN_TIME);
       await vi.advanceTimersByTimeAsync(12000);
-      expect(
-        messages.some(
-          (msg) => msg.type === "shots" && msg.shots.some((shot) => shot.owner === 1 && shot.weapon === "baby-nuke")
-        )
-      ).toBe(true);
+      expect(messages.some((msg) => msg.type === "shots" && msg.shots.some((shot) => shot.owner === 1))).toBe(true);
       expect(state()?.turn?.player).toBe(0);
       send({ type: "weapon", weapon: "baby-nuke" });
       send({ type: "aim", angle: 90, power: 100 });
@@ -76,8 +72,11 @@ describe("single player match", () => {
         settings,
         phase: "shop",
         shop: { ready: [1, 2] },
-        players: [{ money: 50000 }, { money: 40000 }, { money: 40000 }]
+        players: [{ money: 50000 }, {}, {}]
       });
+      // The computer players have been shopping, each for itself
+      const [, ...bots] = messages.filter((message) => message.type === "room").at(-1)!.state.players;
+      for (const bot of bots) expect(bot.money).toBeLessThan(50000);
       send({ type: "buy", weapon: "baby-nuke" });
       send({ type: "ready" });
       send({ type: "weapon", weapon: "baby-nuke" });
@@ -87,9 +86,7 @@ describe("single player match", () => {
       expect(messages.some((message) => message.type === "energy" && message.energy === 0)).toBe(true);
       expect(
         messages.some(
-          (message) =>
-            message.type === "shots" &&
-            message.shots.filter((shot) => shot.owner !== 0 && shot.weapon === "baby-nuke").length === 2
+          (message) => message.type === "shots" && message.shots.filter((shot) => shot.owner !== 0).length >= 2
         )
       ).toBe(true);
       await vi.advanceTimersByTimeAsync(4500);

@@ -8,7 +8,10 @@ import { RoomPhase } from "../../shared/protocol";
  */
 
 /** What can be asked to play: the pieces by what they are for. "game" is several pieces, played one after another. */
-export type Track = "title" | "game" | "market" | "victory" | "defeat";
+export type Track = "title" | "game" | "thunder" | "market" | "victory" | "defeat" | "draw";
+
+/** How a game ended for the one who watches. */
+export type Ending = "won" | "lost" | "draw";
 
 /** How loud the music is at its loudest, from 0 to 1: it is a background, under the effects and the talk of the players. */
 export const MUSIC_VOLUME = 0.25;
@@ -16,8 +19,10 @@ export const MUSIC_VOLUME = 0.25;
 export const FADE_TIME = 1500;
 /** How often the volume is changed during a fade, in milliseconds. */
 const FADE_STEP = 50;
+/** What is played in place of a track that has no pieces: a round under a storm without thunder music has the game music. */
+const INSTEAD: Partial<Record<Track, Track>> = { thunder: "game" };
 /** The pieces that are played once and not started again when they end. */
-const ONCE: Track[] = ["victory", "defeat"];
+const ONCE: Track[] = ["victory", "defeat", "draw"];
 
 /** The part of an audio element that the music needs: also what a test gives in its place. */
 export interface Player {
@@ -25,6 +30,8 @@ export interface Player {
   /** How far the piece has played and how long it is, in seconds. The length is not known before the file has started to load. */
   currentTime: number;
   duration: number;
+  /** Whether the piece stands still: also when the browser did not let it start and did not say so. */
+  paused?: boolean;
   play(): Promise<void> | void;
   pause(): void;
   addEventListener(type: "ended", listener: () => void): void;
@@ -32,22 +39,31 @@ export interface Player {
 
 /**
  * The music a view plays: the title music outside a game and while a game waits for its players,
- * the game music during a round, the market music in the shop, and at the end of a game the music
- * of a victory or of a defeat.
+ * the game music during a round (the thunder music when the round has a storm sky), the market music in the shop, and at the end of a game the music
+ * of a victory, of a defeat or of a draw.
  *
- * @param won Whether the one who watches won the game, when it is over. On the big screen of a
- *   hotseat game there is always a winner to celebrate.
+ * @param ending How the game ended for the one who watches, when it is over. On the big screen of a
+ *   hotseat game there is a winner to celebrate, or a draw.
+ * @param storm Whether the round has a storm sky.
  */
-export function trackOf(phase: RoomPhase | undefined, won = true): Track {
-  if (phase === "playing") return "game";
+export function trackOf(phase: RoomPhase | undefined, ending: Ending = "won", storm = false): Track {
+  if (phase === "playing") return storm ? "thunder" : "game";
   if (phase === "shop") return "market";
-  if (phase === "finished") return won ? "victory" : "defeat";
+  if (phase === "finished") return ending === "won" ? "victory" : ending === "draw" ? "draw" : "defeat";
   return "title";
 }
 
 /** The addresses of the pieces of each track, from the names of the music files: game01.mp3 and game02.mp3 are both of "game". */
 export function tracksOf(files: Record<string, string>): Record<Track, string[]> {
-  const tracks: Record<Track, string[]> = { title: [], game: [], market: [], victory: [], defeat: [] };
+  const tracks: Record<Track, string[]> = {
+    title: [],
+    game: [],
+    thunder: [],
+    market: [],
+    victory: [],
+    defeat: [],
+    draw: []
+  };
   for (const path of Object.keys(files).sort()) {
     const name = path.replace(/^.*\//, "").replace(/\.[^.]+$/, "");
     const track = (Object.keys(tracks) as Track[]).find((candidate) => name.replace(/\d+$/, "") === candidate);
@@ -93,7 +109,8 @@ export class Music {
 
   /** The user touched the page: music that the browser did not let start is started now. */
   touched() {
-    if (!this.blocked || !this.playing) return;
+    // Not every browser tells that it did not let the music start: a piece that stands still is tried again too
+    if (!this.playing || (!this.blocked && this.playing.player.paused !== true)) return;
     this.blocked = false;
     this.start(this.playing.player);
   }
@@ -113,7 +130,9 @@ export class Music {
   }
 
   private get target() {
-    return this.enabled && this.wanted && this.tracks[this.wanted].length > 0 ? this.wanted : null;
+    if (!this.enabled || !this.wanted) return null;
+    const track = this.tracks[this.wanted].length > 0 ? this.wanted : INSTEAD[this.wanted];
+    return track && this.tracks[track].length > 0 ? track : null;
   }
 
   private run() {

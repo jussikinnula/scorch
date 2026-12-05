@@ -20,7 +20,7 @@ import { useCountdown } from "../hooks/useCountdown";
 import { useThrottled } from "../hooks/useThrottled";
 import { leaveNotice } from "../notice";
 import { navigate } from "../routes";
-import { trackOf } from "../sound/music";
+import { Ending, trackOf } from "../sound/music";
 import { useMusic } from "../sound/sound";
 import SoundControls from "../components/SoundControls";
 import { loadPlayerKey, savePlayerKey } from "../session";
@@ -38,6 +38,8 @@ interface Props {
    * shows it on its own field without waiting for the server, on anyone's turn.
    */
   onAim?: (aim: { angle: number; power: number }) => void;
+  /** Whether the round has a storm sky: it has music of its own. */
+  storm?: boolean;
 }
 
 /** Why this device cannot be a controller of the room. */
@@ -49,8 +51,11 @@ const PROBLEMS: Record<Problem, string> = {
   replaced: "You are playing in another tab or on another device."
 };
 
+/** The heading of a game that is over, by how it went for the player. */
+const ENDINGS: Record<Ending, string> = { won: "Victory!", lost: "Defeat", draw: "It's a draw!" };
+
 /** A controller of a hotseat game: the lobby before the game, and the controls of the tank during it. */
-export default function Controller({ api, room, online = false, field, onAim, localPlayerKey }: Props) {
+export default function Controller({ api, room, online = false, field, onAim, storm, localPlayerKey }: Props) {
   const [state, setState] = useState<RoomState | null>(null);
   const [self, setSelf] = useState<number | null>(null);
   const selfNow = useRef<number | null>(null);
@@ -233,7 +238,9 @@ export default function Controller({ api, room, online = false, field, onAim, lo
   // An online player hears the music of the game, and at its end that of how it went for this player: the
   // one with the most rounds won, alone or with others, has won. A phone of a hotseat game is silent.
   const most = Math.max(0, ...(state?.players ?? []).map((player) => player.wins));
-  useMusic(online ? trackOf(state?.phase, me !== undefined && me.wins === most) : null);
+  // How the game ended for this player: with no winner it is a draw for those who share the lead
+  const ending: Ending = winner ? (winner.id === me?.id ? "won" : "lost") : me?.wins === most ? "draw" : "lost";
+  useMusic(online ? trackOf(state?.phase, ending, storm) : null);
 
   if (problem) {
     return (
@@ -360,7 +367,8 @@ export default function Controller({ api, room, online = false, field, onAim, lo
       <div className="controller__top">
         <h2 className="controller__name">
           <span className="players__color" style={{ background: playerColor(me.id) }} />
-          {me.name}
+          {/* At the end of a game the heading tells how it went */}
+          {state.phase === "finished" ? ENDINGS[ending] : me.name}
         </h2>
         {state.phase === "playing" && <Wind wind={state.wind} className="controller__wind" />}
       </div>
@@ -468,10 +476,10 @@ export default function Controller({ api, room, online = false, field, onAim, lo
         <>
           <p className="controller__status" role="status">
             {winner
-              ? !online && winner.id === me.id
+              ? winner.id === me.id
                 ? "You won the game!"
                 : `${winner.name} wins the game!`
-              : "The game is a draw."}
+              : "Nobody won more rounds than the others."}
           </p>
           <Standings players={state.players} self={me.id} />
         </>

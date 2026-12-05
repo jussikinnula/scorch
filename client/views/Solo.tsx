@@ -8,6 +8,13 @@ import { Difficulty } from "../solo/aim";
 import { createSoloMatch } from "../solo/match";
 import Play from "./Play";
 
+/** How good the computer players are: chosen like the other settings, from buttons side by side. */
+const DIFFICULTIES: [Difficulty, string][] = [
+  ["easy", "Easy"],
+  ["normal", "Normal"],
+  ["hard", "Hard"]
+];
+
 export default function Solo() {
   const [settings, setSettings] = useState<RoomSettings>(() => ({ ...defaultSettings(), maxPlayers: 4, rounds: 3 }));
   const wanted = useRef(settings);
@@ -45,17 +52,21 @@ export default function Solo() {
           setMatch(current.current);
         }}
       >
-        <label htmlFor="solo-difficulty">Difficulty</label>
-        <select
-          id="solo-difficulty"
-          value={difficulty}
-          onChange={(event) => setDifficulty(event.target.value as Difficulty)}
-        >
-          <option value="easy">Easy</option>
-          <option value="normal">Normal</option>
-          <option value="hard">Hard</option>
-        </select>
         <div className="screen__controls">
+          <div className="stepper" role="group" aria-label="Difficulty">
+            <span>Difficulty</span>
+            {DIFFICULTIES.map(([level, name]) => (
+              <button
+                key={level}
+                type="button"
+                className={`button button--small${difficulty === level ? " button--chosen" : ""}`}
+                aria-pressed={difficulty === level}
+                onClick={() => setDifficulty(level)}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
           <LobbySettings
             settings={settings}
             players={1}
@@ -69,8 +80,10 @@ export default function Solo() {
         </div>
         <button className="button button--primary">Start single player</button>
       </form>
-      <p>
-        <a href={toHash({ view: "home" })}>Back to the front page</a>
+      <p className="view__back">
+        <a className="button" href={toHash({ view: "home" })}>
+          Back to the front page
+        </a>
       </p>
     </section>
   );

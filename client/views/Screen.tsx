@@ -37,7 +37,9 @@ const PROBLEMS: Record<Problem, string> = {
 export default function Screen({ api, room, playerTesting = false }: Props) {
   const { state, field, bubbles, action, flying, result } = useFieldView(api, room);
   // The big screen plays the music of the game for everyone in the room
-  useMusic(trackOf(state?.phase));
+  // At the end of a game the big screen celebrates the winner, or plays the music of a draw when there is none
+  const drawn = state?.phase === "finished" && !overallWinner(state.players);
+  useMusic(trackOf(state?.phase, drawn ? "draw" : "won", field?.scenery?.sky === "storm"));
   const [token, setToken] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   // After a problem the screen does not ask for the room again, e.g. to not fight another tab over it
@@ -109,7 +111,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
     const winner = overallWinner(players);
     return (
       <section className="view results">
-        <h2>{winner ? `${winner.name} wins the game` : "The game is a draw"}</h2>
+        <h2>{winner ? `${winner.name} wins the game` : "It's a draw!"}</h2>
         <p className="note">
           {state.round} {state.round === 1 ? "round" : "rounds"} played
         </p>
