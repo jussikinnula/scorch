@@ -1,4 +1,4 @@
-import { FieldState, MAX_ENERGY, MAX_POWER, TankState, TankType, WallMode } from "../protocol";
+import { FieldState, MAX_ENERGY, MAX_POWER, TankState, TankType, WALL_MODES, WallMode, WallSetting } from "../protocol";
 import { Random } from "./random";
 import { flatten, generateTerrain, groundAt } from "./terrain";
 
@@ -70,6 +70,16 @@ export function drawWind(maxWind: number, random: Random) {
   if (maxWind <= 0) return 0;
   const strength = Math.min(maxWind, Math.round(-Math.log(1 - random()) * MEAN_WIND * maxWind));
   return random() < 0.5 ? -strength : strength;
+}
+
+/**
+ * The walls in effect for the walls a room is set to: those walls, or with Random (at the start of
+ * each round) and Erratic (after each shot) any of the walls, as often each. The random generator is
+ * used only for those two, so that the rest of a round is drawn the same with fixed walls.
+ */
+export function drawWalls(walls: WallSetting, random: Random): WallMode {
+  if (walls !== "random" && walls !== "erratic") return walls;
+  return WALL_MODES[Math.floor(random() * WALL_MODES.length)];
 }
 
 /** The most the wind changes at a time when it changes during a round, either way. */

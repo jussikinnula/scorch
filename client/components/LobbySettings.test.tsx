@@ -24,3 +24,21 @@ describe("the size of the explosions in the settings", () => {
     expect(describeSettings({ ...defaultSettings(), scale: "medium" })).toContain("medium explosions");
   });
 });
+
+describe("the walls in the settings", () => {
+  afterEach(cleanup);
+
+  it("are chosen among all the walls of the original", () => {
+    const settings = defaultSettings();
+    const change = vi.fn();
+    render(<LobbySettings settings={settings} players={1} current={() => settings} change={change} />);
+    const group = screen.getByRole("group", { name: "Walls" });
+    expect(
+      within(group)
+        .getAllByRole("button")
+        .map((button) => button.textContent)
+    ).toEqual(["None", "Concrete", "Padded", "Rubber", "Spring", "Wraparound", "Random", "Erratic"]);
+    fireEvent.click(within(group).getByRole("button", { name: "Erratic" }));
+    expect(change).toHaveBeenCalledWith({ walls: "erratic" });
+  });
+});

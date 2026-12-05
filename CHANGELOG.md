@@ -12,6 +12,14 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.10.0 – 2026-12-05
+
+### Added
+
+- All the walls of the original: Concrete stops a shot, Padded throws it back at half the speed and Spring faster, next to None, Rubber and Wraparound.
+- Random walls change each round and Erratic walls after each shot.
+- The edge of the field is drawn in the colour of the walls in effect, as in the original.
+
 ## 0.9.1 – 2026-12-05
 
 ### Changed

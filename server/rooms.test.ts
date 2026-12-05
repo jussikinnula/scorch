@@ -10,6 +10,7 @@ import {
   ServerMessage,
   TankType,
   TURN_TIME,
+  WALL_MODES,
   WRONG_CODES_PERIOD,
   defaultSettings
 } from "../shared/protocol";
@@ -117,6 +118,7 @@ describe("Rooms", () => {
         round: 0,
         turn: null,
         wind: 0,
+        walls: "none",
         shop: null,
         host: null,
         public: false,
@@ -1209,6 +1211,38 @@ describe("Rooms", () => {
       rooms.handle(screen, { type: "settings", settings: { ...state(screen).settings, walls: "rubber" } });
       rooms.handle(screen, { type: "start" });
       expect(last(screen, "field").field.walls).toBe("rubber");
+      expect(state(screen).walls).toBe("rubber");
+    });
+
+    it("draws the walls of each round with random walls, and the same as the field shows", () => {
+      const screen = createRoom();
+      joinRoom(screen, "Ann");
+      joinRoom(screen, "Bob");
+      rooms.handle(screen, { type: "settings", settings: { ...state(screen).settings, walls: "random" } });
+      rooms.handle(screen, { type: "start" });
+      const walls = last(screen, "field").field.walls;
+      expect(WALL_MODES).toContain(walls);
+      expect(state(screen).walls).toBe(walls);
+    });
+
+    it("draws other walls after every shot with erratic walls, and tells them", () => {
+      const screen = createRoom();
+      const ann = joinRoom(screen, "Ann");
+      const bob = joinRoom(screen, "Bob");
+      rooms.handle(screen, { type: "settings", settings: { ...state(screen).settings, walls: "erratic" } });
+      rooms.handle(screen, { type: "start" });
+      const seen = new Set([state(screen).walls]);
+      for (let shot = 0; shot < 12; shot++) {
+        const turn = state(screen).turn?.player;
+        if (turn === undefined) break;
+        const shooter = turn === state(ann).players.find((player) => player.name === "Ann")!.id ? ann : bob;
+        rooms.handle(shooter, { type: "aim", angle: 90, power: 50 });
+        rooms.handle(shooter, { type: "fire" });
+        vi.advanceTimersByTime(8000);
+        seen.add(state(screen).walls);
+      }
+      expect(seen.size).toBeGreaterThan(1);
+      for (const walls of seen) expect(WALL_MODES).toContain(walls);
     });
 
     it("gives the field the size of the explosions the room is set to", () => {

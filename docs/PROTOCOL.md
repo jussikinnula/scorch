@@ -242,12 +242,16 @@ controller                          server                          screen
 ### Walls
 
 - `settings.suspendDirt` (Suspend Dirt of the original, 0–100, 0 by default) is the chance in per cent that the dirt an explosion leaves with nothing under it stays hanging in the air. The server decides it for each explosion: when the dirt falls, the `terrain` message ends with `settle`, and when it hangs there is no `settle` in it. Those who show the field only make the changes they are told. A tank falls to the dirt below it; dirt that hangs above it is not ground. At 0 all dirt always falls.
-- `settings.walls` tells what the edges of the field do to a projectile: `none` (the default, as in the original), `rubber` or `wraparound`. It is also in the `field`.
+- `settings.walls` tells what the edges of the field do to a projectile (Effect of Walls of the original): `none` (the default, as in the original), `concrete`, `padded`, `rubber`, `spring`, `wraparound`, `random` or `erratic`. The walls in effect, which are never `random` or `erratic`, are in the `field` and in the state of the room (`walls`, `none` outside a round), and everyone draws the edge of the field in their colour, as the original does. The concrete, padded, spring, random and erratic walls and the `walls` of the state were added in version 22 of the protocol.
 - `settings.scale` is the size of the explosions (Scale of the original): `normal` (the default), `medium` or `large`, which make every explosion twice or three times as large, crater and all. It is also in the `field`, and the radius of each `explode` is the one it has at that size. Added in version 21 of the protocol.
 - **None**: a projectile flies out. Past a side it is followed for a while and then gone; above the field it comes back down.
+- **Concrete**: a projectile goes off where it reaches a side or the top of the field. A roller, a digger and a sandhog go off there as they are. A roller goes off at the edge.
+- **Padded**: the sides and the top throw a projectile back slower than it came. A roller turns back at the edge.
 - **Rubber**: the sides and the top of the field throw a projectile back as fast as it came. A roller turns back at the edge.
+- **Spring**: the sides and the top throw a projectile back faster than it came. A roller turns back at the edge.
 - **Wraparound**: what leaves from one side comes in from the other, at the same height and speed. The top is open. A roller rolls on from the other side.
-- The other walls of the original (Concrete, Padded, Spring, Random, Erratic) come later. How exactly the original bounces a projectile is not measured.
+- **Random**: walls are drawn at the start of each round, any of the six as often. **Erratic**: walls are drawn at the start of each round and again whenever the air has cleared after a shot, as the original does before each shot; the new walls come in the state of the room. They are drawn from the random generator of the round, so the server decides them for everyone.
+- How fast Padded and Spring walls throw a projectile back is in `WALL_BOUNCE` (`shared/sim/shots.ts`, measured from the original: docs/ORIGINAL.md, "Walls").
 
 ### Weapons
 

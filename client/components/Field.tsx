@@ -1,6 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
 
-import { DEFAULT_TANK, FieldState, PlayerInfo, ShotState, SHOTS_INTERVAL, TankState } from "../../shared/protocol";
+import {
+  DEFAULT_TANK,
+  FieldState,
+  PlayerInfo,
+  ShotState,
+  SHOTS_INTERVAL,
+  TankState,
+  WallMode
+} from "../../shared/protocol";
 import { FIELD_WIDTH, SHIELD_RADIUS, TANK_HEIGHT, TURRET_LENGTH, widthOf } from "../../shared/sim/field";
 import { DEATH_BEAM, EXPLOSION_GROWTH, explosionTime, FALL_GRAVITY } from "../../shared/sim/shots";
 import { groundAt, groundBelow, standBelow, Terrain } from "../../shared/sim/terrain";
@@ -103,6 +111,8 @@ interface Props {
   turn?: number | null;
   /** The wind now, which the original writes in the top right corner of the field. */
   wind?: number;
+  /** The walls in effect now, which the edge of the field is drawn in the colour of. */
+  walls?: WallMode;
   /**
    * Whether the field is a part of the page, as wide as the place it is in, instead of covering the
    * whole window: so it is in an online game, where the controls are on the same page.
@@ -161,9 +171,37 @@ function drawBackground(field: FieldState, width: number, height: number, layout
   };
 
   field.terrain.forEach((column, x) => drawColumn(column, left + x * scale, left + (x + 1) * scale));
-  context.strokeStyle = "#cbcbcb";
-  context.strokeRect(left, top, right - left, bottom - top);
   return canvas;
+}
+
+/**
+ * The colour of the edge of the field for each of the walls: as in the original, whose manual tells
+ * them (grey, white, green, red, cyan and yellow), in the shades measured from its screen
+ * (docs/ORIGINAL.md, "Walls").
+ */
+export const WALL_COLOURS: Record<WallMode, string> = {
+  none: "#cbcbcb",
+  concrete: "#ffffff",
+  padded: "#5dff5d",
+  rubber: "#ff5dff",
+  spring: "#5dffff",
+  wraparound: "#ffff5d"
+};
+
+/** Draws the edge of the field in the colour of the walls in effect, so that a player sees which they are. */
+function drawEdge(context: CanvasRenderingContext2D, field: FieldState, layout: Layout, walls: WallMode) {
+  const { scale, left, top } = layout;
+  const width = field.width * scale;
+  const height = field.height * scale;
+  context.save();
+  context.beginPath();
+  context.rect(left, top, width, height);
+  context.clip();
+  // Half of the line is outside the field, where it is cut off: a whole pixel is left inside
+  context.lineWidth = 2;
+  context.strokeStyle = WALL_COLOURS[walls];
+  context.strokeRect(left, top, width, height);
+  context.restore();
 }
 
 function drawTanks(
@@ -992,7 +1030,17 @@ function useCanvasSize(canvas: React.RefObject<HTMLCanvasElement | null>, boxed:
 }
 
 /** The playing field: the terrain, the tanks and what flies, drawn on a canvas that covers the whole window. */
-export default function Field({ field, players, bubbles, action, turn, wind, boxed = false, solo = false }: Props) {
+export default function Field({
+  field,
+  players,
+  bubbles,
+  action,
+  turn,
+  wind,
+  walls,
+  boxed = false,
+  solo = false
+}: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
     of: number[][];
@@ -1007,8 +1055,8 @@ export default function Field({ field, players, bubbles, action, turn, wind, box
   const drawnAt = useRef(performance.now());
   const { width, height } = useCanvasSize(canvas, boxed);
   // What to draw is kept where the drawing of each frame finds the latest of it
-  const scene = useRef({ field, players, bubbles, action, turn, wind, width, height });
-  scene.current = { field, players, bubbles, action, turn, wind, width, height };
+  const scene = useRef({ field, players, bubbles, action, turn, wind, walls, width, height });
+  scene.current = { field, players, bubbles, action, turn, wind, walls, width, height };
 
   useEffect(() => {
     const context = canvas.current?.getContext("2d");
@@ -1018,7 +1066,7 @@ export default function Field({ field, players, bubbles, action, turn, wind, box
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, wind, width, height } = scene.current;
+      const { field, players, bubbles, action, turn, wind, walls, width, height } = scene.current;
       const layout = layoutField(field, width, height, solo && landscape?.matches);
       if (action !== lastAction) {
         tails.current.clear();
@@ -1066,6 +1114,7 @@ export default function Field({ field, players, bubbles, action, turn, wind, box
       if (bubbles) drawBubbles(context, seen, bubbles);
       context.restore();
       drawWind(context, field, layout, wind ?? field.wind);
+      drawEdge(context, field, layout, walls ?? field.walls);
       frame = window.requestAnimationFrame(draw);
     };
     draw();

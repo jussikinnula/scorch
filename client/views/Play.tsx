@@ -111,6 +111,7 @@ export default function Play({ api, room, localPlayerKey, onSettings }: Props) {
                   action={action}
                   turn={state.turn?.player}
                   wind={state.wind}
+                  walls={state.walls}
                 />
                 {/* The canvas is a picture: this tells the same to those who cannot see it */}
                 <p className="visually-hidden" role="status">

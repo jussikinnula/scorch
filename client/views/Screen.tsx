@@ -149,6 +149,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
             action={action}
             turn={state.turn?.player}
             wind={state.wind}
+            walls={state.walls}
           />
         ) : (
           <p className="note">Getting the playing field…</p>

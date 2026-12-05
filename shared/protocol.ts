@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 21;
+export const PROTOCOL_VERSION = 22;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -121,12 +121,23 @@ export type RoomPhase = "lobby" | "playing" | "shop" | "finished";
 export type TurnMode = "classic" | "live";
 
 /**
- * What the edges of the field do to a projectile (the walls of the original):
+ * What the edges of the field do to a projectile (the walls of the original, Effect of Walls):
  * - none: it flies out. Past a side it is followed for a while and then gone; above the field it comes back down.
- * - rubber: it bounces back from the sides and from the top of the field.
+ * - concrete: it goes off where it reaches a side or the top of the field.
+ * - padded: it bounces back from the sides and from the top, slower than it came.
+ * - rubber: it bounces back from the sides and from the top, as fast as it came.
+ * - spring: it bounces back from the sides and from the top, faster than it came.
  * - wraparound: what leaves from one side comes in from the other.
  */
-export type WallMode = "none" | "rubber" | "wraparound";
+export const WALL_MODES = ["none", "concrete", "padded", "rubber", "spring", "wraparound"] as const;
+export type WallMode = (typeof WALL_MODES)[number];
+
+/**
+ * The walls a room is set to: one of the walls for every round, or random, a wall drawn for each
+ * round, or erratic, a wall drawn for each shot.
+ */
+export const WALL_SETTINGS = [...WALL_MODES, "random", "erratic"] as const;
+export type WallSetting = (typeof WALL_SETTINGS)[number];
 
 /**
  * How large the explosions are (the Scale of the original, `EXPLOSION_SCALE`): at Normal of the radius
@@ -161,7 +172,8 @@ export interface RoomSettings {
    * in the air instead of falling (Suspend Dirt). 0: all dirt always falls.
    */
   suspendDirt: number;
-  walls: WallMode;
+  /** What the edges of the field do (Effect of Walls). */
+  walls: WallSetting;
   /** How large the explosions are (Scale). */
   scale: ExplosionScale;
 }
@@ -245,6 +257,12 @@ export interface RoomState {
    * round. With Changing Wind on it changes during the round, and the state is sent again when it does.
    */
   wind: number;
+  /**
+   * The walls in effect in the round that is being played, which the edge of the field is drawn in
+   * the colour of. With Erratic walls they change after every shot, and the state is sent again when
+   * they do. None outside a round.
+   */
+  walls: WallMode;
   /**
    * While the shop is open: how long it still is, in milliseconds, and the ids of the players who
    * have said they are ready. Otherwise null.
@@ -565,7 +583,7 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
     typeof traces === "boolean" &&
     typeof changingWind === "boolean" &&
     isInteger(suspendDirt, 0, 100) &&
-    (walls === "none" || walls === "rubber" || walls === "wraparound") &&
+    WALL_SETTINGS.includes(walls) &&
     EXPLOSION_SCALES.includes(scale) &&
     (turns === "classic" || turns === "live")
   );
