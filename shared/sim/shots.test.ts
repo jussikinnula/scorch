@@ -24,6 +24,7 @@ import {
   ROLLER_SPEED,
   ROLLER_TIME,
   launch,
+  SANDHOG_HOLD,
   SCALE_FACTORS,
   Shot,
   ShotEvent,
@@ -1347,45 +1348,62 @@ describe("the weapons of the fourth phase", () => {
     expect(JSON.stringify(field)).toBe(before);
   });
 
-  it("tunnel sideways with a sandhog, one charge after another: each digs on from where the one before went off", () => {
-    const field = flatField(400);
-    let shots = [falling("sandhog", 400, 150)];
-    const blasts: { x: number; y: number; step: number }[] = [];
-    let most = 0;
-    for (let step = 0; shots.length > 0 && step < 100000; step++) {
-      const result = stepShots(field, shots);
-      for (const event of result.events) {
-        if (event.event === "explode" && event.radius === 24) blasts.push({ x: event.x, y: event.y, step });
-      }
-      most = Math.max(most, result.shots.length);
-      shots = result.shots;
-    }
-    // Never more than one in the ground at a time
-    expect(most).toBe(1);
-    expect(blasts).toHaveLength(5);
-    for (let i = 1; i < blasts.length; i++) {
-      // Each a tunnel further the way it was going, and that much later
-      expect(blasts[i].x - blasts[i - 1].x).toBeGreaterThan(55);
-      expect(blasts[i].x - blasts[i - 1].x).toBeLessThanOrEqual(60);
-      expect(blasts[i].step - blasts[i - 1].step).toBeGreaterThan(30);
-    }
-    // The first tunnel dives under the ground, the rest are level
-    expect(blasts[0].y).toBeGreaterThan(405);
-    expect(new Set(blasts.map((blast) => blast.y)).size).toBe(1);
-
-    const left = explosions(play(flatField(400), falling("sandhog", 400, -150))).filter((blast) => blast.radius === 24);
-    expect(left).toHaveLength(5);
-    expect(left[4].x).toBeLessThan(left[0].x - 200);
+  it("send heads into the dirt with a sandhog that dig straight tunnels, and set off charges along them", () => {
+    const dig = (weapon: string) => play(flatField(300), falling(weapon, 640));
+    const baby = dig("baby-sandhog");
+    const tunnels = carves(baby).filter((op) => op.r === 2);
+    // Thin tunnels, which keep under the ground
+    expect(tunnels.length).toBeGreaterThan(1000);
+    expect(tunnels.every((op) => op.y >= 300)).toBe(true);
+    // They go straight for a while: most steps go the way the one before went
+    const ways = tunnels.slice(1).map((op, i) => `${op.x - tunnels[i].x},${op.y - tunnels[i].y}`);
+    const straight = ways.filter((way, i) => i > 0 && way === ways[i - 1]).length;
+    expect(straight / ways.length).toBeGreaterThan(0.5);
+    // Into the eight directions, wide and deep
+    const across = Math.max(...tunnels.map((op) => op.x)) - Math.min(...tunnels.map((op) => op.x));
+    const deep = Math.max(...tunnels.map((op) => op.y)) - 300;
+    expect(across).toBeGreaterThan(200);
+    expect(deep).toBeGreaterThan(100);
+    // Two charges of each of its five heads go off along the tunnels, as large as the weapon
+    const charges = explosions(baby).filter((blast) => blast.radius === 20);
+    expect(charges).toHaveLength(10);
+    expect(new Set(charges.map((blast) => `${blast.x},${blast.y}`)).size).toBeGreaterThan(5);
+    // A bigger one sets off more of them
+    expect(explosions(dig("heavy-sandhog")).filter((blast) => blast.radius === 30).length).toBeGreaterThan(15);
+    // The same sandhog at the same place digs the same tunnels
+    expect(dig("heavy-sandhog")).toEqual(dig("heavy-sandhog"));
   });
 
-  it("end a sandhog at a tank that its tunnel reaches: the charges that are left are lost", () => {
-    const field = flatField(400, [{ x: 100 }, { x: 660 }]);
-    // A tank that is dug in to the depth of the tunnels: they run into it
-    field.tanks[1].y = 416;
-    const blasts = explosions(play(field, falling("heavy-sandhog", 310, 150))).filter((blast) => blast.radius === 30);
-    expect(blasts.length).toBeGreaterThan(1);
-    expect(blasts.length).toBeLessThan(7);
-    expect(Math.abs(blasts[blasts.length - 1].x - 660)).toBeLessThanOrEqual(TANK_WIDTH / 2);
+  it("dig all the tunnels of a sandhog in a fraction of a second, and let the ground down a moment later", () => {
+    const field = flatField(300);
+    let shots = [falling("heavy-sandhog", 640)];
+    let id = 1;
+    while (!shots[0].walk) shots = stepShots(field, shots, () => ++id).shots;
+    expect(shots).toHaveLength(8);
+    let dug = -1;
+    let settled = -1;
+    for (let step = 0; shots.length > 0 && step < 1000; step++) {
+      const result = stepShots(field, shots, () => ++id);
+      const ops = result.events.flatMap((event) => (event.event === "terrain" ? event.ops : []));
+      if (ops.some((op) => op.op === "carve")) dug = step;
+      if (ops.some((op) => op.op === "settle")) settled = step;
+      shots = result.shots;
+    }
+    // About half a second, as the Heavy Sandhog of the original
+    expect(dug).toBeGreaterThan(0.2 * STEPS_PER_SECOND);
+    expect(dug).toBeLessThan(0.5 * STEPS_PER_SECOND);
+    expect(settled - dug).toBeGreaterThanOrEqual((SANDHOG_HOLD * STEPS_PER_SECOND) / 1000);
+    expect(settled - dug).toBeLessThanOrEqual((SANDHOG_HOLD * STEPS_PER_SECOND) / 1000 + 2);
+    // No dirt hangs in the air afterwards
+    expect(field.terrain.every((column) => column.length === 2)).toBe(true);
+  });
+
+  it("set off a charge of a sandhog where a tunnel reaches a tank", () => {
+    // A tank dug in beside where the sandhog comes down: the heads that reach it go off there
+    const field = flatField(300, [{ x: 100 }, { x: 680, y: 360 }]);
+    const events = play(field, falling("sandhog", 640));
+    const charges = explosions(events).filter((blast) => blast.radius === 24);
+    expect(charges.some((blast) => Math.abs(blast.x - 680) <= TANK_WIDTH && Math.abs(blast.y - 360) <= 20)).toBe(true);
     expect(field.tanks[1].energy).toBeLessThan(100);
   });
 

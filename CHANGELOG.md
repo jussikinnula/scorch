@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.9.1 – 2026-12-05
+
+### Changed
+
+- The Sandhogs dig as in the original: several heads dig straight tunnels that turn now and then, and set off charges along them, and the dirt above falls a moment later.
+
 ## 0.9.0 – 2026-12-05
 
 ### Added

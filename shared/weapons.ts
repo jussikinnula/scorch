@@ -16,8 +16,9 @@
  * - riot: destroys dirt but does not damage tanks.
  * - digger: sends heads into the dirt from where it lands, which wander and eat narrow tunnels. It does
  *   nothing to a tank.
- * - sandhog: tunnels sideways under the ground, one tunnel after another, with a charge at the end
- *   of each: a blast that a shield does not stop, as it comes from below.
+ * - sandhog: sends heads into the dirt from where it lands, which dig straight tunnels that turn now
+ *   and then, and set off charges along them: blasts that a shield does not stop, as they come from
+ *   below.
  * - charge: is not a projectile: destroys a wedge of dirt from the turret, the way it points, or
  *   throws one there.
  * - liquid: liquid dirt that oozes out where it lands, flows downhill, fills holes and sets.
@@ -72,14 +73,16 @@ export interface Weapon {
   armsLevel: number;
   /** How long the tank reloads after firing this in the live mode, in seconds. */
   reload: number;
-  /** How many warheads a weapon that splits at the top of its flight splits into, or how many tunnels one that tunnels makes: of a digger our own values. */
+  /** How many warheads a weapon that splits at the top of its flight splits into, or how many heads one that tunnels sends into the dirt: of a digger and a sandhog our own values. */
   warheads?: number;
   /**
-   * How long the tunnels of a weapon that tunnels are: for a sandhog in pixels of the original game,
-   * our own values; for a digger in steps of a pixel of the original that each of its heads takes, so
-   * that it digs out about as much dirt as in the original (docs/ORIGINAL.md, "Diggers").
+   * How long the tunnels of a weapon that tunnels are, in steps of a pixel of the original that each
+   * of its heads takes: our own values, so that it digs out about as much dirt as in the original
+   * (docs/ORIGINAL.md, "Diggers" and "Sandhogs").
    */
   tunnel?: number;
+  /** How many charges each head of a sandhog sets off along its tunnel, the last at its end. Our own values. */
+  charges?: number;
   /** A charge that throws dirt instead of destroying it. */
   dirt?: boolean;
   /** How much there is of a weapon that flows, in pixels of this field: the area it covers seen from the side. Our own values. */
@@ -363,8 +366,9 @@ export const WEAPONS: readonly Weapon[] = [
     damage: 50,
     armsLevel: 0,
     reload: 6,
-    warheads: 3,
-    tunnel: 30
+    warheads: 5,
+    tunnel: 400,
+    charges: 2
   },
   {
     id: "sandhog",
@@ -376,8 +380,9 @@ export const WEAPONS: readonly Weapon[] = [
     damage: 60,
     armsLevel: 0,
     reload: 9,
-    warheads: 5,
-    tunnel: 30
+    warheads: 7,
+    tunnel: 400,
+    charges: 2
   },
   {
     id: "heavy-sandhog",
@@ -389,8 +394,9 @@ export const WEAPONS: readonly Weapon[] = [
     damage: 75,
     armsLevel: 1,
     reload: 14,
-    warheads: 7,
-    tunnel: 30
+    warheads: 8,
+    tunnel: 600,
+    charges: 3
   },
   {
     id: "dirt-charge",
