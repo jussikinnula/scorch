@@ -1328,6 +1328,11 @@ a.button {
   margin: 0;
 }
 
+/* While the arrow keys move the tank, its buttons are lit as if held */
+.move--active .move__button:not(:disabled) {
+  box-shadow: 0 0 0 2px var(--lamp);
+}
+
 .move__button {
   font-size: 1rem;
   user-select: none;

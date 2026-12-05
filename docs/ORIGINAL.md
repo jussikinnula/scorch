@@ -134,6 +134,21 @@ Some skies attack by themselves (lightning in Stormy) when Hostile Environment i
 - Choose a guidance system for the next shot. It is reset to none after the shot.
 - Move the tank with fuel: one unit per pixel, more uphill. Too steep a hill cannot be climbed, and down too steep a hill the tank slips and falls (see "Moving with fuel" below).
 
+### Keys in a round
+
+From the manual (`SCORCH.DOC`, "Controls available"), with the playing field in front:
+
+- Up and Down arrows change the power, held down they go on; Page Up and Page Down change it fast.
+- Left and Right arrows turn the turret.
+- Shift with an arrow changes the power or the angle more slowly; Alt with an arrow by one for each press.
+- Tab changes the weapon to the next one owned, Shift-Tab to the one before.
+- The space bar or Enter fires.
+- `t` opens the Tank Control Panel, `i` the inventory, `k` a box that asks the others not to kibitz, `r` retreats from the round (the tank blows up behind a helicopter, with a question first), `u` shows the state of the game, and `0`–`9` show the tank of that number from the left.
+- With the status bar on: `b` uses a battery, `p` changes the state of the parachutes, `s` chooses the type of the shield and `e` engages it, `g` chooses the guidance system, `f` opens the Moving Control Panel (whose Left and Right arrows move the tank), and `-` turns the contact trigger on and off.
+- F1 or Alt-S opens the system menu at any time.
+
+SCORCH (`client/keys.ts`) has the arrows, Page Up and Page Down, Tab and Shift-Tab, the space bar and Enter, `b`, `i` (its Inventory), and `f` with the arrows until `f` or Escape, as in the original; A and D move the tank at any time as well. Shift makes the power change by one instead of five; Alt is left out, because with the arrows it goes back and forward in a browser. The rest of the keys have nothing in SCORCH to use yet: the Tank Control Panel, retreating, the parachute state, the choice of a shield type, guidance, the contact trigger, the boxes of `k`, `u` and the numbers, and the system menu.
+
 ## Buying and selling
 
 - Between the rounds everyone with money gets to buy. Items are bought in bundles.

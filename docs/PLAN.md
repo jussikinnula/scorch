@@ -256,7 +256,7 @@ Designed for portrait and one thumb:
 - Later (phase 5): the controller shows the damage of one's own tank. The picture of the tank gets holes, scratches and wreckage as the energy goes down, and a DANGER light blinks on the gauges when the damage is critical.
 - The screen is kept awake (Wake Lock), because the player looks at the TV for long stretches.
 
-In the online view the same controls are below the playing field, and on a desktop the keys work as well (the arrows, the space bar), as in the original. A and D move the tank with fuel, which the original does with the arrows of its Moving Control Panel.
+In the online view and in single player the same controls are below the playing field, and on a desktop the keys work as well, as in the original (ORIGINAL.md, "Keys in a round"): the arrows aim, Shift finely, the space bar or Enter fires, Tab changes the weapon, B uses a battery, I opens the inventory, and F makes the arrows move the tank until F or Escape. A and D move the tank at any time.
 
 **The look of the original** (phase 5). The menus and the controls are to look like those of the original game, instead of the plain dark pages of today. What that look is, from the screens of the original (ORIGINAL.md):
 
