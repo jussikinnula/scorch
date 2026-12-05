@@ -1,4 +1,4 @@
-import { ShotState } from "../../shared/protocol";
+import { ShotState, SHOTS_INTERVAL } from "../../shared/protocol";
 import { findWeapon, WeaponKind } from "../../shared/weapons";
 
 /**
@@ -36,6 +36,22 @@ export function landed(before: ShotState[], now: ShotState[], field: { width: nu
     (shot) =>
       !now.some((later) => later.id === shot.id) && shot.x >= 0 && shot.x <= field.width && shot.y < field.height - 4
   ).length;
+}
+
+/**
+ * How fast sideways, in pixels a second, each bomb flies that a weapon has just thrown (a Funky
+ * Bomb): the bombs that were new in the telling before this one. Only now is it known how far such
+ * a bomb moves between two tellings, and with that how far it is thrown.
+ *
+ * @param earlier The projectiles as they were told before `before`.
+ */
+export function thrown(earlier: ShotState[], before: ShotState[], now: ShotState[]) {
+  return before
+    .filter((shot) => shot.part !== undefined && !earlier.some((old) => old.id === shot.id))
+    .flatMap((shot) => {
+      const later = now.find((candidate) => candidate.id === shot.id);
+      return later ? [(Math.abs(later.x - shot.x) * 1000) / SHOTS_INTERVAL] : [];
+    });
 }
 
 /**

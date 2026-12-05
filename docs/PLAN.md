@@ -166,7 +166,7 @@ The sounds are played on the device that shows the playing field (the TV in a ho
 
 **Done so far.** The music (`client/assets/music`): the title music on the pages before a game and in the lobby, the game pieces one after another during a round, the market music in the shop, and at the end of a game the victory music on the big screen of a hotseat game, and the victory or the defeat music for each player of an online game by whether it won. A piece that changes fades out to silence before the next one fades in. The music is off until it is turned on, and the effects are on; each has a switch on every page and over the playing field, and the choices are remembered on the device. The phones of a hotseat game are silent. The first effects are made in the browser (`client/sound/effects.ts`): one general sound for a shot, one for an explosion, deeper and longer the larger it is, and a click for what lands or goes off without exploding.
 
-The nuclear weapons, the Plasma Blast, the Laser and burning Napalm have sounds of their own, made the same way.
+The nuclear weapons, the Plasma Blast, the Laser and burning Napalm have sounds of their own, made the same way. A Nuke and a Baby Nuke growl low for as long as their explosion is shown, after the PC speaker of the original, and each bomb that a Funky Bomb throws whines as it flies, the higher the further it is thrown. A game that ends in a draw has music of its own (`draw.mp3`). A round under a storm sky plays the thunder pieces (`thunder01.mp3`, `thunder02.mp3`) in place of the game pieces.
 
 **To do:** better effects, recorded or made with more care, that vary by weapon as described above, and the other sounds of a round.
 
@@ -323,20 +323,11 @@ Online is phase 3 on purpose: with hotseat the core of the game can be played an
 
 ### Versions, and what is left for 1.0.0
 
-The versions are counted from 0.1.0, which is everything made before 4 December 2026 (see `CHANGELOG.md`, and `AGENTS.md` for how a version is chosen). Version 1.0.0 is the game with the core of the original done. What is left of that core: the rest of phase 4 (the guidance systems, fuel and moving, Auto Defense, the Contact Trigger, the rest of the walls, air viscosity, the Basic and Greedy scoring) and choosing the type of the tank.
+The versions are counted from 0.1.0, which is everything made before 4 December 2026 (see `CHANGELOG.md`, and `AGENTS.md` for how a version is chosen). Version 1.0.0 is the game with the core of the original done. What is left of that core are the issues with the label `1.0.0`: the guidance systems (#22), fuel and moving (#23), Auto Defense (#24), the Contact Trigger (#25), the rest of the walls (#26), air viscosity (#27), the Basic and Greedy scoring (#28) and choosing the type of the tank (#29).
 
-### To do next
+### What to do next
 
-Smaller things, in no order. Those marked _(new)_ were not in this plan before.
-
-- **A short code for joining** _(new)_. A room is joined with a code of six characters, which is easy to read aloud and to type when the QR code does not work or when an online game is played in one room. The same code is in the link and in the QR code. To decide with it: the code of a hotseat room changes every 30 seconds now and the link of a private online room cannot be guessed (20 characters), so a short code that stays the same needs a limit on how often an address can try codes.
-- **Moving the tank.** Already in phase 4 (see 3.3). In the original a tank moves with fuel from Fuel Tanks, one unit for a pixel and more uphill; batteries give energy back and do not move it (ORIGINAL.md).
-- **The type of the tank.** Already in 3.3, not done: every tank has the same body now. The original has seven icons to choose from (ORIGINAL.md). They differ in looks, except that an icon without wheels or treads is a fixed emplacement that cannot buy or use fuel, and that the triple-turreted tank is for computer players. To check in the original before it is made: whether the icons differ in size, which would change how easy they are to hit.
-- **The size of the field** _(new)_. A setting of the game: small, medium, large and huge. The field of today is large (1280 × 720); small is 50 %, medium 75 % and huge 125 % of it, for games with fewer or more players. To decide with it: the field is always drawn to fill the screen, so on a small field the tanks and the explosions look twice as large, and the most players a size takes.
-- **A rumble for the Nuke and the Baby Nuke** _(new)_. A low, creaking rumble, after the PC speaker of the original, that lasts as long as the explosion grows and fades (`explosionTime`).
-- **A whine for each bomb of a Funky Bomb** _(new)_. Each bomb it throws whines as it flies, at a pitch of its own: by how far it is thrown.
-- **How far a Funky Bomb throws its bombs** _(new)_. Now the six bombs are spread evenly, one in each sixth of the reach. In the original the distances are random: most bombs land near, and now and then one flies far. The distance is drawn from a curve that favours the near.
-- **Better sounds for each weapon.** Already in 3.7.
+The tasks are GitHub issues, not a list in this plan: https://github.com/jussikinnula/scorch/issues. An issue tells what the original does, what has to be decided and whether the protocol changes. Those with the label `1.0.0` are what is left of the core of the original.
 
 ## 6. Testing
 

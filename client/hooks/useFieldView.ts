@@ -1,12 +1,13 @@
 import { useRef, useState } from "react";
 
-import { FieldState, RoomState } from "../../shared/protocol";
+import { FieldState, RoomState, SHOTS_INTERVAL } from "../../shared/protocol";
+import { explosionTime, FUNKY_FLIGHT, FUNKY_FURTHEST } from "../../shared/sim/shots";
 import { applyTerrainOp } from "../../shared/sim/terrain";
 import { TANK_HEIGHT } from "../../shared/sim/field";
 import { findWeapon } from "../../shared/weapons";
 import { noAction } from "../components/Field";
 import { effects } from "../sound/sound";
-import { explosionSound, landed, launched } from "../sound/events";
+import { explosionSound, landed, launched, thrown } from "../sound/events";
 import { Api, useApiMessages } from "./useApiConnection";
 import { useBubbles } from "./useBubbles";
 
@@ -75,6 +76,10 @@ export function useFieldView(api: Api, room: string) {
       const tanks = (fieldNow.current?.tanks ?? []).map((tank) => ({ x: tank.x, y: tank.y - TANK_HEIGHT }));
       if (launched(before, message.shots, tanks) > 0) effects.fire();
       if (fieldNow.current && landed(before, message.shots, fieldNow.current) > wentOff.current) effects.click();
+      // Each bomb that a Funky Bomb threw whines as it flies, the higher the further it is thrown
+      for (const speed of thrown(action.current.previous, before, message.shots)) {
+        effects.whine((speed * FUNKY_FLIGHT) / FUNKY_FURTHEST, FUNKY_FLIGHT - (2 * SHOTS_INTERVAL) / 1000);
+      }
       wentOff.current = 0;
       action.current.previous = action.current.shots;
       action.current.shots = message.shots;
@@ -99,7 +104,7 @@ export function useFieldView(api: Api, room: string) {
       wentOff.current++;
       // A rumble for what explodes, by its size; a click for what only digs, fills or flashes
       const sound = explosionSound(weapon, radius);
-      if (sound === "nuke") effects.nuke(radius);
+      if (sound === "nuke") effects.nuke(radius, explosionTime(radius, weapon) / 1000);
       else if (sound === "plasma") effects.plasma(radius);
       else if (sound === "explosion") effects.explode(radius);
       else effects.click();

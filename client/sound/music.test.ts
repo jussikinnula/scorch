@@ -55,9 +55,11 @@ describe("the music", () => {
     expect(tracks).toEqual({
       title: ["title"],
       game: ["game1", "game2", "game3"],
+      thunder: [],
       market: ["market"],
       victory: ["victory"],
-      defeat: []
+      defeat: [],
+      draw: []
     });
   });
 
@@ -215,6 +217,65 @@ describe("the music", () => {
   });
 });
 
+describe("music that the browser holds back without telling", () => {
+  it("is started again when the page is touched", () => {
+    let plays = 0;
+    const held: Player = {
+      volume: 1,
+      currentTime: 0,
+      duration: 120,
+      paused: true,
+      // The browser does not start it, and its promise never settles
+      play: () => {
+        plays += 1;
+        return new Promise<void>(() => {});
+      },
+      pause: () => {},
+      addEventListener: () => {}
+    };
+    const music = new Music(tracksOf({ "m/title.mp3": "title" }), () => held);
+    music.setEnabled(true);
+    music.want("title");
+    expect(plays).toBe(1);
+    music.touched();
+    expect(plays).toBe(2);
+    // Once it plays, a touch does not start it again
+    held.paused = false;
+    music.touched();
+    expect(plays).toBe(2);
+    music.setEnabled(false);
+  });
+});
+
+describe("the thunder music", () => {
+  const create = (players: string[]) => (url: string) => {
+    players.push(url);
+    return new FakePlayer(url);
+  };
+
+  it("has its own pieces, by the names of the files", () => {
+    const tracks = tracksOf({ "m/thunder02.mp3": "t2", "m/thunder01.mp3": "t1", "m/game01.mp3": "g1" });
+    expect(tracks.thunder).toEqual(["t1", "t2"]);
+    const started: string[] = [];
+    // By chance from either of them
+    const music = new Music(tracks, create(started), () => 0.9);
+    music.setEnabled(true);
+    music.want("thunder");
+    expect(started).toEqual(["t2"]);
+    music.setEnabled(false);
+  });
+
+  it("is the game music when there are no thunder pieces", () => {
+    const started: string[] = [];
+    const music = new Music(tracksOf({ "m/game01.mp3": "g1" }), create(started), () => 0);
+    music.setEnabled(true);
+    music.want("thunder");
+    expect(started).toEqual(["g1"]);
+    expect(music.heard?.track).toBe("game");
+    music.setEnabled(false);
+  });
+});
+
 describe("the track of a view", () => {
   it("is by the phase of the game, and at the end by how it went", () => {
     expect(trackOf(undefined)).toBe("title");
@@ -222,7 +283,12 @@ describe("the track of a view", () => {
     expect(trackOf("playing")).toBe("game");
     expect(trackOf("shop")).toBe("market");
     expect(trackOf("finished")).toBe("victory");
-    expect(trackOf("finished", true)).toBe("victory");
-    expect(trackOf("finished", false)).toBe("defeat");
+    expect(trackOf("finished", "won")).toBe("victory");
+    expect(trackOf("finished", "lost")).toBe("defeat");
+    expect(trackOf("finished", "draw")).toBe("draw");
+    // A round under a storm sky has the thunder music, and only a round has
+    expect(trackOf("playing", "won", true)).toBe("thunder");
+    expect(trackOf("playing", "won", false)).toBe("game");
+    expect(trackOf("shop", "won", true)).toBe("market");
   });
 });

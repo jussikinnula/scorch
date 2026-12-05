@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   atEdge,
   BURN_TIME,
+  drainTanks,
   fallTanks,
   flameHeight,
   layoutField,
@@ -257,5 +258,36 @@ describe("shadesOf", () => {
     expect(shades[0]).toBe("rgb(255, 172, 89)");
     expect(shades[5]).toBe("rgb(56, 28, 0)");
     expect(new Set(shades).size).toBe(6);
+  });
+});
+
+describe("drainTanks", () => {
+  const tank = { id: 1, x: 500, y: 500, angle: 60, power: 500, energy: 100, shield: 0, shieldMax: 0 };
+
+  it("runs the energy that is shown down to what the tank has left, and does not jump there", () => {
+    const shown = new Map<number, number>();
+    expect(drainTanks([tank], shown, 0.016)[0].energy).toBe(100);
+    const hurt = { ...tank, energy: 40 };
+    const first = drainTanks([hurt], shown, 0.1)[0].energy;
+    expect(first).toBeLessThan(100);
+    expect(first).toBeGreaterThan(40);
+    expect(drainTanks([hurt], shown, 0.1)[0].energy).toBeLessThan(first);
+    let energy = first;
+    for (let frame = 0; frame < 40; frame++) energy = drainTanks([hurt], shown, 0.1)[0].energy;
+    expect(energy).toBe(40);
+  });
+
+  it("keeps a destroyed tank whole until its bar is empty", () => {
+    const shown = new Map<number, number>([[1, 30]]);
+    const wreck = { ...tank, energy: 0 };
+    expect(drainTanks([wreck], shown, 0.1)[0].energy).toBeGreaterThan(0);
+    let energy = 1;
+    for (let frame = 0; frame < 20; frame++) energy = drainTanks([wreck], shown, 0.1)[0].energy;
+    expect(energy).toBe(0);
+  });
+
+  it("shows energy that a tank gains at once", () => {
+    const shown = new Map<number, number>([[1, 20]]);
+    expect(drainTanks([tank], shown, 0.016)[0].energy).toBe(100);
   });
 });

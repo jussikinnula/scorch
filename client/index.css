@@ -2331,3 +2331,25 @@ input::placeholder {
 .changelog__release li {
   max-width: 70ch;
 }
+
+/* The way back from a page is a button like the others, at the end of the page */
+.view .view__back {
+  max-width: none;
+  margin: 1.25rem 0 0;
+}
+
+.changelog .view__back {
+  margin: 0;
+}
+
+/* The energy of the player's own tank runs down to what is left, as the bar over the tank does */
+.controller__energy span {
+  transition: width 0.8s linear;
+}
+
+/* The list of a menu of the browser: lit text on the dark of the window it opens from */
+select option,
+.weapon__select option {
+  background: #0b0c0f;
+  color: var(--lamp);
+}

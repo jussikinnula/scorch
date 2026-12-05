@@ -183,8 +183,14 @@ describe("a hotseat game", () => {
       expect(await screen.findByText("Projectiles in the air: 1", {}, FIND)).toBeInTheDocument();
       expect(await screen.findByText("Projectiles in the air: 0", {}, FIND)).toBeInTheDocument();
       // The shot hit its own tank, which has less energy now and cannot fire as hard as before
+      // (when the blast has faded, a moment after the projectile is gone)
+      await vi.waitFor(
+        () => expect(Number(screen.getByLabelText("Energy of Bob").textContent)).toBeLessThan(100),
+        FIND
+      );
+      // The fall into the crater can still take a little more
+      await new Promise((resolve) => setTimeout(resolve, 1500));
       const energy = Number(screen.getByLabelText("Energy of Bob").textContent);
-      expect(energy).toBeLessThan(100);
       bob.send({ type: "aim", angle: 135, power: 1000 });
       const aim = `45° ← · ${energy * 10}`;
       await vi.waitFor(() => expect(screen.getByLabelText("Aim of Bob")).toHaveTextContent(aim), FIND);
@@ -872,13 +878,14 @@ describe("a hotseat game", () => {
       expect(await screen.findByRole("alert", {}, FIND)).toHaveTextContent(
         "You won the round! That was the last round."
       );
-      expect(await screen.findByText("Ann wins the game!", {}, { timeout: ROUND_PAUSE + 2000 })).toBeInTheDocument();
+      expect(await screen.findByText("You won the game!", {}, { timeout: ROUND_PAUSE + 2000 })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Victory!" })).toBeInTheDocument();
       expect(screen.getByLabelText("Rounds won by Ann")).toHaveTextContent("1");
       fireEvent.click(screen.getByRole("button", { name: "Play again" }));
 
       await screen.findByRole("img", { name: "The playing field" }, FIND);
       expect(screen.queryByRole("button", { name: "Start the game" })).toBeNull();
-      expect(screen.queryByText("Ann wins the game!")).toBeNull();
+      expect(screen.queryByText("You won the game!")).toBeNull();
       expect(window.location.hash).toBe(originalRoute);
       expect((await bob.next("field")).field.tanks.map((tank) => tank.id)).toEqual([0, 1]);
     });

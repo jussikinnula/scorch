@@ -507,8 +507,25 @@ export const LEAP_FROG_RADII = [20, 25, 30];
 /** How many bombs a Funky Bomb throws around itself. Our own value: the original throws five to ten. */
 export const FUNKY_BOMBS = 6;
 
-/** How far from where it hit a Funky Bomb throws its bombs, in pixels of the original game. */
+/**
+ * How far from where it hit a Funky Bomb throws its bombs, in pixels of the original game: most of
+ * them land nearer than this, and now and then one flies further, up to FUNKY_FAR times as far.
+ */
 export const FUNKY_REACH = 80;
+
+/** The nearest and the furthest a bomb of a Funky Bomb is thrown, as parts of FUNKY_REACH. Our own values. */
+export const FUNKY_NEAR = 0.2;
+export const FUNKY_FAR = 2.5;
+
+/**
+ * How far a bomb of a Funky Bomb is thrown, as a part of FUNKY_REACH, for a number drawn evenly
+ * from 0 to 1. The curve favours the near: more than half of the bombs land within the reach, and
+ * about one in five flies more than one and a half times as far.
+ * In the original the distances are random, with some far ones; the curve itself is our own.
+ */
+export function funkyThrow(chance: number) {
+  return FUNKY_NEAR + (FUNKY_FAR - FUNKY_NEAR) * chance ** 2;
+}
 
 /** The most a player can have of a weapon, as in the original. */
 export const MAX_ITEMS = 99;

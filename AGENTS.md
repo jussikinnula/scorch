@@ -37,6 +37,13 @@ npm test
 - **The docs follow the code.** A feature that is done is marked in `docs/PLAN.md`, and `README.md` tells how the project is used.
 - Comments tell why, in the plain style of the comments already there.
 
+## Tasks
+
+What is to be done is in the GitHub issues of the repository, not in a list in the docs. The issues with the label `1.0.0` are what is left of the core of the original (see "Versions, and what is left for 1.0.0" in `docs/PLAN.md`).
+
+- A pull request that finishes an issue says so in its description, e.g. `Closes #23`, so that the merge closes the issue.
+- Something new to do becomes an issue, with what the original does, what has to be decided and whether the protocol changes. `docs/PLAN.md` is for what the game is and how it is built, and is changed when that changes.
+
 ## Versions and the changelog
 
 Every pull request that is merged to `main` raises the version and adds a release to `CHANGELOG.md`, so that two builds of `main` never have the same version. The version of the game is the one in `package.json` of `main`: nothing else, such as a tag, stores it. It is also in two places at the top of `package-lock.json`; `client/changelog.test.ts` fails when they and the newest release of the changelog differ, and `npm run check:version` (run by the CI for a pull request) fails when the version is not newer than that of `main`.

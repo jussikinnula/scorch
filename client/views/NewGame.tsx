@@ -96,8 +96,10 @@ export default function NewGame({ api }: Props) {
           Start an online game
         </button>
       </form>
-      <p>
-        <a href={toHash({ view: "online" })}>Back to the games</a>
+      <p className="view__back">
+        <a className="button" href={toHash({ view: "online" })}>
+          Back to the games
+        </a>
       </p>
     </section>
   );

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { explosionSound, landed, launched } from "./events";
+import { explosionSound, landed, launched, thrown } from "./events";
 
 const shot = (id: number, x: number, y: number, part?: number) => ({ id, owner: 0, weapon: "missile", x, y, part });
 
@@ -50,5 +50,20 @@ describe("the sounds of the field", () => {
     expect(explosionSound("baby-digger", 6)).toBe("click");
     expect(explosionSound("earth-disrupter", 16)).toBe("click");
     expect(explosionSound("no-such", 40)).toBe("click");
+  });
+
+  it("tell how fast each bomb flies that a weapon has just thrown, once", () => {
+    const bomb = shot(1, 500, 300);
+    // The bombs are first told a moment after they were thrown: how fast they fly is not known yet
+    const first = [shot(2, 505, 290, 0), shot(3, 480, 290, 1)];
+    expect(thrown([], [bomb], first)).toEqual([]);
+    // At the next telling it is: 10 and 30 pixels in a twentieth of a second
+    const second = [shot(2, 515, 275, 0), shot(3, 450, 275, 1)];
+    expect(thrown([bomb], first, second)).toEqual([200, 600]);
+    // After that they are not new any more, and one that already went off is left out
+    expect(thrown(first, second, [shot(2, 525, 265, 0)])).toEqual([]);
+    expect(thrown([bomb], first, [shot(2, 515, 275, 0)])).toEqual([200]);
+    // A shot that is not a thrown bomb has no whine
+    expect(thrown([], [bomb], [shot(1, 520, 310)])).toEqual([]);
   });
 });
