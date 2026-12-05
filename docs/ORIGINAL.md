@@ -348,6 +348,25 @@ SCORCH sends heads into the dirt the way the digger came, a pixel of the origina
 
 The Sandhogs work in another way in the original: their tunnels are straight and thin, in the eight directions of the compass, and the charges go off at their ends. SCORCH keeps its own tunnels for them for now.
 
+### The playing screen
+
+Measured from screenshots of the original in 640x480 with the status bar on, each sky set in the settings (`SKY`) and five rounds of Random (`colors.py`, `more.py`, `sun.py` and `stars.py` in the scratch of the measurement). The field is 635 by 440 pixels, framed in light grey (#cbcbcb), and the status bar is above it.
+
+- **The status bar** is a grey face (#b6b6b6) with a light edge (#dfdfdf, 2 pixels) at the top and a dark one (#3c3c3c, 2 pixels) at the bottom, with black text in two rows. The first row: `Power: 200 Angle: 40`, the tank of the player in its colour, and the icon and the name of the weapon with how many are left. The second row: `Max: 1000` (ten times the energy), then the batteries, the parachutes, the shield and its strength in per cent, the guidance, the contact trigger and the fuel, each with its icon; what the tank does not have is in a lighter grey.
+- **Nothing is written over the tanks**: no names and no energy. Whose turn it is shows only in the status bar.
+- **The wind** is written in the top right corner of the field in light blue (#a2a2ff), as `◀ Wind: 45` or `Wind: 45 ▶` with the arrow on the side it blows to, and `No Wind` when there is none.
+- **The dirt is of one flat colour** for a round, drawn by chance: #d7d7be (pale), #9a6545 (brown), #51fb51 (green), #248e24 (dark green), #db9271 (salmon) or #92db71 (light green) were seen in about 30 rounds.
+- **Scanned mountains** (`Percent Scanned Mountains`, 20 by default; it was 0 in the rounds above) take the place of the random land in some rounds: a photograph of a rocky or snowy mountain range (`ROCK*.MTN`, `ICE*.MTN`, `SNOW*.MTN`, 16-colour pictures), whose outline is the ground and whose picture is the dirt.
+- **The skies**:
+  - Plain: one dark blue, #24247d.
+  - Shaded: pure blue (#0000ff) at the top, 4 lighter in red and green every 15.5 rows, to about #7575ff at the bottom.
+  - Stars: #141428 with points of every grey from #1c1c1c to about #d0d0d0, 35 in a thousand pixels at the top and fewer down to about 9 at the bottom.
+  - Stormy: blue from #20209a at the top, 4 darker every 49 rows, to #000079 at the bottom, under a band of cloud from black at the top edge, 8 lighter every 2 rows, to a ragged edge about 24 rows down at #616161.
+  - Sunset: bands about 15.7 rows high, from #2c2c8a at the top through #7575ff (row 126), #ff5151 (row 282) and #ff962c (row 345) downwards, down to yellow at the bottom. Some sunsets have a yellow (#ffff00) sun of about 215 pixels' radius whose middle is at the middle of the bottom edge, and some do not: in screenshots of other rounds the bands go on to the bottom where the sun would be.
+  - Cavern has a ceiling of dirt over a dark sky in the hue of the dirt, which changes how the field is made. Black is black, and Random never chose it.
+
+SCORCH draws Plain, Shaded, Stars, Stormy and Sunset this way (`client/components/Scenery.ts`), drawn by chance for each round as before. The bands of the sunset under row 345 were read from a screenshot of another round, scaled, and go on the same way as ours. Half of our sunsets have the sun (`SUN_CHANCE`, our own value). The dirt colour is drawn from the seed of the round among the six (`dirtColor`): the five terrain palettes that the server draws (`earth`, `sand`, `grass`, `rock`, `snow`) are from before the colours were measured, and are not used for the colour, so that the protocol does not change. Scanned mountains are not done. The tanks keep their names and energy bars, which the original does not have, so that it can be seen at a glance whose tank is whose and how much energy the others have. The status bar of the online view and of single player has the look and the order of the first row, on one row where there is room; its buttons, which the original does not have, are grey buttons of the same face. Cavern is not done.
+
 ### Scoring (first finding)
 
 With the Standard scoring and no cash at start, the rankings after a round that a tank ended by destroying itself were: the survivor one win and $5,000, the one that destroyed itself no wins and $-1,500. So surviving a round is worth money, destroying oneself costs, and the money of a player can be negative.

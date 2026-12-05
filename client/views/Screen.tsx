@@ -142,7 +142,14 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
     return (
       <section className="game">
         {field ? (
-          <Field field={field} players={players} bubbles={bubbles} action={action} turn={state.turn?.player} />
+          <Field
+            field={field}
+            players={players}
+            bubbles={bubbles}
+            action={action}
+            turn={state.turn?.player}
+            wind={state.wind}
+          />
         ) : (
           <p className="note">Getting the playing field…</p>
         )}
@@ -171,7 +178,8 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
             );
           })}
         </ul>
-        <Wind wind={state.wind} className="game__wind" />
+        {/* The wind is written in the corner of the field, as in the original */}
+        <Wind wind={state.wind} className="visually-hidden" />
         <SoundControls className="game__sound" />
         {state.turn && !result && (
           <p className="game__turn" role="status" aria-label="Turn">

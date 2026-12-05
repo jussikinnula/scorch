@@ -8,6 +8,7 @@ import { findWeapon, TRIPLE_SPREAD, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
 import { drawTankBody } from "../tanks";
 import { drawScenery } from "./Scenery";
+import { windText } from "./Wind";
 import { Bubbles } from "../hooks/useBubbles";
 
 /**
@@ -100,6 +101,8 @@ interface Props {
   action?: Action;
   /** The id of the player whose turn it is, in the classic mode: the tank is pointed out. */
   turn?: number | null;
+  /** The wind now, which the original writes in the top right corner of the field. */
+  wind?: number;
   /**
    * Whether the field is a part of the page, as wide as the place it is in, instead of covering the
    * whole window: so it is in an online game, where the controls are on the same page.
@@ -158,7 +161,7 @@ function drawBackground(field: FieldState, width: number, height: number, layout
   };
 
   field.terrain.forEach((column, x) => drawColumn(column, left + x * scale, left + (x + 1) * scale));
-  context.strokeStyle = "rgba(255, 255, 255, 0.55)";
+  context.strokeStyle = "#cbcbcb";
   context.strokeRect(left, top, right - left, bottom - top);
   return canvas;
 }
@@ -235,6 +238,8 @@ function drawTanks(
 
     drawTankBody(context, type, tank.x, tank.y, color);
 
+    // The name of the player over the tank: the original has none, but on a shared screen it tells
+    // whose tank is whose
     if (player) {
       context.font = '16px "IBM VGA", ui-monospace, monospace';
       context.textAlign = "center";
@@ -254,7 +259,8 @@ function drawTanks(
       context.lineTo(tank.x, top + 12);
       context.fill();
     }
-    // The energy of the tank, as a bar under its name
+    // The energy of the tank, as a bar under its name. The original has none, but the energy of the
+    // others is worth seeing at a glance
     const bar = { x: tank.x - 16, y: tank.y - TANK_HEIGHT - TURRET_LENGTH - 6, width: 32, height: 3 };
     context.fillStyle = "rgba(0, 0, 0, 0.5)";
     context.fillRect(bar.x, bar.y, bar.width, bar.height);
@@ -262,6 +268,22 @@ function drawTanks(
     context.fillRect(bar.x, bar.y, (bar.width * tank.energy) / 100, bar.height);
     context.globalAlpha = 1;
   }
+}
+
+/** The colour of the wind that the original writes in the corner of the field. */
+const WIND_COLOR = "#a2a2ff";
+
+/** Writes the wind in the top right corner of the field, as the original does, in pixels of the canvas. */
+function drawWind(context: CanvasRenderingContext2D, field: FieldState, layout: Layout, wind: number) {
+  // The original writes it 8 pixels high in its 440 rows, 20 from the right edge and 11 from the top
+  const unit = (layout.scale * field.height) / 440;
+  const size = Math.max(12, Math.round(11 * unit));
+  context.font = `${size}px "IBM VGA", ui-monospace, monospace`;
+  context.textAlign = "right";
+  context.textBaseline = "top";
+  context.fillStyle = WIND_COLOR;
+  context.fillText(windText(wind), layout.left + field.width * layout.scale - 20 * unit, layout.top + 10 * unit);
+  context.textBaseline = "alphabetic";
 }
 
 /** The widest a line of a speech bubble can be, in pixels of the playing field. */
@@ -944,7 +966,7 @@ function useCanvasSize(canvas: React.RefObject<HTMLCanvasElement | null>, boxed:
 }
 
 /** The playing field: the terrain, the tanks and what flies, drawn on a canvas that covers the whole window. */
-export default function Field({ field, players, bubbles, action, turn, boxed = false, solo = false }: Props) {
+export default function Field({ field, players, bubbles, action, turn, wind, boxed = false, solo = false }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
     of: number[][];
@@ -959,8 +981,8 @@ export default function Field({ field, players, bubbles, action, turn, boxed = f
   const drawnAt = useRef(performance.now());
   const { width, height } = useCanvasSize(canvas, boxed);
   // What to draw is kept where the drawing of each frame finds the latest of it
-  const scene = useRef({ field, players, bubbles, action, turn, width, height });
-  scene.current = { field, players, bubbles, action, turn, width, height };
+  const scene = useRef({ field, players, bubbles, action, turn, wind, width, height });
+  scene.current = { field, players, bubbles, action, turn, wind, width, height };
 
   useEffect(() => {
     const context = canvas.current?.getContext("2d");
@@ -970,7 +992,7 @@ export default function Field({ field, players, bubbles, action, turn, boxed = f
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, width, height } = scene.current;
+      const { field, players, bubbles, action, turn, wind, width, height } = scene.current;
       const layout = layoutField(field, width, height, solo && landscape?.matches);
       if (action !== lastAction) {
         tails.current.clear();
@@ -1017,6 +1039,7 @@ export default function Field({ field, players, bubbles, action, turn, boxed = f
       }
       if (bubbles) drawBubbles(context, seen, bubbles);
       context.restore();
+      drawWind(context, field, layout, wind ?? field.wind);
       frame = window.requestAnimationFrame(draw);
     };
     draw();
