@@ -22,6 +22,12 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 - The bombs of a Funky Bomb are a little smaller, of the sizes measured from the original.
 
+## 0.8.1 – 2026-12-05
+
+### Fixed
+
+- On a phone held sideways, the single player game shows the whole bar beside the field again, and the page no longer scrolls sideways.
+
 ## 0.8.0 – 2026-12-05
 
 ### Added
