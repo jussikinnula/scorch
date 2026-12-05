@@ -367,6 +367,24 @@ Measured from screenshots of the original in 640x480 with the status bar on, eac
 
 SCORCH draws Plain, Shaded, Stars, Stormy and Sunset this way (`client/components/Scenery.ts`), drawn by chance for each round as before. The bands of the sunset under row 345 were read from a screenshot of another round, scaled, and go on the same way as ours. Half of our sunsets have the sun (`SUN_CHANCE`, our own value). The dirt colour is drawn from the seed of the round among the six (`dirtColor`): the five terrain palettes that the server draws (`earth`, `sand`, `grass`, `rock`, `snow`) are from before the colours were measured, and are not used for the colour, so that the protocol does not change. Scanned mountains are not done. The tanks keep their names and energy bars, which the original does not have, so that it can be seen at a glance whose tank is whose and how much energy the others have. The status bar of the online view and of single player has the look and the order of the first row, on one row where there is room; its buttons, which the original does not have, are grey buttons of the same face. Cavern is not done.
 
+### Death explosions
+
+Measured from 27 rounds of two players in which a tank destroyed itself with a Missile fired at power 0 (`death.py` in the scratch of the measurement), recorded at about 30 frames a second from the moment of the hit; 21 of them showed the death clearly.
+
+- **A destroyed tank does not explode at once.** Its turret spins and the tank flickers in its colour for about 1.2 seconds (1.2 to 1.35 s in the recordings), and then it explodes where it is. The round is over only after that.
+- **It explodes in one of several ways, by chance.** Seen in the 21 deaths:
+  - 5 times a red and black ball of plasma that grows, as that of a Baby Nuke (radius about 40 pixels of the original) 3 times, and larger, as that of a Nuke, twice;
+  - 2 times a Funky Bomb: its bombs fly out of the tank in blue arcs and explode in rings of colour around it;
+  - 3 times a beam of light, about 8 pixels wide, light blue and white and flickering, from the top of the field down through the tank, that burns a narrow shaft through the dirt to the bottom of the field with red sparks at its sides; it was still there when the recordings ended, after 1.9 seconds;
+  - 2 times flames of Napalm at the tank, which leave a speckled patch of burnt dirt;
+  - 2 times a burst of orange sparks that fly up and to the sides and burn rays of holes into the dirt, which then falls;
+  - once a ball of speckled dirt;
+  - once a plain crater of about the size of a Missile's;
+  - 5 times nothing that could be seen: the tank was gone.
+- The settings of the original have nothing for it.
+
+What it does to the other tanks could not be seen in rounds of two players where the other tank was far away. SCORCH makes each way do what the weapon it looks like does (`DEATH_KINDS` in `shared/sim/shots.ts`), in the name of the player who destroyed the tank: a Baby Nuke, a Nuke, a Funky Bomb, Napalm and a Missile hurt the tanks they reach as those weapons do, so that a tank that is destroyed by one explodes in turn; the beam hurts the tanks it goes through as a Laser does, and burns the shaft; the sparks and the dirt hurt no one. Each way is drawn as often as it was seen, by chance but the same on every screen. The beam is shown for 2 seconds, our own value. The spinning turret is not shown: the tank is a wreck until it explodes. A tank that falls to pieces when it moves explodes in the same way.
+
 ### Scoring (first finding)
 
 With the Standard scoring and no cash at start, the rankings after a round that a tank ended by destroying itself were: the survivor one win and $5,000, the one that destroyed itself no wins and $-1,500. So surviving a round is worth money, destroying oneself costs, and the money of a player can be negative.

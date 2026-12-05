@@ -12,6 +12,17 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.8.0 – 2026-12-05
+
+### Added
+
+- A destroyed tank explodes a moment later, as in the original: as a Baby Nuke or a Nuke, a Funky Bomb whose bombs fly out of the tank, Napalm, a beam of light that burns a shaft down through the dirt, a burst of sparks, a ball of dirt, a Missile, or with nothing to be seen.
+- The explosion of a destroyed tank hurts the tanks it reaches, and a tank it destroys explodes in turn.
+
+### Changed
+
+- A round is over only when the destroyed tanks have exploded.
+
 ## 0.7.0 – 2026-12-05
 
 ### Added

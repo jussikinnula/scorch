@@ -32,7 +32,8 @@ describe("single player match", () => {
       send({ type: "weapon", weapon: "baby-nuke" });
       send({ type: "aim", angle: 90, power: 100 });
       send({ type: "fire" });
-      await vi.advanceTimersByTimeAsync(8000);
+      // The tank explodes a while after it was destroyed, and the round is over only then
+      await vi.advanceTimersByTimeAsync(14000);
       expect(state()).toMatchObject({ phase: "finished", players: [{ wins: 0 }, { wins: 1 }] });
       send({ type: "lobby" });
       await vi.advanceTimersByTimeAsync(0);

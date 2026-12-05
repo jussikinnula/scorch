@@ -20,6 +20,8 @@ import { loadHostKey, loadPlayerKey, loadTank } from "../session";
 // of the WebSocket API are the others.
 vi.setConfig({ testTimeout: 15000 });
 const FIND = { timeout: 5000 };
+/** A destroyed tank explodes a while later, and only then is the round over. */
+const ROUND_OVER = { timeout: 12000 };
 
 describe("a hotseat game", () => {
   let backend: Backend;
@@ -254,7 +256,7 @@ describe("a hotseat game", () => {
       bob.send({ type: "weapon", weapon: "baby-nuke" });
       bob.send({ type: "aim", angle: 90, power: 100 });
       bob.send({ type: "fire" });
-      const result = await screen.findByRole("alert", {}, FIND);
+      const result = await screen.findByRole("alert", {}, ROUND_OVER);
       expect(result).toHaveTextContent("Round 1 of 1");
       expect(result).toHaveTextContent("Ann wins");
       expect(screen.getByLabelText("Rounds won by Ann")).toHaveTextContent("1");
@@ -584,7 +586,7 @@ describe("a hotseat game", () => {
       bob.send({ type: "weapon", weapon: "baby-nuke" });
       bob.send({ type: "aim", angle: 90, power: 100 });
       bob.send({ type: "fire" });
-      expect(await screen.findByRole("alert", {}, FIND)).toHaveTextContent(
+      expect(await screen.findByRole("alert", {}, ROUND_OVER)).toHaveTextContent(
         "You won the round! That was the last round."
       );
       // The round is over: the controls of the tank are gone at once, and the standings are shown
@@ -924,7 +926,7 @@ describe("a hotseat game", () => {
       bob.send({ type: "aim", angle: 90, power: 100 });
       bob.send({ type: "fire" });
 
-      expect(await screen.findByRole("alert", {}, FIND)).toHaveTextContent(
+      expect(await screen.findByRole("alert", {}, ROUND_OVER)).toHaveTextContent(
         "You won the round! That was the last round."
       );
       expect(await screen.findByText("You won the game!", {}, { timeout: ROUND_PAUSE + 2000 })).toBeInTheDocument();
