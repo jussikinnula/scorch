@@ -2,13 +2,14 @@ import { FieldState, TankState } from "../protocol";
 import { PARACHUTE_THRESHOLD } from "../accessories";
 import { widthOf } from "./field";
 import { FALL_DAMAGE, ORIGINAL_SCALE } from "./shots";
-import { groundBelow, isDirt } from "./terrain";
+import { isDirt, standBelow } from "./terrain";
 
 /**
  * Moving a tank along the ground with fuel, as measured from the original (docs/ORIGINAL.md,
  * "Moving with fuel"). A step there is one pixel, which is ORIGINAL_SCALE of ours, and it takes a
  * unit of fuel, and a unit more for each pixel the tank climbs. A tank climbs at most three pixels in
- * a step; down a step of more than three it slips, slides on down the slope and falls.
+ * a step; down a step of more than three it slips, slides on down the slope and falls. As everywhere,
+ * a tank stands on the highest ground under its width.
  */
 
 /** How far a tank goes in a step, in pixels: a pixel of the original. */
@@ -44,16 +45,17 @@ export function planMove(field: FieldState, tank: TankState, direction: -1 | 1):
   const inside = (x: number) => x - half >= 0 && x + half <= field.width - 1;
   const x = tank.x + direction * MOVE_STEP;
   if (!inside(x)) return null;
-  // Dirt above the highest the tank climbs to is a wall
-  if (isDirt(terrain, x, tank.y - MAX_CLIMB - 1)) return null;
-  const y = groundBelow(terrain, x, tank.y - MAX_CLIMB, height);
+  // Dirt above the highest the tank climbs to, at its front, is a wall
+  if (isDirt(terrain, Math.round(x + direction * half), tank.y - MAX_CLIMB - 1)) return null;
+  // The tank stands on the highest ground under it
+  const y = standBelow(terrain, x, half, tank.y - MAX_CLIMB, height);
   const rise = tank.y - y;
   const cost = 1 + Math.max(0, Math.ceil(rise / ORIGINAL_SCALE));
   if (-rise <= MAX_DROP) return { x, y, cost, fall: 0 };
 
   // The tank slips: it slides on as long as the ground goes down, and falls where it stops
   let to = x;
-  const groundAt = (column: number) => groundBelow(terrain, column, tank.y, height);
+  const groundAt = (column: number) => standBelow(terrain, column, half, tank.y, height);
   while (inside(to + direction * MOVE_STEP) && groundAt(to + direction * MOVE_STEP) > groundAt(to)) {
     to += direction * MOVE_STEP;
   }

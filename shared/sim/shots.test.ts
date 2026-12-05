@@ -254,10 +254,22 @@ describe("a projectile", () => {
 
   it("brings the tanks down with the ground under them", () => {
     const field = flatField(600, [{ x: 100 }, { x: 700 }]);
-    fly(field, { id: 1, owner: 0, weapon: "baby-missile", x: 705, y: 300, vx: 0, vy: 0 }, true);
+    fly(field, { id: 1, owner: 0, weapon: "missile", x: 705, y: 300, vx: 0, vy: 0 }, true);
     expect(field.tanks[1].y).toBeGreaterThan(600);
-    expect(field.tanks[1].y).toBe(field.terrain[700][0]);
+    // It stands on the highest ground under its width, not on the bottom of the crater at its middle
+    const under = field.terrain.slice(700 - TANK_WIDTH / 2, 700 + TANK_WIDTH / 2 + 1).map((column) => column[0]);
+    expect(field.tanks[1].y).toBe(Math.min(...under));
+    expect(field.tanks[1].y).toBeLessThan(field.terrain[700][0]);
     expect(field.tanks[0].y).toBe(600);
+  });
+
+  it("leaves a tank standing while any of the ground under it is left", () => {
+    const field = flatField(600, [{ x: 700 }]);
+    // A narrow shaft under the middle of the tank, down to the bottom
+    for (let x = 695; x <= 705; x++) field.terrain[x] = [];
+    fly(field, { id: 1, owner: 0, weapon: "baby-missile", x: 300, y: 300, vx: 0, vy: 0 }, true);
+    expect(field.tanks[0].y).toBe(600);
+    expect(field.tanks[0].energy).toBe(100);
   });
 
   it("does not hit the tank that fires it", () => {

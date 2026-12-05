@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { DEFAULT_TANK, FieldState, PlayerInfo, ShotState, SHOTS_INTERVAL, TankState } from "../../shared/protocol";
 import { FIELD_WIDTH, SHIELD_RADIUS, TANK_HEIGHT, TURRET_LENGTH, widthOf } from "../../shared/sim/field";
 import { EXPLOSION_GROWTH, explosionTime, FALL_GRAVITY } from "../../shared/sim/shots";
-import { groundAt, Terrain } from "../../shared/sim/terrain";
+import { groundAt, standBelow, Terrain } from "../../shared/sim/terrain";
 import { findWeapon, TRIPLE_SPREAD, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
 import { drawTankBody } from "../tanks";
@@ -773,14 +773,6 @@ function drawAction(
   }
 }
 
-/**
- * Where the tanks are drawn. The server moves a tank whose ground went straight to where it lands;
- * here it is shown falling there. A tank that is anywhere else than above its place (a new round)
- * is drawn where it is.
- *
- * @param shown Where each tank was drawn the last time, by its id. It is brought up to date.
- * @param seconds The time since the last drawing.
- */
 /** How fast the energy bar of a tank runs down to what the tank has left, in units of energy a second. */
 export const DRAIN_SPEED = 60;
 
@@ -802,21 +794,44 @@ export function drainTanks(tanks: TankState[], shown: Map<number, number>, secon
   });
 }
 
+/** How fast a tank that slipped with fuel is shown sliding sideways, in pixels a second. Our own value. */
+export const SLIDE_SPEED = 160;
+
+/**
+ * Where the tanks are drawn. The server moves a tank whose ground went straight to where it lands;
+ * here it is shown falling there. One that went sideways and down, as a tank that slips with fuel
+ * does, is shown sliding there along the ground and falling where the ground drops. Without the
+ * terrain, and when it is higher than it was shown, a tank is drawn where it is.
+ *
+ * @param shown Where each tank was drawn the last time, by its id. It is brought up to date. It is
+ *   emptied for a new round, so that a tank is not shown sliding to its new place.
+ * @param seconds The time since the last drawing.
+ * @param ground The terrain the tanks slide along.
+ */
 export function fallTanks(
   tanks: TankState[],
   shown: Map<number, { x: number; y: number; speed: number }>,
-  seconds: number
+  seconds: number,
+  ground?: Pick<FieldState, "terrain" | "height">
 ): TankState[] {
   return tanks.map((tank) => {
     const was = shown.get(tank.id);
-    if (!was || was.x !== tank.x || was.y >= tank.y) {
+    if (!was || was.y > tank.y || (was.x !== tank.x && !ground)) {
       shown.set(tank.id, { x: tank.x, y: tank.y, speed: 0 });
       return tank;
     }
+    const reach = SLIDE_SPEED * seconds;
+    const x = Math.abs(tank.x - was.x) <= reach ? tank.x : was.x + Math.sign(tank.x - was.x) * reach;
+    // Down to the ground under the tank where it is now, at most as fast as it falls. Where it ends,
+    // the server has already found its ground
+    const floor =
+      ground && x !== tank.x ? standBelow(ground.terrain, x, widthOf(tank) / 2, was.y, ground.height) : tank.y;
     const speed = was.speed + FALL_GRAVITY * seconds;
-    const y = Math.min(tank.y, was.y + speed * seconds);
-    shown.set(tank.id, { x: tank.x, y, speed: y === tank.y ? 0 : speed });
-    return { ...tank, y };
+    const y = Math.min(tank.y, floor, was.y + speed * seconds);
+    // On the ground it goes no faster than the ground goes down
+    const landed = x === tank.x && y === tank.y;
+    shown.set(tank.id, { x, y, speed: landed ? 0 : y === floor ? (y - was.y) / Math.max(seconds, 1e-3) : speed });
+    return { ...tank, x, y };
   });
 }
 
@@ -915,7 +930,7 @@ export default function Field({ field, players, bubbles, action, turn, boxed = f
       drawnAt.current = now;
       const seen = {
         ...field,
-        tanks: drainTanks(fallTanks(field.tanks, shown.current, seconds), drained.current, seconds)
+        tanks: drainTanks(fallTanks(field.tanks, shown.current, seconds, field), drained.current, seconds)
       };
       drawTanks(context, seen, players, turn, now);
       if (action) {

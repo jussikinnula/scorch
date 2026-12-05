@@ -2161,8 +2161,10 @@ describe("Rooms", () => {
       const field = fieldNow(screen);
       const tank = field.tanks.find((candidate) => candidate.id === 0)!;
       for (const direction of [1, -1] as const) {
+        // Where the tank can make two steps in a row
         const step = planMove(field, tank, direction);
-        if (step && step.fall === 0) return { direction, step, tank };
+        const next = step && planMove(field, { ...tank, x: step.x, y: step.y }, direction);
+        if (step && step.fall === 0 && next) return { direction, step, tank };
       }
       throw new Error("Ann's tank cannot go anywhere");
     };

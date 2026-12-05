@@ -83,6 +83,20 @@ export function groundBelow(terrain: Terrain, x: number, y: number, height: numb
   return Math.max(y, height);
 }
 
+/**
+ * The y coordinate of what a tank as wide as twice halfWidth, whose middle is at x and bottom at y,
+ * stands on or falls to: the highest ground below it of the columns under it. As in the original, a
+ * tank rests on any of them (docs/ORIGINAL.md, "Moving with fuel"), and falls only when the ground
+ * goes from under all of them.
+ */
+export function standBelow(terrain: Terrain, x: number, halfWidth: number, y: number, height: number) {
+  const from = Math.max(0, Math.round(x - halfWidth));
+  const to = Math.min(terrain.length - 1, Math.round(x + halfWidth));
+  let top = height;
+  for (let column = from; column <= to; column++) top = Math.min(top, groundBelow(terrain, column, y, height));
+  return Math.max(y, top);
+}
+
 /** Makes the ground level from x - halfWidth to x + halfWidth, at the height it has at x. */
 export function flatten(terrain: Terrain, x: number, halfWidth: number, height: number) {
   const top = groundAt(terrain, x, height);

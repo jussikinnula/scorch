@@ -15,7 +15,7 @@ import {
   WeaponKind,
   WEAPONS
 } from "../weapons";
-import { flow, groundAt, groundBelow, isDirt, TerrainOp, applyTerrainOp } from "./terrain";
+import { flow, groundAt, isDirt, standBelow, TerrainOp, applyTerrainOp } from "./terrain";
 
 /**
  * The flight of the projectiles.
@@ -622,8 +622,9 @@ function changeField(
   for (const tank of field.tanks) {
     const amount = harm ? blastDamage(tank, harm, by, events) : 0;
     // A tank falls with the ground under it, and the fall hurts it. Dirt that lands on it does not lift it.
-    // What it falls to is the dirt below it: dirt that hangs above it is not ground
-    const fall = groundBelow(field.terrain, tank.x, tank.y, field.height) - tank.y;
+    // What it falls to is the dirt below it: dirt that hangs above it is not ground. It stands while
+    // any of the columns under it has ground at its height
+    const fall = standBelow(field.terrain, tank.x, widthOf(tank) / 2, tank.y, field.height) - tank.y;
     tank.y += fall;
     let hurt = Math.floor((fall / ORIGINAL_SCALE) * FALL_DAMAGE);
     // A parachute opens when the fall would hurt enough to be worth one, and takes all of its damage

@@ -22,6 +22,15 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 - In the classic mode a tank moves on its own turn before it fires; in the live mode at any time, but not faster than a set speed.
 - The Bunker is a fixed emplacement: it cannot buy fuel or move.
 
+### Changed
+
+- A tank stands on the highest ground under it, as in the original: it drives over small dips, and falls only when the ground under all of it is gone.
+- A tank that slips is seen sliding down the slope and falling, not jumping to the bottom.
+
+### Fixed
+
+- The shop no longer hides how many of an item you own under the Sell button on a narrow row.
+
 ## 0.4.0 – 2026-12-05
 
 ### Added

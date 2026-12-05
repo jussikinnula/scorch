@@ -6,11 +6,24 @@ import { TANK_WIDTH } from "./field";
 import { applyMove, fallDamage, MAX_CLIMB, MAX_DROP, MOVE_STEP, planMove } from "./move";
 
 const HEIGHT = 400;
+/** The columns under a tank at x 100 are from FRONT - TANK_WIDTH to FRONT. */
+const FRONT = 100 + TANK_WIDTH / 2;
+const BACK = 100 - TANK_WIDTH / 2;
 
-/** A field whose ground is at the given height on each column, with a tank standing on it at x. */
+/** A field whose ground is at the given height on each column, with a tank standing on it at x: on the highest ground under it. */
 function fieldOf(ground: (x: number) => number, x: number, width = 300): { field: FieldState; tank: TankState } {
   const terrain = Array.from({ length: width }, (_, column) => [ground(column), HEIGHT]);
-  const tank: TankState = { id: 0, x, y: ground(x), angle: 90, power: 500, energy: 100, shield: 0, shieldMax: 0 };
+  const under = Array.from({ length: TANK_WIDTH + 1 }, (_, i) => ground(x - TANK_WIDTH / 2 + i));
+  const tank: TankState = {
+    id: 0,
+    x,
+    y: Math.min(...under),
+    angle: 90,
+    power: 500,
+    energy: 100,
+    shield: 0,
+    shieldMax: 0
+  };
   return { field: { width, height: HEIGHT, terrain, tanks: [tank], wind: 0, walls: "none" }, tank };
 }
 
@@ -23,28 +36,39 @@ describe("moving a tank with fuel", () => {
 
   it("takes a unit more for each pixel of the original that the tank climbs, as measured", () => {
     // Three pixels of the original up in a step took four units
-    const { field, tank } = fieldOf((x) => (x > 100 ? 300 - MAX_CLIMB : 300), 100);
+    const { field, tank } = fieldOf((x) => (x > FRONT ? 300 - MAX_CLIMB : 300), 100);
     expect(planMove(field, tank, 1)).toEqual({ x: 100 + MOVE_STEP, y: 300 - MAX_CLIMB, cost: 4, fall: 0 });
-    // Down it is a step as any other
+    // Back on the level it is a step as any other
     expect(planMove(field, tank, -1)?.cost).toBe(1);
   });
 
   it("does not climb a step higher than three pixels of the original", () => {
-    const { field, tank } = fieldOf((x) => (x > 100 ? 300 - MAX_CLIMB - 1 : 300), 100);
+    const { field, tank } = fieldOf((x) => (x > FRONT ? 300 - MAX_CLIMB - 1 : 300), 100);
     expect(planMove(field, tank, 1)).toBeNull();
     // A wall does not let it through either
-    const wall = fieldOf((x) => (x > 100 ? 100 : 300), 100);
+    const wall = fieldOf((x) => (x > FRONT ? 100 : 300), 100);
     expect(planMove(wall.field, wall.tank, 1)).toBeNull();
   });
 
   it("goes down a step of three pixels of the original, as measured", () => {
-    const { field, tank } = fieldOf((x) => (x > 100 ? 300 + MAX_DROP : 300), 100);
+    // The tank stands on the ledge for as long as a column under it is on it
+    const { field, tank } = fieldOf((x) => (x > BACK ? 300 + MAX_DROP : 300), 100);
     expect(planMove(field, tank, 1)).toEqual({ x: 100 + MOVE_STEP, y: 300 + MAX_DROP, cost: 1, fall: 0 });
   });
 
+  it("goes level over a dip narrower than itself, standing on the highest ground under it", () => {
+    const { field, tank } = fieldOf((x) => (x >= 120 && x < 126 ? 380 : 300), 100);
+    for (let step = 0; step < 30; step++) {
+      const move = planMove(field, tank, 1)!;
+      expect(move).toMatchObject({ y: 300, cost: 1, fall: 0 });
+      applyMove(tank, move, 0);
+    }
+    expect(tank.x).toBe(160);
+  });
+
   it("slips down a steeper step, slides on while the ground goes down, and falls where it stops", () => {
-    // A slope four pixels down for each pixel to the right, from x 100 to 140, and level after it
-    const ground = (x: number) => (x <= 100 ? 200 : Math.min(200 + (x - 100) * 4, 360));
+    // A slope four pixels down for each pixel to the right from the back of the tank, and level after it
+    const ground = (x: number) => (x <= BACK ? 200 : Math.min(200 + (x - BACK) * 4, 360));
     const { field, tank } = fieldOf(ground, 100);
     const step = planMove(field, tank, 1)!;
     expect(step.cost).toBe(1);
