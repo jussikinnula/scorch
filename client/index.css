@@ -2331,8 +2331,10 @@ input::placeholder {
   }
 
   /* The column is narrow: the name of a value goes above it, between its buttons, and nothing
-     makes the column scroll sideways */
+     makes the column scroll sideways. A phone held sideways can be wider than 900 pixels, where a
+     bar at the top keeps to one row: this one wraps all the same */
   .controller.online--solo .bar {
+    flex-wrap: wrap;
     overflow-x: hidden;
   }
 
