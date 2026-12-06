@@ -1,4 +1,5 @@
 import { ACCESSORIES, findAccessory } from "./accessories";
+import type { ScoringMode } from "./protocol";
 import { findWeapon, MAX_ITEMS, WEAPONS } from "./weapons";
 
 /** What the shop sells: a weapon or an accessory. */
@@ -25,31 +26,53 @@ export const mostOf = (item: Item) => item.most ?? MAX_ITEMS;
 
 /**
  * The money of the game: what a player earns in a round, and what is done with it between the
- * rounds. This is the Standard scoring of the original as far as it is known (docs/ORIGINAL.md,
- * "Scoring"): what is marked measured was read from the original, the rest are our own starting
- * values until they are measured too.
+ * rounds. The points a player scores are money, as in the original, in one of its three Scoring Modes
+ * (docs/ORIGINAL.md, "Scoring"): Basic pays only for kills and for surviving, Standard also for all
+ * damage, and Greedy pays as Standard but ranks the players by what they are worth. What is marked
+ * measured was read from the original, the rest are our own values.
  */
 
-/** What the player whose tank is the last one left gets. Measured. */
+/** What the player whose tank is the last one left gets in Standard and Greedy scoring, however many played. Measured. */
 export const ROUND_WIN = 5000;
 /** What a player gets for each point of energy its shots take from the tanks of others. Our own value. */
 export const DAMAGE_REWARD = 20;
-/** What a player gets on top of that for destroying the tank of another. Our own value. */
-export const KILL_REWARD = 2000;
+/**
+ * What a player gets on top of that for destroying the tank of another. Our own value, chosen so that
+ * a whole tank is worth the measured 3,500 with the damage.
+ */
+export const KILL_REWARD = 1500;
 /**
  * What a player loses for each point of energy its shots take from its own tank. A player who
  * destroyed its own whole tank had 1,500 less after the round: that much is measured, that it goes
  * by the point is our reading of it. Money can go below zero, as it does in the original.
  */
 export const SELF_DAMAGE_PENALTY = 15;
+/** What a player gets in Basic scoring for destroying the tank of another. Measured. */
+export const BASIC_KILL = 4000;
+/** What a player loses in Basic scoring for destroying its own tank. Measured. */
+export const BASIC_SELF_KILL = 1500;
+/** What the last one left gets in Basic scoring for each tank the round started with. Measured with two, three and four. */
+export const BASIC_SURVIVAL = 1000;
 /** How long the shop is open between two rounds at most, in milliseconds. It closes sooner when everyone is ready. */
 export const SHOP_TIME = 60000;
 
-/** What a shot that took energy from a tank is worth to the one who fired it. */
-export function damageReward(own: boolean, amount: number, destroyed: boolean) {
+/**
+ * What a shot that took energy from a tank is worth to the one who fired it. Damage to a shield is
+ * worth as much as damage to a tank (never destroyed, never its own); in Basic scoring only a tank
+ * destroyed counts.
+ */
+export function damageReward(scoring: ScoringMode, own: boolean, amount: number, destroyed: boolean) {
+  if (scoring === "basic") {
+    if (!destroyed) return 0;
+    return own ? -BASIC_SELF_KILL : BASIC_KILL;
+  }
   if (own) return -amount * SELF_DAMAGE_PENALTY;
   return amount * DAMAGE_REWARD + (destroyed ? KILL_REWARD : 0);
 }
+
+/** What the player whose tank is the last one left of a round gets, by how many tanks the round started with. */
+export const survivalReward = (scoring: ScoringMode, tanks: number) =>
+  scoring === "basic" ? BASIC_SURVIVAL * tanks : ROUND_WIN;
 
 /** Money after the interest of one round, at a rate in per cent. Debts earn none. */
 export const withInterest = (money: number, percent: number) =>
@@ -71,3 +94,17 @@ export const sellCount = (weapon: Item, owned: number) => Math.min(owned, weapon
 /** What the shop pays for a number of a weapon. */
 export const sellPrice = (weapon: Item, count: number) =>
   Math.floor((weapon.price / weapon.bundle) * count * SELL_RATE);
+
+/**
+ * What a player is worth, which Greedy scoring ranks the players by: the money, and what the shop
+ * would pay for everything the player has. The original counts the items at four fifths of their
+ * price, as measured, which is what our shop pays for them.
+ */
+export function netWorth(money: number, owned: Record<string, number>) {
+  let worth = money;
+  for (const [id, count] of Object.entries(owned)) {
+    const item = findItem(id);
+    if (item && Number.isFinite(item.bundle) && count > 0) worth += sellPrice(item, count);
+  }
+  return worth;
+}

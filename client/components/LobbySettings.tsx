@@ -11,6 +11,7 @@ import {
   MIN_PLAYERS,
   MIN_ROUNDS,
   RoomSettings,
+  SCORING_MODES,
   WALL_SETTINGS,
   WallSetting,
   WIND_STEP
@@ -231,6 +232,20 @@ export default function LobbySettings({ settings, players, current, change, solo
             onClick={() => change({ walls })}
           >
             {WALL_NAMES[walls]}
+          </button>
+        ))}
+      </div>
+      <div className="stepper" role="group" aria-label="Scoring">
+        <span>Scoring</span>
+        {SCORING_MODES.map((scoring) => (
+          <button
+            type="button"
+            key={scoring}
+            className={`button button--small${settings.scoring === scoring ? " button--chosen" : ""}`}
+            aria-pressed={settings.scoring === scoring}
+            onClick={() => change({ scoring })}
+          >
+            {{ basic: "Basic", standard: "Standard", greedy: "Greedy" }[scoring]}
           </button>
         ))}
       </div>

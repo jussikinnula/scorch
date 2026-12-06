@@ -350,7 +350,8 @@ describe("a hotseat game", () => {
           changingWind: false,
           suspendDirt: 0,
           walls: "none",
-          scale: "normal"
+          scale: "normal",
+          scoring: "standard"
         }
       });
       window.location.hash = `#/join/${token}`;
@@ -579,7 +580,8 @@ describe("a hotseat game", () => {
           changingWind: false,
           suspendDirt: 0,
           walls: "none",
-          scale: "normal"
+          scale: "normal",
+          scoring: "standard"
         }
       });
       host.send({ type: "start" });
@@ -615,7 +617,8 @@ describe("a hotseat game", () => {
           changingWind: false,
           suspendDirt: 0,
           walls: "none",
-          scale: "normal"
+          scale: "normal",
+          scoring: "standard"
         }
       });
       await joinAs("Ann");
@@ -767,7 +770,8 @@ describe("a hotseat game", () => {
           changingWind: false,
           suspendDirt: 0,
           walls: "none",
-          scale: "normal"
+          scale: "normal",
+          scoring: "standard"
         }
       });
       window.location.hash = `#/join/${token}`;

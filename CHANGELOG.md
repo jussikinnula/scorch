@@ -12,6 +12,17 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.12.0 – 2026-12-06
+
+### Added
+
+- The scoring of the original as a setting: Basic pays only for kills and for surviving, Standard also for damage, and Greedy ranks the players by their net worth.
+
+### Changed
+
+- The standings show the points each player has scored in the game, as the rankings of the original, or the net worth with Greedy scoring; the shop on the big screen still shows the money.
+- Destroying a tank pays $1,500 on top of the damage instead of $2,000, so that a whole tank is worth $3,500, as measured from the original.
+
 ## 0.11.0 – 2026-12-06
 
 ### Added

@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 23;
+export const PROTOCOL_VERSION = 24;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -146,6 +146,14 @@ export type WallSetting = (typeof WALL_SETTINGS)[number];
 export const EXPLOSION_SCALES = ["normal", "medium", "large"] as const;
 export type ExplosionScale = (typeof EXPLOSION_SCALES)[number];
 
+/**
+ * How the game is scored (the Scoring Mode of the original, `SCORING`): basic pays only for kills and
+ * for surviving a round, standard also for the damage done to tanks and shields, and greedy pays as
+ * standard but ranks the players by their net worth instead of the rounds they have won.
+ */
+export const SCORING_MODES = ["basic", "standard", "greedy"] as const;
+export type ScoringMode = (typeof SCORING_MODES)[number];
+
 export interface RoomSettings {
   /** The room is full, and in the lobby the game starts by itself, when this many have joined. */
   maxPlayers: number;
@@ -176,6 +184,8 @@ export interface RoomSettings {
   walls: WallSetting;
   /** How large the explosions are (Scale). */
   scale: ExplosionScale;
+  /** How the game is scored and the players ranked (Scoring Mode). */
+  scoring: ScoringMode;
 }
 
 /**
@@ -201,8 +211,15 @@ export interface PlayerInfo {
   connected: boolean;
   /** How many rounds of the game the player has won: its tank was the last one left. */
   wins: number;
-  /** The money of the player in dollars. It can be below zero. Everyone sees it, as in the rankings of the original. */
+  /** The money of the player in dollars. It can be below zero. */
   money: number;
+  /**
+   * What the rankings show of the player, as in the original: with Basic and Standard scoring the
+   * points it has scored in the game, which are the money it has earned (not what it was given at the
+   * start, the interest or what it bought or sold); with Greedy scoring its net worth, the money and
+   * what its items are worth, which the players are ranked by.
+   */
+  score: number;
   /** The looks of the tank of the player. */
   tank: TankType;
 }
@@ -220,7 +237,8 @@ export const defaultSettings = (): RoomSettings => ({
   changingWind: false,
   suspendDirt: 0,
   walls: "none",
-  scale: "normal"
+  scale: "normal",
+  scoring: "standard"
 });
 
 /** Everything about a room that everyone in it may know. There are no keys or tokens in it. */
@@ -581,7 +599,8 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
     changingWind,
     suspendDirt,
     walls,
-    scale
+    scale,
+    scoring
   } = value as RoomSettings;
   return (
     isInteger(maxPlayers, MIN_PLAYERS, MAX_PLAYERS) &&
@@ -595,6 +614,7 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
     isInteger(suspendDirt, 0, 100) &&
     WALL_SETTINGS.includes(walls) &&
     EXPLOSION_SCALES.includes(scale) &&
+    SCORING_MODES.includes(scoring) &&
     (turns === "classic" || turns === "live")
   );
 }
