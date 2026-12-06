@@ -9,6 +9,7 @@ import {
   TankState,
   WallMode
 } from "../../shared/protocol";
+import { findAccessory } from "../../shared/accessories";
 import { FIELD_WIDTH, SHIELD_RADIUS, TANK_HEIGHT, TURRET_LENGTH, widthOf } from "../../shared/sim/field";
 import {
   BURN_TIME,
@@ -261,24 +262,25 @@ function drawTanks(
     context.stroke();
 
     if (tank.shield > 0) {
-      // A shield is a ring around the tank: white when whole, and the darker a grey the less of it is left, as in the original
-      const shade = shieldShade(tank.shield, tank.shieldMax);
-      // A shield that deflects is purple, one that repels blue and the Super Mag gold: each as much darker when it is worn
-      const tint = tank.deflects
-        ? [0.78, 0.36, 1]
-        : tank.laserproof
-          ? [1, 0.8, 0.25]
-          : tank.repels
-            ? [0.35, 0.7, 1]
-            : [1, 1, 1];
-      const [red, green, blue] = tint.map((part) => Math.round(shade * part));
-      context.strokeStyle = `rgb(${red}, ${green}, ${blue})`;
-      context.fillStyle = `rgba(${red}, ${green}, ${blue}, 0.14)`;
-      context.lineWidth = 2;
-      context.beginPath();
-      context.arc(tank.x, tank.y - TANK_HEIGHT / 2, SHIELD_RADIUS, 0, 2 * Math.PI);
-      context.fill();
-      context.stroke();
+      // White when whole, and the darker the less of it is left, as in the original
+      const look = shieldLook(tank);
+      const shade = shieldShade(tank.shield, tank.shieldMax) / 255;
+      context.fillStyle = `rgb(${look.color.map((part) => Math.round(part * shade)).join(", ")})`;
+      const cells =
+        look.shape === "bars"
+          ? barPixels(Math.round(widthOf(tank) / SHIELD_PIXEL)).map(([x, y]) => [x, y - TANK_HEIGHT / SHIELD_PIXEL])
+          : ringPixels(SHIELD_RADIUS / SHIELD_PIXEL, look.thick).map(([x, y]) => [
+              x,
+              y - TANK_HEIGHT / 2 / SHIELD_PIXEL
+            ]);
+      for (const [x, y] of cells) {
+        context.fillRect(
+          Math.round(tank.x) + x * SHIELD_PIXEL - SHIELD_PIXEL / 2,
+          Math.round(tank.y) + y * SHIELD_PIXEL - SHIELD_PIXEL / 2,
+          SHIELD_PIXEL,
+          SHIELD_PIXEL
+        );
+      }
     }
 
     drawTankBody(context, type, tank.x, tank.y, color);
@@ -394,6 +396,58 @@ function drawBubbles(context: CanvasRenderingContext2D, field: FieldState, bubbl
     });
   }
   context.textBaseline = "alphabetic";
+}
+
+/** The side of a pixel of the original on the field: a shield is drawn in them, as sharp as in the original. */
+const SHIELD_PIXEL = 2;
+/** A shield as strong as a Heavy Shield is drawn as one. */
+const HEAVY_SHIELD = findAccessory("heavy-shield")?.strength ?? Infinity;
+
+/**
+ * How the shield of a tank looks, as measured from the original (docs/ORIGINAL.md, "Shields"): a ring a pixel of
+ * the original thick with nothing inside it, white for a Shield and purple for a Force Shield; two pixels thick
+ * for a Heavy Shield, in white, and a Super Mag, in a light orange; and for a Mag Deflector no ring, but two
+ * yellow bars over the tank.
+ */
+export function shieldLook(tank: Pick<TankState, "shieldMax" | "deflects" | "repels" | "laserproof">): {
+  shape: "ring" | "bars";
+  thick: 1 | 2;
+  color: [number, number, number];
+} {
+  if (tank.laserproof) return { shape: "ring", thick: 2, color: [255, 215, 134] };
+  if (tank.repels) return { shape: "bars", thick: 1, color: [255, 255, 93] };
+  if (tank.deflects) return { shape: "ring", thick: 1, color: [255, 93, 255] };
+  return { shape: "ring", thick: tank.shieldMax >= HEAVY_SHIELD ? 2 : 1, color: [255, 255, 255] };
+}
+
+/**
+ * The pixels of a ring around the pixel in its middle, counted from that pixel: those that are as far from it as
+ * the radius, to half a pixel, and with a thicker ring those outside them too, as the original grows it outwards.
+ */
+export function ringPixels(radius: number, thick: number): [number, number][] {
+  const pixels: [number, number][] = [];
+  const reach = Math.ceil(radius + thick);
+  for (let y = -reach; y <= reach; y++) {
+    for (let x = -reach; x <= reach; x++) {
+      const distance = Math.hypot(x, y);
+      if (distance >= radius - 0.5 && distance < radius - 0.5 + thick) pixels.push([x, y]);
+    }
+  }
+  return pixels;
+}
+
+/**
+ * The pixels of the two bars of a Mag Deflector over a tank of a width, from the middle of the top of the tank:
+ * each a line with its ends a pixel lower, the lower one a pixel clear of the tank, as measured.
+ */
+export function barPixels(width: number): [number, number][] {
+  const pixels: [number, number][] = [];
+  const left = -Math.floor(width / 2);
+  for (const top of [-5, -2]) {
+    for (let x = left + 1; x < left + width - 1; x++) pixels.push([x, top]);
+    pixels.push([left, top + 1], [left + width - 1, top + 1]);
+  }
+  return pixels;
 }
 
 /**

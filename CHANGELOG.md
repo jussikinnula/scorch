@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.15.1 – 2026-12-06
+
+### Changed
+
+- Shields look as in the original: a thin, sharp ring with nothing inside it, a thicker one for the Heavy Shield and the Super Mag, and two yellow bars over the tank for the Mag Deflector.
+
 ## 0.15.0 – 2026-12-06
 
 ### Added
