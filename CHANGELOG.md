@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.17.1 – 2026-12-06
+
+### Changed
+
+- A fall hurts a tank twice as much as before, as measured from the original: 2 of its energy for each pixel fallen. A parachute opens for a shorter fall than before.
+
 ## 0.17.0 – 2026-12-06
 
 ### Added
