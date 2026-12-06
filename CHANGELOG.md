@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.17.0 – 2026-12-06
+
+### Added
+
+- Borders Extend as a setting, from 0 to 10000 as in the original: how far past the sides of the field a shot is followed before it is lost. At 0 nothing that leaves by a side comes back with the wind.
+
 ## 0.16.0 – 2026-12-06
 
 ### Added

@@ -1,6 +1,6 @@
 import React from "react";
 
-import { DEFAULT_GRAVITY, RoomSettings } from "../../shared/protocol";
+import { DEFAULT_BORDERS, DEFAULT_GRAVITY, RoomSettings } from "../../shared/protocol";
 import { formatMoney } from "../money";
 
 /** The settings of a game in a few words each, for someone who is choosing a game or is about to play one. */
@@ -15,6 +15,7 @@ export function describeSettings(settings: RoomSettings): string[] {
     ...(settings.tunnelling ? [] : ["no tunneling"]),
     ...(settings.viscosity > 0 ? [`air viscosity ${settings.viscosity}`] : []),
     ...(settings.gravity !== DEFAULT_GRAVITY ? [`gravity ${settings.gravity}`] : []),
+    ...(settings.borders !== DEFAULT_BORDERS ? [`borders extend ${settings.borders}`] : []),
     `${settings.scoring} scoring`,
     `${formatMoney(settings.cash)} at start`,
     `${settings.interest} % interest`,

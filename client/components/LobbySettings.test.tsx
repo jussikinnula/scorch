@@ -99,3 +99,28 @@ describe("tunneling in the settings", () => {
     expect(change).toHaveBeenCalledWith({ tunnelling: false });
   });
 });
+
+describe("how far the borders extend in the settings", () => {
+  afterEach(cleanup);
+
+  it("goes from 0 to 10000 as in the original, 75 at first, and is told only when it is not that", () => {
+    const settings = defaultSettings();
+    const change = vi.fn();
+    const { rerender } = render(
+      <LobbySettings settings={settings} players={1} current={() => settings} change={change} />
+    );
+    expect(screen.getByLabelText("Borders extend")).toHaveTextContent("75");
+    fireEvent.click(screen.getByRole("button", { name: "Borders extend more" }));
+    expect(change).toHaveBeenLastCalledWith({ borders: 150 });
+    fireEvent.click(screen.getByRole("button", { name: "Borders extend less" }));
+    expect(change).toHaveBeenLastCalledWith({ borders: 25 });
+    const none = { ...settings, borders: 0 };
+    rerender(<LobbySettings settings={none} players={1} current={() => none} change={change} />);
+    expect(screen.getByRole("button", { name: "Borders extend less" })).toBeDisabled();
+    const most = { ...settings, borders: 10000 };
+    rerender(<LobbySettings settings={most} players={1} current={() => most} change={change} />);
+    expect(screen.getByRole("button", { name: "Borders extend more" })).toBeDisabled();
+    expect(describeSettings(settings).join()).not.toContain("borders");
+    expect(describeSettings(none)).toContain("borders extend 0");
+  });
+});

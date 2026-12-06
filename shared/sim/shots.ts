@@ -1,4 +1,12 @@
-import { DEFAULT_GRAVITY, ExplosionScale, FieldState, SHOTS_INTERVAL, TankState, WallMode } from "../protocol";
+import {
+  DEFAULT_BORDERS,
+  DEFAULT_GRAVITY,
+  ExplosionScale,
+  FieldState,
+  SHOTS_INTERVAL,
+  TankState,
+  WallMode
+} from "../protocol";
 import { SHIELD_RADIUS, shieldMiddle, TANK_HEIGHT, TURRET_LENGTH, widthOf } from "./field";
 import { DEFLECT_COST, GuidanceKind, PARACHUTE_THRESHOLD, REPEL_COST, REPEL_HEIGHT, REPEL_WIDTH } from "../accessories";
 import {
@@ -55,8 +63,11 @@ export const airKeeps = (viscosity: number, dt: number) =>
   viscosity > 0 ? Math.pow(VISCOSITY_PER_STEP / (VISCOSITY_PER_STEP + viscosity), dt / ORIGINAL_STEP) : 1;
 /** The speed of a projectile for each unit of power, in pixels a second. */
 export const SPEED_PER_POWER = (0.02 * ORIGINAL_SCALE) / ORIGINAL_STEP;
-/** How far past the sides of the field a projectile is followed before it counts as a miss (Borders Extend). */
-export const BORDER = 75 * ORIGINAL_SCALE;
+/**
+ * How far past the sides of a field a projectile is followed before it counts as a miss (Borders Extend), in pixels
+ * of the field. Above the field there is no such limit, in the original either (docs/ORIGINAL.md, "Borders Extend").
+ */
+export const borderOf = (field: Pick<FieldState, "borders">) => (field.borders ?? DEFAULT_BORDERS) * ORIGINAL_SCALE;
 /** The radius of the explosion of a weapon in pixels of this field. */
 export const blastRadius = (weapon: Weapon) => weapon.radius * ORIGINAL_SCALE;
 
@@ -1466,7 +1477,7 @@ export function stepShots(
       detonate(field, weapon, at, shot, events, world, r, shot.part);
       if (weapon.kind === "funky" && !shot.warhead)
         flying.push(...funkyBombs(shot, at, weapon, nextId, scaleOf(field)));
-    } else if (to.x < -BORDER || to.x > field.width + BORDER || to.y >= field.height) {
+    } else if (to.x < -borderOf(field) || to.x > field.width + borderOf(field) || to.y >= field.height) {
       // Past the sides a projectile is gone. Above the field it flies on: it comes back down.
     } else if (weapon.kind === "mirv" && !shot.warhead && shot.vy < 0 && vy >= 0) {
       // At the top of its flight a MIRV splits into warheads that spread sideways

@@ -243,7 +243,8 @@ function knownSettings(settings: RoomSettings): RoomSettings {
     scoring,
     tunnelling,
     viscosity,
-    gravity
+    gravity,
+    borders
   } = settings;
   return {
     maxPlayers,
@@ -261,7 +262,8 @@ function knownSettings(settings: RoomSettings): RoomSettings {
     scoring,
     tunnelling,
     viscosity,
-    gravity
+    gravity,
+    borders
   };
 }
 
@@ -1504,6 +1506,7 @@ class Rooms<Member> {
     room.field.tunnelling = room.settings.tunnelling;
     room.field.viscosity = room.settings.viscosity;
     room.field.gravity = room.settings.gravity;
+    room.field.borders = room.settings.borders;
     room.field.walls = drawWalls(room.settings.walls, random);
     // With Auto Defense the chosen shield goes up before the round starts, if the player has one of it
     for (const player of room.players) {
