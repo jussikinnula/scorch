@@ -95,7 +95,11 @@ export default function Controller({
   // The reload of the tank that is going on, as the server told it
   const [reload, setReload] = useState({ until: 0, time: 0 });
   /** The weapons of the player and the one the tank fires next, once the server has told them. */
-  const [weapons, setWeapons] = useState<{ selected: string; counts: Record<string, number> } | null>(null);
+  const [weapons, setWeapons] = useState<{
+    selected: string;
+    counts: Record<string, number>;
+    defense?: string;
+  } | null>(null);
   // What the player last said, as the server showed it, for as long as the bubble is on the screen
   const { bubbles, say: showBubble, clear: clearBubbles } = useBubbles();
   const said: string | undefined = self === null ? undefined : bubbles[self];
@@ -179,7 +183,7 @@ export default function Controller({
     } else if (message.type === "reload") {
       setReload({ until: performance.now() + message.time, time: message.time });
     } else if (message.type === "weapons") {
-      setWeapons({ selected: message.selected, counts: message.counts });
+      setWeapons({ selected: message.selected, counts: message.counts, defense: message.defense });
     } else if (message.type === "say" && message.id === selfNow.current) {
       showBubble(message.id, message.text);
     } else if (message.type === "error") {
@@ -570,6 +574,10 @@ export default function Controller({
             time={shopTime}
             armsLevel={state.settings.armsLevel}
             mobile={canMove(me.tank)}
+            roundsLeft={state.settings.rounds - state.round}
+            interest={state.settings.interest}
+            defense={weapons?.defense ?? null}
+            onDefense={(shield) => api.send({ type: "defense", shield })}
             onBuy={(weapon) => api.send({ type: "buy", weapon })}
             onSell={(weapon) => api.send({ type: "sell", weapon })}
             onReady={() => api.send({ type: "ready" })}

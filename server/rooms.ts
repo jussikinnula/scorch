@@ -40,7 +40,9 @@ import { drawScenery, strikeLightning } from "../shared/sim/weather";
 import { Accessory, findAccessory, isTargeted } from "../shared/accessories";
 import {
   damageReward,
+  Item,
   netWorth,
+  priceNow,
   survivalReward,
   findItem,
   isForSale,
@@ -120,6 +122,8 @@ interface Player<Member> {
   points: number;
   /** How many the player has of each weapon, by its id. The weapons there is no end of are not here. */
   weapons: Record<string, number>;
+  /** With Auto Defense: the shield that goes up around the tank by itself at the start of each round, or null. */
+  defense: string | null;
   /** The id of the weapon the tank fires next. */
   weapon: string;
   /** The looks of the tank. A triple turret fires three Missiles or Baby Missiles at a time. */
@@ -255,6 +259,19 @@ function knownSettings(settings: RoomSettings): RoomSettings {
   };
 }
 
+/** A shield goes up around a tank, in place of the one it may have had. */
+function raiseShield(tank: TankState, accessory: Accessory) {
+  tank.shield = accessory.strength;
+  tank.shieldMax = accessory.strength;
+  // What the shield does beside taking damage is that of the new one only
+  delete tank.deflects;
+  delete tank.repels;
+  delete tank.laserproof;
+  if (accessory.deflects) tank.deflects = true;
+  if (accessory.repels) tank.repels = accessory.repels;
+  if (accessory.laserproof) tank.laserproof = true;
+}
+
 class Rooms<Member> {
   private readonly fastForward: RoomsOptions<Member>["fastForward"];
   private readonly rooms = new Map<string, Room<Member>>();
@@ -360,6 +377,9 @@ class Rooms<Member> {
         return true;
       case "use":
         this.useItem(member, message.item);
+        return true;
+      case "defense":
+        this.chooseDefense(member, message.shield);
         return true;
       case "ready":
         this.ready(member);
@@ -611,6 +631,7 @@ class Rooms<Member> {
       wins: 0,
       money: 0,
       points: 0,
+      defense: null,
       weapons: {},
       weapon: DEFAULT_WEAPON,
       tank
@@ -770,7 +791,14 @@ class Rooms<Member> {
   }
 
   private sendWeapons(player: Player<Member>) {
-    if (player.member) this.send(player.member, { type: "weapons", selected: player.weapon, counts: player.weapons });
+    if (player.member) {
+      this.send(player.member, {
+        type: "weapons",
+        selected: player.weapon,
+        counts: player.weapons,
+        ...(player.defense ? { defense: player.defense } : {})
+      });
+    }
   }
 
   private chooseWeapon(member: Member, id: string) {
@@ -994,6 +1022,7 @@ class Rooms<Member> {
       player.saidAt = -Infinity;
       player.money = room.settings.cash;
       player.weapons = this.kit ? starterKit() : {};
+      player.defense = null;
       player.weapon = DEFAULT_WEAPON;
     }
   }
@@ -1024,6 +1053,11 @@ class Rooms<Member> {
     this.lightning(room);
   }
 
+  /** What an item costs in the shop of a room now: Auto Defense by the rounds that are left. */
+  private priceNow(room: Room<Member>, item: Item) {
+    return priceNow(item, room.settings.rounds - room.round, room.settings.interest);
+  }
+
   /** The shop closes when every player who is connected is ready. */
   private closeShopIfReady(room: Room<Member>) {
     if (room.phase !== "shop") return;
@@ -1040,11 +1074,12 @@ class Rooms<Member> {
     if (!weapon || !isForSale(weapon, room.settings.armsLevel)) return this.refuse(member, "no-weapon", "buy");
     // A fixed emplacement has no wheels or treads to use fuel with
     if (id === "fuel" && !canMove(player.tank)) return this.refuse(member, "not-allowed", "buy");
-    if (player.money < weapon.price) return this.refuse(member, "no-money", "buy");
+    const price = this.priceNow(room, weapon);
+    if (player.money < price) return this.refuse(member, "no-money", "buy");
     const count = (player.weapons[id] ?? 0) + weapon.bundle;
     if (count > mostOf(weapon)) return this.refuse(member, "too-many", "buy");
 
-    player.money -= weapon.price;
+    player.money -= price;
     player.weapons[id] = count;
     this.sendWeapons(player);
     this.announce(room);
@@ -1060,7 +1095,9 @@ class Rooms<Member> {
     if (!weapon || owned <= 0) return this.refuse(member, "no-weapon", "sell");
 
     const count = sellCount(weapon, owned);
-    player.money += sellPrice(weapon, count);
+    player.money += sellPrice(weapon, count, this.priceNow(room, weapon));
+    // What lasts for the rest of the game does nothing once it is sold
+    if (id === "auto-defense") player.defense = null;
     if (owned > count) player.weapons[id] = owned - count;
     else {
       delete player.weapons[id];
@@ -1068,6 +1105,21 @@ class Rooms<Member> {
     }
     this.sendWeapons(player);
     this.announce(room);
+  }
+
+  /**
+   * A player with Auto Defense chooses the shield that goes up by itself at the start of each round: any
+   * shield, also one it has none of yet, which it may buy before the round starts.
+   */
+  private chooseDefense(member: Member, shield: string | null) {
+    const session = this.sessions.get(member);
+    if (!session?.player) return this.refuse(member, "not-allowed", "defense");
+    const { player } = session;
+    if (!(player.weapons["auto-defense"] > 0) || (shield !== null && findAccessory(shield)?.kind !== "shield")) {
+      return this.refuse(member, "no-weapon", "defense");
+    }
+    player.defense = shield;
+    this.sendWeapons(player);
   }
 
   /**
@@ -1089,16 +1141,10 @@ class Rooms<Member> {
       // A battery is of no use to a tank that has all of its energy
       if (tank.energy >= MAX_ENERGY) return this.refuse(member, "not-allowed", "use");
       tank.energy = Math.min(MAX_ENERGY, tank.energy + accessory.strength);
+    } else if (accessory.kind === "shield") {
+      raiseShield(tank, accessory);
     } else {
-      tank.shield = accessory.strength;
-      tank.shieldMax = accessory.strength;
-      // What the shield does beside taking damage is that of the new one only
-      delete tank.deflects;
-      delete tank.repels;
-      delete tank.laserproof;
-      if (accessory.deflects) tank.deflects = true;
-      if (accessory.repels) tank.repels = accessory.repels;
-      if (accessory.laserproof) tank.laserproof = true;
+      return this.refuse(member, "no-weapon", "use");
     }
     player.weapons[id] -= 1;
     if (player.weapons[id] <= 0) delete player.weapons[id];
@@ -1431,6 +1477,15 @@ class Rooms<Member> {
     room.field.scenery = drawScenery(room.weather);
     room.field.scale = room.settings.scale;
     room.field.walls = drawWalls(room.settings.walls, random);
+    // With Auto Defense the chosen shield goes up before the round starts, if the player has one of it
+    for (const player of room.players) {
+      const shield = player.defense && player.weapons["auto-defense"] > 0 ? findAccessory(player.defense) : undefined;
+      const tank = room.field.tanks.find((candidate) => candidate.id === player.id);
+      if (!shield || !tank || !(player.weapons[shield.id] > 0)) continue;
+      raiseShield(tank, shield);
+      player.weapons[shield.id] -= 1;
+      if (player.weapons[shield.id] <= 0) delete player.weapons[shield.id];
+    }
     for (const player of room.players) {
       this.sendOwnAim(room, player);
       this.sendWeapons(player);
@@ -1494,7 +1549,7 @@ class Rooms<Member> {
       connected: member !== null,
       wins,
       money,
-      score: greedy ? netWorth(money, weapons) : points,
+      score: greedy ? netWorth(money, weapons, (item) => this.priceNow(room, item)) : points,
       tank
     }));
     return {

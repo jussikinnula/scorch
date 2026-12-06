@@ -63,6 +63,10 @@ describe("isClientMessage", () => {
     expect(isClientMessage({ type: "sell" })).toBe(false);
     expect(isClientMessage({ type: "use", item: "battery" })).toBe(true);
     expect(isClientMessage({ type: "use" })).toBe(false);
+    expect(isClientMessage({ type: "defense", shield: "heavy-shield" })).toBe(true);
+    expect(isClientMessage({ type: "defense", shield: null })).toBe(true);
+    expect(isClientMessage({ type: "defense" })).toBe(false);
+    expect(isClientMessage({ type: "defense", shield: 3 })).toBe(false);
     expect(isClientMessage({ type: "ready" })).toBe(true);
     expect(isClientMessage({ type: "buy" })).toBe(false);
     for (const message of messages) expect(isClientMessage(message), JSON.stringify(message)).toBe(true);
@@ -473,7 +477,8 @@ describe("the version of the protocol", () => {
     21: "5ca24c42938da95e",
     22: "9848a07f167b7790",
     23: "e64af98160780e5a",
-    24: "ebbbaa9caf807c31"
+    24: "ebbbaa9caf807c31",
+    25: "f5e78310f1e2f3f7"
   };
 
   it("is raised when the protocol changes", () => {

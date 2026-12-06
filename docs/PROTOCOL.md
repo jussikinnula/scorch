@@ -329,7 +329,8 @@ controller                          server                          those who sh
 - A player of an online game is not sent its own `aim` back: its page shows the turret of its own tank from its own controls at once, on anyone's turn.
 - **A parachute** is not used: one opens by itself when the tank falls far enough to lose more than five of its energy, and takes all the damage of that fall.
 - `use` is answered with `energy`, which also tells what is left of the shield, and with `weapons`. Those who show the field are sent the tanks again (a `terrain` with no changes), whose `shield` and `shieldMax` they draw as a ring around the tank. `use` is refused with `no-weapon` when the player has none of the item or it is not one that is used, with `destroyed` for a tank that is gone, and with `wrong-phase` outside a round.
-- The rest of the accessories of the original (Auto Defense, the Contact Trigger) come later.
+- **Auto Defense** (`auto-defense`) is bought once for the rest of the game (at most one), at a price by the rounds left and the interest (`autoDefensePrice` in `shared/economy.ts`, as measured from the original); the shop of the controller counts the same price from the state of the room. Its owner chooses a shield with `defense { shield }` (an id of a shield, or null for none), in the shop or at any time; it is answered with `weapons`, whose `defense` is the shield chosen. At the start of each round one of that shield goes up around the tank by itself, if the player has one: it is used up as with `use`, and the tank has it in the `field` and the player in `energy`. `defense` is refused with `no-weapon` without Auto Defense or for what is not a shield. Selling Auto Defense ends the choice. Added in version 25 of the protocol.
+- The Contact Trigger of the original comes later.
 
 ### Guidance
 

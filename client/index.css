@@ -941,6 +941,11 @@ a.button {
   color: var(--dim);
 }
 
+/* The shield that Auto Defense raises, under the items of the shop */
+.shop__defense {
+  margin: 0.5rem 0;
+}
+
 .shop__ready {
   display: block;
   width: 100%;

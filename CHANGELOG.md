@@ -12,6 +12,13 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.13.0 – 2026-12-06
+
+### Added
+
+- Auto Defense is in the shop at the price of the original, which grows with the rounds left and falls with the interest.
+- The owner of Auto Defense chooses a shield in the shop, and one of it goes up around the tank by itself at the start of each round.
+
 ## 0.12.2 – 2026-12-06
 
 ### Changed

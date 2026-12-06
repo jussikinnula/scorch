@@ -2055,6 +2055,38 @@ describe("Rooms", () => {
       expect(last(cid, "weapons").counts).toEqual({ missile: 5 });
     });
 
+    it("sells Auto Defense by the rounds left, and puts up the chosen shield by itself at the start of each round", () => {
+      const { screen, players } = startGame(100000);
+      const [ann, bob] = players;
+      // Nobody can choose a shield without it
+      rooms.handle(ann, { type: "defense", shield: "shield" });
+      expect(errors(ann)).toEqual([{ type: "error", code: "no-weapon", re: "defense" }]);
+      ann.messages.length = 0;
+
+      // Three rounds left at 5 %: 1,500 + 1,428.57 + 1,360.54, as the original counts it
+      rooms.handle(ann, { type: "buy", weapon: "auto-defense" });
+      expect(money(screen, 0)).toBe(100000 - 4289);
+      rooms.handle(ann, { type: "buy", weapon: "auto-defense" });
+      expect(errors(ann)).toEqual([{ type: "error", code: "too-many", re: "buy" }]);
+      ann.messages.length = 0;
+      rooms.handle(ann, { type: "defense", shield: "battery" });
+      expect(errors(ann)).toEqual([{ type: "error", code: "no-weapon", re: "defense" }]);
+      rooms.handle(ann, { type: "defense", shield: "heavy-shield" });
+      expect(last(ann, "weapons").defense).toBe("heavy-shield");
+      rooms.handle(ann, { type: "buy", weapon: "heavy-shield" });
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      expect(state(screen).phase).toBe("playing");
+
+      // The Heavy Shield is up when the round starts, and one of the two is used
+      expect(last(ann, "energy")).toEqual({ type: "energy", energy: 100, shield: 200 });
+      expect(last(screen, "field").field.tanks.find((tank) => tank.id === 0)).toMatchObject({ shield: 200 });
+      expect(last(ann, "weapons").counts).toEqual({ "auto-defense": 1, "heavy-shield": 1 });
+      expect(last(bob, "energy")).toEqual({ type: "energy", energy: 100, shield: 0 });
+      // It is not an accessory that is used in a round
+      rooms.handle(ann, { type: "use", item: "auto-defense" });
+      expect(errors(ann)).toContainEqual({ type: "error", code: "no-weapon", re: "use" });
+    });
+
     it("sells only the weapons of the arms level of the room", () => {
       const { screen, players } = startGame(50000, {
         armsLevel: 0,

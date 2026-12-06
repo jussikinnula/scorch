@@ -31,7 +31,8 @@ describe("the accessories", () => {
       "fuel",
       "mag-deflector",
       "shield",
-      "force-shield"
+      "force-shield",
+      "auto-defense"
     ]);
     expect(sold(4)).toEqual([
       ...guidance,
@@ -43,7 +44,8 @@ describe("the accessories", () => {
       "shield",
       "force-shield",
       "heavy-shield",
-      "super-mag"
+      "super-mag",
+      "auto-defense"
     ]);
   });
 

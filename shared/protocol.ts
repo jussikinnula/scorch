@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 24;
+export const PROTOCOL_VERSION = 25;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -492,6 +492,11 @@ export type ClientMessage =
    */
   | { type: "use"; item: string }
   /**
+   * A player who has Auto Defense chooses the shield that goes up around its tank by itself at the start of
+   * each round, from those it has then, or none. Answered with "weapons".
+   */
+  | { type: "defense"; shield: string | null }
+  /**
    * A player fires the tank, with the aim and the weapon it has. With a guidance system that the player has
    * (shared/accessories.ts), which steers the shot and is used up by it if it can steer the weapon; all but Heat
    * Guidance have a target, the id of the player whose tank they steer to. The power that Ballistic Guidance
@@ -542,9 +547,9 @@ export type ServerMessage =
   /**
    * To a player: the weapon its tank fires next, and how many it has of each weapon and accessory, by
    * the id of the item. A weapon there is no end of (the Baby Missile) is not among them, nor an item
-   * the player has none of.
+   * the player has none of. With Auto Defense, the shield that goes up by itself at the start of a round.
    */
-  | { type: "weapons"; selected: string; counts: Record<string, number> }
+  | { type: "weapons"; selected: string; counts: Record<string, number>; defense?: string }
   /** To those who show the playing field: a weapon went off. The id of the weapon tells what it looks and sounds like. */
   | { type: "explode"; x: number; y: number; radius: number; weapon: string; part?: number }
   /**
@@ -676,6 +681,8 @@ export function isClientMessage(value: unknown): value is ClientMessage {
       return isId(message.weapon);
     case "use":
       return isId(message.item);
+    case "defense":
+      return message.shield === null || isId(message.shield);
     case "move":
       return message.direction === -1 || message.direction === 1;
     case "say":

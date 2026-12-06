@@ -1,7 +1,18 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { damageReward, isForSale, netWorth, sellCount, sellPrice, survivalReward, withInterest } from "./economy";
+import {
+  autoDefensePrice,
+  damageReward,
+  findItem,
+  isForSale,
+  netWorth,
+  priceNow,
+  sellCount,
+  sellPrice,
+  survivalReward,
+  withInterest
+} from "./economy";
 import { findWeapon } from "./weapons";
 import { WEAPONS } from "./weapons";
 
@@ -39,6 +50,27 @@ describe("the economy", () => {
     expect(netWorth(0, { "lazy-boy": 2 })).toBe(16000);
     // What there is no end of, and what is not known, is worth nothing
     expect(netWorth(-1500, { "baby-missile": 99, nothing: 3 })).toBe(-1500);
+  });
+
+  it("asks for Auto Defense what the original asks, by the rounds left and the interest", () => {
+    // Read from the shop of the original: rounds left, interest in per cent, price
+    const measured = [
+      [10, 5, 12161],
+      [1, 5, 1500],
+      [2, 5, 2928],
+      [5, 5, 6818],
+      [20, 5, 19627],
+      [10, 30, 6028],
+      [3, 20, 3791],
+      [10, 0, 1500]
+    ];
+    for (const [rounds, percent, price] of measured) expect(autoDefensePrice(rounds, percent)).toBe(price);
+    const auto = findItem("auto-defense")!;
+    expect(priceNow(auto, 10, 5)).toBe(12161);
+    // The other items cost what they cost
+    expect(priceNow(findItem("shield")!, 10, 5)).toBe(20000);
+    // It is sold back at four fifths of what it costs now
+    expect(sellPrice(auto, 1, priceNow(auto, 10, 5))).toBe(9728);
   });
 
   it("pays interest on money at the rate of the room, not on debts", () => {
