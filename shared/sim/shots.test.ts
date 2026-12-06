@@ -1625,17 +1625,17 @@ describe("the weapons of the fourth phase", () => {
       expect(kinds).toEqual(["burn", "damage", "terrain"]);
       const burns = near.events.flatMap((event) => (event.event === "burn" ? [event] : []));
       const burn = burns[burns.length - 1];
-      expect(burn.depths.reduce((sum, depth) => sum + depth, 0)).toBe(1500);
-      expect(burn.x).toBeLessThan(640 - 100);
+      expect(burn.depths.reduce((sum, depth) => sum + depth, 0)).toBe(findWeapon("napalm")!.amount);
+      expect(burn.x).toBeLessThan(640 - 60);
       expect(burn.depths.every((depth) => depth >= 0)).toBe(true);
       // The dirt does not burn
       expect(near.field.terrain.every((column) => column[0] === 400)).toBe(true);
       expect(near.lost).toBeGreaterThan(40);
       expect(near.lost).toBeLessThanOrEqual(60);
-      expect(burnt("napalm", 130).lost).toBeLessThan(near.lost);
-      expect(burnt("napalm", 130).lost).toBeGreaterThan(0);
+      expect(burnt("napalm", 80).lost).toBeLessThan(near.lost);
+      expect(burnt("napalm", 80).lost).toBeGreaterThan(0);
       expect(burnt("napalm", 300).lost).toBe(0);
-      expect(burnt("hot-napalm", 130).lost).toBeGreaterThan(burnt("napalm", 130).lost);
+      expect(burnt("hot-napalm", 80).lost).toBeGreaterThan(burnt("napalm", 80).lost);
     });
 
     it("burn a tank on a ledge over a pool of napalm: the flames reach it from beside", () => {

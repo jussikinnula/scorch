@@ -35,6 +35,9 @@ describe("the weapons", () => {
       expect(weapon.radius > 0).toBe(!["tracer", "disrupter", "liquid", "napalm", "laser"].includes(weapon.kind));
       if (weapon.kind === "liquid" || weapon.kind === "napalm") expect(weapon.amount).toBeGreaterThan(0);
     }
+    // Napalm covers as much as in the original: 120 to 280 of its pixels, which are four of ours each
+    expect(findWeapon("napalm")!.amount).toBeGreaterThanOrEqual(120 * 4);
+    expect(findWeapon("napalm")!.amount).toBeLessThanOrEqual(280 * 4);
     expect(findWeapon("deaths-head")).toMatchObject({ warheads: 9, radius: 35, price: 20000, bundle: 1, armsLevel: 4 });
     expect(findWeapon("smoke-tracer")).toMatchObject({ kind: "tracer", smoke: true, price: 500, bundle: 10 });
     expect(Math.max(...LEAP_FROG_RADII)).toBe(findWeapon("leap-frog")!.radius);

@@ -85,7 +85,10 @@ export interface Weapon {
   charges?: number;
   /** A charge that throws dirt instead of destroying it. */
   dirt?: boolean;
-  /** How much there is of a weapon that flows, in pixels of this field: the area it covers seen from the side. Our own values. */
+  /**
+   * How much there is of a weapon that flows, in pixels of this field: the area it covers seen from the side.
+   * Napalm as measured from the original (docs/ORIGINAL.md, "Napalm"), the others our own values.
+   */
   amount?: number;
   /** How wide the wedge of a charge is, in degrees to each side of where the turret points. Our own values. */
   spread?: number;
@@ -435,7 +438,7 @@ export const WEAPONS: readonly Weapon[] = [
     damage: 60,
     armsLevel: 2,
     reload: 8,
-    amount: 1500
+    amount: 800
   },
   {
     id: "hot-napalm",
@@ -447,7 +450,8 @@ export const WEAPONS: readonly Weapon[] = [
     damage: 100,
     armsLevel: 4,
     reload: 14,
-    amount: 2500
+    // As much more than Napalm as before the measurement: how much Hot Napalm there is was not measured
+    amount: 1300
   },
   {
     id: "plasma-blast",
