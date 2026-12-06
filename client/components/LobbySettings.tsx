@@ -14,6 +14,7 @@ import {
   SCORING_MODES,
   WALL_SETTINGS,
   WallSetting,
+  MAX_VISCOSITY,
   WIND_STEP
 } from "../../shared/protocol";
 import { formatMoney } from "../money";
@@ -269,7 +270,7 @@ export default function LobbySettings({ settings, players, current, change, solo
           type="button"
           className={`button button--small${settings.tunnelling ? "" : " button--chosen"}`}
           aria-pressed={!settings.tunnelling}
-          onClick={() => change({ tunnelling: false })}
+          onClick={() => change({ tunnelling: false, viscosity: 0 })}
         >
           Off
         </button>
@@ -280,6 +281,28 @@ export default function LobbySettings({ settings, players, current, change, solo
           onClick={() => change({ tunnelling: true })}
         >
           On
+        </button>
+      </div>
+      <div className="stepper">
+        <span id="air-viscosity">Air viscosity</span>
+        <button
+          type="button"
+          className="button button--small"
+          aria-label="Thinner air"
+          onClick={() => change({ viscosity: Math.max(0, current().viscosity - 1) })}
+          disabled={settings.viscosity <= 0}
+        >
+          −
+        </button>
+        <output aria-labelledby="air-viscosity">{settings.viscosity}</output>
+        <button
+          type="button"
+          className="button button--small"
+          aria-label="Thicker air"
+          onClick={() => change({ viscosity: Math.min(MAX_VISCOSITY, current().viscosity + 1) })}
+          disabled={settings.viscosity >= MAX_VISCOSITY}
+        >
+          +
         </button>
       </div>
       <div className="stepper">

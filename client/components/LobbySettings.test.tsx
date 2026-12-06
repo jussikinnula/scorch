@@ -42,3 +42,23 @@ describe("the walls in the settings", () => {
     expect(change).toHaveBeenCalledWith({ walls: "erratic" });
   });
 });
+
+describe("the air viscosity in the settings", () => {
+  afterEach(cleanup);
+
+  it("goes from 0 to 20 a step at a time, as in the original, and is told only when the air is viscous", () => {
+    const settings = defaultSettings();
+    const change = vi.fn();
+    const { rerender } = render(
+      <LobbySettings settings={settings} players={1} current={() => settings} change={change} />
+    );
+    expect(screen.getByRole("button", { name: "Thinner air" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Thicker air" }));
+    expect(change).toHaveBeenCalledWith({ viscosity: 1 });
+    const thick = { ...settings, viscosity: 20 };
+    rerender(<LobbySettings settings={thick} players={1} current={() => thick} change={change} />);
+    expect(screen.getByRole("button", { name: "Thicker air" })).toBeDisabled();
+    expect(describeSettings(settings).join()).not.toContain("viscosity");
+    expect(describeSettings(thick)).toContain("air viscosity 20");
+  });
+});

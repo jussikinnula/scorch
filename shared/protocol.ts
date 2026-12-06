@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 26;
+export const PROTOCOL_VERSION = 27;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -49,6 +49,8 @@ export const MAX_INTEREST = 30;
 export const DEFAULT_INTEREST = 5;
 /** The arms level of a room: the weapons of a higher level are not sold. The highest, which sells everything, is the default of the original. */
 export const MAX_ARMS_LEVEL = 4;
+/** The most viscous air a room can be set to: the range of the original, 0 (none, the default) to 20. */
+export const MAX_VISCOSITY = 20;
 /** The steps in which the screen changes the strongest wind. */
 export const WIND_STEP = 50;
 export const MAX_NAME_LENGTH = 16;
@@ -189,6 +191,11 @@ export interface RoomSettings {
    * (Tunneling): the faster it comes, the deeper. A Contact Trigger makes it explode where it lands.
    */
   tunnelling: boolean;
+  /**
+   * How viscous the air is (Air Viscosity), from 0 to MAX_VISCOSITY: the more, the more it slows down
+   * everything that flies. 0: not at all.
+   */
+  viscosity: number;
   /** How the game is scored and the players ranked (Scoring Mode). */
   scoring: ScoringMode;
 }
@@ -244,7 +251,8 @@ export const defaultSettings = (): RoomSettings => ({
   walls: "none",
   scale: "normal",
   scoring: "standard",
-  tunnelling: true
+  tunnelling: true,
+  viscosity: 0
 });
 
 /** Everything about a room that everyone in it may know. There are no keys or tokens in it. */
@@ -404,6 +412,8 @@ export interface FieldState {
   scale?: ExplosionScale;
   /** Whether projectiles burrow into the dirt, as in the settings of the room. They do not when it is not told. */
   tunnelling?: boolean;
+  /** How viscous the air is, as in the settings of the room. Not at all when it is not told. */
+  viscosity?: number;
 }
 
 // The messages
@@ -614,7 +624,8 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
     walls,
     scale,
     scoring,
-    tunnelling
+    tunnelling,
+    viscosity
   } = value as RoomSettings;
   return (
     isInteger(maxPlayers, MIN_PLAYERS, MAX_PLAYERS) &&
@@ -630,6 +641,7 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
     EXPLOSION_SCALES.includes(scale) &&
     SCORING_MODES.includes(scoring) &&
     typeof tunnelling === "boolean" &&
+    isInteger(viscosity, 0, MAX_VISCOSITY) &&
     (turns === "classic" || turns === "live")
   );
 }

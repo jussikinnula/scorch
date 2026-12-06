@@ -113,7 +113,8 @@ describe("Rooms", () => {
           walls: "none",
           scale: "normal",
           scoring: "standard",
-          tunnelling: true
+          tunnelling: true,
+          viscosity: 0
         },
         players: [],
         screen: true,
@@ -208,7 +209,8 @@ describe("Rooms", () => {
           walls: "none",
           scale: "normal",
           scoring: "standard",
-          tunnelling: false
+          tunnelling: false,
+          viscosity: 0
         }
       });
       joinRoom(screen, "Ann");
@@ -351,7 +353,8 @@ describe("Rooms", () => {
           walls: "none",
           scale: "normal",
           scoring: "standard",
-          tunnelling: false
+          tunnelling: false,
+          viscosity: 0
         }
       });
       joinRoom(screen, "Ann");
@@ -381,7 +384,8 @@ describe("Rooms", () => {
           walls: "none",
           scale: "normal",
           scoring: "standard",
-          tunnelling: false
+          tunnelling: false,
+          viscosity: 0
         }
       });
       expect(state(screen).phase).toBe("playing");
@@ -409,7 +413,8 @@ describe("Rooms", () => {
           walls: "none",
           scale: "normal",
           scoring: "standard",
-          tunnelling: false
+          tunnelling: false,
+          viscosity: 0
         }
       });
       expect(state(ann).settings).toEqual({
@@ -426,7 +431,8 @@ describe("Rooms", () => {
         walls: "none",
         scale: "normal",
         scoring: "standard",
-        tunnelling: false
+        tunnelling: false,
+        viscosity: 0
       });
 
       rooms.handle(screen, {
@@ -445,7 +451,8 @@ describe("Rooms", () => {
           walls: "none",
           scale: "normal",
           scoring: "standard",
-          tunnelling: false
+          tunnelling: false,
+          viscosity: 0
         }
       });
       expect(errors(screen)).toEqual([{ type: "error", code: "not-allowed", re: "settings" }]);
@@ -463,7 +470,8 @@ describe("Rooms", () => {
         walls: "none",
         scale: "normal",
         scoring: "standard",
-        tunnelling: false
+        tunnelling: false,
+        viscosity: 0
       });
     });
 
@@ -488,7 +496,8 @@ describe("Rooms", () => {
           walls: "none",
           scale: "normal",
           scoring: "standard",
-          tunnelling: false
+          tunnelling: false,
+          viscosity: 0
         }
       });
       expect(errors(screen)).toEqual([{ type: "error", code: "wrong-phase", re: "settings" }]);
@@ -529,7 +538,8 @@ describe("Rooms", () => {
             walls: "none",
             scale: "normal",
             scoring: "standard",
-            tunnelling: false
+            tunnelling: false,
+            viscosity: 0
           }
         });
         expect(errors(who)).toEqual([
@@ -554,7 +564,8 @@ describe("Rooms", () => {
           walls: "none",
           scale: "normal",
           scoring: "standard",
-          tunnelling: true
+          tunnelling: true,
+          viscosity: 0
         }
       });
       expect(state(screen).players).toHaveLength(2);
@@ -772,7 +783,8 @@ describe("Rooms", () => {
           walls: "none",
           scale: "normal",
           scoring: "standard",
-          tunnelling: false
+          tunnelling: false,
+          viscosity: 0
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -814,7 +826,8 @@ describe("Rooms", () => {
           walls: "none",
           scale: "normal",
           scoring: "standard",
-          tunnelling: false
+          tunnelling: false,
+          viscosity: 0
         }
       });
       joinRoom(screen, "Ann");
@@ -925,7 +938,8 @@ describe("Rooms", () => {
           walls: "none",
           scale: "normal",
           scoring: "standard",
-          tunnelling: false
+          tunnelling: false,
+          viscosity: 0
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1312,7 +1326,8 @@ describe("Rooms", () => {
           walls: "none",
           scale: "normal",
           scoring: "standard",
-          tunnelling: false
+          tunnelling: false,
+          viscosity: 0
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1348,7 +1363,8 @@ describe("Rooms", () => {
           walls: "none",
           scale: "normal",
           scoring: "standard",
-          tunnelling: false
+          tunnelling: false,
+          viscosity: 0
         }
       } as never);
     });
@@ -1444,7 +1460,8 @@ describe("Rooms", () => {
           walls: "none",
           scale: "normal",
           scoring: "standard",
-          tunnelling: false
+          tunnelling: false,
+          viscosity: 0
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1570,7 +1587,8 @@ describe("Rooms", () => {
           walls: "none",
           scale: "normal",
           scoring: "standard",
-          tunnelling: false
+          tunnelling: false,
+          viscosity: 0
         }
       });
       const ann = joinRoom(screen, "Ann");
@@ -1785,7 +1803,8 @@ describe("Rooms", () => {
           walls: "none",
           scale: "normal",
           scoring: "standard",
-          tunnelling: false
+          tunnelling: false,
+          viscosity: 0
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1817,7 +1836,8 @@ describe("Rooms", () => {
           walls: "none",
           scale: "normal",
           scoring: "standard",
-          tunnelling: false
+          tunnelling: false,
+          viscosity: 0
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1896,6 +1916,7 @@ describe("Rooms", () => {
           scale: "normal",
           scoring: "standard",
           tunnelling: false,
+          viscosity: 0,
           ...more
         }
       });
@@ -2145,7 +2166,8 @@ describe("Rooms", () => {
         walls: "none",
         scale: "normal",
         scoring: "standard",
-        tunnelling: false
+        tunnelling: false,
+        viscosity: 0
       });
       const [ann] = players;
       rooms.handle(ann, { type: "buy", weapon: "nuke" });

@@ -39,6 +39,14 @@ export const GRAVITY = (0.2 * ORIGINAL_SCALE) / (ORIGINAL_STEP * ORIGINAL_STEP);
  * of 400 pushes sideways as hard as gravity pulls down.
  */
 export const WIND_PER_UNIT = (0.0005 * ORIGINAL_SCALE) / (ORIGINAL_STEP * ORIGINAL_STEP);
+/**
+ * How viscous air slows down what flies, measured from the original (docs/ORIGINAL.md, "Air viscosity"): each step
+ * of the original the speed is divided by 1 + the viscosity / 36, before gravity and the wind pull.
+ */
+const VISCOSITY_PER_STEP = 36;
+/** The part of its speed that a projectile keeps over a time in air of a viscosity. */
+export const airKeeps = (viscosity: number, dt: number) =>
+  viscosity > 0 ? Math.pow(VISCOSITY_PER_STEP / (VISCOSITY_PER_STEP + viscosity), dt / ORIGINAL_STEP) : 1;
 /** The speed of a projectile for each unit of power, in pixels a second. */
 export const SPEED_PER_POWER = (0.02 * ORIGINAL_SCALE) / ORIGINAL_STEP;
 /** How far past the sides of the field a projectile is followed before it counts as a miss (Borders Extend). */
@@ -1077,14 +1085,15 @@ function deathBlast(
 const middleOf = (tank: TankState) => ({ x: tank.x, y: tank.y - TANK_HEIGHT / 2 });
 
 /**
- * The speed of a projectile in the next step: as gravity and the wind change it, or as its guidance system steers
+ * The speed of a projectile in the next step: as viscous air, gravity and the wind change it, or as its guidance system steers
  * it. A guidance system steers from when the projectile has come where it works (docs/ORIGINAL.md, "Guidance"):
  * Heat Guidance near a tank of another player, Horz Guidance level with its target, Vert Guidance over it, and a
  * Lazy Boy from the start. From then on the projectile flies straight to the middle of the tank, without gravity or
  * wind. When the target is gone, the projectile flies on as any other.
  */
 function steer(field: FieldState, shot: Shot, dt: number): { vx: number; vy: number; guide?: Guide } {
-  const free = { vx: shot.vx + field.wind * WIND_PER_UNIT * dt, vy: shot.vy + GRAVITY * dt };
+  const keeps = airKeeps(field.viscosity ?? 0, dt);
+  const free = { vx: shot.vx * keeps + field.wind * WIND_PER_UNIT * dt, vy: shot.vy * keeps + GRAVITY * dt };
   const guide = shot.guide;
   if (!guide) return free;
   const alive = (tank: TankState) => tank.energy > 0;

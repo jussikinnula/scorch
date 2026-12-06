@@ -13,6 +13,7 @@ export function describeSettings(settings: RoomSettings): string[] {
     `walls: ${settings.walls}`,
     ...(settings.scale !== "normal" ? [`${settings.scale} explosions`] : []),
     ...(settings.tunnelling ? [] : ["no tunneling"]),
+    ...(settings.viscosity > 0 ? [`air viscosity ${settings.viscosity}`] : []),
     `${settings.scoring} scoring`,
     `${formatMoney(settings.cash)} at start`,
     `${settings.interest} % interest`,
