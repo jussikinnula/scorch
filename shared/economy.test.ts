@@ -1,19 +1,44 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { damageReward, isForSale, sellCount, sellPrice, withInterest } from "./economy";
+import { damageReward, isForSale, netWorth, sellCount, sellPrice, survivalReward, withInterest } from "./economy";
 import { findWeapon } from "./weapons";
 import { WEAPONS } from "./weapons";
 
 describe("the economy", () => {
-  it("pays for the damage to others, more for destroying a tank", () => {
-    expect(damageReward(false, 30, false)).toBe(600);
-    expect(damageReward(false, 30, true)).toBe(2600);
+  it("pays for the damage to others, more for destroying a tank: 3,500 for a whole tank, as in the original", () => {
+    for (const scoring of ["standard", "greedy"] as const) {
+      expect(damageReward(scoring, false, 30, false)).toBe(600);
+      expect(damageReward(scoring, false, 30, true)).toBe(2100);
+      expect(damageReward(scoring, false, 100, true)).toBe(3500);
+    }
   });
 
   it("takes 1,500 from a player who destroys its own whole tank, as in the original", () => {
-    expect(damageReward(true, 100, true)).toBe(-1500);
-    expect(damageReward(true, 20, false)).toBe(-300);
+    expect(damageReward("standard", true, 100, true)).toBe(-1500);
+    expect(damageReward("standard", true, 20, false)).toBe(-300);
+    expect(damageReward("basic", true, 100, true)).toBe(-1500);
+  });
+
+  it("pays only for kills in Basic scoring, as the original: 4,000 for a tank, nothing for damage", () => {
+    expect(damageReward("basic", false, 30, false)).toBe(0);
+    expect(damageReward("basic", false, 30, true)).toBe(4000);
+    expect(damageReward("basic", true, 30, false)).toBe(0);
+  });
+
+  it("pays the last one left 5,000, or in Basic scoring 1,000 for each tank of the round, as measured", () => {
+    expect(survivalReward("standard", 2)).toBe(5000);
+    expect(survivalReward("greedy", 6)).toBe(5000);
+    expect(survivalReward("basic", 2)).toBe(2000);
+    expect(survivalReward("basic", 4)).toBe(4000);
+  });
+
+  it("counts the net worth as the money and four fifths of the price of the items, as the original", () => {
+    // A Lazy Boy is $20,000 for two: one left was worth $8,000 in the measured game
+    expect(netWorth(8500, { "lazy-boy": 1 })).toBe(16500);
+    expect(netWorth(0, { "lazy-boy": 2 })).toBe(16000);
+    // What there is no end of, and what is not known, is worth nothing
+    expect(netWorth(-1500, { "baby-missile": 99, nothing: 3 })).toBe(-1500);
   });
 
   it("pays interest on money at the rate of the room, not on debts", () => {

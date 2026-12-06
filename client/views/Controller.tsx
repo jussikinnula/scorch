@@ -16,7 +16,7 @@ import MoveControl from "../components/MoveControl";
 import PlayerList from "../components/PlayerList";
 import SayControl from "../components/SayControl";
 import Shop from "../components/Shop";
-import Standings, { overallWinner } from "../components/Standings";
+import Standings, { overallWinner, rankOf } from "../components/Standings";
 import WeaponControl from "../components/WeaponControl";
 import Wind from "../components/Wind";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
@@ -310,12 +310,19 @@ export default function Controller({
   };
 
   const me = state?.players.find((player) => player.id === self);
-  const winner = state?.phase === "finished" ? overallWinner(state.players) : null;
+  const scoring = state?.settings.scoring ?? "standard";
+  const winner = state?.phase === "finished" ? overallWinner(state.players, scoring) : null;
   // An online player hears the music of the game, and at its end that of how it went for this player: the
-  // one with the most rounds won, alone or with others, has won. A phone of a hotseat game is silent.
-  const most = Math.max(0, ...(state?.players ?? []).map((player) => player.wins));
+  // first of the ranking, alone or with others, has won. A phone of a hotseat game is silent.
+  const best = Math.max(...(state?.players ?? []).map((player) => rankOf(player, scoring)));
   // How the game ended for this player: with no winner it is a draw for those who share the lead
-  const ending: Ending = winner ? (winner.id === me?.id ? "won" : "lost") : me?.wins === most ? "draw" : "lost";
+  const ending: Ending = winner
+    ? winner.id === me?.id
+      ? "won"
+      : "lost"
+    : me && rankOf(me, scoring) === best
+      ? "draw"
+      : "lost";
   useMusic(online ? trackOf(state?.phase, ending, storm) : null);
 
   if (problem) {
@@ -446,7 +453,7 @@ export default function Controller({
                   ? "The next round starts in a moment."
                   : "That was the last round."}
               </p>
-              <Standings players={state.players} self={me.id} />
+              <Standings players={state.players} scoring={scoring} self={me.id} />
             </div>
           )}
         </div>
@@ -499,7 +506,7 @@ export default function Controller({
           {said !== undefined && <p className="note">You said: {said}</p>}
         </>
       )}
-      {state.phase === "playing" && result && <Standings players={state.players} self={me.id} />}
+      {state.phase === "playing" && result && <Standings players={state.players} scoring={scoring} self={me.id} />}
       {/* When a round is over the tank has nothing to do: its controls come back with the next round */}
       {state.phase === "playing" && aim && energy > 0 && !result && (
         <>
@@ -586,7 +593,7 @@ export default function Controller({
                 : `${winner.name} wins the game!`
               : "Nobody won more rounds than the others."}
           </p>
-          <Standings players={state.players} self={me.id} />
+          <Standings players={state.players} scoring={scoring} self={me.id} />
         </>
       )}
       {state.phase === "finished" && endActions ? (

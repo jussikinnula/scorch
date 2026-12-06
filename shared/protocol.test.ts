@@ -39,7 +39,8 @@ describe("isClientMessage", () => {
           changingWind: false,
           suspendDirt: 0,
           walls: "none",
-          scale: "normal"
+          scale: "normal",
+          scoring: "standard"
         }
       },
       { type: "lobby" },
@@ -99,7 +100,8 @@ describe("isClientMessage", () => {
           changingWind: false,
           suspendDirt: 0,
           walls: "none",
-          scale: "normal"
+          scale: "normal",
+          scoring: "standard"
         }
       },
       {
@@ -116,7 +118,8 @@ describe("isClientMessage", () => {
           changingWind: false,
           suspendDirt: 0,
           walls: "none",
-          scale: "normal"
+          scale: "normal",
+          scoring: "standard"
         }
       },
       { type: "settings", settings: { maxPlayers: 8 } },
@@ -135,7 +138,8 @@ describe("isClientMessage", () => {
           changingWind: false,
           suspendDirt: 0,
           walls: "none",
-          scale: "normal"
+          scale: "normal",
+          scoring: "standard"
         }
       },
       {
@@ -152,7 +156,8 @@ describe("isClientMessage", () => {
           changingWind: false,
           suspendDirt: 0,
           walls: "none",
-          scale: "normal"
+          scale: "normal",
+          scoring: "standard"
         }
       },
       {
@@ -169,7 +174,8 @@ describe("isClientMessage", () => {
           changingWind: false,
           suspendDirt: 0,
           walls: "none",
-          scale: "normal"
+          scale: "normal",
+          scoring: "standard"
         }
       },
       { type: "kick" },
@@ -218,7 +224,8 @@ describe("isRoomSettings", () => {
         changingWind: false,
         suspendDirt: 0,
         walls: "none",
-        scale: "normal"
+        scale: "normal",
+        scoring: "standard"
       })
     ).toBe(true);
     expect(
@@ -234,7 +241,8 @@ describe("isRoomSettings", () => {
         changingWind: false,
         suspendDirt: 0,
         walls: "none",
-        scale: "normal"
+        scale: "normal",
+        scoring: "standard"
       })
     ).toBe(true);
     expect(isRoomSettings({ maxPlayers: 2, rounds: 1 })).toBe(false);
@@ -251,7 +259,8 @@ describe("isRoomSettings", () => {
         changingWind: false,
         suspendDirt: 0,
         walls: "none",
-        scale: "normal"
+        scale: "normal",
+        scoring: "standard"
       })
     ).toBe(true);
     expect(
@@ -267,7 +276,8 @@ describe("isRoomSettings", () => {
         changingWind: false,
         suspendDirt: 0,
         walls: "none",
-        scale: "normal"
+        scale: "normal",
+        scoring: "standard"
       })
     ).toBe(true);
     for (const maxWind of [undefined, -1, 501, 0.5, "200"]) {
@@ -289,7 +299,8 @@ describe("isRoomSettings", () => {
         changingWind: false,
         suspendDirt: 0,
         walls: "none",
-        scale: "normal"
+        scale: "normal",
+        scoring: "standard"
       })
     ).toBe(true);
     expect(
@@ -305,7 +316,8 @@ describe("isRoomSettings", () => {
         changingWind: false,
         suspendDirt: 0,
         walls: "none",
-        scale: "normal"
+        scale: "normal",
+        scoring: "standard"
       })
     ).toBe(false);
     expect(isRoomSettings({ maxPlayers: 8, rounds: 2.5 })).toBe(false);
@@ -327,7 +339,8 @@ describe("the settings of the economy", () => {
     changingWind: false,
     suspendDirt: 0,
     walls: "none",
-    scale: "normal"
+    scale: "normal",
+    scoring: "standard"
   };
 
   it("have a chance of 0 to 100 per cent that dirt stays in the air", () => {
@@ -347,7 +360,8 @@ describe("the settings of the economy", () => {
         changingWind: false,
         suspendDirt: 0,
         walls: "none",
-        scale: "normal"
+        scale: "normal",
+        scoring: "standard"
       })
     ).toBe(true);
     for (const interest of [undefined, -1, 31, 2.5]) expect(isRoomSettings({ ...settings, interest })).toBe(false);
@@ -355,6 +369,15 @@ describe("the settings of the economy", () => {
       expect(
         isRoomSettings({ ...settings, armsLevel, traces: false, changingWind: false, suspendDirt: 0, walls: "none" })
       ).toBe(false);
+  });
+});
+
+describe("the scoring of a room", () => {
+  it("is one of the three modes of the original", () => {
+    const settings = { ...defaultSettings() };
+    for (const scoring of ["basic", "standard", "greedy"]) expect(isRoomSettings({ ...settings, scoring })).toBe(true);
+    for (const scoring of [undefined, "Basic", "", 1]) expect(isRoomSettings({ ...settings, scoring })).toBe(false);
+    expect(settings.scoring).toBe("standard");
   });
 });
 
@@ -370,7 +393,8 @@ describe("the walls of a room", () => {
     traces: false,
     changingWind: false,
     suspendDirt: 0,
-    scale: "normal"
+    scale: "normal",
+    scoring: "standard"
   };
 
   it("are those of the original: one of the walls, or random or erratic", () => {
@@ -448,7 +472,8 @@ describe("the version of the protocol", () => {
     20: "47cb0534fe81ef0b",
     21: "5ca24c42938da95e",
     22: "9848a07f167b7790",
-    23: "e64af98160780e5a"
+    23: "e64af98160780e5a",
+    24: "ebbbaa9caf807c31"
   };
 
   it("is raised when the protocol changes", () => {

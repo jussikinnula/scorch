@@ -40,11 +40,12 @@ import { drawScenery, strikeLightning } from "../shared/sim/weather";
 import { Accessory, findAccessory, isTargeted } from "../shared/accessories";
 import {
   damageReward,
+  netWorth,
+  survivalReward,
   findItem,
   isForSale,
   ITEMS,
   mostOf,
-  ROUND_WIN,
   sellCount,
   sellPrice,
   SHOP_TIME,
@@ -115,6 +116,8 @@ interface Player<Member> {
   wins: number;
   /** The money of the player in dollars. It can be below zero. */
   money: number;
+  /** The points the player has scored in the game: the money it has earned with its shots and by surviving. */
+  points: number;
   /** How many the player has of each weapon, by its id. The weapons there is no end of are not here. */
   weapons: Record<string, number>;
   /** The id of the weapon the tank fires next. */
@@ -232,7 +235,8 @@ function knownSettings(settings: RoomSettings): RoomSettings {
     changingWind,
     suspendDirt,
     walls,
-    scale
+    scale,
+    scoring
   } = settings;
   return {
     maxPlayers,
@@ -246,7 +250,8 @@ function knownSettings(settings: RoomSettings): RoomSettings {
     changingWind,
     suspendDirt,
     walls,
-    scale
+    scale,
+    scoring
   };
 }
 
@@ -605,6 +610,7 @@ class Rooms<Member> {
       joined: room.joins++,
       wins: 0,
       money: 0,
+      points: 0,
       weapons: {},
       weapon: DEFAULT_WEAPON,
       tank
@@ -944,7 +950,7 @@ class Rooms<Member> {
     const winner = room.players.find((player) => player.id === left[0]?.id);
     if (winner) {
       winner.wins += 1;
-      winner.money += ROUND_WIN;
+      this.pay(winner, survivalReward(room.settings.scoring, room.field.tanks.length));
     }
     const message: ServerMessage = { type: "roundOver", round: room.round, winner: winner?.id ?? null };
     if (room.screen) this.send(room.screen, message);
@@ -966,6 +972,12 @@ class Rooms<Member> {
     }, ROUND_PAUSE);
   }
 
+  /** Points that a player scores, or loses, are money. */
+  private pay(player: Player<Member>, amount: number) {
+    player.money += amount;
+    player.points += amount;
+  }
+
   /** A new game starts: everyone gets the money of the start, and no weapons but the one everyone always has. */
   private newGame(room: Room<Member>) {
     if (room.lobbyTimer) clearTimeout(room.lobbyTimer);
@@ -977,6 +989,7 @@ class Rooms<Member> {
   private resetPlayers(room: Room<Member>) {
     for (const player of room.players) {
       player.wins = 0;
+      player.points = 0;
       player.reloadedAt = 0;
       player.saidAt = -Infinity;
       player.money = room.settings.cash;
@@ -1182,7 +1195,12 @@ class Rooms<Member> {
             told = true;
             // The one who fired is paid for the damage to others, and pays for the damage to itself
             const shooter = room.players.find((player) => player.id === event.by);
-            if (shooter) shooter.money += damageReward(event.by === event.id, event.amount, event.energy === 0);
+            if (shooter) {
+              this.pay(
+                shooter,
+                damageReward(settings.scoring, event.by === event.id, event.amount, event.energy === 0)
+              );
+            }
             paid = true;
             // The player is told the energy of its own tank; the screen gets it with the tanks below
             const hit = room.players.find((player) => player.id === event.id);
@@ -1191,7 +1209,7 @@ class Rooms<Member> {
           } else if (event.event === "shield") {
             // Damage to a shield pays as damage to the tank would have
             const shooter = room.players.find((player) => player.id === event.by);
-            if (shooter) shooter.money += damageReward(false, event.amount, false);
+            if (shooter) this.pay(shooter, damageReward(settings.scoring, false, event.amount, false));
             paid = true;
             const owner = room.players.find((player) => player.id === event.id);
             const tank = room.field.tanks.find((candidate) => candidate.id === event.id);
@@ -1469,12 +1487,14 @@ class Rooms<Member> {
   }
 
   private state(room: Room<Member>): RoomState {
-    const players: PlayerInfo[] = room.players.map(({ id, name, member, wins, money, tank }) => ({
+    const greedy = room.settings.scoring === "greedy";
+    const players: PlayerInfo[] = room.players.map(({ id, name, member, wins, money, points, weapons, tank }) => ({
       id,
       name,
       connected: member !== null,
       wins,
       money,
+      score: greedy ? netWorth(money, weapons) : points,
       tank
     }));
     return {

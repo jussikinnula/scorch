@@ -111,7 +111,8 @@ describe("Rooms", () => {
           changingWind: false,
           suspendDirt: 0,
           walls: "none",
-          scale: "normal"
+          scale: "normal",
+          scoring: "standard"
         },
         players: [],
         screen: true,
@@ -151,8 +152,8 @@ describe("Rooms", () => {
       });
       expect(last(bob, "joined").id).toBe(1);
       const players = [
-        { id: 0, name: "Ann", connected: true, wins: 0, money: 0, tank: "tank" },
-        { id: 1, name: "Bob", connected: true, wins: 0, money: 0, tank: "tank" }
+        { id: 0, name: "Ann", connected: true, wins: 0, money: 0, score: 0, tank: "tank" },
+        { id: 1, name: "Bob", connected: true, wins: 0, money: 0, score: 0, tank: "tank" }
       ];
       for (const who of [screen, ann, bob]) expect(state(who).players).toEqual(players);
     });
@@ -204,7 +205,8 @@ describe("Rooms", () => {
           changingWind: false,
           suspendDirt: 0,
           walls: "none",
-          scale: "normal"
+          scale: "normal",
+          scoring: "standard"
         }
       });
       joinRoom(screen, "Ann");
@@ -345,7 +347,8 @@ describe("Rooms", () => {
           changingWind: false,
           suspendDirt: 0,
           walls: "none",
-          scale: "normal"
+          scale: "normal",
+          scoring: "standard"
         }
       });
       joinRoom(screen, "Ann");
@@ -373,7 +376,8 @@ describe("Rooms", () => {
           changingWind: false,
           suspendDirt: 0,
           walls: "none",
-          scale: "normal"
+          scale: "normal",
+          scoring: "standard"
         }
       });
       expect(state(screen).phase).toBe("playing");
@@ -399,7 +403,8 @@ describe("Rooms", () => {
           changingWind: false,
           suspendDirt: 0,
           walls: "none",
-          scale: "normal"
+          scale: "normal",
+          scoring: "standard"
         }
       });
       expect(state(ann).settings).toEqual({
@@ -414,7 +419,8 @@ describe("Rooms", () => {
         changingWind: false,
         suspendDirt: 0,
         walls: "none",
-        scale: "normal"
+        scale: "normal",
+        scoring: "standard"
       });
 
       rooms.handle(screen, {
@@ -431,7 +437,8 @@ describe("Rooms", () => {
           changingWind: false,
           suspendDirt: 0,
           walls: "none",
-          scale: "normal"
+          scale: "normal",
+          scoring: "standard"
         }
       });
       expect(errors(screen)).toEqual([{ type: "error", code: "not-allowed", re: "settings" }]);
@@ -447,7 +454,8 @@ describe("Rooms", () => {
         changingWind: false,
         suspendDirt: 0,
         walls: "none",
-        scale: "normal"
+        scale: "normal",
+        scoring: "standard"
       });
     });
 
@@ -470,7 +478,8 @@ describe("Rooms", () => {
           changingWind: false,
           suspendDirt: 0,
           walls: "none",
-          scale: "normal"
+          scale: "normal",
+          scoring: "standard"
         }
       });
       expect(errors(screen)).toEqual([{ type: "error", code: "wrong-phase", re: "settings" }]);
@@ -509,7 +518,8 @@ describe("Rooms", () => {
             changingWind: false,
             suspendDirt: 0,
             walls: "none",
-            scale: "normal"
+            scale: "normal",
+            scoring: "standard"
           }
         });
         expect(errors(who)).toEqual([
@@ -532,7 +542,8 @@ describe("Rooms", () => {
           changingWind: false,
           suspendDirt: 0,
           walls: "none",
-          scale: "normal"
+          scale: "normal",
+          scoring: "standard"
         }
       });
       expect(state(screen).players).toHaveLength(2);
@@ -576,13 +587,15 @@ describe("Rooms", () => {
 
       rooms.disconnect(ann);
       expect(state(screen).players).toEqual([
-        { id: 0, name: "Ann", connected: false, wins: 0, money: 0, tank: "tank" }
+        { id: 0, name: "Ann", connected: false, wins: 0, money: 0, score: 0, tank: "tank" }
       ]);
 
       const again = member("Ann again");
       rooms.handle(again, { type: "resume", room, playerKey });
       expect(last(again, "joined")).toEqual({ type: "joined", room, id: 0, playerKey });
-      expect(state(screen).players).toEqual([{ id: 0, name: "Ann", connected: true, wins: 0, money: 0, tank: "tank" }]);
+      expect(state(screen).players).toEqual([
+        { id: 0, name: "Ann", connected: true, wins: 0, money: 0, score: 0, tank: "tank" }
+      ]);
     });
 
     it("closes the old connection when a player returns on another one", () => {
@@ -597,7 +610,9 @@ describe("Rooms", () => {
 
       // The old connection going away does not take the player with it
       rooms.disconnect(ann);
-      expect(state(screen).players).toEqual([{ id: 0, name: "Ann", connected: true, wins: 0, money: 0, tank: "tank" }]);
+      expect(state(screen).players).toEqual([
+        { id: 0, name: "Ann", connected: true, wins: 0, money: 0, score: 0, tank: "tank" }
+      ]);
     });
 
     it("returns a device that scans the QR code again to the player it already is", () => {
@@ -614,8 +629,8 @@ describe("Rooms", () => {
       expect(last(again, "joined")).toEqual({ type: "joined", room, id: 0, playerKey });
       expect(last(again, "aim")).toMatchObject({ type: "aim", id: 0 });
       expect(state(screen).players).toEqual([
-        { id: 0, name: "Ann", connected: true, wins: 0, money: 0, tank: "tank" },
-        { id: 1, name: "Bob", connected: true, wins: 0, money: 0, tank: "tank" }
+        { id: 0, name: "Ann", connected: true, wins: 0, money: 0, score: 0, tank: "tank" },
+        { id: 1, name: "Bob", connected: true, wins: 0, money: 0, score: 0, tank: "tank" }
       ]);
     });
 
@@ -715,8 +730,12 @@ describe("Rooms", () => {
       const ann = joinRoom(first, "Ann");
 
       rooms.handle(ann, { type: "join", token: last(second, "token").token, name: "Ann" });
-      expect(state(first).players).toEqual([{ id: 0, name: "Ann", connected: false, wins: 0, money: 0, tank: "tank" }]);
-      expect(state(second).players).toEqual([{ id: 0, name: "Ann", connected: true, wins: 0, money: 0, tank: "tank" }]);
+      expect(state(first).players).toEqual([
+        { id: 0, name: "Ann", connected: false, wins: 0, money: 0, score: 0, tank: "tank" }
+      ]);
+      expect(state(second).players).toEqual([
+        { id: 0, name: "Ann", connected: true, wins: 0, money: 0, score: 0, tank: "tank" }
+      ]);
     });
   });
 
@@ -740,7 +759,8 @@ describe("Rooms", () => {
           changingWind: false,
           suspendDirt: 0,
           walls: "none",
-          scale: "normal"
+          scale: "normal",
+          scoring: "standard"
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -780,7 +800,8 @@ describe("Rooms", () => {
           changingWind: false,
           suspendDirt: 0,
           walls: "none",
-          scale: "normal"
+          scale: "normal",
+          scoring: "standard"
         }
       });
       joinRoom(screen, "Ann");
@@ -889,7 +910,8 @@ describe("Rooms", () => {
           changingWind: false,
           suspendDirt: 0,
           walls: "none",
-          scale: "normal"
+          scale: "normal",
+          scoring: "standard"
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1274,7 +1296,8 @@ describe("Rooms", () => {
           changingWind: false,
           suspendDirt: 0,
           walls: "none",
-          scale: "normal"
+          scale: "normal",
+          scoring: "standard"
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1308,7 +1331,8 @@ describe("Rooms", () => {
           changingWind: false,
           suspendDirt: 0,
           walls: "none",
-          scale: "normal"
+          scale: "normal",
+          scoring: "standard"
         }
       } as never);
     });
@@ -1402,7 +1426,8 @@ describe("Rooms", () => {
           changingWind: false,
           suspendDirt: 0,
           walls: "none",
-          scale: "normal"
+          scale: "normal",
+          scoring: "standard"
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1526,7 +1551,8 @@ describe("Rooms", () => {
           changingWind: false,
           suspendDirt: 0,
           walls: "none",
-          scale: "normal"
+          scale: "normal",
+          scoring: "standard"
         }
       });
       const ann = joinRoom(screen, "Ann");
@@ -1739,7 +1765,8 @@ describe("Rooms", () => {
           changingWind: false,
           suspendDirt: 0,
           walls: "none",
-          scale: "normal"
+          scale: "normal",
+          scoring: "standard"
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1769,7 +1796,8 @@ describe("Rooms", () => {
           changingWind: false,
           suspendDirt: 0,
           walls: "none",
-          scale: "normal"
+          scale: "normal",
+          scoring: "standard"
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1846,6 +1874,7 @@ describe("Rooms", () => {
           suspendDirt: 0,
           walls: "none",
           scale: "normal",
+          scoring: "standard",
           ...more
         }
       });
@@ -2033,7 +2062,8 @@ describe("Rooms", () => {
         changingWind: false,
         suspendDirt: 0,
         walls: "none",
-        scale: "normal"
+        scale: "normal",
+        scoring: "standard"
       });
       const [ann] = players;
       rooms.handle(ann, { type: "buy", weapon: "nuke" });
@@ -2053,6 +2083,38 @@ describe("Rooms", () => {
       destroySelf(players[1]);
       vi.advanceTimersByTime(5000);
       expect(state(screen).players.map((player) => player.money)).toEqual([-1500, -1500, 6500]);
+    });
+
+    it("scores the points a player earns, not the money it was given, the interest or what it bought", () => {
+      const { screen, players } = startGame(10000);
+      const [ann, bob, cid] = players;
+      rooms.handle(cid, { type: "buy", weapon: "missile" });
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      destroySelf(ann);
+      destroySelf(bob);
+      expect(state(screen).players.map((player) => player.money)).toEqual([8500, 8500, 13125]);
+      expect(state(screen).players.map((player) => player.score)).toEqual([-1500, -1500, 5000]);
+      vi.advanceTimersByTime(5000);
+      expect(state(screen).players.map((player) => player.score)).toEqual([-1500, -1500, 5000]);
+    });
+
+    it("pays only for kills and surviving with Basic scoring, 1,000 a tank of the round for surviving, as measured", () => {
+      const { screen, players } = startGame(0, { scoring: "basic" });
+      destroySelf(players[0]);
+      destroySelf(players[1]);
+      expect(state(screen).players.map((player) => player.money)).toEqual([-1500, -1500, 3000]);
+      expect(state(screen).players.map((player) => player.score)).toEqual([-1500, -1500, 3000]);
+    });
+
+    it("shows the net worth with Greedy scoring: the money and four fifths of the price of the items", () => {
+      const { screen, players } = startGame(20000, { scoring: "greedy" });
+      const [ann, bob, cid] = players;
+      rooms.handle(cid, { type: "buy", weapon: "lazy-boy" });
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      destroySelf(ann);
+      destroySelf(bob);
+      expect(state(screen).players.map((player) => player.money)).toEqual([18500, 18500, 5000]);
+      expect(state(screen).players.map((player) => player.score)).toEqual([18500, 18500, 21000]);
     });
 
     it("lets nobody new join while the shop is open: the game has started", () => {
@@ -2275,7 +2337,7 @@ describe("Rooms", () => {
       }
       const energy = last(screen, "terrain").tanks.find((tank) => tank.id === to.id)!.energy;
       expect(energy).toBeLessThan(100);
-      expect(paid).toBe((100 - energy) * 20 + (energy === 0 ? 2000 : 0));
+      expect(paid).toBe((100 - energy) * 20 + (energy === 0 ? 1500 : 0));
     });
   });
 
