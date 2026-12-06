@@ -32,8 +32,14 @@ export const widthOf = (tank: TankState) => tank.width ?? TANK_WIDTH;
 
 /** How far from the edges of the field the tanks are at least, in pixels. */
 const EDGE = 40;
-/** How far from the middle of a tank its shield is, in pixels: the ring it is drawn as, and where a projectile bounces off one that deflects. */
-export const SHIELD_RADIUS = Math.round(TANK_WIDTH * 0.9);
+/**
+ * How far from its middle a shield is, in pixels: the ring it is drawn as, where a projectile meets it and where one
+ * that deflects throws it back. The ring of the original has a radius of 15 of its pixels, which are two of ours
+ * (docs/ORIGINAL.md, "Shields").
+ */
+export const SHIELD_RADIUS = 30;
+/** The middle of the shield of a tank: the middle of the bottom of the tank, as in the original. */
+export const shieldMiddle = (tank: Pick<TankState, "x" | "y">) => ({ x: tank.x, y: tank.y });
 /** The aim of a new tank: up and towards the middle of the field, at half power. */
 const START_ANGLE = 60;
 const START_POWER = MAX_POWER / 2;

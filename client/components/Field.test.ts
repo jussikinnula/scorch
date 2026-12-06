@@ -19,6 +19,7 @@ import {
   placeShots,
   barPixels,
   ringPixels,
+  shieldBlocks,
   shieldLook,
   shieldShade,
   SINK_MOST,
@@ -300,6 +301,23 @@ describe("the look of a shield", () => {
     const thick = ringPixels(15, 2);
     expect(thick.length).toBeGreaterThan(ring.length * 1.8);
     expect(thick.filter(([, y]) => y === 0).map(([x]) => x)).toEqual([-16, -15, 15, 16]);
+  });
+
+  it("is around the middle of the bottom of the tank, and only in the sky", () => {
+    const look = shieldLook({ shieldMax: 100 });
+    // Flat ground at 600, and a cliff from 715 to the right that reaches up to 580
+    const terrain = Array.from({ length: 1280 }, (_, x) => [x >= 715 ? 580 : 600, 720]);
+    const blocks = shieldBlocks({ x: 700, y: 600 }, look, terrain);
+    // The top of the ring is 15 pixels of the original over the bottom row of the tank, which is 598 to 600
+    expect(Math.min(...blocks.map(([, y]) => y))).toBe(598 - 30);
+    expect(Math.min(...blocks.map(([x]) => x))).toBe(699 - 30);
+    // Nothing of it is in the ground or in the cliff
+    expect(Math.max(...blocks.map(([, y]) => y))).toBe(598);
+    expect(blocks.some(([x, y]) => x >= 715 && y >= 580)).toBe(false);
+    expect(blocks.some(([x]) => x >= 715)).toBe(true);
+    // With no dirt around it is whole
+    const sky = Array.from({ length: 1280 }, () => [719, 720]);
+    expect(shieldBlocks({ x: 700, y: 600 }, look, sky)).toHaveLength(ringPixels(15, 1).length);
   });
 
   it("is two bars over the tank for a Mag Deflector, each with its ends a pixel lower", () => {

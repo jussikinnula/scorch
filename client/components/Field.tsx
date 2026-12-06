@@ -10,7 +10,7 @@ import {
   WallMode
 } from "../../shared/protocol";
 import { findAccessory } from "../../shared/accessories";
-import { FIELD_WIDTH, SHIELD_RADIUS, TANK_HEIGHT, TURRET_LENGTH, widthOf } from "../../shared/sim/field";
+import { FIELD_WIDTH, SHIELD_RADIUS, shieldMiddle, TANK_HEIGHT, TURRET_LENGTH, widthOf } from "../../shared/sim/field";
 import {
   BURN_TIME,
   DEATH_BEAM,
@@ -19,7 +19,7 @@ import {
   explosionTime,
   FALL_GRAVITY
 } from "../../shared/sim/shots";
-import { groundAt, groundBelow, standBelow, Terrain } from "../../shared/sim/terrain";
+import { groundAt, groundBelow, isDirt, standBelow, Terrain } from "../../shared/sim/terrain";
 import { findWeapon, TRIPLE_SPREAD, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
 import { drawTankBody } from "../tanks";
@@ -212,6 +212,28 @@ function drawEdge(context: CanvasRenderingContext2D, field: FieldState, layout: 
   context.restore();
 }
 
+/**
+ * The blocks a shield is drawn as, by their top left corners in pixels of the field. A ring is around the middle of
+ * the bottom of the tank, and only what of it is in the sky is there: the original does not show it over the dirt.
+ */
+export function shieldBlocks(
+  tank: Pick<TankState, "x" | "y" | "width">,
+  look: ReturnType<typeof shieldLook>,
+  terrain: Terrain
+) {
+  const at = (x: number, y: number) => [Math.round(x) - SHIELD_PIXEL / 2, Math.round(y) - SHIELD_PIXEL / 2];
+  if (look.shape === "bars") {
+    return barPixels(Math.round(widthOf(tank as TankState) / SHIELD_PIXEL)).map(([x, y]) =>
+      at(tank.x + x * SHIELD_PIXEL, tank.y - TANK_HEIGHT + y * SHIELD_PIXEL)
+    );
+  }
+  // The middle row of the ring is the bottom row of the tank
+  const middle = shieldMiddle(tank);
+  return ringPixels(SHIELD_RADIUS / SHIELD_PIXEL, look.thick)
+    .map(([x, y]) => at(middle.x + x * SHIELD_PIXEL, middle.y - SHIELD_PIXEL / 2 + y * SHIELD_PIXEL))
+    .filter(([x, y]) => !isDirt(terrain, x + SHIELD_PIXEL / 2, y + SHIELD_PIXEL / 2));
+}
+
 function drawTanks(
   context: CanvasRenderingContext2D,
   field: FieldState,
@@ -266,21 +288,7 @@ function drawTanks(
       const look = shieldLook(tank);
       const shade = shieldShade(tank.shield, tank.shieldMax) / 255;
       context.fillStyle = `rgb(${look.color.map((part) => Math.round(part * shade)).join(", ")})`;
-      const cells =
-        look.shape === "bars"
-          ? barPixels(Math.round(widthOf(tank) / SHIELD_PIXEL)).map(([x, y]) => [x, y - TANK_HEIGHT / SHIELD_PIXEL])
-          : ringPixels(SHIELD_RADIUS / SHIELD_PIXEL, look.thick).map(([x, y]) => [
-              x,
-              y - TANK_HEIGHT / 2 / SHIELD_PIXEL
-            ]);
-      for (const [x, y] of cells) {
-        context.fillRect(
-          Math.round(tank.x) + x * SHIELD_PIXEL - SHIELD_PIXEL / 2,
-          Math.round(tank.y) + y * SHIELD_PIXEL - SHIELD_PIXEL / 2,
-          SHIELD_PIXEL,
-          SHIELD_PIXEL
-        );
-      }
+      for (const [x, y] of shieldBlocks(tank, look, field.terrain)) context.fillRect(x, y, SHIELD_PIXEL, SHIELD_PIXEL);
     }
 
     drawTankBody(context, type, tank.x, tank.y, color);

@@ -926,6 +926,7 @@ describe("the accessories of a tank", () => {
   it.each(["nuke", "baby-nuke"])(
     "hurts a tank above a %s when the blast has faded, and with the fall when it lands",
     (weapon) => {
+      // The bomb falls 35 pixels aside of the tank: past its shield, which reaches 30
       const field = () => {
         const current = flatField(470, [{ x: 100 }, { x: 700, y: 430, shield: 20, shieldMax: 20 }]);
         for (let x = 686; x <= 714; x++) current.terrain[x] = [430, FIELD_HEIGHT];
@@ -935,14 +936,14 @@ describe("the accessories of a tank", () => {
 
       const bare = field();
       const terrainBefore = bare.terrain.map((column) => [...column]);
-      const cut = { op: "carve", x: 730, y: 470, r: blastRadius(findWeapon(weapon)!) } as const;
+      const cut = { op: "carve", x: 735, y: 470, r: blastRadius(findWeapon(weapon)!) } as const;
       // The blast is by where the tank is when it goes off: the shield takes its share, the tank the rest
       const blast = damageTo(bare.tanks[1], cut.x, cut.y, cut.r, findWeapon(weapon)!.damage);
       expect(blast).toBeGreaterThan(20);
       const left = Math.max(0, 100 - (blast - 20));
-      const impact = stepShots(bare, [{ id: 1, owner: 0, weapon, x: 730, y: 469, vx: 0, vy: 120 }]);
+      const impact = stepShots(bare, [{ id: 1, owner: 0, weapon, x: 735, y: 469, vx: 0, vy: 120 }]);
       // Nothing is hurt while the explosion is shown
-      expect(impact.events).toEqual([{ event: "explode", x: 730, y: 470, radius: cut.r, weapon }]);
+      expect(impact.events).toEqual([{ event: "explode", x: 735, y: 470, radius: cut.r, weapon }]);
       expect(bare.tanks[1]).toMatchObject({ energy: 100, shield: 20 });
       expect(impact.shots).toHaveLength(1);
       expect(bare.terrain).toEqual(terrainBefore);
@@ -991,7 +992,7 @@ describe("the accessories of a tank", () => {
 
       const protectedTank = field();
       const parachutes = { 1: 1 };
-      const protectedEvents = drop(protectedTank, weapon, 730, parachutes);
+      const protectedEvents = drop(protectedTank, weapon, 735, parachutes);
       if (left > 0) {
         // A parachute takes the fall, not the blast
         expect(protectedEvents).toContainEqual({ event: "parachute", id: 1 });
@@ -1044,14 +1045,26 @@ describe("the accessories of a tank", () => {
     // It went off on the face of the shield, above the tank, not on the tank
     const blast = events.find((event) => event.event === "explode") as { x: number; y: number };
     expect(blast.x).toBe(700);
-    expect(Math.abs(600 - TANK_HEIGHT / 2 - SHIELD_RADIUS - blast.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(600 - SHIELD_RADIUS - blast.y)).toBeLessThanOrEqual(1);
     // Not a scratch from the explosion: only the fall into the crater hurt
     expect(100 - field.tanks[1].energy).toBeLessThan(damage - taken);
   });
 
+  it("meet a shield as far from the middle of the bottom of the tank as the ring of the original is", () => {
+    // 15 pixels of the original, which are 30 of ours: what falls 28 aside of the tank goes off on the shield
+    const near = shielded(100);
+    const blast = drop(near, "missile", 728).find((event) => event.event === "explode") as { x: number; y: number };
+    expect(blast.y).toBeLessThan(600 - TANK_HEIGHT / 2);
+    expect(Math.abs(Math.hypot(blast.x - 700, blast.y - 600) - SHIELD_RADIUS)).toBeLessThanOrEqual(1.5);
+    expect(near.tanks[1].shield).toBeLessThan(100);
+    // And what falls 33 aside goes past it to the ground
+    const past = drop(shielded(100), "missile", 733).find((event) => event.event === "explode") as { y: number };
+    expect(past.y).toBeGreaterThanOrEqual(599);
+  });
+
   it("go off on the shield of another tank as hitting its top did before, so that a shield lasts as long", () => {
     const top = { ...shielded(0).tanks[1] };
-    expect(damageOnShield({ ...top, shield: 100 }, 700, 600 - TANK_HEIGHT / 2 - SHIELD_RADIUS, 40, 100)).toBe(
+    expect(damageOnShield({ ...top, shield: 100 }, 700, 600 - SHIELD_RADIUS, 40, 100)).toBe(
       damageTo(top, 700, 600 - TANK_HEIGHT, 40, 100)
     );
   });
@@ -1870,7 +1883,7 @@ describe("the weapons of the fourth phase", () => {
       expect(field.tanks[1].deflects).toBe(true);
       // It went up again from the shield, and never got inside it
       expect(path.some((shot) => shot.vy < -50)).toBe(true);
-      for (const shot of path) expect(Math.hypot(shot.x - 700, shot.y - (400 - TANK_HEIGHT / 2))).toBeGreaterThan(24);
+      for (const shot of path) expect(Math.hypot(shot.x - 700, shot.y - 400)).toBeGreaterThan(SHIELD_RADIUS - 1);
       // It came down somewhere beside the tank, where its explosion is taken by the shield or reaches nothing
       const blast = events.find((event) => event.event === "explode");
       expect(blast).toBeDefined();

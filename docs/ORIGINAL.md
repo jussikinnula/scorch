@@ -527,7 +527,7 @@ Measured at 640x480 from two games, with each shield put up in turn on a tank on
 - Choosing no shield and engaging it takes the shield down.
 - Not measured here: the colours of a worn shield (SCORCH darkens the colour with the wear, `shieldShade`).
 
-SCORCH draws them so (`shieldLook`, `ringPixels` and `barPixels` in `client/components/Field.tsx`), in whole pixels of the original and with nothing inside the ring. Its ring is where a projectile meets the shield in the simulation (`SHIELD_RADIUS` around the middle of the tank, `shared/sim/shots.ts`), which is smaller than the ring of the original and a little higher: 12.5 pixels of the original around the middle of the tank, not 15 around its bottom. It is drawn over the dirt too.
+SCORCH draws them so (`shieldLook`, `ringPixels`, `barPixels` and `shieldBlocks` in `client/components/Field.tsx`), in whole pixels of the original, with nothing inside the ring and only where there is no dirt. The ring is also where a projectile meets the shield in the simulation: `SHIELD_RADIUS` is 30 pixels of the field, the 15 of the original, around the middle of the bottom of the tank (`shieldMiddle` in `shared/sim/field.ts`). Our own: a tank of SCORCH is larger against the field than that of the original (14 of its pixels wide, not 9), so the ring is nearer to the tank than in the original. That a projectile is stopped at the ring was not measured here.
 
 ### Scoring (first finding)
 

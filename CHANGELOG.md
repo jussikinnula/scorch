@@ -17,6 +17,7 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 ### Changed
 
 - Shields look as in the original: a thin, sharp ring with nothing inside it, a thicker one for the Heavy Shield and the Super Mag, and two yellow bars over the tank for the Mag Deflector.
+- A shield is as large as in the original and around the bottom of the tank: it reaches a little further than before, and what flies into it is stopped there. Only the part of the ring that is in the sky is seen.
 
 ## 0.15.0 – 2026-12-06
 
