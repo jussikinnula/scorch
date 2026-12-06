@@ -9,6 +9,7 @@ import AimBar from "../components/AimBar";
 import AimControl from "../components/AimControl";
 import FireControl from "../components/FireControl";
 import GearControl from "../components/GearControl";
+import ContactControl from "../components/ContactControl";
 import GuidanceControl from "../components/GuidanceControl";
 import FullScreenButton from "../components/FullScreenButton";
 import LeaveButton from "../components/LeaveButton";
@@ -109,6 +110,8 @@ export default function Controller({
    */
   const [guidance, setGuidance] = useState<string | null>(null);
   const [target, setTarget] = useState<number | null>(null);
+  /** Whether a Contact Trigger is armed for the next shot: not after each shot, as with the guidance. */
+  const [contact, setContact] = useState(false);
   /** The aim of the tank of the player, once the server has told it. */
   const [aim, setAim] = useState<{ angle: number; power: number } | null>(null);
   // What has changed in the aim since it was last sent: only the latest values are sent, not every step
@@ -207,6 +210,9 @@ export default function Controller({
     .map((player) => ({ id: player.id, name: player.name, color: playerColor(player.id) }));
   const armed = guidance !== null && (weapons?.counts[guidance] ?? 0) > 0 ? guidance : null;
   const needsTarget = armed !== null && isTargeted(findAccessory(armed)!);
+  // A Contact Trigger does something only where projectiles burrow
+  const triggers = state?.settings.tunnelling ? (weapons?.counts["contact-trigger"] ?? 0) : 0;
+  const triggered = contact && triggers > 0;
   const aimedAt = needsTarget && targets.some((tank) => tank.id === target) ? target : null;
   /** Why the fire button cannot be pressed now, if it cannot. */
   const waiting = turn && !myTurn ? "Wait" : needsTarget && aimedAt === null ? "Choose a target" : undefined;
@@ -218,10 +224,12 @@ export default function Controller({
     api.send({
       type: "fire",
       ...(armed ? { guidance: armed } : {}),
-      ...(aimedAt !== null ? { target: aimedAt } : {})
+      ...(aimedAt !== null ? { target: aimedAt } : {}),
+      ...(triggered ? { contact: true } : {})
     });
     setGuidance(null);
     setTarget(null);
+    setContact(false);
   };
 
   /** Chooses the guidance system of the next shot; a new one needs its target chosen again. */
@@ -298,6 +306,9 @@ export default function Controller({
         if (owned.length === 1) return;
         return chooseGuidance(owned[(owned.indexOf(armed) + 1) % owned.length]);
       }
+      case "contact":
+        if (triggers > 0) setContact(!triggered);
+        return;
       case "inventory":
         return openInventory.current?.();
     }
@@ -398,6 +409,7 @@ export default function Controller({
                   onTarget={setTarget}
                 />
               )}
+              <ContactControl count={triggers} armed={triggered} onArm={setContact} />
               {/* Behind one button, as the inventory of the original: the bar stays a row */}
               {weapons && (
                 <GearControl
@@ -554,6 +566,7 @@ export default function Controller({
               onTarget={setTarget}
             />
           )}
+          <ContactControl count={triggers} armed={triggered} onArm={setContact} />
           {mobile && fuel > 0 && <MoveControl fuel={fuel} disabled={!canMoveNow} onMove={moveTank} />}
           <FireControl reloadedAt={reload.until} reloadTime={reload.time} waiting={waiting} onFire={fire} />
           {weapons && (

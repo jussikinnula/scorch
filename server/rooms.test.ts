@@ -112,7 +112,8 @@ describe("Rooms", () => {
           suspendDirt: 0,
           walls: "none",
           scale: "normal",
-          scoring: "standard"
+          scoring: "standard",
+          tunnelling: true
         },
         players: [],
         screen: true,
@@ -206,7 +207,8 @@ describe("Rooms", () => {
           suspendDirt: 0,
           walls: "none",
           scale: "normal",
-          scoring: "standard"
+          scoring: "standard",
+          tunnelling: false
         }
       });
       joinRoom(screen, "Ann");
@@ -348,7 +350,8 @@ describe("Rooms", () => {
           suspendDirt: 0,
           walls: "none",
           scale: "normal",
-          scoring: "standard"
+          scoring: "standard",
+          tunnelling: false
         }
       });
       joinRoom(screen, "Ann");
@@ -377,7 +380,8 @@ describe("Rooms", () => {
           suspendDirt: 0,
           walls: "none",
           scale: "normal",
-          scoring: "standard"
+          scoring: "standard",
+          tunnelling: false
         }
       });
       expect(state(screen).phase).toBe("playing");
@@ -404,7 +408,8 @@ describe("Rooms", () => {
           suspendDirt: 0,
           walls: "none",
           scale: "normal",
-          scoring: "standard"
+          scoring: "standard",
+          tunnelling: false
         }
       });
       expect(state(ann).settings).toEqual({
@@ -420,7 +425,8 @@ describe("Rooms", () => {
         suspendDirt: 0,
         walls: "none",
         scale: "normal",
-        scoring: "standard"
+        scoring: "standard",
+        tunnelling: false
       });
 
       rooms.handle(screen, {
@@ -438,7 +444,8 @@ describe("Rooms", () => {
           suspendDirt: 0,
           walls: "none",
           scale: "normal",
-          scoring: "standard"
+          scoring: "standard",
+          tunnelling: false
         }
       });
       expect(errors(screen)).toEqual([{ type: "error", code: "not-allowed", re: "settings" }]);
@@ -455,7 +462,8 @@ describe("Rooms", () => {
         suspendDirt: 0,
         walls: "none",
         scale: "normal",
-        scoring: "standard"
+        scoring: "standard",
+        tunnelling: false
       });
     });
 
@@ -479,7 +487,8 @@ describe("Rooms", () => {
           suspendDirt: 0,
           walls: "none",
           scale: "normal",
-          scoring: "standard"
+          scoring: "standard",
+          tunnelling: false
         }
       });
       expect(errors(screen)).toEqual([{ type: "error", code: "wrong-phase", re: "settings" }]);
@@ -519,7 +528,8 @@ describe("Rooms", () => {
             suspendDirt: 0,
             walls: "none",
             scale: "normal",
-            scoring: "standard"
+            scoring: "standard",
+            tunnelling: false
           }
         });
         expect(errors(who)).toEqual([
@@ -543,7 +553,8 @@ describe("Rooms", () => {
           suspendDirt: 0,
           walls: "none",
           scale: "normal",
-          scoring: "standard"
+          scoring: "standard",
+          tunnelling: true
         }
       });
       expect(state(screen).players).toHaveLength(2);
@@ -760,7 +771,8 @@ describe("Rooms", () => {
           suspendDirt: 0,
           walls: "none",
           scale: "normal",
-          scoring: "standard"
+          scoring: "standard",
+          tunnelling: false
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -801,7 +813,8 @@ describe("Rooms", () => {
           suspendDirt: 0,
           walls: "none",
           scale: "normal",
-          scoring: "standard"
+          scoring: "standard",
+          tunnelling: false
         }
       });
       joinRoom(screen, "Ann");
@@ -911,7 +924,8 @@ describe("Rooms", () => {
           suspendDirt: 0,
           walls: "none",
           scale: "normal",
-          scoring: "standard"
+          scoring: "standard",
+          tunnelling: false
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1297,7 +1311,8 @@ describe("Rooms", () => {
           suspendDirt: 0,
           walls: "none",
           scale: "normal",
-          scoring: "standard"
+          scoring: "standard",
+          tunnelling: false
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1332,7 +1347,8 @@ describe("Rooms", () => {
           suspendDirt: 0,
           walls: "none",
           scale: "normal",
-          scoring: "standard"
+          scoring: "standard",
+          tunnelling: false
         }
       } as never);
     });
@@ -1427,7 +1443,8 @@ describe("Rooms", () => {
           suspendDirt: 0,
           walls: "none",
           scale: "normal",
-          scoring: "standard"
+          scoring: "standard",
+          tunnelling: false
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1552,7 +1569,8 @@ describe("Rooms", () => {
           suspendDirt: 0,
           walls: "none",
           scale: "normal",
-          scoring: "standard"
+          scoring: "standard",
+          tunnelling: false
         }
       });
       const ann = joinRoom(screen, "Ann");
@@ -1766,7 +1784,8 @@ describe("Rooms", () => {
           suspendDirt: 0,
           walls: "none",
           scale: "normal",
-          scoring: "standard"
+          scoring: "standard",
+          tunnelling: false
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1797,7 +1816,8 @@ describe("Rooms", () => {
           suspendDirt: 0,
           walls: "none",
           scale: "normal",
-          scoring: "standard"
+          scoring: "standard",
+          tunnelling: false
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1875,6 +1895,7 @@ describe("Rooms", () => {
           walls: "none",
           scale: "normal",
           scoring: "standard",
+          tunnelling: false,
           ...more
         }
       });
@@ -2055,6 +2076,34 @@ describe("Rooms", () => {
       expect(last(cid, "weapons").counts).toEqual({ missile: 5 });
     });
 
+    it("fires with a Contact Trigger, which a shot uses up only where projectiles burrow", () => {
+      const { screen, players } = startGame(100000, { tunnelling: true });
+      const [ann] = players;
+      rooms.handle(ann, { type: "buy", weapon: "contact-trigger" });
+      expect(last(ann, "weapons").counts).toEqual({ "contact-trigger": 25 });
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      expect(last(screen, "field").field.tunnelling).toBe(true);
+      rooms.handle(ann, { type: "aim", angle: 90, power: 100 });
+      rooms.handle(ann, { type: "fire", contact: true });
+      expect(errors(ann)).toEqual([]);
+      expect(last(ann, "weapons").counts).toEqual({ "contact-trigger": 24 });
+
+      // Nobody fires with one it does not have
+      const [, bob] = players;
+      rooms.handle(bob, { type: "fire", contact: true });
+      expect(errors(bob)).toEqual([{ type: "error", code: "no-weapon", re: "fire" }]);
+
+      // Without Tunneling it has nothing to do, and is not used up
+      const off = startGame(100000);
+      const [cid] = off.players;
+      rooms.handle(cid, { type: "buy", weapon: "contact-trigger" });
+      for (const player of off.players) rooms.handle(player, { type: "ready" });
+      expect(last(off.screen, "field").field.tunnelling).toBe(false);
+      rooms.handle(cid, { type: "fire", contact: true });
+      expect(errors(cid)).toEqual([]);
+      expect(last(cid, "weapons").counts).toEqual({ "contact-trigger": 25 });
+    });
+
     it("sells Auto Defense by the rounds left, and puts up the chosen shield by itself at the start of each round", () => {
       const { screen, players } = startGame(100000);
       const [ann, bob] = players;
@@ -2095,7 +2144,8 @@ describe("Rooms", () => {
         suspendDirt: 0,
         walls: "none",
         scale: "normal",
-        scoring: "standard"
+        scoring: "standard",
+        tunnelling: false
       });
       const [ann] = players;
       rooms.handle(ann, { type: "buy", weapon: "nuke" });

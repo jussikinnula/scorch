@@ -25,6 +25,7 @@ describe("the keys of a round", () => {
 
   it("choose the guidance system with G, as in the original", () => {
     expect(press("g")).toEqual({ do: "guidance" });
+    expect(press("-")).toEqual({ do: "contact" });
     expect(press("G", true)).toEqual({ do: "guidance" });
   });
 

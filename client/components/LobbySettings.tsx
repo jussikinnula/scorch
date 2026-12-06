@@ -263,6 +263,25 @@ export default function LobbySettings({ settings, players, current, change, solo
           </button>
         ))}
       </div>
+      <div className="stepper" role="group" aria-label="Tunneling">
+        <span>Tunneling</span>
+        <button
+          type="button"
+          className={`button button--small${settings.tunnelling ? "" : " button--chosen"}`}
+          aria-pressed={!settings.tunnelling}
+          onClick={() => change({ tunnelling: false })}
+        >
+          Off
+        </button>
+        <button
+          type="button"
+          className={`button button--small${settings.tunnelling ? " button--chosen" : ""}`}
+          aria-pressed={settings.tunnelling}
+          onClick={() => change({ tunnelling: true })}
+        >
+          On
+        </button>
+      </div>
       <div className="stepper">
         <span id="suspend-dirt">Suspend dirt</span>
         <button

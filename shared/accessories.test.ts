@@ -32,7 +32,8 @@ describe("the accessories", () => {
       "mag-deflector",
       "shield",
       "force-shield",
-      "auto-defense"
+      "auto-defense",
+      "contact-trigger"
     ]);
     expect(sold(4)).toEqual([
       ...guidance,
@@ -45,7 +46,8 @@ describe("the accessories", () => {
       "force-shield",
       "heavy-shield",
       "super-mag",
-      "auto-defense"
+      "auto-defense",
+      "contact-trigger"
     ]);
   });
 

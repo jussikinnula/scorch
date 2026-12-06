@@ -25,8 +25,8 @@ interface Props {
  * The accessories of the tank that the player uses during a round: a battery for energy, a shield to
  * put up. Only those the player has are shown. The parachutes are shown too, but not as a button:
  * one opens by itself when the tank falls. The fuel is not here: it is used with the buttons that move
- * the tank (MoveControl). Nor are the guidance systems, which are chosen for a shot (GuidanceControl), or Auto
- * Defense, which is set in the shop.
+ * the tank (MoveControl). Nor are the guidance systems, which are chosen for a shot (GuidanceControl), the Contact
+ * Trigger, which is armed for a shot (ContactControl), or Auto Defense, which is set in the shop.
  */
 export default function GearControl({
   counts,
@@ -38,7 +38,7 @@ export default function GearControl({
   opener
 }: Props) {
   const owned = ACCESSORIES.filter(
-    (accessory) => !["fuel", "guidance", "auto"].includes(accessory.kind) && counts[accessory.id] > 0
+    (accessory) => !["fuel", "guidance", "auto", "trigger"].includes(accessory.kind) && counts[accessory.id] > 0
   );
   const [open, setOpen] = useState(false);
   const close = useRef<HTMLButtonElement>(null);

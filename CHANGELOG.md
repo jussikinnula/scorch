@@ -12,6 +12,13 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.14.0 – 2026-12-06
+
+### Added
+
+- Tunneling, as in the original: a shot that lands in the dirt burrows into it before it explodes. It is a setting of the game, on by default.
+- The Contact Trigger: arm one for a shot with its button or the minus key, and the shot explodes where it lands instead of burrowing.
+
 ## 0.13.0 – 2026-12-06
 
 ### Added

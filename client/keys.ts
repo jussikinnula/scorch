@@ -1,7 +1,8 @@
 /**
  * The keys of a round, as in the original (docs/ORIGINAL.md, "Keys in a round"): the arrows aim, the
- * space bar and Enter fire, Tab changes the weapon, B uses a battery, G chooses the guidance system, I
- * opens the inventory and F the moving of the tank, whose arrows then move it until Escape or F.
+ * space bar and Enter fire, Tab changes the weapon, B uses a battery, G chooses the guidance system, the
+ * minus key arms the Contact Trigger and disarms it, I opens the inventory and F the moving of the tank,
+ * whose arrows then move it until Escape or F.
  */
 export type KeyAction =
   | { do: "turn"; by: number }
@@ -12,6 +13,7 @@ export type KeyAction =
   | { do: "moving"; on: boolean }
   | { do: "battery" }
   | { do: "guidance" }
+  | { do: "contact" }
   | { do: "inventory" };
 
 /** How much an arrow changes the power: less with Shift, which is for fine aiming in the original. */
@@ -59,6 +61,8 @@ export function gameKey(event: { key: string; shiftKey: boolean }, moving: boole
       return { do: "battery" };
     case "g":
       return { do: "guidance" };
+    case "-":
+      return { do: "contact" };
     case "i":
       return { do: "inventory" };
     default:

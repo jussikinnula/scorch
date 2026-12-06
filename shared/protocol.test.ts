@@ -40,7 +40,8 @@ describe("isClientMessage", () => {
           suspendDirt: 0,
           walls: "none",
           scale: "normal",
-          scoring: "standard"
+          scoring: "standard",
+          tunnelling: false
         }
       },
       { type: "lobby" },
@@ -65,6 +66,8 @@ describe("isClientMessage", () => {
     expect(isClientMessage({ type: "use" })).toBe(false);
     expect(isClientMessage({ type: "defense", shield: "heavy-shield" })).toBe(true);
     expect(isClientMessage({ type: "defense", shield: null })).toBe(true);
+    expect(isClientMessage({ type: "fire", contact: true })).toBe(true);
+    expect(isClientMessage({ type: "fire", contact: "yes" })).toBe(false);
     expect(isClientMessage({ type: "defense" })).toBe(false);
     expect(isClientMessage({ type: "defense", shield: 3 })).toBe(false);
     expect(isClientMessage({ type: "ready" })).toBe(true);
@@ -105,7 +108,8 @@ describe("isClientMessage", () => {
           suspendDirt: 0,
           walls: "none",
           scale: "normal",
-          scoring: "standard"
+          scoring: "standard",
+          tunnelling: false
         }
       },
       {
@@ -123,7 +127,8 @@ describe("isClientMessage", () => {
           suspendDirt: 0,
           walls: "none",
           scale: "normal",
-          scoring: "standard"
+          scoring: "standard",
+          tunnelling: false
         }
       },
       { type: "settings", settings: { maxPlayers: 8 } },
@@ -143,7 +148,8 @@ describe("isClientMessage", () => {
           suspendDirt: 0,
           walls: "none",
           scale: "normal",
-          scoring: "standard"
+          scoring: "standard",
+          tunnelling: false
         }
       },
       {
@@ -161,7 +167,8 @@ describe("isClientMessage", () => {
           suspendDirt: 0,
           walls: "none",
           scale: "normal",
-          scoring: "standard"
+          scoring: "standard",
+          tunnelling: false
         }
       },
       {
@@ -179,7 +186,8 @@ describe("isClientMessage", () => {
           suspendDirt: 0,
           walls: "none",
           scale: "normal",
-          scoring: "standard"
+          scoring: "standard",
+          tunnelling: false
         }
       },
       { type: "kick" },
@@ -229,7 +237,8 @@ describe("isRoomSettings", () => {
         suspendDirt: 0,
         walls: "none",
         scale: "normal",
-        scoring: "standard"
+        scoring: "standard",
+        tunnelling: false
       })
     ).toBe(true);
     expect(
@@ -246,7 +255,8 @@ describe("isRoomSettings", () => {
         suspendDirt: 0,
         walls: "none",
         scale: "normal",
-        scoring: "standard"
+        scoring: "standard",
+        tunnelling: false
       })
     ).toBe(true);
     expect(isRoomSettings({ maxPlayers: 2, rounds: 1 })).toBe(false);
@@ -264,7 +274,8 @@ describe("isRoomSettings", () => {
         suspendDirt: 0,
         walls: "none",
         scale: "normal",
-        scoring: "standard"
+        scoring: "standard",
+        tunnelling: false
       })
     ).toBe(true);
     expect(
@@ -281,7 +292,8 @@ describe("isRoomSettings", () => {
         suspendDirt: 0,
         walls: "none",
         scale: "normal",
-        scoring: "standard"
+        scoring: "standard",
+        tunnelling: false
       })
     ).toBe(true);
     for (const maxWind of [undefined, -1, 501, 0.5, "200"]) {
@@ -304,7 +316,8 @@ describe("isRoomSettings", () => {
         suspendDirt: 0,
         walls: "none",
         scale: "normal",
-        scoring: "standard"
+        scoring: "standard",
+        tunnelling: false
       })
     ).toBe(true);
     expect(
@@ -321,7 +334,8 @@ describe("isRoomSettings", () => {
         suspendDirt: 0,
         walls: "none",
         scale: "normal",
-        scoring: "standard"
+        scoring: "standard",
+        tunnelling: false
       })
     ).toBe(false);
     expect(isRoomSettings({ maxPlayers: 8, rounds: 2.5 })).toBe(false);
@@ -344,7 +358,8 @@ describe("the settings of the economy", () => {
     suspendDirt: 0,
     walls: "none",
     scale: "normal",
-    scoring: "standard"
+    scoring: "standard",
+    tunnelling: false
   };
 
   it("have a chance of 0 to 100 per cent that dirt stays in the air", () => {
@@ -365,7 +380,8 @@ describe("the settings of the economy", () => {
         suspendDirt: 0,
         walls: "none",
         scale: "normal",
-        scoring: "standard"
+        scoring: "standard",
+        tunnelling: false
       })
     ).toBe(true);
     for (const interest of [undefined, -1, 31, 2.5]) expect(isRoomSettings({ ...settings, interest })).toBe(false);
@@ -398,7 +414,8 @@ describe("the walls of a room", () => {
     changingWind: false,
     suspendDirt: 0,
     scale: "normal",
-    scoring: "standard"
+    scoring: "standard",
+    tunnelling: false
   };
 
   it("are those of the original: one of the walls, or random or erratic", () => {
@@ -478,7 +495,8 @@ describe("the version of the protocol", () => {
     22: "9848a07f167b7790",
     23: "e64af98160780e5a",
     24: "ebbbaa9caf807c31",
-    25: "f5e78310f1e2f3f7"
+    25: "f5e78310f1e2f3f7",
+    26: "57b2fd394484bad9"
   };
 
   it("is raised when the protocol changes", () => {
