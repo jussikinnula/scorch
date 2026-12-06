@@ -2375,7 +2375,7 @@ describe("Rooms", () => {
 
   describe("fuel and moving", () => {
     /** A game of two in a mode of turns, where Ann has bought fuel: Ann's tank is of a type, Bob's a tank. */
-    const startWithFuel = (turns: "classic" | "live", tank: TankType = "tank") => {
+    const startWithFuel = (turns: "classic" | "live", tank: TankType = "tank", more: string[] = []) => {
       rooms.shutdown();
       rooms = createRooms({});
       const screen = createRoom();
@@ -2387,7 +2387,7 @@ describe("Rooms", () => {
         settings: { ...defaultSettings(), maxPlayers: 8, rounds: 3, turns, maxWind: 0, cash: 50000, armsLevel: 4 }
       });
       rooms.handle(screen, { type: "start" });
-      rooms.handle(ann, { type: "buy", weapon: "fuel" });
+      for (const weapon of ["fuel", ...more]) rooms.handle(ann, { type: "buy", weapon });
       for (const player of [ann, bob]) rooms.handle(player, { type: "ready" });
       return { screen, ann, bob };
     };
@@ -2468,6 +2468,39 @@ describe("Rooms", () => {
       vi.advanceTimersByTime(MOVE_INTERVAL);
       rooms.handle(ann, { type: "move", direction });
       expect(errors(ann)).toEqual([{ type: "error", code: "not-your-turn", re: "move" }]);
+    });
+
+    it("puts up a shield or uses a battery in the classic mode only on the player's own turn, before the shot", () => {
+      const { screen, ann, bob } = startWithFuel("classic", "tank", ["shield", "battery"]);
+      if (state(screen).turn?.player === 1) {
+        rooms.handle(ann, { type: "use", item: "shield" });
+        expect(errors(ann)).toEqual([{ type: "error", code: "not-your-turn", re: "use" }]);
+        ann.messages.length = 0;
+        rooms.handle(bob, { type: "aim", angle: 90, power: 0 });
+        rooms.handle(bob, { type: "fire" });
+        vi.advanceTimersByTime(5000);
+      }
+      expect(state(screen).turn?.player).toBe(0);
+      rooms.handle(ann, { type: "use", item: "shield" });
+      expect(last(ann, "energy").shield).toBe(100);
+
+      // Once the shot is on its way, the turn is over for this too
+      rooms.handle(ann, { type: "aim", angle: 90, power: 0 });
+      rooms.handle(ann, { type: "fire" });
+      rooms.handle(ann, { type: "use", item: "shield" });
+      rooms.handle(ann, { type: "use", item: "battery" });
+      expect(errors(ann)).toEqual([
+        { type: "error", code: "not-your-turn", re: "use" },
+        { type: "error", code: "not-your-turn", re: "use" }
+      ]);
+      expect(last(ann, "weapons").counts).toMatchObject({ shield: 2, battery: 10 });
+    });
+
+    it("puts up a shield in the live mode at any time", () => {
+      const { ann } = startWithFuel("live", "tank", ["shield"]);
+      rooms.handle(ann, { type: "use", item: "shield" });
+      expect(errors(ann)).toEqual([]);
+      expect(last(ann, "energy").shield).toBe(100);
     });
   });
 

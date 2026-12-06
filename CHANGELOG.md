@@ -19,6 +19,10 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 - Auto Defense is in the shop at the price of the original, which grows with the rounds left and falls with the interest.
 - The owner of Auto Defense chooses a shield in the shop, and one of it goes up around the tank by itself at the start of each round.
 
+### Changed
+
+- With classic turns, shields and batteries can be used only on your own turn, before you fire, as in the original.
+
 ## 0.12.2 – 2026-12-06
 
 ### Changed

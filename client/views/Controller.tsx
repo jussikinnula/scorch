@@ -232,6 +232,8 @@ export default function Controller({
 
   /** Uses an accessory of the tank: a battery, or a shield to put up. */
   const useItem = (item: string) => api.send({ type: "use", item });
+  // In the classic mode a shield or a battery is used only on the player's own turn, before the shot, as in the original
+  const canUseNow = energy > 0 && result === null && (state?.settings.turns === "live" || myTurn);
 
   /** Chooses the weapon the tank fires next. It is shown at once; the server answers with what the tank really has. */
   const chooseWeapon = (weapon: string) => {
@@ -288,7 +290,7 @@ export default function Controller({
       case "moving":
         return setMoving(action.on && canMoveNow);
       case "battery":
-        if ((weapons?.counts.battery ?? 0) > 0 && energy < MAX_ENERGY) useItem("battery");
+        if (canUseNow && (weapons?.counts.battery ?? 0) > 0 && energy < MAX_ENERGY) useItem("battery");
         return;
       case "guidance": {
         // G goes through those the player has, and back to none
@@ -404,6 +406,7 @@ export default function Controller({
                   energy={energy}
                   shield={shield}
                   onUse={useItem}
+                  disabled={!canUseNow}
                   opener={openInventory}
                 />
               )}
@@ -553,7 +556,15 @@ export default function Controller({
           )}
           {mobile && fuel > 0 && <MoveControl fuel={fuel} disabled={!canMoveNow} onMove={moveTank} />}
           <FireControl reloadedAt={reload.until} reloadTime={reload.time} waiting={waiting} onFire={fire} />
-          {weapons && <GearControl counts={weapons.counts} energy={energy} shield={shield} onUse={useItem} />}
+          {weapons && (
+            <GearControl
+              counts={weapons.counts}
+              energy={energy}
+              shield={shield}
+              onUse={useItem}
+              disabled={!canUseNow}
+            />
+          )}
           <SayControl onSay={(text) => api.send({ type: "say", text })} />
           {said !== undefined && (
             <p className="note" role="status">

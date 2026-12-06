@@ -461,7 +461,9 @@ Measured from the shop of the original, with a game of two players and $1,000,00
 
 All but the last are $1,500 for each round that is left, each round after the first counted at what it is worth now with the interest, rounded down: $1,500 × (1 + 1/1.05 + 1/1.05² + …) for 5 %. With no interest the price is $1,500, not $15,000, however many rounds are left.
 
-SCORCH asks the same (`autoDefensePrice` in `shared/economy.ts`), by the rounds of the game that are left when the shop is open, and buys it back at four fifths of what it costs then; Greedy scoring counts it at that too. As SCORCH has no Tank Control Panel and every player has a controller of its own, Auto Defense is what the issue of it suggested: in the shop its owner chooses one of the shields, and one of that shield goes up around the tank by itself at the start of each round, if the player has one left; the choice stays for the rest of the game. Parachutes open by themselves and batteries can be used at any time in SCORCH, so there is nothing else for it to do.
+SCORCH asks the same (`autoDefensePrice` in `shared/economy.ts`), by the rounds of the game that are left when the shop is open, and buys it back at four fifths of what it costs then; Greedy scoring counts it at that too. As SCORCH has no Tank Control Panel and every player has a controller of its own, Auto Defense is what the issue of it suggested: in the shop its owner chooses one of the shields, and one of that shield goes up around the tank by itself at the start of each round, if the player has one left; the choice stays for the rest of the game. Parachutes open by themselves in SCORCH, so there is nothing else for it to do.
+
+In the original the keyboard is shared, and the inventory and the Tank Control Panel open only for the tank whose turn it is, so a shield or a battery is used on the player's own turn. SCORCH does the same in the classic mode: a shield cannot be put up just before the shot of another lands, which is what Auto Defense is for. In the live mode, which has no turns, they are used at any time.
 
 ### Scoring (first finding)
 

@@ -10,6 +10,8 @@ interface Props {
   /** What is left of the shield of the tank, 0 when it has none. */
   shield: number;
   onUse: (item: string) => void;
+  /** Whether the accessories cannot be used now: in the classic mode on someone else's turn. They are still shown. */
+  disabled?: boolean;
   /**
    * Whether the accessories are behind one button, which opens them as a list, as the inventory of
    * the original: for where there is no room for a button of each.
@@ -26,7 +28,15 @@ interface Props {
  * the tank (MoveControl). Nor are the guidance systems, which are chosen for a shot (GuidanceControl), or Auto
  * Defense, which is set in the shop.
  */
-export default function GearControl({ counts, energy, shield, onUse, compact = false, opener }: Props) {
+export default function GearControl({
+  counts,
+  energy,
+  shield,
+  onUse,
+  disabled = false,
+  compact = false,
+  opener
+}: Props) {
   const owned = ACCESSORIES.filter(
     (accessory) => !["fuel", "guidance", "auto"].includes(accessory.kind) && counts[accessory.id] > 0
   );
@@ -77,7 +87,7 @@ export default function GearControl({ counts, energy, shield, onUse, compact = f
         className="button button--small"
         aria-label={`Use ${accessory.name}`}
         onClick={() => onUse(accessory.id)}
-        disabled={accessory.kind === "battery" && energy >= 100}
+        disabled={disabled || (accessory.kind === "battery" && energy >= 100)}
       >
         {accessory.name} × {counts[accessory.id]}
       </button>

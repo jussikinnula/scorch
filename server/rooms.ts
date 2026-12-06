@@ -1133,6 +1133,11 @@ class Rooms<Member> {
     const tank = room.phase === "playing" && room.field?.tanks.find((candidate) => candidate.id === player.id);
     if (!tank || room.nextRoundTimer) return this.refuse(member, "wrong-phase", "use");
     if (tank.energy <= 0) return this.refuse(member, "destroyed", "use");
+    // In the original the inventory opens only for the tank whose turn it is: a shield cannot be put up
+    // just before someone else's shot lands. The live mode has no turns, so there it is at any time.
+    if (room.settings.turns === "classic" && (room.turn !== player.id || room.turnFired)) {
+      return this.refuse(member, "not-your-turn", "use");
+    }
     const accessory = findAccessory(id);
     if (!accessory || accessory.kind === "parachute" || !(player.weapons[id] > 0)) {
       return this.refuse(member, "no-weapon", "use");
