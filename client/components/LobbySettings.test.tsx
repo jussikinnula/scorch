@@ -62,3 +62,40 @@ describe("the air viscosity in the settings", () => {
     expect(describeSettings(thick)).toContain("air viscosity 20");
   });
 });
+
+describe("the gravity in the settings", () => {
+  afterEach(cleanup);
+
+  it("goes from 0.05 to 10 as in the original, 0.2 at first, and is told only when it is not that", () => {
+    const settings = defaultSettings();
+    const change = vi.fn();
+    const { rerender } = render(
+      <LobbySettings settings={settings} players={1} current={() => settings} change={change} />
+    );
+    expect(screen.getByLabelText("Gravity")).toHaveTextContent("0.2");
+    fireEvent.click(screen.getByRole("button", { name: "More gravity" }));
+    expect(change).toHaveBeenLastCalledWith({ gravity: 0.3 });
+    fireEvent.click(screen.getByRole("button", { name: "Less gravity" }));
+    expect(change).toHaveBeenLastCalledWith({ gravity: 0.1 });
+    const least = { ...settings, gravity: 0.05 };
+    rerender(<LobbySettings settings={least} players={1} current={() => least} change={change} />);
+    expect(screen.getByRole("button", { name: "Less gravity" })).toBeDisabled();
+    const most = { ...settings, gravity: 10 };
+    rerender(<LobbySettings settings={most} players={1} current={() => most} change={change} />);
+    expect(screen.getByRole("button", { name: "More gravity" })).toBeDisabled();
+    expect(describeSettings(settings).join()).not.toContain("gravity");
+    expect(describeSettings(most)).toContain("gravity 10");
+  });
+});
+
+describe("tunneling in the settings", () => {
+  afterEach(cleanup);
+
+  it("is turned off without changing anything else", () => {
+    const settings = { ...defaultSettings(), viscosity: 5 };
+    const change = vi.fn();
+    render(<LobbySettings settings={settings} players={1} current={() => settings} change={change} />);
+    fireEvent.click(within(screen.getByRole("group", { name: "Tunneling" })).getByRole("button", { name: "Off" }));
+    expect(change).toHaveBeenCalledWith({ tunnelling: false });
+  });
+});

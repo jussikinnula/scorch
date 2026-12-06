@@ -1,4 +1,4 @@
-import { ExplosionScale, FieldState, SHOTS_INTERVAL, TankState, WallMode } from "../protocol";
+import { DEFAULT_GRAVITY, ExplosionScale, FieldState, SHOTS_INTERVAL, TankState, WallMode } from "../protocol";
 import { SHIELD_RADIUS, shieldMiddle, TANK_HEIGHT, TURRET_LENGTH, widthOf } from "./field";
 import { DEFLECT_COST, GuidanceKind, PARACHUTE_THRESHOLD, REPEL_COST, REPEL_HEIGHT, REPEL_WIDTH } from "../accessories";
 import {
@@ -31,8 +31,14 @@ const ORIGINAL_STEP = 0.0375;
 
 /** How many times a second the simulation moves the projectiles. */
 export const STEPS_PER_SECOND = 60;
-/** The pull of gravity, in pixels a second squared. */
-export const GRAVITY = (0.2 * ORIGINAL_SCALE) / (ORIGINAL_STEP * ORIGINAL_STEP);
+/** The pull of the gravity of a new room (0.2 in the original), in pixels a second squared. */
+export const GRAVITY = (DEFAULT_GRAVITY * ORIGINAL_SCALE) / (ORIGINAL_STEP * ORIGINAL_STEP);
+/**
+ * The pull of gravity on what flies over a field, in pixels a second squared. The Gravity of the original is the
+ * speed a projectile gains downwards each step, in its pixels, as measured (docs/ORIGINAL.md, "Gravity").
+ */
+export const gravityOf = (field: Pick<FieldState, "gravity">) =>
+  ((field.gravity ?? DEFAULT_GRAVITY) * ORIGINAL_SCALE) / (ORIGINAL_STEP * ORIGINAL_STEP);
 /**
  * How much a unit of wind pushes a projectile sideways, in pixels a second squared. Measured from
  * the original (docs/ORIGINAL.md, "Wind"): 0.0005 pixels a step squared at 640x480, so that a wind
@@ -1093,7 +1099,7 @@ const middleOf = (tank: TankState) => ({ x: tank.x, y: tank.y - TANK_HEIGHT / 2 
  */
 function steer(field: FieldState, shot: Shot, dt: number): { vx: number; vy: number; guide?: Guide } {
   const keeps = airKeeps(field.viscosity ?? 0, dt);
-  const free = { vx: shot.vx * keeps + field.wind * WIND_PER_UNIT * dt, vy: shot.vy * keeps + GRAVITY * dt };
+  const free = { vx: shot.vx * keeps + field.wind * WIND_PER_UNIT * dt, vy: shot.vy * keeps + gravityOf(field) * dt };
   const guide = shot.guide;
   if (!guide) return free;
   const alive = (tank: TankState) => tank.energy > 0;
@@ -1285,7 +1291,7 @@ export function stepShots(
       const aside = shot.x - tank.x;
       const above = tank.y - TANK_HEIGHT - shot.y;
       if (Math.abs(aside) > REPEL_WIDTH || above <= 0 || above > REPEL_HEIGHT) continue;
-      const push = tank.repels * GRAVITY * (1 - above / REPEL_HEIGHT);
+      const push = tank.repels * gravityOf(field) * (1 - above / REPEL_HEIGHT);
       const onward = Math.abs(vx) > 1 ? Math.sign(vx) : shot.id % 2 === 0 ? 1 : -1;
       vy -= push * dt;
       vx += onward * push * 0.6 * dt;

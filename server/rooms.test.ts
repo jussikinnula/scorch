@@ -114,7 +114,8 @@ describe("Rooms", () => {
           scale: "normal",
           scoring: "standard",
           tunnelling: true,
-          viscosity: 0
+          viscosity: 0,
+          gravity: 0.2
         },
         players: [],
         screen: true,
@@ -210,7 +211,8 @@ describe("Rooms", () => {
           scale: "normal",
           scoring: "standard",
           tunnelling: false,
-          viscosity: 0
+          viscosity: 0,
+          gravity: 0.2
         }
       });
       joinRoom(screen, "Ann");
@@ -354,7 +356,8 @@ describe("Rooms", () => {
           scale: "normal",
           scoring: "standard",
           tunnelling: false,
-          viscosity: 0
+          viscosity: 0,
+          gravity: 0.2
         }
       });
       joinRoom(screen, "Ann");
@@ -385,7 +388,8 @@ describe("Rooms", () => {
           scale: "normal",
           scoring: "standard",
           tunnelling: false,
-          viscosity: 0
+          viscosity: 0,
+          gravity: 0.2
         }
       });
       expect(state(screen).phase).toBe("playing");
@@ -414,7 +418,8 @@ describe("Rooms", () => {
           scale: "normal",
           scoring: "standard",
           tunnelling: false,
-          viscosity: 0
+          viscosity: 0,
+          gravity: 0.2
         }
       });
       expect(state(ann).settings).toEqual({
@@ -432,7 +437,8 @@ describe("Rooms", () => {
         scale: "normal",
         scoring: "standard",
         tunnelling: false,
-        viscosity: 0
+        viscosity: 0,
+        gravity: 0.2
       });
 
       rooms.handle(screen, {
@@ -452,7 +458,8 @@ describe("Rooms", () => {
           scale: "normal",
           scoring: "standard",
           tunnelling: false,
-          viscosity: 0
+          viscosity: 0,
+          gravity: 0.2
         }
       });
       expect(errors(screen)).toEqual([{ type: "error", code: "not-allowed", re: "settings" }]);
@@ -471,7 +478,8 @@ describe("Rooms", () => {
         scale: "normal",
         scoring: "standard",
         tunnelling: false,
-        viscosity: 0
+        viscosity: 0,
+        gravity: 0.2
       });
     });
 
@@ -497,7 +505,8 @@ describe("Rooms", () => {
           scale: "normal",
           scoring: "standard",
           tunnelling: false,
-          viscosity: 0
+          viscosity: 0,
+          gravity: 0.2
         }
       });
       expect(errors(screen)).toEqual([{ type: "error", code: "wrong-phase", re: "settings" }]);
@@ -539,7 +548,8 @@ describe("Rooms", () => {
             scale: "normal",
             scoring: "standard",
             tunnelling: false,
-            viscosity: 0
+            viscosity: 0,
+            gravity: 0.2
           }
         });
         expect(errors(who)).toEqual([
@@ -565,7 +575,8 @@ describe("Rooms", () => {
           scale: "normal",
           scoring: "standard",
           tunnelling: true,
-          viscosity: 0
+          viscosity: 0,
+          gravity: 0.2
         }
       });
       expect(state(screen).players).toHaveLength(2);
@@ -784,7 +795,8 @@ describe("Rooms", () => {
           scale: "normal",
           scoring: "standard",
           tunnelling: false,
-          viscosity: 0
+          viscosity: 0,
+          gravity: 0.2
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -827,7 +839,8 @@ describe("Rooms", () => {
           scale: "normal",
           scoring: "standard",
           tunnelling: false,
-          viscosity: 0
+          viscosity: 0,
+          gravity: 0.2
         }
       });
       joinRoom(screen, "Ann");
@@ -939,7 +952,8 @@ describe("Rooms", () => {
           scale: "normal",
           scoring: "standard",
           tunnelling: false,
-          viscosity: 0
+          viscosity: 0,
+          gravity: 0.2
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1327,7 +1341,8 @@ describe("Rooms", () => {
           scale: "normal",
           scoring: "standard",
           tunnelling: false,
-          viscosity: 0
+          viscosity: 0,
+          gravity: 0.2
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1364,7 +1379,8 @@ describe("Rooms", () => {
           scale: "normal",
           scoring: "standard",
           tunnelling: false,
-          viscosity: 0
+          viscosity: 0,
+          gravity: 0.2
         }
       } as never);
     });
@@ -1461,7 +1477,8 @@ describe("Rooms", () => {
           scale: "normal",
           scoring: "standard",
           tunnelling: false,
-          viscosity: 0
+          viscosity: 0,
+          gravity: 0.2
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1588,7 +1605,8 @@ describe("Rooms", () => {
           scale: "normal",
           scoring: "standard",
           tunnelling: false,
-          viscosity: 0
+          viscosity: 0,
+          gravity: 0.2
         }
       });
       const ann = joinRoom(screen, "Ann");
@@ -1804,7 +1822,8 @@ describe("Rooms", () => {
           scale: "normal",
           scoring: "standard",
           tunnelling: false,
-          viscosity: 0
+          viscosity: 0,
+          gravity: 0.2
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1837,7 +1856,8 @@ describe("Rooms", () => {
           scale: "normal",
           scoring: "standard",
           tunnelling: false,
-          viscosity: 0
+          viscosity: 0,
+          gravity: 0.2
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1917,6 +1937,7 @@ describe("Rooms", () => {
           scoring: "standard",
           tunnelling: false,
           viscosity: 0,
+          gravity: 0.2,
           ...more
         }
       });
@@ -2097,6 +2118,12 @@ describe("Rooms", () => {
       expect(last(cid, "weapons").counts).toEqual({ missile: 5 });
     });
 
+    it("tells the air viscosity and the gravity of the room with the field", () => {
+      const { screen, players } = startGame(100000, { viscosity: 3, gravity: 1 });
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      expect(last(screen, "field").field).toMatchObject({ viscosity: 3, gravity: 1 });
+    });
+
     it("fires with a Contact Trigger, which a shot uses up only where projectiles burrow", () => {
       const { screen, players } = startGame(100000, { tunnelling: true });
       const [ann] = players;
@@ -2167,7 +2194,8 @@ describe("Rooms", () => {
         scale: "normal",
         scoring: "standard",
         tunnelling: false,
-        viscosity: 0
+        viscosity: 0,
+        gravity: 0.2
       });
       const [ann] = players;
       rooms.handle(ann, { type: "buy", weapon: "nuke" });

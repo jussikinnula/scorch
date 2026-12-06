@@ -353,7 +353,8 @@ describe("a hotseat game", () => {
           scale: "normal",
           scoring: "standard",
           tunnelling: false,
-          viscosity: 0
+          viscosity: 0,
+          gravity: 0.2
         }
       });
       window.location.hash = `#/join/${token}`;
@@ -585,7 +586,8 @@ describe("a hotseat game", () => {
           scale: "normal",
           scoring: "standard",
           tunnelling: false,
-          viscosity: 0
+          viscosity: 0,
+          gravity: 0.2
         }
       });
       host.send({ type: "start" });
@@ -624,7 +626,8 @@ describe("a hotseat game", () => {
           scale: "normal",
           scoring: "standard",
           tunnelling: false,
-          viscosity: 0
+          viscosity: 0,
+          gravity: 0.2
         }
       });
       await joinAs("Ann");
@@ -779,7 +782,8 @@ describe("a hotseat game", () => {
           scale: "normal",
           scoring: "standard",
           tunnelling: false,
-          viscosity: 0
+          viscosity: 0,
+          gravity: 0.2
         }
       });
       window.location.hash = `#/join/${token}`;

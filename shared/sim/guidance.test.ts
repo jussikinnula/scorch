@@ -179,6 +179,15 @@ describe("Ballistic Guidance", () => {
     }
   });
 
+  it("counts with the gravity of the field", () => {
+    const usual = flatField(600, [{ x: 200, angle: 45 }, { x: 600 }]);
+    const field = { ...usual, gravity: 0.5 };
+    const power = ballisticPower(field, field.tanks[0], field.tanks[1]);
+    expect(power).toBeGreaterThan(ballisticPower(usual, usual.tanks[0], usual.tanks[1])! * 1.4);
+    const { events } = fly(field, launch({ ...field.tanks[0], power: power! }, 1, "baby-missile"));
+    expect(events).toContainEqual(expect.objectContaining({ event: "damage", id: 1 }));
+  });
+
   it("does not mind what is in the way, as in the original", () => {
     const field = flatField(600, [{ x: 200, angle: 45 }, { x: 900 }]);
     const open = ballisticPower(field, field.tanks[0], field.tanks[1]);

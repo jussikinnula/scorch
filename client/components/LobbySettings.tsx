@@ -14,6 +14,7 @@ import {
   SCORING_MODES,
   WALL_SETTINGS,
   WallSetting,
+  GRAVITIES,
   MAX_VISCOSITY,
   WIND_STEP
 } from "../../shared/protocol";
@@ -270,7 +271,7 @@ export default function LobbySettings({ settings, players, current, change, solo
           type="button"
           className={`button button--small${settings.tunnelling ? "" : " button--chosen"}`}
           aria-pressed={!settings.tunnelling}
-          onClick={() => change({ tunnelling: false, viscosity: 0 })}
+          onClick={() => change({ tunnelling: false })}
         >
           Off
         </button>
@@ -301,6 +302,30 @@ export default function LobbySettings({ settings, players, current, change, solo
           aria-label="Thicker air"
           onClick={() => change({ viscosity: Math.min(MAX_VISCOSITY, current().viscosity + 1) })}
           disabled={settings.viscosity >= MAX_VISCOSITY}
+        >
+          +
+        </button>
+      </div>
+      <div className="stepper">
+        <span id="gravity">Gravity</span>
+        <button
+          type="button"
+          className="button button--small"
+          aria-label="Less gravity"
+          onClick={() => change({ gravity: GRAVITIES[Math.max(0, GRAVITIES.indexOf(current().gravity) - 1)] })}
+          disabled={settings.gravity <= GRAVITIES[0]}
+        >
+          −
+        </button>
+        <output aria-labelledby="gravity">{settings.gravity}</output>
+        <button
+          type="button"
+          className="button button--small"
+          aria-label="More gravity"
+          onClick={() =>
+            change({ gravity: GRAVITIES[Math.min(GRAVITIES.length - 1, GRAVITIES.indexOf(current().gravity) + 1)] })
+          }
+          disabled={settings.gravity >= GRAVITIES[GRAVITIES.length - 1]}
         >
           +
         </button>

@@ -21,6 +21,7 @@ import {
   explosionTime,
   FUNKY_GAP,
   GRAVITY,
+  gravityOf,
   ROLLER_SPEED,
   ROLLER_TIME,
   launch,
@@ -371,6 +372,33 @@ describe("air viscosity", () => {
     const thick = landing(5);
     expect(thick).toBeGreaterThan(200);
     expect(thick).toBeLessThan(200 + (still - 200) / 2);
+  });
+});
+
+describe("gravity", () => {
+  it("pulls a projectile down as hard as the Gravity of the original says: so many of its pixels a step, each step", () => {
+    const fall = (gravity?: number) => {
+      const field = { ...flatField(700), ...(gravity === undefined ? {} : { gravity }) };
+      let shots: Shot[] = [{ id: 1, owner: 9, weapon: "missile", x: 100, y: 10, vx: 0, vy: 0 }];
+      for (let i = 0; i < 6; i++) shots = stepShots(field, shots).shots;
+      return shots[0].vy;
+    };
+    // A tenth of a second is 1 / 0.375 steps of the original, and a pixel of the original a step is 2 / 0.0375 of ours a second
+    for (const gravity of [0.05, 0.2, 1, 10]) expect(fall(gravity)).toBeCloseTo((gravity / 0.375) * (2 / 0.0375), 6);
+    // 0.2, the default of the original, when the field does not tell
+    expect(fall()).toBeCloseTo(fall(0.2), 9);
+    expect(gravityOf({})).toBe(GRAVITY);
+  });
+
+  it("makes a shot fly as much further as it is weaker", () => {
+    const reach = (gravity: number) => {
+      const field = { ...flatField(600, [{ x: 100, angle: 45, power: 200 }]), gravity };
+      const { events } = fly(field, launch(field.tanks[0], 1));
+      return (events.find((event) => event.event === "explode") as Extract<ShotEvent, { event: "explode" }>).x - 100;
+    };
+    expect(reach(0.1) / reach(0.2)).toBeGreaterThan(1.8);
+    expect(reach(0.1) / reach(0.2)).toBeLessThan(2.2);
+    expect(reach(0.5)).toBeLessThan(reach(0.2) / 2);
   });
 });
 

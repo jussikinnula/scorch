@@ -40,6 +40,18 @@ describe("computer tank aiming", () => {
     expect(chooseAim(request)).toBeNull();
   });
 
+  it("aims harder the heavier the gravity of the field is", () => {
+    const field = battlefield(0, 650);
+    const request = { shooter: 0, difficulty: "normal" as const, seed: 1, weapon: DEFAULT_WEAPON };
+    const usual = chooseAim({ ...request, field })!.power;
+    expect(chooseAim({ ...request, field: { ...field, gravity: 0.5 } })!.power).toBeGreaterThan(usual * 1.3);
+    expect(chooseAim({ ...request, field: { ...field, gravity: 0.05 } })!.power).toBeLessThan(usual * 0.7);
+    // On Hard the shot is tried out with the gravity of the field, and lands near
+    const heavy = { ...field, gravity: 0.5 };
+    const aim = chooseAim({ ...request, difficulty: "hard", field: heavy })!;
+    expect(Math.abs(650 - impact(heavy, aim))).toBeLessThan(60);
+  });
+
   it("lands closer on Hard across fixed distances and winds without mutating the real field", () => {
     const cases = [
       { wind: 0, x: 520 },

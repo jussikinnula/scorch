@@ -260,6 +260,26 @@ Measured with shots straight up (angle 90) at powers of 250–500, Trace Paths o
 - **Changing Wind moves the wind a few units after every shot.** In a game with it on, the wind before each of 26 shots was 19, 17, 18, 23, 18, 16, 18, 18, 22, 26, 25, 24, 25, 22, 24, 26, 30, 35, 36, 35, 37, 34, 32, 37, 39 and 38: each change was between -5 and 5, and the wind wandered rather than jumped. SCORCH changes it by a whole number from -5 to 5, any of them as often (`changeWind` in `shared/sim/field.ts`). (`tools/original/cwind.py`)
 - Not measured: whether the push grows with the resolution as the speed of a shot does (SCORCH scales it with the field, as it does gravity).
 
+### Gravity
+
+Measured with Baby Missiles at an angle of 60 degrees, Trace Paths on and no wind, at Gravities of 0.05, 0.1, 0.5, 1, 2, 5 and 10 (a game at each, with a shot by each player at a power of 150 to 1000; `grav.py` and `gfit.py` in the scratch of the measurement). The pull of a step was fitted to the trace of each shot, with the speed measured before ("Ballistics").
+
+- **The Gravity is the speed a projectile gains downwards each step, in pixels**: 0.2 at the default, as measured before, and as much more or less as the setting says over its whole range.
+
+| Gravity | Pull of a step, fitted |
+| ------- | ---------------------- |
+| 0.05    | 0.051, 0.052           |
+| 0.1     | 0.099                  |
+| 0.5     | 0.46, 0.48             |
+| 1       | 0.96, 0.98             |
+| 2       | 1.91, 1.97             |
+| 5       | 4.7                    |
+| 10      | 8.8, 9.3               |
+
+- The traces at 2 and less fitted within about a pixel. At 5 and 10 a shot moves tens of pixels in a step and the trace is a few straight lines, so those fits are rough (3 to 7 pixels); nothing in them says the pull is not the setting there too.
+- Not measured: whether the tanks and the dirt fall faster with more Gravity. The configuration has a delay of its own for the falling (`FALLING_DELAY`), and in SCORCH the fall of the tanks and of the dirt does not follow the Gravity.
+- The manual gives the range as 0.05 to 10. SCORCH offers 0.05, 0.1, 0.2, 0.3, 0.5, 1, 2, 5 and 10: the steps are our own. The bombs of a Funky Bomb are thrown as fast as at the default, so they fly further in a weak gravity: our own, too.
+
 ### Air viscosity
 
 Measured with Baby Missiles at angles of 45 to 75 degrees and powers of 300 to 1000, Trace Paths on and no wind, at Air Viscosities of 1, 2, 3, 5, 10, 15 and 20 (two games at most of the settings, each with a shot by each player; `visc.py` and `vfit.py` in the scratch of the measurement). A model was fitted to the trace of each shot, with the speed and the gravity measured before ("Ballistics") and only the start and the drag free:

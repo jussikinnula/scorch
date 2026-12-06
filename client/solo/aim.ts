@@ -1,4 +1,4 @@
-import { FieldState, MAX_ANGLE, MIN_ANGLE, TankState } from "../../shared/protocol";
+import { DEFAULT_GRAVITY, FieldState, MAX_ANGLE, MIN_ANGLE, TankState } from "../../shared/protocol";
 import { launch, stepShots, STEPS_PER_SECOND } from "../../shared/sim/shots";
 import { createRandom, randomInteger } from "../../shared/sim/random";
 
@@ -43,7 +43,9 @@ export function chooseAim({ field, shooter, difficulty, weapon, seed, attempt }:
   if (difficulty === "easy") return result(aim(randomInteger(random, 22, 86), maxPower * (0.25 + 0.6 * random())));
 
   const distance = Math.abs(tank.x - target.x);
-  const estimate = 1000 * Math.sqrt(distance / (field.width * 3.125));
+  // The power a distance takes grows with the square root of the gravity, and the time of the flight shrinks with it
+  const heavier = Math.sqrt((field.gravity ?? DEFAULT_GRAVITY) / DEFAULT_GRAVITY);
+  const estimate = 1000 * Math.sqrt(distance / (field.width * 3.125)) * heavier;
   if (difficulty === "normal") {
     const correction = attempt?.target === target.id ? (target.x - attempt.impactX) * direction : null;
     const elevation = attempt && correction !== null ? (direction === 1 ? attempt.angle : 180 - attempt.angle) : 52;
@@ -62,7 +64,7 @@ export function chooseAim({ field, shooter, difficulty, weapon, seed, attempt }:
     let shots = [launch({ ...tank, ...candidate }, 1, weapon)];
     let closest = Infinity;
     let hit = 0;
-    for (let i = 0; i < STEPS_PER_SECOND * 9 && shots.length; i++) {
+    for (let i = 0; i < (STEPS_PER_SECOND * 9) / Math.min(1, heavier) && shots.length; i++) {
       const next = stepShots(copy, shots);
       shots = next.shots;
       for (const event of next.events) {
