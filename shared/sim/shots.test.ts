@@ -346,6 +346,34 @@ describe("tunneling", () => {
   });
 });
 
+describe("air viscosity", () => {
+  it("slows a projectile down as much as in the original", () => {
+    // In the original the speed is divided by 1 + viscosity / 36 every step, and a second has 1 / 0.0375 steps
+    const flight = (viscosity: number) => {
+      const field = { ...flatField(600), viscosity };
+      let shots: Shot[] = [{ id: 1, owner: 9, weapon: "missile", x: 100, y: 100, vx: 900, vy: 0 }];
+      for (let i = 0; i < STEPS_PER_SECOND; i++) shots = stepShots(field, shots).shots;
+      return shots[0];
+    };
+    expect(flight(0).vx).toBe(900);
+    for (const viscosity of [1, 5, 20]) {
+      expect(flight(viscosity).vx / 900).toBeCloseTo(Math.pow(36 / (36 + viscosity), 1 / 0.0375), 6);
+    }
+  });
+
+  it("makes a shot fall shorter", () => {
+    const landing = (viscosity: number) => {
+      const field = { ...flatField(600, [{ x: 200, angle: 45, power: 400 }]), viscosity };
+      const { events } = fly(field, launch(field.tanks[0], 1));
+      return (events.find((event) => event.event === "explode") as Extract<ShotEvent, { event: "explode" }>).x;
+    };
+    const still = landing(0);
+    const thick = landing(5);
+    expect(thick).toBeGreaterThan(200);
+    expect(thick).toBeLessThan(200 + (still - 200) / 2);
+  });
+});
+
 describe("the damage of an explosion", () => {
   const tank: TankState = { id: 0, x: 500, y: 600, angle: 45, power: 500, energy: 100, shield: 0, shieldMax: 0 };
   const middle = 600 - TANK_HEIGHT / 2;

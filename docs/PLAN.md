@@ -333,13 +333,15 @@ Auto Defense is in the shop at the price of the original, by the rounds left and
 
 Tunneling, as a setting that is on by default: a projectile that lands in the dirt burrows into it about as deep as in the original before it explodes. The Contact Trigger is armed for a shot on the controller or with the minus key, and makes its projectiles explode where they land (docs/ORIGINAL.md, "Tunneling").
 
+Air Viscosity, as a setting from 0 to 20 that is 0 by default: the air slows down everything that flies as much as in the original (docs/ORIGINAL.md, "Air viscosity").
+
 **Phase 5 – Finishing.** Teams (Standard, Corporate, Vicious), the Synchronous mode, Free Market, the skies and the hostile environment (lightning), sound effects (launches and explosions by weapon, see 3.7), the ready-made comments of the tanks, a spectator mode, the damage of the tank and the DANGER light on the controller (see 4.7). The look of the original for the whole user interface, and a weapon menu of our own in place of the plain dropdown (see 4.7, "The look of the original").
 
 Online is phase 3 on purpose: with hotseat the core of the game can be played and tuned in the same room before the demands of a public service come along. The architecture is still the same from the start, so phase 3 is new views and joining logic, not a rewrite.
 
 ### Versions, and what is left for 1.0.0
 
-The versions are counted from 0.1.0, which is everything made before 4 December 2026 (see `CHANGELOG.md`, and `AGENTS.md` for how a version is chosen). Version 1.0.0 is the game with the core of the original done. What is left of that core are the issues with the label `1.0.0`: air viscosity (#27).
+The versions are counted from 0.1.0, which is everything made before 4 December 2026 (see `CHANGELOG.md`, and `AGENTS.md` for how a version is chosen). Version 1.0.0 is the game with the core of the original done. What is left of that core are the issues with the label `1.0.0`: none are open now.
 
 ### What to do next
 

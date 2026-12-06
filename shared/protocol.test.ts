@@ -41,7 +41,8 @@ describe("isClientMessage", () => {
           walls: "none",
           scale: "normal",
           scoring: "standard",
-          tunnelling: false
+          tunnelling: false,
+          viscosity: 0
         }
       },
       { type: "lobby" },
@@ -109,7 +110,8 @@ describe("isClientMessage", () => {
           walls: "none",
           scale: "normal",
           scoring: "standard",
-          tunnelling: false
+          tunnelling: false,
+          viscosity: 0
         }
       },
       {
@@ -128,9 +130,12 @@ describe("isClientMessage", () => {
           walls: "none",
           scale: "normal",
           scoring: "standard",
-          tunnelling: false
+          tunnelling: false,
+          viscosity: 0
         }
       },
+      { type: "settings", settings: { ...defaultSettings(), viscosity: 21 } },
+      { type: "settings", settings: { ...defaultSettings(), viscosity: 2.5 } },
       { type: "settings", settings: { maxPlayers: 8 } },
       { type: "settings", settings: { maxPlayers: 8, rounds: 10 } },
       {
@@ -149,7 +154,8 @@ describe("isClientMessage", () => {
           walls: "none",
           scale: "normal",
           scoring: "standard",
-          tunnelling: false
+          tunnelling: false,
+          viscosity: 0
         }
       },
       {
@@ -168,7 +174,8 @@ describe("isClientMessage", () => {
           walls: "none",
           scale: "normal",
           scoring: "standard",
-          tunnelling: false
+          tunnelling: false,
+          viscosity: 0
         }
       },
       {
@@ -187,7 +194,8 @@ describe("isClientMessage", () => {
           walls: "none",
           scale: "normal",
           scoring: "standard",
-          tunnelling: false
+          tunnelling: false,
+          viscosity: 0
         }
       },
       { type: "kick" },
@@ -238,7 +246,8 @@ describe("isRoomSettings", () => {
         walls: "none",
         scale: "normal",
         scoring: "standard",
-        tunnelling: false
+        tunnelling: false,
+        viscosity: 0
       })
     ).toBe(true);
     expect(
@@ -256,7 +265,8 @@ describe("isRoomSettings", () => {
         walls: "none",
         scale: "normal",
         scoring: "standard",
-        tunnelling: false
+        tunnelling: false,
+        viscosity: 0
       })
     ).toBe(true);
     expect(isRoomSettings({ maxPlayers: 2, rounds: 1 })).toBe(false);
@@ -275,7 +285,8 @@ describe("isRoomSettings", () => {
         walls: "none",
         scale: "normal",
         scoring: "standard",
-        tunnelling: false
+        tunnelling: false,
+        viscosity: 0
       })
     ).toBe(true);
     expect(
@@ -293,7 +304,8 @@ describe("isRoomSettings", () => {
         walls: "none",
         scale: "normal",
         scoring: "standard",
-        tunnelling: false
+        tunnelling: false,
+        viscosity: 0
       })
     ).toBe(true);
     for (const maxWind of [undefined, -1, 501, 0.5, "200"]) {
@@ -317,7 +329,8 @@ describe("isRoomSettings", () => {
         walls: "none",
         scale: "normal",
         scoring: "standard",
-        tunnelling: false
+        tunnelling: false,
+        viscosity: 0
       })
     ).toBe(true);
     expect(
@@ -335,7 +348,8 @@ describe("isRoomSettings", () => {
         walls: "none",
         scale: "normal",
         scoring: "standard",
-        tunnelling: false
+        tunnelling: false,
+        viscosity: 0
       })
     ).toBe(false);
     expect(isRoomSettings({ maxPlayers: 8, rounds: 2.5 })).toBe(false);
@@ -359,7 +373,8 @@ describe("the settings of the economy", () => {
     walls: "none",
     scale: "normal",
     scoring: "standard",
-    tunnelling: false
+    tunnelling: false,
+    viscosity: 0
   };
 
   it("have a chance of 0 to 100 per cent that dirt stays in the air", () => {
@@ -381,7 +396,8 @@ describe("the settings of the economy", () => {
         walls: "none",
         scale: "normal",
         scoring: "standard",
-        tunnelling: false
+        tunnelling: false,
+        viscosity: 0
       })
     ).toBe(true);
     for (const interest of [undefined, -1, 31, 2.5]) expect(isRoomSettings({ ...settings, interest })).toBe(false);
@@ -415,7 +431,8 @@ describe("the walls of a room", () => {
     suspendDirt: 0,
     scale: "normal",
     scoring: "standard",
-    tunnelling: false
+    tunnelling: false,
+    viscosity: 0
   };
 
   it("are those of the original: one of the walls, or random or erratic", () => {
@@ -496,7 +513,8 @@ describe("the version of the protocol", () => {
     23: "e64af98160780e5a",
     24: "ebbbaa9caf807c31",
     25: "f5e78310f1e2f3f7",
-    26: "57b2fd394484bad9"
+    26: "57b2fd394484bad9",
+    27: "0c24cc2b6a822ba2"
   };
 
   it("is raised when the protocol changes", () => {

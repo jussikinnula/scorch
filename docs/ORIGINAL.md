@@ -260,6 +260,28 @@ Measured with shots straight up (angle 90) at powers of 250–500, Trace Paths o
 - **Changing Wind moves the wind a few units after every shot.** In a game with it on, the wind before each of 26 shots was 19, 17, 18, 23, 18, 16, 18, 18, 22, 26, 25, 24, 25, 22, 24, 26, 30, 35, 36, 35, 37, 34, 32, 37, 39 and 38: each change was between -5 and 5, and the wind wandered rather than jumped. SCORCH changes it by a whole number from -5 to 5, any of them as often (`changeWind` in `shared/sim/field.ts`). (`tools/original/cwind.py`)
 - Not measured: whether the push grows with the resolution as the speed of a shot does (SCORCH scales it with the field, as it does gravity).
 
+### Air viscosity
+
+Measured with Baby Missiles at angles of 45 to 75 degrees and powers of 300 to 1000, Trace Paths on and no wind, at Air Viscosities of 1, 2, 3, 5, 10, 15 and 20 (two games at most of the settings, each with a shot by each player; `visc.py` and `vfit.py` in the scratch of the measurement). A model was fitted to the trace of each shot, with the speed and the gravity measured before ("Ballistics") and only the start and the drag free:
+
+- **Each step the speed is multiplied by a part that the viscosity sets**, in both directions, before gravity pulls. Every trace fitted within half a pixel; a drag that grows with the square of the speed fitted much worse. The shot loses its speed to the side and falls almost straight down at a slow speed that it does not pass, a few times slower the thicker the air.
+- **The part lost in a step is viscosity / (viscosity + 36)**, i.e. the speed is divided by 1 + viscosity / 36:
+
+| Viscosity | Lost in a step, measured | viscosity / (viscosity + 36) |
+| --------- | ------------------------ | ---------------------------- |
+| 1         | 0.020, 0.027             | 0.027                        |
+| 2         | 0.052                    | 0.053                        |
+| 3         | 0.078                    | 0.077                        |
+| 5         | 0.124, 0.124, 0.125      | 0.122                        |
+| 10        | 0.21 to 0.23             | 0.217                        |
+| 15        | 0.294, 0.294             | 0.294                        |
+| 20        | 0.364, 0.367             | 0.357                        |
+
+- The 36 is our fit, not a number read from the game. Not measured: whether the drag of a step depends on the graphics mode, as the speed does.
+- The manual says that Ballistic Guidance and some of the computer players do not correct for viscous air.
+
+SCORCH does the same (`airKeeps` in `shared/sim/shots.ts`): over each step of its own, a projectile in the air keeps the part of its speed that the steps of the original in that time would leave. It slows down everything that flies by gravity. Ballistic Guidance does not correct for it, as in the original. The computer players of normal level correct their aim from where their last shot landed, and those of hard level try their shots with the simulation itself, so both follow the air.
+
 ### Damage
 
 Measured with Baby Missiles and Tanks Fall off, reading the energy of a tank from the status bar on its turn (Max is ten times the energy).
