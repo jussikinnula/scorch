@@ -329,13 +329,15 @@ All the guidance systems of the original are in the game: Heat Guidance, Ballist
 
 The host chooses the scoring of the original: Basic, Standard or Greedy, with the points measured from the original. The standings show the points each player has scored, or with Greedy scoring its net worth, as the rankings of the original do (docs/ORIGINAL.md, "Scoring").
 
+Auto Defense is in the shop at the price of the original, by the rounds left and the interest. Its owner chooses a shield in the shop, and one of it goes up by itself at the start of each round (docs/ORIGINAL.md, "Auto Defense").
+
 **Phase 5 – Finishing.** Teams (Standard, Corporate, Vicious), the Synchronous mode, Free Market, the skies and the hostile environment (lightning), sound effects (launches and explosions by weapon, see 3.7), the ready-made comments of the tanks, a spectator mode, the damage of the tank and the DANGER light on the controller (see 4.7). The look of the original for the whole user interface, and a weapon menu of our own in place of the plain dropdown (see 4.7, "The look of the original").
 
 Online is phase 3 on purpose: with hotseat the core of the game can be played and tuned in the same room before the demands of a public service come along. The architecture is still the same from the start, so phase 3 is new views and joining logic, not a rewrite.
 
 ### Versions, and what is left for 1.0.0
 
-The versions are counted from 0.1.0, which is everything made before 4 December 2026 (see `CHANGELOG.md`, and `AGENTS.md` for how a version is chosen). Version 1.0.0 is the game with the core of the original done. What is left of that core are the issues with the label `1.0.0`: Auto Defense (#24), the Contact Trigger (#25) and air viscosity (#27).
+The versions are counted from 0.1.0, which is everything made before 4 December 2026 (see `CHANGELOG.md`, and `AGENTS.md` for how a version is chosen). Version 1.0.0 is the game with the core of the original done. What is left of that core are the issues with the label `1.0.0`: the Contact Trigger (#25) and air viscosity (#27).
 
 ### What to do next
 

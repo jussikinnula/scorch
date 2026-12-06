@@ -95,7 +95,11 @@ export default function Controller({
   // The reload of the tank that is going on, as the server told it
   const [reload, setReload] = useState({ until: 0, time: 0 });
   /** The weapons of the player and the one the tank fires next, once the server has told them. */
-  const [weapons, setWeapons] = useState<{ selected: string; counts: Record<string, number> } | null>(null);
+  const [weapons, setWeapons] = useState<{
+    selected: string;
+    counts: Record<string, number>;
+    defense?: string;
+  } | null>(null);
   // What the player last said, as the server showed it, for as long as the bubble is on the screen
   const { bubbles, say: showBubble, clear: clearBubbles } = useBubbles();
   const said: string | undefined = self === null ? undefined : bubbles[self];
@@ -179,7 +183,7 @@ export default function Controller({
     } else if (message.type === "reload") {
       setReload({ until: performance.now() + message.time, time: message.time });
     } else if (message.type === "weapons") {
-      setWeapons({ selected: message.selected, counts: message.counts });
+      setWeapons({ selected: message.selected, counts: message.counts, defense: message.defense });
     } else if (message.type === "say" && message.id === selfNow.current) {
       showBubble(message.id, message.text);
     } else if (message.type === "error") {
@@ -228,6 +232,8 @@ export default function Controller({
 
   /** Uses an accessory of the tank: a battery, or a shield to put up. */
   const useItem = (item: string) => api.send({ type: "use", item });
+  // In the classic mode a shield or a battery is used only on the player's own turn, before the shot, as in the original
+  const canUseNow = energy > 0 && result === null && (state?.settings.turns === "live" || myTurn);
 
   /** Chooses the weapon the tank fires next. It is shown at once; the server answers with what the tank really has. */
   const chooseWeapon = (weapon: string) => {
@@ -284,7 +290,7 @@ export default function Controller({
       case "moving":
         return setMoving(action.on && canMoveNow);
       case "battery":
-        if ((weapons?.counts.battery ?? 0) > 0 && energy < MAX_ENERGY) useItem("battery");
+        if (canUseNow && (weapons?.counts.battery ?? 0) > 0 && energy < MAX_ENERGY) useItem("battery");
         return;
       case "guidance": {
         // G goes through those the player has, and back to none
@@ -400,6 +406,7 @@ export default function Controller({
                   energy={energy}
                   shield={shield}
                   onUse={useItem}
+                  disabled={!canUseNow}
                   opener={openInventory}
                 />
               )}
@@ -549,7 +556,15 @@ export default function Controller({
           )}
           {mobile && fuel > 0 && <MoveControl fuel={fuel} disabled={!canMoveNow} onMove={moveTank} />}
           <FireControl reloadedAt={reload.until} reloadTime={reload.time} waiting={waiting} onFire={fire} />
-          {weapons && <GearControl counts={weapons.counts} energy={energy} shield={shield} onUse={useItem} />}
+          {weapons && (
+            <GearControl
+              counts={weapons.counts}
+              energy={energy}
+              shield={shield}
+              onUse={useItem}
+              disabled={!canUseNow}
+            />
+          )}
           <SayControl onSay={(text) => api.send({ type: "say", text })} />
           {said !== undefined && (
             <p className="note" role="status">
@@ -570,6 +585,10 @@ export default function Controller({
             time={shopTime}
             armsLevel={state.settings.armsLevel}
             mobile={canMove(me.tank)}
+            roundsLeft={state.settings.rounds - state.round}
+            interest={state.settings.interest}
+            defense={weapons?.defense ?? null}
+            onDefense={(shield) => api.send({ type: "defense", shield })}
             onBuy={(weapon) => api.send({ type: "buy", weapon })}
             onSell={(weapon) => api.send({ type: "sell", weapon })}
             onReady={() => api.send({ type: "ready" })}

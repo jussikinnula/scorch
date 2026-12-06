@@ -91,20 +91,38 @@ export const SELL_RATE = 0.8;
 /** How many of a weapon are sold at a time: a bundle, or what the player has left of one. */
 export const sellCount = (weapon: Item, owned: number) => Math.min(owned, weapon.bundle);
 
-/** What the shop pays for a number of a weapon. */
-export const sellPrice = (weapon: Item, count: number) =>
-  Math.floor((weapon.price / weapon.bundle) * count * SELL_RATE);
+/** What the shop pays for a number of a weapon, at the price it is sold at now. */
+export const sellPrice = (weapon: Item, count: number, price = weapon.price) =>
+  Math.floor((price / weapon.bundle) * count * SELL_RATE);
+
+/**
+ * What Auto Defense costs, which lasts for the rest of the game: as measured from the original, $1,500 for
+ * each round that is left, each round after the next counted at what it is worth now with the interest of
+ * the room (docs/ORIGINAL.md, "Auto Defense"). With no interest the original asks only $1,500, however many
+ * rounds are left: that is measured too.
+ */
+export function autoDefensePrice(roundsLeft: number, percent: number) {
+  const base = findAccessory("auto-defense")!.price;
+  if (percent <= 0) return base;
+  let price = 0;
+  for (let round = 0; round < Math.max(1, roundsLeft); round++) price += base / (1 + percent / 100) ** round;
+  return Math.floor(price + 1e-9);
+}
+
+/** What an item costs in the shop now, with so many rounds left in a room of an interest rate: only Auto Defense changes. */
+export const priceNow = (item: Item, roundsLeft: number, percent: number) =>
+  item.id === "auto-defense" ? autoDefensePrice(roundsLeft, percent) : item.price;
 
 /**
  * What a player is worth, which Greedy scoring ranks the players by: the money, and what the shop
  * would pay for everything the player has. The original counts the items at four fifths of their
  * price, as measured, which is what our shop pays for them.
  */
-export function netWorth(money: number, owned: Record<string, number>) {
+export function netWorth(money: number, owned: Record<string, number>, price = (item: Item) => item.price) {
   let worth = money;
   for (const [id, count] of Object.entries(owned)) {
     const item = findItem(id);
-    if (item && Number.isFinite(item.bundle) && count > 0) worth += sellPrice(item, count);
+    if (item && Number.isFinite(item.bundle) && count > 0) worth += sellPrice(item, count, price(item));
   }
   return worth;
 }

@@ -16,7 +16,7 @@
  * - guidance: steers the next shot that the player fires with it (shared/sim/guidance.ts). It is used up only by a
  *   shot it can steer.
  */
-export type AccessoryKind = "parachute" | "battery" | "fuel" | "shield" | "guidance";
+export type AccessoryKind = "parachute" | "battery" | "fuel" | "shield" | "guidance" | "auto";
 
 /**
  * How a guidance system steers a shot, as the manual of the original tells (docs/ORIGINAL.md, "Guidance"):
@@ -153,6 +153,18 @@ export const ACCESSORIES: readonly Accessory[] = [
     strength: 200,
     repels: 2.6,
     laserproof: true
+  },
+  {
+    id: "auto-defense",
+    name: "Auto Defense",
+    kind: "auto",
+    // The price of the manual, for a game with one round left: the shop asks more for more rounds (autoDefensePrice)
+    price: 1500,
+    bundle: 1,
+    armsLevel: 3,
+    strength: 0,
+    // Once bought, it lasts for the rest of the game
+    most: 1
   }
 ];
 

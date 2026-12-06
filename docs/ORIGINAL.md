@@ -223,7 +223,7 @@ The prices from Baby Missile to Digger were checked on the buying screen **(seen
 | Fuel Tank          | $10,000 | 10     | 3    | 10 units of fuel each                                                                              |
 | Contact Trigger    | $1,000  | 25     | 3    | The projectile explodes on contact instead of tunnelling; one covers all warheads of a shot        |
 
-All of these prices were checked on the buying screen **(seen)**, and they match the manual except for one: Auto Defense cost $12,161, not $1,500, with ten rounds left and an interest rate of 5 %. The manual says its price is based on the number of rounds left.
+All of these prices were checked on the buying screen **(seen)**, and they match the manual except for one: Auto Defense cost $12,161, not $1,500, with ten rounds left and an interest rate of 5 %. The manual says its price is based on the number of rounds left (see "Auto Defense" below).
 
 Guidance does not work with MIRV, Death's Head, Riot Charge, Riot Blast or Plasma Blast. A shield never protects from one's own shot.
 
@@ -442,6 +442,29 @@ Measured from 27 rounds of two players in which a tank destroyed itself with a M
 
 What it does to the other tanks could not be seen in rounds of two players where the other tank was far away. SCORCH makes each way do what the weapon it looks like does (`DEATH_KINDS` in `shared/sim/shots.ts`), in the name of the player who destroyed the tank: a Baby Nuke, a Nuke, a Funky Bomb, Napalm and a Missile hurt the tanks they reach as those weapons do, so that a tank that is destroyed by one explodes in turn; the beam hurts the tanks it goes through as a Laser does, and burns the shaft; the sparks and the dirt hurt no one. Each way is drawn as often as it was seen, by chance but the same on every screen. The beam is shown for 2 seconds, our own value. As in the original, where the round is over only after the explosion, the next turn starts only when it is over: the beam and the flames of Napalm, whose ends the simulation does not otherwise see, keep the air from clearing for as long as they are shown (`seenFor` in `shared/sim/shots.ts`). The spinning turret is not shown: the tank is a wreck until it explodes. A tank that falls to pieces when it moves explodes in the same way.
 
+### Auto Defense
+
+The manual (`SCORCH.DOC`, "Auto Defense"): it lets a player enable any defence system of the tank each round before combat begins, that is, use the defensive functions of the Tank Control Panel; buying it once gives this for the rest of the game, so its cost is based on the number of rounds left. In the simultaneous mode it is the only way to have a shield.
+
+Measured from the shop of the original, with a game of two players and $1,000,000 at the start, reading the price of Auto Defense before the first round (`autodef.py` in the scratch of the measurement):
+
+| Rounds | Interest | Price   |
+| ------ | -------- | ------- |
+| 1      | 5 %      | $1,500  |
+| 2      | 5 %      | $2,928  |
+| 3      | 20 %     | $3,791  |
+| 5      | 5 %      | $6,818  |
+| 10     | 5 %      | $12,161 |
+| 10     | 30 %     | $6,028  |
+| 20     | 5 %      | $19,627 |
+| 10     | 0 %      | $1,500  |
+
+All but the last are $1,500 for each round that is left, each round after the first counted at what it is worth now with the interest, rounded down: $1,500 × (1 + 1/1.05 + 1/1.05² + …) for 5 %. With no interest the price is $1,500, not $15,000, however many rounds are left.
+
+SCORCH asks the same (`autoDefensePrice` in `shared/economy.ts`), by the rounds of the game that are left when the shop is open, and buys it back at four fifths of what it costs then; Greedy scoring counts it at that too. As SCORCH has no Tank Control Panel and every player has a controller of its own, Auto Defense is what the issue of it suggested: in the shop its owner chooses one of the shields, and one of that shield goes up around the tank by itself at the start of each round, if the player has one left; the choice stays for the rest of the game. Parachutes open by themselves in SCORCH, so there is nothing else for it to do.
+
+In the original the keyboard is shared, and the inventory and the Tank Control Panel open only for the tank whose turn it is, so a shield or a battery is used on the player's own turn. SCORCH does the same in the classic mode: a shield cannot be put up just before the shot of another lands, which is what Auto Defense is for. In the live mode, which has no turns, they are used at any time.
+
 ### Scoring (first finding)
 
 With the Standard scoring and no cash at start, the rankings after a round that a tank ended by destroying itself were: the survivor one win and $5,000, the one that destroyed itself no wins and $-1,500. So surviving a round is worth money, destroying oneself costs, and the money of a player can be negative.
@@ -482,7 +505,6 @@ The manual does not give these, and the simulation needs them. They are measured
 
 **Before phase 4**
 
-- The price of Auto Defense by the rounds left and the interest rate.
 - How long each shield lasts, and how the shields deflect. SCORCH has the Shield and the Heavy Shield with strengths of its own (100 and 200 of damage), and they only take damage. The Force Shield (150) also throws back the projectiles of others, at a cost of 30 to itself for each: how the original deflects, and how much it costs the shield, is not measured. The Mag Deflector (50) and the Super Mag (200) push the projectiles above the tank upwards and onwards, and the Super Mag stops lasers: how hard and how far they push, and what it costs them, are SCORCH's own values. A projectile of another tank that flies into a Shield or a Heavy Shield goes off on the face of the shield, as in the original, not on the tank; the shield takes such a blast as one on the top of the tank (`damageOnShield`), so that it lasts as long as it did when the projectiles went through it to the tank.
 - The steepest step that a tank climbs with fuel: from 3 to 8 pixels at 640x480 (see "Moving with fuel").
 - The damage of Napalm by the depth of the pool (see "Napalm" for what it took from a tank it landed on), and of the energy weapons by the batteries used.

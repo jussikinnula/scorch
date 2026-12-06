@@ -2055,6 +2055,38 @@ describe("Rooms", () => {
       expect(last(cid, "weapons").counts).toEqual({ missile: 5 });
     });
 
+    it("sells Auto Defense by the rounds left, and puts up the chosen shield by itself at the start of each round", () => {
+      const { screen, players } = startGame(100000);
+      const [ann, bob] = players;
+      // Nobody can choose a shield without it
+      rooms.handle(ann, { type: "defense", shield: "shield" });
+      expect(errors(ann)).toEqual([{ type: "error", code: "no-weapon", re: "defense" }]);
+      ann.messages.length = 0;
+
+      // Three rounds left at 5 %: 1,500 + 1,428.57 + 1,360.54, as the original counts it
+      rooms.handle(ann, { type: "buy", weapon: "auto-defense" });
+      expect(money(screen, 0)).toBe(100000 - 4289);
+      rooms.handle(ann, { type: "buy", weapon: "auto-defense" });
+      expect(errors(ann)).toEqual([{ type: "error", code: "too-many", re: "buy" }]);
+      ann.messages.length = 0;
+      rooms.handle(ann, { type: "defense", shield: "battery" });
+      expect(errors(ann)).toEqual([{ type: "error", code: "no-weapon", re: "defense" }]);
+      rooms.handle(ann, { type: "defense", shield: "heavy-shield" });
+      expect(last(ann, "weapons").defense).toBe("heavy-shield");
+      rooms.handle(ann, { type: "buy", weapon: "heavy-shield" });
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      expect(state(screen).phase).toBe("playing");
+
+      // The Heavy Shield is up when the round starts, and one of the two is used
+      expect(last(ann, "energy")).toEqual({ type: "energy", energy: 100, shield: 200 });
+      expect(last(screen, "field").field.tanks.find((tank) => tank.id === 0)).toMatchObject({ shield: 200 });
+      expect(last(ann, "weapons").counts).toEqual({ "auto-defense": 1, "heavy-shield": 1 });
+      expect(last(bob, "energy")).toEqual({ type: "energy", energy: 100, shield: 0 });
+      // It is not an accessory that is used in a round
+      rooms.handle(ann, { type: "use", item: "auto-defense" });
+      expect(errors(ann)).toContainEqual({ type: "error", code: "no-weapon", re: "use" });
+    });
+
     it("sells only the weapons of the arms level of the room", () => {
       const { screen, players } = startGame(50000, {
         armsLevel: 0,
@@ -2343,7 +2375,7 @@ describe("Rooms", () => {
 
   describe("fuel and moving", () => {
     /** A game of two in a mode of turns, where Ann has bought fuel: Ann's tank is of a type, Bob's a tank. */
-    const startWithFuel = (turns: "classic" | "live", tank: TankType = "tank") => {
+    const startWithFuel = (turns: "classic" | "live", tank: TankType = "tank", more: string[] = []) => {
       rooms.shutdown();
       rooms = createRooms({});
       const screen = createRoom();
@@ -2355,7 +2387,7 @@ describe("Rooms", () => {
         settings: { ...defaultSettings(), maxPlayers: 8, rounds: 3, turns, maxWind: 0, cash: 50000, armsLevel: 4 }
       });
       rooms.handle(screen, { type: "start" });
-      rooms.handle(ann, { type: "buy", weapon: "fuel" });
+      for (const weapon of ["fuel", ...more]) rooms.handle(ann, { type: "buy", weapon });
       for (const player of [ann, bob]) rooms.handle(player, { type: "ready" });
       return { screen, ann, bob };
     };
@@ -2436,6 +2468,39 @@ describe("Rooms", () => {
       vi.advanceTimersByTime(MOVE_INTERVAL);
       rooms.handle(ann, { type: "move", direction });
       expect(errors(ann)).toEqual([{ type: "error", code: "not-your-turn", re: "move" }]);
+    });
+
+    it("puts up a shield or uses a battery in the classic mode only on the player's own turn, before the shot", () => {
+      const { screen, ann, bob } = startWithFuel("classic", "tank", ["shield", "battery"]);
+      if (state(screen).turn?.player === 1) {
+        rooms.handle(ann, { type: "use", item: "shield" });
+        expect(errors(ann)).toEqual([{ type: "error", code: "not-your-turn", re: "use" }]);
+        ann.messages.length = 0;
+        rooms.handle(bob, { type: "aim", angle: 90, power: 0 });
+        rooms.handle(bob, { type: "fire" });
+        vi.advanceTimersByTime(5000);
+      }
+      expect(state(screen).turn?.player).toBe(0);
+      rooms.handle(ann, { type: "use", item: "shield" });
+      expect(last(ann, "energy").shield).toBe(100);
+
+      // Once the shot is on its way, the turn is over for this too
+      rooms.handle(ann, { type: "aim", angle: 90, power: 0 });
+      rooms.handle(ann, { type: "fire" });
+      rooms.handle(ann, { type: "use", item: "shield" });
+      rooms.handle(ann, { type: "use", item: "battery" });
+      expect(errors(ann)).toEqual([
+        { type: "error", code: "not-your-turn", re: "use" },
+        { type: "error", code: "not-your-turn", re: "use" }
+      ]);
+      expect(last(ann, "weapons").counts).toMatchObject({ shield: 2, battery: 10 });
+    });
+
+    it("puts up a shield in the live mode at any time", () => {
+      const { ann } = startWithFuel("live", "tank", ["shield"]);
+      rooms.handle(ann, { type: "use", item: "shield" });
+      expect(errors(ann)).toEqual([]);
+      expect(last(ann, "energy").shield).toBe(100);
     });
   });
 
