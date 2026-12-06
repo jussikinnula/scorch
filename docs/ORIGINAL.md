@@ -280,6 +280,16 @@ Measured with Baby Missiles at an angle of 60 degrees, Trace Paths on and no win
 - Not measured: whether the tanks and the dirt fall faster with more Gravity. The configuration has a delay of its own for the falling (`FALLING_DELAY`), and in SCORCH the fall of the tanks and of the dirt does not follow the Gravity.
 - The manual gives the range as 0.05 to 10. SCORCH offers 0.05, 0.1, 0.2, 0.3, 0.5, 1, 2, 5 and 10: the steps are our own. The bombs of a Funky Bomb are thrown as fast as at the default, so they fly further in a weak gravity: our own, too.
 
+### Borders Extend
+
+The manual: how far off the screen a projectile is tracked before it counts as a miss; at zero no missile ever returns to the screen, even if the wind would have brought it back.
+
+Measured with Baby Missiles at an angle of 85 degrees and full power, Trace Paths on and no wind, with Borders Extend at 0, 75 and 2000 (a game at each, with a shot by each player; `edge.py` in the scratch of the measurement). Such a shot rises nearly a thousand pixels over the top of the screen.
+
+- **The top of the screen is not such a border.** At every setting, 0 too, all six shots came back down and left their trace to where they landed, some 345 pixels aside of the tank. So the setting is about the sides: what goes over the top is always followed.
+- Not measured: the sides themselves, which need a wind that brings a shot back. SCORCH takes the manual at its word there: a projectile is lost when it is further past a side than the setting, and at 0 as soon as it is past one.
+- SCORCH has the range of the original, 0 to 10000 pixels of the original, and the lobby steps through 0, 25, 75, 150, 300, 1000 and 10000: the steps are our own.
+
 ### Air viscosity
 
 Measured with Baby Missiles at angles of 45 to 75 degrees and powers of 300 to 1000, Trace Paths on and no wind, at Air Viscosities of 1, 2, 3, 5, 10, 15 and 20 (two games at most of the settings, each with a shot by each player; `visc.py` and `vfit.py` in the scratch of the measurement). A model was fitted to the trace of each shot, with the speed and the gravity measured before ("Ballistics") and only the start and the drag free:

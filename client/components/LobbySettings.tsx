@@ -14,6 +14,7 @@ import {
   SCORING_MODES,
   WALL_SETTINGS,
   WallSetting,
+  BORDERS_STEPS,
   GRAVITIES,
   MAX_VISCOSITY,
   WIND_STEP
@@ -326,6 +327,34 @@ export default function LobbySettings({ settings, players, current, change, solo
             change({ gravity: GRAVITIES[Math.min(GRAVITIES.length - 1, GRAVITIES.indexOf(current().gravity) + 1)] })
           }
           disabled={settings.gravity >= GRAVITIES[GRAVITIES.length - 1]}
+        >
+          +
+        </button>
+      </div>
+      <div className="stepper">
+        <span id="borders">Borders extend</span>
+        <button
+          type="button"
+          className="button button--small"
+          aria-label="Borders extend less"
+          onClick={() =>
+            change({ borders: [...BORDERS_STEPS].reverse().find((step) => step < current().borders) ?? 0 })
+          }
+          disabled={settings.borders <= BORDERS_STEPS[0]}
+        >
+          −
+        </button>
+        <output aria-labelledby="borders">{settings.borders}</output>
+        <button
+          type="button"
+          className="button button--small"
+          aria-label="Borders extend more"
+          onClick={() =>
+            change({
+              borders: BORDERS_STEPS.find((step) => step > current().borders) ?? BORDERS_STEPS[BORDERS_STEPS.length - 1]
+            })
+          }
+          disabled={settings.borders >= BORDERS_STEPS[BORDERS_STEPS.length - 1]}
         >
           +
         </button>

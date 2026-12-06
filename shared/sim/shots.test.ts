@@ -21,6 +21,7 @@ import {
   explosionTime,
   FUNKY_GAP,
   GRAVITY,
+  borderOf,
   gravityOf,
   ROLLER_SPEED,
   ROLLER_TIME,
@@ -399,6 +400,32 @@ describe("gravity", () => {
     expect(reach(0.1) / reach(0.2)).toBeGreaterThan(1.8);
     expect(reach(0.1) / reach(0.2)).toBeLessThan(2.2);
     expect(reach(0.5)).toBeLessThan(reach(0.2) / 2);
+  });
+});
+
+describe("how far the borders extend", () => {
+  /** Where a Missile that flies out of the right side of the field at a speed lands when the wind blows it back, or null when it is lost. */
+  const back = (borders: number | undefined, vx: number) => {
+    const field = { ...flatField(600), wind: -100, ...(borders === undefined ? {} : { borders }) };
+    const { events } = fly(field, { id: 1, owner: 9, weapon: "missile", x: FIELD_WIDTH - 10, y: 300, vx, vy: -900 });
+    return events.find((event) => event.event === "explode") ?? null;
+  };
+
+  it("is how far past a side a projectile is followed, in pixels of the original: 75 when the field does not tell", () => {
+    // Slowly out and back: it is never further than a few pixels past the side
+    expect(back(undefined, 60)).not.toBeNull();
+    expect(borderOf({})).toBe(150);
+    // Faster: further out than 75 pixels of the original but not than 300
+    expect(back(75, 200)).toBeNull();
+    expect(back(300, 200)).not.toBeNull();
+    expect(back(300, 200)!.x).toBeLessThan(FIELD_WIDTH);
+  });
+
+  it("at 0 lets nothing back that has left by a side, but what goes over the top comes down", () => {
+    expect(back(0, 60)).toBeNull();
+    const field = { ...flatField(600, [{ x: 400, angle: 88, power: 900 }]), borders: 0 };
+    const { events } = fly(field, launch(field.tanks[0], 1));
+    expect(events.find((event) => event.event === "explode")).toBeDefined();
   });
 });
 

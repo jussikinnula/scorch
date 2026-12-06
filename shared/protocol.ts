@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 28;
+export const PROTOCOL_VERSION = 29;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -58,6 +58,14 @@ export const MAX_VISCOSITY = 20;
 export const GRAVITIES = [0.05, 0.1, 0.2, 0.3, 0.5, 1, 2, 5, 10];
 /** The gravity of a new room: the default of the original. */
 export const DEFAULT_GRAVITY = 0.2;
+/**
+ * How far past the sides of the field a projectile is followed at the most before it counts as a miss (Borders
+ * Extend), in pixels of the original: its range is 0 to 10000, and 75 is its default.
+ */
+export const MAX_BORDERS = 10000;
+export const DEFAULT_BORDERS = 75;
+/** The values the screen steps through when it changes how far the borders extend. Our own choice. */
+export const BORDERS_STEPS = [0, 25, 75, 150, 300, 1000, 10000];
 /** The steps in which the screen changes the strongest wind. */
 export const WIND_STEP = 50;
 export const MAX_NAME_LENGTH = 16;
@@ -205,6 +213,11 @@ export interface RoomSettings {
   viscosity: number;
   /** How hard gravity pulls what flies (Gravity), as the number of the original: one of GRAVITIES. */
   gravity: number;
+  /**
+   * How far past the sides of the field a projectile is followed before it counts as a miss (Borders Extend), in
+   * pixels of the original, from 0 to MAX_BORDERS. With 0 nothing that leaves by a side comes back.
+   */
+  borders: number;
   /** How the game is scored and the players ranked (Scoring Mode). */
   scoring: ScoringMode;
 }
@@ -262,7 +275,8 @@ export const defaultSettings = (): RoomSettings => ({
   scoring: "standard",
   tunnelling: true,
   viscosity: 0,
-  gravity: DEFAULT_GRAVITY
+  gravity: DEFAULT_GRAVITY,
+  borders: DEFAULT_BORDERS
 });
 
 /** Everything about a room that everyone in it may know. There are no keys or tokens in it. */
@@ -426,6 +440,8 @@ export interface FieldState {
   viscosity?: number;
   /** How hard gravity pulls what flies, as in the settings of the room. DEFAULT_GRAVITY when it is not told. */
   gravity?: number;
+  /** How far past its sides a projectile is followed, as in the settings of the room. DEFAULT_BORDERS when it is not told. */
+  borders?: number;
 }
 
 // The messages
@@ -638,7 +654,8 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
     scoring,
     tunnelling,
     viscosity,
-    gravity
+    gravity,
+    borders
   } = value as RoomSettings;
   return (
     isInteger(maxPlayers, MIN_PLAYERS, MAX_PLAYERS) &&
@@ -656,6 +673,7 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
     typeof tunnelling === "boolean" &&
     isInteger(viscosity, 0, MAX_VISCOSITY) &&
     GRAVITIES.includes(gravity) &&
+    isInteger(borders, 0, MAX_BORDERS) &&
     (turns === "classic" || turns === "live")
   );
 }

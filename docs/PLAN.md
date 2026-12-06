@@ -337,6 +337,8 @@ Air Viscosity, as a setting from 0 to 20 that is 0 by default: the air slows dow
 
 Gravity, as a setting from 0.05 to 10 that is 0.2 by default, as in the original: it pulls what flies, and the computer players and Ballistic Guidance aim with it (docs/ORIGINAL.md, "Gravity"). The fall of the tanks and of the dirt does not follow it.
 
+Borders Extend, as a setting from 0 to 10000 that is 75 by default, as in the original: how far past the sides of the field a projectile is followed before it is lost (docs/ORIGINAL.md, "Borders Extend").
+
 **Phase 5 – Finishing.** Teams (Standard, Corporate, Vicious), the Synchronous mode, Free Market, the skies and the hostile environment (lightning), sound effects (launches and explosions by weapon, see 3.7), the ready-made comments of the tanks, a spectator mode, the damage of the tank and the DANGER light on the controller (see 4.7). The look of the original for the whole user interface, and a weapon menu of our own in place of the plain dropdown (see 4.7, "The look of the original").
 
 Online is phase 3 on purpose: with hotseat the core of the game can be played and tuned in the same room before the demands of a public service come along. The architecture is still the same from the start, so phase 3 is new views and joining logic, not a rewrite.

@@ -1,6 +1,6 @@
 import { FieldState, MIN_POWER, TankState } from "../protocol";
 import { TANK_HEIGHT, widthOf } from "./field";
-import { BORDER, gravityOf, SPEED_PER_POWER, STEPS_PER_SECOND, turretTip, WIND_PER_UNIT } from "./shots";
+import { borderOf, gravityOf, SPEED_PER_POWER, STEPS_PER_SECOND, turretTip, WIND_PER_UNIT } from "./shots";
 
 /** How far the flight of a projectile may pass from the middle of the target and still count as a hit, as a part of its width. */
 const NEAR_ENOUGH = 0.5;
@@ -18,7 +18,7 @@ function miss(field: FieldState, tank: TankState, power: number, target: { x: nu
   let vy = -Math.sin(angle) * power * SPEED_PER_POWER;
   let nearest = Math.hypot(target.x - x, target.y - y);
   // Until it is past the sides or under the target on its way down
-  while (x > -BORDER && x < field.width + BORDER && !(vy > 0 && y > target.y)) {
+  while (x > -borderOf(field) && x < field.width + borderOf(field) && !(vy > 0 && y > target.y)) {
     vx += field.wind * WIND_PER_UNIT * dt;
     vy += gravityOf(field) * dt;
     // The way of a step is walked in parts, so that a fast shot does not jump past the target
