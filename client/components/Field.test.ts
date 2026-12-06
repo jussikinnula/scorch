@@ -17,6 +17,10 @@ import {
   pulseBands,
   shadesOf,
   placeShots,
+  barPixels,
+  ringPixels,
+  shieldBlocks,
+  shieldLook,
   shieldShade,
   SINK_MOST,
   sinkTanks,
@@ -269,6 +273,61 @@ describe("shieldShade", () => {
     expect(shieldShade(50, 100)).toBeLessThan(shieldShade(75, 100));
     expect(shieldShade(1, 100)).toBeLessThan(60);
     expect(shieldShade(1, 100)).toBeGreaterThan(0);
+  });
+});
+
+describe("the look of a shield", () => {
+  it("is a thin ring for a Shield and a Force Shield, a thick one for a Heavy Shield and a Super Mag, and bars for a Mag Deflector", () => {
+    expect(shieldLook({ shieldMax: 100 })).toEqual({ shape: "ring", thick: 1, color: [255, 255, 255] });
+    expect(shieldLook({ shieldMax: 150, deflects: true })).toEqual({ shape: "ring", thick: 1, color: [255, 93, 255] });
+    expect(shieldLook({ shieldMax: 200 })).toEqual({ shape: "ring", thick: 2, color: [255, 255, 255] });
+    expect(shieldLook({ shieldMax: 200, repels: 2.6, laserproof: true })).toMatchObject({ shape: "ring", thick: 2 });
+    expect(shieldLook({ shieldMax: 50, repels: 1.6 })).toEqual({ shape: "bars", thick: 1, color: [255, 255, 93] });
+  });
+
+  it("is a ring a pixel thick with nothing inside it, as in the original", () => {
+    const ring = ringPixels(15, 1);
+    const has = (x: number, y: number) => ring.some(([px, py]) => px === x && py === y);
+    // The top row is seven pixels long, and the sides are a pixel wide
+    expect(ring.filter(([, y]) => y === -15).map(([x]) => x)).toEqual([-3, -2, -1, 0, 1, 2, 3]);
+    // The second row of the measured ring: three pixels on each side
+    expect(ring.filter(([, y]) => y === -14).map(([x]) => x)).toEqual([-6, -5, -4, 4, 5, 6]);
+    expect(ring.filter(([, y]) => y === 0).map(([x]) => x)).toEqual([-15, 15]);
+    expect(has(0, 0)).toBe(false);
+    expect(has(-5, -5)).toBe(false);
+    // The same on each side
+    for (const [x, y] of ring) expect(has(-x, y) && has(x, -y)).toBe(true);
+    // A thick ring is the thin one and the pixels just outside it
+    const thick = ringPixels(15, 2);
+    expect(thick.length).toBeGreaterThan(ring.length * 1.8);
+    expect(thick.filter(([, y]) => y === 0).map(([x]) => x)).toEqual([-16, -15, 15, 16]);
+  });
+
+  it("is around the middle of the bottom of the tank, and only in the sky", () => {
+    const look = shieldLook({ shieldMax: 100 });
+    // Flat ground at 600, and a cliff from 715 to the right that reaches up to 580
+    const terrain = Array.from({ length: 1280 }, (_, x) => [x >= 715 ? 580 : 600, 720]);
+    const blocks = shieldBlocks({ x: 700, y: 600 }, look, terrain);
+    // The top of the ring is 15 pixels of the original over the bottom row of the tank, which is 598 to 600
+    expect(Math.min(...blocks.map(([, y]) => y))).toBe(598 - 30);
+    expect(Math.min(...blocks.map(([x]) => x))).toBe(699 - 30);
+    // Nothing of it is in the ground or in the cliff
+    expect(Math.max(...blocks.map(([, y]) => y))).toBe(598);
+    expect(blocks.some(([x, y]) => x >= 715 && y >= 580)).toBe(false);
+    expect(blocks.some(([x]) => x >= 715)).toBe(true);
+    // With no dirt around it is whole
+    const sky = Array.from({ length: 1280 }, () => [719, 720]);
+    expect(shieldBlocks({ x: 700, y: 600 }, look, sky)).toHaveLength(ringPixels(15, 1).length);
+  });
+
+  it("is two bars over the tank for a Mag Deflector, each with its ends a pixel lower", () => {
+    // As measured over a tank nine pixels wide: seven pixels in a row and one under each end, twice
+    const bars = barPixels(9);
+    expect(bars).toHaveLength(18);
+    expect(bars.filter(([, y]) => y === -5).map(([x]) => x)).toEqual([-3, -2, -1, 0, 1, 2, 3]);
+    expect(bars.filter(([, y]) => y === -4).map(([x]) => x)).toEqual([-4, 4]);
+    expect(bars.filter(([, y]) => y === -2)).toHaveLength(7);
+    expect(Math.max(...bars.map(([, y]) => y))).toBe(-1);
   });
 });
 

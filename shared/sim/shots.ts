@@ -1,5 +1,5 @@
 import { ExplosionScale, FieldState, SHOTS_INTERVAL, TankState, WallMode } from "../protocol";
-import { SHIELD_RADIUS, TANK_HEIGHT, TURRET_LENGTH, widthOf } from "./field";
+import { SHIELD_RADIUS, shieldMiddle, TANK_HEIGHT, TURRET_LENGTH, widthOf } from "./field";
 import { DEFLECT_COST, GuidanceKind, PARACHUTE_THRESHOLD, REPEL_COST, REPEL_HEIGHT, REPEL_WIDTH } from "../accessories";
 import {
   chargeOf,
@@ -445,7 +445,7 @@ export const onShield = (tank: TankState, x: number, y: number, by: number) =>
   tank.energy > 0 &&
   tank.shield > 0 &&
   tank.id !== by &&
-  Math.hypot(x - tank.x, y - (tank.y - TANK_HEIGHT / 2)) <= SHIELD_RADIUS + 1;
+  Math.hypot(x - shieldMiddle(tank).x, y - shieldMiddle(tank).y) <= SHIELD_RADIUS + 1;
 
 /**
  * The energy an explosion takes from a tank, when it goes off on its shield. The shield takes it as
@@ -453,7 +453,7 @@ export const onShield = (tank: TankState, x: number, y: number, by: number) =>
  * shield lasts as long as it did: the distance from its face counts as from the top of the tank.
  */
 export function damageOnShield(tank: TankState, x: number, y: number, radius: number, most = 100) {
-  const face = Math.max(0, Math.hypot(x - tank.x, y - (tank.y - TANK_HEIGHT / 2)) - SHIELD_RADIUS);
+  const face = Math.max(0, Math.hypot(x - shieldMiddle(tank).x, y - shieldMiddle(tank).y) - SHIELD_RADIUS);
   const distance = face + TANK_HEIGHT / 2;
   return distance >= radius ? 0 : Math.round(most * (1 - distance / radius));
 }
@@ -1347,7 +1347,7 @@ export function stepShots(
       // off the shield as a ball off a wall, and the shield loses some of itself
       for (const tank of leaving ? [] : field.tanks) {
         if (!tank.deflects || tank.shield <= 0 || tank.energy <= 0 || tank.id === shot.owner) continue;
-        const middle = { x: tank.x, y: tank.y - TANK_HEIGHT / 2 };
+        const middle = shieldMiddle(tank);
         const distance = Math.hypot(x - middle.x, y - middle.y);
         if (distance > SHIELD_RADIUS || Math.hypot(before.x - middle.x, before.y - middle.y) <= SHIELD_RADIUS) continue;
         const out = { x: (x - middle.x) / (distance || 1), y: (y - middle.y) / (distance || 1) };

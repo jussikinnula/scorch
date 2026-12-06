@@ -509,6 +509,26 @@ SCORCH does the same (`TUNNEL_DEPTH` and `TUNNEL_SPEED` in `shared/sim/shots.ts`
 
 **The Contact Trigger** makes the projectiles of a shot explode where they land, as with Tunneling off. In SCORCH it is armed for one shot, on the controller or with the minus key, and a shot uses one up only when it would burrow.
 
+### Shields
+
+Measured at 640x480 from two games, with each shield put up in turn on a tank on its own turn (`s` and `e` with the status bar on; `shield.py` and `shm.py` in the scratch of the measurement). The tank was 9 pixels wide.
+
+| Shield        | Looks                                                              | Colour          |
+| ------------- | ------------------------------------------------------------------ | --------------- |
+| Mag Deflector | Two bars over the tank, no ring                                    | (255, 255, 93)  |
+| Shield        | A ring 1 pixel thick, of a radius of 15                            | (255, 255, 255) |
+| Force Shield  | The same ring                                                      | (255, 93, 255)  |
+| Heavy Shield  | A ring 2 pixels thick: the ring of a Shield and the pixels outside | (255, 255, 255) |
+| Super Mag     | The same thick ring                                                | (255, 215, 134) |
+
+- **A ring is a whole circle with nothing inside it**: the sky shows through unchanged. Its middle is the middle of the bottom row of the tank, and it is 31 pixels across (the thick one 33). Its top row is 7 pixels long.
+- **It is not seen over the dirt**: where the circle goes into the ground or a cliff beside the tank, only the part in the sky is there.
+- **The bars of a Mag Deflector** are as wide as the tank: each is a row of pixels with its two ends a pixel lower, the upper one 5 pixels over the top of the tank and the lower one 2.
+- Choosing no shield and engaging it takes the shield down.
+- Not measured here: the colours of a worn shield (SCORCH darkens the colour with the wear, `shieldShade`).
+
+SCORCH draws them so (`shieldLook`, `ringPixels`, `barPixels` and `shieldBlocks` in `client/components/Field.tsx`), in whole pixels of the original, with nothing inside the ring and only where there is no dirt. The ring is also where a projectile meets the shield in the simulation: `SHIELD_RADIUS` is 30 pixels of the field, the 15 of the original, around the middle of the bottom of the tank (`shieldMiddle` in `shared/sim/field.ts`). Our own: a tank of SCORCH is larger against the field than that of the original (14 of its pixels wide, not 9), so the ring is nearer to the tank than in the original. That a projectile is stopped at the ring was not measured here.
+
 ### Scoring (first finding)
 
 With the Standard scoring and no cash at start, the rankings after a round that a tank ended by destroying itself were: the survivor one win and $5,000, the one that destroyed itself no wins and $-1,500. So surviving a round is worth money, destroying oneself costs, and the money of a player can be negative.
