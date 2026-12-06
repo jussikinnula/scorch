@@ -105,7 +105,14 @@ describe("moving a tank with fuel", () => {
 
     // A small fall is not worth a parachute
     const small = fieldOf(() => 300, 100).tank;
-    expect(applyMove(small, { x: 120, y: 200, cost: 1, fall: 8 }, 1)).toEqual({ hurt: 4, parachute: false });
+    expect(applyMove(small, { x: 120, y: 200, cost: 1, fall: 4 }, 1)).toEqual({ hurt: 4, parachute: false });
+  });
+
+  it("takes as much for a fall as the original: 2 of the energy for each of its pixels, which are two of ours", () => {
+    // The falls that were measured, in pixels of the original, and what each took
+    const measured = { 2: 4, 9: 18, 13: 26, 15: 30, 16: 32, 32: 64 };
+    for (const [fall, took] of Object.entries(measured)) expect(fallDamage(Number(fall) * 2)).toBe(took);
+    expect(fallDamage(0)).toBe(0);
   });
 
   it("destroys a tank that falls far enough, and it cannot fire harder than its energy allows", () => {

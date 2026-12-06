@@ -16,7 +16,7 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 ### Changed
 
-- Work under the hood: nothing new to see.
+- A fall hurts a tank twice as much as before, as measured from the original: 2 of its energy for each pixel fallen. A parachute opens for a shorter fall than before.
 
 ## 0.17.0 – 2026-12-06
 

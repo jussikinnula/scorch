@@ -581,9 +581,9 @@ describe("the weapons in the air", () => {
     const fallen = drop(field, "riot-bomb", 705).events.filter((event) => event.event === "damage");
     const fall = field.tanks[1].y - 600;
     expect(fall).toBeGreaterThan(0);
-    // A point of energy for each pixel of the original, which is two of ours
+    // Two points of energy for each pixel of the original, which is two of ours: as measured from the original
     expect(fallen).toEqual([
-      { event: "damage", id: 1, energy: 100 - Math.floor(fall / 2), amount: Math.floor(fall / 2), by: 0 }
+      { event: "damage", id: 1, energy: 100 - Math.floor(fall), amount: Math.floor(fall), by: 0 }
     ]);
   });
 
@@ -1040,7 +1040,7 @@ describe("the accessories of a tank", () => {
       const fall = bare.tanks[1].y - 430;
       expect(fall).toBeGreaterThan(0);
       // The fall hurts only a tank that the blast left alive, and only when it has landed
-      const landing = Math.min(left, Math.floor(fall / 2));
+      const landing = Math.min(left, Math.floor(fall));
       expect(events.filter((event) => event.event === "damage")).toEqual(
         landing > 0 ? [{ event: "damage", id: 1, amount: landing, energy: left - landing, by: 0 }] : []
       );
@@ -1675,7 +1675,7 @@ describe("the weapons of the fourth phase", () => {
       expect(field.terrain[640]).toEqual([380, FIELD_HEIGHT]);
       // The tank came down with its ledge, and the fall hurt it
       expect(field.tanks[1].y).toBe(380);
-      expect(field.tanks[1].energy).toBe(60);
+      expect(field.tanks[1].energy).toBe(20);
       expect(field.tanks[0].energy).toBe(100);
     });
 
