@@ -12,6 +12,16 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.16.0 – 2026-12-06
+
+### Added
+
+- Gravity as a setting, from 0.05 to 10 as in the original: with less of it the shots fly further, with more they fall short. The computer players and Ballistic Guidance aim with it.
+
+### Fixed
+
+- Turning Tunneling off no longer sets the air viscosity back to 0.
+
 ## 0.15.1 – 2026-12-06
 
 ### Changed

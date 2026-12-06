@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 27;
+export const PROTOCOL_VERSION = 28;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -51,6 +51,13 @@ export const DEFAULT_INTEREST = 5;
 export const MAX_ARMS_LEVEL = 4;
 /** The most viscous air a room can be set to: the range of the original, 0 (none, the default) to 20. */
 export const MAX_VISCOSITY = 20;
+/**
+ * The gravities a room can be set to, as the numbers of the original (Gravity): its range is 0.05 to 10. The steps
+ * between are our own.
+ */
+export const GRAVITIES = [0.05, 0.1, 0.2, 0.3, 0.5, 1, 2, 5, 10];
+/** The gravity of a new room: the default of the original. */
+export const DEFAULT_GRAVITY = 0.2;
 /** The steps in which the screen changes the strongest wind. */
 export const WIND_STEP = 50;
 export const MAX_NAME_LENGTH = 16;
@@ -196,6 +203,8 @@ export interface RoomSettings {
    * everything that flies. 0: not at all.
    */
   viscosity: number;
+  /** How hard gravity pulls what flies (Gravity), as the number of the original: one of GRAVITIES. */
+  gravity: number;
   /** How the game is scored and the players ranked (Scoring Mode). */
   scoring: ScoringMode;
 }
@@ -252,7 +261,8 @@ export const defaultSettings = (): RoomSettings => ({
   scale: "normal",
   scoring: "standard",
   tunnelling: true,
-  viscosity: 0
+  viscosity: 0,
+  gravity: DEFAULT_GRAVITY
 });
 
 /** Everything about a room that everyone in it may know. There are no keys or tokens in it. */
@@ -414,6 +424,8 @@ export interface FieldState {
   tunnelling?: boolean;
   /** How viscous the air is, as in the settings of the room. Not at all when it is not told. */
   viscosity?: number;
+  /** How hard gravity pulls what flies, as in the settings of the room. DEFAULT_GRAVITY when it is not told. */
+  gravity?: number;
 }
 
 // The messages
@@ -625,7 +637,8 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
     scale,
     scoring,
     tunnelling,
-    viscosity
+    viscosity,
+    gravity
   } = value as RoomSettings;
   return (
     isInteger(maxPlayers, MIN_PLAYERS, MAX_PLAYERS) &&
@@ -642,6 +655,7 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
     SCORING_MODES.includes(scoring) &&
     typeof tunnelling === "boolean" &&
     isInteger(viscosity, 0, MAX_VISCOSITY) &&
+    GRAVITIES.includes(gravity) &&
     (turns === "classic" || turns === "live")
   );
 }

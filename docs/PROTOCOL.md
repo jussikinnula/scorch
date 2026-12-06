@@ -246,6 +246,7 @@ controller                          server                          screen
 - `settings.scale` is the size of the explosions (Scale of the original): `normal` (the default), `medium` or `large`, which make every explosion twice or three times as large, crater and all. It is also in the `field`, and the radius of each `explode` is the one it has at that size. Added in version 21 of the protocol.
 - `settings.tunnelling` (Tunneling of the original, on by default) makes a projectile that lands in the dirt burrow into it before it explodes, as measured from the original: a Missile, a Nuke, a MIRV, a Leap Frog, a Funky Bomb and the Riot Bombs. It is also in the `field` (`tunnelling`; off when it is not told), and those who show the field simulate the flight with it. Added in version 26 of the protocol.
 - `settings.viscosity` (Air Viscosity of the original, 0–20, 0 by default) slows down everything that flies, as measured from the original: each step of the original the speed is divided by 1 + viscosity / 36. It is also in the `field` (`viscosity`; 0 when it is not told), and those who show the field simulate the flight with it. Added in version 27 of the protocol.
+- `settings.gravity` (Gravity of the original, 0.2 by default) is how hard gravity pulls what flies, as the number of the original: one of 0.05, 0.1, 0.2, 0.3, 0.5, 1, 2, 5 and 10 (`GRAVITIES`). It is also in the `field` (`gravity`; 0.2 when it is not told), and those who show the field simulate the flight with it. Added in version 28 of the protocol.
 - **None**: a projectile flies out. Past a side it is followed for a while and then gone; above the field it comes back down.
 - **Concrete**: a projectile goes off where it reaches a side or the top of the field. A roller, a digger and a sandhog go off there as they are. A roller goes off at the edge.
 - **Padded**: the sides and the top throw a projectile back slower than it came. A roller turns back at the edge.
@@ -455,7 +456,7 @@ The same messages carry the rest of the arsenal, because what a weapon does is c
 - More changes to the terrain: carve or add a wedge (Riot Charge, Dirt Charge). Weapons that change the terrain bit by bit (Liquid Dirt, Napalm, the Diggers) send a run of small changes.
 - More events: a tank that starts to fall, damage from the fall. The effects and the sounds are played from the events.
 - A checksum of the terrain now and then, as a safeguard: a screen whose terrain differs asks for the whole `field` again.
-- Wind, air viscosity and the walls only affect the calculation on the server.
+- Wind, air viscosity, gravity and the walls only affect the calculation on the server.
 
 ## Open questions
 
