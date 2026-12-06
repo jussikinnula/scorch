@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.12.2 – 2026-12-06
+
+### Changed
+
+- Napalm spills about half as much as before, as much as in the original, so it no longer burns tanks far from where it lands; Hot Napalm spills less too.
+
 ## 0.12.1 – 2026-12-06
 
 ### Fixed

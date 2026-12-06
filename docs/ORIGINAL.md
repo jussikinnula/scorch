@@ -332,7 +332,11 @@ Measured in the same way as the rollers (Firing Delay 400, about 26 steps a seco
 - **The flames rise in about 0.15 to 0.25 s** over all of it, and then stand still.
 - **They go out at once about 0.9 s after it landed** (0.95 and 0.83 s for Napalm, about 0.9 s for Hot Napalm), and leave the dirt they burned on blackened.
 
-SCORCH spills all of its Napalm in one step, burns it for 0.9 s (`BURN_TIME` in `client/components/Field.tsx`) with the flames rising in the first 0.2 s (`FLAME_GROWTH`), and lets them go out in the last tenth of the time. The blackened dirt is not done. Our flames flicker; those of the original stand still.
+- **How much there is**: in the two shots of Napalm, its pool and film covered 281 and 122 pixels of the original once it had spilled (counted by its colour in the frame with the most fire).
+- **What it takes from a tank it lands on**: with a Lazy Boy steering it onto the tank of the other player (`nap.py`, read from the most power of that tank on its turn), Napalm took 39 of the energy of a tank on a slope and destroyed a tank in a hollow, twice; Hot Napalm took 98 from a tank on the top of a hill and 99 from another.
+- The flames stand about 13 to 21 pixels of the original over a pool, and lower over the film on a slope.
+
+SCORCH has as much Napalm as the middle of the measured amounts: 800 of its pixels, 200 of the original (`amount` in `shared/weapons.ts`). Hot Napalm has 1,300, as much more than Napalm as before; how much there is of it was not measured. What they take from a tank is less than in the original (at most 60 and 100, by how deep they lie on it), and stays so: the measurement only shows that the original is not milder. SCORCH spills all of its Napalm in one step, burns it for 0.9 s (`BURN_TIME` in `client/components/Field.tsx`) with the flames rising in the first 0.2 s (`FLAME_GROWTH`), and lets them go out in the last tenth of the time. The blackened dirt is not done. Our flames flicker; those of the original stand still.
 
 ### Diggers
 
@@ -481,7 +485,7 @@ The manual does not give these, and the simulation needs them. They are measured
 - The price of Auto Defense by the rounds left and the interest rate.
 - How long each shield lasts, and how the shields deflect. SCORCH has the Shield and the Heavy Shield with strengths of its own (100 and 200 of damage), and they only take damage. The Force Shield (150) also throws back the projectiles of others, at a cost of 30 to itself for each: how the original deflects, and how much it costs the shield, is not measured. The Mag Deflector (50) and the Super Mag (200) push the projectiles above the tank upwards and onwards, and the Super Mag stops lasers: how hard and how far they push, and what it costs them, are SCORCH's own values. A projectile of another tank that flies into a Shield or a Heavy Shield goes off on the face of the shield, as in the original, not on the tank; the shield takes such a blast as one on the top of the tank (`damageOnShield`), so that it lasts as long as it did when the projectiles went through it to the tank.
 - The steepest step that a tank climbs with fuel: from 3 to 8 pixels at 640x480 (see "Moving with fuel").
-- The damage of Napalm by the depth of the pool, and of the energy weapons by the batteries used.
+- The damage of Napalm by the depth of the pool (see "Napalm" for what it took from a tank it landed on), and of the energy weapons by the batteries used.
 
 **Before phase 5**
 
