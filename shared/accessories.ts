@@ -15,8 +15,11 @@
  *   One that repels pushes the projectiles of others that come down over the tank up and aside, as a magnet would.
  * - guidance: steers the next shot that the player fires with it (shared/sim/guidance.ts). It is used up only by a
  *   shot it can steer.
+ * - auto: Auto Defense, which puts up a shield by itself at the start of each round.
+ * - trigger: the Contact Trigger, which makes the projectiles of a shot explode where they land instead of
+ *   burrowing into the dirt. One is used up by a shot that would burrow.
  */
-export type AccessoryKind = "parachute" | "battery" | "fuel" | "shield" | "guidance" | "auto";
+export type AccessoryKind = "parachute" | "battery" | "fuel" | "shield" | "guidance" | "auto" | "trigger";
 
 /**
  * How a guidance system steers a shot, as the manual of the original tells (docs/ORIGINAL.md, "Guidance"):
@@ -165,6 +168,15 @@ export const ACCESSORIES: readonly Accessory[] = [
     strength: 0,
     // Once bought, it lasts for the rest of the game
     most: 1
+  },
+  {
+    id: "contact-trigger",
+    name: "Contact Trigger",
+    kind: "trigger",
+    price: 1000,
+    bundle: 25,
+    armsLevel: 3,
+    strength: 0
   }
 ];
 

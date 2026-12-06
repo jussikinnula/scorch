@@ -32,6 +32,8 @@ import {
   SPEED_PER_POWER,
   stepShots,
   STEPS_PER_SECOND,
+  TUNNEL_DEPTH,
+  TUNNEL_SPEED,
   WIND_PER_UNIT,
   BURN_TIME,
   DEATH_BEAM_TIME
@@ -292,6 +294,55 @@ describe("a projectile", () => {
     const { steps } = fly(field, launch(field.tanks[0], 1));
     // It goes up and comes down on the tank, which takes a while
     expect(steps).toBeGreaterThan(STEPS_PER_SECOND);
+  });
+});
+
+describe("tunneling", () => {
+  const GROUND = 500;
+  /** Where a Missile that comes straight down at a speed onto level ground explodes. */
+  const boom = (speed: number, more: Partial<FieldState> = {}, shot: Partial<Shot> = {}) => {
+    const field = { ...flatField(GROUND), ...more };
+    const { events } = fly(field, {
+      id: 1,
+      owner: 9,
+      weapon: "missile",
+      x: 600,
+      y: GROUND - 1,
+      vx: 0,
+      vy: speed,
+      ...shot
+    });
+    return events.find((event) => event.event === "explode") as Extract<ShotEvent, { event: "explode" }>;
+  };
+
+  it("lets a projectile burrow into the dirt as deep as in the original, slowly, however fast it comes", () => {
+    // Without Tunneling it goes off where it lands
+    expect(boom(600).y).toBeLessThanOrEqual(GROUND + 1);
+    for (const speed of [300, 600, 1000]) {
+      expect(boom(speed, { tunnelling: true }).y - GROUND).toBeCloseTo(TUNNEL_DEPTH, -0.5);
+    }
+    // It takes as many steps through the dirt as TUNNEL_SPEED makes it
+    const field = { ...flatField(GROUND), tunnelling: true };
+    const { steps } = fly(field, { id: 1, owner: 9, weapon: "missile", x: 600, y: GROUND - 1, vx: 0, vy: 1000 });
+    expect(steps).toBeCloseTo((TUNNEL_DEPTH / TUNNEL_SPEED) * STEPS_PER_SECOND, -0.5);
+  });
+
+  it("explodes where it lands with a Contact Trigger, and the weapons that do something else do not burrow", () => {
+    expect(boom(1000, { tunnelling: true }, { contact: true }).y).toBeLessThanOrEqual(GROUND + 1);
+    const field = { ...flatField(GROUND), tunnelling: true };
+    // A Liquid Dirt lands where it lands
+    const { steps } = fly(field, { id: 1, owner: 9, weapon: "liquid-dirt", x: 600, y: GROUND - 1, vx: 0, vy: 1000 });
+    expect(steps).toBeLessThan(3);
+  });
+
+  it("goes through a thin pile and flies on", () => {
+    // A wall of dirt 6 pixels thick, standing on the air: a fast shot comes out of the other side
+    const field = { ...flatField(GROUND), tunnelling: true };
+    for (let x = 300; x < 306; x++) field.terrain[x] = [100, 400, GROUND, FIELD_HEIGHT];
+    let shots: Shot[] = [{ id: 1, owner: 9, weapon: "missile", x: 280, y: 300, vx: 900, vy: 0 }];
+    for (let i = 0; i < 10; i++) shots = stepShots(field, shots).shots;
+    expect(shots[0].x).toBeGreaterThan(306);
+    expect(shots[0].vx).toBe(900);
   });
 });
 

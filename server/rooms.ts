@@ -31,7 +31,7 @@ import {
   TerrainChange,
   TURN_TIME
 } from "../shared/protocol";
-import { canGuide, deathShot, Guide, launch, Shot, stepShots, STEPS_PER_SECOND } from "../shared/sim/shots";
+import { burrows, canGuide, deathShot, Guide, launch, Shot, stepShots, STEPS_PER_SECOND } from "../shared/sim/shots";
 import { ballisticPower } from "../shared/sim/ballistic";
 import { changeWind, createField, drawWalls, removeTank, TANK_WIDTHS } from "../shared/sim/field";
 import { applyMove, MOVE_INTERVAL, planMove } from "../shared/sim/move";
@@ -240,7 +240,8 @@ function knownSettings(settings: RoomSettings): RoomSettings {
     suspendDirt,
     walls,
     scale,
-    scoring
+    scoring,
+    tunnelling
   } = settings;
   return {
     maxPlayers,
@@ -255,7 +256,8 @@ function knownSettings(settings: RoomSettings): RoomSettings {
     suspendDirt,
     walls,
     scale,
-    scoring
+    scoring,
+    tunnelling
   };
 }
 
@@ -385,7 +387,7 @@ class Rooms<Member> {
         this.ready(member);
         return true;
       case "fire":
-        this.fire(member, message.guidance, message.target);
+        this.fire(member, message.guidance, message.target, message.contact);
         return true;
       case "move":
         this.move(member, message.direction);
@@ -836,7 +838,8 @@ class Rooms<Member> {
     player: Player<Member>,
     tank: TankState,
     guidance?: Accessory,
-    target?: TankState
+    target?: TankState,
+    contact?: boolean
   ) {
     const chosen = findWeapon(player.weapon);
     let batteries = 0;
@@ -866,8 +869,20 @@ class Rooms<Member> {
     }
     const guide: Guide | undefined =
       guided && guided !== "ballistic" ? { kind: guided, ...(target ? { target: target.id } : {}) } : undefined;
-    const fired = (shot: Shot): Shot => (guide ? { ...shot, guide } : shot);
-    room.shots.push(fired(launch(tank, room.nextShot++, weapon.id, batteries)));
+    const shot = launch(tank, room.nextShot++, weapon.id, batteries);
+    // A Contact Trigger is used up only by a shot that would burrow: one covers all of its projectiles
+    const triggered = contact === true && burrows(room.field!, shot, weapon);
+    if (triggered) {
+      player.weapons["contact-trigger"] -= 1;
+      if (player.weapons["contact-trigger"] <= 0) delete player.weapons["contact-trigger"];
+      this.sendWeapons(player);
+    }
+    const fired = (shot: Shot): Shot => ({
+      ...shot,
+      ...(guide ? { guide } : {}),
+      ...(triggered ? { contact: true } : {})
+    });
+    room.shots.push(fired(shot));
     // A triple turret fires two more of a missile, from turrets turned a little to each side, for the one it uses up
     if (player.tank === "triple" && TRIPLE_WEAPONS.includes(weapon.id)) {
       for (const turn of [-TRIPLE_SPREAD, TRIPLE_SPREAD]) {
@@ -878,7 +893,7 @@ class Rooms<Member> {
     return weapon;
   }
 
-  private fire(member: Member, guidanceId?: string, targetId?: number) {
+  private fire(member: Member, guidanceId?: string, targetId?: number, contact?: boolean) {
     const session = this.sessions.get(member);
     if (!session?.player) return this.refuse(member, "not-allowed", "fire");
     const { room, player } = session;
@@ -897,6 +912,7 @@ class Rooms<Member> {
           )
         : undefined;
     if (guidance && isTargeted(guidance) && !target) return this.refuse(member, "not-allowed", "fire");
+    if (contact && !(player.weapons["contact-trigger"] > 0)) return this.refuse(member, "no-weapon", "fire");
     // Nobody fires while the result of a round is shown
     if (room.nextRoundTimer) return this.refuse(member, "wrong-phase", "fire");
     if (room.settings.turns === "classic") {
@@ -906,12 +922,12 @@ class Rooms<Member> {
       room.turnEndsAt = Date.now();
       if (room.turnTimer) clearTimeout(room.turnTimer);
       room.turnTimer = null;
-      this.launch(room, player, tank, guidance, target);
+      this.launch(room, player, tank, guidance, target, contact);
       this.announce(room);
     } else {
       if (Date.now() < player.reloadedAt) return this.refuse(member, "reloading", "fire");
       // The bigger the weapon, the longer the tank reloads after it
-      const weapon = this.launch(room, player, tank, guidance, target);
+      const weapon = this.launch(room, player, tank, guidance, target, contact);
       const time = (weapon.reload * 1000) / this.speed(room.field);
       player.reloadedAt = Date.now() + time;
       this.send(member, { type: "reload", time });
@@ -1481,6 +1497,7 @@ class Rooms<Member> {
     );
     room.field.scenery = drawScenery(room.weather);
     room.field.scale = room.settings.scale;
+    room.field.tunnelling = room.settings.tunnelling;
     room.field.walls = drawWalls(room.settings.walls, random);
     // With Auto Defense the chosen shield goes up before the round starts, if the player has one of it
     for (const player of room.players) {

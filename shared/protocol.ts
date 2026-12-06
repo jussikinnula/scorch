@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 25;
+export const PROTOCOL_VERSION = 26;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -184,6 +184,11 @@ export interface RoomSettings {
   walls: WallSetting;
   /** How large the explosions are (Scale). */
   scale: ExplosionScale;
+  /**
+   * Whether a projectile that lands in the dirt burrows into it before it explodes, as in the original
+   * (Tunneling): the faster it comes, the deeper. A Contact Trigger makes it explode where it lands.
+   */
+  tunnelling: boolean;
   /** How the game is scored and the players ranked (Scoring Mode). */
   scoring: ScoringMode;
 }
@@ -238,7 +243,8 @@ export const defaultSettings = (): RoomSettings => ({
   suspendDirt: 0,
   walls: "none",
   scale: "normal",
-  scoring: "standard"
+  scoring: "standard",
+  tunnelling: true
 });
 
 /** Everything about a room that everyone in it may know. There are no keys or tokens in it. */
@@ -396,6 +402,8 @@ export interface FieldState {
   walls: WallMode;
   /** How large the explosions are, as in the settings of the room. Normal when it is not told. */
   scale?: ExplosionScale;
+  /** Whether projectiles burrow into the dirt, as in the settings of the room. They do not when it is not told. */
+  tunnelling?: boolean;
 }
 
 // The messages
@@ -502,7 +510,7 @@ export type ClientMessage =
    * Guidance have a target, the id of the player whose tank they steer to. The power that Ballistic Guidance
    * chooses is told with "aim", also to the player.
    */
-  | { type: "fire"; guidance?: string; target?: number }
+  | { type: "fire"; guidance?: string; target?: number; contact?: boolean }
   /**
    * A player moves the tank a step to the left (-1) or to the right (1) with its fuel: in the classic
    * mode on its own turn before it fires. Held, it is sent again every MOVE_INTERVAL (shared/sim/move.ts):
@@ -605,7 +613,8 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
     suspendDirt,
     walls,
     scale,
-    scoring
+    scoring,
+    tunnelling
   } = value as RoomSettings;
   return (
     isInteger(maxPlayers, MIN_PLAYERS, MAX_PLAYERS) &&
@@ -620,6 +629,7 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
     WALL_SETTINGS.includes(walls) &&
     EXPLOSION_SCALES.includes(scale) &&
     SCORING_MODES.includes(scoring) &&
+    typeof tunnelling === "boolean" &&
     (turns === "classic" || turns === "live")
   );
 }
@@ -643,7 +653,8 @@ export function isClientMessage(value: unknown): value is ClientMessage {
     case "fire":
       return (
         (message.guidance === undefined || isId(message.guidance)) &&
-        (message.target === undefined || isInteger(message.target, 0, MAX_PLAYERS - 1))
+        (message.target === undefined || isInteger(message.target, 0, MAX_PLAYERS - 1)) &&
+        (message.contact === undefined || typeof message.contact === "boolean")
       );
     case "create":
       if (message.mode === "online") {

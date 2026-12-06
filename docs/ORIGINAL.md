@@ -147,7 +147,7 @@ From the manual (`SCORCH.DOC`, "Controls available"), with the playing field in 
 - With the status bar on: `b` uses a battery, `p` changes the state of the parachutes, `s` chooses the type of the shield and `e` engages it, `g` chooses the guidance system, `f` opens the Moving Control Panel (whose Left and Right arrows move the tank), and `-` turns the contact trigger on and off.
 - F1 or Alt-S opens the system menu at any time.
 
-SCORCH (`client/keys.ts`) has the arrows, Page Up and Page Down, Tab and Shift-Tab, the space bar and Enter, `b`, `g`, `i` (its Inventory), and `f` with the arrows until `f` or Escape, as in the original; A and D move the tank at any time as well. Shift makes the power change by one instead of five; Alt is left out, because with the arrows it goes back and forward in a browser. The rest of the keys have nothing in SCORCH to use yet: the Tank Control Panel, retreating, the parachute state, the choice of a shield type, the contact trigger, the boxes of `k`, `u` and the numbers, and the system menu.
+SCORCH (`client/keys.ts`) has the arrows, Page Up and Page Down, Tab and Shift-Tab, the space bar and Enter, `b`, `g`, `-` (the contact trigger, which SCORCH arms for the next shot only, as it does the guidance), `i` (its Inventory), and `f` with the arrows until `f` or Escape, as in the original; A and D move the tank at any time as well. Shift makes the power change by one instead of five; Alt is left out, because with the arrows it goes back and forward in a browser. The rest of the keys have nothing in SCORCH to use yet: the Tank Control Panel, retreating, the parachute state, the choice of a shield type, the boxes of `k`, `u` and the numbers, and the system menu.
 
 ## Buying and selling
 
@@ -464,6 +464,28 @@ All but the last are $1,500 for each round that is left, each round after the fi
 SCORCH asks the same (`autoDefensePrice` in `shared/economy.ts`), by the rounds of the game that are left when the shop is open, and buys it back at four fifths of what it costs then; Greedy scoring counts it at that too. As SCORCH has no Tank Control Panel and every player has a controller of its own, Auto Defense is what the issue of it suggested: in the shop its owner chooses one of the shields, and one of that shield goes up around the tank by itself at the start of each round, if the player has one left; the choice stays for the rest of the game. Parachutes open by themselves in SCORCH, so there is nothing else for it to do.
 
 In the original the keyboard is shared, and the inventory and the Tank Control Panel open only for the tank whose turn it is, so a shield or a battery is used on the player's own turn. SCORCH does the same in the classic mode: a shield cannot be put up just before the shot of another lands, which is what Auto Defense is for. In the live mode, which has no turns, they are used at any time.
+
+### Tunneling
+
+Measured with Baby Missiles fired nearly straight up, so that they came down in the dirt beside the tank, with Tunneling on and off and the shot slowed down with `FIRE_DELAY`, from the frames of the flight (`tunnel.py` and `depth.py` in the scratch of the measurement). The depth is where the middle of the crater is below the surface where the projectile went in, in pixels of the original:
+
+| Power | Tunneling | Depth             |
+| ----- | --------- | ----------------- |
+| 320   | off       | 0, at the surface |
+| 320   | on        | 6                 |
+| 340   | on        | about 9           |
+| 380   | on        | 12                |
+| 600   | on        | 10                |
+| 750   | on        | about 10          |
+| 900   | on        | about 12          |
+
+- **With Tunneling on a projectile goes on into the dirt** for a few frames before it explodes; with it off it explodes in the first frame it touches the dirt.
+- **The depth is much the same however fast it comes**: about 10 pixels, at 2 to 3 pixels a step in the dirt, where in the air it went 5 to 15 pixels a step.
+- Not measured: whether a slower shot burrows less (the shot at 320 went 6 pixels), what a projectile that comes out of a thin pile does, and which weapons burrow.
+
+SCORCH does the same (`TUNNEL_DEPTH` and `TUNNEL_SPEED` in `shared/sim/shots.ts`): a projectile that lands in the dirt goes on into it the way it was going at 2.5 pixels of the original a step, and explodes once it has gone through 10 pixels of the original of dirt, or where it meets a tank or the bottom. Our own rules: one that comes out of the other side of a thin pile flies on as fast as it came; those that burrow are the Missiles, the Nukes, the MIRVs, the Leap Frog, the Funky Bomb and the Riot Bombs, which explode where they land, and not the weapons that do something else there (rollers, diggers, sandhogs, the dirt weapons, napalm); a projectile that a guidance system steers at a speed of its own explodes where it lands. Tunneling is on by default, as in the original.
+
+**The Contact Trigger** makes the projectiles of a shot explode where they land, as with Tunneling off. In SCORCH it is armed for one shot, on the controller or with the minus key, and a shot uses one up only when it would burrow.
 
 ### Scoring (first finding)
 

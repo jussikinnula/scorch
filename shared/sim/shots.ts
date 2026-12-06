@@ -204,6 +204,22 @@ export const LAZY_SPEED = 900;
 /** How long the ball of a dirt weapon hangs in the air before what has nothing under it falls, in milliseconds: about 150 in the original. */
 export const DIRT_HOLD = 150;
 
+/**
+ * Tunneling: a projectile that lands in the dirt goes on into it, slowly, and explodes once it has gone
+ * through TUNNEL_DEPTH of dirt, or where it meets a tank or the bottom before that; one that comes out of
+ * the other side of a thin pile flies on as fast as it came. As measured from the original (docs/ORIGINAL.md,
+ * "Tunneling"): about 10 pixels of the original deep, much the same however fast it comes, at 2 to 3 pixels
+ * of the original a step.
+ */
+export const TUNNEL_DEPTH = 10 * ORIGINAL_SCALE;
+export const TUNNEL_SPEED = (2.5 * ORIGINAL_SCALE) / ORIGINAL_STEP;
+/** The weapons whose projectiles burrow: those that explode where they land. */
+const TUNNELLING: readonly WeaponKind[] = ["blast", "mirv", "leapfrog", "funky", "riot"];
+
+/** Whether a projectile burrows into the dirt where it lands: with Tunneling on, unless a Contact Trigger is armed. */
+export const burrows = (field: Pick<FieldState, "tunnelling">, shot: Shot, weapon: Weapon) =>
+  field.tunnelling === true && !shot.contact && TUNNELLING.includes(weapon.kind);
+
 /** A projectile in the air, or one that rolls along the ground. */
 export interface Shot {
   id: number;
@@ -240,6 +256,10 @@ export interface Shot {
    * the radius of the crater it was thrown from. Its crater opens a moment later: dirt beyond it stays.
    */
   leaving?: number;
+  /** A Contact Trigger was armed for the shot: its projectiles explode where they land, and do not burrow. */
+  contact?: boolean;
+  /** How much dirt the projectile has gone through since it last was in the air, with Tunneling. */
+  dug?: number;
   /** The ids of the tanks whose shields have pushed this projectile away: each shield pays for a projectile once. */
   repelled?: number[];
   /** Which of the bombs that a Funky Bomb threw this is, from 0. */
@@ -1301,10 +1321,17 @@ export function stepShots(
     const steps = way ? way.length : Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y)));
     let hit: { x: number; y: number; tank: boolean } | null = null;
     let leaving = shot.leaving;
+    // With Tunneling it goes on through the dirt, as far as TUNNEL_SPEED takes it in a step. A projectile that is
+    // steered at a speed of its own explodes where it lands: our own rule, as the guidance would keep it going
+    const tunnels = burrows(field, shot, weapon) && !guide?.speed;
+    const pixel = Math.hypot(to.x - from.x, to.y - from.y) / steps;
+    let dug = shot.dug ?? 0;
+    let burrowed = 0;
+    let halt: { x: number; y: number } | null = null;
     let bounced: Shot | null = null;
     let wall = false;
     let before = from;
-    for (let i = 1; i <= steps && !hit && !bounced; i++) {
+    for (let i = 1; i <= steps && !hit && !bounced && !halt; i++) {
       const x = way ? way[i - 1].x : from.x + ((to.x - from.x) * i) / steps;
       const y = way ? way[i - 1].y : from.y + ((to.y - from.y) * i) / steps;
       // A shield that deflects throws back the projectile of another that flies into it from outside: it goes
@@ -1351,7 +1378,17 @@ export function stepShots(
       else if (leaving && !stopped) leaving = 0;
       else if (stopped && wall) {
         hit = { x: Math.min(field.width - 1, Math.max(0, x)), y: Math.max(0, y), tank };
+      } else if (stopped && tunnels && !tank && !bottom) {
+        // As far into this pixel as it still gets in the step
+        const left = TUNNEL_SPEED * dt - burrowed;
+        const part = Math.min(1, left / pixel);
+        dug += pixel * part;
+        burrowed += pixel * part;
+        if (dug >= TUNNEL_DEPTH) hit = { x, y, tank: false };
+        else if (part < 1) halt = { x: last.x + (x - last.x) * part, y: last.y + (y - last.y) * part };
       } else if (stopped) hit = { x, y: Math.min(y, field.height), tank };
+      // Out in the air again
+      else dug = 0;
     }
 
     if (bounced) {
@@ -1432,7 +1469,16 @@ export function stepShots(
         });
       }
     } else {
-      flying.push({ ...shot, ...to, vx, vy, leaving: leaving || undefined, guide, ...(repelled ? { repelled } : {}) });
+      flying.push({
+        ...shot,
+        ...(halt ?? to),
+        vx,
+        vy,
+        leaving: leaving || undefined,
+        dug: dug || undefined,
+        guide,
+        ...(repelled ? { repelled } : {})
+      });
     }
   }
   // A tank that was destroyed explodes a moment later, in the name of the one who destroyed it
