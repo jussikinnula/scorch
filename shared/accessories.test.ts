@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { ACCESSORIES, findAccessory } from "./accessories";
+import { ACCESSORIES, findAccessory, GUIDANCE, isTargeted } from "./accessories";
 import { findItem, isForSale, ITEMS } from "./economy";
 import { WEAPONS } from "./weapons";
 
@@ -20,10 +20,22 @@ describe("the accessories", () => {
 
   it("are sold by the arms level of the room, as the weapons are", () => {
     const sold = (armsLevel: number) => ACCESSORIES.filter((item) => isForSale(item, armsLevel)).map((item) => item.id);
-    expect(sold(1)).toEqual([]);
-    expect(sold(2)).toEqual(["parachute", "battery", "mag-deflector"]);
-    expect(sold(3)).toEqual(["parachute", "battery", "fuel", "mag-deflector", "shield", "force-shield"]);
+    const guidance = ["heat-guidance", "ballistic-guidance", "horz-guidance", "vert-guidance"];
+    expect(sold(1)).toEqual(["horz-guidance", "vert-guidance"]);
+    expect(sold(2)).toEqual([...guidance, "parachute", "battery", "mag-deflector"]);
+    expect(sold(3)).toEqual([
+      ...guidance,
+      "lazy-boy",
+      "parachute",
+      "battery",
+      "fuel",
+      "mag-deflector",
+      "shield",
+      "force-shield"
+    ]);
     expect(sold(4)).toEqual([
+      ...guidance,
+      "lazy-boy",
       "parachute",
       "battery",
       "fuel",
@@ -48,6 +60,24 @@ describe("the accessories", () => {
     expect(strong.strength).toBe(findAccessory("heavy-shield")!.strength);
     expect(strong.laserproof).toBe(true);
     expect(weak.laserproof).toBeUndefined();
+  });
+
+  it("have the five guidance systems of the original, at its prices, and all but Heat Guidance have a target", () => {
+    const guidance = GUIDANCE.map((item) => [
+      item.name,
+      item.price,
+      item.bundle,
+      item.armsLevel,
+      item.guidance,
+      isTargeted(item)
+    ]);
+    expect(guidance).toEqual([
+      ["Heat Guidance", 10000, 6, 2, "heat", false],
+      ["Ballistic Guidance", 10000, 2, 2, "ballistic", true],
+      ["Horz Guidance", 15000, 5, 1, "horizontal", true],
+      ["Vert Guidance", 20000, 5, 1, "vertical", true],
+      ["Lazy Boy", 20000, 2, 3, "lazy", true]
+    ]);
   });
 
   it("have fuel, sold by the unit as ten Fuel Tanks of ten units for $10,000, up to 99 Fuel Tanks", () => {

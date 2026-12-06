@@ -13,8 +13,20 @@
  * - shield: when the player puts one up, it takes the damage of the explosions of others until it is used up.
  *   One that deflects also throws back the projectiles of others that fly into it, at a cost to itself.
  *   One that repels pushes the projectiles of others that come down over the tank up and aside, as a magnet would.
+ * - guidance: steers the next shot that the player fires with it (shared/sim/guidance.ts). It is used up only by a
+ *   shot it can steer.
  */
-export type AccessoryKind = "parachute" | "battery" | "fuel" | "shield";
+export type AccessoryKind = "parachute" | "battery" | "fuel" | "shield" | "guidance";
+
+/**
+ * How a guidance system steers a shot, as the manual of the original tells (docs/ORIGINAL.md, "Guidance"):
+ * - heat: near any tank of another player the projectile flies straight to it.
+ * - ballistic: the power of the shot is chosen to hit the target at the angle of the turret.
+ * - horizontal: level with the target the projectile flies straight to it sideways.
+ * - vertical: over the target the projectile goes straight down to it.
+ * - lazy: the projectile flies straight to the target, and over what is in the way.
+ */
+export type GuidanceKind = "heat" | "ballistic" | "horizontal" | "vertical" | "lazy";
 
 export interface Accessory {
   id: string;
@@ -39,9 +51,61 @@ export interface Accessory {
   repels?: number;
   /** For a shield: whether a Laser does nothing to the tank while the shield is up (the Super Mag). */
   laserproof?: boolean;
+  /** For a guidance system: how it steers. */
+  guidance?: GuidanceKind;
 }
 
 export const ACCESSORIES: readonly Accessory[] = [
+  {
+    id: "heat-guidance",
+    name: "Heat Guidance",
+    kind: "guidance",
+    price: 10000,
+    bundle: 6,
+    armsLevel: 2,
+    strength: 0,
+    guidance: "heat"
+  },
+  {
+    id: "ballistic-guidance",
+    name: "Ballistic Guidance",
+    kind: "guidance",
+    price: 10000,
+    bundle: 2,
+    armsLevel: 2,
+    strength: 0,
+    guidance: "ballistic"
+  },
+  {
+    id: "horz-guidance",
+    name: "Horz Guidance",
+    kind: "guidance",
+    price: 15000,
+    bundle: 5,
+    armsLevel: 1,
+    strength: 0,
+    guidance: "horizontal"
+  },
+  {
+    id: "vert-guidance",
+    name: "Vert Guidance",
+    kind: "guidance",
+    price: 20000,
+    bundle: 5,
+    armsLevel: 1,
+    strength: 0,
+    guidance: "vertical"
+  },
+  {
+    id: "lazy-boy",
+    name: "Lazy Boy",
+    kind: "guidance",
+    price: 20000,
+    bundle: 2,
+    armsLevel: 3,
+    strength: 0,
+    guidance: "lazy"
+  },
   { id: "parachute", name: "Parachute", kind: "parachute", price: 10000, bundle: 8, armsLevel: 2, strength: 0 },
   { id: "battery", name: "Battery", kind: "battery", price: 5000, bundle: 10, armsLevel: 2, strength: 10 },
   {
@@ -93,6 +157,12 @@ export const ACCESSORIES: readonly Accessory[] = [
 ];
 
 export const findAccessory = (id: string) => ACCESSORIES.find((accessory) => accessory.id === id);
+
+/** The guidance systems, in the order of the shop: the order the G key goes through them. */
+export const GUIDANCE = ACCESSORIES.filter((accessory) => accessory.kind === "guidance");
+
+/** Whether a guidance system steers to a target the player chooses: all but Heat Guidance, which finds its own. */
+export const isTargeted = (accessory: Accessory) => accessory.kind === "guidance" && accessory.guidance !== "heat";
 
 /**
  * A parachute opens only when the fall would take more energy than this from the tank, as in the

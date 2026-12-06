@@ -12,6 +12,15 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.11.0 – 2026-12-06
+
+### Added
+
+- The guidance systems of the original: Heat Guidance, Ballistic Guidance, Horz Guidance, Vert Guidance and the Lazy Boy can be bought and fired with.
+- Choose a guidance system for the next shot beside the weapon, and its target by tapping the name of an opponent; G goes through them on a keyboard.
+- Heat Guidance steers to a tank the shot comes near, Horz and Vert Guidance turn at the level or over the target, and Ballistic Guidance sets the power that hits.
+- The Lazy Boy flies straight to its target and climbs over the hills in its way.
+
 ## 0.10.0 – 2026-12-05
 
 ### Added

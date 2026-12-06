@@ -836,6 +836,48 @@ a.button {
   color: #000;
 }
 
+/* The guidance system of the next shot under the weapon, and the names of the tanks it can be steered to */
+
+.guidance {
+  width: 100%;
+  max-width: 28rem;
+  margin: 0 auto;
+}
+
+.guidance .weapon {
+  margin-top: 0.75rem;
+}
+
+.guidance__targets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.6rem 0 0;
+}
+
+.guidance__targets .players__color {
+  margin-right: 0.4rem;
+  vertical-align: -0.1em;
+}
+
+.bar .guidance {
+  display: flex;
+  gap: 0.4rem;
+  width: auto;
+  max-width: none;
+  margin: 0;
+}
+
+.bar .guidance .weapon {
+  margin: 0;
+}
+
+/* Narrower than the weapon: the lamp of the turn beside them keeps some room */
+.bar .guidance .weapon__select {
+  max-width: 8.5rem;
+}
+
 /* The wind of the round on the phone above the energy: the field writes it in its own corner */
 
 .view .controller__wind {

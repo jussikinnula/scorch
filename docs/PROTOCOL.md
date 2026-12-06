@@ -220,7 +220,7 @@ controller                          server                          screen
   │                                    │ ── shots { shots: [] } ──────▶ │
 ```
 
-- `fire` has nothing in it: the tank fires with the aim and the weapon the server has. The controller sends an aim it has not sent yet just before the `fire`.
+- `fire` has nothing in it but a guidance system (see "Guidance" below): the tank fires with the aim and the weapon the server has. The controller sends an aim it has not sent yet just before the `fire`.
 - **Reloading.** After a shot the tank reloads, the longer the bigger the weapon was (`reload` in `shared/weapons.ts`: three seconds for a Baby Missile, twenty for a Nuke). The server tells the player how long with `reload { time }`, and refuses a `fire` during it with the error `reloading`. Turning the turret works meanwhile. This is the live mode; the classic mode has turns instead (see below).
 - **The flight is calculated on the server** (`shared/sim/shots.ts`), 60 steps a second. Every 50 ms (`SHOTS_INTERVAL`) the screen is sent the places of all the projectiles in the air, as whole pixels of the field. A projectile can be outside the field, above it or past its sides. When the last one is gone, an empty list is sent once, and then nothing until the next shot.
 - **The screen draws a projectile between two places it was told**, on the way from the earlier to the later one, so the flight is smooth although the places come twenty times a second. A projectile that is not in a list any more is gone.
@@ -328,7 +328,22 @@ controller                          server                          those who sh
 - A player of an online game is not sent its own `aim` back: its page shows the turret of its own tank from its own controls at once, on anyone's turn.
 - **A parachute** is not used: one opens by itself when the tank falls far enough to lose more than five of its energy, and takes all the damage of that fall.
 - `use` is answered with `energy`, which also tells what is left of the shield, and with `weapons`. Those who show the field are sent the tanks again (a `terrain` with no changes), whose `shield` and `shieldMax` they draw as a ring around the tank. `use` is refused with `no-weapon` when the player has none of the item or it is not one that is used, with `destroyed` for a tank that is gone, and with `wrong-phase` outside a round.
-- The rest of the accessories of the original (the guidance systems, Auto Defense) come later.
+- The rest of the accessories of the original (Auto Defense, the Contact Trigger) come later.
+
+### Guidance
+
+```
+controller                          server                          those who show the field
+  │ ── fire { guidance: "lazy-boy", target: 2 } ─▶ │
+  │ ◀── weapons { selected, counts } ─ │
+  │ ◀── aim { id, angle, power } ───── │ ── aim { id, angle, power } ─▶   Ballistic Guidance only
+```
+
+- The guidance systems are accessories (`shared/accessories.ts`, `kind: "guidance"`): `heat-guidance`, `ballistic-guidance`, `horz-guidance`, `vert-guidance` and `lazy-boy`. They are bought and sold as the others, and they are in the `counts` of `weapons`, but they are not used with `use`: a shot is fired with one.
+- `fire { guidance, target }` fires with a guidance system that the player has. All but Heat Guidance need `target`, the id of the player whose tank they steer to; it is refused with `not-allowed` when that is the player itself, or a tank that is not in the round any more, and with `no-weapon` when the player has none of the guidance system. The ids of the players whose tanks are still in the round are `alive` in the state of the room.
+- The guidance system is used up by the shot, and `weapons` tells what is left, when it can steer the weapon: a MIRV, a Death's Head and what is not thrown (Riot Charge, Riot Blast, Dirt Charge, Plasma Blast, Laser) are fired without it, and it is kept, as in the original.
+- How each of them steers is in `shared/sim/shots.ts` (docs/ORIGINAL.md, "Guidance"); the server does it all, and the screen draws the shot from `shots` as any other. Ballistic Guidance sets the power of the shot, which is told with `aim` to everyone, the player too.
+- The controller chooses none after each shot, as the original does. `guidance`, `target` and `alive` were added in version 23 of the protocol.
 
 ### Moving with fuel
 

@@ -1,6 +1,6 @@
 import { ExplosionScale, FieldState, SHOTS_INTERVAL, TankState, WallMode } from "../protocol";
 import { SHIELD_RADIUS, TANK_HEIGHT, TURRET_LENGTH, widthOf } from "./field";
-import { DEFLECT_COST, PARACHUTE_THRESHOLD, REPEL_COST, REPEL_HEIGHT, REPEL_WIDTH } from "../accessories";
+import { DEFLECT_COST, GuidanceKind, PARACHUTE_THRESHOLD, REPEL_COST, REPEL_HEIGHT, REPEL_WIDTH } from "../accessories";
 import {
   chargeOf,
   DEFAULT_WEAPON,
@@ -170,6 +170,22 @@ export function explosionTime(radius: number, weapon?: string) {
   return (400 + radius * 5) * (weapon === "nuke" || weapon === "baby-nuke" || weapon === "plasma-blast" ? 2 : 1);
 }
 
+/**
+ * How near a tank of another player a projectile with Heat Guidance has to come before it flies straight to the
+ * tank, in pixels. Between 45 and 53 pixels of the original was measured (docs/ORIGINAL.md, "Guidance").
+ */
+export const HEAT_RANGE = 50 * ORIGINAL_SCALE;
+/**
+ * How fast a guided projectile flies at least once it is steered, in pixels a second: it keeps its speed, as in
+ * the original, but one that is steered at the top of its flight does not creep. Our own value.
+ */
+export const GUIDED_LEAST = 300;
+/**
+ * How fast a projectile with a Lazy Boy flies to its target, in pixels a second. In the original it is there at
+ * once; here it can be seen on its way. Our own value.
+ */
+export const LAZY_SPEED = 900;
+
 /** How long the ball of a dirt weapon hangs in the air before what has nothing under it falls, in milliseconds: about 150 in the original. */
 export const DIRT_HOLD = 150;
 
@@ -239,11 +255,23 @@ export interface Shot {
    * rolled in seconds.
    */
   roll?: { direction: 1 | -1; progress: number; low: number; time: number };
+  /**
+   * The guidance system that steers the projectile (shared/accessories.ts): the id of the tank it steers to, and
+   * once it steers, how fast it flies. Heat Guidance has no target until it finds one.
+   */
+  guide?: Guide;
   x: number;
   y: number;
   /** The speed in pixels a second. y grows downwards. */
   vx: number;
   vy: number;
+}
+
+/** A guidance system that steers a projectile in flight. Ballistic Guidance only chooses the power of the shot. */
+export interface Guide {
+  kind: Exclude<GuidanceKind, "ballistic">;
+  target?: number;
+  speed?: number;
 }
 
 /** Something that happened during a step of the simulation. */
@@ -295,6 +323,12 @@ export function turretTip(tank: TankState) {
 /** A projectile that a tank fires with its aim. */
 /** The kinds of weapons that are not thrown: they go off at the tank, at once. */
 const NOT_THROWN: WeaponKind[] = ["charge", "plasma", "laser"];
+
+/**
+ * Whether a guidance system can steer a weapon: not what is not thrown, and not a MIRV or a Death's Head, which
+ * split, as in the original. A guidance system is not used up by a shot it cannot steer.
+ */
+export const canGuide = (weapon: Weapon) => !NOT_THROWN.includes(weapon.kind) && weapon.kind !== "mirv";
 
 /**
  * A projectile that a tank fires with its aim.
@@ -849,8 +883,9 @@ function funkyBombs(
     const size = 0.6 + 0.6 * scatter(shot.id + 1, at.x, i);
     return {
       ...shot,
-      // A bomb thrown from a tank that explodes is a bomb as any other
+      // A bomb thrown from a tank that explodes is a bomb as any other, and one thrown from a guided shot is not guided
       death: undefined,
+      guide: undefined,
       ...at,
       id: nextId(),
       weapon: weapon.id,
@@ -999,6 +1034,84 @@ function deathBlast(
  * @param hangs Asked whenever dirt is left with nothing under it: whether it stays hanging in the air instead of falling (Suspend Dirt).
  * @returns The projectiles that are still in the air, and what happened.
  */
+/** Where a guided projectile is aimed at a tank: the middle of it. */
+const middleOf = (tank: TankState) => ({ x: tank.x, y: tank.y - TANK_HEIGHT / 2 });
+
+/**
+ * The speed of a projectile in the next step: as gravity and the wind change it, or as its guidance system steers
+ * it. A guidance system steers from when the projectile has come where it works (docs/ORIGINAL.md, "Guidance"):
+ * Heat Guidance near a tank of another player, Horz Guidance level with its target, Vert Guidance over it, and a
+ * Lazy Boy from the start. From then on the projectile flies straight to the middle of the tank, without gravity or
+ * wind. When the target is gone, the projectile flies on as any other.
+ */
+function steer(field: FieldState, shot: Shot, dt: number): { vx: number; vy: number; guide?: Guide } {
+  const free = { vx: shot.vx + field.wind * WIND_PER_UNIT * dt, vy: shot.vy + GRAVITY * dt };
+  const guide = shot.guide;
+  if (!guide) return free;
+  const alive = (tank: TankState) => tank.energy > 0;
+  let target = field.tanks.find((tank) => tank.id === guide.target && alive(tank));
+  if (guide.target !== undefined && !target) {
+    // The target is gone: Heat Guidance looks for another, the others fly on as any other
+    return guide.kind === "heat" ? { ...free, guide: { kind: "heat" } } : free;
+  }
+  if (!target && guide.kind !== "heat") return free;
+  let speed = guide.speed;
+  if (speed === undefined) {
+    const next = { x: shot.x + free.vx * dt, y: shot.y + free.vy * dt };
+    if (guide.kind === "heat") {
+      // The nearest tank of another player that it has come near enough to
+      const near = field.tanks
+        .filter((tank) => alive(tank) && tank.id !== shot.owner)
+        .map((tank) => ({ tank, distance: Math.hypot(shot.x - tank.x, shot.y - middleOf(tank).y) }))
+        .filter(({ distance }) => distance <= HEAT_RANGE)
+        .sort((a, b) => a.distance - b.distance)[0];
+      if (!near) return { ...free, guide };
+      target = near.tank;
+    } else if (guide.kind === "horizontal") {
+      const level = middleOf(target!).y;
+      if ((shot.y - level) * (next.y - level) > 0) return { ...free, guide };
+    } else if (guide.kind === "vertical") {
+      // Only from above: one that passes under the target is not sent up to it
+      const over = target!.x;
+      if ((shot.x - over) * (next.x - over) > 0 || shot.y >= middleOf(target!).y) return { ...free, guide };
+    }
+    speed = guide.kind === "lazy" ? LAZY_SPEED : Math.max(GUIDED_LEAST, Math.hypot(shot.vx, shot.vy));
+  }
+  const to = middleOf(target!);
+  const distance = Math.hypot(to.x - shot.x, to.y - shot.y) || 1;
+  return {
+    vx: ((to.x - shot.x) / distance) * speed,
+    vy: ((to.y - shot.y) / distance) * speed,
+    guide: { ...guide, target: target!.id, speed }
+  };
+}
+
+/**
+ * The way of a projectile with a Lazy Boy in a step, a pixel at a time: straight to the target, and up along what
+ * is in the way, as in the original, where it climbs the side of a hill and goes on from the top. What is right
+ * under it, as dirt over a buried tank, it does not climb: it goes off on it.
+ */
+function lazyWay(field: FieldState, from: { x: number; y: number }, to: { x: number; y: number }, length: number) {
+  const points: { x: number; y: number }[] = [];
+  let at = from;
+  for (let i = 0; i < Math.ceil(length); i++) {
+    const distance = Math.hypot(to.x - at.x, to.y - at.y);
+    if (distance <= 1) {
+      points.push(to);
+      break;
+    }
+    const step = { x: (to.x - at.x) / distance, y: (to.y - at.y) / distance };
+    let next = { x: at.x + step.x, y: at.y + step.y };
+    const climb = { x: at.x, y: at.y - 1 };
+    const tank = field.tanks.some((candidate) => hitsTank(candidate, next.x, next.y));
+    const blocked = !tank && isDirt(field.terrain, next.x, next.y);
+    if (blocked && Math.abs(step.x) > 0.1 && !isDirt(field.terrain, climb.x, climb.y)) next = climb;
+    points.push(next);
+    at = next;
+  }
+  return points;
+}
+
 export function stepShots(
   field: FieldState,
   shots: Shot[],
@@ -1113,8 +1226,7 @@ export function stepShots(
       if (rolling) flying.push(rolling);
       continue;
     }
-    let vx = shot.vx + field.wind * WIND_PER_UNIT * dt;
-    let vy = shot.vy + GRAVITY * dt;
+    let { vx, vy, guide } = steer(field, shot, dt);
     // A shield that repels pushes the projectile of another that is over its tank up and aside, the harder the
     // nearer it is: one that comes down on the tank is turned away, if it is not too fast
     let repelled = shot.repelled;
@@ -1129,6 +1241,8 @@ export function stepShots(
       const onward = Math.abs(vx) > 1 ? Math.sign(vx) : shot.id % 2 === 0 ? 1 : -1;
       vy -= push * dt;
       vx += onward * push * 0.6 * dt;
+      // A shield that pushes a guided projectile away takes its guidance from it: our own rule
+      guide = undefined;
       if (!repelled?.includes(tank.id)) {
         repelled = [...(repelled ?? []), tank.id];
         tank.shield = Math.max(0, tank.shield - REPEL_COST);
@@ -1137,9 +1251,15 @@ export function stepShots(
       }
     }
     const from = { x: shot.x, y: shot.y };
-    const to = { x: shot.x + vx * dt, y: shot.y + vy * dt };
+    // A Lazy Boy goes its own way, to its target inside the field: the walls have nothing to do with it
+    const target =
+      guide?.kind === "lazy" && guide.speed ? field.tanks.find((tank) => tank.id === guide!.target) : undefined;
+    const way = target ? lazyWay(field, from, middleOf(target), guide!.speed! * dt) : null;
+    const to = way ? { ...way[way.length - 1] } : { x: shot.x + vx * dt, y: shot.y + vy * dt };
     const bounce = WALL_BOUNCE[field.walls];
-    if (bounce !== undefined) {
+    if (way) {
+      // Not near the walls
+    } else if (bounce !== undefined) {
       // Walls that throw back: the sides and the top of the field turn the projectile back, Rubber as fast
       // as it came, Padded slower and Spring faster
       if (to.x < 0 || to.x > field.width) {
@@ -1159,15 +1279,15 @@ export function stepShots(
 
     // The way from the old place to the new one is walked a pixel at a time, so that a fast
     // projectile does not jump over a thin wall or a tank
-    const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y)));
+    const steps = way ? way.length : Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y)));
     let hit: { x: number; y: number; tank: boolean } | null = null;
     let leaving = shot.leaving;
     let bounced: Shot | null = null;
     let wall = false;
     let before = from;
     for (let i = 1; i <= steps && !hit && !bounced; i++) {
-      const x = from.x + ((to.x - from.x) * i) / steps;
-      const y = from.y + ((to.y - from.y) * i) / steps;
+      const x = way ? way[i - 1].x : from.x + ((to.x - from.x) * i) / steps;
+      const y = way ? way[i - 1].y : from.y + ((to.y - from.y) * i) / steps;
       // A shield that deflects throws back the projectile of another that flies into it from outside: it goes
       // off the shield as a ball off a wall, and the shield loses some of itself
       for (const tank of leaving ? [] : field.tanks) {
@@ -1182,7 +1302,8 @@ export function stepShots(
         const away = x === middle.x ? (shot.id % 2 === 0 ? 1 : -1) : Math.sign(x - middle.x);
         const off = { vx: (vx - 2 * inward * out.x) * DEFLECT_KEEP, vy: (vy - 2 * inward * out.y) * DEFLECT_KEEP };
         if (off.vx * away < DEFLECT_ASIDE) off.vx = away * DEFLECT_ASIDE;
-        bounced = { ...shot, x: before.x, y: before.y, ...off };
+        // It loses its guidance: our own rule
+        bounced = { ...shot, x: before.x, y: before.y, ...off, guide: undefined };
         tank.shield = Math.max(0, tank.shield - DEFLECT_COST);
         if (tank.shield === 0) dropShield(tank);
         events.push({ event: "deflect", id: tank.id, x: Math.round(x), y: Math.round(y) });
@@ -1262,6 +1383,8 @@ export function stepShots(
           vy: -LEAP_SPEED,
           leaving: r * scaleOf(field),
           stage: stage + 1,
+          // A leap is not steered: the guidance was for the shot
+          guide: undefined,
           blastGroup: shot.blastGroup ?? shot.id
         });
       }
@@ -1290,7 +1413,7 @@ export function stepShots(
         });
       }
     } else {
-      flying.push({ ...shot, ...to, vx, vy, leaving: leaving || undefined, ...(repelled ? { repelled } : {}) });
+      flying.push({ ...shot, ...to, vx, vy, leaving: leaving || undefined, guide, ...(repelled ? { repelled } : {}) });
     }
   }
   // A tank that was destroyed explodes a moment later, in the name of the one who destroyed it

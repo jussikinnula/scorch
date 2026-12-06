@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 
 import { AIM_INTERVAL, canMove, MAX_ANGLE, MAX_ENERGY, MIN_ANGLE, MIN_POWER, RoomState } from "../../shared/protocol";
+import { findAccessory, GUIDANCE, isTargeted } from "../../shared/accessories";
 import { WEAPONS } from "../../shared/weapons";
 import { gameKey } from "../keys";
 import { playerColor } from "../colors";
@@ -8,6 +9,7 @@ import AimBar from "../components/AimBar";
 import AimControl from "../components/AimControl";
 import FireControl from "../components/FireControl";
 import GearControl from "../components/GearControl";
+import GuidanceControl from "../components/GuidanceControl";
 import FullScreenButton from "../components/FullScreenButton";
 import LeaveButton from "../components/LeaveButton";
 import MoveControl from "../components/MoveControl";
@@ -97,6 +99,12 @@ export default function Controller({
   // What the player last said, as the server showed it, for as long as the bubble is on the screen
   const { bubbles, say: showBubble, clear: clearBubbles } = useBubbles();
   const said: string | undefined = self === null ? undefined : bubbles[self];
+  /**
+   * The guidance system the next shot is fired with, and the id of the player whose tank it steers to: none after
+   * each shot, as in the original.
+   */
+  const [guidance, setGuidance] = useState<string | null>(null);
+  const [target, setTarget] = useState<number | null>(null);
   /** The aim of the tank of the player, once the server has told it. */
   const [aim, setAim] = useState<{ angle: number; power: number } | null>(null);
   // What has changed in the aim since it was last sent: only the latest values are sent, not every step
@@ -188,10 +196,34 @@ export default function Controller({
     if (mode === "hotseat" && online) navigate({ view: "controller", room }, true);
   }, [mode, online, room]);
 
+  // The tanks of the others that are still in the round can be targets. What was chosen and is gone, a guidance
+  // system used up or a tank destroyed, is not chosen any more
+  const targets = (state?.players ?? [])
+    .filter((player) => player.id !== self && state?.alive.includes(player.id))
+    .map((player) => ({ id: player.id, name: player.name, color: playerColor(player.id) }));
+  const armed = guidance !== null && (weapons?.counts[guidance] ?? 0) > 0 ? guidance : null;
+  const needsTarget = armed !== null && isTargeted(findAccessory(armed)!);
+  const aimedAt = needsTarget && targets.some((tank) => tank.id === target) ? target : null;
+  /** Why the fire button cannot be pressed now, if it cannot. */
+  const waiting = turn && !myTurn ? "Wait" : needsTarget && aimedAt === null ? "Choose a target" : undefined;
+
   /** Fires the tank. The aim that was just set goes before the shot, not after it. */
   const fire = () => {
+    if (needsTarget && aimedAt === null) return;
     if (Object.keys(unsent.current).length > 0 && api.send({ type: "aim", ...unsent.current })) unsent.current = {};
-    api.send({ type: "fire" });
+    api.send({
+      type: "fire",
+      ...(armed ? { guidance: armed } : {}),
+      ...(aimedAt !== null ? { target: aimedAt } : {})
+    });
+    setGuidance(null);
+    setTarget(null);
+  };
+
+  /** Chooses the guidance system of the next shot; a new one needs its target chosen again. */
+  const chooseGuidance = (id: string | null) => {
+    setGuidance(id);
+    setTarget(null);
   };
 
   /** Uses an accessory of the tank: a battery, or a shield to put up. */
@@ -254,6 +286,12 @@ export default function Controller({
       case "battery":
         if ((weapons?.counts.battery ?? 0) > 0 && energy < MAX_ENERGY) useItem("battery");
         return;
+      case "guidance": {
+        // G goes through those the player has, and back to none
+        const owned = [null, ...GUIDANCE.filter((item) => (weapons?.counts[item.id] ?? 0) > 0).map((item) => item.id)];
+        if (owned.length === 1) return;
+        return chooseGuidance(owned[(owned.indexOf(armed) + 1) % owned.length]);
+      }
       case "inventory":
         return openInventory.current?.();
     }
@@ -336,6 +374,17 @@ export default function Controller({
                 onChange={changeAim}
               />
               {weapons && <WeaponControl selected={weapons.selected} counts={weapons.counts} onSelect={chooseWeapon} />}
+              {weapons && (
+                <GuidanceControl
+                  compact
+                  counts={weapons.counts}
+                  selected={armed}
+                  target={aimedAt}
+                  targets={targets}
+                  onSelect={chooseGuidance}
+                  onTarget={setTarget}
+                />
+              )}
               {/* Behind one button, as the inventory of the original: the bar stays a row */}
               {weapons && (
                 <GearControl
@@ -350,12 +399,7 @@ export default function Controller({
               {mobile && fuel > 0 && (
                 <MoveControl fuel={fuel} disabled={!canMoveNow} active={isMoving} onMove={moveTank} />
               )}
-              <FireControl
-                reloadedAt={reload.until}
-                reloadTime={reload.time}
-                waiting={turn && !myTurn ? "Wait" : undefined}
-                onFire={fire}
-              />
+              <FireControl reloadedAt={reload.until} reloadTime={reload.time} waiting={waiting} onFire={fire} />
             </div>
           )}
           {state.settings.turns === "classic" && (
@@ -486,13 +530,18 @@ export default function Controller({
             onChange={changeAim}
           />
           {weapons && <WeaponControl selected={weapons.selected} counts={weapons.counts} onSelect={chooseWeapon} />}
+          {weapons && (
+            <GuidanceControl
+              counts={weapons.counts}
+              selected={armed}
+              target={aimedAt}
+              targets={targets}
+              onSelect={chooseGuidance}
+              onTarget={setTarget}
+            />
+          )}
           {mobile && fuel > 0 && <MoveControl fuel={fuel} disabled={!canMoveNow} onMove={moveTank} />}
-          <FireControl
-            reloadedAt={reload.until}
-            reloadTime={reload.time}
-            waiting={turn && !myTurn ? "Wait" : undefined}
-            onFire={fire}
-          />
+          <FireControl reloadedAt={reload.until} reloadTime={reload.time} waiting={waiting} onFire={fire} />
           {weapons && <GearControl counts={weapons.counts} energy={energy} shield={shield} onUse={useItem} />}
           <SayControl onSay={(text) => api.send({ type: "say", text })} />
           {said !== undefined && (

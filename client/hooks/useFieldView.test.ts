@@ -32,6 +32,7 @@ describe("useFieldView", () => {
       turn: null,
       wind: 0,
       walls: "none",
+      alive: [],
       shop: null,
       host: 0,
       public: true,
