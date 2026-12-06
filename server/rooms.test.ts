@@ -119,6 +119,7 @@ describe("Rooms", () => {
         turn: null,
         wind: 0,
         walls: "none",
+        alive: [],
         shop: null,
         host: null,
         public: false,
@@ -2096,6 +2097,60 @@ describe("Rooms", () => {
       expect(last(ann, "weapons").counts).toEqual({ laser: 4, "plasma-blast": 3 });
       vi.advanceTimersByTime(1000);
       expect(last(screen, "explode").radius).toBeLessThan(150);
+    });
+
+    it("fires with a guidance system, which is used up only by a shot it can steer, and needs a target of another", () => {
+      const { screen, players } = startGame(100000);
+      const [ann, bob] = players;
+      for (const weapon of ["lazy-boy", "heat-guidance", "ballistic-guidance", "mirv"])
+        rooms.handle(ann, { type: "buy", weapon });
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      expect(state(screen).phase).toBe("playing");
+
+      // A target is needed, and it is the tank of another player; and nobody fires with what it does not have
+      rooms.handle(ann, { type: "fire", guidance: "lazy-boy" });
+      rooms.handle(ann, { type: "fire", guidance: "lazy-boy", target: 0 });
+      rooms.handle(ann, { type: "fire", guidance: "vert-guidance", target: 1 });
+      rooms.handle(bob, { type: "fire", guidance: "heat-guidance" });
+      expect(errors(ann)).toEqual([
+        { type: "error", code: "not-allowed", re: "fire" },
+        { type: "error", code: "not-allowed", re: "fire" },
+        { type: "error", code: "no-weapon", re: "fire" }
+      ]);
+      expect(errors(bob)).toEqual([{ type: "error", code: "no-weapon", re: "fire" }]);
+
+      // A MIRV is not steered: the Heat Guidance is kept
+      rooms.handle(ann, { type: "weapon", weapon: "mirv" });
+      rooms.handle(ann, { type: "fire", guidance: "heat-guidance" });
+      expect(last(ann, "weapons").counts).toMatchObject({ "heat-guidance": 6, "lazy-boy": 2, mirv: 2 });
+      untilStill();
+      vi.advanceTimersByTime(20000);
+
+      // Ballistic Guidance chooses the power, and tells it to the player too
+      rooms.handle(ann, { type: "weapon", weapon: "baby-missile" });
+      const tanks = last(screen, "field").field.tanks;
+      const target = tanks
+        .filter((tank) => tank.id !== 0)
+        .sort((a, b) => Math.abs(a.x - tanks[0].x) - Math.abs(b.x - tanks[0].x))[0];
+      rooms.handle(ann, { type: "aim", angle: target.x > tanks[0].x ? 60 : 120, power: 0 });
+      rooms.handle(ann, { type: "fire", guidance: "ballistic-guidance", target: target.id });
+      expect(last(ann, "weapons").counts["ballistic-guidance"]).toBe(1);
+      const aim = last(ann, "aim");
+      expect(aim.id).toBe(0);
+      expect(aim.power).toBeGreaterThan(0);
+      expect(last(screen, "aim")).toEqual(aim);
+      untilStill();
+      vi.advanceTimersByTime(20000);
+
+      // A Lazy Boy flies to its target, whatever the aim
+      const energyOf = () => last(screen, "terrain").tanks.find((tank) => tank.id === target.id)!.energy;
+      const before = energyOf();
+      expect(before).toBeGreaterThan(0);
+      rooms.handle(ann, { type: "aim", angle: 90, power: 100 });
+      rooms.handle(ann, { type: "fire", guidance: "lazy-boy", target: target.id });
+      expect(last(ann, "weapons").counts["lazy-boy"]).toBe(1);
+      untilStill();
+      expect(energyOf()).toBeLessThan(before);
     });
 
     it("puts up a force shield, which those who show the field see as one that deflects", () => {

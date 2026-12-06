@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 22;
+export const PROTOCOL_VERSION = 23;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -264,6 +264,11 @@ export interface RoomState {
    */
   walls: WallMode;
   /**
+   * While a round is played: the ids of the players whose tanks are still in it, the targets that a guidance
+   * system can be given. Empty outside a round.
+   */
+  alive: number[];
+  /**
    * While the shop is open: how long it still is, in milliseconds, and the ids of the players who
    * have said they are ready. Otherwise null.
    */
@@ -468,8 +473,13 @@ export type ClientMessage =
    * put up around it. Answered with "energy" and "weapons".
    */
   | { type: "use"; item: string }
-  /** A player fires the tank, with the aim and the weapon it has. */
-  | { type: "fire" }
+  /**
+   * A player fires the tank, with the aim and the weapon it has. With a guidance system that the player has
+   * (shared/accessories.ts), which steers the shot and is used up by it if it can steer the weapon; all but Heat
+   * Guidance have a target, the id of the player whose tank they steer to. The power that Ballistic Guidance
+   * chooses is told with "aim", also to the player.
+   */
+  | { type: "fire"; guidance?: string; target?: number }
   /**
    * A player moves the tank a step to the left (-1) or to the right (1) with its fuel: in the classic
    * mode on its own turn before it fires. Held, it is sent again every MOVE_INTERVAL (shared/sim/move.ts):
@@ -604,8 +614,12 @@ export function isClientMessage(value: unknown): value is ClientMessage {
     case "start":
     case "lobby":
     case "ready":
-    case "fire":
       return true;
+    case "fire":
+      return (
+        (message.guidance === undefined || isId(message.guidance)) &&
+        (message.target === undefined || isInteger(message.target, 0, MAX_PLAYERS - 1))
+      );
     case "create":
       if (message.mode === "online") {
         return (

@@ -31,12 +31,13 @@ import {
   TerrainChange,
   TURN_TIME
 } from "../shared/protocol";
-import { deathShot, launch, Shot, stepShots, STEPS_PER_SECOND } from "../shared/sim/shots";
+import { canGuide, deathShot, Guide, launch, Shot, stepShots, STEPS_PER_SECOND } from "../shared/sim/shots";
+import { ballisticPower } from "../shared/sim/ballistic";
 import { changeWind, createField, drawWalls, removeTank, TANK_WIDTHS } from "../shared/sim/field";
 import { applyMove, MOVE_INTERVAL, planMove } from "../shared/sim/move";
 import { createRandom, Random } from "../shared/sim/random";
 import { drawScenery, strikeLightning } from "../shared/sim/weather";
-import { findAccessory } from "../shared/accessories";
+import { Accessory, findAccessory, isTargeted } from "../shared/accessories";
 import {
   damageReward,
   findItem,
@@ -359,7 +360,7 @@ class Rooms<Member> {
         this.ready(member);
         return true;
       case "fire":
-        this.fire(member);
+        this.fire(member, message.guidance, message.target);
         return true;
       case "move":
         this.move(member, message.direction);
@@ -793,9 +794,16 @@ class Rooms<Member> {
 
   /**
    * A tank fires the weapon its player has chosen: the weapon is used up, and so are the batteries
-   * that an energy weapon takes. The power of the shot chooses how many of them.
+   * that an energy weapon takes. The power of the shot chooses how many of them. A guidance system
+   * steers the shot, and is used up, when it can steer the weapon: otherwise it stays, as in the original.
    */
-  private launch(room: Room<Member>, player: Player<Member>, tank: TankState) {
+  private launch(
+    room: Room<Member>,
+    player: Player<Member>,
+    tank: TankState,
+    guidance?: Accessory,
+    target?: TankState
+  ) {
     const chosen = findWeapon(player.weapon);
     let batteries = 0;
     if (chosen?.kind === "plasma" || chosen?.kind === "laser") {
@@ -806,24 +814,55 @@ class Rooms<Member> {
       }
     }
     const weapon = this.useWeapon(player);
-    room.shots.push(launch(tank, room.nextShot++, weapon.id, batteries));
+    const guided = guidance?.guidance && canGuide(weapon) ? guidance.guidance : undefined;
+    if (guidance && guided) {
+      player.weapons[guidance.id] -= 1;
+      if (player.weapons[guidance.id] <= 0) delete player.weapons[guidance.id];
+      this.sendWeapons(player);
+    }
+    if (guided === "ballistic" && target) {
+      // Ballistic Guidance chooses the power, which everyone sees, the player too
+      const power = ballisticPower(room.field!, tank, target);
+      if (power !== null) {
+        tank.power = power;
+        const aim: ServerMessage = { type: "aim", id: tank.id, angle: tank.angle, power };
+        this.show(room, aim, player.member ?? undefined);
+        if (player.member) this.send(player.member, aim);
+      }
+    }
+    const guide: Guide | undefined =
+      guided && guided !== "ballistic" ? { kind: guided, ...(target ? { target: target.id } : {}) } : undefined;
+    const fired = (shot: Shot): Shot => (guide ? { ...shot, guide } : shot);
+    room.shots.push(fired(launch(tank, room.nextShot++, weapon.id, batteries)));
     // A triple turret fires two more of a missile, from turrets turned a little to each side, for the one it uses up
     if (player.tank === "triple" && TRIPLE_WEAPONS.includes(weapon.id)) {
       for (const turn of [-TRIPLE_SPREAD, TRIPLE_SPREAD]) {
         const angle = Math.min(MAX_ANGLE, Math.max(MIN_ANGLE, tank.angle + turn));
-        room.shots.push(launch({ ...tank, angle }, room.nextShot++, weapon.id));
+        room.shots.push(fired(launch({ ...tank, angle }, room.nextShot++, weapon.id)));
       }
     }
     return weapon;
   }
 
-  private fire(member: Member) {
+  private fire(member: Member, guidanceId?: string, targetId?: number) {
     const session = this.sessions.get(member);
     if (!session?.player) return this.refuse(member, "not-allowed", "fire");
     const { room, player } = session;
     const tank = room.phase === "playing" && room.field?.tanks.find((candidate) => candidate.id === player.id);
     if (!tank) return this.refuse(member, "wrong-phase", "fire");
     if (tank.energy <= 0) return this.refuse(member, "destroyed", "fire");
+    // A guidance system the player has, and the target it needs: the tank of another player that is still there
+    const guidance = guidanceId === undefined ? undefined : findAccessory(guidanceId);
+    if (guidanceId !== undefined && (guidance?.kind !== "guidance" || !(player.weapons[guidanceId] > 0))) {
+      return this.refuse(member, "no-weapon", "fire");
+    }
+    const target =
+      guidance && isTargeted(guidance)
+        ? room.field!.tanks.find(
+            (candidate) => candidate.id === targetId && candidate.id !== player.id && candidate.energy > 0
+          )
+        : undefined;
+    if (guidance && isTargeted(guidance) && !target) return this.refuse(member, "not-allowed", "fire");
     // Nobody fires while the result of a round is shown
     if (room.nextRoundTimer) return this.refuse(member, "wrong-phase", "fire");
     if (room.settings.turns === "classic") {
@@ -833,12 +872,12 @@ class Rooms<Member> {
       room.turnEndsAt = Date.now();
       if (room.turnTimer) clearTimeout(room.turnTimer);
       room.turnTimer = null;
-      this.launch(room, player, tank);
+      this.launch(room, player, tank, guidance, target);
       this.announce(room);
     } else {
       if (Date.now() < player.reloadedAt) return this.refuse(member, "reloading", "fire");
       // The bigger the weapon, the longer the tank reloads after it
-      const weapon = this.launch(room, player, tank);
+      const weapon = this.launch(room, player, tank, guidance, target);
       const time = (weapon.reload * 1000) / this.speed(room.field);
       player.reloadedAt = Date.now() + time;
       this.send(member, { type: "reload", time });
@@ -1452,6 +1491,10 @@ class Rooms<Member> {
       turn: room.turn === null ? null : { player: room.turn, time: Math.max(0, room.turnEndsAt - Date.now()) },
       wind: room.phase === "playing" && room.field ? room.field.wind : 0,
       walls: room.phase === "playing" && room.field ? room.field.walls : "none",
+      alive:
+        room.phase === "playing" && room.field
+          ? room.field.tanks.filter((tank) => tank.energy > 0).map((tank) => tank.id)
+          : [],
       shop: room.phase === "shop" ? { time: Math.max(0, room.shopEndsAt - Date.now()), ready: [...room.ready] } : null
     };
   }

@@ -23,6 +23,11 @@ describe("the keys of a round", () => {
     expect(press("Tab", true)).toEqual({ do: "weapon", by: -1 });
   });
 
+  it("choose the guidance system with G, as in the original", () => {
+    expect(press("g")).toEqual({ do: "guidance" });
+    expect(press("G", true)).toEqual({ do: "guidance" });
+  });
+
   it("use a battery with B and open the inventory with I, whether the letter is small or capital", () => {
     expect(press("b")).toEqual({ do: "battery" });
     expect(press("B", true)).toEqual({ do: "battery" });
