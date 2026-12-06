@@ -589,9 +589,25 @@ Measured at 640x480 from two games, with each shield put up in turn on a tank on
 - **It is not seen over the dirt**: where the circle goes into the ground or a cliff beside the tank, only the part in the sky is there.
 - **The bars of a Mag Deflector** are as wide as the tank: each is a row of pixels with its two ends a pixel lower, the upper one 5 pixels over the top of the tank and the lower one 2.
 - Choosing no shield and engaging it takes the shield down.
+- **A projectile that hits a shield directly does not explode, and the shield loses a little**, as the manual says. Measured with a tank that had put its shield up and the other player steering a shot onto it with a Lazy Boy (`shlazy.py` in the scratch of the measurement), reading the status bar of the tank on its next turn, which shows the shield in per cent:
+
+| Shield       | Hit by       | Shield after | Energy after |
+| ------------ | ------------ | ------------ | ------------ |
+| Shield       | Baby Missile | 90 %         | 100          |
+| Shield       | Missile      | 90 %         | 100          |
+| Shield       | Baby Nuke    | 90 %         | 100          |
+| Shield       | Nuke         | 90 %, 90 %   | 100          |
+| Heavy Shield | Baby Missile | 93 %         | 100          |
+| Heavy Shield | Missile      | 93 %         | 100          |
+| Heavy Shield | Nuke         | 93 %         | 100          |
+
+- So the hit takes the same from the shield whatever the weapon: a tenth of a Shield and 7 hundredths of a Heavy Shield. No crater was left and the tank stayed where it was.
+- In one more game the tank stood at the bottom of a narrow pit, where most of its ring was in the dirt: there the Nuke went off and destroyed the tank. It met the dirt before the shield.
+- A tank that fired a Baby Missile straight up with its own Shield up was destroyed when it came down: what a shield does to the shot of its own tank was not settled by that one game.
+- Not measured: a roller that rolls onto a shield (the manual: it rolls off), and what the Force Shield, the Mag Deflector and the Super Mag do.
 - Not measured here: the colours of a worn shield (SCORCH darkens the colour with the wear, `shieldShade`).
 
-SCORCH draws them so (`shieldLook`, `ringPixels`, `barPixels` and `shieldBlocks` in `client/components/Field.tsx`), in whole pixels of the original, with nothing inside the ring and only where there is no dirt. The ring is also where a projectile meets the shield in the simulation: `SHIELD_RADIUS` is 30 pixels of the field, the 15 of the original, around the middle of the bottom of the tank (`shieldMiddle` in `shared/sim/field.ts`). Our own: a tank of SCORCH is larger against the field than that of the original (14 of its pixels wide, not 9), so the ring is nearer to the tank than in the original. That a projectile is stopped at the ring was not measured here.
+SCORCH draws them so (`shieldLook`, `ringPixels`, `barPixels` and `shieldBlocks` in `client/components/Field.tsx`), in whole pixels of the original, with nothing inside the ring and only where there is no dirt. The ring is also where a projectile meets the shield in the simulation: `SHIELD_RADIUS` is 30 pixels of the field, the 15 of the original, around the middle of the bottom of the tank (`shieldMiddle` in `shared/sim/field.ts`). Our own: a tank of SCORCH is larger against the field than that of the original (14 of its pixels wide, not 9), so the ring is nearer to the tank than in the original. A projectile of another tank that meets the ring of a Shield or a Heavy Shield in the sky is gone without exploding, and the shield loses the measured part of its full strength (`shieldHitCost` in `shared/sim/shots.ts`); where the ring is in the dirt, the dirt stops the projectile first and it goes off there. The shot of the tank itself goes through its shield, as before: our own.
 
 ### Scoring (first finding)
 
@@ -633,7 +649,7 @@ The manual does not give these, and the simulation needs them. They are measured
 
 **Before phase 4**
 
-- How long each shield lasts, and how the shields deflect. SCORCH has the Shield and the Heavy Shield with strengths of its own (100 and 200 of damage), and they only take damage. The Force Shield (150) also throws back the projectiles of others, at a cost of 30 to itself for each: how the original deflects, and how much it costs the shield, is not measured. The Mag Deflector (50) and the Super Mag (200) push the projectiles above the tank upwards and onwards, and the Super Mag stops lasers: how hard and how far they push, and what it costs them, are SCORCH's own values. A projectile of another tank that flies into a Shield or a Heavy Shield goes off on the face of the shield, as in the original, not on the tank; the shield takes such a blast as one on the top of the tank (`damageOnShield`), so that it lasts as long as it did when the projectiles went through it to the tank.
+- How long each shield lasts, and how the shields deflect. SCORCH has the Shield and the Heavy Shield with strengths of its own (100 and 200 of damage), and they only take damage. The Force Shield (150) also throws back the projectiles of others, at a cost of 30 to itself for each: how the original deflects, and how much it costs the shield, is not measured. The Mag Deflector (50) and the Super Mag (200) push the projectiles above the tank upwards and onwards, and the Super Mag stops lasers: how hard and how far they push, and what it costs them, are SCORCH's own values. A projectile of another tank that flies into a Shield or a Heavy Shield does not explode, as measured ("Shields"): the shield loses a tenth or 7 hundredths of its full strength. An explosion that goes off inside the ring all the same (in the dirt under it, or of a roller at the tank) is taken by the shield as one on the top of the tank (`damageOnShield`).
 - The steepest step that a tank climbs with fuel: from 3 to 8 pixels at 640x480 (see "Moving with fuel").
 - The damage of Napalm by the depth of the pool (see "Napalm" for what it took from a tank it landed on), and of the energy weapons by the batteries used.
 

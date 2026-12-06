@@ -200,5 +200,13 @@ export const REPEL_COST = 10;
 export const REPEL_WIDTH = 70;
 export const REPEL_HEIGHT = 220;
 
+/**
+ * The part of its full strength that a shield loses when a projectile of another hits it directly, as measured from
+ * the original (docs/ORIGINAL.md, "Shields"): a Shield a tenth, a Heavy Shield 7 hundredths. The projectile does
+ * not explode.
+ */
+export const SHIELD_HIT_PART = 0.1;
+export const HEAVY_SHIELD_HIT_PART = 0.07;
+
 /** How much of itself a shield that deflects loses each time a projectile bounces off it. Our own value. */
 export const DEFLECT_COST = 30;
