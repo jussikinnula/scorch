@@ -325,6 +325,27 @@ SCORCH does not follow the first of these (`shared/sim/shots.ts`, `shared/weapon
 
 A later try to get the distance, with shots a degree off straight up (they come down a few pixels from the tank that fires them, with no wind), did not settle it. One clean hit took 37 of the energy with the middle of the crater about 7 pixels from the middle of the tank, which is less than the rule above gives (about 80) and close to a damage that falls evenly with the distance from the middle of the tank (33). Other hits did not fit either rule: the tanks stood on slopes and peaks, the shots fell past them into earlier craters, and Tanks Fall off did not seem to keep a tank from coming down. Level ground would make this measurable, but neither Flatten Peaks nor Bumpiness and Slope at 0 gave any.
 
+### Falling
+
+Measured with Riot Bombs and Heavy Riot Bombs, which take the dirt and do not hurt a tank: a tank fired one straight up at a power of 100, so that it came down on the tank and took the ground from under it. Where the tank was before and after was read from the screen, and its energy from the status bar on its next turn (five games, ten tanks; `tfall.py` in the scratch of the measurement).
+
+- **A fall takes 2 of the energy for each pixel fallen**, with nothing left out for a short fall:
+
+| Fell, pixels | Energy lost |
+| ------------ | ----------- |
+| 2            | 4           |
+| 9            | 18          |
+| 13           | 26          |
+| 15           | 30          |
+| 16           | 32, 32      |
+| 32           | 64          |
+
+- The fall of 2 pixels that took 4 shows that the bomb itself took nothing.
+- **Tanks Fall off does not keep a tank from falling** in this version of the game (1.5): in two games with `FALLING_TANKS=Off` in the configuration all four tanks came down to the bottom of the crater, 15 or 16 pixels, and lost 2 for each pixel as with it on. The manual says that with it off the tanks do not fall when the ground is shot out from under them.
+- Not measured: whether a parachute or `DAMAGE_TANKS_ON_IMPACT=Off` changes this, and how fast a tank falls (`FALLING_DELAY`).
+
+SCORCH takes 1 for each pixel of the original (`FALL_DAMAGE` in `shared/sim/shots.ts`), half of what was measured: its own value from before this measurement. It has no Tanks Fall setting, as the one of the original does nothing.
+
 ### Tank icons
 
 Measured in the default graphics mode (360x480) by choosing each icon for the first player with the mouse and starting a game (`tools/original/icons.py`). The tanks on the field are the icons of the player screen in the colour of the player, with the barrel drawn at the angle of the turret. Sizes are in pixels of the game, without the barrel:
@@ -589,7 +610,7 @@ The manual does not give these, and the simulation needs them. They are measured
 
 - The damage of an explosion by the distance from the tank, for each weapon of phase 1. The energy before and after a hit can be read; what is missing is a good enough place for the explosion. The dotted trace ends several pixels short, and a circle fitted to the crater is thrown off by the traces drawn over the dirt. Next: traces off, and the circle fitted only to the dirt that went.
 - How the weapons of phase 4 behave. SCORCH has its own values for all of this: how far and how high a Leap Frog leaps, how many bombs a Funky Bomb throws (six, one after another; the original throws five to ten) and where (by turns to the left and to the right, to random distances, more of them near), how wide the wedges of the Riot Charge and the Riot Blast are (30 and 40 degrees to each side), and how the nine warheads of a Death's Head spread; how strong the charges of the Sandhogs are; and how far a Dirt Charge throws its dirt; how much there is of Liquid Dirt and of Napalm, how runny they are and how hot Napalm is; how many batteries the Plasma Blast and the Laser use and how they are chosen (by the power of the shot), how much they do with each, and that a Plasma Blast leaves the dirt as it is. The radius of 80 that the manual gives the Funky Bomb is taken as how far its bombs are scattered; its explosions are measured (see "The sizes of the explosions").
-- Fall damage by height. SCORCH takes a point of energy for each pixel of the original that a tank falls (`FALL_DAMAGE`), as its own value.
+- Fall damage by height: measured since, 2 for each pixel ("Falling"). SCORCH takes a point of energy for each pixel of the original that a tank falls (`FALL_DAMAGE`), as its own value.
 - The points of the Standard scoring for damage that does not destroy a tank (see "Scoring": a whole tank is worth $3,500). This also decides the default of Cash at Start in PLAN.md.
 - How interest is paid (on what amount, at which moment, how it is rounded).
 - The selling price of an item by quantity. The shop of the original could not be driven from a script: it has the buttons Update, Inventory and Done, the Inventory button opens a list of what the player has, but buying and selling take the mouse, which did not reach the game under Xvfb. SCORCH buys items back at four fifths of their price (`SELL_RATE`), as its own value.

@@ -197,7 +197,7 @@ const ROLLER_HEIGHT = 3;
 
 /**
  * The energy a tank loses for each pixel it falls when the ground goes from under it, in pixels of
- * the original. Our own value: the original has the damage (Tanks Fall), but it is not measured.
+ * the original. Our own value: the original takes 2 (docs/ORIGINAL.md, "Falling").
  */
 export const FALL_DAMAGE = 1;
 export const FALL_GRAVITY = 900;
