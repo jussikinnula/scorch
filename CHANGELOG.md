@@ -12,6 +12,16 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.18.0 – 2026-12-06
+
+### Added
+
+- Play Order as a setting of the classic mode, as in the original: Random, Losers first, Winners first or Round robin.
+
+### Changed
+
+- In the classic mode the turn passes from tank to tank from the left to the right, from a player drawn to go first, as measured from the original. Before, the whole order was drawn.
+
 ## 0.17.1 – 2026-12-06
 
 ### Changed

@@ -124,3 +124,30 @@ describe("how far the borders extend in the settings", () => {
     expect(describeSettings(none)).toContain("borders extend 0");
   });
 });
+
+describe("the play order in the settings", () => {
+  afterEach(cleanup);
+
+  it("is chosen among those of the original in the classic mode, and is not there in the live mode", () => {
+    const settings = defaultSettings();
+    const change = vi.fn();
+    const { rerender } = render(
+      <LobbySettings settings={settings} players={1} current={() => settings} change={change} />
+    );
+    const group = screen.getByRole("group", { name: "Play order" });
+    expect(
+      within(group)
+        .getAllByRole("button")
+        .map((button) => button.textContent)
+    ).toEqual(["Random", "Losers first", "Winners first", "Round robin"]);
+    expect(within(group).getByRole("button", { name: "Random" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(group).getByRole("button", { name: "Losers first" }));
+    expect(change).toHaveBeenCalledWith({ playOrder: "losers-first" });
+    const live = { ...settings, turns: "live" as const, playOrder: "round-robin" as const };
+    rerender(<LobbySettings settings={live} players={1} current={() => live} change={change} />);
+    expect(screen.queryByRole("group", { name: "Play order" })).toBeNull();
+    expect(describeSettings(settings).join()).not.toContain("play order");
+    expect(describeSettings({ ...settings, playOrder: "round-robin" })).toContain("play order: round-robin");
+    expect(describeSettings(live).join()).not.toContain("play order");
+  });
+});

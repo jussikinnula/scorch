@@ -33,6 +33,7 @@ import {
 } from "../shared/protocol";
 import { burrows, canGuide, deathShot, Guide, launch, Shot, stepShots, STEPS_PER_SECOND } from "../shared/sim/shots";
 import { ballisticPower } from "../shared/sim/ballistic";
+import { playOrder } from "../shared/sim/order";
 import { changeWind, createField, drawWalls, removeTank, TANK_WIDTHS } from "../shared/sim/field";
 import { applyMove, MOVE_INTERVAL, planMove } from "../shared/sim/move";
 import { createRandom, Random } from "../shared/sim/random";
@@ -244,7 +245,8 @@ function knownSettings(settings: RoomSettings): RoomSettings {
     tunnelling,
     viscosity,
     gravity,
-    borders
+    borders,
+    playOrder
   } = settings;
   return {
     maxPlayers,
@@ -263,7 +265,8 @@ function knownSettings(settings: RoomSettings): RoomSettings {
     tunnelling,
     viscosity,
     gravity,
-    borders
+    borders,
+    playOrder
   };
 }
 
@@ -1481,19 +1484,8 @@ class Rooms<Member> {
     room.round += 1;
     room.shots = [];
     for (const player of room.players) player.reloadedAt = 0;
-    const ids = room.players.map((player) => player.id);
-    if (room.settings.turns === "classic") {
-      // The order of the turns is drawn for each round
-      for (let i = ids.length - 1; i > 0; i--) {
-        const j = Math.floor(random() * (i + 1));
-        [ids[i], ids[j]] = [ids[j], ids[i]];
-      }
-      room.order = ids;
-      this.setTurn(room, ids[0] ?? null);
-    } else {
-      room.order = [];
-      this.setTurn(room, null);
-    }
+    // Who goes first in the classic mode is drawn before the field is made, where the tanks get their places
+    const first = room.settings.turns === "classic" ? random() : 0;
     room.field = createField(
       room.players.map((player) => player.id),
       random,
@@ -1508,6 +1500,26 @@ class Rooms<Member> {
     room.field.gravity = room.settings.gravity;
     room.field.borders = room.settings.borders;
     room.field.walls = drawWalls(room.settings.walls, random);
+    if (room.settings.turns === "classic") {
+      const greedy = room.settings.scoring === "greedy";
+      room.order = playOrder(
+        room.settings.playOrder,
+        {
+          players: room.players.map(({ id, wins, money, weapons }) => ({
+            id,
+            // What the players are ranked by: the rounds won, or the net worth with Greedy scoring
+            rank: greedy ? netWorth(money, weapons, (item) => this.priceNow(room, item)) : wins
+          })),
+          tanks: room.field.tanks,
+          round: room.round
+        },
+        () => first
+      );
+      this.setTurn(room, room.order[0] ?? null);
+    } else {
+      room.order = [];
+      this.setTurn(room, null);
+    }
     // With Auto Defense the chosen shield goes up before the round starts, if the player has one of it
     for (const player of room.players) {
       const shield = player.defense && player.weapons["auto-defense"] > 0 ? findAccessory(player.defense) : undefined;

@@ -98,7 +98,7 @@ Some skies attack by themselves (lightning in Stormy) when Hostile Environment i
 - _Corporate_: as Standard, but a team has one bank account.
 - _Vicious_: as Standard until one team is left, then everyone against everyone.
 
-**The play order**: Random draws the order for each turn. Losers-First lets the last in the ranking go first, Winners-First the opposite. Round-Robin is random, but the first shot of a round passes from one player to the next.
+**The play order**: by the manual, Random draws the order for each turn. Losers-First lets the last in the ranking go first, Winners-First the opposite. Round-Robin is random, but the first shot of a round passes from one player to the next. What Random does was measured: see "Play order".
 
 **Talking Tanks**: a tank says a line from the attack file when it fires and from the die file when it dies. Each line of the files is one comment; a blank line means saying nothing.
 
@@ -279,6 +279,19 @@ Measured with Baby Missiles at an angle of 60 degrees, Trace Paths on and no win
 - The traces at 2 and less fitted within about a pixel. At 5 and 10 a shot moves tens of pixels in a step and the trace is a few straight lines, so those fits are rough (3 to 7 pixels); nothing in them says the pull is not the setting there too.
 - Not measured: whether the tanks and the dirt fall faster with more Gravity. The configuration has a delay of its own for the falling (`FALLING_DELAY`), and in SCORCH the fall of the tanks and of the dirt does not follow the Gravity.
 - The manual gives the range as 0.05 to 10. SCORCH offers 0.05, 0.1, 0.2, 0.3, 0.5, 1, 2, 5 and 10: the steps are our own. The bombs of a Funky Bomb are thrown as fast as at the default, so they fly further in a weak gravity: our own, too.
+
+### Play order
+
+Measured with four players and Play Order at Random, each firing Tracers, which hurt nobody, turn after turn: whose turn it was each time was read from the colour of the name in the status bar, and where each tank stood from the screen (five games, six to nine turns in each; `order.py` in the scratch of the measurement).
+
+- **The order stays for the round**: in every game the same four turns came again and again.
+- **The turn passes from tank to tank from the left to the right**, and from the last on the right to the first on the left. So it was in all five games.
+- **Who goes first is drawn**: the tank that began was the first from the left in two games, the second in one, the third in one and the fourth in one.
+- So Random is as the Quick Start of the manual tells it (one is drawn to go first, and the play goes on from the left to the right), not as its list of the options does ("each turn the order is chosen randomly").
+- Where the tank of a player stands is drawn for each game: the same player was at a different place from game to game.
+- Not measured: Losers-First, Winners-First and Round-Robin, and what the order is in the rounds after the first.
+
+SCORCH (`playOrder` in `shared/sim/order.ts`) does Random as measured. The other three are as the manual tells them: Losers-First is the ranking from the last to the best and Winners-First from the best to the last, and with Round-Robin the turn goes from the left to the right as with Random, but the one who begins is the first player in the first round, the second in the second and so on. The setting is for the classic mode: in the live mode there are no turns.
 
 ### Borders Extend
 

@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 29;
+export const PROTOCOL_VERSION = 30;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -164,6 +164,14 @@ export const EXPLOSION_SCALES = ["normal", "medium", "large"] as const;
 export type ExplosionScale = (typeof EXPLOSION_SCALES)[number];
 
 /**
+ * The order of the turns in the classic mode (the Play Order of the original): random draws who goes first and the
+ * turn passes from the left to the right, losers-first lets the last of the ranking go first and the best last,
+ * winners-first the other way, and round-robin passes the first turn of each round from one player to the next.
+ */
+export const PLAY_ORDERS = ["random", "losers-first", "winners-first", "round-robin"] as const;
+export type PlayOrder = (typeof PLAY_ORDERS)[number];
+
+/**
  * How the game is scored (the Scoring Mode of the original, `SCORING`): basic pays only for kills and
  * for surviving a round, standard also for the damage done to tanks and shields, and greedy pays as
  * standard but ranks the players by their net worth instead of the rounds they have won.
@@ -220,6 +228,8 @@ export interface RoomSettings {
   borders: number;
   /** How the game is scored and the players ranked (Scoring Mode). */
   scoring: ScoringMode;
+  /** The order of the turns in the classic mode (Play Order). It means nothing in the live mode. */
+  playOrder: PlayOrder;
 }
 
 /**
@@ -276,7 +286,8 @@ export const defaultSettings = (): RoomSettings => ({
   tunnelling: true,
   viscosity: 0,
   gravity: DEFAULT_GRAVITY,
-  borders: DEFAULT_BORDERS
+  borders: DEFAULT_BORDERS,
+  playOrder: "random"
 });
 
 /** Everything about a room that everyone in it may know. There are no keys or tokens in it. */
@@ -655,7 +666,8 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
     tunnelling,
     viscosity,
     gravity,
-    borders
+    borders,
+    playOrder
   } = value as RoomSettings;
   return (
     isInteger(maxPlayers, MIN_PLAYERS, MAX_PLAYERS) &&
@@ -674,6 +686,7 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
     isInteger(viscosity, 0, MAX_VISCOSITY) &&
     GRAVITIES.includes(gravity) &&
     isInteger(borders, 0, MAX_BORDERS) &&
+    PLAY_ORDERS.includes(playOrder) &&
     (turns === "classic" || turns === "live")
   );
 }
