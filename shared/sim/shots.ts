@@ -91,6 +91,21 @@ export const NAPALM_FILM = 3;
 export const NAPALM_BESIDE = 16;
 /** How high above its surface the flames of Napalm that lies this deep reach, in pixels: about as high as they are drawn. */
 const flameReach = (depth: number) => 6 + depth * 3;
+/** How long what was spilled burns on the ground, in milliseconds: about 0.9 s in the original (docs/ORIGINAL.md, "Napalm"). */
+export const BURN_TIME = 900;
+/**
+ * How long the beam that a destroyed tank goes up in is shown, in milliseconds: in the original it was
+ * still there after 1.9 s. Our own value.
+ */
+export const DEATH_BEAM_TIME = 2000;
+/** How many steps of the simulation something that is seen for so many milliseconds takes, with one broadcast to spare. */
+const stepsAt = (ms: number) => Math.ceil(((ms + SHOTS_INTERVAL) * STEPS_PER_SECOND) / 1000);
+/**
+ * Keeps the air from being clear while something is still seen to happen, so that the next turn does
+ * not start before it is over: an empty settlement, which is not seen and changes nothing.
+ */
+const seenFor = (world: World, shot: Shot, ms: number) =>
+  world.settleAfterBlast({ x: shot.x, y: shot.y }, { ops: [], steps: stepsAt(ms), seen: true }, shot);
 /** How deep Napalm lies on a tank, in pixels, when it takes all that the weapon can take. Our own value. */
 export const NAPALM_DEEP = 6;
 /** How much of its speed a projectile keeps when it bounces off a shield, and the least speed sideways it leaves with, in pixels a second. Our own values. */
@@ -208,6 +223,8 @@ export interface Shot {
      * when the blast went off, but taken only when the blast has faded.
      */
     harm?: Record<number, number>;
+    /** Whether it only keeps the air from clearing while something is still seen: it settles nothing. */
+    seen?: boolean;
   };
   /** The id of the player who fired it. */
   owner: number;
@@ -453,8 +470,6 @@ function detonate(
         : damageTo(tank, at.x, at.y, r, weapon.damage),
     through
   };
-  // Allow one broadcast interval so the terrain update cannot arrive ahead of what is seen.
-  const stepsAt = (ms: number) => Math.ceil(((ms + SHOTS_INTERVAL) * STEPS_PER_SECOND) / 1000);
   if (weapon.kind === "dirt" && settle.length > 0) {
     // The ball of dirt is there at once, as in the original, and what of it has nothing under it falls
     // a moment later (docs/ORIGINAL.md, "Dirt weapons")
@@ -563,6 +578,8 @@ function spillShot(field: FieldState, shot: Shot, weapon: Weapon, events: ShotEv
   while (to > from && depths[to] === 0) to--;
   if (from >= 0) {
     events.push({ event: "burn", id: shot.id, x: from, depths: depths.slice(from, to + 1), weapon: weapon.id });
+    // The turn goes on while it burns
+    seenFor(world, shot, BURN_TIME);
   }
   const taken = (tank: TankState) => {
     // As deep as it lies anywhere under the tank or right beside it, where its flames reach the tank: a tank on a
@@ -998,6 +1015,8 @@ function deathBlast(
           ? 0
           : weapon.damage;
       changeField(field, [...ops, ...settle], { to, through: true }, shot.owner, events, world);
+      // The turn goes on while the beam is seen
+      seenFor(world, shot, DEATH_BEAM_TIME);
       return;
     }
     case "sparks": {
@@ -1430,8 +1449,10 @@ export function stepShots(
     );
     if (!waiting) {
       // One settle operation suffices, even if several craters requested it.
-      const source = ready.find((shot) => shot.settlement!.ops.length > 0) ?? ready[0];
-      changeField(field, source.settlement!.ops, null, source.owner, events, world, true);
+      // What only kept the air from clearing while it was seen has nothing to settle
+      const settling = ready.filter((shot) => !shot.settlement!.seen);
+      const source = settling.find((shot) => shot.settlement!.ops.length > 0) ?? settling[0];
+      if (source) changeField(field, source.settlement!.ops, null, source.owner, events, world, true);
       return { shots: flying.filter((shot) => !shot.settlement), events };
     }
   }

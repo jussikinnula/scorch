@@ -2844,7 +2844,7 @@ describe("Rooms", () => {
         rooms.handle(shooter, { type: "weapon", weapon: "baby-nuke" });
         rooms.handle(shooter, { type: "aim", angle: 90, power: 100 });
         rooms.handle(shooter, { type: "fire" });
-        vi.advanceTimersByTime(10000);
+        vi.advanceTimersByTime(15000);
         expect(state(ann).phase).toBe("finished");
         expect(
           state(ann)
@@ -2874,7 +2874,7 @@ describe("Rooms", () => {
       rooms.handle(bob, { type: "weapon", weapon: "baby-nuke" });
       rooms.handle(bob, { type: "aim", angle: 90, power: 100 });
       rooms.handle(bob, { type: "fire" });
-      vi.advanceTimersByTime(10000);
+      vi.advanceTimersByTime(15000);
       expect(state(bob)).toMatchObject({ phase: "finished", players: [{ wins: 1 }, { wins: 0 }] });
       const oldRoom = state(bob).room;
 

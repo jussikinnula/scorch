@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import { BURN_TIME } from "../../shared/sim/shots";
+
 import {
   showsExplosion,
   atEdge,
-  BURN_TIME,
   FLAME_GROWTH,
   drainTanks,
   eraseTraces,

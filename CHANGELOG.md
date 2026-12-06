@@ -12,6 +12,13 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.12.1 – 2026-12-06
+
+### Fixed
+
+- The next turn waits until a destroyed tank has finished exploding: its beam of light or its flames are no longer still burning when the next player fires.
+- The flames of Napalm burn out before the next turn starts.
+
 ## 0.12.0 – 2026-12-06
 
 ### Added
