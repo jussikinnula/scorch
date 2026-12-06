@@ -10,7 +10,14 @@ import {
   WallMode
 } from "../../shared/protocol";
 import { FIELD_WIDTH, SHIELD_RADIUS, TANK_HEIGHT, TURRET_LENGTH, widthOf } from "../../shared/sim/field";
-import { DEATH_BEAM, EXPLOSION_GROWTH, explosionTime, FALL_GRAVITY } from "../../shared/sim/shots";
+import {
+  BURN_TIME,
+  DEATH_BEAM,
+  DEATH_BEAM_TIME,
+  EXPLOSION_GROWTH,
+  explosionTime,
+  FALL_GRAVITY
+} from "../../shared/sim/shots";
 import { groundAt, groundBelow, standBelow, Terrain } from "../../shared/sim/terrain";
 import { findWeapon, TRIPLE_SPREAD, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
@@ -579,11 +586,6 @@ export function tracePoints(trace: Pick<Trace, "points">, flying: { x: number; y
 
 /** How long a beam is shown, in milliseconds. */
 export const BEAM_TIME = 450;
-/**
- * How long the beam that a destroyed tank goes up in is shown, in milliseconds: in the original it
- * was still there when the recordings ended, after 1.9 seconds.
- */
-export const DEATH_BEAM_TIME = 2000;
 /** The stripes of that beam, from the edge to the middle, as it flickers in the original: light blue and white. */
 const DEATH_BEAM_LOOKS = [
   ["#5050e8", "#a0a0ff", "#ffffff"],
@@ -637,8 +639,6 @@ function drawBeams(context: CanvasRenderingContext2D, action: Action, now: numbe
   }
 }
 
-/** How long what was spilled burns on the ground, in milliseconds: about 0.9 s in the original (docs/ORIGINAL.md, "Napalm"). */
-export const BURN_TIME = 900;
 /** How long the flames take to rise to their full height, in milliseconds: about 0.2 s in the original. */
 export const FLAME_GROWTH = 200;
 

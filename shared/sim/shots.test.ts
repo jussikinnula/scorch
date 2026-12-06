@@ -32,7 +32,9 @@ import {
   SPEED_PER_POWER,
   stepShots,
   STEPS_PER_SECOND,
-  WIND_PER_UNIT
+  WIND_PER_UNIT,
+  BURN_TIME,
+  DEATH_BEAM_TIME
 } from "./shots";
 import {
   batteriesFor,
@@ -2007,6 +2009,22 @@ describe("the explosion of a destroyed tank", () => {
     expect(field.terrain[600]).toEqual([]);
     expect(field.terrain[600 + 2 * DEATH_BEAM + 1]).toEqual([600, FIELD_HEIGHT]);
     expect(field.tanks[0].energy).toBe(0);
+  });
+
+  it("keeps the air from clearing while its beam or its flames are seen, so that no one fires before it is over", () => {
+    /** For how long, in milliseconds, something is left of the shots after the explosion went off. */
+    const lasts = (death: string) => {
+      const { field, shot } = dying(death);
+      let shots: Shot[] = [{ ...shot, wait: undefined }];
+      let id = 1;
+      let steps = 0;
+      for (; shots.length > 0 && steps < STEPS_PER_SECOND * 10; steps++)
+        shots = stepShots(field, shots, () => ++id).shots;
+      return (steps * 1000) / STEPS_PER_SECOND;
+    };
+    expect(lasts("beam")).toBeGreaterThanOrEqual(DEATH_BEAM_TIME);
+    expect(lasts("napalm")).toBeGreaterThanOrEqual(BURN_TIME);
+    expect(lasts("vanish")).toBeLessThan(100);
   });
 
   it("bursts in sparks that burn rays of holes in the dirt around it, and hurt no one", () => {
