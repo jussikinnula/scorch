@@ -8,7 +8,17 @@ import {
   WallMode
 } from "../protocol";
 import { SHIELD_RADIUS, shieldMiddle, TANK_HEIGHT, TURRET_LENGTH, widthOf } from "./field";
-import { DEFLECT_COST, GuidanceKind, PARACHUTE_THRESHOLD, REPEL_COST, REPEL_HEIGHT, REPEL_WIDTH } from "../accessories";
+import {
+  DEFLECT_COST,
+  findAccessory,
+  GuidanceKind,
+  HEAVY_SHIELD_HIT_PART,
+  PARACHUTE_THRESHOLD,
+  REPEL_COST,
+  REPEL_HEIGHT,
+  REPEL_WIDTH,
+  SHIELD_HIT_PART
+} from "../accessories";
 import {
   chargeOf,
   DEFAULT_WEAPON,
@@ -463,6 +473,16 @@ export const onShield = (tank: TankState, x: number, y: number, by: number) =>
   tank.shield > 0 &&
   tank.id !== by &&
   Math.hypot(x - shieldMiddle(tank).x, y - shieldMiddle(tank).y) <= SHIELD_RADIUS + 1;
+
+/** A shield as strong as this or stronger is a heavy one. */
+const HEAVY_SHIELD = findAccessory("heavy-shield")?.strength ?? Infinity;
+
+/**
+ * How much of itself the shield of a tank loses when a projectile hits it directly: a part of its full strength,
+ * and at least one.
+ */
+export const shieldHitCost = (tank: Pick<TankState, "shieldMax">) =>
+  Math.max(1, Math.round(tank.shieldMax * (tank.shieldMax >= HEAVY_SHIELD ? HEAVY_SHIELD_HIT_PART : SHIELD_HIT_PART)));
 
 /**
  * The energy an explosion takes from a tank, when it goes off on its shield. The shield takes it as
@@ -1346,6 +1366,7 @@ export function stepShots(
     // projectile does not jump over a thin wall or a tank
     const steps = way ? way.length : Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y)));
     let hit: { x: number; y: number; tank: boolean } | null = null;
+    let absorbed: TankState | null = null;
     let leaving = shot.leaving;
     // With Tunneling it goes on through the dirt, as far as TUNNEL_SPEED takes it in a step. A projectile that is
     // steered at a speed of its own explodes where it lands: our own rule, as the guidance would keep it going
@@ -1357,7 +1378,7 @@ export function stepShots(
     let bounced: Shot | null = null;
     let wall = false;
     let before = from;
-    for (let i = 1; i <= steps && !hit && !bounced && !halt; i++) {
+    for (let i = 1; i <= steps && !hit && !bounced && !halt && !absorbed; i++) {
       const x = way ? way[i - 1].x : from.x + ((to.x - from.x) * i) / steps;
       const y = way ? way[i - 1].y : from.y + ((to.y - from.y) * i) / steps;
       // A shield that deflects throws back the projectile of another that flies into it from outside: it goes
@@ -1384,16 +1405,24 @@ export function stepShots(
       if (bounced) break;
       const last = before;
       before = { x, y };
-      // A shield that is up stops what flies into it from outside, and it goes off on its face. One that
-      // deflects or lifts what comes has done that above
-      const tank = field.tanks.some(
-        (candidate) =>
-          hitsTank(candidate, x, y) ||
-          (!candidate.deflects &&
-            !candidate.repels &&
-            onShield(candidate, x, y, shot.owner) &&
-            !onShield(candidate, last.x, last.y, shot.owner))
-      );
+      // A shield that is up stops what flies into it from outside: the projectile does not explode, and the shield
+      // loses a little of itself, as in the original. One that deflects or lifts what comes has done that above.
+      // Where the ring is in the dirt there is no shield to meet: the dirt stops the projectile first
+      const shield = leaving
+        ? undefined
+        : field.tanks.find(
+            (candidate) =>
+              !candidate.deflects &&
+              !candidate.repels &&
+              onShield(candidate, x, y, shot.owner) &&
+              !onShield(candidate, last.x, last.y, shot.owner) &&
+              !isDirt(field.terrain, x, y)
+          );
+      if (shield) {
+        absorbed = shield;
+        break;
+      }
+      const tank = field.tanks.some((candidate) => hitsTank(candidate, x, y));
       // The bottom of the field is ground too: what falls down a hole dug to it goes off there
       const bottom = y >= field.height && x >= 0 && x < field.width;
       // A Concrete wall stops what reaches a side or the top of the field: it goes off there
@@ -1419,6 +1448,14 @@ export function stepShots(
 
     if (bounced) {
       flying.push(bounced);
+      continue;
+    }
+    if (absorbed) {
+      // The projectile is gone, and the shield is a little weaker. It pays the one who fired as other damage to a shield
+      const taken = Math.min(absorbed.shield, shieldHitCost(absorbed));
+      absorbed.shield -= taken;
+      if (absorbed.shield === 0) dropShield(absorbed);
+      events.push({ event: "shield", id: absorbed.id, amount: taken, by: shot.owner });
       continue;
     }
     if (hit && wall && ["roller", "digger", "sandhog"].includes(weapon.kind)) {

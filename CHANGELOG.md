@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.18.1 – 2026-12-06
+
+### Changed
+
+- A shot that hits a Shield or a Heavy Shield directly does not explode, as measured from the original: the shield loses a little of itself, a tenth for a Shield and less for a Heavy Shield, whatever the weapon. An explosion beside the shield wears it as before.
+
 ## 0.18.0 – 2026-12-06
 
 ### Added

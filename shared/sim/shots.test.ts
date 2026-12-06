@@ -23,6 +23,7 @@ import {
   GRAVITY,
   borderOf,
   gravityOf,
+  shieldHitCost,
   ROLLER_SPEED,
   ROLLER_TIME,
   launch,
@@ -1086,32 +1087,53 @@ describe("the accessories of a tank", () => {
     expect(field.terrain).toEqual(terrainAtPeak);
   });
 
-  it("take the damage of an explosion with a shield, as long as the shield lasts", () => {
+  it("take the damage of an explosion beside them with a shield, as long as the shield lasts", () => {
     const bare = shielded(0);
-    drop(bare, "missile", 700);
+    drop(bare, "baby-nuke", 740);
     const damage = 100 - bare.tanks[1].energy;
     expect(damage).toBeGreaterThan(30);
 
     const field = shielded(100);
-    const events = drop(field, "missile", 700);
+    const events = drop(field, "baby-nuke", 740);
     const taken = 100 - field.tanks[1].shield;
     expect(taken).toBeGreaterThan(30);
     expect(events).toContainEqual({ event: "shield", id: 1, amount: taken, by: 0 });
-    // It went off on the face of the shield, above the tank, not on the tank
-    const blast = events.find((event) => event.event === "explode") as { x: number; y: number };
-    expect(blast.x).toBe(700);
-    expect(Math.abs(600 - SHIELD_RADIUS - blast.y)).toBeLessThanOrEqual(1);
-    // Not a scratch from the explosion: only the fall into the crater hurt
-    expect(100 - field.tanks[1].energy).toBeLessThan(damage - taken);
+    // What the shield took did not reach the tank: only the rest of the blast and the fall into the crater hurt
+    expect(100 - field.tanks[1].energy).toBeLessThan(damage);
+  });
+
+  it("stop a projectile that hits the shield directly: it does not explode, and the shield loses a little, as in the original", () => {
+    // Measured: a Shield loses a tenth of itself, whatever hits it
+    for (const weapon of ["baby-missile", "missile", "baby-nuke", "nuke"]) {
+      const field = shielded(100);
+      const before = field.terrain.map((column) => [...column]);
+      const events = drop(field, weapon, 700);
+      expect(events).toEqual([{ event: "shield", id: 1, amount: 10, by: 0 }]);
+      expect(field.tanks[1]).toMatchObject({ shield: 90, shieldMax: 100, energy: 100, y: 600 });
+      expect(field.terrain).toEqual(before);
+    }
+    // And a Heavy Shield 7 hundredths
+    const heavy = shielded(200);
+    expect(drop(heavy, "nuke", 700)).toEqual([{ event: "shield", id: 1, amount: 14, by: 0 }]);
+    expect(heavy.tanks[1].shield).toBe(186);
+    expect(shieldHitCost({ shieldMax: 100 })).toBe(10);
+    expect(shieldHitCost({ shieldMax: 200 })).toBe(14);
+  });
+
+  it("are gone when a direct hit takes the last of them, and the next shot hits the tank", () => {
+    const field = shielded(100);
+    field.tanks[1].shield = 4;
+    expect(drop(field, "missile", 700)).toEqual([{ event: "shield", id: 1, amount: 4, by: 0 }]);
+    expect(field.tanks[1]).toMatchObject({ shield: 0, shieldMax: 0, energy: 100 });
+    drop(field, "missile", 700);
+    expect(field.tanks[1].energy).toBeLessThan(100);
   });
 
   it("meet a shield as far from the middle of the bottom of the tank as the ring of the original is", () => {
-    // 15 pixels of the original, which are 30 of ours: what falls 28 aside of the tank goes off on the shield
+    // 15 pixels of the original, which are 30 of ours: what falls 28 aside of the tank meets the shield
     const near = shielded(100);
-    const blast = drop(near, "missile", 728).find((event) => event.event === "explode") as { x: number; y: number };
-    expect(blast.y).toBeLessThan(600 - TANK_HEIGHT / 2);
-    expect(Math.abs(Math.hypot(blast.x - 700, blast.y - 600) - SHIELD_RADIUS)).toBeLessThanOrEqual(1.5);
-    expect(near.tanks[1].shield).toBeLessThan(100);
+    expect(drop(near, "missile", 728).some((event) => event.event === "explode")).toBe(false);
+    expect(near.tanks[1].shield).toBe(90);
     // And what falls 33 aside goes past it to the ground
     const past = drop(shielded(100), "missile", 733).find((event) => event.event === "explode") as { y: number };
     expect(past.y).toBeGreaterThanOrEqual(599);
@@ -1126,10 +1148,10 @@ describe("the accessories of a tank", () => {
 
   it("let through what is more than the shield takes, and are gone then", () => {
     const field = shielded(10);
-    const events = drop(field, "baby-nuke", 700);
+    const events = drop(field, "baby-nuke", 740);
     expect(events).toContainEqual({ event: "shield", id: 1, amount: 10, by: 0 });
     expect(field.tanks[1]).toMatchObject({ shield: 0, shieldMax: 0 });
-    expect(field.tanks[1].energy).toBeLessThan(50);
+    expect(field.tanks[1].energy).toBeLessThan(70);
   });
 
   it("do not protect a tank from its own shot", () => {
@@ -1271,12 +1293,18 @@ describe("the weapons of the fourth phase", () => {
     expect(left[2].x).toBeLessThan(left[0].x);
   });
 
-  it("hit a tank with all three explosions of a Leap Frog that comes down on it: its shield does not save it", () => {
-    const field = flatField(600, [{ x: 100 }, { x: 700, shield: 100, shieldMax: 100 }]);
+  it("hit a tank with all three explosions of a Leap Frog that comes down on it", () => {
+    const field = flatField(600, [{ x: 100 }, { x: 700 }]);
     const events = play(field, falling("leap-frog", 700));
     expect(explosions(events)).toHaveLength(3);
-    expect(field.tanks[1].shield).toBe(0);
     expect(field.tanks[1].energy).toBeLessThan(100);
+  });
+
+  it("stop a Leap Frog that comes down on a shield, as any projectile: it does not explode or leap", () => {
+    const field = flatField(600, [{ x: 100 }, { x: 700, shield: 100, shieldMax: 100 }]);
+    const events = play(field, falling("leap-frog", 700));
+    expect(explosions(events)).toHaveLength(0);
+    expect(field.tanks[1]).toMatchObject({ shield: 90, energy: 100 });
   });
 
   it("throw bombs around where a Funky Bomb hits: each explodes where it comes down", () => {
@@ -1338,11 +1366,9 @@ describe("the weapons of the fourth phase", () => {
   });
 
   it("do not set off the bombs of a Funky Bomb at the tank it hit: they fly out of it first", () => {
-    const field = flatField(600, [{ x: 100 }, { x: 700, shield: 1000, shieldMax: 1000 }]);
+    const field = flatField(600, [{ x: 100 }, { x: 700 }]);
     const blasts = explosions(play(field, falling("funky-bomb", 700)));
     expect(blasts).toHaveLength(1 + FUNKY_BOMBS);
-    // The shield took the one explosion at the tank and a part of those nearest to it, not seven on top of it
-    expect(field.tanks[1].shield).toBeGreaterThan(1000 - 3 * 75);
     expect(blasts.slice(1).filter((blast) => Math.abs(blast.x - 700) > TANK_WIDTH / 2).length).toBeGreaterThanOrEqual(
       FUNKY_BOMBS - 2
     );
