@@ -372,7 +372,7 @@ The screen chooses in the lobby how the turns go (`settings.turns`). A new room 
 
 - **Live**: everyone fires whenever their tank has reloaded, as described above. The state of the room has no `turn`.
 - **Classic**: one player at a time fires, as in the Sequential mode of the original. The state of the room tells whose turn it is and how long the player still has: `turn: { player, time }`. The state is sent to everyone whenever the turn changes.
-  - The order of the turns is drawn at the start of each round, and stays for the round.
+  - The order of the turns is made at the start of each round, and stays for the round. `settings.playOrder` (the Play Order of the original) tells how: `random` (the default: one player is drawn to go first, and the turn passes from tank to tank from the left to the right), `losers-first`, `winners-first` or `round-robin`. Added in version 30 of the protocol.
   - Only the player whose turn it is can fire, and only once: anything else is refused with the error `not-your-turn`. Everyone can turn their turret at any time.
   - A player has 45 seconds (`TURN_TIME`). If the player has not fired by then, the turn is skipped. That is also what happens to a player whose phone is not connected.
   - When the shot is fired the clock stops (`time` is 0), and the turn passes when the shot is over: it has exploded or flown away.

@@ -17,6 +17,7 @@ import {
   BORDERS_STEPS,
   GRAVITIES,
   MAX_VISCOSITY,
+  PLAY_ORDERS,
   WIND_STEP
 } from "../../shared/protocol";
 import { formatMoney } from "../money";
@@ -114,6 +115,29 @@ export default function LobbySettings({ settings, players, current, change, solo
           ? "Classic: one player at a time aims and fires."
           : "Live: everyone fires whenever their tank has reloaded."}
       </p>
+      {settings.turns === "classic" && (
+        <div className="stepper" role="group" aria-label="Play order">
+          <span>Play order</span>
+          {PLAY_ORDERS.map((playOrder) => (
+            <button
+              type="button"
+              key={playOrder}
+              className={`button button--small${settings.playOrder === playOrder ? " button--chosen" : ""}`}
+              aria-pressed={settings.playOrder === playOrder}
+              onClick={() => change({ playOrder })}
+            >
+              {
+                {
+                  random: "Random",
+                  "losers-first": "Losers first",
+                  "winners-first": "Winners first",
+                  "round-robin": "Round robin"
+                }[playOrder]
+              }
+            </button>
+          ))}
+        </div>
+      )}
       <div className="stepper">
         <span id="rounds">Rounds</span>
         <button

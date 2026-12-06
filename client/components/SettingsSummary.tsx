@@ -7,6 +7,7 @@ import { formatMoney } from "../money";
 export function describeSettings(settings: RoomSettings): string[] {
   return [
     settings.turns === "classic" ? "Classic turns" : "Live",
+    ...(settings.turns === "classic" && settings.playOrder !== "random" ? [`play order: ${settings.playOrder}`] : []),
     `${settings.rounds} ${settings.rounds === 1 ? "round" : "rounds"}`,
     `up to ${settings.maxPlayers} players`,
     settings.maxWind === 0 ? "no wind" : `wind up to ${settings.maxWind}${settings.changingWind ? ", changing" : ""}`,

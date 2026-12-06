@@ -116,7 +116,8 @@ describe("Rooms", () => {
           tunnelling: true,
           viscosity: 0,
           gravity: 0.2,
-          borders: 75
+          borders: 75,
+          playOrder: "random"
         },
         players: [],
         screen: true,
@@ -214,7 +215,8 @@ describe("Rooms", () => {
           tunnelling: false,
           viscosity: 0,
           gravity: 0.2,
-          borders: 75
+          borders: 75,
+          playOrder: "random"
         }
       });
       joinRoom(screen, "Ann");
@@ -360,7 +362,8 @@ describe("Rooms", () => {
           tunnelling: false,
           viscosity: 0,
           gravity: 0.2,
-          borders: 75
+          borders: 75,
+          playOrder: "random"
         }
       });
       joinRoom(screen, "Ann");
@@ -393,7 +396,8 @@ describe("Rooms", () => {
           tunnelling: false,
           viscosity: 0,
           gravity: 0.2,
-          borders: 75
+          borders: 75,
+          playOrder: "random"
         }
       });
       expect(state(screen).phase).toBe("playing");
@@ -424,7 +428,8 @@ describe("Rooms", () => {
           tunnelling: false,
           viscosity: 0,
           gravity: 0.2,
-          borders: 75
+          borders: 75,
+          playOrder: "random"
         }
       });
       expect(state(ann).settings).toEqual({
@@ -444,7 +449,8 @@ describe("Rooms", () => {
         tunnelling: false,
         viscosity: 0,
         gravity: 0.2,
-        borders: 75
+        borders: 75,
+        playOrder: "random"
       });
 
       rooms.handle(screen, {
@@ -466,7 +472,8 @@ describe("Rooms", () => {
           tunnelling: false,
           viscosity: 0,
           gravity: 0.2,
-          borders: 75
+          borders: 75,
+          playOrder: "random"
         }
       });
       expect(errors(screen)).toEqual([{ type: "error", code: "not-allowed", re: "settings" }]);
@@ -487,7 +494,8 @@ describe("Rooms", () => {
         tunnelling: false,
         viscosity: 0,
         gravity: 0.2,
-        borders: 75
+        borders: 75,
+        playOrder: "random"
       });
     });
 
@@ -515,7 +523,8 @@ describe("Rooms", () => {
           tunnelling: false,
           viscosity: 0,
           gravity: 0.2,
-          borders: 75
+          borders: 75,
+          playOrder: "random"
         }
       });
       expect(errors(screen)).toEqual([{ type: "error", code: "wrong-phase", re: "settings" }]);
@@ -559,7 +568,8 @@ describe("Rooms", () => {
             tunnelling: false,
             viscosity: 0,
             gravity: 0.2,
-            borders: 75
+            borders: 75,
+            playOrder: "random"
           }
         });
         expect(errors(who)).toEqual([
@@ -587,7 +597,8 @@ describe("Rooms", () => {
           tunnelling: true,
           viscosity: 0,
           gravity: 0.2,
-          borders: 75
+          borders: 75,
+          playOrder: "random"
         }
       });
       expect(state(screen).players).toHaveLength(2);
@@ -808,7 +819,8 @@ describe("Rooms", () => {
           tunnelling: false,
           viscosity: 0,
           gravity: 0.2,
-          borders: 75
+          borders: 75,
+          playOrder: "random"
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -853,7 +865,8 @@ describe("Rooms", () => {
           tunnelling: false,
           viscosity: 0,
           gravity: 0.2,
-          borders: 75
+          borders: 75,
+          playOrder: "random"
         }
       });
       joinRoom(screen, "Ann");
@@ -967,7 +980,8 @@ describe("Rooms", () => {
           tunnelling: false,
           viscosity: 0,
           gravity: 0.2,
-          borders: 75
+          borders: 75,
+          playOrder: "random"
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1357,7 +1371,8 @@ describe("Rooms", () => {
           tunnelling: false,
           viscosity: 0,
           gravity: 0.2,
-          borders: 75
+          borders: 75,
+          playOrder: "random"
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1396,7 +1411,8 @@ describe("Rooms", () => {
           tunnelling: false,
           viscosity: 0,
           gravity: 0.2,
-          borders: 75
+          borders: 75,
+          playOrder: "random"
         }
       } as never);
     });
@@ -1495,7 +1511,8 @@ describe("Rooms", () => {
           tunnelling: false,
           viscosity: 0,
           gravity: 0.2,
-          borders: 75
+          borders: 75,
+          playOrder: "random"
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1624,7 +1641,8 @@ describe("Rooms", () => {
           tunnelling: false,
           viscosity: 0,
           gravity: 0.2,
-          borders: 75
+          borders: 75,
+          playOrder: "random"
         }
       });
       const ann = joinRoom(screen, "Ann");
@@ -1740,6 +1758,20 @@ describe("Rooms", () => {
       expect(order.slice(3)).toEqual(order.slice(0, 3));
     });
 
+    it("passes the turn from tank to tank from the left to the right, from the one drawn to go first, as in the original", () => {
+      const { screen, byId } = startClassic();
+      const across = [...last(screen, "field").field.tanks].sort((a, b) => a.x - b.x).map((tank) => tank.id);
+      const order: number[] = [];
+      for (let turn = 0; turn < 3; turn++) {
+        const player = whose(screen)!;
+        order.push(player);
+        fireAway(byId(player));
+        vi.advanceTimersByTime(5000);
+      }
+      const from = across.indexOf(order[0]);
+      expect(order).toEqual([...across.slice(from), ...across.slice(0, from)]);
+    });
+
     it("passes the turn after a riot charge too, which is not a projectile: the dirt changes at once", () => {
       const { screen, byId } = startClassic();
       const player = whose(screen)!;
@@ -1842,7 +1874,8 @@ describe("Rooms", () => {
           tunnelling: false,
           viscosity: 0,
           gravity: 0.2,
-          borders: 75
+          borders: 75,
+          playOrder: "random"
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1877,7 +1910,8 @@ describe("Rooms", () => {
           tunnelling: false,
           viscosity: 0,
           gravity: 0.2,
-          borders: 75
+          borders: 75,
+          playOrder: "random"
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1959,6 +1993,7 @@ describe("Rooms", () => {
           viscosity: 0,
           gravity: 0.2,
           borders: 75,
+          playOrder: "random",
           ...more
         }
       });
@@ -2217,7 +2252,8 @@ describe("Rooms", () => {
         tunnelling: false,
         viscosity: 0,
         gravity: 0.2,
-        borders: 75
+        borders: 75,
+        playOrder: "random"
       });
       const [ann] = players;
       rooms.handle(ann, { type: "buy", weapon: "nuke" });
