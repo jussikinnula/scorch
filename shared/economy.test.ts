@@ -11,6 +11,7 @@ import {
   priceNow,
   sellCount,
   sellPrice,
+  buyOffer,
   survivalReward,
   withInterest
 } from "./economy";
@@ -100,6 +101,22 @@ describe("the economy", () => {
     expect(useless({ traces: true })).toEqual(["smoke-tracer"]);
     expect(useless({ suspendDirt: 0 })).toEqual(["earth-disrupter"]);
     expect(useless({ tunnelling: false })).toEqual(["contact-trigger"]);
+  });
+
+  it("sells a whole bundle, or the part that still fits under 99 for a fifth more each", () => {
+    // The example of the manual: with 94 of an item sold 10 for $10,000, 5 for $6,000
+    const item = { id: "x", name: "X", price: 10000, bundle: 10, armsLevel: 0 };
+    expect(buyOffer(item, 0)).toEqual({ count: 10, price: 10000 });
+    expect(buyOffer(item, 89)).toEqual({ count: 10, price: 10000 });
+    expect(buyOffer(item, 94)).toEqual({ count: 5, price: 6000 });
+    expect(buyOffer(item, 98)).toEqual({ count: 1, price: 1200 });
+    expect(buyOffer(item, 99)).toBeNull();
+    // To the nearest dollar, which is our own choice
+    expect(buyOffer(findWeapon("tracer")!, 80)).toEqual({ count: 19, price: 11 });
+    // What a player can have only one of is sold whole or not at all, at the price it has now
+    const auto = findItem("auto-defense")!;
+    expect(buyOffer(auto, 0, 4289)).toEqual({ count: 1, price: 4289 });
+    expect(buyOffer(auto, 1, 4289)).toBeNull();
   });
 
   it("buys items back at four fifths of their price, a bundle or the rest of one at a time", () => {

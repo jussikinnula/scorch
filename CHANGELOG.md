@@ -24,6 +24,28 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 - A dirt weapon that lands is a soft thud instead of a click.
 
+## 0.25.0 – 2026-12-08
+
+### Added
+
+- Single player has the setting Computers Buy: turn it off and the computer tanks keep their money instead of shopping.
+- Single player has the setting Fast Computers: turn it on and the rest of a round goes faster once your tank is destroyed.
+
+### Changed
+
+- Single player no longer speeds up by itself after your tank is destroyed: that is now the setting Fast Computers, off at first as in the original.
+
+## 0.24.0 – 2026-12-08
+
+### Added
+
+- Parachutes can be set passive or deployed, and their safety threshold from 1 to 100, beside the accessories: one opens only when deployed and the fall would do more damage than the threshold. The P key changes the state, as in the original.
+- The shop shows the rounds left and the interest your money has earned since the start of the game.
+
+### Changed
+
+- A bundle that does not fit under 99 is sold in part, for a fifth more per item, as in the original, instead of being refused.
+
 ## 0.23.2 – 2026-12-08
 
 ### Changed

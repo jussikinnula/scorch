@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 
 import { ACCESSORIES } from "../../shared/accessories";
-import { isForSale, isUseless, Item, mostOf, priceNow, sellCount, sellPrice } from "../../shared/economy";
+import { buyOffer, isForSale, isUseless, Item, priceNow, sellCount, sellPrice } from "../../shared/economy";
 import { RoomSettings } from "../../shared/protocol";
 import { WEAPONS } from "../../shared/weapons";
 import { formatMoney } from "../money";
@@ -27,6 +27,8 @@ interface Props {
   /** How many rounds of the game are left, and the interest of the room: Auto Defense costs by them. */
   roundsLeft?: number;
   interest?: number;
+  /** The interest the money of the player has earned since the start of the game: shown when it is given. */
+  earned?: number;
   /** With Auto Defense: the shield that goes up by itself at the start of a round, or null for none. */
   defense?: string | null;
   onBuy: (weapon: string) => void;
@@ -58,6 +60,7 @@ export default function Shop({
   settings,
   roundsLeft = 1,
   interest = 0,
+  earned,
   defense = null,
   onBuy,
   onSell,
@@ -82,6 +85,15 @@ export default function Shop({
         {formatMoney(money)}
         {time !== null && time > 0 && <span aria-label="Time left">{time}</span>}
       </p>
+      {/* What Update tells on the buying screen of the original: the rounds left and the interest earned */}
+      {earned !== undefined && (
+        <p className="shop__update">
+          <span aria-label="Rounds left">
+            {roundsLeft} {roundsLeft === 1 ? "round" : "rounds"} left
+          </span>
+          <span aria-label="Interest earned">Interest earned {formatMoney(earned)}</span>
+        </p>
+      )}
       {/* The pages are tabs: in the original the Tab key changes the page */}
       <div className="shop__tabs" role="tablist" aria-label="Pages of the shop">
         {pages.map((page, index) => (
@@ -103,8 +115,10 @@ export default function Shop({
         <ul className="shop__items">
           {pages[shown].items.map((weapon) => {
             const owned = counts[weapon.id] ?? 0;
-            const full = owned + weapon.bundle > mostOf(weapon);
             const price = priceNow(weapon, roundsLeft, interest);
+            // A bundle that does not fit under the most a player can have is sold in part, for more per item
+            const offer = buyOffer(weapon, owned, price) ?? { count: weapon.bundle, price };
+            const full = buyOffer(weapon, owned, price) === null;
             return (
               // A row as in the original: how many the player has, the icon, the name, and the price of a bundle
               <li key={weapon.id}>
@@ -113,8 +127,8 @@ export default function Shop({
                 </span>
                 <WeaponIcon id={weapon.id} />
                 <span className="shop__name">{weapon.name}</span>
-                <span className="shop__price" aria-label={`${weapon.bundle} for ${formatMoney(price)}`}>
-                  {formatMoney(price).replace(/,/g, "")}/{weapon.bundle}
+                <span className="shop__price" aria-label={`${offer.count} for ${formatMoney(offer.price)}`}>
+                  {formatMoney(offer.price).replace(/,/g, "")}/{offer.count}
                 </span>
                 <button
                   className="button button--small"
@@ -133,7 +147,7 @@ export default function Shop({
                   className="button button--small"
                   aria-label={`Buy ${weapon.name}`}
                   onClick={() => onBuy(weapon.id)}
-                  disabled={ready || full || money < price || !isForSale(weapon, armsLevel) || hidden(weapon)}
+                  disabled={ready || full || money < offer.price || !isForSale(weapon, armsLevel) || hidden(weapon)}
                 >
                   Buy
                 </button>

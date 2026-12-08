@@ -342,6 +342,8 @@ The host chooses the scoring of the original: Basic, Standard or Greedy, with th
 
 A shield that is up can be taken down with "Lower shield" beside the accessories, as choosing no shield and engaging it does in the original: a tank can then put up another one.
 
+The parachutes can be set passive or deployed, and their safety threshold from 1 to 100, beside the accessories; `p` changes the state in the online view. The shop sells the part of a bundle that still fits under 99 for a fifth more per item, and shows the rounds left and the interest earned.
+
 Auto Defense is in the shop at the price of the original, by the rounds left and the interest. Its owner chooses a shield in the shop, and one of it goes up by itself at the start of each round (docs/ORIGINAL.md, "Auto Defense").
 
 Tunneling, as a setting that is on by default: a projectile that lands in the dirt burrows into it about as deep as in the original before it explodes. The Contact Trigger is armed for a shot on the controller or with the minus key, and makes its projectiles explode where they land (docs/ORIGINAL.md, "Tunneling").
@@ -353,6 +355,8 @@ Air Viscosity, as a setting from 0 to 20 that is 0 by default: the air slows dow
 Gravity, as a setting from 0.05 to 10 that is 0.2 by default, as in the original: it pulls what flies, and the computer players and Ballistic Guidance aim with it (docs/ORIGINAL.md, "Gravity"). The fall of the tanks and of the dirt does not follow it.
 
 Borders Extend, as a setting from 0 to 10000 that is 75 by default, as in the original: how far past the sides of the field a projectile is followed before it is lost (docs/ORIGINAL.md, "Borders Extend").
+
+Computers Buy and Fast Computers, as settings of single player only, kept in the browser and not in the settings of a room: with Computers Buy off the computer players keep their money, and with Fast Computers on the rest of a round goes faster once the human is out of it (docs/ORIGINAL.md, "Play options").
 
 Play Order, as a setting of the classic mode: Random as measured from the original (one player is drawn to go first, and the turn passes from tank to tank from the left to the right), and Losers-First, Winners-First and Round-Robin as its manual tells them (docs/ORIGINAL.md, "Play order").
 

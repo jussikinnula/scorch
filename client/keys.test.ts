@@ -35,6 +35,11 @@ describe("the keys of a round", () => {
     expect(press("i")).toEqual({ do: "inventory" });
   });
 
+  it("set the parachutes deployed or passive with P, as in the original", () => {
+    expect(press("p")).toEqual({ do: "parachutes" });
+    expect(press("P", true)).toEqual({ do: "parachutes" });
+  });
+
   it("move the tank with the arrows after F, until F or Escape, and with A and D at any time", () => {
     expect(press("f")).toEqual({ do: "moving", on: true });
     expect(press("ArrowLeft", false, true)).toEqual({ do: "move", direction: -1 });

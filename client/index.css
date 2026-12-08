@@ -3021,3 +3021,45 @@ select option,
 .shop__foot .weapon__label {
   color: inherit;
 }
+
+/* The parachutes: deployed or passive, and the safety threshold, beside how many there are */
+.gear__chutes,
+.gear__threshold {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.gear__threshold output {
+  min-width: 3ch;
+  padding: 0.2rem 0.6rem;
+  border: 2px solid;
+  border-color: var(--metal-dark) var(--metal-light) var(--metal-light) var(--metal-dark);
+  background: #0b0c0f;
+  color: var(--lamp);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.gear__list .gear__chutes {
+  justify-content: space-between;
+}
+
+.gear__list .gear__threshold .button {
+  padding: 0.6rem 0.9rem;
+  text-align: center;
+}
+
+/* What Update tells in the shop: the rounds left and the interest earned */
+.shop__update {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin: 0 0 0.5rem;
+  color: #3f8f52;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
