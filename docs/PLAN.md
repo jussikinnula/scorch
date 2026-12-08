@@ -329,6 +329,8 @@ All the guidance systems of the original are in the game: Heat Guidance, Ballist
 
 The host chooses the scoring of the original: Basic, Standard or Greedy, with the points measured from the original. The standings show the points each player has scored, or with Greedy scoring its net worth, as the rankings of the original do (docs/ORIGINAL.md, "Scoring").
 
+A shield that is up can be taken down with "Lower shield" beside the accessories, as choosing no shield and engaging it does in the original: a tank can then put up another one.
+
 Auto Defense is in the shop at the price of the original, by the rounds left and the interest. Its owner chooses a shield in the shop, and one of it goes up by itself at the start of each round (docs/ORIGINAL.md, "Auto Defense").
 
 Tunneling, as a setting that is on by default: a projectile that lands in the dirt burrows into it about as deep as in the original before it explodes. The Contact Trigger is armed for a shot on the controller or with the minus key, and makes its projectiles explode where they land (docs/ORIGINAL.md, "Tunneling").

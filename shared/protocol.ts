@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 30;
+export const PROTOCOL_VERSION = 31;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -549,6 +549,11 @@ export type ClientMessage =
    */
   | { type: "use"; item: string }
   /**
+   * A player takes down the shield of its tank, as choosing no shield and engaging it does in the original. What
+   * was left of the shield is gone for good. Answered with "energy".
+   */
+  | { type: "lower" }
+  /**
    * A player who has Auto Defense chooses the shield that goes up around its tank by itself at the start of
    * each round, from those it has then, or none. Answered with "weapons".
    */
@@ -706,6 +711,7 @@ export function isClientMessage(value: unknown): value is ClientMessage {
     case "start":
     case "lobby":
     case "ready":
+    case "lower":
       return true;
     case "fire":
       return (

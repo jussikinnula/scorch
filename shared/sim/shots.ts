@@ -418,8 +418,8 @@ export function launch(tank: TankState, id: number, weapon: string = DEFAULT_WEA
   return kind === "plasma" || kind === "laser" ? { ...shot, batteries } : shot;
 }
 
-/** The shield of a tank is used up: it is gone, with what it did. */
-function dropShield(tank: TankState) {
+/** The shield of a tank is used up or taken down: it is gone, with what it did. */
+export function dropShield(tank: TankState) {
   tank.shield = 0;
   tank.shieldMax = 0;
   delete tank.deflects;

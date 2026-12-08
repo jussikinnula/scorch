@@ -31,7 +31,17 @@ import {
   TerrainChange,
   TURN_TIME
 } from "../shared/protocol";
-import { burrows, canGuide, deathShot, Guide, launch, Shot, stepShots, STEPS_PER_SECOND } from "../shared/sim/shots";
+import {
+  burrows,
+  canGuide,
+  deathShot,
+  dropShield,
+  Guide,
+  launch,
+  Shot,
+  stepShots,
+  STEPS_PER_SECOND
+} from "../shared/sim/shots";
 import { ballisticPower } from "../shared/sim/ballistic";
 import { playOrder } from "../shared/sim/order";
 import { changeWind, createField, drawWalls, removeTank, TANK_WIDTHS } from "../shared/sim/field";
@@ -388,6 +398,9 @@ class Rooms<Member> {
         return true;
       case "use":
         this.useItem(member, message.item);
+        return true;
+      case "lower":
+        this.lowerShield(member);
         return true;
       case "defense":
         this.chooseDefense(member, message.shield);
@@ -1181,6 +1194,27 @@ class Rooms<Member> {
     this.send(member, { type: "energy", energy: tank.energy, shield: tank.shield });
     this.sendWeapons(player);
     // Those who show the field see the energy and the shield of the tank
+    this.show(room, { type: "terrain", changes: [], tanks: room.field!.tanks });
+  }
+
+  /**
+   * A player takes down the shield of its tank, when it may use its accessories: in the classic mode on its own
+   * turn before it has fired. What was left of the shield is not given back.
+   */
+  private lowerShield(member: Member) {
+    const session = this.sessions.get(member);
+    if (!session?.player) return this.refuse(member, "not-allowed", "lower");
+    const { room, player } = session;
+    const tank = room.phase === "playing" && room.field?.tanks.find((candidate) => candidate.id === player.id);
+    if (!tank || room.nextRoundTimer) return this.refuse(member, "wrong-phase", "lower");
+    if (tank.energy <= 0) return this.refuse(member, "destroyed", "lower");
+    if (room.settings.turns === "classic" && (room.turn !== player.id || room.turnFired)) {
+      return this.refuse(member, "not-your-turn", "lower");
+    }
+    if (tank.shield <= 0) return this.refuse(member, "not-allowed", "lower");
+    dropShield(tank);
+    this.send(member, { type: "energy", energy: tank.energy, shield: tank.shield });
+    // Those who show the field see that the shield is gone
     this.show(room, { type: "terrain", changes: [], tanks: room.field!.tanks });
   }
 

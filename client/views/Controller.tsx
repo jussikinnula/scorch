@@ -240,6 +240,7 @@ export default function Controller({
 
   /** Uses an accessory of the tank: a battery, or a shield to put up. */
   const useItem = (item: string) => api.send({ type: "use", item });
+  const lowerShield = () => api.send({ type: "lower" });
   // In the classic mode a shield or a battery is used only on the player's own turn, before the shot, as in the original
   const canUseNow = energy > 0 && result === null && (state?.settings.turns === "live" || myTurn);
 
@@ -418,6 +419,7 @@ export default function Controller({
                   energy={energy}
                   shield={shield}
                   onUse={useItem}
+                  onLower={lowerShield}
                   disabled={!canUseNow}
                   opener={openInventory}
                 />
@@ -575,6 +577,7 @@ export default function Controller({
               energy={energy}
               shield={shield}
               onUse={useItem}
+              onLower={lowerShield}
               disabled={!canUseNow}
             />
           )}
