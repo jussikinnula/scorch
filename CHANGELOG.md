@@ -12,6 +12,18 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.26.0 – 2026-12-08
+
+### Added
+
+- Each sort of weapon is fired with a sound of its own: a Baby Missile is a pop, a Nuke a deep boom, and rollers, dirt weapons, Napalm, tracers and the weapons that split each have theirs.
+- Sounds for what happens in a round: a tank that falls and lands, a tank destroyed, a shield hit or used up, a Force Shield throwing a shot back, a Mag Deflector pushing one away, dirt landing, and thunder with lightning.
+- The flight tone of the original, as a third sound switch: a tone that rises and falls with the height of the shot. It is off until you turn it on.
+
+### Changed
+
+- A dirt weapon that lands is a soft thud instead of a click.
+
 ## 0.23.2 – 2026-12-08
 
 ### Changed
