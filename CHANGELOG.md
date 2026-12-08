@@ -12,6 +12,14 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.23.2 – 2026-12-08
+
+### Changed
+
+- Lightning is a thin yellow bolt as in the original: it comes down from the top of the field in a zigzag and frays into a few strands on the way.
+- The treads and the wheels of the tanks are solid, in a darker shade of the colour of the tank: the sky and the ground no longer show through them.
+- With Medium or Large explosions a Baby Nuke and a Nuke go off as a ball that shades from red to black, as in the original, and as plasma only at Normal.
+
 ## 0.23.1 – 2026-12-08
 
 ### Added
