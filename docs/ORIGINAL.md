@@ -479,7 +479,7 @@ Read from screenshots of the shop in 640x480, with a million of cash so that eve
 - The order of the weapons: Baby Missile, Missile, Baby Nuke, Nuke, Leap Frog, Funky Bomb, MIRV, Death's Head, Napalm, Hot Napalm, Tracer, Smoke Tracer, Baby Roller, Roller, Heavy Roller, Riot Charge, Riot Blast, Riot Bomb, Heavy Riot Bomb, Baby Digger, Digger, Heavy Digger, Baby Sandhog, Sandhog, Heavy Sandhog, Dirt Clod, Dirt Ball, Ton of Dirt, Liquid Dirt, Dirt Charge, Plasma Blast, Laser. The Earth Disrupter was not among them, so it has no icon here.
 - Not looked at: what the buttons Update and Inventory do, and selling.
 
-SCORCH has the icons as they are there (`client/icons.ts`, 46 of them, each with its place in the cell so that they line up as in the original), and draws them in the shop, in the list of the weapons and on the button that opens it. The rows of the shop are in the form of the original, with a Sell and a Buy button on each for a finger, which the original has not. The order of the items in SCORCH is its own, from before the order of the original was read.
+SCORCH has the icons as they are there (`client/icons.ts`, 47 of them, each with its place in the cell so that they line up as in the original), and draws them in the shop, in the list of the weapons and on the button that opens it. The rows of the shop are in the form of the original, with a Sell and a Buy button on each for a finger, which the original has not. The order of the items in SCORCH is its own, from before the order of the original was read.
 
 ### Traces
 
