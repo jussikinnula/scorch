@@ -35,6 +35,35 @@ describe("Shop", () => {
     expect(screen.queryByText("Missile")).toBeNull();
   });
 
+  it("sells the part of a bundle that still fits under 99, at its own price, and tells the interest earned", () => {
+    const onBuy = vi.fn();
+    const shop = (money: number, missile: number) => (
+      <Shop
+        money={money}
+        counts={{ missile }}
+        ready={false}
+        time={null}
+        armsLevel={4}
+        roundsLeft={3}
+        earned={1250}
+        onBuy={onBuy}
+        onSell={() => {}}
+        onReady={() => {}}
+      />
+    );
+    const { rerender } = render(shop(1000, 97));
+    // Two of the five for $1,875 still fit: $375 each and a fifth more
+    expect(screen.getByLabelText("2 for $900")).toHaveTextContent("$900/2");
+    fireEvent.click(screen.getByRole("button", { name: "Buy Missile" }));
+    expect(onBuy).toHaveBeenCalledWith("missile");
+    rerender(shop(899, 97));
+    expect(screen.getByRole("button", { name: "Buy Missile" })).toBeDisabled();
+    rerender(shop(100000, 99));
+    expect(screen.getByRole("button", { name: "Buy Missile" })).toBeDisabled();
+    expect(screen.getByLabelText("Rounds left")).toHaveTextContent("3 rounds left");
+    expect(screen.getByLabelText("Interest earned")).toHaveTextContent("Interest earned $1,250");
+  });
+
   it("hides what the settings make useless unless Useless Items is on, but not what the player has of it", () => {
     const settings = { traces: true, suspendDirt: 0, tunnelling: true, uselessItems: false };
     const shop = (more: Partial<typeof settings>, counts: Record<string, number> = {}) =>

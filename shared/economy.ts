@@ -94,6 +94,25 @@ export const isUseless = (item: Item, settings: Pick<RoomSettings, "traces" | "s
   (item.id === "contact-trigger" && !settings.tunnelling);
 
 /**
+ * How much more an item costs when only a part of a bundle is sold, because a whole one would take the
+ * player past the most it can have. The manual of the original: about 20 % more per item.
+ */
+export const PART_RATE = 1.2;
+
+/**
+ * What the shop sells of an item to a player who has so many of it: a whole bundle at its price, or the
+ * part of one that still fits, at more per item (the example of the manual: with 94 of an item sold 10
+ * for $10,000, 5 for $6,000). Null when the player has all it can have. How the original rounds the
+ * price of a part is not measured: ours is rounded to the nearest dollar.
+ */
+export function buyOffer(item: Item, owned: number, price = item.price): { count: number; price: number } | null {
+  const count = Math.min(item.bundle, mostOf(item) - owned);
+  if (count <= 0) return null;
+  if (count >= item.bundle) return { count, price };
+  return { count, price: Math.round((price / item.bundle) * count * PART_RATE) };
+}
+
+/**
  * What the shop pays for an item that is sold back, as a part of what it costs. Our own value: the
  * manual of the original only says that items are usually sold at a loss.
  */

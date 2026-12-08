@@ -375,6 +375,7 @@ export type ShotEvent =
 /** What the simulation is told from outside the field: the parachutes of the tanks, and whether dirt in the air stays there. */
 interface World {
   parachutes: Record<number, number>;
+  thresholds: Record<number, number>;
   hangs: () => boolean;
   settleAfterBlast: (at: { x: number; y: number }, settlement: NonNullable<Shot["settlement"]>, shot: Shot) => void;
   land: (tank: TankState, damage: number, fall: number, by: number) => void;
@@ -858,7 +859,7 @@ function changeField(
     tank.y += fall;
     let hurt = Math.floor((fall / ORIGINAL_SCALE) * FALL_DAMAGE);
     // A parachute opens when the fall would hurt enough to be worth one, and takes all of its damage
-    if (tank.energy > 0 && hurt > PARACHUTE_THRESHOLD && world.parachutes[tank.id] > 0) {
+    if (tank.energy > 0 && hurt > (world.thresholds[tank.id] ?? PARACHUTE_THRESHOLD) && world.parachutes[tank.id] > 0) {
       world.parachutes[tank.id] -= 1;
       hurt = 0;
       events.push({ event: "parachute", id: tank.id });
@@ -1116,6 +1117,7 @@ function deathBlast(
  * @param nextId Gives the id of a new projectile: the warheads of a MIRV are new ones.
  * @param parachutes How many parachutes each tank has, by the id of its player. One that opens is taken from here.
  * @param hangs Asked whenever dirt is left with nothing under it: whether it stays hanging in the air instead of falling (Suspend Dirt).
+ * @param thresholds The safety threshold of the parachutes of each tank, by the id of its player: PARACHUTE_THRESHOLD for one that is not told.
  * @returns The projectiles that are still in the air, and what happened.
  */
 /** Where a guided projectile is aimed at a tank: the middle of it. */
@@ -1205,7 +1207,8 @@ export function stepShots(
     return () => ++id;
   })(),
   parachutes: Record<number, number> = {},
-  hangs: () => boolean = () => false
+  hangs: () => boolean = () => false,
+  thresholds: Record<number, number> = {}
 ): { shots: Shot[]; events: ShotEvent[] } {
   const dt = 1 / STEPS_PER_SECOND;
   const flying: Shot[] = [];
@@ -1213,6 +1216,7 @@ export function stepShots(
 
   const world: World = {
     parachutes,
+    thresholds,
     hangs,
     settleAfterBlast: (at, settlement, shot) =>
       flying.push({

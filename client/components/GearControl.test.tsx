@@ -23,6 +23,42 @@ describe("GearControl", () => {
     expect(screen.queryByRole("button", { name: "Inventory" })).toBeNull();
   });
 
+  it("sets the parachutes deployed or passive, and their safety threshold within its range", () => {
+    const onParachutes = vi.fn();
+    const gear = (parachutes: { deployed: boolean; threshold: number }, disabled = false) => (
+      <GearControl
+        counts={counts}
+        energy={80}
+        shield={0}
+        onUse={() => {}}
+        parachutes={parachutes}
+        onParachutes={onParachutes}
+        disabled={disabled}
+      />
+    );
+    const { rerender } = render(gear({ deployed: true, threshold: 5 }));
+    const deployed = screen.getByRole("button", { name: "Parachutes deployed" });
+    expect(deployed).toHaveAttribute("aria-pressed", "true");
+    expect(deployed).toHaveTextContent("Deployed");
+    fireEvent.click(deployed);
+    expect(onParachutes).toHaveBeenLastCalledWith({ deployed: false });
+    expect(screen.getByLabelText("Safety threshold")).toHaveTextContent("Opens above 5");
+    fireEvent.click(screen.getByRole("button", { name: "Higher safety threshold" }));
+    expect(onParachutes).toHaveBeenLastCalledWith({ threshold: 6 });
+    fireEvent.click(screen.getByRole("button", { name: "Lower safety threshold" }));
+    expect(onParachutes).toHaveBeenLastCalledWith({ threshold: 4 });
+
+    rerender(gear({ deployed: false, threshold: 1 }));
+    expect(screen.getByRole("button", { name: "Parachutes deployed" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Parachutes deployed" })).toHaveTextContent("Passive");
+    expect(screen.getByRole("button", { name: "Lower safety threshold" })).toBeDisabled();
+    rerender(gear({ deployed: true, threshold: 100 }));
+    expect(screen.getByRole("button", { name: "Higher safety threshold" })).toBeDisabled();
+    // Not on someone else's turn
+    rerender(gear({ deployed: true, threshold: 5 }, true));
+    expect(screen.getByRole("button", { name: "Parachutes deployed" })).toBeDisabled();
+  });
+
   it("lets a shield that is up be taken down, and only then", () => {
     const onLower = vi.fn();
     const { rerender } = render(

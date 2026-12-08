@@ -9,6 +9,7 @@ const player = (id: number, wins: number, money: number, score = 0): PlayerInfo 
   wins,
   money,
   score,
+  interest: 0,
   connected: true,
   tank: "tank"
 });

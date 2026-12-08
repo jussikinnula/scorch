@@ -67,15 +67,17 @@ export const fallDamage = (fall: number) => Math.floor((fall / ORIGINAL_SCALE) *
 
 /**
  * Makes a step of a tank happen: the tank goes where the step takes it, and falls if it slipped. The
- * fall hurts it, unless a parachute opens, which it does when the fall would hurt enough.
+ * fall hurts it, unless a parachute opens, which it does when the fall would hurt more than the safety
+ * threshold of the player.
  *
+ * @param parachutes How many parachutes the player has that may open: none when they are passive.
  * @returns How much energy the tank lost, and whether a parachute opened.
  */
-export function applyMove(tank: TankState, move: Move, parachutes: number) {
+export function applyMove(tank: TankState, move: Move, parachutes: number, threshold = PARACHUTE_THRESHOLD) {
   tank.x = move.x;
   tank.y = move.y + move.fall;
   let hurt = fallDamage(move.fall);
-  const parachute = hurt > PARACHUTE_THRESHOLD && parachutes > 0;
+  const parachute = hurt > threshold && parachutes > 0;
   if (parachute) hurt = 0;
   hurt = Math.min(tank.energy, hurt);
   tank.energy -= hurt;
