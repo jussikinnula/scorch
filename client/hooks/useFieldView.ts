@@ -2,14 +2,27 @@ import { useRef, useState } from "react";
 
 import { FieldState, RoomState, SHOTS_INTERVAL } from "../../shared/protocol";
 import { explosionTime, FUNKY_FLIGHT, FUNKY_FURTHEST } from "../../shared/sim/shots";
-import { applyTerrainOp } from "../../shared/sim/terrain";
 import { TANK_HEIGHT } from "../../shared/sim/field";
 import { findWeapon } from "../../shared/weapons";
 import { eraseTraces, noAction } from "../components/Field";
 import { effects } from "../sound/sound";
-import { explosionSound, landed, launched, thrown } from "../sound/events";
+import {
+  absorbed,
+  explosionSound,
+  fallTime,
+  flightPitch,
+  landed,
+  launched,
+  launchSound,
+  settleDirt,
+  tankSounds,
+  thrown
+} from "../sound/events";
 import { Api, useApiMessages } from "./useApiConnection";
 import { useBubbles } from "./useBubbles";
+
+/** How many columns of dirt that falls, or how large a ball of dirt in pixels, is heard as a lot of dirt. */
+const DIRT_MOST = 150;
 
 /**
  * What a view that shows the playing field of a room keeps of it, from what the server tells: the
@@ -32,6 +45,8 @@ export function useFieldView(api: Api, room: string) {
   const fieldNow = useRef<FieldState | null>(null);
   fieldNow.current = field;
   const wentOff = useRef(0);
+  // Whether something exploded, burned or struck since the tanks were last told: what took of a shield, if so
+  const blasted = useRef(false);
 
   useApiMessages(api, (message) => {
     if (message.type === "room" && message.state.room === room) {
@@ -40,6 +55,8 @@ export function useFieldView(api: Api, room: string) {
       if (message.state.round !== roundNow.current || (message.state.round === 0 && fieldNow.current)) {
         action.current = noAction();
         wentOff.current = 0;
+        blasted.current = false;
+        effects.flight(null);
         setFlying(0);
         setResult(null);
         clear();
@@ -76,8 +93,16 @@ export function useFieldView(api: Api, room: string) {
       // A shot that appears at a tank was fired from it; one that is gone without going off landed quietly
       const before = action.current.shots;
       const tanks = (fieldNow.current?.tanks ?? []).map((tank) => ({ x: tank.x, y: tank.y - TANK_HEIGHT }));
-      if (launched(before, message.shots, tanks) > 0) effects.fire();
-      if (fieldNow.current && landed(before, message.shots, fieldNow.current) > wentOff.current) effects.click();
+      // Each sort of weapon is fired with a sound of its own; several of one sort at once are heard as one
+      for (const sound of new Set(launched(before, message.shots, tanks).map(launchSound))) effects.launch(sound);
+      if (fieldNow.current && landed(before, message.shots, fieldNow.current) > wentOff.current) {
+        // What flew into a shield rang on it; the rest only landed
+        const stopped = absorbed(action.current.previous, before, message.shots, fieldNow.current.tanks);
+        if (stopped > 0) effects.shieldHit();
+        else effects.click();
+      }
+      // The flight tone, when it is on: its pitch follows the highest of what flies
+      effects.flight(fieldNow.current ? flightPitch(message.shots, fieldNow.current.height) : null);
       // Each bomb that a Funky Bomb threw whines as it flies, the higher the further it is thrown
       for (const speed of thrown(action.current.previous, before, message.shots)) {
         effects.whine((speed * FUNKY_FLIGHT) / FUNKY_FURTHEST, FUNKY_FLIGHT - (2 * SHOTS_INTERVAL) / 1000);
@@ -99,11 +124,14 @@ export function useFieldView(api: Api, room: string) {
         death: weapon === "death-beam"
       });
       if (weapon !== "lightning") wentOff.current++;
-      effects.zap();
+      blasted.current = true;
+      if (weapon === "lightning") effects.thunder();
+      else effects.zap();
     } else if (message.type === "burn") {
       // What still spreads is told again and again: the latest telling is all of it
       const { id, x, depths, weapon } = message;
       wentOff.current++;
+      blasted.current = true;
       // The fire is heard once, when it starts: what is told after that is the same fire spreading
       if (!action.current.burns.some((burn) => burn.id === id)) effects.burn(weapon === "hot-napalm");
       const burns = action.current.burns.filter((burn) => burn.id !== id);
@@ -114,21 +142,40 @@ export function useFieldView(api: Api, room: string) {
       // An explosion blows away the traces it covers
       eraseTraces(action.current.traces, x, y, radius);
       wentOff.current++;
-      // A rumble for what explodes, by its size; a click for what only digs, fills or flashes
+      blasted.current = true;
+      // A rumble for what explodes, by its size; a thud for dirt; a click for what only digs or flashes
       const sound = explosionSound(weapon, radius);
       if (sound === "nuke") effects.nuke(radius, explosionTime(radius, weapon) / 1000);
       else if (sound === "plasma") effects.plasma(radius);
       else if (sound === "explosion") effects.explode(radius);
+      else if (sound === "dirt") effects.dirt(radius / DIRT_MOST);
       else effects.click();
     } else if (message.type === "terrain") {
       const { changes, tanks } = message;
-      setField((current) => {
-        if (!current) return current;
+      const current = fieldNow.current;
+      if (current) {
         // The same changes as on the server, to a copy: the old terrain is still being drawn
         const terrain = [...current.terrain];
-        changes.forEach((change) => applyTerrainOp(terrain, change, current.height));
-        return { ...current, terrain, tanks };
-      });
+        const fell = settleDirt(terrain, changes, current.height);
+        // The dirt that was left in the air lands
+        if (fell > 0) effects.dirt(fell / DIRT_MOST);
+        // What happened to the tanks is told only by how they are now
+        let drop = 0;
+        for (const heard of tankSounds(current.tanks, tanks, blasted.current)) {
+          if (heard.sound === "fall") drop = Math.max(drop, heard.drop);
+          else if (heard.sound === "destroyed") effects.destroyed();
+          else if (heard.sound === "shield-hit") effects.shieldHit();
+          else if (heard.sound === "shield-down") effects.shieldDown();
+          else if (heard.sound === "bounce") effects.bounce();
+          else effects.push();
+        }
+        // Tanks that fall together are heard as the one that falls the furthest
+        if (drop > 0) effects.fall(fallTime(drop));
+        // Kept here too: the next message can come before the view is drawn again
+        fieldNow.current = { ...current, terrain, tanks };
+        setField((shown) => shown && { ...shown, terrain, tanks });
+      }
+      blasted.current = false;
     } else if (message.type === "aim") {
       const { id, angle, power } = message;
       setField(

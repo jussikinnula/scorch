@@ -675,6 +675,12 @@ Measured with no wind and Trace Paths off, each player having bought Lazy Boys, 
 
 SCORCH has the three (`scoring` in the settings, `shared/economy.ts`), and pays the points as money, as the original. Standard and Greedy: $5,000 for surviving, $20 for each point of energy taken from another tank or its shield and $1,500 more for destroying it, which makes the measured $3,500 for a whole tank (the share between the two is our own), and $15 off for each point taken from one's own tank, which makes the measured $1,500 for a whole tank. Basic: $4,000 for a kill, $1,500 off for destroying one's own tank, and $1,000 for each tank the round started with for surviving; nothing for damage. The standings show the points of each player and are ordered by the rounds won; with Greedy scoring they show the net worth, the money and four fifths of the price of everything the player has (what our shop pays for it), and are ordered by it, as the manual says. The winner of the game is the first of the standings, if no one is as high. In the shop the screen shows the money of each player instead, which is what can be spent. Players with as many wins are in the order they joined: how the original orders them is not measured.
 
+### Sounds
+
+Not measured: nothing of the sounds of the original has been measured. It makes its sounds with the PC speaker, and has the setting Flight Sounds: a tone while a projectile flies, whose pitch follows the projectile.
+
+SCORCH makes its sounds in the browser, and they are all its own (`client/sound/effects.ts`, PLAN.md 3.7). It has the flight tone as a setting of the device, off until it is turned on. Its own: the tone is a square wave, as of a PC speaker, and its pitch follows the height of the highest projectile, 220 Hz at the bottom of the field and three octaves higher at its top (`flightPitch` in `client/sound/events.ts`). Whether the pitch of the original follows the height or the speed, and over what range, is not measured.
+
 ## To be measured
 
 The manual does not give these, and the simulation needs them. They are measured by running the game, and the results are added to this file.

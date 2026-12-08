@@ -1825,7 +1825,7 @@ input::placeholder {
   }
 }
 
-/* The switches of the music and the effects: in the corner of every page, and over the field of a game */
+/* The switches of the music, the effects and the flight tone: in the corner of every page, and over the field of a game */
 .sound {
   display: flex;
   flex-wrap: wrap;

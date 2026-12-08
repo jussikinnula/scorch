@@ -1,10 +1,14 @@
-import { ShotState, SHOTS_INTERVAL } from "../../shared/protocol";
+import { ShotState, SHOTS_INTERVAL, TankState, TerrainChange } from "../../shared/protocol";
+import { SHIELD_RADIUS, shieldMiddle } from "../../shared/sim/field";
+import { FALL_GRAVITY } from "../../shared/sim/shots";
+import { applyTerrainOp, Terrain } from "../../shared/sim/terrain";
 import { findWeapon, WeaponKind } from "../../shared/weapons";
 
 /**
  * Which sounds the things that happen on the playing field make, from what the server tells of the
- * projectiles and the explosions. The server does not say that a tank fired or that something
- * landed: these are told from how the list of the projectiles changes.
+ * projectiles, the explosions, the dirt and the tanks. The server does not say that a tank fired,
+ * fell or was destroyed, or that something landed: these are told from how the list of the
+ * projectiles and the tanks change.
  */
 
 /** How far from the top of a tank a projectile can be when it is first told and still have been fired from that tank, in pixels. */
@@ -15,16 +19,63 @@ const EXPLOSIVE: WeaponKind[] = ["blast", "mirv", "leapfrog", "funky", "roller",
 const LEAST_EXPLOSION = 16;
 
 /**
- * How many shots were fired between two tellings of the projectiles: the new ones that are at a
- * tank. The warheads of a weapon that splits in the air are new too, but they are far from the tanks.
+ * The weapons of the shots that were fired between two tellings of the projectiles: the new ones that
+ * are at a tank. The warheads of a weapon that splits in the air are new too, but they are far from the tanks.
  */
 export function launched(before: ShotState[], now: ShotState[], tanks: { x: number; y: number }[]) {
-  return now.filter(
-    (shot) =>
-      shot.part === undefined &&
-      !before.some((earlier) => earlier.id === shot.id) &&
-      tanks.some((tank) => Math.hypot(shot.x - tank.x, shot.y - tank.y) <= LAUNCH_REACH)
-  ).length;
+  return now
+    .filter(
+      (shot) =>
+        shot.part === undefined &&
+        !before.some((earlier) => earlier.id === shot.id) &&
+        tanks.some((tank) => Math.hypot(shot.x - tank.x, shot.y - tank.y) <= LAUNCH_REACH)
+    )
+    .map((shot) => shot.weapon);
+}
+
+/**
+ * The sounds a weapon can be fired with. There is one for each sort of weapon and not for each weapon:
+ * - pop: the smallest missiles.
+ * - shot: the ordinary ones, and what is not known.
+ * - heavy: the large missiles and the nuclear weapons.
+ * - cluster: what splits, leaps or throws bombs (MIRV, Death's Head, Leap Frog, Funky Bomb).
+ * - roller: the rollers.
+ * - earth: what digs, fills or moves dirt.
+ * - napalm: what burns.
+ * - tracer: the tracers, which do nothing.
+ * - none: the energy weapons and the charges, which are not thrown and have the sound of what they do.
+ */
+export type LaunchSound = "pop" | "shot" | "heavy" | "cluster" | "roller" | "earth" | "napalm" | "tracer" | "none";
+
+/** A missile whose explosion is at most this large is fired with a pop, in pixels of the original: a Baby Missile. */
+const POP_RADIUS = 10;
+/** A missile whose explosion is larger than this is a heavy one, in pixels of the original: the nuclear weapons. */
+const HEAVY_RADIUS = 20;
+
+const LAUNCH_SOUNDS: Record<Exclude<WeaponKind, "blast">, LaunchSound> = {
+  mirv: "cluster",
+  leapfrog: "cluster",
+  funky: "cluster",
+  roller: "roller",
+  dirt: "earth",
+  riot: "earth",
+  digger: "earth",
+  sandhog: "earth",
+  liquid: "earth",
+  disrupter: "earth",
+  napalm: "napalm",
+  tracer: "tracer",
+  charge: "none",
+  plasma: "none",
+  laser: "none"
+};
+
+/** The sound a weapon is fired with: by what kind of a weapon it is, and of a missile by how large it is. */
+export function launchSound(weapon: string): LaunchSound {
+  const found = findWeapon(weapon);
+  if (!found) return "shot";
+  if (found.kind !== "blast") return LAUNCH_SOUNDS[found.kind];
+  return found.radius <= POP_RADIUS ? "pop" : found.radius <= HEAVY_RADIUS ? "shot" : "heavy";
 }
 
 /**
@@ -56,11 +107,130 @@ export function thrown(earlier: ShotState[], before: ShotState[], now: ShotState
 
 /**
  * The sound of something that went off: the roar of a nuclear weapon, the crackle of a Plasma Blast,
- * the rumble of an explosion, or the click of what does not explode.
+ * the rumble of an explosion, the thud of dirt that lands, or the click of what does not explode.
  */
-export function explosionSound(weapon: string, radius: number): "nuke" | "plasma" | "explosion" | "click" {
-  const kind = findWeapon(weapon)?.kind;
+export function explosionSound(weapon: string, radius: number): "nuke" | "plasma" | "explosion" | "dirt" | "click" {
+  const found = findWeapon(weapon);
+  const kind = found?.kind;
   if (weapon === "baby-nuke" || weapon === "nuke") return "nuke";
   if (kind === "plasma") return "plasma";
+  // What throws dirt: the dirt weapons, Liquid Dirt and a Dirt Charge
+  if (kind === "dirt" || kind === "liquid" || found?.dirt) return "dirt";
   return kind && EXPLOSIVE.includes(kind) && radius >= LEAST_EXPLOSION ? "explosion" : "click";
+}
+
+/** A tank that came down less than this, in pixels, did not fall: it sank with the ground or took a step downhill. */
+const LEAST_FALL = 8;
+
+/** What is heard of a tank, from how it changed between two tellings of the tanks. */
+export type TankSound =
+  /** It fell: how far, in pixels. */
+  | { sound: "fall"; drop: number }
+  | { sound: "destroyed" }
+  /** An explosion took some of its shield. */
+  | { sound: "shield-hit" }
+  /** Its shield is gone. */
+  | { sound: "shield-down" }
+  /** Its Force Shield threw a projectile back. */
+  | { sound: "bounce" }
+  /** Its Mag Deflector pushed a projectile away. */
+  | { sound: "push" };
+
+/**
+ * What is heard of the tanks between two tellings of them. The server does not say what happened to a
+ * tank, only how the tank is now: so a tank that is lower fell, one that lost its last energy was
+ * destroyed, and a shield that is weaker was hit.
+ *
+ * A shield loses of itself in an explosion, and when it turns a projectile away. The two are told apart
+ * by whether something went off since the tanks were last told. A plain shield that grew weaker with
+ * nothing going off is not heard here: it stopped a projectile, which the server tells only later, with
+ * the next change (see `absorbed`), or its player took it down.
+ *
+ * @param blast Whether something exploded, burned or struck since the tanks were last told.
+ */
+export function tankSounds(before: TankState[], now: TankState[], blast: boolean): TankSound[] {
+  const sounds: TankSound[] = [];
+  for (const tank of now) {
+    const was = before.find((candidate) => candidate.id === tank.id);
+    if (!was) continue;
+    if (was.energy > 0 && tank.energy <= 0) sounds.push({ sound: "destroyed" });
+    if (tank.y - was.y >= LEAST_FALL) sounds.push({ sound: "fall", drop: tank.y - was.y });
+    // A shield that is weaker and still the same one, or gone. A weaker one put up in its place is not a hit
+    const gone = tank.shield <= 0;
+    if (was.shield <= 0 || tank.shield >= was.shield || (!gone && tank.shieldMax !== was.shieldMax)) continue;
+    const turns = was.deflects || was.repels;
+    if (!blast && !turns) continue;
+    if (!blast) sounds.push({ sound: was.deflects ? "bounce" : "push" });
+    if (gone) sounds.push({ sound: "shield-down" });
+    else if (blast) sounds.push({ sound: "shield-hit" });
+  }
+  return sounds;
+}
+
+/** How long a tank is shown falling a distance, in seconds: it falls as the field draws it (fallTanks). */
+export const fallTime = (drop: number) => Math.sqrt((2 * Math.max(0, drop)) / FALL_GRAVITY);
+
+/** How much further than it last flew between two tellings a projectile that is gone may have been from the shield that stopped it. */
+const ABSORB_REACH = 1.5;
+
+/**
+ * How many projectiles a plain shield stopped between two tellings: those that are gone and were
+ * flying into the shield of another tank, one that neither throws back nor pushes away. The server
+ * tells of this only that the projectile is gone, with no explosion. It is a guess from where the
+ * projectile was going: one that is told only once before it is gone is not counted.
+ *
+ * @param earlier The projectiles as they were told before `before`.
+ */
+export function absorbed(earlier: ShotState[], before: ShotState[], now: ShotState[], tanks: TankState[]) {
+  return before.filter((shot) => {
+    if (shot.landed || now.some((later) => later.id === shot.id)) return false;
+    const from = earlier.find((old) => old.id === shot.id);
+    if (!from) return false;
+    const way = { x: (shot.x - from.x) * ABSORB_REACH, y: (shot.y - from.y) * ABSORB_REACH };
+    const length = way.x * way.x + way.y * way.y || 1;
+    return tanks.some((tank) => {
+      if (tank.energy <= 0 || tank.shield <= 0 || tank.deflects || tank.repels || tank.id === shot.owner) return false;
+      // The nearest the projectile came to the middle of the shield on the way it was going
+      const middle = shieldMiddle(tank);
+      const along = Math.max(0, Math.min(1, ((middle.x - shot.x) * way.x + (middle.y - shot.y) * way.y) / length));
+      return Math.hypot(shot.x + way.x * along - middle.x, shot.y + way.y * along - middle.y) <= SHIELD_RADIUS + 1;
+    });
+  }).length;
+}
+
+/**
+ * Makes changes to a terrain, and tells in how many columns dirt fell when it settled: those that
+ * had dirt with nothing under it. The terrain is changed.
+ */
+export function settleDirt(terrain: Terrain, changes: TerrainChange[], height: number) {
+  let fell = 0;
+  for (const change of changes) {
+    if (change.op === "settle") {
+      fell += terrain.filter((column) => column.length > 2 || (column.length === 2 && column[1] !== height)).length;
+    }
+    applyTerrainOp(terrain, change, height);
+  }
+  return fell;
+}
+
+/** The pitch of the flight tone at the bottom of the field, in hertz, and how many octaves it rises to the top. Our own values. */
+export const FLIGHT_LOW = 220;
+export const FLIGHT_OCTAVES = 3;
+/** How far above the top of the field the tone still rises, as a part of the height of the field. Higher than that it stays. */
+const FLIGHT_ABOVE = 0.2;
+
+/**
+ * The pitch of the flight tone, in hertz: it follows the height of the highest projectile in the air,
+ * and rises by the same interval for every pixel. Null when nothing flies. What has landed and digs
+ * or rolls has no tone, nor do the bombs a weapon threw, which whine by themselves.
+ *
+ * The original has such a tone (Flight Sounds); how its pitch follows the projectile was not
+ * measured, so this is our own (docs/ORIGINAL.md, "Sounds").
+ */
+export function flightPitch(shots: ShotState[], height: number): number | null {
+  const flying = shots.filter((shot) => !shot.landed && shot.part === undefined);
+  if (flying.length === 0 || height <= 0) return null;
+  const top = Math.min(...flying.map((shot) => shot.y));
+  const up = Math.min(1 + FLIGHT_ABOVE, Math.max(0, (height - top) / height));
+  return FLIGHT_LOW * 2 ** (FLIGHT_OCTAVES * up);
 }
