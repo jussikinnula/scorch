@@ -469,6 +469,16 @@ Measured from screenshots of the original in 640x480 with the status bar on, eac
 
 SCORCH draws Plain, Shaded, Stars, Stormy and Sunset this way (`client/components/Scenery.ts`), drawn by chance for each round as before. The bands of the sunset under row 345 were read from a screenshot of another round, scaled, and go on the same way as ours. Half of our sunsets have the sun (`SUN_CHANCE`, our own value). The dirt colour is drawn from the seed of the round among the six (`dirtColor`): the five terrain palettes that the server draws (`earth`, `sand`, `grass`, `rock`, `snow`) are from before the colours were measured, and are not used for the colour, so that the protocol does not change. Scanned mountains are not done. The tanks keep their names and energy bars, which the original does not have, so that it can be seen at a glance whose tank is whose and how much energy the others have. The status bar of the online view and of single player has the look and the order of the first row, on one row where there is room; its buttons, which the original does not have, are grey buttons of the same face. Cavern is not done.
 
+### Traces
+
+Measured with Trace Paths on and no wind, a Digger and a Napalm fired at 60 degrees with a power of 300 (`trw.py` in the scratch of the measurement), and from the traces of the other measurements.
+
+- **A trace is a dot in the colour of the tank for each step of the flight**: a line a pixel wide where the shot is slow, and dots apart where it is fast.
+- **The trace ends where the shot lands.** The tunnels of a Digger and the fire of a Napalm leave no trace: only the flight to the ground does.
+- Not measured: whether a roller leaves a trace as it rolls, and the bombs that a MIRV or a Funky Bomb throws.
+
+SCORCH is told where a projectile is every three steps of its flight, so it draws the trace as a thin line through those places (`traceLook` in `client/components/Field.tsx`). The server tells what has landed and digs, spills or pours with `landed`, and its path is not traced. A roller is traced as it rolls, and the bombs of a Funky Bomb have a pale trace of their own that fades: our own choices.
+
 ### Walls
 
 Measured with Trace Paths on and no wind, a shot at power 900–1000 for each wall at a time, steep enough to reach the top or a side of the screen (`wall.py` and `dots.py` in the scratch of the measurement). The dots of the trace are a step of the flight apart, so the speed before and after a bounce can be read from their spacing. The setting is `ELASTIC` in the settings file, with the values None, Concrete, Padded, Rubber, Spring, Wrap-around, Random and Erratic.

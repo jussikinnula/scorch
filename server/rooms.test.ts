@@ -1198,6 +1198,11 @@ describe("Rooms", () => {
       expect(digs.length).toBeGreaterThan(0);
       expect(all(screen, "shots").some((message) => message.shots.length === 7)).toBe(true);
       expect(last(screen, "shots").shots).toEqual([]);
+      // The digger is told as flying until it lands, and what digs after that as landed: its path is not traced
+      const told = all(screen, "shots").flatMap((message) => message.shots);
+      const landing = told.findIndex((shot) => shot.landed);
+      expect(landing).toBeGreaterThan(0);
+      expect(told.slice(landing).every((shot) => shot.landed === true)).toBe(true);
 
       rooms.handle(ann, { type: "weapon", weapon: "funky-bomb" });
       rooms.handle(ann, { type: "aim", angle: 85, power: 300 });

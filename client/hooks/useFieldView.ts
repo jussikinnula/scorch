@@ -59,6 +59,8 @@ export function useFieldView(api: Api, room: string) {
       for (const shot of message.shots) {
         const weapon = findWeapon(shot.weapon);
         if (weapon?.kind !== "tracer" && shot.part === undefined && !tracesNow.current) continue;
+        // The trace of a shot ends where it lands, as in the original: what digs or spills from there leaves none
+        if (shot.landed) continue;
         let trace = action.current.traces.get(shot.id);
         if (!trace) {
           trace = { owner: shot.owner, smoke: weapon?.smoke, part: shot.part, points: [] };

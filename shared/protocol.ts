@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 31;
+export const PROTOCOL_VERSION = 32;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -401,6 +401,12 @@ export interface ShotState {
    * Such a bomb is shown with a trace from where it was thrown, in a colour of its own.
    */
   part?: number;
+  /**
+   * It has come down and does its work in the ground: the head of a tunnel of a digger or a sandhog, or
+   * what spills or pours out. Its path is not traced from there on: in the original the trace of a shot
+   * ends where it lands.
+   */
+  landed?: true;
 }
 
 /**
