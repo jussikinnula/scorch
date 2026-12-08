@@ -12,6 +12,17 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.24.0 – 2026-12-08
+
+### Added
+
+- Parachutes can be set passive or deployed, and their safety threshold from 1 to 100, beside the accessories: one opens only when deployed and the fall would do more damage than the threshold. The P key changes the state, as in the original.
+- The shop shows the rounds left and the interest your money has earned since the start of the game.
+
+### Changed
+
+- A bundle that does not fit under 99 is sold in part, for a fifth more per item, as in the original, instead of being refused.
+
 ## 0.23.2 – 2026-12-08
 
 ### Changed
