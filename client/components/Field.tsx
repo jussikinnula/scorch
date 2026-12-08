@@ -642,6 +642,31 @@ const PART_TRACE_TIME = 700;
  * The points a trace is drawn through. The server tells where a projectile is a little before it is
  * drawn there: while it flies, its trace ends where the projectile is drawn, not ahead of it.
  */
+/**
+ * How a trace is drawn: its colour, its width in pixels of the field and how much shows through it.
+ * Smoke is thick and thin at once: easy to see, and what is behind it shows through. The trace of a
+ * thrown bomb is a thin pale line. Any other trace is a thin line in the colour of the one who fired:
+ * in the original it is a dot for each step of the flight, which make a line a pixel wide.
+ */
+export function traceLook(trace: Pick<Trace, "owner" | "smoke" | "part">, minDot: number) {
+  if (trace.smoke) return { color: playerColor(trace.owner), width: 5, alpha: 0.55 };
+  if (trace.part !== undefined) return { color: PART_TRACE_COLOR, width: 2, alpha: 1 };
+  return { color: playerColor(trace.owner), width: Math.max(2, minDot), alpha: 1 };
+}
+
+/**
+ * The lines a trace is drawn as: each is a run of points with no gap in it. The server tells where a
+ * projectile is only every few steps, so the points are joined: dots at them would be far apart.
+ */
+export function traceLines<P extends { x: number; y: number; gap?: boolean }>(points: P[]) {
+  const lines: P[][] = [];
+  points.forEach((point, index) => {
+    if (index === 0 || point.gap) lines.push([point]);
+    else lines[lines.length - 1].push(point);
+  });
+  return lines;
+}
+
 export function tracePoints(trace: Pick<Trace, "points">, flying: { x: number; y: number } | undefined) {
   return flying ? [...trace.points.slice(0, -1), { x: flying.x, y: flying.y }] : trace.points;
 }
@@ -869,27 +894,21 @@ function drawAction(
       }
       context.globalAlpha = 1 - (now - trace.gone) / PART_TRACE_TIME;
     }
-    if (trace.smoke || trace.part !== undefined) {
-      // Smoke is one even line, thick and thin at once: easy to see, and what is behind it shows through.
-      // The trace of a thrown bomb is a thin pale line.
-      if (trace.smoke) context.globalAlpha = 0.55;
-      context.strokeStyle = trace.part === undefined ? playerColor(trace.owner) : PART_TRACE_COLOR;
-      context.lineWidth = trace.smoke ? 5 : 2;
-      context.lineCap = "round";
-      context.lineJoin = "round";
-      context.beginPath();
-      points.forEach((point, index) =>
-        index === 0 || ("gap" in point && point.gap)
-          ? context.moveTo(point.x, point.y)
-          : context.lineTo(point.x, point.y)
+    const look = traceLook(trace, minDot);
+    context.globalAlpha *= look.alpha;
+    context.strokeStyle = look.color;
+    context.lineWidth = look.width;
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    context.beginPath();
+    for (const line of traceLines<{ x: number; y: number; gap?: boolean }>(points)) {
+      line.forEach((point, index) =>
+        index === 0 ? context.moveTo(point.x, point.y) : context.lineTo(point.x, point.y)
       );
-      context.stroke();
-    } else {
-      // A trace is a row of dots in the colour of the one who fired, as in the original
-      context.fillStyle = playerColor(trace.owner);
-      const size = Math.max(2, minDot);
-      for (const point of points) context.fillRect(point.x - size / 2, point.y - size / 2, size, size);
+      // A trace of one point is still a dot
+      if (line.length === 1) context.lineTo(line[0].x, line[0].y);
     }
+    context.stroke();
     context.globalAlpha = 1;
   }
 

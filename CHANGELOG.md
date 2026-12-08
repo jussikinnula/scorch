@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.18.2 – 2026-12-08
+
+### Fixed
+
+- The trace of a Tracer, and of every shot with Trace Paths on, is a clean thin line instead of dots far apart.
+
 ## 0.18.1 – 2026-12-06
 
 ### Changed
