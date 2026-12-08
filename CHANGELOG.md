@@ -22,6 +22,12 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 - The traces of the bombs that a Funky Bomb throws stay in the air until the last of its explosions is over, as in the original. They faded away one by one.
 
+## 0.22.1 – 2026-12-08
+
+### Changed
+
+- Work under the hood: nothing new to see.
+
 ## 0.22.0 – 2026-12-08
 
 ### Added
