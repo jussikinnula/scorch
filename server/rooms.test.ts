@@ -1198,6 +1198,11 @@ describe("Rooms", () => {
       expect(digs.length).toBeGreaterThan(0);
       expect(all(screen, "shots").some((message) => message.shots.length === 7)).toBe(true);
       expect(last(screen, "shots").shots).toEqual([]);
+      // The digger is told as flying until it lands, and what digs after that as landed: its path is not traced
+      const told = all(screen, "shots").flatMap((message) => message.shots);
+      const landing = told.findIndex((shot) => shot.landed);
+      expect(landing).toBeGreaterThan(0);
+      expect(told.slice(landing).every((shot) => shot.landed === true)).toBe(true);
 
       rooms.handle(ann, { type: "weapon", weapon: "funky-bomb" });
       rooms.handle(ann, { type: "aim", angle: 85, power: 300 });
@@ -1213,6 +1218,20 @@ describe("Rooms", () => {
           .filter((part) => part !== undefined)
           .sort()
       ).toEqual([0, 1, 2, 3, 4, 5]);
+    });
+
+    it("tells a roller as landed once it rolls, so that only its flight is traced", () => {
+      const { screen, ann } = startGame();
+      rooms.handle(ann, { type: "weapon", weapon: "baby-roller" });
+      rooms.handle(ann, { type: "aim", angle: 80, power: 300 });
+      rooms.handle(ann, { type: "fire" });
+      vi.advanceTimersByTime(15000);
+      const told = all(screen, "shots").flatMap((message) => message.shots);
+      const landing = told.findIndex((shot) => shot.landed);
+      // It flies first, and from where it lands on it is told as landed until it goes off
+      expect(landing).toBeGreaterThan(0);
+      expect(told.slice(landing).every((shot) => shot.landed === true)).toBe(true);
+      expect(all(screen, "explode").some((message) => message.weapon === "baby-roller")).toBe(true);
     });
 
     it("tells where napalm burns and how deep, all at once, and pours liquid dirt a little at a time", () => {

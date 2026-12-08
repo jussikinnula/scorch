@@ -66,5 +66,26 @@ describe("useFieldView", () => {
     });
     expect(result.current.field).toBe(freshField);
     expect(result.current.action).toEqual(noAction());
+
+    // With Trace Paths on a shot is traced while it flies, and not what it does in the ground after it has landed
+    act(() => {
+      receive({ type: "shots", shots: [{ id: 5, owner: 0, weapon: "digger", x: 200, y: 100 }] });
+      receive({ type: "shots", shots: [{ id: 5, owner: 0, weapon: "digger", x: 220, y: 300 }] });
+      receive({
+        type: "shots",
+        shots: [
+          { id: 6, owner: 0, weapon: "digger", x: 225, y: 310, landed: true },
+          { id: 7, owner: 0, weapon: "digger", x: 215, y: 312, landed: true }
+        ]
+      });
+      receive({ type: "shots", shots: [{ id: 6, owner: 0, weapon: "digger", x: 240, y: 330, landed: true }] });
+    });
+    expect([...result.current.action.traces.keys()]).toEqual([5]);
+    expect(result.current.action.traces.get(5)!.points).toEqual([
+      { x: 200, y: 100 },
+      { x: 220, y: 300 }
+    ]);
+    // The heads are still shown as they dig
+    expect(result.current.flying).toBe(1);
   });
 });

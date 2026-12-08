@@ -77,6 +77,27 @@ function drawBands(
   });
 }
 
+/** How wide the field of the original is, in its pixels. */
+const ORIGINAL_WIDTH = 635;
+/** How far apart the crests and the hollows of the edge of the storm cloud are, in pixels of the original: 35 to 50 there. */
+const CLOUD_WAVE = 42;
+
+/**
+ * How many rows deep the cloud of a storm is at each column of the original's field. As measured from
+ * the original, the edge is a gentle wave between 17 and 28 rows down, with a crest or a hollow every
+ * 35 to 50 pixels, and it never steps more than a row from a column to the next.
+ */
+export function stormEdge(random: () => number, columns = ORIGINAL_WIDTH): number[] {
+  const knots = Array.from({ length: Math.ceil(columns / CLOUD_WAVE) + 2 }, () => 17 + random() * 11);
+  return Array.from({ length: columns }, (_, x) => {
+    const at = x / CLOUD_WAVE;
+    const i = Math.floor(at);
+    // Eased from one knot to the next, so that the edge is level at each of them
+    const ease = (1 - Math.cos((at - i) * Math.PI)) / 2;
+    return Math.round(knots[i] + (knots[i + 1] - knots[i]) * ease);
+  });
+}
+
 /** Draws the sky of the round as the original does and returns the colour of its dirt. */
 export function drawScenery(
   context: CanvasRenderingContext2D,
@@ -129,20 +150,27 @@ export function drawScenery(
     const bands: [number, string][] = [];
     for (let i = 0; i * 49 < ORIGINAL_HEIGHT; i++) bands.push([i * 49, hex(32 - i * 4, 32 - i * 4, 154 - i * 4)]);
     drawBands(context, left, top, width, height, bands);
-    // A band of cloud at the top, black at the edge of the field and lighter by 8 every 2 rows to a ragged
-    // edge about 24 rows down
-    const columns = 64;
-    const edges = Array.from({ length: columns + 1 }, () => 21 + random() * 5);
-    for (let row = 0; row < 26; row += 2) {
+    // A band of cloud at the top, black at the edge of the field and lighter by 8 every 2 rows down to its
+    // edge, which is a gentle wave in steps of a pixel of the original
+    const edge = stormEdge(random);
+    const column = width / edge.length;
+    for (let row = 0; row < 28; row += 2) {
       const grey = Math.min(0x61, row * 4);
       context.fillStyle = hex(grey, grey, grey);
       context.beginPath();
-      context.moveTo(left, top + row * unit);
-      for (let i = 0; i <= columns; i++) {
-        const y = Math.max(row, Math.min(edges[i], row + 2));
-        context.lineTo(left + (i * width) / columns, top + y * unit);
-      }
-      context.lineTo(left + width, top + row * unit);
+      context.moveTo(left, Math.floor(top + row * unit));
+      let before = -1;
+      edge.forEach((depth, i) => {
+        const y = Math.max(row, Math.min(depth, row + 2));
+        if (y === before) return;
+        // A step: across at the old depth, then down or up to the new one
+        const x = Math.floor(left + i * column);
+        if (before >= 0) context.lineTo(x, Math.floor(top + before * unit));
+        context.lineTo(x, Math.floor(top + y * unit));
+        before = y;
+      });
+      context.lineTo(left + width, Math.floor(top + before * unit));
+      context.lineTo(left + width, Math.floor(top + row * unit));
       context.fill();
     }
   }

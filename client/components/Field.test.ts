@@ -26,6 +26,8 @@ import {
   sinkTanks,
   SLIDE_SPEED,
   smokeWisps,
+  traceLines,
+  traceLook,
   tracePoints,
   wrapText
 } from "./Field";
@@ -247,6 +249,31 @@ describe("eraseTraces", () => {
     ]);
     eraseTraces(traces, 100, 100, 20);
     expect(traces.has(1)).toBe(false);
+  });
+});
+
+describe("traceLines", () => {
+  it("joins the points of a trace into one line, and starts a new one after a gap", () => {
+    const points = [
+      { x: 0, y: 0 },
+      { x: 10, y: 5 },
+      { x: 20, y: 8 },
+      { x: 60, y: 8, gap: true },
+      { x: 70, y: 12 }
+    ];
+    expect(traceLines(points)).toEqual([points.slice(0, 3), points.slice(3)]);
+    expect(traceLines([])).toEqual([]);
+  });
+});
+
+describe("traceLook", () => {
+  it("draws the trace of a shot as a thin solid line, and only smoke as a thick one that shows through", () => {
+    expect(traceLook({ owner: 1 }, 1)).toMatchObject({ width: 2, alpha: 1 });
+    // On a big screen a pixel of the original is more than two of the field
+    expect(traceLook({ owner: 1 }, 3)).toMatchObject({ width: 3, alpha: 1 });
+    expect(traceLook({ owner: 1, smoke: true }, 1)).toMatchObject({ width: 5, alpha: 0.55 });
+    expect(traceLook({ owner: 1, part: 2 }, 1)).toMatchObject({ width: 2, alpha: 1 });
+    expect(traceLook({ owner: 1 }, 1).color).toBe(traceLook({ owner: 1, smoke: true }, 1).color);
   });
 });
 

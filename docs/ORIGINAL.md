@@ -463,11 +463,22 @@ Measured from screenshots of the original in 640x480 with the status bar on, eac
   - Plain: one dark blue, #24247d.
   - Shaded: pure blue (#0000ff) at the top, 4 lighter in red and green every 15.5 rows, to about #7575ff at the bottom.
   - Stars: #141428 with points of every grey from #1c1c1c to about #d0d0d0, 35 in a thousand pixels at the top and fewer down to about 9 at the bottom.
-  - Stormy: blue from #20209a at the top, 4 darker every 49 rows, to #000079 at the bottom, under a band of cloud from black at the top edge, 8 lighter every 2 rows, to a ragged edge about 24 rows down at #616161.
+  - Stormy: blue from #20209a at the top, 4 darker every 49 rows, to #000079 at the bottom, under a band of cloud from black at the top edge, 8 lighter every 2 rows, down to its edge, which is a gentle wave 17 to 28 rows down with a crest or a hollow every 35 to 50 pixels (read from two screenshots; SCORCH draws such a wave by chance, `stormEdge` in `client/components/Scenery.ts`).
   - Sunset: bands about 15.7 rows high, from #2c2c8a at the top through #7575ff (row 126), #ff5151 (row 282) and #ff962c (row 345) downwards, down to yellow at the bottom. Some sunsets have a yellow (#ffff00) sun of about 215 pixels' radius whose middle is at the middle of the bottom edge, and some do not: in screenshots of other rounds the bands go on to the bottom where the sun would be.
   - Cavern has a ceiling of dirt over a dark sky in the hue of the dirt, which changes how the field is made. Black is black, and Random never chose it.
 
 SCORCH draws Plain, Shaded, Stars, Stormy and Sunset this way (`client/components/Scenery.ts`), drawn by chance for each round as before. The bands of the sunset under row 345 were read from a screenshot of another round, scaled, and go on the same way as ours. Half of our sunsets have the sun (`SUN_CHANCE`, our own value). The dirt colour is drawn from the seed of the round among the six (`dirtColor`): the five terrain palettes that the server draws (`earth`, `sand`, `grass`, `rock`, `snow`) are from before the colours were measured, and are not used for the colour, so that the protocol does not change. Scanned mountains are not done. The tanks keep their names and energy bars, which the original does not have, so that it can be seen at a glance whose tank is whose and how much energy the others have. The status bar of the online view and of single player has the look and the order of the first row, on one row where there is room; its buttons, which the original does not have, are grey buttons of the same face. Cavern is not done.
+
+### Traces
+
+Measured with Trace Paths on and no wind, a Digger and a Napalm fired at 60 degrees with a power of 300 (`trw.py` in the scratch of the measurement), and from the traces of the other measurements.
+
+- **A trace is a dot in the colour of the tank for each step of the flight**: a line a pixel wide where the shot is slow, and dots apart where it is fast.
+- **The trace ends where the shot lands.** The tunnels of a Digger and the fire of a Napalm leave no trace: only the flight to the ground does.
+- A roller leaves no trace as it rolls. This is not measured here: it is as the owner of the project remembers the original, and it agrees with the trace ending where the shot lands.
+- Not measured: the bombs that a MIRV or a Funky Bomb throws.
+
+SCORCH is told where a projectile is every three steps of its flight, so it draws the trace as a thin line through those places (`traceLook` in `client/components/Field.tsx`). The server tells what has landed and digs, rolls, spills or pours with `landed`, and its path is not traced. The bombs of a Funky Bomb have a pale trace of their own that fades: our own choice.
 
 ### Walls
 
