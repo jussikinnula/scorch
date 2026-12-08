@@ -12,6 +12,13 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.23.1 – 2026-12-08
+
+### Added
+
+- A link to the game shows a picture of it where the link is shared, with the name of the game and what it is.
+- The tab of the browser has an icon: a tank.
+
 ## 0.22.2 – 2026-12-08
 
 ### Changed
