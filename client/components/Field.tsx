@@ -48,7 +48,8 @@ export interface Action {
   /**
    * The traces of this round: the places the server told of each projectile that leaves a trace, by
    * the id of the projectile, with the id of the player who fired it. They stay until the next round,
-   * but for those of the bombs that a weapon threw (part), which fade soon after the bomb has gone off.
+   * but for those of the bombs that a weapon threw (part), which stay in the air while those bombs fly and
+   * explode, and are taken away when the last of their explosions is over.
    */
   traces: Map<number, Trace>;
 }
@@ -516,21 +517,25 @@ export function plasmaColor(value: number, now: number): [number, number, number
   ];
 }
 
-/** The colour of the explosion where a Funky Bomb hits: those of the bombs it throws have their own. */
-const FUNKY_COLOR = "#ff8a1f";
+/**
+ * The colours that run through the explosions of a Funky Bomb, as measured in the original: waves of
+ * one hue after another, each rising from black to the full colour in steps of a fifth and falling
+ * back, with the full colour and the black two bands wide. The hues are the four that one ball went
+ * through in the measurement, in their order there; the list starts from the one that comes last.
+ */
+const FUNKY_HUES = ["#ff8228", "#ff00ff", "#ff3030", "#ff0079"];
+export const FUNKY_COLORS = [...FUNKY_HUES].reverse().flatMap((hue) => {
+  const [red, green, blue] = [1, 3, 5].map((at) => parseInt(hue.slice(at, at + 2), 16));
+  return [0, 0.2, 0.4, 0.6, 0.8, 1, 1, 0.8, 0.6, 0.4, 0.2, 0].map(
+    (light) => `rgb(${Math.round(red * light)}, ${Math.round(green * light)}, ${Math.round(blue * light)})`
+  );
+});
 
-/** The shades of a colour, from a light one to a dark one: the bands of a ball that pulses in that colour. */
-export function shadesOf(color: string) {
-  const [red, green, blue] = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
-  // Towards white for the first, then the colour itself, then darker and darker
-  return [-0.35, 0, 0.2, 0.4, 0.6, 0.78].map((dark) => {
-    const shade = (part: number) => Math.round(dark < 0 ? part + (255 - part) * -dark : part * (1 - dark));
-    return `rgb(${shade(red)}, ${shade(green)}, ${shade(blue)})`;
-  });
-}
-
-/** How wide a band of a ball that pulses is, in pixels, and how long a colour stays in one band, in milliseconds. */
-const PULSE_BAND = 6;
+/**
+ * How wide a band of a ball that pulses is, in pixels (4 on the 640 of the original), and how long a
+ * colour stays in one band, in milliseconds: the pace is our own.
+ */
+const PULSE_BAND = 8;
 const PULSE_PACE = 60;
 
 /**
@@ -633,10 +638,32 @@ export function placeShots(action: Pick<Action, "shots" | "previous" | "at">, no
 /** The colours of the bombs that a Funky Bomb throws, of their traces and of their explosions. */
 export const PART_COLORS = ["#ff3030", "#ff8a1f", "#ff2fd0", "#ff5a9a", "#ffd23f", "#c040ff"];
 const partColor = (part: number) => PART_COLORS[part % PART_COLORS.length];
-/** The colour of the traces of the bombs that a weapon throws: a pale blue, as in the original. */
-const PART_TRACE_COLOR = "#9aa6ff";
-/** How long the trace of a thrown bomb is still shown after the bomb has gone off, in milliseconds. */
-const PART_TRACE_TIME = 700;
+/** The colour of the traces of the bombs that a weapon throws: the pale blue of the original, measured. */
+const PART_TRACE_COLOR = "#7979ff";
+/**
+ * How long the trace of a thrown bomb waits for the explosion of its bomb, in milliseconds: the bomb
+ * is gone from the projectiles a moment before its explosion is told.
+ */
+const PART_TRACE_WAIT = 300;
+
+/**
+ * Takes away the traces of the bombs that a weapon threw, once they are over. As in the original
+ * (measured with a Funky Bomb), they all stay in the air while any of the bombs still flies or
+ * explodes, and go together when the last explosion is over.
+ */
+export function sweepPartTraces(action: Pick<Action, "traces" | "explosions">, flying: { id: number }[], now: number) {
+  const exploding = action.explosions.some(
+    (explosion) =>
+      explosion.part !== undefined && now - explosion.at < explosionTime(explosion.radius, explosion.weapon)
+  );
+  const parts = [...action.traces].filter(([, trace]) => trace.part !== undefined);
+  for (const [id, trace] of parts) {
+    if (flying.some((shot) => shot.id === id)) trace.gone = undefined;
+    else trace.gone ??= now;
+  }
+  if (exploding || parts.some(([, trace]) => trace.gone === undefined || now - trace.gone < PART_TRACE_WAIT)) return;
+  for (const [id] of parts) action.traces.delete(id);
+}
 
 /**
  * The points a trace is drawn through. The server tells where a projectile is a little before it is
@@ -882,20 +909,12 @@ function drawAction(
   minDot: number
 ) {
   const shots = placeShots(action, now);
+  sweepPartTraces(action, shots, now);
   for (const [id, trace] of action.traces) {
     const flying = shots.find((shot) => shot.id === id);
     const points = tracePoints(trace, flying);
-    if (trace.part !== undefined && !flying) {
-      // The trace of a thrown bomb fades after the bomb has gone off
-      trace.gone ??= now;
-      if (now - trace.gone > PART_TRACE_TIME) {
-        action.traces.delete(id);
-        continue;
-      }
-      context.globalAlpha = 1 - (now - trace.gone) / PART_TRACE_TIME;
-    }
     const look = traceLook(trace, minDot);
-    context.globalAlpha *= look.alpha;
+    context.globalAlpha = look.alpha;
     context.strokeStyle = look.color;
     context.lineWidth = look.width;
     context.lineCap = "round";
@@ -961,16 +980,19 @@ function drawAction(
       continue;
     }
     if (findWeapon(explosion.weapon)?.kind === "funky") {
-      // The explosions of a Funky Bomb pulse: each is of one colour, whose lighter and darker shades run outwards through the ball
-      context.globalAlpha = 1 - age * age;
-      const shades = shadesOf(explosion.part === undefined ? FUNKY_COLOR : partColor(explosion.part));
-      for (const band of pulseBands(radius, now, shades, explosion.part ?? 0)) {
+      // The explosions of a Funky Bomb pulse, as in the original: waves of colour run outwards through
+      // the ball, which is solid for as long as it is shown. Each ball is at a place of its own in the waves.
+      for (const band of pulseBands(
+        radius,
+        now,
+        FUNKY_COLORS,
+        explosion.part === undefined ? 0 : (explosion.part + 1) * 7
+      )) {
         context.fillStyle = band.color;
         context.beginPath();
         context.arc(explosion.x, explosion.y, band.radius, 0, 2 * Math.PI);
         context.fill();
       }
-      context.globalAlpha = 1;
       continue;
     }
     const colors =

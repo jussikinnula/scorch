@@ -488,9 +488,11 @@ Measured with Trace Paths on and no wind, a Digger and a Napalm fired at 60 degr
 - **A trace is a dot in the colour of the tank for each step of the flight**: a line a pixel wide where the shot is slow, and dots apart where it is fast.
 - **The trace ends where the shot lands.** The tunnels of a Digger and the fire of a Napalm leave no trace: only the flight to the ground does.
 - A roller leaves no trace as it rolls. This is not measured here: it is as the owner of the project remembers the original, and it agrees with the trace ending where the shot lands.
-- Not measured: the bombs that a MIRV or a Funky Bomb throws.
+- **The bombs that a Funky Bomb throws** leave traces of their own, measured with a Funky Bomb at 60 degrees and a power of 500: lines a pixel wide in a pale blue (`#7979ff`), whoever fired. They stay in the air while the other bombs still fly and while the explosions pulse, and they are gone, all of them, when the next player aims; the red trace of the shot itself is still there then. Just when they are taken away was not caught: SCORCH takes them away when the last explosion is over.
+- **The explosions of a Funky Bomb** are solid balls with bands 4 pixels wide, through which waves of colour run outwards: each wave rises from black to its full colour in steps of a fifth (20, 40, 60, 80 and 100 per cent) and falls back the same way, with the full colour and the black two bands wide. The next wave is of another hue: the one ball that was followed went through orange (`#ff8228`), magenta (`#ff00ff`), red (`#ff3030`) and pink (`#ff0079`), and the balls beside it were at other places of the waves at the same time. A pure red (`#ff0000`) was seen in other balls too. How fast the waves run was not measured.
+- Not measured: the bombs that a MIRV throws.
 
-SCORCH is told where a projectile is every three steps of its flight, so it draws the trace as a thin line through those places (`traceLook` in `client/components/Field.tsx`). The server tells what has landed and digs, rolls, spills or pours with `landed`, and its path is not traced. The bombs of a Funky Bomb have a pale trace of their own that fades: our own choice.
+SCORCH is told where a projectile is every three steps of its flight, so it draws the trace as a thin line through those places (`traceLook` in `client/components/Field.tsx`). The server tells what has landed and digs, rolls, spills or pours with `landed`, and its path is not traced. The bombs of a Funky Bomb have their pale blue traces, which stay until the last of their explosions is over (`sweepPartTraces`), and the explosions pulse in the measured colours (`FUNKY_COLORS`), four hues in turn, at a pace of our own.
 
 ### Walls
 
