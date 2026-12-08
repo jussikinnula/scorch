@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import { EXPLOSION_SCALES } from "../../shared/protocol";
 import { BURN_TIME, explosionTime } from "../../shared/sim/shots";
 
 import {
+  ballLook,
   showsExplosion,
   shotDot,
   FUNKY_COLORS,
@@ -13,6 +15,13 @@ import {
   fallTanks,
   flameHeight,
   layoutField,
+  LIGHTNING_COLOR,
+  LIGHTNING_SLANT,
+  LIGHTNING_SPLIT,
+  LIGHTNING_STEP,
+  lightningPath,
+  lightningShown,
+  lightningStrands,
   PLASMA_SIZE,
   plasmaClouds,
   plasmaColor,
@@ -22,6 +31,9 @@ import {
   ringPixels,
   shieldBlocks,
   shieldLook,
+  SHADED_BANDS,
+  SHADED_COLORS,
+  SHADED_PACE,
   shieldShade,
   SINK_MOST,
   sinkTanks,
@@ -510,6 +522,101 @@ describe("the plasma", () => {
   });
 });
 
+describe("lightningPath", () => {
+  const strike = { x1: 400, y1: 0, x2: 400, y2: 500 };
+
+  it("goes from the top of the field to where it strikes, in one piece and always downwards", () => {
+    const path = lightningPath(strike);
+    expect(path[0]).toEqual({ x: 400, y: 0 });
+    expect(path.at(-1)).toEqual({ x: 400, y: 500 });
+    for (let i = 1; i < path.length; i++) {
+      const down = path[i].y - path[i - 1].y;
+      expect(down).toBeGreaterThanOrEqual(LIGHTNING_STEP[0]);
+      // The last step also takes what would have been left of the way
+      expect(down).toBeLessThanOrEqual(LIGHTNING_STEP[0] + LIGHTNING_STEP[1]);
+    }
+  });
+
+  it("zigzags in steps to either side, and stays near the line straight down", () => {
+    const path = lightningPath(strike);
+    const steps = path
+      .slice(1)
+      .map((point, index) => ({ aside: point.x - path[index].x, down: point.y - path[index].y }));
+    expect(steps.length).toBeGreaterThan(5);
+    expect(steps.some((step) => step.aside < 0)).toBe(true);
+    expect(steps.some((step) => step.aside > 0)).toBe(true);
+    // Steeper than it is slanted, even with what is taken from each step to end where it strikes
+    for (const step of steps.slice(0, -1)) expect(Math.abs(step.aside)).toBeLessThan(2 * LIGHTNING_SLANT * step.down);
+    for (const point of path) expect(Math.abs(point.x - 400)).toBeLessThan(80);
+  });
+
+  it("is the same every time for one strike, and another for another strike", () => {
+    expect(lightningPath(strike)).toEqual(lightningPath({ ...strike }));
+    const other = lightningPath({ x1: 700, y1: 0, x2: 700, y2: 500 });
+    expect(other.map((point) => point.x - 700)).not.toEqual(lightningPath(strike).map((point) => point.x - 400));
+  });
+
+  it("is a line of two points when the strike is very short", () => {
+    expect(lightningPath({ x1: 10, y1: 0, x2: 10, y2: 2 })).toEqual([
+      { x: 10, y: 0 },
+      { x: 10, y: 2 }
+    ]);
+    expect(lightningPath({ x1: 10, y1: 0, x2: 10, y2: 0 })).toEqual([
+      { x: 10, y: 0 },
+      { x: 10, y: 0 }
+    ]);
+  });
+});
+
+describe("lightningStrands", () => {
+  const strike = { x1: 400, y1: 0, x2: 400, y2: 500 };
+
+  it("is the bolt itself and strands that leave it lower down and meet it where it strikes", () => {
+    const [bolt, ...others] = lightningStrands(strike);
+    expect(bolt).toEqual(lightningPath(strike));
+    expect(others.length).toBeGreaterThan(0);
+    for (const strand of others) {
+      // It leaves the bolt at one of its corners, not above where the bolt frays, and ends where the bolt does
+      expect(bolt).toContainEqual(strand[0]);
+      expect(strand[0].y).toBeGreaterThanOrEqual(500 * LIGHTNING_SPLIT);
+      expect(strand.at(-1)).toEqual({ x: 400, y: 500 });
+      expect(strand.length).toBeGreaterThan(2);
+      // In between it goes its own way, beside the bolt
+      expect(strand.slice(1, -1).some((point) => !bolt.some((corner) => corner.x === point.x))).toBe(true);
+      for (let i = 1; i < strand.length; i++) expect(strand[i].y).toBeGreaterThan(strand[i - 1].y);
+    }
+    expect(lightningStrands(strike)).toEqual(lightningStrands({ ...strike }));
+  });
+
+  it("is only the bolt when the strike is short", () => {
+    expect(lightningStrands({ x1: 10, y1: 0, x2: 10, y2: 30 })).toEqual([
+      lightningPath({ x1: 10, y1: 0, x2: 10, y2: 30 })
+    ]);
+  });
+});
+
+describe("LIGHTNING_COLOR", () => {
+  it("is the yellow measured in the original", () => {
+    expect(LIGHTNING_COLOR).toBe("#ffff28");
+  });
+});
+
+describe("lightningShown", () => {
+  it("grows from the top down, is whole for a while, and goes from the top down", () => {
+    expect(lightningShown(0)).toEqual([0, 0]);
+    const growing = lightningShown(0.05);
+    expect(growing[0]).toBe(0);
+    expect(growing[1]).toBeGreaterThan(0);
+    expect(growing[1]).toBeLessThan(1);
+    expect(lightningShown(0.4)).toEqual([0, 1]);
+    const going = lightningShown(0.9);
+    expect(going[0]).toBeGreaterThan(0);
+    expect(going[0]).toBeLessThan(1);
+    expect(going[1]).toBe(1);
+    expect(lightningShown(1)).toEqual([1, 1]);
+  });
+});
+
 describe("pulseBands", () => {
   const colors = ["red", "yellow", "green", "blue"];
 
@@ -529,6 +636,48 @@ describe("pulseBands", () => {
     for (let i = 1; i < before.length; i++) expect(after[i - 1].color).toBe(before[i].color);
     expect(pulseBands(40, 1210, colors)).toEqual(before);
     expect(pulseBands(40, 1200, colors, 1)).not.toEqual(before);
+  });
+
+  it("has bands of the width and the pace it is given", () => {
+    // A ball that is half grown shows the inner half of the bands of the full ball
+    const bands = pulseBands(100, 0, SHADED_COLORS, 0, 200 / SHADED_BANDS, SHADED_PACE);
+    expect(bands).toHaveLength(SHADED_BANDS / 2);
+    expect(bands.map((band) => band.radius)).toEqual([100, 90, 80, 70, 60, 50, 40, 30, 20, 10]);
+    const later = pulseBands(100, SHADED_PACE, SHADED_COLORS, 0, 200 / SHADED_BANDS, SHADED_PACE);
+    for (let i = 1; i < bands.length; i++) expect(later[i - 1].color).toBe(bands[i].color);
+  });
+});
+
+describe("ballLook", () => {
+  it("draws a Baby Nuke and a Nuke as plasma only at Normal, as in the original", () => {
+    for (const weapon of ["baby-nuke", "nuke"]) {
+      expect(ballLook(weapon, "normal")).toBe("plasma");
+      // A field that does not tell its scale is at Normal
+      expect(ballLook(weapon, undefined)).toBe("plasma");
+      expect(ballLook(weapon, "medium")).toBe("shaded");
+      expect(ballLook(weapon, "large")).toBe("shaded");
+    }
+  });
+
+  it("keeps the look of the other weapons at every Scale", () => {
+    for (const scale of EXPLOSION_SCALES) {
+      expect(ballLook("plasma-blast", scale)).toBe("plasma");
+      expect(ballLook("funky-bomb", scale)).toBe("funky");
+      expect(ballLook("missile", scale)).toBe("fire");
+      expect(ballLook("mirv", scale)).toBe("fire");
+    }
+  });
+});
+
+describe("SHADED_COLORS", () => {
+  it("is the reds measured in the original, from black to pure red and back", () => {
+    expect(SHADED_COLORS).toHaveLength(2 * SHADED_BANDS);
+    expect(SHADED_COLORS[0]).toBe("rgb(0, 0, 0)");
+    expect(SHADED_COLORS[1]).toBe("rgb(12, 0, 0)");
+    // The full red and the black are two bands wide
+    expect(SHADED_COLORS.slice(SHADED_BANDS - 1, SHADED_BANDS + 1)).toEqual(["rgb(255, 0, 0)", "rgb(255, 0, 0)"]);
+    expect(SHADED_COLORS.at(-1)).toBe("rgb(0, 0, 0)");
+    for (const color of SHADED_COLORS) expect(color).toMatch(/^rgb\(\d+, 0, 0\)$/);
   });
 });
 

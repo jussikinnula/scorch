@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   BombIcon,
   DEFAULT_TANK,
+  ExplosionScale,
   FieldState,
   PlayerInfo,
   ShotState,
@@ -469,8 +470,21 @@ export function shieldShade(shield: number, shieldMax: number) {
   return Math.round(50 + 205 * left);
 }
 
-/** The weapons whose explosion is a ball of plasma, as in the original: clouds whose colours run. */
-const PLASMA_WEAPONS = ["baby-nuke", "nuke", "plasma-blast"];
+/** How a ball of an explosion is drawn. */
+export type BallLook = "plasma" | "shaded" | "funky" | "fire";
+
+/**
+ * How the ball of a weapon is drawn at a Scale of the explosions. As measured in the original
+ * (docs/ORIGINAL.md, "The sizes of the explosions"), a Baby Nuke and a Nuke are a ball of plasma, clouds
+ * whose colours run, only at Normal: at Medium and Large they are a ball of bands that shade from red
+ * to black. The Plasma Blast was not measured at Medium and Large, and stays plasma.
+ */
+export function ballLook(weapon: string, scale: ExplosionScale = "normal"): BallLook {
+  if (weapon === "plasma-blast") return "plasma";
+  if (weapon === "baby-nuke" || weapon === "nuke") return scale === "normal" ? "plasma" : "shaded";
+  return findWeapon(weapon)?.kind === "funky" ? "funky" : "fire";
+}
+
 /** The side of the picture a ball of plasma is drawn from, in its own large pixels. */
 export const PLASMA_SIZE = 96;
 /** How fast the colours of the plasma run through their round, in steps of the palette a millisecond. */
@@ -533,6 +547,22 @@ export const FUNKY_COLORS = [...FUNKY_HUES].reverse().flatMap((hue) => {
 });
 
 /**
+ * The reds of a nuke at Medium and Large, as measured in the original: twenty shades from black to pure
+ * red, which rise through the bands of the ball and fall back, with the black and the red two bands wide.
+ */
+const RED_SHADES = [
+  0x00, 0x0c, 0x18, 0x24, 0x34, 0x41, 0x4d, 0x5d, 0x69, 0x75, 0x86, 0x92, 0x9e, 0xae, 0xba, 0xc7, 0xd7, 0xe3, 0xef, 0xff
+];
+export const SHADED_COLORS = [...RED_SHADES, ...[...RED_SHADES].reverse()].map((red) => `rgb(${red}, 0, 0)`);
+/** How many bands such a ball has from its middle to its edge when it is full: one for each shade, as measured. */
+export const SHADED_BANDS = RED_SHADES.length;
+/**
+ * How long a shade stays in one band of such a ball, in milliseconds: in the recording the shades went
+ * their whole round of 40 bands in about 0.6 seconds.
+ */
+export const SHADED_PACE = 15;
+
+/**
  * How wide a band of a ball that pulses is, in pixels (4 on the 640 of the original), and how long a
  * colour stays in one band, in milliseconds: the pace is our own.
  */
@@ -545,13 +575,22 @@ const PULSE_PACE = 60;
  * the outermost in.
  *
  * @param first Which of the colours is in the middle at the start: balls that go off together differ.
+ * @param width How wide a band is, in pixels.
+ * @param pace How long a colour stays in one band, in milliseconds.
  */
-export function pulseBands(radius: number, now: number, colors: string[], first = 0) {
+export function pulseBands(
+  radius: number,
+  now: number,
+  colors: string[],
+  first = 0,
+  width = PULSE_BAND,
+  pace = PULSE_PACE
+) {
   const bands: { radius: number; color: string }[] = [];
-  const shift = Math.floor(now / PULSE_PACE) - first;
-  for (let band = Math.ceil(radius / PULSE_BAND); band >= 1; band--) {
+  const shift = Math.floor(now / pace) - first;
+  for (let band = Math.ceil(radius / width); band >= 1; band--) {
     const index = (((band - shift) % colors.length) + colors.length) % colors.length;
-    bands.push({ radius: Math.min(radius, band * PULSE_BAND), color: colors[index] });
+    bands.push({ radius: Math.min(radius, band * width), color: colors[index] });
   }
   return bands;
 }
@@ -719,20 +758,144 @@ function drawDeathBeam(context: CanvasRenderingContext2D, beam: Action["beams"][
   });
 }
 
-function drawBeams(context: CanvasRenderingContext2D, action: Action, now: number) {
-  action.beams = action.beams.filter((beam) => now - beam.at < (beam.death ? DEATH_BEAM_TIME : BEAM_TIME));
+/**
+ * How long a strike of lightning is shown, in milliseconds. Our own value: in the original it was on
+ * the screen for well under a tenth of a second, which is too short to see where it struck.
+ */
+export const LIGHTNING_TIME = 450;
+/** The yellow of a strike of lightning, as measured in the original. */
+export const LIGHTNING_COLOR = "#ffff28";
+/**
+ * How far down one step of a strike goes, at least and at most, in pixels, and how far to a side it
+ * goes for each pixel down, at most. In the original a bolt keeps to one side for 10 to 45 rows, a pixel
+ * aside every 2 to 7 rows.
+ */
+export const LIGHTNING_STEP = [20, 80] as const;
+export const LIGHTNING_SLANT = 0.4;
+/** How far down a bolt its other strands leave it, as a share of its height: about 0.4 in the original. */
+export const LIGHTNING_SPLIT = 0.4;
+/** How many other strands a bolt has, and how far to a side of it they go at most, in pixels: our own values. */
+const LIGHTNING_STRANDS = 3;
+const LIGHTNING_SPREAD = 16;
+
+/**
+ * The points a strike of lightning is drawn through, from the top of the field down to where it
+ * strikes: a step to either side for each step down, by chance, so that the bolt wanders a little but
+ * goes mainly straight down. The chance is that of the place of the strike: a bolt is the same on
+ * every frame and on every screen.
+ */
+export function lightningPath(beam: { x1: number; y1: number; x2: number; y2: number }) {
+  const height = beam.y2 - beam.y1;
+  const seed = beam.x2 * 0.37 + beam.y2 * 0.11;
+  const [least, most] = LIGHTNING_STEP;
+  // How far down each step ends. A last step that would be shorter than any other is left out: the one
+  // before it goes all the way.
+  const downs: number[] = [];
+  for (let step = 0, down = 0; down < height; step++) {
+    down += least + chance(seed + step * 7.3) * (most - least);
+    if (height - down < least) down = height;
+    downs.push(down);
+  }
+  if (downs.length === 0) downs.push(height);
+  const asides: number[] = [];
+  downs.forEach((down, step) => {
+    const slant = (chance(seed + step * 3.1 + 0.5) * 2 - 1) * LIGHTNING_SLANT;
+    asides.push((asides[step - 1] ?? 0) + slant * (down - (downs[step - 1] ?? 0)));
+  });
+  // What the steps drift to a side in all is taken evenly from the way down: the bolt ends where it strikes
+  const drift = asides[asides.length - 1];
+  return [
+    { x: beam.x1, y: beam.y1 },
+    ...downs.map((down, step) => {
+      const share = height > 0 ? down / height : 1;
+      return {
+        x: beam.x1 + (beam.x2 - beam.x1) * share + (step === downs.length - 1 ? 0 : asides[step] - drift * share),
+        y: beam.y1 + down
+      };
+    })
+  ];
+}
+
+/**
+ * The lines a strike of lightning is drawn as. The first is the bolt itself (lightningPath). As in the
+ * original, the bolt is one line at the top and frays lower down: other strands leave it there, run
+ * beside it and across it, and meet it again where it strikes.
+ */
+export function lightningStrands(beam: { x1: number; y1: number; x2: number; y2: number }) {
+  const bolt = lightningPath(beam);
+  const height = beam.y2 - beam.y1;
+  const seed = beam.x2 * 0.53 + beam.y2 * 0.29;
+  const strands = [bolt];
+  for (let strand = 0; strand < LIGHTNING_STRANDS; strand++) {
+    // Each strand leaves the bolt at a corner of its own, none above where the bolt frays
+    const from = bolt.findIndex(
+      (point) => point.y - beam.y1 >= height * (LIGHTNING_SPLIT + 0.12 * strand * chance(seed + strand))
+    );
+    // A strand needs corners of its own between where it leaves the bolt and where it strikes
+    if (from < 1 || bolt.length - 1 - from < 2) continue;
+    strands.push(
+      bolt
+        .slice(from)
+        .map((point, index, points) =>
+          index === 0 || index === points.length - 1
+            ? point
+            : { x: point.x + (chance(seed + strand * 17.7 + index * 5.9) * 2 - 1) * LIGHTNING_SPREAD, y: point.y }
+        )
+    );
+  }
+  return strands;
+}
+
+/**
+ * How much of a strike of lightning is shown at an age from 0 to 1, as the shares of its height from
+ * and to which it is drawn. As in the original, it grows from the top down and goes the same way: it
+ * is whole in between. How long each takes is our own.
+ */
+export function lightningShown(age: number): [number, number] {
+  const part = Math.min(1, Math.max(0, age));
+  return [Math.min(1, Math.max(0, (part - 0.7) / 0.3)), Math.min(1, part / 0.15)];
+}
+
+function drawBeams(context: CanvasRenderingContext2D, action: Action, now: number, minDot: number) {
+  action.beams = action.beams.filter(
+    (beam) => now - beam.at < (beam.death ? DEATH_BEAM_TIME : beam.lightning ? LIGHTNING_TIME : BEAM_TIME)
+  );
   for (const beam of action.beams) {
     if (beam.death) {
       drawDeathBeam(context, beam, now);
       continue;
     }
+    if (beam.lightning) {
+      // Thin yellow lines with no glow, as in the original: as thin as a trace, and as easy to see on a
+      // small screen
+      const width = Math.max(2, minDot);
+      const [from, to] = lightningShown((now - beam.at) / LIGHTNING_TIME);
+      const height = beam.y2 - beam.y1;
+      context.save();
+      context.beginPath();
+      context.rect(0, beam.y1 + height * from, FIELD_WIDTH, height * (to - from) + width / 2);
+      context.clip();
+      context.strokeStyle = LIGHTNING_COLOR;
+      context.lineWidth = width;
+      context.lineCap = "butt";
+      context.lineJoin = "miter";
+      context.beginPath();
+      for (const strand of lightningStrands(beam)) {
+        strand.forEach((point, index) =>
+          index === 0 ? context.moveTo(point.x, point.y) : context.lineTo(point.x, point.y)
+        );
+      }
+      context.stroke();
+      context.restore();
+      continue;
+    }
     // A red glow that fades around a white line that thins
     const left = 1 - (now - beam.at) / BEAM_TIME;
     context.lineCap = "round";
-    context.shadowColor = beam.lightning ? "#9dbdff" : "#ff2a2a";
+    context.shadowColor = "#ff2a2a";
     context.shadowBlur = 16;
     for (const [color, width] of [
-      [beam.lightning ? "#7c9de9" : "#ff3b3b", 7],
+      ["#ff3b3b", 7],
       ["#fff", 2.5]
     ] as const) {
       context.globalAlpha = left;
@@ -740,12 +903,6 @@ function drawBeams(context: CanvasRenderingContext2D, action: Action, now: numbe
       context.lineWidth = Math.max(1, width * left);
       context.beginPath();
       context.moveTo(beam.x1, beam.y1);
-      if (beam.lightning) {
-        for (let segment = 1; segment < 10; segment++) {
-          const x = beam.x1 + Math.sin(beam.x2 + segment * 3.8) * 17;
-          context.lineTo(x, beam.y1 + ((beam.y2 - beam.y1) * segment) / 10);
-        }
-      }
       context.lineTo(beam.x2, beam.y2);
       context.stroke();
     }
@@ -920,7 +1077,8 @@ function drawAction(
   tails: Map<number, { x: number; y: number }[]>,
   now: number,
   minDot: number,
-  bombIcon: BombIcon = "big"
+  bombIcon: BombIcon = "big",
+  scale?: ExplosionScale
 ) {
   const shots = placeShots(action, now);
   sweepPartTraces(action, shots, now);
@@ -991,22 +1149,24 @@ function drawAction(
     // The ball of fire grows fast to its full size and then fades
     const age = (now - explosion.at) / explosionTime(explosion.radius, explosion.weapon);
     const radius = Math.max(1, explosion.radius * Math.min(1, age / EXPLOSION_GROWTH));
-    if (PLASMA_WEAPONS.includes(explosion.weapon)) {
+    const look = ballLook(explosion.weapon, scale);
+    if (look === "plasma") {
       // A ball of plasma, as in the original: red clouds whose colours run. It fades only at the very end.
       context.globalAlpha = Math.min(1, (1 - age) * 3);
       drawPlasma(context, explosion.x, explosion.y, radius, now);
       context.globalAlpha = 1;
       continue;
     }
-    if (findWeapon(explosion.weapon)?.kind === "funky") {
-      // The explosions of a Funky Bomb pulse, as in the original: waves of colour run outwards through
-      // the ball, which is solid for as long as it is shown. Each ball is at a place of its own in the waves.
-      for (const band of pulseBands(
-        radius,
-        now,
-        FUNKY_COLORS,
-        explosion.part === undefined ? 0 : (explosion.part + 1) * 7
-      )) {
+    if (look === "shaded" || look === "funky") {
+      // A nuke at Medium and Large, and the explosions of a Funky Bomb, pulse as in the original: waves of
+      // colour run outwards through the ball, which is solid for as long as it is shown. The bands of a
+      // nuke are as wide as they are in the full ball while it grows, and each ball of a Funky Bomb is at
+      // a place of its own in the waves.
+      const bands =
+        look === "shaded"
+          ? pulseBands(radius, now, SHADED_COLORS, 0, explosion.radius / SHADED_BANDS, SHADED_PACE)
+          : pulseBands(radius, now, FUNKY_COLORS, explosion.part === undefined ? 0 : (explosion.part + 1) * 7);
+      for (const band of bands) {
         context.fillStyle = band.color;
         context.beginPath();
         context.arc(explosion.x, explosion.y, band.radius, 0, 2 * Math.PI);
@@ -1229,9 +1389,9 @@ export default function Field({
       drawTanks(context, seen, players, turn, now);
       if (action) {
         drawBurns(context, action, field.terrain, field.height, now);
-        drawBeams(context, action, now);
         const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;
-        drawAction(context, action, tails.current, now, minDot, field.bombIcon);
+        drawBeams(context, action, now, minDot);
+        drawAction(context, action, tails.current, now, minDot, field.bombIcon, field.scale);
       }
       if (bubbles) drawBubbles(context, seen, bubbles);
       context.restore();
