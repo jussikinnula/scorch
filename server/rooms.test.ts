@@ -117,7 +117,11 @@ describe("Rooms", () => {
           viscosity: 0,
           gravity: 0.2,
           borders: 75,
-          playOrder: "random"
+          playOrder: "random",
+          sky: "random",
+          hostile: true,
+          bombIcon: "big",
+          uselessItems: false
         },
         players: [],
         screen: true,
@@ -216,7 +220,11 @@ describe("Rooms", () => {
           viscosity: 0,
           gravity: 0.2,
           borders: 75,
-          playOrder: "random"
+          playOrder: "random",
+          sky: "random",
+          hostile: true,
+          bombIcon: "big",
+          uselessItems: false
         }
       });
       joinRoom(screen, "Ann");
@@ -363,7 +371,11 @@ describe("Rooms", () => {
           viscosity: 0,
           gravity: 0.2,
           borders: 75,
-          playOrder: "random"
+          playOrder: "random",
+          sky: "random",
+          hostile: true,
+          bombIcon: "big",
+          uselessItems: false
         }
       });
       joinRoom(screen, "Ann");
@@ -397,7 +409,11 @@ describe("Rooms", () => {
           viscosity: 0,
           gravity: 0.2,
           borders: 75,
-          playOrder: "random"
+          playOrder: "random",
+          sky: "random",
+          hostile: true,
+          bombIcon: "big",
+          uselessItems: false
         }
       });
       expect(state(screen).phase).toBe("playing");
@@ -429,7 +445,11 @@ describe("Rooms", () => {
           viscosity: 0,
           gravity: 0.2,
           borders: 75,
-          playOrder: "random"
+          playOrder: "random",
+          sky: "random",
+          hostile: true,
+          bombIcon: "big",
+          uselessItems: false
         }
       });
       expect(state(ann).settings).toEqual({
@@ -450,7 +470,11 @@ describe("Rooms", () => {
         viscosity: 0,
         gravity: 0.2,
         borders: 75,
-        playOrder: "random"
+        playOrder: "random",
+        sky: "random",
+        hostile: true,
+        bombIcon: "big",
+        uselessItems: false
       });
 
       rooms.handle(screen, {
@@ -473,7 +497,11 @@ describe("Rooms", () => {
           viscosity: 0,
           gravity: 0.2,
           borders: 75,
-          playOrder: "random"
+          playOrder: "random",
+          sky: "random",
+          hostile: true,
+          bombIcon: "big",
+          uselessItems: false
         }
       });
       expect(errors(screen)).toEqual([{ type: "error", code: "not-allowed", re: "settings" }]);
@@ -495,7 +523,11 @@ describe("Rooms", () => {
         viscosity: 0,
         gravity: 0.2,
         borders: 75,
-        playOrder: "random"
+        playOrder: "random",
+        sky: "random",
+        hostile: true,
+        bombIcon: "big",
+        uselessItems: false
       });
     });
 
@@ -524,7 +556,11 @@ describe("Rooms", () => {
           viscosity: 0,
           gravity: 0.2,
           borders: 75,
-          playOrder: "random"
+          playOrder: "random",
+          sky: "random",
+          hostile: true,
+          bombIcon: "big",
+          uselessItems: false
         }
       });
       expect(errors(screen)).toEqual([{ type: "error", code: "wrong-phase", re: "settings" }]);
@@ -569,7 +605,11 @@ describe("Rooms", () => {
             viscosity: 0,
             gravity: 0.2,
             borders: 75,
-            playOrder: "random"
+            playOrder: "random",
+            sky: "random",
+            hostile: true,
+            bombIcon: "big",
+            uselessItems: false
           }
         });
         expect(errors(who)).toEqual([
@@ -598,7 +638,11 @@ describe("Rooms", () => {
           viscosity: 0,
           gravity: 0.2,
           borders: 75,
-          playOrder: "random"
+          playOrder: "random",
+          sky: "random",
+          hostile: true,
+          bombIcon: "big",
+          uselessItems: false
         }
       });
       expect(state(screen).players).toHaveLength(2);
@@ -820,7 +864,11 @@ describe("Rooms", () => {
           viscosity: 0,
           gravity: 0.2,
           borders: 75,
-          playOrder: "random"
+          playOrder: "random",
+          sky: "random",
+          hostile: true,
+          bombIcon: "big",
+          uselessItems: false
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -866,7 +914,11 @@ describe("Rooms", () => {
           viscosity: 0,
           gravity: 0.2,
           borders: 75,
-          playOrder: "random"
+          playOrder: "random",
+          sky: "random",
+          hostile: true,
+          bombIcon: "big",
+          uselessItems: false
         }
       });
       joinRoom(screen, "Ann");
@@ -981,7 +1033,11 @@ describe("Rooms", () => {
           viscosity: 0,
           gravity: 0.2,
           borders: 75,
-          playOrder: "random"
+          playOrder: "random",
+          sky: "random",
+          hostile: true,
+          bombIcon: "big",
+          uselessItems: false
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1366,6 +1422,19 @@ describe("Rooms", () => {
       expect(last(screen, "field").field.scale).toBe("large");
     });
 
+    it("gives the field the sky the room is set to, and tells how the projectiles look", () => {
+      const screen = createRoom();
+      joinRoom(screen, "Ann");
+      joinRoom(screen, "Bob");
+      rooms.handle(screen, {
+        type: "settings",
+        settings: { ...state(screen).settings, sky: "black", bombIcon: "small" }
+      });
+      rooms.handle(screen, { type: "start" });
+      expect(last(screen, "field").field.scenery?.sky).toBe("black");
+      expect(last(screen, "field").field.bombIcon).toBe("small");
+    });
+
     it("draws a wind for each round, within what the room allows, and tells it to everyone", () => {
       const screen = createRoom();
       const ann = joinRoom(screen, "Ann");
@@ -1391,7 +1460,11 @@ describe("Rooms", () => {
           viscosity: 0,
           gravity: 0.2,
           borders: 75,
-          playOrder: "random"
+          playOrder: "random",
+          sky: "random",
+          hostile: true,
+          bombIcon: "big",
+          uselessItems: false
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1431,7 +1504,11 @@ describe("Rooms", () => {
           viscosity: 0,
           gravity: 0.2,
           borders: 75,
-          playOrder: "random"
+          playOrder: "random",
+          sky: "random",
+          hostile: true,
+          bombIcon: "big",
+          uselessItems: false
         }
       } as never);
     });
@@ -1531,7 +1608,11 @@ describe("Rooms", () => {
           viscosity: 0,
           gravity: 0.2,
           borders: 75,
-          playOrder: "random"
+          playOrder: "random",
+          sky: "random",
+          hostile: true,
+          bombIcon: "big",
+          uselessItems: false
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1661,7 +1742,11 @@ describe("Rooms", () => {
           viscosity: 0,
           gravity: 0.2,
           borders: 75,
-          playOrder: "random"
+          playOrder: "random",
+          sky: "random",
+          hostile: true,
+          bombIcon: "big",
+          uselessItems: false
         }
       });
       const ann = joinRoom(screen, "Ann");
@@ -1894,7 +1979,11 @@ describe("Rooms", () => {
           viscosity: 0,
           gravity: 0.2,
           borders: 75,
-          playOrder: "random"
+          playOrder: "random",
+          sky: "random",
+          hostile: true,
+          bombIcon: "big",
+          uselessItems: false
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1930,7 +2019,11 @@ describe("Rooms", () => {
           viscosity: 0,
           gravity: 0.2,
           borders: 75,
-          playOrder: "random"
+          playOrder: "random",
+          sky: "random",
+          hostile: true,
+          bombIcon: "big",
+          uselessItems: false
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -2013,6 +2106,10 @@ describe("Rooms", () => {
           gravity: 0.2,
           borders: 75,
           playOrder: "random",
+          sky: "random",
+          hostile: true,
+          bombIcon: "big",
+          uselessItems: false,
           ...more
         }
       });
@@ -2272,7 +2369,11 @@ describe("Rooms", () => {
         viscosity: 0,
         gravity: 0.2,
         borders: 75,
-        playOrder: "random"
+        playOrder: "random",
+        sky: "random",
+        hostile: true,
+        bombIcon: "big",
+        uselessItems: false
       });
       const [ann] = players;
       rooms.handle(ann, { type: "buy", weapon: "nuke" });
