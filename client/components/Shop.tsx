@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 
 import { ACCESSORIES } from "../../shared/accessories";
-import { isForSale, Item, mostOf, priceNow, sellCount, sellPrice } from "../../shared/economy";
+import { isForSale, isUseless, Item, mostOf, priceNow, sellCount, sellPrice } from "../../shared/economy";
+import { RoomSettings } from "../../shared/protocol";
 import { WEAPONS } from "../../shared/weapons";
 import { formatMoney } from "../money";
 import WeaponIcon from "./WeaponIcon";
@@ -18,6 +19,11 @@ interface Props {
   armsLevel: number;
   /** Whether the tank moves: a fixed emplacement is not sold fuel. */
   mobile?: boolean;
+  /**
+   * The settings that make an item useless, and whether such items are sold all the same: when they
+   * are not, the shop hides them, as that of the original does. Nothing is hidden when this is not given.
+   */
+  settings?: Pick<RoomSettings, "traces" | "suspendDirt" | "tunnelling" | "uselessItems">;
   /** How many rounds of the game are left, and the interest of the room: Auto Defense costs by them. */
   roundsLeft?: number;
   interest?: number;
@@ -49,6 +55,7 @@ export default function Shop({
   time,
   armsLevel,
   mobile = true,
+  settings,
   roundsLeft = 1,
   interest = 0,
   defense = null,
@@ -58,11 +65,13 @@ export default function Shop({
   onDefense = () => {}
 }: Props) {
   const [page, setPage] = useState(0);
-  // What is sold at this arms level, and what the player has though it is not
+  const hidden = (item: Item) => settings !== undefined && !settings.uselessItems && isUseless(item, settings);
+  // What is sold at this arms level and is of use, and what the player has though it is not
   const pages = PAGES.map((each) => ({
     heading: each.heading,
     items: each.items.filter(
-      (item) => (isForSale(item, armsLevel) && (mobile || item.id !== "fuel")) || (counts[item.id] ?? 0) > 0
+      (item) =>
+        (isForSale(item, armsLevel) && !hidden(item) && (mobile || item.id !== "fuel")) || (counts[item.id] ?? 0) > 0
     )
   })).filter((each) => each.items.length > 0);
   const shown = Math.min(page, pages.length - 1);
@@ -124,7 +133,7 @@ export default function Shop({
                   className="button button--small"
                   aria-label={`Buy ${weapon.name}`}
                   onClick={() => onBuy(weapon.id)}
-                  disabled={ready || full || money < price || !isForSale(weapon, armsLevel)}
+                  disabled={ready || full || money < price || !isForSale(weapon, armsLevel) || hidden(weapon)}
                 >
                   Buy
                 </button>

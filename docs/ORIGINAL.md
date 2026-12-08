@@ -72,6 +72,8 @@ Points are money: what a player scores in a round is what there is to spend afte
 
 Some skies attack by themselves (lightning in Stormy) when Hostile Environment is on. Cavern has a ceiling. Changing Wind changes the wind a little between each shot.
 
+SCORCH has Sky and Hostile Environment as settings of a game (`settings.sky`, `settings.hostile`). The sky is Random or one of Plain, Stormy, Stars, Shaded, Sunset and Black; a random sky is never Black, as the manual says and as was seen. The Cavern is not there yet. With Hostile Environment off the lightning of a storm strikes as before and takes no energy.
+
 ### Play options
 
 | Setting          | Range                                            | Default    | Key                |
@@ -114,6 +116,11 @@ Some skies attack by themselves (lightning in Stormy) when Hostile Environment i
 | Extra Dirt    | on/off                | off     | `EXTRA_DIRT`             | Dirt Charges let out more dirt.                                                                      |
 | Useless Items | on/off                | off     | `USELESS_ITEMS`          | Show the items that the other settings make useless.                                                 |
 | Impact Damage | on/off                | on      | `DAMAGE_TANKS_ON_IMPACT` | Fall damage when landing, or while falling. Only in the file, not in the menu.                       |
+
+SCORCH has Bomb Icon and Useless Items as settings of a game (`settings.bombIcon`, `settings.uselessItems`), with the defaults of the original.
+
+- **Bomb Icon** is a setting of the game, not of a device, as in the original: an invisible shot is as hard to follow for everyone. Big is the dot SCORCH has always drawn and Small is half of it; an invisible projectile has no dot, no tail and no mark at the edge of the field, and its trace is still drawn when it leaves one. The sizes are our own: the icons of the original are not measured.
+- **Useless Items** off hides from the shop what the other settings leave nothing to do (`isUseless` in `shared/economy.ts`). The manual names the Smoke Tracer with Trace Paths on. The other two are our own reading of the same rule, as the list of the original is not measured: the Earth Disrupter when Suspend Dirt is 0, and the Contact Trigger when Tunneling is off. What a player already has of such an item is still shown and can be sold.
 
 ## Players and tanks
 

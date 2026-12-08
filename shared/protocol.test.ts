@@ -45,7 +45,11 @@ describe("isClientMessage", () => {
           viscosity: 0,
           gravity: 0.2,
           borders: 75,
-          playOrder: "random"
+          playOrder: "random",
+          sky: "random",
+          hostile: true,
+          bombIcon: "big",
+          uselessItems: false
         }
       },
       { type: "lobby" },
@@ -118,7 +122,11 @@ describe("isClientMessage", () => {
           viscosity: 0,
           gravity: 0.2,
           borders: 75,
-          playOrder: "random"
+          playOrder: "random",
+          sky: "random",
+          hostile: true,
+          bombIcon: "big",
+          uselessItems: false
         }
       },
       {
@@ -141,7 +149,11 @@ describe("isClientMessage", () => {
           viscosity: 0,
           gravity: 0.2,
           borders: 75,
-          playOrder: "random"
+          playOrder: "random",
+          sky: "random",
+          hostile: true,
+          bombIcon: "big",
+          uselessItems: false
         }
       },
       { type: "settings", settings: { ...defaultSettings(), viscosity: 21 } },
@@ -154,6 +166,10 @@ describe("isClientMessage", () => {
       { type: "settings", settings: { ...defaultSettings(), borders: 7.5 } },
       { type: "settings", settings: { ...defaultSettings(), playOrder: "clockwise" } },
       { type: "settings", settings: { ...defaultSettings(), playOrder: undefined } },
+      { type: "settings", settings: { ...defaultSettings(), sky: "cavern" } },
+      { type: "settings", settings: { ...defaultSettings(), hostile: undefined } },
+      { type: "settings", settings: { ...defaultSettings(), bombIcon: "huge" } },
+      { type: "settings", settings: { ...defaultSettings(), uselessItems: "yes" } },
       { type: "settings", settings: { maxPlayers: 8 } },
       { type: "settings", settings: { maxPlayers: 8, rounds: 10 } },
       {
@@ -176,7 +192,11 @@ describe("isClientMessage", () => {
           viscosity: 0,
           gravity: 0.2,
           borders: 75,
-          playOrder: "random"
+          playOrder: "random",
+          sky: "random",
+          hostile: true,
+          bombIcon: "big",
+          uselessItems: false
         }
       },
       {
@@ -199,7 +219,11 @@ describe("isClientMessage", () => {
           viscosity: 0,
           gravity: 0.2,
           borders: 75,
-          playOrder: "random"
+          playOrder: "random",
+          sky: "random",
+          hostile: true,
+          bombIcon: "big",
+          uselessItems: false
         }
       },
       {
@@ -222,7 +246,11 @@ describe("isClientMessage", () => {
           viscosity: 0,
           gravity: 0.2,
           borders: 75,
-          playOrder: "random"
+          playOrder: "random",
+          sky: "random",
+          hostile: true,
+          bombIcon: "big",
+          uselessItems: false
         }
       },
       { type: "kick" },
@@ -277,7 +305,11 @@ describe("isRoomSettings", () => {
         viscosity: 0,
         gravity: 0.2,
         borders: 75,
-        playOrder: "random"
+        playOrder: "random",
+        sky: "random",
+        hostile: true,
+        bombIcon: "big",
+        uselessItems: false
       })
     ).toBe(true);
     expect(
@@ -299,7 +331,11 @@ describe("isRoomSettings", () => {
         viscosity: 0,
         gravity: 0.2,
         borders: 75,
-        playOrder: "random"
+        playOrder: "random",
+        sky: "random",
+        hostile: true,
+        bombIcon: "big",
+        uselessItems: false
       })
     ).toBe(true);
     expect(isRoomSettings({ maxPlayers: 2, rounds: 1 })).toBe(false);
@@ -322,7 +358,11 @@ describe("isRoomSettings", () => {
         viscosity: 0,
         gravity: 0.2,
         borders: 75,
-        playOrder: "random"
+        playOrder: "random",
+        sky: "random",
+        hostile: true,
+        bombIcon: "big",
+        uselessItems: false
       })
     ).toBe(true);
     expect(
@@ -344,7 +384,11 @@ describe("isRoomSettings", () => {
         viscosity: 0,
         gravity: 0.2,
         borders: 75,
-        playOrder: "random"
+        playOrder: "random",
+        sky: "random",
+        hostile: true,
+        bombIcon: "big",
+        uselessItems: false
       })
     ).toBe(true);
     for (const maxWind of [undefined, -1, 501, 0.5, "200"]) {
@@ -372,7 +416,11 @@ describe("isRoomSettings", () => {
         viscosity: 0,
         gravity: 0.2,
         borders: 75,
-        playOrder: "random"
+        playOrder: "random",
+        sky: "random",
+        hostile: true,
+        bombIcon: "big",
+        uselessItems: false
       })
     ).toBe(true);
     expect(
@@ -394,7 +442,11 @@ describe("isRoomSettings", () => {
         viscosity: 0,
         gravity: 0.2,
         borders: 75,
-        playOrder: "random"
+        playOrder: "random",
+        sky: "random",
+        hostile: true,
+        bombIcon: "big",
+        uselessItems: false
       })
     ).toBe(false);
     expect(isRoomSettings({ maxPlayers: 8, rounds: 2.5 })).toBe(false);
@@ -422,7 +474,11 @@ describe("the settings of the economy", () => {
     viscosity: 0,
     gravity: 0.2,
     borders: 75,
-    playOrder: "random"
+    playOrder: "random",
+    sky: "random",
+    hostile: true,
+    bombIcon: "big",
+    uselessItems: false
   };
 
   it("have a chance of 0 to 100 per cent that dirt stays in the air", () => {
@@ -448,7 +504,11 @@ describe("the settings of the economy", () => {
         viscosity: 0,
         gravity: 0.2,
         borders: 75,
-        playOrder: "random"
+        playOrder: "random",
+        sky: "random",
+        hostile: true,
+        bombIcon: "big",
+        uselessItems: false
       })
     ).toBe(true);
     for (const interest of [undefined, -1, 31, 2.5]) expect(isRoomSettings({ ...settings, interest })).toBe(false);
@@ -486,7 +546,11 @@ describe("the walls of a room", () => {
     viscosity: 0,
     gravity: 0.2,
     borders: 75,
-    playOrder: "random"
+    playOrder: "random",
+    sky: "random",
+    hostile: true,
+    bombIcon: "big",
+    uselessItems: false
   };
 
   it("are those of the original: one of the walls, or random or erratic", () => {
@@ -573,7 +637,8 @@ describe("the version of the protocol", () => {
     29: "9239e8e20d5ad8e9",
     30: "0a019f05ef8f5e9d",
     31: "ffc667103950bf1f",
-    32: "ec65b7dc6a27a981"
+    32: "ec65b7dc6a27a981",
+    33: "ab9e098d1bd43d23"
   };
 
   it("is raised when the protocol changes", () => {

@@ -22,7 +22,11 @@ export function describeSettings(settings: RoomSettings): string[] {
     `${settings.interest} % interest`,
     `arms level ${settings.armsLevel}`,
     ...(settings.suspendDirt > 0 ? [`dirt hangs ${settings.suspendDirt} % of the time`] : []),
-    ...(settings.traces ? ["every shot leaves a trace"] : [])
+    ...(settings.traces ? ["every shot leaves a trace"] : []),
+    ...(settings.sky !== "random" ? [`${settings.sky} sky`] : []),
+    ...(settings.hostile ? [] : ["harmless skies"]),
+    ...(settings.bombIcon !== "big" ? [`${settings.bombIcon} shots`] : []),
+    ...(settings.uselessItems ? ["useless items sold"] : [])
   ];
 }
 

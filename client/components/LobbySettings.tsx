@@ -1,6 +1,8 @@
 import React from "react";
 
 import {
+  BOMB_ICONS,
+  BombIcon,
   EXPLOSION_SCALES,
   MAX_ARMS_LEVEL,
   MAX_CASH,
@@ -12,6 +14,8 @@ import {
   MIN_ROUNDS,
   RoomSettings,
   SCORING_MODES,
+  SKY_SETTINGS,
+  SkySetting,
   WALL_SETTINGS,
   WallSetting,
   BORDERS_STEPS,
@@ -27,6 +31,20 @@ const CASH_STEPS = [0, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 100000
 
 /** How much a press changes the chance that dirt stays in the air, in per cent. */
 const SUSPEND_STEP = 10;
+
+/** The names of the skies, as in the original. */
+const SKY_NAMES: Record<SkySetting, string> = {
+  random: "Random",
+  plain: "Plain",
+  storm: "Stormy",
+  stars: "Stars",
+  shaded: "Shaded",
+  sunset: "Sunset",
+  black: "Black"
+};
+
+/** The names of the looks of a projectile, as in the original. */
+const BOMB_ICON_NAMES: Record<BombIcon, string> = { invisible: "Invisible", small: "Small", big: "Big" };
 
 /** The names of the walls, as in the original. */
 const WALL_NAMES: Record<WallSetting, string> = {
@@ -441,6 +459,72 @@ export default function LobbySettings({ settings, players, current, change, solo
           onClick={() => change({ traces: true })}
         >
           Every shot
+        </button>
+      </div>
+      <div className="stepper stepper--wrap" role="group" aria-label="Sky">
+        <span>Sky</span>
+        {SKY_SETTINGS.map((sky) => (
+          <button
+            key={sky}
+            type="button"
+            className={`button button--small${settings.sky === sky ? " button--chosen" : ""}`}
+            aria-pressed={settings.sky === sky}
+            onClick={() => change({ sky: sky })}
+          >
+            {SKY_NAMES[sky]}
+          </button>
+        ))}
+      </div>
+      <div className="stepper" role="group" aria-label="Hostile environment">
+        <span>Hostile environment</span>
+        <button
+          type="button"
+          className={`button button--small${settings.hostile ? "" : " button--chosen"}`}
+          aria-pressed={!settings.hostile}
+          onClick={() => change({ hostile: false })}
+        >
+          Off
+        </button>
+        <button
+          type="button"
+          className={`button button--small${settings.hostile ? " button--chosen" : ""}`}
+          aria-pressed={settings.hostile}
+          onClick={() => change({ hostile: true })}
+        >
+          On
+        </button>
+      </div>
+      <div className="stepper" role="group" aria-label="Bomb icon">
+        <span>Bomb icon</span>
+        {BOMB_ICONS.map((icon) => (
+          <button
+            key={icon}
+            type="button"
+            className={`button button--small${settings.bombIcon === icon ? " button--chosen" : ""}`}
+            aria-pressed={settings.bombIcon === icon}
+            onClick={() => change({ bombIcon: icon })}
+          >
+            {BOMB_ICON_NAMES[icon]}
+          </button>
+        ))}
+      </div>
+      <div className="stepper" role="group" aria-label="Useless items">
+        <span>Useless items</span>
+        <button
+          type="button"
+          className={`button button--small${settings.uselessItems ? "" : " button--chosen"}`}
+          aria-pressed={!settings.uselessItems}
+          onClick={() => change({ uselessItems: false })}
+        >
+          Hidden
+        </button>
+        <button
+          type="button"
+          className={`button button--small${settings.uselessItems ? " button--chosen" : ""}`}
+          aria-pressed={settings.uselessItems}
+          onClick={() => change({ uselessItems: true })}
+        >
+          Sold
         </button>
       </div>
     </>

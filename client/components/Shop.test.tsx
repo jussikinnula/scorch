@@ -35,6 +35,37 @@ describe("Shop", () => {
     expect(screen.queryByText("Missile")).toBeNull();
   });
 
+  it("hides what the settings make useless unless Useless Items is on, but not what the player has of it", () => {
+    const settings = { traces: true, suspendDirt: 0, tunnelling: true, uselessItems: false };
+    const shop = (more: Partial<typeof settings>, counts: Record<string, number> = {}) =>
+      render(
+        <Shop
+          money={490000}
+          counts={counts}
+          ready={false}
+          time={null}
+          armsLevel={4}
+          settings={{ ...settings, ...more }}
+          onBuy={() => {}}
+          onSell={() => {}}
+          onReady={() => {}}
+        />
+      );
+    shop({});
+    expect(screen.queryByText("Smoke Tracer")).toBeNull();
+    expect(screen.queryByText("Earth Disrupter")).toBeNull();
+    expect(screen.getByText("Tracer")).toBeInTheDocument();
+    cleanup();
+    shop({ uselessItems: true });
+    expect(screen.getByText("Smoke Tracer")).toBeInTheDocument();
+    expect(screen.getByText("Earth Disrupter")).toBeInTheDocument();
+    cleanup();
+    // What was bought under other settings can still be sold, but no more of it bought
+    shop({}, { "smoke-tracer": 10 });
+    expect(screen.getByRole("button", { name: "Sell Smoke Tracer" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Buy Smoke Tracer" })).toBeDisabled();
+  });
+
   it("asks for Auto Defense by the rounds left, and lets its owner choose the shield it raises", () => {
     const onDefense = vi.fn();
     render(

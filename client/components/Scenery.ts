@@ -111,7 +111,11 @@ export function drawScenery(
   const random = createRandom(seed);
   const unit = height / ORIGINAL_HEIGHT;
 
-  if (sky === "plain") {
+  if (sky === "black") {
+    // Everything is black, as in the original
+    context.fillStyle = "#000";
+    context.fillRect(left, top, width, height);
+  } else if (sky === "plain") {
     context.fillStyle = "#24247d";
     context.fillRect(left, top, width, height);
   } else if (sky === "shaded") {
