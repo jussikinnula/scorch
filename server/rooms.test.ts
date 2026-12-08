@@ -2435,6 +2435,27 @@ describe("Rooms", () => {
       expect(weak.laserproof).toBeUndefined();
     });
 
+    it("takes down the shield of a tank when its player says so: it is gone for good, with what it did", () => {
+      const { screen, players } = startGame(100000);
+      const [ann, bob] = players;
+      rooms.handle(ann, { type: "buy", weapon: "force-shield" });
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      // There is nothing to take down yet
+      rooms.handle(ann, { type: "lower" });
+      expect(errors(ann)).toContainEqual({ type: "error", code: "not-allowed", re: "lower" });
+      rooms.handle(ann, { type: "use", item: "force-shield" });
+      rooms.handle(ann, { type: "lower" });
+      expect(last(ann, "energy")).toEqual({ type: "energy", energy: 100, shield: 0 });
+      const tank = last(screen, "terrain").tanks[0];
+      expect(tank).toMatchObject({ shield: 0, shieldMax: 0 });
+      expect(tank.deflects).toBeUndefined();
+      // The shield that was used is not given back
+      expect(last(ann, "weapons").counts).toEqual({ "force-shield": 2 });
+      // And nobody takes down the shield of another
+      rooms.handle(bob, { type: "lower" });
+      expect(errors(bob)).toContainEqual({ type: "error", code: "not-allowed", re: "lower" });
+    });
+
     it("sells accessories beside the weapons, and buys them back", () => {
       const { screen, players } = startGame(100000);
       const [ann] = players;

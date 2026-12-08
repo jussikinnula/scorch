@@ -23,6 +23,30 @@ describe("GearControl", () => {
     expect(screen.queryByRole("button", { name: "Inventory" })).toBeNull();
   });
 
+  it("lets a shield that is up be taken down, and only then", () => {
+    const onLower = vi.fn();
+    const { rerender } = render(
+      <GearControl counts={counts} energy={80} shield={50} onUse={() => {}} onLower={onLower} />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Lower the shield" }));
+    expect(onLower).toHaveBeenCalledTimes(1);
+    rerender(<GearControl counts={counts} energy={80} shield={0} onUse={() => {}} onLower={onLower} />);
+    expect(screen.queryByRole("button", { name: "Lower the shield" })).toBeNull();
+    // Not on someone else's turn
+    rerender(<GearControl counts={counts} energy={80} shield={50} onUse={() => {}} onLower={onLower} disabled />);
+    expect(screen.getByRole("button", { name: "Lower the shield" })).toBeDisabled();
+  });
+
+  it("opens the list for a shield to take down also when the player has nothing else", () => {
+    const onLower = vi.fn();
+    render(<GearControl compact counts={{}} energy={100} shield={50} onUse={() => {}} onLower={onLower} />);
+    fireEvent.click(screen.getByRole("button", { name: "Inventory" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog", { name: "Inventory" })).getByRole("button", { name: "Lower the shield" })
+    );
+    expect(onLower).toHaveBeenCalledTimes(1);
+  });
+
   it("does not offer a battery to a tank that has all of its energy", () => {
     render(<GearControl counts={counts} energy={100} shield={0} onUse={() => {}} />);
     expect(screen.getByRole("button", { name: "Use Battery" })).toBeDisabled();

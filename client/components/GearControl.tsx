@@ -10,6 +10,8 @@ interface Props {
   /** What is left of the shield of the tank, 0 when it has none. */
   shield: number;
   onUse: (item: string) => void;
+  /** Takes down the shield that is up, as engaging no shield does in the original. Without it there is no button for that. */
+  onLower?: () => void;
   /** Whether the accessories cannot be used now: in the classic mode on someone else's turn. They are still shown. */
   disabled?: boolean;
   /**
@@ -33,6 +35,7 @@ export default function GearControl({
   energy,
   shield,
   onUse,
+  onLower,
   disabled = false,
   compact = false,
   opener
@@ -42,7 +45,8 @@ export default function GearControl({
   );
   const [open, setOpen] = useState(false);
   const close = useRef<HTMLButtonElement>(null);
-  const openable = compact && owned.length > 0;
+  const lowers = shield > 0 && onLower !== undefined;
+  const openable = compact && (owned.length > 0 || lowers);
   useEffect(() => {
     if (!opener) return;
     opener.current = openable ? () => setOpen(true) : null;
@@ -94,10 +98,25 @@ export default function GearControl({
     )
   );
 
+  // A shield that is up can be taken down: it is not got back
+  const lower = lowers && (
+    <button
+      key="lower"
+      type="button"
+      className="button button--small"
+      aria-label="Lower the shield"
+      onClick={onLower}
+      disabled={disabled}
+    >
+      Lower shield
+    </button>
+  );
+
   if (!compact) {
     return (
       <div className="gear" role="group" aria-label="Accessories">
         {worn}
+        {lower}
         {items}
       </div>
     );
@@ -106,7 +125,7 @@ export default function GearControl({
   return (
     <div className="gear" role="group" aria-label="Accessories">
       {wornInBar}
-      {owned.length > 0 && (
+      {openable && (
         <button type="button" className="button button--small" onClick={() => setOpen(true)}>
           Inventory
         </button>
@@ -123,6 +142,7 @@ export default function GearControl({
             <h2 id="inventory-title">Inventory</h2>
             <div className="gear__list">
               {worn}
+              {lower}
               {items}
             </div>
             <div className="ask__answers">
