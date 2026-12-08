@@ -60,7 +60,7 @@ The frontend and the backend are deployed separately: the frontend is a static s
 ### Deploys
 
 - `.github/workflows/ci.yml` runs lint, format, typecheck and the tests.
-- `.github/workflows/deploy-frontend.yml` builds the frontend and deploys it to GitHub Pages (the branch `gh-pages`): production from `main` and a preview for each pull request.
+- `.github/workflows/deploy-frontend.yml` builds the frontend and deploys it to GitHub Pages (the branch `gh-pages`): production from `main` and a preview for each pull request. It also tells GitHub of each deploy (the environments `production` and `preview`), so that a pull request shows its preview with a link, and the page of the repository what is in production.
 - `.github/workflows/deploy-api.yml` deploys the backend to Render.com from `main`, when the backend has changed (`server`, `shared`, the dependencies, `render.yaml` or the workflow itself).
 
 To set them up:

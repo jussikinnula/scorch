@@ -25,8 +25,11 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      # For telling GitHub what was deployed where: the pull request and the page of the repository show it
+      deployments: write
 
     env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       PAGES_REPO: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
 
     steps:
@@ -71,6 +74,13 @@ jobs:
           done
           exit 1
 
+      - name: Tell GitHub of the production deploy
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+        run: |
+          id=$(jq --null-input --arg ref "$GITHUB_SHA"             '{ref: $ref, environment: "production", auto_merge: false, required_contexts: [], production_environment: true}' |
+            gh api "repos/${GITHUB_REPOSITORY}/deployments" --input - --jq '.id')
+          gh api "repos/${GITHUB_REPOSITORY}/deployments/${id}/statuses" --silent             -f state=success -f environment_url="https://scorch.mobile/"             -f log_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+
       - name: Deploy PR preview
         if: github.event_name == 'pull_request' && github.event.action != 'closed'
         run: |
@@ -82,6 +92,24 @@ jobs:
             sleep $((attempt * 10))
           done
           exit 1
+
+      # All the previews are in one environment, "preview", and each deployment remembers its pull
+      # request. A new deployment does not retire the others by itself, since they are of other pull
+      # requests: the earlier ones of this pull request are retired here, and the last one when it closes.
+      - name: Retire the earlier preview deployments of the pull request
+        if: github.event_name == 'pull_request'
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/deployments?environment=preview&per_page=100" --paginate             --jq '.[] | select(.payload.pr == ${{ github.event.number }}) | .id' |
+            while read -r id; do
+              gh api "repos/${GITHUB_REPOSITORY}/deployments/${id}/statuses" --silent -f state=inactive
+            done
+
+      - name: Tell GitHub of the preview deploy
+        if: github.event_name == 'pull_request' && github.event.action != 'closed'
+        run: |
+          id=$(jq --null-input --arg ref "${{ github.event.pull_request.head.sha }}"             '{ref: $ref, environment: "preview", auto_merge: false, required_contexts: [], production_environment: false, transient_environment: true, payload: {pr: ${{ github.event.number }}}}' |
+            gh api "repos/${GITHUB_REPOSITORY}/deployments" --input - --jq '.id')
+          gh api "repos/${GITHUB_REPOSITORY}/deployments/${id}/statuses" --silent             -f state=success -F auto_inactive=false             -f environment_url="https://scorch.mobile/pr-${{ github.event.number }}/"             -f log_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
 
       - name: Comment PR with preview URL
         if: github.event_name == 'pull_request' && github.event.action != 'closed'
