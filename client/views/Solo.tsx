@@ -7,7 +7,7 @@ import { loadTank, saveTank } from "../session";
 import { toHash } from "../routes";
 import { useMusic } from "../sound/sound";
 import { Difficulty } from "../solo/aim";
-import { createSoloMatch } from "../solo/match";
+import { ComputerOptions, createSoloMatch, defaultComputerOptions } from "../solo/match";
 import Play from "./Play";
 
 /** How good the computer players are: chosen like the other settings, from buttons side by side. */
@@ -17,10 +17,20 @@ const DIFFICULTIES: [Difficulty, string][] = [
   ["hard", "Hard"]
 ];
 
+/**
+ * The settings of the original about the computer players, with its names. They are not settings of
+ * a room: only single player has computer players, so they stay in the browser.
+ */
+const COMPUTER_OPTIONS: [keyof ComputerOptions, string][] = [
+  ["computersBuy", "Computers buy"],
+  ["fastComputers", "Fast computers"]
+];
+
 export default function Solo() {
   const [settings, setSettings] = useState<RoomSettings>(() => ({ ...defaultSettings(), maxPlayers: 4, rounds: 3 }));
   const wanted = useRef(settings);
   const [difficulty, setDifficulty] = useState<Difficulty>("normal");
+  const [computers, setComputers] = useState(defaultComputerOptions);
   const [tank, setTank] = useState(loadTank);
   const [match, setMatch] = useState<ReturnType<typeof createSoloMatch> | null>(null);
   const current = useRef(match);
@@ -52,7 +62,7 @@ export default function Solo() {
           event.preventDefault();
           if (current.current) return;
           saveTank(tank);
-          current.current = createSoloMatch(wanted.current, difficulty, { tank });
+          current.current = createSoloMatch(wanted.current, difficulty, { tank, ...computers });
           setMatch(current.current);
         }}
       >
@@ -72,6 +82,22 @@ export default function Solo() {
               </button>
             ))}
           </div>
+          {COMPUTER_OPTIONS.map(([option, name]) => (
+            <div key={option} className="stepper" role="group" aria-label={name}>
+              <span>{name}</span>
+              {[false, true].map((on) => (
+                <button
+                  key={String(on)}
+                  type="button"
+                  className={`button button--small${computers[option] === on ? " button--chosen" : ""}`}
+                  aria-pressed={computers[option] === on}
+                  onClick={() => setComputers((now) => ({ ...now, [option]: on }))}
+                >
+                  {on ? "On" : "Off"}
+                </button>
+              ))}
+            </div>
+          ))}
           <LobbySettings
             settings={settings}
             players={1}
