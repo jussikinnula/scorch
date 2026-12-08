@@ -588,7 +588,7 @@ Measured at 640x480 from two games, with each shield put up in turn on a tank on
 - **A ring is a whole circle with nothing inside it**: the sky shows through unchanged. Its middle is the middle of the bottom row of the tank, and it is 31 pixels across (the thick one 33). Its top row is 7 pixels long.
 - **It is not seen over the dirt**: where the circle goes into the ground or a cliff beside the tank, only the part in the sky is there.
 - **The bars of a Mag Deflector** are as wide as the tank: each is a row of pixels with its two ends a pixel lower, the upper one 5 pixels over the top of the tank and the lower one 2.
-- Choosing no shield and engaging it takes the shield down.
+- Choosing no shield and engaging it takes the shield down. SCORCH has a button for it beside the accessories ("Lower shield", the message `lower`), when the player may use its accessories. That the shield that was taken down is not given back is our own choice: what the original does with it was not measured.
 - **A projectile that hits a shield directly does not explode, and the shield loses a little**, as the manual says. Measured with a tank that had put its shield up and the other player steering a shot onto it with a Lazy Boy (`shlazy.py` in the scratch of the measurement), reading the status bar of the tank on its next turn, which shows the shield in per cent:
 
 | Shield       | Hit by       | Shield after | Energy after |
