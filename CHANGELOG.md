@@ -21,7 +21,8 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 ### Changed
 
 - The weapon is chosen from a list of our own in the style of the original, with the icon, the name and how many are left. On a phone it opens as a sheet at the bottom of the screen.
-- The shop is in the style of the original: under the headings Weapons and Miscellaneous, each row tells how many you have, the icon, the name and the price of a bundle.
+- The shop is in the style of the original: Weapons and Miscellaneous are pages of their own, on tabs, and each row tells how many you have, the icon, the name and the price of a bundle.
+- The shop has as many columns as the names fit in: two on a desktop and three in a very wide window. The shield that Auto Defense raises is chosen in the bottom row, beside Ready.
 
 ## 0.20.1 – 2026-12-08
 

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 
 import { ACCESSORIES } from "../../shared/accessories";
 import { isForSale, Item, mostOf, priceNow, sellCount, sellPrice } from "../../shared/economy";
@@ -29,7 +29,7 @@ interface Props {
   onDefense?: (shield: string | null) => void;
 }
 
-/** The two pages of the shop of the original, under their headings there. */
+/** The two pages of the shop of the original, under their headings there: one is shown at a time, as there. */
 const PAGES: { heading: string; items: readonly Item[] }[] = [
   { heading: "Weapons", items: WEAPONS },
   { heading: "Miscellaneous", items: ACCESSORIES }
@@ -57,87 +57,106 @@ export default function Shop({
   onReady,
   onDefense = () => {}
 }: Props) {
+  const [page, setPage] = useState(0);
+  // What is sold at this arms level, and what the player has though it is not
+  const pages = PAGES.map((each) => ({
+    heading: each.heading,
+    items: each.items.filter(
+      (item) => (isForSale(item, armsLevel) && (mobile || item.id !== "fuel")) || (counts[item.id] ?? 0) > 0
+    )
+  })).filter((each) => each.items.length > 0);
+  const shown = Math.min(page, pages.length - 1);
+
   return (
     <div className="shop">
       <p className="shop__money" aria-label="Money">
         {formatMoney(money)}
         {time !== null && time > 0 && <span aria-label="Time left">{time}</span>}
       </p>
-      <div className="shop__pages">
-        {PAGES.map((page) => {
-          const items = page.items.filter(
-            (item) => (isForSale(item, armsLevel) && (mobile || item.id !== "fuel")) || (counts[item.id] ?? 0) > 0
-          );
-          if (items.length === 0) return null;
-          return (
-            <section key={page.heading} className="shop__page" aria-label={page.heading}>
-              <h3 className="shop__heading">{page.heading}</h3>
-              <ul className="shop__items">
-                {items.map((weapon) => {
-                  const owned = counts[weapon.id] ?? 0;
-                  const full = owned + weapon.bundle > mostOf(weapon);
-                  const price = priceNow(weapon, roundsLeft, interest);
-                  return (
-                    // A row as in the original: how many the player has, the icon, the name, and the price of a bundle
-                    <li key={weapon.id}>
-                      <span className="shop__own" aria-label={`Own ${owned}`}>
-                        {owned}
-                      </span>
-                      <WeaponIcon id={weapon.id} />
-                      <span className="shop__name">{weapon.name}</span>
-                      <span className="shop__price" aria-label={`${weapon.bundle} for ${formatMoney(price)}`}>
-                        {formatMoney(price).replace(/,/g, "")}/{weapon.bundle}
-                      </span>
-                      <button
-                        className="button button--small"
-                        aria-label={`Sell ${weapon.name}`}
-                        title={
-                          owned > 0
-                            ? `${sellCount(weapon, owned)} for ${formatMoney(sellPrice(weapon, sellCount(weapon, owned), price))}`
-                            : undefined
-                        }
-                        onClick={() => onSell(weapon.id)}
-                        disabled={ready || owned <= 0}
-                      >
-                        Sell
-                      </button>
-                      <button
-                        className="button button--small"
-                        aria-label={`Buy ${weapon.name}`}
-                        onClick={() => onBuy(weapon.id)}
-                        disabled={ready || full || money < price || !isForSale(weapon, armsLevel)}
-                      >
-                        Buy
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          );
-        })}
-      </div>
-      {(counts["auto-defense"] ?? 0) > 0 && (
-        <label className="weapon shop__defense">
-          <span className="weapon__label">Auto Defense raises</span>
-          <select
-            className="weapon__select"
-            value={defense ?? ""}
-            disabled={ready}
-            onChange={(event) => onDefense(event.target.value || null)}
+      {/* The pages are tabs: in the original the Tab key changes the page */}
+      <div className="shop__tabs" role="tablist" aria-label="Pages of the shop">
+        {pages.map((page, index) => (
+          <button
+            key={page.heading}
+            type="button"
+            role="tab"
+            id={`shop-tab-${index}`}
+            aria-selected={index === shown}
+            aria-controls="shop-page"
+            className={`shop__tab${index === shown ? " shop__tab--chosen" : ""}`}
+            onClick={() => setPage(index)}
           >
-            <option value="">No shield</option>
-            {SHIELDS.map((shield) => (
-              <option key={shield.id} value={shield.id}>
-                {shield.name} × {counts[shield.id] ?? 0}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      <button className="button button--primary shop__ready" onClick={onReady} disabled={ready}>
-        {ready ? "Waiting for the others…" : "Ready"}
-      </button>
+            {page.heading}
+          </button>
+        ))}
+      </div>
+      <div className="shop__pages" role="tabpanel" id="shop-page" aria-labelledby={`shop-tab-${shown}`}>
+        <ul className="shop__items">
+          {pages[shown].items.map((weapon) => {
+            const owned = counts[weapon.id] ?? 0;
+            const full = owned + weapon.bundle > mostOf(weapon);
+            const price = priceNow(weapon, roundsLeft, interest);
+            return (
+              // A row as in the original: how many the player has, the icon, the name, and the price of a bundle
+              <li key={weapon.id}>
+                <span className="shop__own" aria-label={`Own ${owned}`}>
+                  {owned}
+                </span>
+                <WeaponIcon id={weapon.id} />
+                <span className="shop__name">{weapon.name}</span>
+                <span className="shop__price" aria-label={`${weapon.bundle} for ${formatMoney(price)}`}>
+                  {formatMoney(price).replace(/,/g, "")}/{weapon.bundle}
+                </span>
+                <button
+                  className="button button--small"
+                  aria-label={`Sell ${weapon.name}`}
+                  title={
+                    owned > 0
+                      ? `${sellCount(weapon, owned)} for ${formatMoney(sellPrice(weapon, sellCount(weapon, owned), price))}`
+                      : undefined
+                  }
+                  onClick={() => onSell(weapon.id)}
+                  disabled={ready || owned <= 0}
+                >
+                  Sell
+                </button>
+                <button
+                  className="button button--small"
+                  aria-label={`Buy ${weapon.name}`}
+                  onClick={() => onBuy(weapon.id)}
+                  disabled={ready || full || money < price || !isForSale(weapon, armsLevel)}
+                >
+                  Buy
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      {/* The bottom row stays where it is, under the list: the shield of Auto Defense beside Ready */}
+      <div className="shop__foot">
+        {(counts["auto-defense"] ?? 0) > 0 && (
+          <label className="weapon shop__defense">
+            <span className="weapon__label">Auto Defense raises</span>
+            <select
+              className="weapon__select"
+              value={defense ?? ""}
+              disabled={ready}
+              onChange={(event) => onDefense(event.target.value || null)}
+            >
+              <option value="">No shield</option>
+              {SHIELDS.map((shield) => (
+                <option key={shield.id} value={shield.id}>
+                  {shield.name} × {counts[shield.id] ?? 0}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <button className="button button--primary shop__ready" onClick={onReady} disabled={ready}>
+          {ready ? "Waiting for the others…" : "Ready"}
+        </button>
+      </div>
     </div>
   );
 }

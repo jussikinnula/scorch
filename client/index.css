@@ -2902,3 +2902,122 @@ select option,
     padding: 0.5rem 0.5rem;
   }
 }
+
+/* The two pages of the shop are tabs over its list: the chosen one is part of the page under it */
+.shop__tabs {
+  display: flex;
+  flex: none;
+  gap: 0.25rem;
+  margin: 0.25rem 0 0;
+  padding: 0 0.25rem;
+}
+
+.shop__tab {
+  padding: 0.3rem 0.9rem;
+  border: 2px solid;
+  border-color: #dfdfdf #3c3c3c #3c3c3c #dfdfdf;
+  border-bottom: 0;
+  border-radius: 0;
+  background: #9a9a9a;
+  color: #000;
+  font: inherit;
+  cursor: pointer;
+}
+
+.shop__tab--chosen {
+  background: #b6b6b6;
+  box-shadow: inset 0 3px 0 var(--lamp-amber, #e8b23a);
+}
+
+.shop__pages {
+  padding: 0.4rem 0.5rem 0.4rem 0.4rem;
+  border: 2px solid;
+  border-color: #dfdfdf #3c3c3c #3c3c3c #dfdfdf;
+  background: #b6b6b6;
+}
+
+/* How many columns the rows are in goes by the room the list has. Measured: with 75rem every
+   name fits on one line in three columns, and with 42rem in two, where a few of the longest names
+   take two lines. A name is never cut. */
+.shop__pages {
+  container-type: inline-size;
+}
+
+.shop__items {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.shop__items .shop__name {
+  overflow: visible;
+  line-height: 1.1;
+  white-space: normal;
+}
+
+@container (min-width: 42rem) {
+  .shop__items {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 75rem) {
+  .shop__items {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* The plate of the shop is wider than that of a round, so that a very wide window has room for
+   three columns */
+.play .view.controller:has(.shop) {
+  max-width: 84rem;
+}
+
+/* On a narrow phone the parts of a row are closer together, so that the longest word of a name
+   (Ballistic, Deflector) has its room beside the price */
+@media (max-width: 480px) {
+  .shop__items li {
+    gap: 0.25rem;
+    padding-right: 0.2rem;
+    padding-left: 0.25rem;
+  }
+
+  .shop__items .button--small {
+    padding: 0.5rem 0.35rem;
+  }
+}
+
+/* The bottom row of the shop: the shield that Auto Defense raises has a place of its own beside
+   Ready, and does not move with the list. On a narrow phone it is a row of its own over Ready. */
+.shop__foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.5rem 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.shop__foot .shop__defense {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 0.5rem;
+  width: auto;
+  max-width: none;
+  margin: 0;
+}
+
+.shop__foot .shop__ready {
+  flex: 1 1 14rem;
+  width: auto;
+  margin-top: 0;
+}
+
+@media (max-width: 480px) {
+  .shop__foot .shop__defense {
+    flex: 1 1 100%;
+  }
+}
+
+.shop__foot .weapon__label {
+  color: inherit;
+}
