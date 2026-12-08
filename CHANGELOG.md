@@ -12,6 +12,17 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.25.0 – 2026-12-08
+
+### Added
+
+- Single player has the setting Computers Buy: turn it off and the computer tanks keep their money instead of shopping.
+- Single player has the setting Fast Computers: turn it on and the rest of a round goes faster once your tank is destroyed.
+
+### Changed
+
+- Single player no longer speeds up by itself after your tank is destroyed: that is now the setting Fast Computers, off at first as in the original.
+
 ## 0.23.2 – 2026-12-08
 
 ### Changed
