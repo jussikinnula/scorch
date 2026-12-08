@@ -2691,3 +2691,214 @@ select option,
     aspect-ratio: 16 / 9;
   }
 }
+
+/* The icon of a weapon or an accessory: the pixels of the original, as high as a line of text and a little more */
+.icon {
+  flex: none;
+  width: 1.5em;
+  height: 1.3em;
+}
+
+/* The choice of the weapon: a button that tells the weapon with its icon, and a list that opens from
+   it. Both have the grey face and the black text of the original, on which its icons are drawn. */
+.arms {
+  position: relative;
+}
+
+.arms__button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.4em;
+  min-width: 0;
+  padding: 0.6rem 0.75rem;
+  border: 2px solid;
+  border-color: #dfdfdf #3c3c3c #3c3c3c #dfdfdf;
+  border-radius: 0;
+  background: #b6b6b6;
+  color: #000;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.arms__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.arms__left {
+  white-space: nowrap;
+}
+
+.arms__away {
+  position: fixed;
+  z-index: 19;
+  inset: 0;
+}
+
+.arms__list {
+  position: absolute;
+  z-index: 20;
+  top: 100%;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 100%;
+  max-height: min(60dvh, 26rem);
+  padding: 2px;
+  overflow-y: auto;
+  border: 2px solid;
+  border-color: #dfdfdf #3c3c3c #3c3c3c #dfdfdf;
+  background: #b6b6b6;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6);
+  color: #000;
+  scrollbar-color: #3c3c3c transparent;
+  scrollbar-width: thin;
+}
+
+.arms__option {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.3em 0.6em 0.3em 0.2em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* An arrow points at the chosen row, as in the lists of the original */
+.arms__option::before {
+  width: 0.7em;
+  content: "";
+}
+
+.arms__option--chosen::before {
+  content: "▸";
+}
+
+.arms__option:hover,
+.arms__option:focus-within {
+  background: #dfdfdf;
+}
+
+/* The radio button itself is not drawn: its row is */
+.arms__option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+
+/* In the bar of a round the button is plain text, as the weapon in the status bar of the original */
+.bar .arms__button {
+  flex: none;
+  padding: 0.4rem 0.5rem;
+}
+
+.online .bar .arms__button {
+  padding: 0 0.2rem;
+  border: 0;
+  background: transparent;
+}
+
+/* On a phone the list is a sheet at the bottom of the screen, wherever its button is */
+@media (max-width: 899px) {
+  .arms__list {
+    position: fixed;
+    inset: auto 0 0;
+    max-height: 70dvh;
+    font-size: 1.125rem;
+  }
+
+  .arms__option {
+    padding-top: 0.55em;
+    padding-bottom: 0.55em;
+  }
+
+  .arms__away {
+    background: rgba(0, 0, 0, 0.5);
+  }
+}
+
+/* The shop in the style of the original: under a heading for each of its two pages, rows that are
+   sunken boxes on the grey face, each with how many the player has, the icon, the name and the price
+   of a bundle. The pages scroll together between the money and the button that closes the shop. */
+.shop__pages {
+  flex: 1;
+  min-height: 3rem;
+  padding-right: 0.5rem;
+  overflow-y: auto;
+  scrollbar-color: var(--metal-dark) transparent;
+  scrollbar-width: thin;
+}
+
+.shop__heading {
+  margin: 0.5rem 0 0.25rem 0.75rem;
+  font-size: 1rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.shop__items {
+  flex: none;
+  gap: 0.25rem 0.75rem;
+  min-height: 0;
+  padding-right: 0;
+  overflow: visible;
+}
+
+.shop__items li {
+  gap: 0.4rem;
+  padding: 0.15rem 0.3rem 0.15rem 0.4rem;
+  border: 2px solid;
+  border-color: #3c3c3c #dfdfdf #dfdfdf #3c3c3c;
+  background: #b6b6b6;
+  box-shadow: none;
+  color: #000;
+}
+
+.shop__own {
+  min-width: 2ch;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.shop__items .shop__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: #000;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shop__price {
+  white-space: nowrap;
+}
+
+.view .shop__heading {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* The two buttons of a row are small, so that the name has the room */
+.shop__items .button--small {
+  padding: 0.2rem 0.45rem;
+}
+
+/* On a narrow phone a long name goes on two lines instead of being cut, and the buttons are high enough for a finger */
+@media (max-width: 480px) {
+  .shop__items .shop__name {
+    overflow: visible;
+    line-height: 1.1;
+    white-space: normal;
+  }
+
+  .shop__items .button--small {
+    padding: 0.5rem 0.5rem;
+  }
+}
