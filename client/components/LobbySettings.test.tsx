@@ -151,3 +151,49 @@ describe("the play order in the settings", () => {
     expect(describeSettings(live).join()).not.toContain("play order");
   });
 });
+
+describe("the sky, the bomb icon and the useless items in the settings", () => {
+  afterEach(cleanup);
+
+  it("chooses the sky among those of the original, Random at first, and Black among them", () => {
+    const settings = defaultSettings();
+    const change = vi.fn();
+    render(<LobbySettings settings={settings} players={1} current={() => settings} change={change} />);
+    const group = screen.getByRole("group", { name: "Sky" });
+    expect(
+      within(group)
+        .getAllByRole("button")
+        .map((button) => button.textContent)
+    ).toEqual(["Random", "Plain", "Stormy", "Stars", "Shaded", "Sunset", "Black"]);
+    expect(within(group).getByRole("button", { name: "Random" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(group).getByRole("button", { name: "Black" }));
+    expect(change).toHaveBeenCalledWith({ sky: "black" });
+  });
+
+  it("has Hostile Environment on, the Bomb Icon Big and the Useless Items hidden at first, as the original", () => {
+    const settings = defaultSettings();
+    const change = vi.fn();
+    render(<LobbySettings settings={settings} players={1} current={() => settings} change={change} />);
+    const hostile = screen.getByRole("group", { name: "Hostile environment" });
+    expect(within(hostile).getByRole("button", { name: "On" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(hostile).getByRole("button", { name: "Off" }));
+    expect(change).toHaveBeenCalledWith({ hostile: false });
+    const icon = screen.getByRole("group", { name: "Bomb icon" });
+    expect(within(icon).getByRole("button", { name: "Big" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(icon).getByRole("button", { name: "Invisible" }));
+    expect(change).toHaveBeenCalledWith({ bombIcon: "invisible" });
+    const useless = screen.getByRole("group", { name: "Useless items" });
+    expect(within(useless).getByRole("button", { name: "Hidden" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(useless).getByRole("button", { name: "Sold" }));
+    expect(change).toHaveBeenCalledWith({ uselessItems: true });
+  });
+
+  it("tells them among the settings of a game only when they are not as at first", () => {
+    const told = describeSettings(defaultSettings()).join();
+    for (const word of ["sky", "skies", "shots", "useless"]) expect(told).not.toContain(word);
+    expect(describeSettings({ ...defaultSettings(), sky: "black" })).toContain("black sky");
+    expect(describeSettings({ ...defaultSettings(), hostile: false })).toContain("harmless skies");
+    expect(describeSettings({ ...defaultSettings(), bombIcon: "invisible" })).toContain("invisible shots");
+    expect(describeSettings({ ...defaultSettings(), uselessItems: true })).toContain("useless items sold");
+  });
+});

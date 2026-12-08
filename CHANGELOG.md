@@ -19,6 +19,15 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 - A link to the game shows a picture of it where the link is shared, with the name of the game and what it is.
 - The tab of the browser has an icon: a tank.
 
+## 0.23.0 – 2026-12-08
+
+### Added
+
+- The sky of a game can be chosen in the settings: Random, or one sky for every round. The Black sky of the original is among them.
+- Hostile Environment is a setting: turned off, the lightning of a storm strikes but does no damage.
+- Bomb Icon is a setting: a projectile is drawn Big, Small or not at all (Invisible).
+- Useless Items is a setting. It is off at first, as in the original: the shop hides the Smoke Tracer when every shot leaves a trace, the Earth Disrupter when no dirt hangs in the air and the Contact Trigger when nothing tunnels.
+
 ## 0.22.2 – 2026-12-08
 
 ### Changed

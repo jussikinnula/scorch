@@ -601,6 +601,7 @@ export default function Controller({
             time={shopTime}
             armsLevel={state.settings.armsLevel}
             mobile={canMove(me.tank)}
+            settings={state.settings}
             roundsLeft={state.settings.rounds - state.round}
             interest={state.settings.interest}
             defense={weapons?.defense ?? null}

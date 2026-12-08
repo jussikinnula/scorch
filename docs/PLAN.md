@@ -338,6 +338,8 @@ Auto Defense is in the shop at the price of the original, by the rounds left and
 
 Tunneling, as a setting that is on by default: a projectile that lands in the dirt burrows into it about as deep as in the original before it explodes. The Contact Trigger is armed for a shot on the controller or with the minus key, and makes its projectiles explode where they land (docs/ORIGINAL.md, "Tunneling").
 
+More settings of the original, each with its default there: Sky (Random, or one sky for every round, Black among them), Hostile Environment (off: the lightning of a storm takes no energy), Bomb Icon (Invisible, Small or Big: how a projectile is drawn in flight) and Useless Items (off: the shop hides what the other settings make useless).
+
 Air Viscosity, as a setting from 0 to 20 that is 0 by default: the air slows down everything that flies as much as in the original (docs/ORIGINAL.md, "Air viscosity").
 
 Gravity, as a setting from 0.05 to 10 that is 0.2 by default, as in the original: it pulls what flies, and the computer players and Ballistic Guidance aim with it (docs/ORIGINAL.md, "Gravity"). The fall of the tanks and of the dirt does not follow it.

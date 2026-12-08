@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 
 import {
+  BombIcon,
   DEFAULT_TANK,
   FieldState,
   PlayerInfo,
@@ -901,12 +902,25 @@ function drawBurns(context: CanvasRenderingContext2D, action: Action, terrain: T
   }
 }
 
+/**
+ * How large the dot of a projectile in flight is, as a radius in pixels of the field, or null when it
+ * is not drawn at all (the Bomb Icon of the original: Invisible, Small or Big). The sizes are our
+ * own: big is the dot the game has always had, and small is half of it. A tracer is only a light,
+ * smaller than what does harm.
+ */
+export function shotDot(icon: BombIcon, tracer: boolean, minDot: number) {
+  if (icon === "invisible") return null;
+  const radius = (tracer ? 1.5 : 3) * (icon === "small" ? 0.5 : 1);
+  return Math.max(minDot * (icon === "small" ? 0.5 : 1), radius);
+}
+
 function drawAction(
   context: CanvasRenderingContext2D,
   action: Action,
   tails: Map<number, { x: number; y: number }[]>,
   now: number,
-  minDot: number
+  minDot: number,
+  bombIcon: BombIcon = "big"
 ) {
   const shots = placeShots(action, now);
   sweepPartTraces(action, shots, now);
@@ -934,6 +948,12 @@ function drawAction(
   for (const id of tails.keys()) if (!shots.some((shot) => shot.id === id)) tails.delete(id);
 
   for (const shot of shots) {
+    const dot = shotDot(bombIcon, findWeapon(shot.weapon)?.kind === "tracer", minDot);
+    // An invisible projectile shows nothing of itself: no dot, no tail and no mark at the edge
+    if (dot === null) {
+      tails.delete(shot.id);
+      continue;
+    }
     const radius = Math.max(2, minDot);
     const edge = atEdge(shot, radius);
     if (edge) {
@@ -959,8 +979,7 @@ function drawAction(
     context.globalAlpha = 1;
     context.fillStyle = "#fff";
     context.beginPath();
-    // A tracer is only a light: smaller than what does harm
-    context.arc(shot.x, shot.y, Math.max(minDot, findWeapon(shot.weapon)?.kind === "tracer" ? 1.5 : 3), 0, 2 * Math.PI);
+    context.arc(shot.x, shot.y, dot, 0, 2 * Math.PI);
     context.fill();
   }
 
@@ -1212,7 +1231,7 @@ export default function Field({
         drawBurns(context, action, field.terrain, field.height, now);
         drawBeams(context, action, now);
         const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;
-        drawAction(context, action, tails.current, now, minDot);
+        drawAction(context, action, tails.current, now, minDot, field.bombIcon);
       }
       if (bubbles) drawBubbles(context, seen, bubbles);
       context.restore();
