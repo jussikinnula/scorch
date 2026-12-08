@@ -12,6 +12,16 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.22.2 – 2026-12-08
+
+### Changed
+
+- The explosions of a Funky Bomb look as in the original: solid balls through which waves of orange, magenta, red and pink run, with black between them.
+
+### Fixed
+
+- The traces of the bombs that a Funky Bomb throws stay in the air until the last of its explosions is over, as in the original. They faded away one by one.
+
 ## 0.22.1 – 2026-12-08
 
 ### Changed

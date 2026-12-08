@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { BURN_TIME } from "../../shared/sim/shots";
+import { BURN_TIME, explosionTime } from "../../shared/sim/shots";
 
 import {
   showsExplosion,
+  FUNKY_COLORS,
   atEdge,
   FLAME_GROWTH,
   drainTanks,
@@ -15,7 +16,6 @@ import {
   plasmaClouds,
   plasmaColor,
   pulseBands,
-  shadesOf,
   placeShots,
   barPixels,
   ringPixels,
@@ -26,7 +26,9 @@ import {
   sinkTanks,
   SLIDE_SPEED,
   smokeWisps,
+  sweepPartTraces,
   traceLines,
+  Trace,
   traceLook,
   tracePoints,
   wrapText
@@ -277,6 +279,50 @@ describe("traceLook", () => {
   });
 });
 
+describe("sweepPartTraces", () => {
+  const point = [{ x: 100, y: 100 }];
+  const setup = () => ({
+    explosions: [] as { x: number; y: number; radius: number; weapon: string; part?: number; at: number }[],
+    traces: new Map<number, Trace>([
+      [1, { owner: 1, part: 0, points: point }],
+      [2, { owner: 1, part: 1, points: point }],
+      [9, { owner: 1, points: point }]
+    ])
+  });
+
+  it("keeps the traces of all the thrown bombs in the air while any of them flies or explodes", () => {
+    const action = setup();
+    sweepPartTraces(action, [{ id: 1 }, { id: 2 }], 0);
+    // The first bomb went off long ago, the second still flies: the trace of the first stays too
+    action.explosions.push({ x: 100, y: 100, radius: 20, weapon: "funky-bomb", part: 0, at: 1000 });
+    sweepPartTraces(action, [{ id: 2 }], 1000);
+    sweepPartTraces(action, [{ id: 2 }], 9000);
+    expect([...action.traces.keys()]).toEqual([1, 2, 9]);
+    // The second has gone off, and its explosion is still shown
+    action.explosions.push({ x: 200, y: 100, radius: 20, weapon: "funky-bomb", part: 1, at: 9100 });
+    sweepPartTraces(action, [], 9100);
+    sweepPartTraces(action, [], 9100 + explosionTime(20, "funky-bomb") - 1);
+    expect([...action.traces.keys()]).toEqual([1, 2, 9]);
+  });
+
+  it("takes them away together when the last explosion is over, and leaves the other traces", () => {
+    const action = setup();
+    sweepPartTraces(action, [{ id: 1 }, { id: 2 }], 0);
+    action.explosions.push({ x: 200, y: 100, radius: 20, weapon: "funky-bomb", part: 1, at: 1000 });
+    sweepPartTraces(action, [], 1000);
+    sweepPartTraces(action, [], 1000 + explosionTime(20, "funky-bomb") + 1);
+    expect([...action.traces.keys()]).toEqual([9]);
+  });
+
+  it("waits a moment for the explosion of a bomb that is just gone", () => {
+    const action = setup();
+    sweepPartTraces(action, [{ id: 1 }, { id: 2 }], 0);
+    sweepPartTraces(action, [], 1000);
+    sweepPartTraces(action, [], 1100);
+    expect(action.traces.has(1)).toBe(true);
+  });
+});
+
 describe("tracePoints", () => {
   const points = [
     { x: 100, y: 200 },
@@ -472,14 +518,25 @@ describe("pulseBands", () => {
   });
 });
 
-describe("shadesOf", () => {
-  it("gives a colour from a light shade to a dark one, all of the same hue", () => {
-    const shades = shadesOf("#ff8000");
-    expect(shades).toHaveLength(6);
-    expect(shades[1]).toBe("rgb(255, 128, 0)");
-    expect(shades[0]).toBe("rgb(255, 172, 89)");
-    expect(shades[5]).toBe("rgb(56, 28, 0)");
-    expect(new Set(shades).size).toBe(6);
+describe("FUNKY_COLORS", () => {
+  it("is waves of the hues of the original, each from black to the full colour and back", () => {
+    expect(FUNKY_COLORS).toHaveLength(48);
+    // The last wave of the list is the first that is seen: the orange, with the shades that were measured
+    expect(FUNKY_COLORS.slice(36)).toEqual([
+      "rgb(0, 0, 0)",
+      "rgb(51, 26, 8)",
+      "rgb(102, 52, 16)",
+      "rgb(153, 78, 24)",
+      "rgb(204, 104, 32)",
+      "rgb(255, 130, 40)",
+      "rgb(255, 130, 40)",
+      "rgb(204, 104, 32)",
+      "rgb(153, 78, 24)",
+      "rgb(102, 52, 16)",
+      "rgb(51, 26, 8)",
+      "rgb(0, 0, 0)"
+    ]);
+    expect(FUNKY_COLORS[5]).toBe("rgb(255, 0, 121)");
   });
 });
 
