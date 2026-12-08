@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { defaultSettings, ServerMessage, TURN_TIME } from "../../shared/protocol";
-import { createSoloMatch } from "./match";
+import { BOT_DELAY, createSoloMatch, FAST_BOT_DELAY } from "./match";
 
 describe("single player match", () => {
   it("runs computer turns, finishes and rematches in memory with no guests or network room", async () => {
@@ -62,7 +62,7 @@ describe("single player match", () => {
       maxPlayers: 3,
       maxWind: 0
     };
-    const match = createSoloMatch(settings, "hard", { seed: 1 });
+    const match = createSoloMatch(settings, "hard", { seed: 1, fastComputers: true });
     const messages: ServerMessage[] = [];
     const send = match.api.send;
     try {
@@ -99,6 +99,96 @@ describe("single player match", () => {
       expect(fired.size).toBeGreaterThan(2);
     } finally {
       match.close();
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves the money of the computers alone when Computers Buy is off", async () => {
+    vi.useFakeTimers();
+    const settings = { ...defaultSettings(), maxPlayers: 3, cash: 50000 };
+    const money = async (computersBuy?: boolean) => {
+      const match = createSoloMatch(settings, "hard", { seed: 1, computersBuy });
+      const messages: ServerMessage[] = [];
+      try {
+        match.api.subscribe((message) => messages.push(message));
+        match.api.send({ type: "resume", room: match.room, playerKey: match.playerKey });
+        await vi.advanceTimersByTimeAsync(0);
+        const state = messages.filter((message) => message.type === "room").at(-1)!.state;
+        // They are ready for the round all the same
+        expect(state).toMatchObject({ phase: "shop", shop: { ready: [1, 2] } });
+        return state.players.slice(1).map((player) => player.money);
+      } finally {
+        match.close();
+      }
+    };
+    try {
+      expect(await money(false)).toEqual([50000, 50000]);
+      // On is the default, as in the original
+      for (const left of await money()) expect(left).toBeLessThan(50000);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("plays the same round in less time with Fast Computers, and at the usual pace without it", async () => {
+    vi.useFakeTimers();
+    const settings = { ...defaultSettings(), maxPlayers: 3, rounds: 1, maxWind: 0, cash: 50000 };
+    const STEP = 50;
+    /** Plays a game in which the human destroys itself with its first shot, and tells what the computers did after it. */
+    const play = async (fastComputers?: boolean) => {
+      const match = createSoloMatch(settings, "normal", { seed: 3, fastComputers });
+      const messages: ServerMessage[] = [];
+      const state = () => messages.filter((message) => message.type === "room").at(-1)?.state;
+      let fired = false;
+      let out: number | null = null;
+      let time = 0;
+      try {
+        match.api.subscribe((message) => {
+          messages.push(message);
+          if (message.type === "energy" && message.energy === 0) out ??= time;
+        });
+        match.api.send({ type: "resume", room: match.room, playerKey: match.playerKey });
+        await vi.advanceTimersByTimeAsync(0);
+        match.api.send({ type: "buy", weapon: "baby-nuke" });
+        match.api.send({ type: "ready" });
+        while (state()?.phase !== "finished" && time < 600000) {
+          if (!fired && state()?.turn?.player === 0) {
+            fired = true;
+            match.api.send({ type: "weapon", weapon: "baby-nuke" });
+            match.api.send({ type: "aim", angle: 90, power: 100 });
+            match.api.send({ type: "fire" });
+          }
+          await vi.advanceTimersByTimeAsync(STEP);
+          time += STEP;
+        }
+        expect(out).not.toBeNull();
+        const after = messages.slice(
+          messages.findIndex((message) => message.type === "energy" && message.energy === 0)
+        );
+        return {
+          took: time - out!,
+          // Every shot of the computers, where it went off and what it left of the tanks and the money
+          explosions: after.filter((message) => message.type === "explode"),
+          tanks: messages.filter((message) => message.type === "terrain").at(-1)?.tanks,
+          players: state()?.players
+        };
+      } finally {
+        match.close();
+      }
+    };
+    try {
+      const normal = await play();
+      const fast = await play(true);
+      expect(normal.explosions.length).toBeGreaterThan(1);
+      expect(fast.explosions).toEqual(normal.explosions);
+      expect(fast.tanks).toEqual(normal.tanks);
+      expect(fast.players).toEqual(normal.players);
+      // The blasts are shown at their usual pace: the flights and the thinking of the computers are what is shorter
+      expect(fast.took).toBeLessThan(normal.took * 0.75);
+      // Off is the default, as in the original: the round takes as long as it does when the setting is off
+      expect((await play(false)).took).toBe(normal.took);
+      expect(FAST_BOT_DELAY).toBeLessThan(BOT_DELAY);
+    } finally {
       vi.useRealTimers();
     }
   });
