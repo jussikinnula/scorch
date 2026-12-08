@@ -5,6 +5,8 @@
  * numbers are our own.
  */
 
+import { DEFAULT_PARACHUTE_THRESHOLD } from "./protocol";
+
 /**
  * What an accessory does:
  * - parachute: opens by itself when the tank falls far enough to be hurt, and takes the damage of the fall. One for a fall.
@@ -190,9 +192,10 @@ export const isTargeted = (accessory: Accessory) => accessory.kind === "guidance
 
 /**
  * A parachute opens only when the fall would take more energy than this from the tank, as in the
- * original, where it is the default of a setting of the player: a small fall is not worth a parachute.
+ * original, where it is the default of a setting of the player (the safety threshold): a small fall is
+ * not worth a parachute.
  */
-export const PARACHUTE_THRESHOLD = 5;
+export const PARACHUTE_THRESHOLD = DEFAULT_PARACHUTE_THRESHOLD;
 
 /** How much of itself a shield that repels loses for each projectile it pushes. Our own value. */
 export const REPEL_COST = 10;
