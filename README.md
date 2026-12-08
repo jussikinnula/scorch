@@ -28,11 +28,21 @@ There is no game yet. What works: a screen creates a hotseat room, phones join i
 | `test`         | Helpers of the tests, e.g. `startBackend`, which runs the real backend for a test                                                 |
 | `docs`         | The plan and the notes about the original game                                                                                    |
 | `CHANGELOG.md` | What changed in each version. The game shows it on the page "What's new" (`#/changelog`); how the version is chosen is at its top |
-| `tools`        | Scripts that are not part of the game: measuring the original game                                                                |
+| `tools`        | Scripts that are not part of the game: measuring the original game, making the icon and the preview picture                       |
 
 The frontend is a static site in GitHub Pages, which cannot serve the same page for every path. That is why the view is in the hash of the address (`client/routes.ts`): `#/screen/<room>`, `#/join/<token>`, `#/controller/<room>`, `#/play/<room>`, `#/online`, `#/online/new`, `#/solo` and `#/changelog`.
 
 The single player game (`#/solo`) needs no backend: it runs the rules of the backend (`server/rooms.ts`) in the browser, against computer players (`client/solo`). That is why `server/rooms.ts` and what it imports must not use anything that only Node has.
+
+## The icon and the preview picture
+
+The icon of the tab and the picture that a shared link shows are in `client/public`, which Vite copies to the site as it is, and `client/index.html` points to them.
+
+- `client/public/favicon.svg` is the icon, a tank on 16 by 16 pixels. `favicon.png` (32x32) and `apple-touch-icon.png` (180x180) are made of it.
+- `tools/pictures/preview.svg` is the picture, and `client/public/preview.png` (1200x630) is made of it. Its texts are the pixels of the fonts of the game as paths: `tools/pictures/text.py` writes such a path (it needs Python with Pillow).
+- After a change to either SVG, make the PNGs again with `bash tools/pictures/make.sh` (it needs ImageMagick 7) and commit them.
+
+The picture and the address of a shared link (`og:image`, `og:url`) are always those of production, also in the preview of a pull request, and every link to the game shows the same: the view is in the hash of the address, which a server never sees.
 
 ## Trying it with phones
 
