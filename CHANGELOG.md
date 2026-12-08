@@ -17,6 +17,7 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 ### Fixed
 
 - The trace of a Tracer, and of every shot with Trace Paths on, is a clean thin line instead of dots far apart.
+- The cloud of a Stormy sky has a smooth wavy edge as in the original, instead of a jagged one.
 
 ## 0.18.1 – 2026-12-06
 

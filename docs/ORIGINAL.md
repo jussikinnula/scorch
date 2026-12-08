@@ -463,7 +463,7 @@ Measured from screenshots of the original in 640x480 with the status bar on, eac
   - Plain: one dark blue, #24247d.
   - Shaded: pure blue (#0000ff) at the top, 4 lighter in red and green every 15.5 rows, to about #7575ff at the bottom.
   - Stars: #141428 with points of every grey from #1c1c1c to about #d0d0d0, 35 in a thousand pixels at the top and fewer down to about 9 at the bottom.
-  - Stormy: blue from #20209a at the top, 4 darker every 49 rows, to #000079 at the bottom, under a band of cloud from black at the top edge, 8 lighter every 2 rows, to a ragged edge about 24 rows down at #616161.
+  - Stormy: blue from #20209a at the top, 4 darker every 49 rows, to #000079 at the bottom, under a band of cloud from black at the top edge, 8 lighter every 2 rows, down to its edge, which is a gentle wave 17 to 28 rows down with a crest or a hollow every 35 to 50 pixels (read from two screenshots; SCORCH draws such a wave by chance, `stormEdge` in `client/components/Scenery.ts`).
   - Sunset: bands about 15.7 rows high, from #2c2c8a at the top through #7575ff (row 126), #ff5151 (row 282) and #ff962c (row 345) downwards, down to yellow at the bottom. Some sunsets have a yellow (#ffff00) sun of about 215 pixels' radius whose middle is at the middle of the bottom edge, and some do not: in screenshots of other rounds the bands go on to the bottom where the sun would be.
   - Cavern has a ceiling of dirt over a dark sky in the hue of the dirt, which changes how the field is made. Black is black, and Random never chose it.
 

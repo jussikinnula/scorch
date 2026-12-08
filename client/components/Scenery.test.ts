@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { Scenery, SKIES } from "../../shared/protocol";
-import { DIRT_COLORS, dirtColor, drawScenery } from "./Scenery";
+import { createRandom } from "../../shared/sim/random";
+import { DIRT_COLORS, dirtColor, drawScenery, stormEdge } from "./Scenery";
 import { windText } from "./Wind";
 
 /** A canvas that only remembers what was filled, and with what. */
@@ -88,5 +89,25 @@ describe("the wind", () => {
     expect(windText(0)).toBe("No Wind");
     expect(windText(88)).toBe("Wind: 88 ▶");
     expect(windText(-45)).toBe("◀ Wind: 45");
+  });
+});
+
+describe("stormEdge", () => {
+  it("is a gentle wave as that of the original: 17 to 28 rows deep, and never a step of more than a row", () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const edge = stormEdge(createRandom(seed));
+      expect(edge).toHaveLength(635);
+      expect(Math.min(...edge)).toBeGreaterThanOrEqual(17);
+      expect(Math.max(...edge)).toBeLessThanOrEqual(28);
+      edge.forEach((depth, i) => {
+        if (i > 0) expect(Math.abs(depth - edge[i - 1])).toBeLessThanOrEqual(1);
+      });
+      // It does wave: not one level line
+      expect(Math.max(...edge) - Math.min(...edge)).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it("is the same for the same round", () => {
+    expect(stormEdge(createRandom(7))).toEqual(stormEdge(createRandom(7)));
   });
 });
