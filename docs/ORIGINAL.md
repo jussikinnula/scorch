@@ -475,9 +475,10 @@ Measured with Trace Paths on and no wind, a Digger and a Napalm fired at 60 degr
 
 - **A trace is a dot in the colour of the tank for each step of the flight**: a line a pixel wide where the shot is slow, and dots apart where it is fast.
 - **The trace ends where the shot lands.** The tunnels of a Digger and the fire of a Napalm leave no trace: only the flight to the ground does.
-- Not measured: whether a roller leaves a trace as it rolls, and the bombs that a MIRV or a Funky Bomb throws.
+- A roller leaves no trace as it rolls. This is not measured here: it is as the owner of the project remembers the original, and it agrees with the trace ending where the shot lands.
+- Not measured: the bombs that a MIRV or a Funky Bomb throws.
 
-SCORCH is told where a projectile is every three steps of its flight, so it draws the trace as a thin line through those places (`traceLook` in `client/components/Field.tsx`). The server tells what has landed and digs, spills or pours with `landed`, and its path is not traced. A roller is traced as it rolls, and the bombs of a Funky Bomb have a pale trace of their own that fades: our own choices.
+SCORCH is told where a projectile is every three steps of its flight, so it draws the trace as a thin line through those places (`traceLook` in `client/components/Field.tsx`). The server tells what has landed and digs, rolls, spills or pours with `landed`, and its path is not traced. The bombs of a Funky Bomb have a pale trace of their own that fades: our own choice.
 
 ### Walls
 

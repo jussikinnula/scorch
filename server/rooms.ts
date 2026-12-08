@@ -1376,15 +1376,15 @@ class Rooms<Member> {
         const shots = room.shots
           // What waits to land, to settle or to be thrown is not in the air
           .filter((shot) => !shot.landing && !shot.settlement && !shot.wait)
-          .map(({ id, owner, weapon, x, y, part, walk, spill, pour }) => ({
+          .map(({ id, owner, weapon, x, y, part, walk, spill, pour, roll }) => ({
             id,
             owner,
             weapon,
             x: Math.round(x),
             y: Math.round(y),
             ...(part === undefined ? {} : { part }),
-            // What digs, spills or pours has landed: its path is not traced from there on
-            ...(walk || spill || pour ? { landed: true as const } : {})
+            // What digs, rolls, spills or pours has landed: its path is not traced from there on
+            ...(walk || roll || spill || pour ? { landed: true as const } : {})
           }));
         this.show(room, { type: "shots", shots });
       }

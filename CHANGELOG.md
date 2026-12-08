@@ -17,7 +17,7 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 ### Fixed
 
 - The trace of a Tracer, and of every shot with Trace Paths on, is a clean thin line instead of dots far apart.
-- The trace of a shot ends where it lands, as in the original: the tunnels of a digger or a sandhog are no longer traced.
+- The trace of a shot ends where it lands, as in the original: the tunnels of a digger or a sandhog and the way of a roller along the ground are no longer traced.
 - The cloud of a Stormy sky has a smooth wavy edge as in the original, instead of a jagged one.
 
 ## 0.19.0 – 2026-12-08

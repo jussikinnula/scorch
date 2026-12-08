@@ -402,8 +402,8 @@ export interface ShotState {
    */
   part?: number;
   /**
-   * It has come down and does its work in the ground: the head of a tunnel of a digger or a sandhog, or
-   * what spills or pours out. Its path is not traced from there on: in the original the trace of a shot
+   * It has come down and does its work on or in the ground: the head of a tunnel of a digger or a sandhog,
+   * a roller that rolls, or what spills or pours out. Its path is not traced from there on: in the original the trace of a shot
    * ends where it lands.
    */
   landed?: true;
