@@ -1,7 +1,7 @@
 import React from "react";
 
 import { setSound, useSound } from "../sound/sound";
-import { EffectsIcon, MusicIcon } from "./Icons";
+import { EffectsIcon, FlightToneIcon, MusicIcon } from "./Icons";
 
 interface Props {
   className?: string;
@@ -9,9 +9,9 @@ interface Props {
   compact?: boolean;
 }
 
-/** The switches of the music and of the sound effects of this device. */
+/** The switches of the music, of the sound effects and of the flight tone of this device. */
 export default function SoundControls({ className, compact = false }: Props) {
-  const { music, effects } = useSound();
+  const { music, effects, flightTone } = useSound();
   return (
     <div className={`sound${className ? ` ${className}` : ""}`} role="group" aria-label="Sound">
       <button
@@ -33,6 +33,18 @@ export default function SoundControls({ className, compact = false }: Props) {
         onClick={() => setSound({ effects: !effects })}
       >
         {compact ? <EffectsIcon off={!effects} /> : `Effects ${effects ? "on" : "off"}`}
+      </button>
+      {/* The flight tone is one of the effects: with them off there is nothing to turn on */}
+      <button
+        type="button"
+        className={`button button--small${compact ? " button--icon" : ""}${flightTone ? " button--chosen" : ""}`}
+        aria-pressed={flightTone}
+        aria-label={`Flight tone ${flightTone ? "on" : "off"}`}
+        title={`Flight tone ${flightTone ? "on" : "off"}: a tone that follows the height of what flies`}
+        disabled={!effects}
+        onClick={() => setSound({ flightTone: !flightTone })}
+      >
+        {compact ? <FlightToneIcon off={!flightTone} /> : `Tone ${flightTone ? "on" : "off"}`}
       </button>
     </div>
   );

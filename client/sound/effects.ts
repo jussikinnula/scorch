@@ -1,14 +1,32 @@
+import type { LaunchSound } from "./events";
+
 /**
- * The sound effects, made in the browser: a thump for a shot, a rumble for an explosion and a click
- * for what lands without exploding. They are the first, general ones (docs/PLAN.md, 3.7).
+ * The sound effects, made in the browser: a sound for a shot by the sort of the weapon, a rumble for
+ * an explosion, a click for what lands without exploding, and the sounds of what happens to the tanks
+ * and to the dirt (docs/PLAN.md, 3.7). Which of them is made when is told in events.ts.
  */
 
 /** How loud the effects are all together, from 0 to 1. */
 export const EFFECTS_VOLUME = 0.3;
 /** The least time between two clicks, in milliseconds: many things that land at once are one click. */
 const CLICK_GAP = 80;
+/**
+ * The least time between two of the same sound of a tank, of the dirt or of a shot, in milliseconds:
+ * what happens to many at once is heard once, and not as many times as loud.
+ */
+const SAME_GAP = 90;
+/** How loud the flight tone is, before the volume of all the effects: it is on for long, so it is quiet. */
+const FLIGHT_VOLUME = 0.07;
+/** How long the flight tone goes on after its pitch was last told, in seconds: it never hangs when the telling stops. */
+const FLIGHT_HOLD = 0.25;
 
 type AudioContextClass = typeof AudioContext;
+
+/** Takes away what was set to happen to a value, without a jump where the browser can hold it. */
+function hold(param: AudioParam, at: number) {
+  if (typeof param.cancelAndHoldAtTime === "function") param.cancelAndHoldAtTime(at);
+  else param.cancelScheduledValues(at);
+}
 
 export class Effects {
   private enabled = false;
@@ -16,10 +34,22 @@ export class Effects {
   private out: GainNode | null = null;
   private noise: AudioBuffer | null = null;
   private clicked = 0;
+  /** When each of the sounds that are not repeated at once was last made. */
+  private made = new Map<string, number>();
+  private flightTone = false;
+  /** The one voice of the flight tone, once it has been heard: it is silent between the shots. */
+  private flying: { oscillator: OscillatorNode; gain: GainNode } | null = null;
 
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
     if (enabled) this.touched();
+    else this.flight(null);
+  }
+
+  /** Whether a projectile in flight is heard as a tone (see flight). */
+  setFlightTone(enabled: boolean) {
+    this.flightTone = enabled;
+    if (!enabled) this.flight(null);
   }
 
   /** The user touched the page: a browser lets sound be made only after that. */
@@ -27,14 +57,193 @@ export class Effects {
     if (this.enabled && this.context?.state === "suspended") void this.context.resume();
   }
 
-  /** A tank fires: a short thump that falls in pitch, with a puff of noise. */
-  fire() {
+  /**
+   * A tank fires. Each sort of weapon has a sound of its own, all of them short: a pop for the smallest
+   * missile, a thump for an ordinary one, a deep boom for a heavy one, a thump with a chirp for what
+   * splits, a hollow knock for a roller, a dull thud for what moves dirt, a whoosh for napalm and a
+   * blip for a tracer.
+   */
+  launch(sound: LaunchSound) {
+    if (sound === "none" || this.often(`launch-${sound}`)) return;
     const audio = this.audio();
     if (!audio) return;
     const { context, out } = audio;
     const now = context.currentTime;
-    this.tone(context, out, "triangle", 180, 45, now, 0.22, 0.9);
-    this.rumble(context, out, 1800, 300, now, 0.18, 0.5);
+    if (sound === "pop") {
+      this.tone(context, out, "triangle", 520, 170, now, 0.07, 0.5);
+      this.rumble(context, out, 3000, 800, now, 0.05, 0.25);
+    } else if (sound === "heavy") {
+      this.tone(context, out, "triangle", 120, 32, now, 0.4, 0.9);
+      this.tone(context, out, "sine", 60, 28, now, 0.5, 0.5);
+      this.rumble(context, out, 1200, 150, now, 0.35, 0.6);
+    } else if (sound === "cluster") {
+      this.tone(context, out, "triangle", 200, 60, now, 0.2, 0.7);
+      this.rumble(context, out, 1800, 300, now, 0.15, 0.4);
+      this.tone(context, out, "square", 300, 900, now + 0.02, 0.12, 0.12);
+    } else if (sound === "roller") {
+      this.tone(context, out, "sine", 140, 70, now, 0.18, 0.8);
+      this.tone(context, out, "sine", 110, 60, now + 0.09, 0.14, 0.4);
+    } else if (sound === "earth") {
+      this.tone(context, out, "sine", 90, 40, now, 0.2, 0.6);
+      this.rumble(context, out, 700, 120, now, 0.25, 0.7);
+    } else if (sound === "napalm") {
+      this.tone(context, out, "triangle", 150, 50, now, 0.15, 0.5);
+      // The filter opens and does not close: a whoosh
+      this.rumble(context, out, 400, 2600, now, 0.3, 0.45);
+    } else if (sound === "tracer") {
+      this.tone(context, out, "square", 1400, 700, now, 0.08, 0.18);
+    } else {
+      this.tone(context, out, "triangle", 180, 45, now, 0.22, 0.9);
+      this.rumble(context, out, 1800, 300, now, 0.18, 0.5);
+    }
+  }
+
+  /**
+   * A tank falls: a whistle that sinks for as long as the tank is shown falling, and a thud when it
+   * lands, the heavier the further it fell. A short fall is only the thud.
+   *
+   * @param time How long the tank falls, in seconds.
+   */
+  fall(time: number) {
+    if (this.often("fall")) return;
+    const audio = this.audio();
+    if (!audio) return;
+    const { context, out } = audio;
+    const now = context.currentTime;
+    const long = Math.min(1.5, Math.max(0, time));
+    const size = Math.min(1, long / 0.7);
+    if (long > 0.2) this.whistle(context, out, 900, 900 - 500 * size, now, long, 0.14);
+    this.tone(context, out, "sine", 95, 35, now + long, 0.16, 0.4 + 0.4 * size);
+    this.rumble(context, out, 500, 100, now + long, 0.12, 0.25 + 0.25 * size);
+  }
+
+  /** A tank is destroyed: a crunch and a buzz that sinks. The explosion of the tank comes a moment later. */
+  destroyed() {
+    if (this.often("destroyed")) return;
+    const audio = this.audio();
+    if (!audio) return;
+    const { context, out } = audio;
+    const now = context.currentTime;
+    this.rumble(context, out, 3000, 200, now, 0.25, 0.6);
+    this.tone(context, out, "square", 220, 40, now, 0.45, 0.25);
+  }
+
+  /** A shield takes a hit and holds: a short ring, as of metal. */
+  shieldHit() {
+    if (this.often("shield-hit")) return;
+    const audio = this.audio();
+    if (!audio) return;
+    const { context, out } = audio;
+    const now = context.currentTime;
+    this.tone(context, out, "sine", 1320, 1250, now, 0.2, 0.3);
+    this.tone(context, out, "sine", 1980, 1900, now, 0.14, 0.15);
+    this.rumble(context, out, 5000, 2000, now, 0.03, 0.2);
+  }
+
+  /** A shield is gone: a tone that sinks away, with a few sparks. */
+  shieldDown() {
+    if (this.often("shield-down")) return;
+    const audio = this.audio();
+    if (!audio) return;
+    const { context, out } = audio;
+    const now = context.currentTime;
+    this.tone(context, out, "sawtooth", 900, 120, now, 0.35, 0.2);
+    this.crackle(context, out, now, 0.25, 0.3);
+  }
+
+  /** A Force Shield throws a projectile back: a springy tone that jumps up. */
+  bounce() {
+    if (this.often("bounce")) return;
+    const audio = this.audio();
+    if (!audio) return;
+    const { context, out } = audio;
+    const now = context.currentTime;
+    this.tone(context, out, "triangle", 350, 1100, now, 0.14, 0.35);
+    this.tone(context, out, "sine", 1600, 1500, now + 0.02, 0.1, 0.12);
+  }
+
+  /** A Mag Deflector pushes a projectile away: a low hum that swells upwards. */
+  push() {
+    if (this.often("push")) return;
+    const audio = this.audio();
+    if (!audio) return;
+    const { context, out } = audio;
+    const now = context.currentTime;
+    this.tone(context, out, "sawtooth", 140, 260, now, 0.3, 0.2);
+    this.tone(context, out, "square", 70, 130, now, 0.3, 0.12);
+  }
+
+  /**
+   * Dirt lands: a soft, dull thud with no pitch, longer the more of it there is.
+   *
+   * @param amount How much dirt, from 0 (a little) to 1 (a lot).
+   */
+  dirt(amount: number) {
+    if (this.often("dirt")) return;
+    const audio = this.audio();
+    if (!audio) return;
+    const { context, out } = audio;
+    const size = Math.min(1, Math.max(0, amount));
+    this.rumble(context, out, 500, 90, context.currentTime, 0.25 + 0.35 * size, 0.35 + 0.3 * size);
+  }
+
+  /** Lightning strikes: a sharp crack, then thunder that rolls away. */
+  thunder() {
+    if (this.often("thunder")) return;
+    const audio = this.audio();
+    if (!audio) return;
+    const { context, out } = audio;
+    const now = context.currentTime;
+    this.rumble(context, out, 7000, 900, now, 0.08, 0.8);
+    this.tone(context, out, "sawtooth", 2400, 200, now, 0.1, 0.15);
+    this.rumble(context, out, 500, 60, now + 0.05, 1.4, 0.6);
+    this.rumble(context, out, 300, 50, now + 0.35, 1, 0.35);
+  }
+
+  /**
+   * The flight tone of the original: one tone for as long as something flies, whose pitch is told
+   * again and again and glides from one telling to the next. It has one voice however many fly, and
+   * it dies away by itself a moment after the last telling. It is a setting of its own, off until it is
+   * turned on, and is not heard when the effects are off.
+   *
+   * @param pitch In hertz, or null when nothing flies.
+   */
+  flight(pitch: number | null) {
+    if (pitch === null || !this.flightTone || !this.enabled) {
+      if (!this.flying || !this.context) return;
+      const now = this.context.currentTime;
+      hold(this.flying.gain.gain, now);
+      this.flying.gain.gain.setTargetAtTime(0, now, 0.02);
+      return;
+    }
+    const audio = this.audio();
+    if (!audio) return;
+    const { context, out } = audio;
+    const now = context.currentTime;
+    try {
+      if (!this.flying) {
+        // A square wave, as of the PC speaker, dulled a little so that it does not sting
+        const oscillator = context.createOscillator();
+        oscillator.type = "square";
+        oscillator.frequency.setValueAtTime(pitch, now);
+        const filter = context.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.value = 2400;
+        const gain = context.createGain();
+        gain.gain.setValueAtTime(0, now);
+        oscillator.connect(filter).connect(gain).connect(out);
+        oscillator.start(now);
+        this.flying = { oscillator, gain };
+      }
+      const { oscillator, gain } = this.flying;
+      hold(oscillator.frequency, now);
+      oscillator.frequency.setTargetAtTime(pitch, now, 0.03);
+      hold(gain.gain, now);
+      gain.gain.setTargetAtTime(FLIGHT_VOLUME, now, 0.02);
+      gain.gain.setTargetAtTime(0, now + FLIGHT_HOLD, 0.04);
+    } catch {
+      // No tone, then: the game goes on without it
+    }
   }
 
   /** Something explodes: a rumble that is longer and deeper the larger the explosion. */
@@ -145,6 +354,15 @@ export class Effects {
     this.tone(context, out, "square", 1100, 500, context.currentTime, 0.04, 0.25);
   }
 
+  /** Whether a sound was made only just now, and so is not made again. When not, it counts as made now. */
+  private often(sound: string) {
+    if (!this.enabled) return true;
+    const now = performance.now();
+    if (now - (this.made.get(sound) ?? -Infinity) < SAME_GAP) return true;
+    this.made.set(sound, now);
+    return false;
+  }
+
   /** What the sounds are made with, when the effects are on and the browser can make sound. */
   private audio() {
     if (!this.enabled) return null;
@@ -188,6 +406,30 @@ export class Effects {
     oscillator.frequency.setValueAtTime(from, at);
     oscillator.frequency.exponentialRampToValueAtTime(to, at + time);
     gain.gain.setValueAtTime(volume, at);
+    gain.gain.exponentialRampToValueAtTime(0.001, at + time);
+    oscillator.connect(gain).connect(out);
+    oscillator.start(at);
+    oscillator.stop(at + time + 0.02);
+  }
+
+  /** A whistle: a pure tone that comes in softly, slides from one pitch to another and is let go at the end. */
+  private whistle(
+    context: AudioContext,
+    out: AudioNode,
+    from: number,
+    to: number,
+    at: number,
+    time: number,
+    volume: number
+  ) {
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(from, at);
+    oscillator.frequency.exponentialRampToValueAtTime(to, at + time);
+    gain.gain.setValueAtTime(0.001, at);
+    gain.gain.linearRampToValueAtTime(volume, at + 0.04);
+    gain.gain.setValueAtTime(volume, at + time * 0.8);
     gain.gain.exponentialRampToValueAtTime(0.001, at + time);
     oscillator.connect(gain).connect(out);
     oscillator.start(at);

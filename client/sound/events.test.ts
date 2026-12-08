@@ -1,9 +1,35 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { explosionSound, landed, launched, thrown } from "./events";
+import { TankState } from "../../shared/protocol";
+import { WEAPONS } from "../../shared/weapons";
+import {
+  absorbed,
+  explosionSound,
+  fallTime,
+  FLIGHT_LOW,
+  FLIGHT_OCTAVES,
+  flightPitch,
+  landed,
+  launched,
+  launchSound,
+  settleDirt,
+  tankSounds,
+  thrown
+} from "./events";
 
 const shot = (id: number, x: number, y: number, part?: number) => ({ id, owner: 0, weapon: "missile", x, y, part });
+const tank = (id: number, changed: Partial<TankState> = {}): TankState => ({
+  id,
+  x: 300,
+  y: 400,
+  angle: 90,
+  power: 500,
+  energy: 100,
+  shield: 0,
+  shieldMax: 0,
+  ...changed
+});
 
 describe("the sounds of the field", () => {
   const tanks = [
@@ -12,17 +38,57 @@ describe("the sounds of the field", () => {
   ];
 
   it("hear a shot when a new projectile appears at a tank", () => {
-    expect(launched([], [shot(1, 130, 370)], tanks)).toBe(1);
+    expect(launched([], [shot(1, 130, 370)], tanks)).toEqual(["missile"]);
     // The same one a moment later is not new
-    expect(launched([shot(1, 130, 370)], [shot(1, 180, 320)], tanks)).toBe(0);
-    // Two tanks fire at the same moment
-    expect(launched([], [shot(1, 130, 370), shot(2, 880, 280)], tanks)).toBe(2);
+    expect(launched([shot(1, 130, 370)], [shot(1, 180, 320)], tanks)).toEqual([]);
+    // Two tanks fire at the same moment, each its own weapon
+    expect(launched([], [shot(1, 130, 370), { ...shot(2, 880, 280), weapon: "nuke" }], tanks)).toEqual([
+      "missile",
+      "nuke"
+    ]);
   });
 
   it("do not hear a shot when a weapon splits in the air or throws its bombs", () => {
     const before = [shot(1, 500, 80)];
-    expect(launched(before, [shot(1, 505, 80), shot(2, 505, 80), shot(3, 505, 80)], tanks)).toBe(0);
-    expect(launched([], [shot(5, 110, 395, 0), shot(6, 110, 395, 1)], tanks)).toBe(0);
+    expect(launched(before, [shot(1, 505, 80), shot(2, 505, 80), shot(3, 505, 80)], tanks)).toEqual([]);
+    expect(launched([], [shot(5, 110, 395, 0), shot(6, 110, 395, 1)], tanks)).toEqual([]);
+  });
+
+  it("fire each sort of weapon with a sound of its own", () => {
+    // The missiles by their size: a Baby Missile is a pop, a Nuke is not
+    expect(launchSound("baby-missile")).toBe("pop");
+    expect(launchSound("missile")).toBe("shot");
+    expect(launchSound("baby-nuke")).toBe("heavy");
+    expect(launchSound("nuke")).toBe("heavy");
+    for (const weapon of ["mirv", "deaths-head", "leap-frog", "funky-bomb"])
+      expect(launchSound(weapon)).toBe("cluster");
+    for (const weapon of ["baby-roller", "roller", "heavy-roller"]) expect(launchSound(weapon)).toBe("roller");
+    for (const weapon of ["dirt-clod", "ton-of-dirt", "liquid-dirt", "riot-bomb", "baby-digger", "heavy-sandhog"]) {
+      expect(launchSound(weapon)).toBe("earth");
+    }
+    expect(launchSound("earth-disrupter")).toBe("earth");
+    expect(launchSound("napalm")).toBe("napalm");
+    expect(launchSound("hot-napalm")).toBe("napalm");
+    expect(launchSound("tracer")).toBe("tracer");
+    expect(launchSound("smoke-tracer")).toBe("tracer");
+    // What is not thrown has the sound of what it does, and none of being fired
+    for (const weapon of ["laser", "plasma-blast", "riot-charge", "dirt-charge"])
+      expect(launchSound(weapon)).toBe("none");
+    // A weapon this client does not know is still heard
+    expect(launchSound("no-such")).toBe("shot");
+    // Every weapon there is has a sound, or is one of those that are not thrown
+    const sounds = new Set(WEAPONS.map((weapon) => launchSound(weapon.id)));
+    expect([...sounds].sort()).toEqual([
+      "cluster",
+      "earth",
+      "heavy",
+      "napalm",
+      "none",
+      "pop",
+      "roller",
+      "shot",
+      "tracer"
+    ]);
   });
 
   it("count what ended on the field, and not what flew out of it", () => {
@@ -43,9 +109,13 @@ describe("the sounds of the field", () => {
     expect(explosionSound("heavy-roller", 90)).toBe("explosion");
     expect(explosionSound("funky-bomb", 40)).toBe("explosion");
     expect(explosionSound("sandhog", 24)).toBe("explosion");
-    // The flash where a sandhog starts to dig, dirt, riot weapons and diggers
+    // Dirt that lands is a thud: the dirt weapons, Liquid Dirt and a Dirt Charge
+    expect(explosionSound("dirt-ball", 70)).toBe("dirt");
+    expect(explosionSound("liquid-dirt", 10)).toBe("dirt");
+    expect(explosionSound("dirt-charge", 6)).toBe("dirt");
+    // The flash where a sandhog starts to dig, riot weapons and diggers
     expect(explosionSound("sandhog", 6)).toBe("click");
-    expect(explosionSound("dirt-ball", 70)).toBe("click");
+    expect(explosionSound("riot-charge", 6)).toBe("click");
     expect(explosionSound("riot-bomb", 60)).toBe("click");
     expect(explosionSound("baby-digger", 6)).toBe("click");
     expect(explosionSound("earth-disrupter", 16)).toBe("click");
@@ -65,5 +135,120 @@ describe("the sounds of the field", () => {
     expect(thrown([bomb], first, [shot(2, 515, 275, 0)])).toEqual([200]);
     // A shot that is not a thrown bomb has no whine
     expect(thrown([], [bomb], [shot(1, 520, 310)])).toEqual([]);
+  });
+
+  it("hear a tank that falls, and one that is destroyed", () => {
+    expect(tankSounds([tank(0)], [tank(0, { y: 460 })], false)).toEqual([{ sound: "fall", drop: 60 }]);
+    // A tank that sinks a little with the ground, or stays, or is lifted to a new place, does not fall
+    expect(tankSounds([tank(0)], [tank(0, { y: 405 })], true)).toEqual([]);
+    expect(tankSounds([tank(0)], [tank(0)], true)).toEqual([]);
+    expect(tankSounds([tank(0)], [tank(0, { y: 300 })], false)).toEqual([]);
+    expect(tankSounds([tank(0)], [tank(0, { energy: 0 })], true)).toEqual([{ sound: "destroyed" }]);
+    // Damage that leaves it standing has the sound of the explosion only, and a wreck is destroyed only once
+    expect(tankSounds([tank(0)], [tank(0, { energy: 40 })], true)).toEqual([]);
+    expect(tankSounds([tank(0, { energy: 0 })], [tank(0, { energy: 0 })], true)).toEqual([]);
+    // Each tank by its own id, and one that is new is not heard
+    expect(tankSounds([tank(1)], [tank(0, { y: 500 }), tank(1, { energy: 0, y: 500 })], true)).toEqual([
+      { sound: "destroyed" },
+      { sound: "fall", drop: 100 }
+    ]);
+  });
+
+  it("hear a shield that an explosion hits, and one that is gone", () => {
+    const up = { shield: 100, shieldMax: 100 };
+    expect(tankSounds([tank(0, up)], [tank(0, { ...up, shield: 70 })], true)).toEqual([{ sound: "shield-hit" }]);
+    expect(tankSounds([tank(0, up)], [tank(0)], true)).toEqual([{ sound: "shield-down" }]);
+    // A shield that is put up, or as it was, is not hit
+    expect(tankSounds([tank(0)], [tank(0, up)], true)).toEqual([]);
+    expect(tankSounds([tank(0, up)], [tank(0, up)], true)).toEqual([]);
+    // A weaker shield put up in place of a stronger one is not a hit either
+    expect(tankSounds([tank(0, up)], [tank(0, { shield: 60, shieldMax: 60 })], true)).toEqual([]);
+    // With nothing going off, a plain shield that is weaker stopped a projectile earlier, or was taken down: not now
+    expect(tankSounds([tank(0, up)], [tank(0, { ...up, shield: 90 })], false)).toEqual([]);
+    expect(tankSounds([tank(0, up)], [tank(0)], false)).toEqual([]);
+  });
+
+  it("hear a Force Shield throw a projectile back and a Mag Deflector push one away", () => {
+    const force = { shield: 100, shieldMax: 100, deflects: true };
+    const mag = { shield: 100, shieldMax: 100, repels: 3 };
+    expect(tankSounds([tank(0, force)], [tank(0, { ...force, shield: 90 })], false)).toEqual([{ sound: "bounce" }]);
+    expect(tankSounds([tank(0, mag)], [tank(0, { ...mag, shield: 95 })], false)).toEqual([{ sound: "push" }]);
+    // The last of the shield went with it
+    expect(tankSounds([tank(0, { ...force, shield: 5 })], [tank(0)], false)).toEqual([
+      { sound: "bounce" },
+      { sound: "shield-down" }
+    ]);
+    // In an explosion such a shield is hit as any other
+    expect(tankSounds([tank(0, force)], [tank(0, { ...force, shield: 60 })], true)).toEqual([{ sound: "shield-hit" }]);
+  });
+
+  it("tell how long a tank falls, as the field shows it", () => {
+    expect(fallTime(0)).toBe(0);
+    // At 900 pixels a second faster each second: 450 pixels in a second
+    expect(fallTime(450)).toBeCloseTo(1);
+    expect(fallTime(112.5)).toBeCloseTo(0.5);
+  });
+
+  it("hear a projectile that a plain shield stopped", () => {
+    const shielded = [tank(0), tank(1, { x: 600, y: 400, shield: 50, shieldMax: 50 })];
+    const coming = [shot(1, 540, 340)];
+    const near = [shot(1, 560, 360)];
+    // It was flying at the shield, and is gone
+    expect(absorbed(coming, near, [], shielded)).toBe(1);
+    // It is still there, or it flew another way, or nothing tells where it was going
+    expect(absorbed(coming, near, [shot(1, 580, 380)], shielded)).toBe(0);
+    expect(absorbed([shot(1, 580, 340)], near, [], shielded)).toBe(0);
+    expect(absorbed([], near, [], shielded)).toBe(0);
+    // No shield, the shield of the one who fired, a wreck, and the shields that turn a projectile away
+    expect(absorbed(coming, near, [], [tank(0), tank(1, { x: 600 })])).toBe(0);
+    expect(absorbed(coming, near, [], [tank(0, { x: 600, shield: 50, shieldMax: 50 })])).toBe(0);
+    expect(absorbed(coming, near, [], [tank(1, { x: 600, shield: 50, shieldMax: 50, energy: 0 })])).toBe(0);
+    expect(absorbed(coming, near, [], [tank(1, { x: 600, shield: 50, shieldMax: 50, deflects: true })])).toBe(0);
+    expect(absorbed(coming, near, [], [tank(1, { x: 600, shield: 50, shieldMax: 50, repels: 3 })])).toBe(0);
+    // What has landed and digs is not flying into anything
+    expect(absorbed(coming, [{ ...near[0], landed: true as const }], [], shielded)).toBe(0);
+  });
+
+  it("hear the dirt that falls when the terrain settles", () => {
+    const height = 100;
+    const ground = () => [
+      [60, 100],
+      [60, 100],
+      [60, 100],
+      [60, 100]
+    ];
+    // A hole at the surface leaves nothing in the air
+    const open = ground();
+    expect(settleDirt(open, [{ op: "carve", x: 1, y: 60, r: 1 }, { op: "settle" }], height)).toBe(0);
+    // A hole under the surface does: the dirt over it falls, in each column of the hole
+    const cave = ground();
+    expect(settleDirt(cave, [{ op: "carve", x: 1, y: 80, r: 1 }, { op: "settle" }], height)).toBe(3);
+    expect(cave[1]).toEqual([63, 100]);
+    // Without settling nothing falls, and the changes are still made
+    const hanging = ground();
+    expect(settleDirt(hanging, [{ op: "carve", x: 1, y: 80, r: 1 }], height)).toBe(0);
+    expect(hanging[1]).toEqual([60, 79, 82, 100]);
+    expect(settleDirt(hanging, [{ op: "settle" }], height)).toBe(3);
+    expect(settleDirt(hanging, [{ op: "settle" }], height)).toBe(0);
+  });
+
+  it("raise the flight tone with the height of the highest projectile", () => {
+    const height = 720;
+    expect(flightPitch([], height)).toBeNull();
+    // At the bottom of the field the lowest pitch, at its top three octaves higher, an octave for each third
+    expect(flightPitch([shot(1, 100, 720)], height)).toBeCloseTo(FLIGHT_LOW);
+    expect(flightPitch([shot(1, 100, 480)], height)).toBeCloseTo(FLIGHT_LOW * 2);
+    expect(flightPitch([shot(1, 100, 0)], height)).toBeCloseTo(FLIGHT_LOW * 2 ** FLIGHT_OCTAVES);
+    // Where it is sideways does not matter, and of many the highest is heard
+    expect(flightPitch([shot(1, 900, 480)], height)).toBeCloseTo(FLIGHT_LOW * 2);
+    expect(flightPitch([shot(1, 100, 700), shot(2, 100, 240)], height)).toBeCloseTo(FLIGHT_LOW * 4);
+    // Above the field it rises a little more and then stays; below the field it does not sink further
+    const above = flightPitch([shot(1, 100, -5000)], height)!;
+    expect(above).toBeGreaterThan(FLIGHT_LOW * 2 ** FLIGHT_OCTAVES);
+    expect(above).toBeLessThan(FLIGHT_LOW * 2 ** (FLIGHT_OCTAVES + 1));
+    expect(flightPitch([shot(1, 100, -9000)], height)).toBe(above);
+    expect(flightPitch([shot(1, 100, 900)], height)).toBeCloseTo(FLIGHT_LOW);
+    // What digs or rolls after it has landed has no tone, nor do the bombs a weapon threw
+    expect(flightPitch([{ ...shot(1, 100, 300), landed: true as const }, shot(2, 100, 300, 0)], height)).toBeNull();
   });
 });

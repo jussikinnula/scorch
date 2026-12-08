@@ -8,7 +8,7 @@ import SoundControls from "./SoundControls";
 describe("SoundControls", () => {
   afterEach(() => {
     cleanup();
-    setSound({ music: false, effects: true });
+    setSound({ music: false, effects: true, flightTone: false });
   });
 
   it("as pictures, keeps the names and the states of the switches", () => {
@@ -38,6 +38,26 @@ describe("SoundControls", () => {
     expect(screen.getAllByRole("button", { name: "Music on" })).toHaveLength(2);
     fireEvent.click(screen.getAllByRole("button", { name: "Effects on" })[1]);
     expect(screen.getAllByRole("button", { name: "Effects off" })).toHaveLength(2);
-    expect(JSON.parse(window.localStorage.getItem("scorch.sound") ?? "{}")).toEqual({ music: true, effects: false });
+    expect(JSON.parse(window.localStorage.getItem("scorch.sound") ?? "{}")).toEqual({
+      music: true,
+      effects: false,
+      flightTone: false
+    });
+  });
+
+  it("has the flight tone off until it is turned on, and remembers it", () => {
+    render(<SoundControls />);
+    const tone = screen.getByRole("button", { name: "Flight tone off" });
+    expect(tone).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(tone);
+    expect(screen.getByRole("button", { name: "Flight tone on" })).toHaveAttribute("aria-pressed", "true");
+    expect(JSON.parse(window.localStorage.getItem("scorch.sound") ?? "{}")).toMatchObject({ flightTone: true });
+  });
+
+  it("does not offer the flight tone while the effects are off: it is one of them", () => {
+    render(<SoundControls compact />);
+    expect(screen.getByRole("button", { name: "Flight tone off" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Effects on" }));
+    expect(screen.getByRole("button", { name: "Flight tone off" })).toBeDisabled();
   });
 });
