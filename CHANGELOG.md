@@ -18,10 +18,6 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 - Two new pieces of music play during the rounds, among the four there were.
 
-### Changed
-
-- The victory music is new.
-
 ## 0.21.0 – 2026-12-08
 
 ### Added
