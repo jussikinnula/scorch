@@ -1,5 +1,5 @@
 import { ACCESSORIES, findAccessory } from "./accessories";
-import type { ScoringMode } from "./protocol";
+import type { RoomSettings, ScoringMode } from "./protocol";
 import { findWeapon, MAX_ITEMS, WEAPONS } from "./weapons";
 
 /** What the shop sells: a weapon or an accessory. */
@@ -81,6 +81,17 @@ export const withInterest = (money: number, percent: number) =>
 /** Whether a weapon is sold in a shop of an arms level: all but those there is no end of and those of a higher level. */
 export const isForSale = (weapon: Item, armsLevel: number) =>
   Number.isFinite(weapon.bundle) && weapon.armsLevel <= armsLevel;
+
+/**
+ * Whether the settings of a game make an item useless, as the shop of the original hides such items
+ * unless Useless Items is on. The manual names the Smoke Tracer with Trace Paths on, where every shot
+ * leaves a trace; the other two are our own reading of the same rule: an Earth Disrupter when no dirt
+ * hangs in the air, and a Contact Trigger when nothing tunnels.
+ */
+export const isUseless = (item: Item, settings: Pick<RoomSettings, "traces" | "suspendDirt" | "tunnelling">) =>
+  (item.id === "smoke-tracer" && settings.traces) ||
+  (item.id === "earth-disrupter" && settings.suspendDirt === 0) ||
+  (item.id === "contact-trigger" && !settings.tunnelling);
 
 /**
  * What the shop pays for an item that is sold back, as a part of what it costs. Our own value: the

@@ -6,6 +6,7 @@ import {
   damageReward,
   findItem,
   isForSale,
+  isUseless,
   netWorth,
   priceNow,
   sellCount,
@@ -13,6 +14,7 @@ import {
   survivalReward,
   withInterest
 } from "./economy";
+import { ACCESSORIES } from "./accessories";
 import { findWeapon } from "./weapons";
 import { WEAPONS } from "./weapons";
 
@@ -87,6 +89,17 @@ describe("the economy", () => {
     expect(basic).toContain("missile");
     expect(basic).not.toContain("nuke");
     expect(basic).not.toContain("mirv");
+  });
+
+  it("counts as useless what the settings leave nothing to do, as the shop of the original hides them", () => {
+    const settings = { traces: false, suspendDirt: 30, tunnelling: true };
+    const useless = (more: Partial<typeof settings>) =>
+      [...WEAPONS, ...ACCESSORIES].filter((item) => isUseless(item, { ...settings, ...more })).map((item) => item.id);
+    expect(useless({})).toEqual([]);
+    // With Trace Paths on every shot leaves a trace: the one the manual names
+    expect(useless({ traces: true })).toEqual(["smoke-tracer"]);
+    expect(useless({ suspendDirt: 0 })).toEqual(["earth-disrupter"]);
+    expect(useless({ tunnelling: false })).toEqual(["contact-trigger"]);
   });
 
   it("buys items back at four fifths of their price, a bundle or the rest of one at a time", () => {

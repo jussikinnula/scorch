@@ -256,7 +256,11 @@ function knownSettings(settings: RoomSettings): RoomSettings {
     viscosity,
     gravity,
     borders,
-    playOrder
+    playOrder,
+    sky,
+    hostile,
+    bombIcon,
+    uselessItems
   } = settings;
   return {
     maxPlayers,
@@ -276,7 +280,11 @@ function knownSettings(settings: RoomSettings): RoomSettings {
     viscosity,
     gravity,
     borders,
-    playOrder
+    playOrder,
+    sky,
+    hostile,
+    bombIcon,
+    uselessItems
   };
 }
 
@@ -1253,7 +1261,7 @@ class Rooms<Member> {
 
   private lightning(room: Room<Member>) {
     if (!room.field) return;
-    const strike = strikeLightning(room.field, room.weather);
+    const strike = strikeLightning(room.field, room.weather, room.settings.hostile);
     if (!strike) return;
     const { x, y, tank } = strike;
     this.show(room, { type: "beam", x1: x, y1: 0, x2: x, y2: y, weapon: "lightning" });
@@ -1529,7 +1537,8 @@ class Rooms<Member> {
       "none",
       Object.fromEntries(room.players.map((player) => [player.id, TANK_WIDTHS[player.tank]]))
     );
-    room.field.scenery = drawScenery(room.weather);
+    room.field.scenery = drawScenery(room.weather, room.settings.sky);
+    room.field.bombIcon = room.settings.bombIcon;
     room.field.scale = room.settings.scale;
     room.field.tunnelling = room.settings.tunnelling;
     room.field.viscosity = room.settings.viscosity;

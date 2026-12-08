@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 32;
+export const PROTOCOL_VERSION = 33;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -230,6 +230,20 @@ export interface RoomSettings {
   scoring: ScoringMode;
   /** The order of the turns in the classic mode (Play Order). It means nothing in the live mode. */
   playOrder: PlayOrder;
+  /** The sky of the rounds (Sky): one of the skies for every round, or random, a sky drawn for each round. */
+  sky: SkySetting;
+  /**
+   * Whether the sky can hurt (Hostile Environment). Off, the skies act the same but do no damage: the
+   * lightning of a storm strikes and takes no energy.
+   */
+  hostile: boolean;
+  /** How a projectile looks in flight (Bomb Icon): the same for everyone, as an invisible one is harder to follow. */
+  bombIcon: BombIcon;
+  /**
+   * Whether the shop also shows what the other settings make useless (Useless Items): off, it hides
+   * them (isUseless in shared/economy.ts).
+   */
+  uselessItems: boolean;
 }
 
 /**
@@ -287,7 +301,11 @@ export const defaultSettings = (): RoomSettings => ({
   viscosity: 0,
   gravity: DEFAULT_GRAVITY,
   borders: DEFAULT_BORDERS,
-  playOrder: "random"
+  playOrder: "random",
+  sky: "random",
+  hostile: true,
+  bombIcon: "big",
+  uselessItems: false
 });
 
 /** Everything about a room that everyone in it may know. There are no keys or tokens in it. */
@@ -423,11 +441,24 @@ export type TerrainChange =
   /** Liquid dirt is poured on the ground at a column: it flows downhill, fills the holes it reaches and sets. The amount is in pixels of dirt. */
   | { op: "pour"; x: number; amount: number };
 
-export const SKIES = ["plain", "storm", "stars", "shaded", "sunset"] as const;
+/** The skies of a round. Black is only ever chosen: a random sky is any of the others, as in the original. */
+export const SKIES = ["plain", "storm", "stars", "shaded", "sunset", "black"] as const;
+export type Sky = (typeof SKIES)[number];
+export const RANDOM_SKIES: readonly Sky[] = SKIES.filter((sky) => sky !== "black");
+/** The sky a room is set to: one of the skies for every round, or random, a sky drawn for each round. */
+export const SKY_SETTINGS = ["random", ...SKIES] as const;
+export type SkySetting = (typeof SKY_SETTINGS)[number];
+
+/**
+ * How a projectile looks in flight (the Bomb Icon of the original): nothing at all, a small dot or a
+ * slightly larger one.
+ */
+export const BOMB_ICONS = ["invisible", "small", "big"] as const;
+export type BombIcon = (typeof BOMB_ICONS)[number];
 export const GROUND_PALETTES = ["earth", "sand", "grass", "snow", "rock"] as const;
 
 export interface Scenery {
-  sky: (typeof SKIES)[number];
+  sky: Sky;
   ground: (typeof GROUND_PALETTES)[number];
   /** Makes the sky details identical on every screen. */
   seed: number;
@@ -455,6 +486,8 @@ export interface FieldState {
   tunnelling?: boolean;
   /** How viscous the air is, as in the settings of the room. Not at all when it is not told. */
   viscosity?: number;
+  /** How a projectile looks in flight, as in the settings of the room. Big when it is not told. */
+  bombIcon?: BombIcon;
   /** How hard gravity pulls what flies, as in the settings of the room. DEFAULT_GRAVITY when it is not told. */
   gravity?: number;
   /** How far past its sides a projectile is followed, as in the settings of the room. DEFAULT_BORDERS when it is not told. */
@@ -678,7 +711,11 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
     viscosity,
     gravity,
     borders,
-    playOrder
+    playOrder,
+    sky,
+    hostile,
+    bombIcon,
+    uselessItems
   } = value as RoomSettings;
   return (
     isInteger(maxPlayers, MIN_PLAYERS, MAX_PLAYERS) &&
@@ -698,6 +735,10 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
     GRAVITIES.includes(gravity) &&
     isInteger(borders, 0, MAX_BORDERS) &&
     PLAY_ORDERS.includes(playOrder) &&
+    SKY_SETTINGS.includes(sky) &&
+    typeof hostile === "boolean" &&
+    BOMB_ICONS.includes(bombIcon) &&
+    typeof uselessItems === "boolean" &&
     (turns === "classic" || turns === "live")
   );
 }

@@ -6,6 +6,7 @@ import { BURN_TIME, explosionTime } from "../../shared/sim/shots";
 import {
   ballLook,
   showsExplosion,
+  shotDot,
   FUNKY_COLORS,
   atEdge,
   FLAME_GROWTH,
@@ -332,6 +333,19 @@ describe("sweepPartTraces", () => {
     sweepPartTraces(action, [], 1000);
     sweepPartTraces(action, [], 1100);
     expect(action.traces.has(1)).toBe(true);
+  });
+});
+
+describe("shotDot", () => {
+  it("draws a projectile as a dot by the Bomb Icon: big, half of it for small, and not at all for invisible", () => {
+    expect(shotDot("big", false, 1)).toBe(3);
+    expect(shotDot("small", false, 1)).toBe(1.5);
+    expect(shotDot("invisible", false, 1)).toBeNull();
+    // A tracer is only a light, smaller than what does harm
+    expect(shotDot("big", true, 1)).toBe(1.5);
+    // On a big screen a dot is never smaller than a pixel of the original is there
+    expect(shotDot("big", false, 4)).toBe(4);
+    expect(shotDot("small", false, 4)).toBe(2);
   });
 });
 
