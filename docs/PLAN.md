@@ -295,6 +295,7 @@ The same model as sirad-web-app:
 - The server is a web service in Render.com (`render.yaml`, Frankfurt). It is deployed only from `main` by a GitHub Action, and only when the code of the server (`server`, `shared`, the dependencies) changes.
 - The frontend is in GitHub Pages at `https://scorch.mobile`: production from `main` and a preview for each pull request (`/pr-XX/`). The address of the server is given to the build in `API_URL`.
 - The server is at the address Render gives it at first. `api.scorch.mobile` can be pointed to it later.
+- A link to the game that is shared shows the name of the game, a line about it and a picture of a field with tanks, and the tab of the browser has a tank as its icon (`client/index.html`, `client/public`). Every link shows the same, a room or a join link too: the view is in the hash, which the static site never gets. The picture is always that of production.
 
 Both are behind HTTPS, which the phones require (Wake Lock, vibration). Three things follow from this model:
 
