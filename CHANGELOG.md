@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.20.1 – 2026-12-08
+
+### Changed
+
+- On a desktop the bar and the field of a round stay together in the middle of the window, instead of the bar at the top and the field apart from it.
+
 ## 0.20.0 – 2026-12-08
 
 ### Fixed

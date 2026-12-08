@@ -2677,3 +2677,17 @@ select option,
 .online .bar .button--icon.button--chosen {
   border-color: #3c3c3c #dfdfdf #dfdfdf #3c3c3c;
 }
+
+/* On a desktop the bar, the field and the row under it stay together, as the status bar is on the
+   field in the original: the field is as high as its picture needs, and what is left of the window is
+   shared above and below the three. A phone held sideways has a layout of its own. */
+@media (min-width: 900px) and (min-height: 501px) {
+  .play--playing .controller.online {
+    justify-content: center;
+  }
+
+  .play--playing .online__field {
+    flex: 0 1 auto;
+    aspect-ratio: 16 / 9;
+  }
+}
