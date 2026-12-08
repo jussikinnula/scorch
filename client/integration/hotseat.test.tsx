@@ -505,24 +505,27 @@ describe("a hotseat game", () => {
       await joinAs("Ann");
       clients.push(await openController(backend, token, "Bob"));
       host.send({ type: "start" });
-      const weapon = (await screen.findByLabelText("Weapon", {}, FIND)) as HTMLSelectElement;
-      expect(weapon.value).toBe("baby-missile");
-      expect(screen.getByRole("option", { name: "Missile × 5" })).toBeInTheDocument();
-      expect(screen.getByRole("option", { name: "Heavy Roller × 2" })).toBeInTheDocument();
+      // The weapon is told on a button, which opens the list of those the player has
+      const weapon = await screen.findByRole("button", { name: "Weapon" }, FIND);
+      expect(weapon).toHaveAttribute("data-value", "baby-missile");
+      fireEvent.click(weapon);
+      expect(screen.getByRole("radio", { name: "Missile × 5" })).toBeInTheDocument();
+      expect(screen.getByRole("radio", { name: "Heavy Roller × 2" })).toBeInTheDocument();
 
-      fireEvent.change(weapon, { target: { value: "tracer" } });
+      fireEvent.click(screen.getByRole("radio", { name: "Tracer × 20" }));
       const fire = screen.getByRole("button", { name: "Fire" });
       await vi.waitFor(() => expect(fire).toBeEnabled(), FIND);
       fireEvent.click(fire);
-      expect(await screen.findByRole("option", { name: "Tracer × 19" }, FIND)).toBeInTheDocument();
+      await vi.waitFor(() => expect(weapon).toHaveTextContent(/Tracer\s*× 19/), FIND);
       expect((await host.next("shots")).shots[0].weapon).toBe("tracer");
-      expect(weapon.value).toBe("tracer");
+      expect(weapon).toHaveAttribute("data-value", "tracer");
 
       // After a reload of the page the phone still knows what the tank has
       cleanup();
       render(<App apiUrl={backend.url} />);
-      expect(await screen.findByRole("option", { name: "Tracer × 19" }, FIND)).toBeInTheDocument();
-      expect((screen.getByLabelText("Weapon") as HTMLSelectElement).value).toBe("tracer");
+      const again = await screen.findByRole("button", { name: "Weapon" }, FIND);
+      await vi.waitFor(() => expect(again).toHaveTextContent(/Tracer\s*× 19/), FIND);
+      expect(again).toHaveAttribute("data-value", "tracer");
     });
 
     it("fires, and reloads after it", async () => {
@@ -811,18 +814,19 @@ describe("a hotseat game", () => {
       expect(screen.getByRole("button", { name: "Buy Nuke" })).toBeDisabled();
       fireEvent.click(screen.getByRole("button", { name: "Buy Missile" }));
       await vi.waitFor(() => expect(screen.getByLabelText("Money")).toHaveTextContent("$8,125"), FIND);
-      expect(await screen.findByText(/5 for \$1,875 · own 5/, {}, FIND)).toBeInTheDocument();
+      expect(await screen.findByLabelText("Own 5", {}, FIND)).toBeInTheDocument();
 
       // After a reload of the page the phone is still in the shop, with what it bought
       cleanup();
       render(<App apiUrl={backend.url} />);
-      expect(await screen.findByText(/5 for \$1,875 · own 5/, {}, FIND)).toBeInTheDocument();
+      expect(await screen.findByLabelText("Own 5", {}, FIND)).toBeInTheDocument();
       expect(screen.getByLabelText("Money")).toHaveTextContent("$8,125");
 
       fireEvent.click(screen.getByRole("button", { name: "Ready" }));
       expect(await screen.findByRole("button", { name: "Waiting for the others…" }, FIND)).toBeDisabled();
       bob.send({ type: "ready" });
-      expect(await screen.findByRole("option", { name: "Missile × 5" }, FIND)).toBeInTheDocument();
+      fireEvent.click(await screen.findByRole("button", { name: "Weapon" }, FIND));
+      expect(screen.getByRole("radio", { name: "Missile × 5" })).toBeInTheDocument();
     });
 
     it("shows the shop on the screen, with the money of the players", async () => {
@@ -921,8 +925,8 @@ describe("a hotseat game", () => {
       fireEvent.keyDown(window, { key: "ArrowUp" });
       fireEvent.keyDown(window, { key: "ArrowDown", shiftKey: true });
       expect(screen.getByLabelText("Power value")).toHaveTextContent(String(power + 9));
-      // They aim even when the list of the weapons has the focus, as it does after a weapon is chosen with the mouse
-      fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+      // They aim even when the button of the weapons has the focus, as it does after the list is closed with the keyboard
+      fireEvent.keyDown(screen.getByRole("button", { name: "Weapon" }), { key: "ArrowDown" });
       expect(screen.getByLabelText("Power value")).toHaveTextContent(String(power + 4));
       fireEvent.keyDown(window, { key: "ArrowLeft" });
       expect(screen.getByLabelText("Angle").textContent).not.toBe(angle);

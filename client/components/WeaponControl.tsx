@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 
 import { WEAPONS } from "../../shared/weapons";
+import WeaponIcon from "./WeaponIcon";
 
 interface Props {
   /** The id of the weapon the tank fires next. */
@@ -10,28 +11,99 @@ interface Props {
   onSelect: (weapon: string) => void;
 }
 
-/** The choice of the weapon the tank fires next, from those the player has. */
+/**
+ * The choice of the weapon the tank fires next, from those the player has: a button that tells the
+ * weapon with its icon, as the status bar of the original does, and opens a list of them. The list is
+ * a group of radio buttons, so the arrows move in it as in any such group.
+ */
 export default function WeaponControl({ selected, counts, onSelect }: Props) {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const name = useId();
   const owned = WEAPONS.filter((weapon) => !Number.isFinite(weapon.bundle) || counts[weapon.id] > 0);
+  const left = (id: string, bundle: number) => (Number.isFinite(bundle) ? `× ${counts[id]}` : "∞");
+  const current = owned.find((weapon) => weapon.id === selected) ?? owned[0];
+
+  // The list opens with the chosen weapon in hand, so that the arrows go on from it
+  useEffect(() => {
+    if (open) list.current?.querySelector<HTMLInputElement>("input:checked")?.focus();
+  }, [open]);
+
+  /** Closes the list. With the keyboard the button has the focus again; with the mouse nothing has, so the arrows aim. */
+  const close = (keyboard: boolean) => {
+    setOpen(false);
+    if (keyboard) button.current?.focus();
+    else (document.activeElement as HTMLElement | null)?.blur();
+  };
 
   return (
-    <label className="weapon">
-      <span className="weapon__label">Weapon</span>
-      <select
-        className="weapon__select"
-        value={selected}
-        onChange={(event) => {
-          onSelect(event.target.value);
-          // A weapon chosen with the mouse leaves the list: the arrows aim again, they do not change the weapon
-          event.target.blur();
-        }}
+    <div className={`weapon arms${open ? " arms--open" : ""}`}>
+      <span className="weapon__label" aria-hidden="true">
+        Weapon
+      </span>
+      <button
+        ref={button}
+        type="button"
+        className="arms__button"
+        aria-label="Weapon"
+        aria-haspopup="true"
+        aria-expanded={open}
+        data-value={current?.id}
+        onClick={() => setOpen(!open)}
       >
-        {owned.map((weapon) => (
-          <option key={weapon.id} value={weapon.id}>
-            {weapon.name} {Number.isFinite(weapon.bundle) ? `× ${counts[weapon.id]}` : "∞"}
-          </option>
-        ))}
-      </select>
-    </label>
+        {current && <WeaponIcon id={current.id} />}
+        <span className="arms__name">{current?.name}</span>
+        <span className="arms__left">{current && left(current.id, current.bundle)}</span>
+        <span className="arms__arrow" aria-hidden="true">
+          ▾
+        </span>
+      </button>
+      {open && (
+        <>
+          {/* A click anywhere else closes the list */}
+          <div className="arms__away" onClick={() => close(false)} />
+          <div
+            ref={list}
+            className="arms__list"
+            role="radiogroup"
+            aria-label="Weapons"
+            onKeyDown={(event) => {
+              if (event.key !== "Escape" && event.key !== "Enter" && event.key !== " ") return;
+              event.preventDefault();
+              event.stopPropagation();
+              close(true);
+            }}
+          >
+            {owned.map((weapon) => (
+              <label
+                key={weapon.id}
+                className={`arms__option${weapon.id === current?.id ? " arms__option--chosen" : ""}`}
+                // A click of the mouse or a tap chooses and closes; the arrows of the keyboard only choose. The
+                // choice is made here: once the list is closed the radio button is gone before it is changed
+                onClick={(event) => {
+                  if (event.detail === 0) return;
+                  event.preventDefault();
+                  if (weapon.id !== current?.id) onSelect(weapon.id);
+                  close(false);
+                }}
+              >
+                <input
+                  type="radio"
+                  name={name}
+                  value={weapon.id}
+                  aria-label={`${weapon.name} ${left(weapon.id, weapon.bundle)}`}
+                  checked={weapon.id === current?.id}
+                  onChange={() => onSelect(weapon.id)}
+                />
+                <WeaponIcon id={weapon.id} />
+                <span className="arms__name">{weapon.name}</span>
+                <span className="arms__left">{left(weapon.id, weapon.bundle)}</span>
+              </label>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
   );
 }

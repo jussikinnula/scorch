@@ -469,6 +469,18 @@ Measured from screenshots of the original in 640x480 with the status bar on, eac
 
 SCORCH draws Plain, Shaded, Stars, Stormy and Sunset this way (`client/components/Scenery.ts`), drawn by chance for each round as before. The bands of the sunset under row 345 were read from a screenshot of another round, scaled, and go on the same way as ours. Half of our sunsets have the sun (`SUN_CHANCE`, our own value). The dirt colour is drawn from the seed of the round among the six (`dirtColor`): the five terrain palettes that the server draws (`earth`, `sand`, `grass`, `rock`, `snow`) are from before the colours were measured, and are not used for the colour, so that the protocol does not change. Scanned mountains are not done. The tanks keep their names and energy bars, which the original does not have, so that it can be seen at a glance whose tank is whose and how much energy the others have. The status bar of the online view and of single player has the look and the order of the first row, on one row where there is room; its buttons, which the original does not have, are grey buttons of the same face. Cavern is not done.
 
+### The shop and its icons
+
+Read from screenshots of the shop in 640x480, with a million of cash so that everything is offered (`shopi.py`, `shopi2.py` and `icons.py` in the scratch of the measurement).
+
+- **The shop has two pages**, under the headings Weapons and Miscellaneous; Tab changes the page. A page shows 21 rows. The weapons are 32, so they have a second screen, which Page Down shows; Down and Up move the arrow only among the rows that are shown, and go around at the ends.
+- **A row is a sunken box**, 20 pixels from one to the next, on the grey face (182, 182, 182): how many the player has, the icon, the name, and the price of a bundle written as `$10000/3`, with no comma. An arrow at the left edge points at the chosen row.
+- **An icon is drawn in a cell of 15 by 13 pixels** between the count and the name. The largest are 11 by 11. Most are black; the nukes have red tips, the napalms are yellow and red, the rollers shades of grey, the riot weapons a dull red (162, 60, 60), the diggers, the sandhogs and the dirt weapons brown (154, 101, 69), the shields white and the ones that deflect purple (255, 93, 255).
+- The order of the weapons: Baby Missile, Missile, Baby Nuke, Nuke, Leap Frog, Funky Bomb, MIRV, Death's Head, Napalm, Hot Napalm, Tracer, Smoke Tracer, Baby Roller, Roller, Heavy Roller, Riot Charge, Riot Blast, Riot Bomb, Heavy Riot Bomb, Baby Digger, Digger, Heavy Digger, Baby Sandhog, Sandhog, Heavy Sandhog, Dirt Clod, Dirt Ball, Ton of Dirt, Liquid Dirt, Dirt Charge, Plasma Blast, Laser. The Earth Disrupter was not among them, so it has no icon here.
+- Not looked at: what the buttons Update and Inventory do, and selling.
+
+SCORCH has the icons as they are there (`client/icons.ts`, 47 of them, each with its place in the cell so that they line up as in the original), and draws them in the shop, in the list of the weapons and on the button that opens it. The rows of the shop are in the form of the original, with a Sell and a Buy button on each for a finger, which the original has not. The order of the items in SCORCH is its own, from before the order of the original was read.
+
 ### Traces
 
 Measured with Trace Paths on and no wind, a Digger and a Napalm fired at 60 degrees with a power of 300 (`trw.py` in the scratch of the measurement), and from the traces of the other measurements.

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -7,11 +7,11 @@ import Shop from "./Shop";
 describe("Shop", () => {
   afterEach(cleanup);
 
-  it("breaks what an item costs and how many the player owns only between the two", () => {
+  it("has a row for each item as the original: how many the player has, the icon, the name and the price of a bundle", () => {
     render(
       <Shop
         money={490000}
-        counts={{ fuel: 100 }}
+        counts={{ fuel: 100, missile: 5 }}
         ready={false}
         time={null}
         armsLevel={4}
@@ -20,9 +20,19 @@ describe("Shop", () => {
         onReady={() => {}}
       />
     );
-    const line = screen.getByText(/for \$10,000 · own 100/).textContent!;
-    // Only the space before the dot breaks: a narrow row puts "own 100" on a line of its own, not under the buttons
-    expect(line.split(" ")).toEqual(["100 for $10,000", "· own 100"]);
+    const row = screen.getByText("Missile").closest("li")!;
+    expect(within(row).getByLabelText("Own 5")).toHaveTextContent("5");
+    // The price as the original writes it, with no comma, over the size of the bundle
+    expect(within(row).getByLabelText("5 for $1,875")).toHaveTextContent("$1875/5");
+    expect(row.querySelector('svg[data-icon="missile"]')).not.toBeNull();
+    // The two pages of the shop of the original are tabs, and the weapons are shown first
+    expect(screen.getByRole("tab", { name: "Weapons" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByText("Fuel Tank")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Miscellaneous" }));
+    expect(screen.getByRole("tab", { name: "Miscellaneous" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel", { name: "Miscellaneous" })).toBeInTheDocument();
+    expect(within(screen.getByText("Fuel Tank").closest("li")!).getByLabelText("Own 100")).toBeInTheDocument();
+    expect(screen.queryByText("Missile")).toBeNull();
   });
 
   it("asks for Auto Defense by the rounds left, and lets its owner choose the shield it raises", () => {
@@ -43,8 +53,12 @@ describe("Shop", () => {
         onDefense={onDefense}
       />
     );
-    expect(screen.getByText(/1 for \$12,161 \u00b7 own 1/)).toBeInTheDocument();
+    // The choice is in the bottom row beside Ready, whichever page is shown
     const list = screen.getByLabelText("Auto Defense raises");
+    expect(list.closest(".shop__foot")).toContainElement(screen.getByRole("button", { name: "Ready" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Miscellaneous" }));
+    expect(screen.getByLabelText("1 for $12,161")).toBeInTheDocument();
+    expect(screen.getByLabelText("Auto Defense raises")).toBe(list);
     expect(list).toHaveValue("shield");
     expect(screen.getByRole("option", { name: "Shield × 3" })).toBeInTheDocument();
     fireEvent.change(list, { target: { value: "" } });
