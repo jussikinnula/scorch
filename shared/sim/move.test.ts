@@ -106,6 +106,12 @@ describe("moving a tank with fuel", () => {
     // A small fall is not worth a parachute
     const small = fieldOf(() => 300, 100).tank;
     expect(applyMove(small, { x: 120, y: 200, cost: 1, fall: 4 }, 1)).toEqual({ hurt: 4, parachute: false });
+
+    // The safety threshold of the player decides what is small: the fall has to hurt more than it
+    const careful = fieldOf(() => 300, 100).tank;
+    expect(applyMove(careful, { x: 120, y: 200, cost: 1, fall: 4 }, 1, 1)).toEqual({ hurt: 0, parachute: true });
+    const bold = fieldOf(() => 300, 100).tank;
+    expect(applyMove(bold, slip, 1, fallDamage(60))).toEqual({ hurt: fallDamage(60), parachute: false });
   });
 
   it("takes as much for a fall as the original: 2 of the energy for each of its pixels, which are two of ours", () => {

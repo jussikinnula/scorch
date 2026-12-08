@@ -154,7 +154,7 @@ From the manual (`SCORCH.DOC`, "Controls available"), with the playing field in 
 - With the status bar on: `b` uses a battery, `p` changes the state of the parachutes, `s` chooses the type of the shield and `e` engages it, `g` chooses the guidance system, `f` opens the Moving Control Panel (whose Left and Right arrows move the tank), and `-` turns the contact trigger on and off.
 - F1 or Alt-S opens the system menu at any time.
 
-SCORCH (`client/keys.ts`) has the arrows, Page Up and Page Down, Tab and Shift-Tab, the space bar and Enter, `b`, `g`, `-` (the contact trigger, which SCORCH arms for the next shot only, as it does the guidance), `i` (its Inventory), and `f` with the arrows until `f` or Escape, as in the original; A and D move the tank at any time as well. Shift makes the power change by one instead of five; Alt is left out, because with the arrows it goes back and forward in a browser. The rest of the keys have nothing in SCORCH to use yet: the Tank Control Panel, retreating, the parachute state, the choice of a shield type, the boxes of `k`, `u` and the numbers, and the system menu.
+SCORCH (`client/keys.ts`) has the arrows, Page Up and Page Down, Tab and Shift-Tab, the space bar and Enter, `b`, `g`, `-` (the contact trigger, which SCORCH arms for the next shot only, as it does the guidance), `p` (the parachutes deployed or passive), `i` (its Inventory), and `f` with the arrows until `f` or Escape, as in the original; A and D move the tank at any time as well. Shift makes the power change by one instead of five; Alt is left out, because with the arrows it goes back and forward in a browser. The rest of the keys have nothing in SCORCH to use yet: the Tank Control Panel, retreating, the choice of a shield type, the boxes of `k`, `u` and the numbers, and the system menu.
 
 ## Buying and selling
 
@@ -165,6 +165,8 @@ SCORCH (`client/keys.ts`) has the arrows, Page Up and Page Down, Tab and Shift-T
 - An item can be sold back from the inventory. The offer depends on the quantity, is usually a loss, and does not change before the next round.
 - With Free Market on, an item that is bought a lot gets more expensive and one that nobody buys gets cheaper. The prices move with a delay and bounce a little.
 - The buying screen shows the cash, the rounds left and, with Update, the interest earned so far.
+
+SCORCH sells the part of a bundle that still fits under 99 for a fifth more per item (`buyOffer` in `shared/economy.ts`), which gives the example of the manual: with 94 of an item sold 10 for $10,000, 5 for $6,000. How the original rounds such a price was not measured: SCORCH rounds it to the nearest dollar, which is our own choice. Its shop shows the rounds left and the interest the player has earned since the start of the game under the money.
 
 ## Equipment
 
@@ -364,7 +366,7 @@ Measured with Riot Bombs and Heavy Riot Bombs, which take the dirt and do not hu
 - **Tanks Fall off does not keep a tank from falling** in this version of the game (1.5): in two games with `FALLING_TANKS=Off` in the configuration all four tanks came down to the bottom of the crater, 15 or 16 pixels, and lost 2 for each pixel as with it on. The manual says that with it off the tanks do not fall when the ground is shot out from under them.
 - Not measured: whether a parachute or `DAMAGE_TANKS_ON_IMPACT=Off` changes this, and how fast a tank falls (`FALLING_DELAY`).
 
-SCORCH takes the same: 2 for each pixel of the original (`FALL_DAMAGE` in `shared/sim/shots.ts`), for a fall with the ground and for one after a step with fuel. A parachute opens when the fall would take more than 5, which is now a fall of 3 pixels of the original or more. SCORCH has no Tanks Fall setting, as the one of the original does nothing.
+SCORCH takes the same: 2 for each pixel of the original (`FALL_DAMAGE` in `shared/sim/shots.ts`), for a fall with the ground and for one after a step with fuel. A parachute opens when the fall would take more than the safety threshold of the player, 5 by default, which is a fall of 3 pixels of the original or more. As in the original a player sets its parachutes deployed or passive and the threshold from 1 to 100: in SCORCH among the accessories on the phone and in the inventory of the bar, on the player's own turn with classic turns, and deployed or passive also with `p`. What the original does was not measured again for this: the range, the default and the rule are from its manual. SCORCH has no Tanks Fall setting, as the one of the original does nothing.
 
 ### Tank icons
 
@@ -587,7 +589,7 @@ Measured from the shop of the original, with a game of two players and $1,000,00
 
 All but the last are $1,500 for each round that is left, each round after the first counted at what it is worth now with the interest, rounded down: $1,500 × (1 + 1/1.05 + 1/1.05² + …) for 5 %. With no interest the price is $1,500, not $15,000, however many rounds are left.
 
-SCORCH asks the same (`autoDefensePrice` in `shared/economy.ts`), by the rounds of the game that are left when the shop is open, and buys it back at four fifths of what it costs then; Greedy scoring counts it at that too. As SCORCH has no Tank Control Panel and every player has a controller of its own, Auto Defense is what the issue of it suggested: in the shop its owner chooses one of the shields, and one of that shield goes up around the tank by itself at the start of each round, if the player has one left; the choice stays for the rest of the game. Parachutes open by themselves in SCORCH, so there is nothing else for it to do.
+SCORCH asks the same (`autoDefensePrice` in `shared/economy.ts`), by the rounds of the game that are left when the shop is open, and buys it back at four fifths of what it costs then; Greedy scoring counts it at that too. As SCORCH has no Tank Control Panel and every player has a controller of its own, Auto Defense is what the issue of it suggested: in the shop its owner chooses one of the shields, and one of that shield goes up around the tank by itself at the start of each round, if the player has one left; the choice stays for the rest of the game. Parachutes are deployed in SCORCH unless the player sets them passive, so there is nothing else for it to do.
 
 In the original the keyboard is shared, and the inventory and the Tank Control Panel open only for the tank whose turn it is, so a shield or a battery is used on the player's own turn. SCORCH does the same in the classic mode: a shield cannot be put up just before the shot of another lands, which is what Auto Defense is for. In the live mode, which has no turns, they are used at any time.
 

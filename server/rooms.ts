@@ -48,7 +48,7 @@ import { changeWind, createField, drawWalls, removeTank, TANK_WIDTHS } from "../
 import { applyMove, MOVE_INTERVAL, planMove } from "../shared/sim/move";
 import { createRandom, Random } from "../shared/sim/random";
 import { drawScenery, strikeLightning } from "../shared/sim/weather";
-import { Accessory, findAccessory, isTargeted } from "../shared/accessories";
+import { Accessory, findAccessory, isTargeted, PARACHUTE_THRESHOLD } from "../shared/accessories";
 import {
   damageReward,
   Item,
@@ -58,7 +58,7 @@ import {
   findItem,
   isForSale,
   ITEMS,
-  mostOf,
+  buyOffer,
   sellCount,
   sellPrice,
   SHOP_TIME,
@@ -135,6 +135,10 @@ interface Player<Member> {
   weapons: Record<string, number>;
   /** With Auto Defense: the shield that goes up around the tank by itself at the start of each round, or null. */
   defense: string | null;
+  /** Whether the parachutes of the player open when its tank falls (deployed), and from how much damage of a fall on. */
+  parachutes: { deployed: boolean; threshold: number };
+  /** The interest the money of the player has earned since the start of the game. */
+  interest: number;
   /** The id of the weapon the tank fires next. */
   weapon: string;
   /** The looks of the tank. A triple turret fires three Missiles or Baby Missiles at a time. */
@@ -413,6 +417,9 @@ class Rooms<Member> {
       case "defense":
         this.chooseDefense(member, message.shield);
         return true;
+      case "parachutes":
+        this.setParachutes(member, message.deployed, message.threshold);
+        return true;
       case "ready":
         this.ready(member);
         return true;
@@ -663,7 +670,9 @@ class Rooms<Member> {
       wins: 0,
       money: 0,
       points: 0,
+      interest: 0,
       defense: null,
+      parachutes: { deployed: true, threshold: PARACHUTE_THRESHOLD },
       weapons: {},
       weapon: DEFAULT_WEAPON,
       tank
@@ -828,7 +837,8 @@ class Rooms<Member> {
         type: "weapons",
         selected: player.weapon,
         counts: player.weapons,
-        ...(player.defense ? { defense: player.defense } : {})
+        ...(player.defense ? { defense: player.defense } : {}),
+        parachutes: player.parachutes
       });
     }
   }
@@ -993,7 +1003,7 @@ class Rooms<Member> {
 
     player.weapons.fuel = fuel - step.cost;
     if (player.weapons.fuel <= 0) delete player.weapons.fuel;
-    const { hurt, parachute } = applyMove(tank, step, player.weapons.parachute ?? 0);
+    const { hurt, parachute } = applyMove(tank, step, this.parachutesOf(player), player.parachutes.threshold);
     if (parachute) {
       player.weapons.parachute -= 1;
       if (player.weapons.parachute <= 0) delete player.weapons.parachute;
@@ -1041,7 +1051,11 @@ class Rooms<Member> {
         return;
       }
       // Money that was not spent earns interest between the rounds
-      for (const player of room.players) player.money = withInterest(player.money, room.settings.interest);
+      for (const player of room.players) {
+        const money = withInterest(player.money, room.settings.interest);
+        player.interest += money - player.money;
+        player.money = money;
+      }
       this.nextRound(room);
     }, ROUND_PAUSE);
   }
@@ -1064,11 +1078,13 @@ class Rooms<Member> {
     for (const player of room.players) {
       player.wins = 0;
       player.points = 0;
+      player.interest = 0;
       player.reloadedAt = 0;
       player.saidAt = -Infinity;
       player.money = room.settings.cash;
       player.weapons = this.kit ? starterKit() : {};
       player.defense = null;
+      player.parachutes = { deployed: true, threshold: PARACHUTE_THRESHOLD };
       player.weapon = DEFAULT_WEAPON;
     }
   }
@@ -1120,13 +1136,14 @@ class Rooms<Member> {
     if (!weapon || !isForSale(weapon, room.settings.armsLevel)) return this.refuse(member, "no-weapon", "buy");
     // A fixed emplacement has no wheels or treads to use fuel with
     if (id === "fuel" && !canMove(player.tank)) return this.refuse(member, "not-allowed", "buy");
-    const price = this.priceNow(room, weapon);
-    if (player.money < price) return this.refuse(member, "no-money", "buy");
-    const count = (player.weapons[id] ?? 0) + weapon.bundle;
-    if (count > mostOf(weapon)) return this.refuse(member, "too-many", "buy");
+    // A bundle that does not fit under the most a player can have is sold in part, for more per item
+    const owned = player.weapons[id] ?? 0;
+    const offer = buyOffer(weapon, owned, this.priceNow(room, weapon));
+    if (!offer) return this.refuse(member, "too-many", "buy");
+    if (player.money < offer.price) return this.refuse(member, "no-money", "buy");
 
-    player.money -= price;
-    player.weapons[id] = count;
+    player.money -= offer.price;
+    player.weapons[id] = owned + offer.count;
     this.sendWeapons(player);
     this.announce(room);
   }
@@ -1203,6 +1220,33 @@ class Rooms<Member> {
     this.sendWeapons(player);
     // Those who show the field see the energy and the shield of the tank
     this.show(room, { type: "terrain", changes: [], tanks: room.field!.tanks });
+  }
+
+  /** How many parachutes of a player may open when its tank falls: none when they are passive. */
+  private parachutesOf(player: Player<Member>) {
+    return player.parachutes.deployed ? (player.weapons.parachute ?? 0) : 0;
+  }
+
+  /**
+   * A player sets its parachutes deployed or passive, or their safety threshold, when it may use its
+   * accessories: in the classic mode on its own turn before it has fired, as in the original, where they
+   * are set in the Tank Control Panel. They stay as they are set for the rest of the game.
+   */
+  private setParachutes(member: Member, deployed: boolean | undefined, threshold: number | undefined) {
+    const session = this.sessions.get(member);
+    if (!session?.player) return this.refuse(member, "not-allowed", "parachutes");
+    const { room, player } = session;
+    const tank = room.phase === "playing" && room.field?.tanks.find((candidate) => candidate.id === player.id);
+    if (!tank || room.nextRoundTimer) return this.refuse(member, "wrong-phase", "parachutes");
+    if (tank.energy <= 0) return this.refuse(member, "destroyed", "parachutes");
+    if (room.settings.turns === "classic" && (room.turn !== player.id || room.turnFired)) {
+      return this.refuse(member, "not-your-turn", "parachutes");
+    }
+    player.parachutes = {
+      deployed: deployed ?? player.parachutes.deployed,
+      threshold: threshold ?? player.parachutes.threshold
+    };
+    this.sendWeapons(player);
   }
 
   /**
@@ -1302,11 +1346,19 @@ class Rooms<Member> {
         // Keep a blast animation at normal speed even while an unattended round is accelerated.
         if (step >= stepsPerTick && room.shots.some((shot) => shot.settlement && shot.settlement.steps > 0)) break;
         // The parachutes of the players are among what they have: one that opens is used up
-        const parachutes = Object.fromEntries(room.players.map((player) => [player.id, player.weapons.parachute ?? 0]));
+        const parachutes = Object.fromEntries(room.players.map((player) => [player.id, this.parachutesOf(player)]));
+        const thresholds = Object.fromEntries(room.players.map((player) => [player.id, player.parachutes.threshold]));
         // With Suspend Dirt the dirt an explosion leaves in the air stays there, as often as the room is set to
         const { settings, random } = room;
         const hangs = () => random() * 100 < settings.suspendDirt;
-        const { shots, events } = stepShots(room.field, room.shots, () => room.nextShot++, parachutes, hangs);
+        const { shots, events } = stepShots(
+          room.field,
+          room.shots,
+          () => room.nextShot++,
+          parachutes,
+          hangs,
+          thresholds
+        );
         room.shots = shots;
         for (const event of events) {
           if (event.event === "damage") {
@@ -1631,15 +1683,18 @@ class Rooms<Member> {
 
   private state(room: Room<Member>): RoomState {
     const greedy = room.settings.scoring === "greedy";
-    const players: PlayerInfo[] = room.players.map(({ id, name, member, wins, money, points, weapons, tank }) => ({
-      id,
-      name,
-      connected: member !== null,
-      wins,
-      money,
-      score: greedy ? netWorth(money, weapons, (item) => this.priceNow(room, item)) : points,
-      tank
-    }));
+    const players: PlayerInfo[] = room.players.map(
+      ({ id, name, member, wins, money, points, interest, weapons, tank }) => ({
+        id,
+        name,
+        connected: member !== null,
+        wins,
+        money,
+        score: greedy ? netWorth(money, weapons, (item) => this.priceNow(room, item)) : points,
+        interest,
+        tank
+      })
+    );
     return {
       room: room.id,
       mode: room.mode,
