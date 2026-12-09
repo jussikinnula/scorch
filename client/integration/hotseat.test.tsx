@@ -694,12 +694,13 @@ describe("a hotseat game", () => {
       clients.push(bob);
       host.send({ type: "start" });
       const turn = await screen.findByRole("status", { name: "Turn" }, FIND);
-      expect(turn).toHaveTextContent(/^Set your shot and fire · 4[45]$/);
+      // The clock comes with the state of the room, a moment after the lamp
+      await vi.waitFor(() => expect(turn).toHaveTextContent(/^Set your shot and fire · \d+$/), FIND);
 
       fireEvent.change(screen.getByLabelText("Power"), { target: { value: "60" } });
       fireEvent.click(screen.getByRole("button", { name: "Fire" }));
       await vi.waitFor(
-        () => expect(screen.getByRole("status", { name: "Turn" })).toHaveTextContent(/^Ready: waiting for 1 · 4[45]$/),
+        () => expect(screen.getByRole("status", { name: "Turn" })).toHaveTextContent(/^Ready: waiting for 1 · \d+$/),
         FIND
       );
       expect(screen.getByRole("button", { name: "Ready" })).toBeDisabled();

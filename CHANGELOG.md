@@ -12,6 +12,15 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.38.0 – 2026-12-09
+
+### Added
+
+- A third way to take turns, Synchronous: everyone sets a shot and presses fire to get ready, and when all are ready the shots go off at the same time.
+- In the Synchronous mode a tick above a tank shows that its player is ready, and the bar tells how many are still waited for and how much time is left.
+- The computer players of single player play the Synchronous mode too.
+- The list of online games can show only the Synchronous games.
+
 ## 0.33.0 – 2026-12-09
 
 ### Added
