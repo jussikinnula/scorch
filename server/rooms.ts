@@ -11,6 +11,7 @@ import {
   LOBBY_TIME,
   MAX_ENERGY,
   ErrorCode,
+  FieldPoint,
   FieldState,
   JOIN_CODE_ALPHABET,
   JOIN_CODE_LENGTH,
@@ -911,7 +912,7 @@ class Rooms<Member> {
     player: Player<Member>,
     tank: TankState,
     guidance?: Accessory,
-    target?: TankState,
+    target?: TankState | FieldPoint,
     contact?: boolean
   ) {
     const chosen = findWeapon(player.weapon);
@@ -941,7 +942,9 @@ class Rooms<Member> {
       }
     }
     const guide: Guide | undefined =
-      guided && guided !== "ballistic" ? { kind: guided, ...(target ? { target: target.id } : {}) } : undefined;
+      guided && guided !== "ballistic"
+        ? { kind: guided, ...(!target ? {} : "energy" in target ? { target: target.id } : { point: target }) }
+        : undefined;
     const shot = launch(tank, room.nextShot++, weapon.id, batteries);
     // A Contact Trigger is used up only by a shot that would burrow: one covers all of its projectiles
     const triggered = contact === true && burrows(room.field!, shot, weapon);
@@ -966,24 +969,30 @@ class Rooms<Member> {
     return weapon;
   }
 
-  private fire(member: Member, guidanceId?: string, targetId?: number, contact?: boolean) {
+  private fire(member: Member, guidanceId?: string, targetAt?: number | FieldPoint, contact?: boolean) {
     const session = this.sessions.get(member);
     if (!session?.player) return this.refuse(member, "not-allowed", "fire");
     const { room, player } = session;
     const tank = room.phase === "playing" && room.field?.tanks.find((candidate) => candidate.id === player.id);
     if (!tank) return this.refuse(member, "wrong-phase", "fire");
     if (tank.energy <= 0) return this.refuse(member, "destroyed", "fire");
-    // A guidance system the player has, and the target it needs: the tank of another player that is still there
+    // A guidance system the player has, and the target it needs: the tank of another player that is still there,
+    // or a point of the field
     const guidance = guidanceId === undefined ? undefined : findAccessory(guidanceId);
     if (guidanceId !== undefined && (guidance?.kind !== "guidance" || !(player.weapons[guidanceId] > 0))) {
       return this.refuse(member, "no-weapon", "fire");
     }
-    const target =
-      guidance && isTargeted(guidance)
-        ? room.field!.tanks.find(
-            (candidate) => candidate.id === targetId && candidate.id !== player.id && candidate.energy > 0
-          )
-        : undefined;
+    const { width, height } = room.field!;
+    const target: TankState | FieldPoint | undefined =
+      !guidance || !isTargeted(guidance)
+        ? undefined
+        : typeof targetAt === "object"
+          ? targetAt.x >= 0 && targetAt.x <= width && targetAt.y >= 0 && targetAt.y <= height
+            ? { x: targetAt.x, y: targetAt.y }
+            : undefined
+          : room.field!.tanks.find(
+              (candidate) => candidate.id === targetAt && candidate.id !== player.id && candidate.energy > 0
+            );
     if (guidance && isTargeted(guidance) && !target) return this.refuse(member, "not-allowed", "fire");
     if (contact && !(player.weapons["contact-trigger"] > 0)) return this.refuse(member, "no-weapon", "fire");
     // Nobody fires while the result of a round is shown

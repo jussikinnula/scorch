@@ -88,6 +88,23 @@ describe("isClientMessage", () => {
     expect(isClientMessage({ type: "defense", shield: "heavy-shield" })).toBe(true);
     expect(isClientMessage({ type: "defense", shield: null })).toBe(true);
     expect(isClientMessage({ type: "fire", contact: true })).toBe(true);
+    // The target of a guidance system is the id of a player or a point of the field, of numbers that are numbers
+    expect(isClientMessage({ type: "fire", guidance: "lazy-boy", target: 2 })).toBe(true);
+    expect(isClientMessage({ type: "fire", guidance: "lazy-boy", target: { x: 640, y: 200.5 } })).toBe(true);
+    for (const target of [
+      { x: 640 },
+      { x: "640", y: 200 },
+      { x: NaN, y: 200 },
+      { x: 640, y: Infinity },
+      { x: 640, y: null },
+      null,
+      [640, 200],
+      "640,200",
+      -1,
+      1.5
+    ]) {
+      expect(isClientMessage({ type: "fire", guidance: "lazy-boy", target }), JSON.stringify(target)).toBe(false);
+    }
     expect(isClientMessage({ type: "fire", contact: "yes" })).toBe(false);
     expect(isClientMessage({ type: "defense" })).toBe(false);
     expect(isClientMessage({ type: "defense", shield: 3 })).toBe(false);
@@ -721,7 +738,8 @@ describe("the version of the protocol", () => {
     34: "a8fcd69eaa01bd36",
     35: "583f6ced0be139df",
     36: "3a509ea9f6ec0de5",
-    37: "fb18acd63d136a56"
+    37: "fb18acd63d136a56",
+    38: "54927ca1a02ba9df"
   };
 
   it("is raised when the protocol changes", () => {

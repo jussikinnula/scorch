@@ -65,6 +65,28 @@ describe("GuidanceControl", () => {
     expect(onTarget).toHaveBeenCalledWith(2);
   });
 
+  it("tells in the list that a point of the field is the target, and takes it back to a tank or to none", () => {
+    const onTarget = vi.fn();
+    render(control({ compact: true, pointing: true, selected: "lazy-boy", target: { x: 300, y: 120 }, onTarget }));
+    const [, list] = screen.getAllByRole("combobox") as HTMLSelectElement[];
+    expect(list.selectedOptions[0]).toHaveTextContent("Point 300, 120");
+    expect([...list.options].map((option) => option.textContent)).toEqual(["None", "Point 300, 120", "Bob", "Cid"]);
+    fireEvent.change(list, { target: { value: "1" } });
+    expect(onTarget).toHaveBeenLastCalledWith(1);
+    fireEvent.change(list, { target: { value: "" } });
+    expect(onTarget).toHaveBeenLastCalledWith(null);
+    // The point is not chosen from the list: that it is there changes nothing
+    fireEvent.change(list, { target: { value: "point" } });
+    expect(onTarget).toHaveBeenCalledTimes(2);
+  });
+
+  it("tells one who has the field to tap it, and offers no point before one is chosen", () => {
+    render(control({ compact: true, pointing: true, selected: "lazy-boy" }));
+    const [, list] = screen.getAllByRole("combobox") as HTMLSelectElement[];
+    expect([...list.options].map((option) => option.textContent)).toEqual(["Tap the field…", "Bob", "Cid"]);
+    expect(list.options[0]).toBeDisabled();
+  });
+
   it("is not among the accessories that are used from the inventory", () => {
     render(<GearControl counts={counts} energy={80} shield={0} onUse={() => {}} />);
     expect(screen.queryByRole("button", { name: /Guidance|Lazy Boy/ })).toBeNull();
