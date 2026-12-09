@@ -447,6 +447,13 @@ a.button {
   gap: 1rem;
 }
 
+/* The colour of the tank, then its name */
+.reassign__tank > span {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .reassign__tank .weapon__select {
   flex: none;
   padding: 0.4rem 0.5rem;
