@@ -602,7 +602,7 @@ function drawTanks(
     // The name of the player over the tank: the original has none, but on a shared screen it tells
     // whose tank is whose
     if (player) {
-      drawLabel(context, player, teams, tank.x, tank.y - over - 10, false);
+      drawLabel(context, player, teams, tank.x, tank.y - over - 11, false);
     }
     if (tank.id === turn) {
       // An arrow that bobs above the tank whose turn it is
