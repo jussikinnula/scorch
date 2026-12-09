@@ -115,6 +115,7 @@ export default function Play({ api, room, localPlayerKey, onSettings, reassign }
                   bubbles={bubbles}
                   action={action}
                   turn={state.turn?.player}
+                  ready={state.volley?.ready}
                   wind={state.wind}
                   walls={state.walls}
                   mark={mark}

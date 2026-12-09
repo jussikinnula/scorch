@@ -150,6 +150,30 @@ describe("the play order in the settings", () => {
     expect(describeSettings({ ...settings, playOrder: "round-robin" })).toContain("play order: round-robin");
     expect(describeSettings(live).join()).not.toContain("play order");
   });
+
+  it("offers the synchronous mode beside the classic and the live mode, and tells what it is", () => {
+    const settings = defaultSettings();
+    const change = vi.fn();
+    const { rerender } = render(
+      <LobbySettings settings={settings} players={1} current={() => settings} change={change} />
+    );
+    const group = screen.getByRole("group", { name: "Turns" });
+    expect(
+      within(group)
+        .getAllByRole("button")
+        .map((button) => button.textContent)
+    ).toEqual(["Classic", "Live", "Synchronous"]);
+    fireEvent.click(within(group).getByRole("button", { name: "Synchronous" }));
+    expect(change).toHaveBeenCalledWith({ turns: "synchronous" });
+
+    const synchronous = { ...settings, turns: "synchronous" as const };
+    rerender(<LobbySettings settings={synchronous} players={1} current={() => synchronous} change={change} />);
+    expect(within(group).getByRole("button", { name: "Synchronous" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText(/^Synchronous: everyone sets a shot/)).toBeInTheDocument();
+    // The order of the turns is of the classic mode only
+    expect(screen.queryByRole("group", { name: "Play order" })).toBeNull();
+    expect(describeSettings(synchronous)[0]).toBe("Synchronous");
+  });
 });
 
 describe("the sky, the bomb icon and the useless items in the settings", () => {

@@ -710,6 +710,15 @@ describe("the messages of online rooms", () => {
   });
 });
 
+describe("the turns in the settings", () => {
+  it("are classic, live or synchronous, and nothing else", () => {
+    for (const turns of ["classic", "live", "synchronous"]) {
+      expect(isRoomSettings({ ...defaultSettings(), turns }), turns).toBe(true);
+    }
+    for (const turns of ["fast", "", undefined, 1]) expect(isRoomSettings({ ...defaultSettings(), turns })).toBe(false);
+  });
+});
+
 describe("the version of the protocol", () => {
   /**
    * The fingerprint of the protocol of each version: of everything in protocol.ts from the limits
@@ -757,7 +766,8 @@ describe("the version of the protocol", () => {
     36: "3a509ea9f6ec0de5",
     37: "fb18acd63d136a56",
     38: "90eeb08c989bf656",
-    39: "b5d80d71a3089c16"
+    39: "b5d80d71a3089c16",
+    40: "df6e137b88ad74fc"
   };
 
   it("is raised when the protocol changes", () => {

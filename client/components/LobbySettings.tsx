@@ -136,11 +136,21 @@ export default function LobbySettings({ settings, players, current, change, solo
         >
           Live
         </button>
+        <button
+          type="button"
+          className={`button button--small${settings.turns === "synchronous" ? " button--chosen" : ""}`}
+          aria-pressed={settings.turns === "synchronous"}
+          onClick={() => change({ turns: "synchronous" })}
+        >
+          Synchronous
+        </button>
       </div>
       <p className="note">
         {settings.turns === "classic"
           ? "Classic: one player at a time aims and fires."
-          : "Live: everyone fires whenever their tank has reloaded."}
+          : settings.turns === "live"
+            ? "Live: everyone fires whenever their tank has reloaded."
+            : "Synchronous: everyone sets a shot, and the shots go off at the same time when all are ready."}
       </p>
       {settings.turns === "classic" && (
         <div className="stepper" role="group" aria-label="Play order">

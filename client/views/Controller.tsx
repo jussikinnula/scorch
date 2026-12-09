@@ -118,12 +118,19 @@ export default function Controller({
   // The turns of the classic mode: whose it is, and how long that player still has
   const turn = state?.turn ?? null;
   const myTurn = turn !== null && turn.player === self && turn.time > 0;
-  const turnTime = useCountdown(turn ? turn.time : null, state);
+  // The synchronous mode: everyone sets a shot and gets ready with the fire button, and the shots go off together
+  const volley = state?.volley ?? null;
+  const synchronous = state?.settings.turns === "synchronous";
+  const amReady = volley !== null && self !== null && volley.ready.includes(self);
+  /** Whether the player sets a shot now: what the classic mode has on one's own turn is done then. */
+  const setting = volley !== null && !amReady && energy > 0;
+  const acting = myTurn || setting;
+  const turnTime = useCountdown(turn ? turn.time : volley ? volley.time : null, state);
   const shopTime = useCountdown(state?.shop ? state.shop.time : null, state);
   useEffect(() => {
     // The phone tells that the turn has come, also to one who is looking at the big screen
-    if (myTurn) window.navigator.vibrate?.(200);
-  }, [myTurn]);
+    if (acting) window.navigator.vibrate?.(200);
+  }, [acting]);
   // The reload of the tank that is going on, as the server told it
   const [reload, setReload] = useState({ until: 0, time: 0 });
   /** The weapons of the player and the one the tank fires next, once the server has told them. */
@@ -159,6 +166,8 @@ export default function Controller({
 
   /** The player turned the turret or set the power: it is shown at once and sent to the server. */
   const changeAim = (change: { angle?: number; power?: number }) => {
+    // A shot that is set in the synchronous mode stays as it is
+    if (amReady) return;
     setAim((current) => current && { ...current, ...change });
     unsent.current = { ...unsent.current, ...change };
     sendAim();
@@ -256,7 +265,24 @@ export default function Controller({
     needsTarget && (typeof target === "object" || targets.some((tank) => tank.id === target)) ? target : null;
   const markedAt = typeof aimedAt === "object" ? aimedAt : null;
   /** Why the fire button cannot be pressed now, if it cannot. */
-  const waiting = turn && !myTurn ? "Wait" : needsTarget && aimedAt === null ? "Choose a target" : undefined;
+  const waiting =
+    turn && !myTurn
+      ? "Wait"
+      : synchronous && !setting
+        ? amReady
+          ? "Ready"
+          : "Wait"
+        : needsTarget && aimedAt === null
+          ? "Choose a target"
+          : undefined;
+  // In the synchronous mode: how many of those who are left are not ready yet, and what the lamp of the turn tells
+  const waitedFor = volley ? (state?.alive ?? []).filter((id) => !volley.ready.includes(id)).length : 0;
+  const clock = turnTime ? ` · ${turnTime}` : "";
+  const volleyText = !volley
+    ? "The shots are on their way"
+    : setting
+      ? `Set your shot and fire${clock}`
+      : `${amReady ? "Ready: waiting" : "Waiting"} for ${waitedFor}${clock}`;
 
   /** Fires the tank. The aim that was just set goes before the shot, not after it. */
   const fire = () => {
@@ -286,7 +312,7 @@ export default function Controller({
   const setParachutes = (change: { deployed?: boolean; threshold?: number }) =>
     api.send({ type: "parachutes", ...change });
   // In the classic mode a shield or a battery is used only on the player's own turn, before the shot, as in the original
-  const canUseNow = energy > 0 && result === null && (state?.settings.turns === "live" || myTurn);
+  const canUseNow = energy > 0 && result === null && (state?.settings.turns === "live" || acting);
 
   /** Retreats from the round: in the classic mode on the player's own turn before the shot, as everything else. */
   const retreat = () => api.send({ type: "retreat" });
@@ -309,6 +335,7 @@ export default function Controller({
 
   /** Chooses the weapon the tank fires next. It is shown at once; the server answers with what the tank really has. */
   const chooseWeapon = (weapon: string) => {
+    if (amReady) return;
     setWeapons((current) => current && { ...current, selected: weapon });
     api.send({ type: "weapon", weapon });
   };
@@ -320,7 +347,7 @@ export default function Controller({
   const fuel = weapons?.counts.fuel ?? 0;
   const mobile = state?.players.some((player) => player.id === self && canMove(player.tank)) ?? false;
   const canMoveNow =
-    mobile && fuel > 0 && energy > 0 && result === null && (state?.settings.turns === "live" || myTurn);
+    mobile && fuel > 0 && energy > 0 && result === null && (state?.settings.turns === "live" || acting);
 
   // In an online game, and in single player, the keys work as in the original (client/keys.ts)
   const canAim = online && state?.phase === "playing" && aim !== null && energy > 0 && result === null;
@@ -355,7 +382,9 @@ export default function Controller({
       case "power":
         return changeAim({ power: Math.min(energy * 10, Math.max(MIN_POWER, aim.power + action.by)) });
       case "fire":
-        if (!event.repeat && (!turn || myTurn) && reload.until <= performance.now()) fire();
+        if (!event.repeat && (!turn || myTurn) && (!synchronous || setting) && reload.until <= performance.now()) {
+          fire();
+        }
         return;
       case "weapon": {
         if (!weapons) return;
@@ -496,7 +525,7 @@ export default function Controller({
                 angle={aim.angle}
                 power={aim.power}
                 maxPower={energy * 10}
-                disabled={energy <= 0 || result !== null}
+                disabled={energy <= 0 || result !== null || amReady}
                 onChange={changeAim}
               />
               {weapons && <WeaponControl selected={weapons.selected} counts={weapons.counts} onSelect={chooseWeapon} />}
@@ -548,6 +577,16 @@ export default function Controller({
                     ? "Your shot is on its way"
                     : `${name(turn.player)} is aiming`
                 : "\u00a0"}
+            </p>
+          )}
+          {synchronous && (
+            <p
+              className={`bar__turn${setting ? " bar__turn--mine" : ""}`}
+              role="status"
+              aria-label="Turn"
+              hidden={state.phase !== "playing" || result !== null}
+            >
+              {volleyText}
             </p>
           )}
           {/* Leaving, the whole screen and the sound: small pictures at the end of the bar, so that no
@@ -658,6 +697,15 @@ export default function Controller({
                 : turn.player === me.id
                   ? "Your shot is on its way"
                   : `${state.players.find((player) => player.id === turn.player)?.name ?? "?"} is aiming`}
+            </p>
+          )}
+          {synchronous && (
+            <p
+              className={`controller__turn${setting ? " controller__turn--mine" : ""}`}
+              role="status"
+              aria-label="Turn"
+            >
+              {volleyText}
             </p>
           )}
           <p className="controller__energy" aria-label="Energy">
