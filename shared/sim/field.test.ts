@@ -172,6 +172,28 @@ describe("the wind of a round", () => {
     expect(right).toBeLessThan(1150);
   });
 
+  it("is strong about as often as docs/ORIGINAL.md tells: 90 in a round of twenty, 190 hardly ever", () => {
+    const random = createRandom(11);
+    const strengths = Array.from({ length: 40000 }, () => Math.abs(drawWind(200, random)));
+    const share = (least: number) => strengths.filter((wind) => wind >= least).length / strengths.length;
+    expect(share(90)).toBeGreaterThan(0.04);
+    expect(share(90)).toBeLessThan(0.06);
+    expect(share(190)).toBeLessThan(0.004);
+  });
+
+  it("drifts with Changing Wind as a walk of small steps: about 25 in a hundred shots", () => {
+    const random = createRandom(13);
+    let drift = 0;
+    const rounds = 2000;
+    for (let round = 0; round < rounds; round++) {
+      let wind = 0;
+      for (let shot = 0; shot < 100; shot++) wind = changeWind(wind, 200, random);
+      drift += Math.abs(wind);
+    }
+    expect(drift / rounds).toBeGreaterThan(20);
+    expect(drift / rounds).toBeLessThan(30);
+  });
+
   it("is none when no wind is allowed", () => {
     expect(drawWind(0, createRandom(1))).toBe(0);
   });
