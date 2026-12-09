@@ -606,6 +606,26 @@ export default function LobbySettings({ settings, players, current, change, solo
           </button>
         </div>
       )}
+      {/* Free Market of the Economics menu of the original: off there by default too */}
+      <div className="stepper" role="group" aria-label="Free market">
+        <span>Free market</span>
+        <button
+          type="button"
+          className={`button button--small${settings.freeMarket ? "" : " button--chosen"}`}
+          aria-pressed={!settings.freeMarket}
+          onClick={() => change({ freeMarket: false })}
+        >
+          Off
+        </button>
+        <button
+          type="button"
+          className={`button button--small${settings.freeMarket ? " button--chosen" : ""}`}
+          aria-pressed={settings.freeMarket}
+          onClick={() => change({ freeMarket: true })}
+        >
+          On
+        </button>
+      </div>
     </>
   );
 }

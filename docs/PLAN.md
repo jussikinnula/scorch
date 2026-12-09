@@ -124,7 +124,7 @@ The prices, the bundle sizes and the blast radii are those of the original (chec
 
 **Phase 4:** Leap Frog, Funky Bomb, Death's Head, Napalm and Hot Napalm, Smoke Tracer, Riot Charge and Riot Blast, the Diggers, the Sandhogs, Liquid Dirt, Dirt Charge, Earth Disrupter, Plasma Blast, Laser.
 
-**Accessories (phase 4):** Parachute, Battery, Mag Deflector, Shield, Force Shield, Heavy Shield, Super Mag, Auto Defense, Fuel Tank, Contact Trigger and the guidance systems Heat, Ballistic, Horizontal, Vertical and Lazy Boy. The target of a guidance system is chosen on the controller by tapping the name of an opponent.
+**Accessories (phase 4):** Parachute, Battery, Mag Deflector, Shield, Force Shield, Heavy Shield, Super Mag, Auto Defense, Fuel Tank, Contact Trigger and the guidance systems Heat, Ballistic, Horizontal, Vertical and Lazy Boy. The target of a guidance system is chosen on the controller by tapping the name of an opponent, or, where the player has the field on the page, by clicking or tapping any point of the field.
 
 ### 3.5 Economy and scoring
 
@@ -141,12 +141,12 @@ The economy of the original is taken as it is, with all of its settings for the 
 - Unspent money earns interest between the rounds.
 - Items can be sold back, usually at a loss. The offer depends on the quantity.
 - At most 99 of an item. A bundle that does not fit is sold partly, with a markup of about 20 %.
-- With Free Market on, the prices follow the demand: what is bought a lot gets more expensive, what nobody buys gets cheaper. The market of a room lives for the match; whether it should live longer, as the `scorch.mkt` file of the original does, is decided in phase 5.
+- With Free Market on, the prices follow the demand: what is bought a lot gets more expensive, what nobody buys gets cheaper. The market lives for one game, from its start to its end: the next game of the same room starts at the list prices, and nothing is kept as the `scorch.mkt` file of the original keeps it. Done (`shared/market.ts`): the prices move once between two rounds by what was bought and sold in the shop before, between a half and twice the list price, and the shop shows the prices of the day, whether each is above or below its list price, and what an item sells for. How fast and how far the prices move is our own (ORIGINAL.md, "Buying and selling").
 - The price of some items is not fixed. Auto Defense is listed at $1,500 in the manual, but the game asked $12,161 with ten rounds left and an interest of 5 %: the price depends on the rounds left and on the interest rate.
 
-Phase 1 has Cash at Start, Interest Rate, the Standard scoring, selling and Arms Level. Basic and Greedy scoring come in phase 4 and Free Market in phase 5.
+Phase 1 has Cash at Start, Interest Rate, the Standard scoring, selling and Arms Level. Basic and Greedy scoring come in phase 4 and Free Market in phase 5 (done).
 
-The manual tells the principles of the scoring but no numbers, and nothing about how selling prices, the free market or the price of Auto Defense are calculated. These are measured from the original before they are implemented (see ORIGINAL.md, "To be measured").
+The manual tells the principles of the scoring but no numbers, and nothing about how selling prices, the free market or the price of Auto Defense are calculated. These are measured from the original before they are implemented (see ORIGINAL.md, "To be measured"); the free market was not, and has rules of our own until it is.
 
 ### 3.6 Speech bubbles
 
@@ -336,11 +336,11 @@ All the walls of the original are in the game: None, Concrete, Padded, Rubber, S
 
 The Sandhogs dig as in the original: several heads that dig straight tunnels in the eight directions, which turn now and then, and set off charges along them (docs/ORIGINAL.md, "Sandhogs").
 
-All the guidance systems of the original are in the game: Heat Guidance, Ballistic Guidance, Horz Guidance, Vert Guidance and the Lazy Boy. The player chooses one for the next shot beside the weapon, and its target by tapping the name of an opponent; the choice goes back to none after the shot (docs/ORIGINAL.md, "Guidance").
+All the guidance systems of the original are in the game: Heat Guidance, Ballistic Guidance, Horz Guidance, Vert Guidance and the Lazy Boy. The player chooses one for the next shot beside the weapon, and its target by tapping the name of an opponent; the choice goes back to none after the shot (docs/ORIGINAL.md, "Guidance"). In an online game and in single player the target can also be any point of the field, chosen with a click or a tap on it and marked there; the phone of a hotseat game, which does not show the field, chooses tanks only.
 
 The host chooses the scoring of the original: Basic, Standard or Greedy, with the points measured from the original. The standings show the points each player has scored, or with Greedy scoring its net worth, as the rankings of the original do (docs/ORIGINAL.md, "Scoring").
 
-A player can retreat from a round (`r`, or the System Menu, with a question first), and the System Menu (F1, or its button) has Clear Screen and, for the host, Mass Kill. The keys `s`, `e`, `t`, `u` and `k` of the original work in the online view (docs/ORIGINAL.md, "Keys in a round").
+A player can retreat from a round (`r`, or the System Menu, with a question first), and the System Menu (F1, or its button) has Clear Screen, for the host Mass Kill, and in single player Reassign Players: the player turns the own tank over to a computer of any kind and takes it back, and changes the kind of any computer tank, in the middle of a game (docs/ORIGINAL.md, "Reassign Players"; not in hotseat and online games, where the server has no computer players). The keys `s`, `e`, `t`, `u` and `k` of the original work in the online view (docs/ORIGINAL.md, "Keys in a round").
 
 A shield that is up can be taken down with "Lower shield" beside the accessories, as choosing no shield and engaging it does in the original: a tank can then put up another one.
 
@@ -370,7 +370,7 @@ Extra Dirt, off by default as in the original: on, a Dirt Charge throws its dirt
 
 Talking Tanks (Off, Computers in single player, or All) with Talk Probability, off and 100 by default as in the original: a tank says a line by itself in a speech bubble when it fires and when it is destroyed. The lines are our own, in `shared/talk.ts`, and the server draws them, so that everyone sees the same bubble (docs/ORIGINAL.md, "Play options").
 
-**Phase 5 – Finishing.** Teams (Standard, Corporate, Vicious), the Synchronous mode (done, see 2.2), Free Market, the skies and the hostile environment (lightning), sound effects (launches and explosions by weapon, the other events of a round and the flight tone: done, see 3.7), the ready-made comments of the tanks (done: Talking Tanks, above), a spectator mode, the damage of the tank and the DANGER light on the controller (see 4.7). The look of the original for the whole user interface, and a weapon menu of our own in place of the plain dropdown (see 4.7, "The look of the original").
+**Phase 5 – Finishing.** Teams (Standard, Corporate, Vicious), the Synchronous mode (done, see 2.2), Free Market (done, see 3.5), the skies and the hostile environment (lightning), sound effects (launches and explosions by weapon, the other events of a round and the flight tone: done, see 3.7), the ready-made comments of the tanks (done: Talking Tanks, above), a spectator mode, the damage of the tank and the DANGER light on the controller (see 4.7). The look of the original for the whole user interface, and a weapon menu of our own in place of the plain dropdown (see 4.7, "The look of the original").
 
 Online is phase 3 on purpose: with hotseat the core of the game can be played and tuned in the same room before the demands of a public service come along. The architecture is still the same from the start, so phase 3 is new views and joining logic, not a rewrite.
 

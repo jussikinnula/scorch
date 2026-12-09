@@ -316,6 +316,7 @@ controller                          server                          everyone
 - `buy { weapon }` buys one bundle of a weapon at its price (`shared/weapons.ts`). A bundle that would take the player past 99 is sold in part: as many as still fit, each for a fifth more than in a whole bundle, rounded to the nearest dollar (`buyOffer` in `shared/economy.ts`; with 94 of an item sold 10 for $10,000, 5 for $6,000, as in the manual of the original). It is answered with `weapons`, and the new money comes in the state of the room. It is refused with `no-weapon` (no such weapon, or one that is not sold: the Baby Missile), `no-money`, or `too-many` (the player has all 99 of it). Selling a part is from version 34 of the protocol: before it such a purchase was refused with `too-many`.
 - **The interest earned** by each player since the start of the game is in the state of the room (`players[].interest`), for the shop to show beside the rounds left, as Update does on the buying screen of the original. Added in version 34 of the protocol.
 - `sell { weapon }` sells a bundle of a weapon back, or what the player has left of one, at four fifths of its price (`SELL_RATE` in `shared/economy.ts`, our own value). It is answered with `weapons`, and refused with `no-weapon` when the player has none of it. When the weapon the tank had chosen is sold out, the tank goes back to the Baby Missile.
+- **Free Market**: with `settings.freeMarket` (Free Market of the original, off by default) the prices follow the demand (`shared/market.ts`, rules of our own). The `shop` of the state of the room then has `prices`: the price of the day of a bundle of each item the market moves, in dollars, by the id of the item. Every item that is sold is there but Auto Defense, whose price goes by the rounds left. `buy` and `sell` go by these prices in place of the list prices, with the same rules for a part of a bundle and for selling at four fifths, and so does the net worth of Greedy scoring. The prices are the same for as long as a shop is open: they move once between two rounds, by what was bought and sold in the shop before. The market is that of one game: a new game of the room starts at the list prices. Without Free Market there is no `prices`, and a client counts the prices from the data both sides have. `settings.freeMarket` and `shop.prices` were added in version 38 of the protocol.
 - `ready` tells that the player is done. The round starts when every player who is connected is ready, or when the time is out. A player who is not connected is not waited for.
 - A device that returns to the shop gets the state of the room and its `weapons`.
 
@@ -347,6 +348,7 @@ controller                          server                          those who sh
 ```
 controller                          server                          those who show the field
   │ ── fire { guidance: "lazy-boy", target: 2 } ─▶ │
+  │ ── fire { guidance: "lazy-boy", target: { x: 640, y: 200 } } ─▶ │   a point of the field
   │ ◀── weapons { selected, counts } ─ │
   │ ◀── aim { id, angle, power } ───── │ ── aim { id, angle, power } ─▶   Ballistic Guidance only
 ```
@@ -356,6 +358,7 @@ controller                          server                          those who sh
 - The guidance system is used up by the shot, and `weapons` tells what is left, when it can steer the weapon: a MIRV, a Death's Head and what is not thrown (Riot Charge, Riot Blast, Dirt Charge, Plasma Blast, Laser) are fired without it, and it is kept, as in the original.
 - How each of them steers is in `shared/sim/shots.ts` (docs/ORIGINAL.md, "Guidance"); the server does it all, and the screen draws the shot from `shots` as any other. Ballistic Guidance sets the power of the shot, which is told with `aim` to everyone, the player too.
 - The controller chooses none after each shot, as the original does. `guidance`, `target` and `alive` were added in version 23 of the protocol.
+- **A point as the target.** `target` may also be a point of the field, `{ x, y }` in its pixels (x from the left edge, y from the top down), which the shot is steered to as to the middle of a tank, and at which it goes off (docs/ORIGINAL.md, "Guidance"). The two have to be numbers that are finite, or the message is not one of the API (`bad-message`); they need not be whole. A point that is not inside the field (0 to its `width`, 0 to its `height`) is refused with `not-allowed`, as a tank that cannot be a target is. The client that shows the field to its player lets the player click it; the point is not told to anyone else. Added in version 39 of the protocol: an older server answers such a `fire` with `bad-message`.
 
 ### Moving with fuel
 
@@ -385,7 +388,7 @@ The screen chooses in the lobby how the turns go (`settings.turns`: `classic`, `
   - Players whose tanks have been destroyed are skipped. If the player whose turn it is leaves or is removed, the turn passes at once.
   - There is no reloading, and while the result of a round is shown it is nobody's turn.
 
-- **Synchronous**: everyone sets a shot, and the shots go off at the same time, as in the Synchronous mode of the original. Added in version 38 of the protocol. The state of the room has no `turn`, and tells who is ready and how long there still is to get ready: `volley: { time, ready }`, where `ready` is the ids of the players who are ready, in the order they got ready. `volley` is null while the shots are in the air, while the result of a round is shown, and always in the other modes.
+- **Synchronous**: everyone sets a shot, and the shots go off at the same time, as in the Synchronous mode of the original. Added in version 40 of the protocol. The state of the room has no `turn`, and tells who is ready and how long there still is to get ready: `volley: { time, ready }`, where `ready` is the ids of the players who are ready, in the order they got ready. `volley` is null while the shots are in the air, while the result of a round is shown, and always in the other modes.
   - `fire` makes the player ready: nothing is fired yet, and the state is sent to everyone. The guidance, the target and the Contact Trigger of the `fire` are kept for the shot.
   - A player who is ready cannot take it back: a second `fire`, and an `aim` or a `weapon` that would change the shot, are refused with `not-your-turn`, and so are `use`, `lower`, `parachutes`, `move` and `retreat`, which are done before getting ready as on one's own turn of the classic mode. Everyone is refused the same while the shots are in the air, except `aim` and `weapon`, which are for the next shot then.
   - The aims of the others are sent with `aim` as always, so they are seen before the shots go off.
@@ -462,7 +465,6 @@ One address can have 60 connections at a time; more are refused before they are 
 
 Sketched only, to check that the design above has room for them. They are designed properly when their phase comes.
 
-- **The shop, later**: Free Market.
 - **The live mode** (phase 2): the same `aim` and `fire`; the server answers a `fire` during a reload with an error and tells each player when its reload ends.
 
 ### More kinds of projectiles and changes

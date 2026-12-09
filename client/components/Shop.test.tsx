@@ -64,6 +64,50 @@ describe("Shop", () => {
     expect(screen.getByLabelText("Interest earned")).toHaveTextContent("Interest earned $1,250");
   });
 
+  it("shows the prices of the day with Free Market: above or below the list price, and what an item sells for", () => {
+    const onBuy = vi.fn();
+    const shop = (money: number, prices?: Record<string, number>) => (
+      <Shop
+        money={money}
+        counts={{ missile: 7, "baby-nuke": 97 }}
+        ready={false}
+        time={null}
+        armsLevel={4}
+        prices={prices}
+        onBuy={onBuy}
+        onSell={() => {}}
+        onReady={() => {}}
+      />
+    );
+    const { rerender } = render(shop(2000, { missile: 2156, "baby-nuke": 9000, nuke: 12000 }));
+    const missile = screen.getByText("Missile").closest("li")!;
+    expect(within(missile).getByLabelText("5 for $2,156")).toHaveTextContent("$2156/5");
+    expect(within(missile).getByLabelText("Above the list price $1,875")).toHaveTextContent("▲");
+    // A bundle is sold back at four fifths of the price of the day
+    expect(within(missile).getByLabelText("Sells 5 for $1,724")).toHaveTextContent("sells $1724/5");
+    expect(within(missile).getByRole("button", { name: "Buy Missile" })).toBeDisabled();
+    // The part of a bundle that still fits goes by the price of the day too: two of three for $9,000, and a fifth more
+    const babyNuke = screen.getByText("Baby Nuke").closest("li")!;
+    expect(within(babyNuke).getByLabelText("2 for $7,200")).toBeInTheDocument();
+    expect(within(babyNuke).getByLabelText("Below the list price $10,000")).toHaveTextContent("▼");
+    expect(within(babyNuke).getByLabelText("Sells 3 for $7,200")).toBeInTheDocument();
+    // At its list price an item has no sign, and one the player has none of tells no selling price
+    const nuke = screen.getByText("Nuke").closest("li")!;
+    expect(within(nuke).getByLabelText("1 for $12,000")).toBeInTheDocument();
+    expect(nuke.querySelector(".shop__trend")).toBeNull();
+    expect(nuke.querySelector(".shop__sells")).toBeNull();
+
+    rerender(shop(2156, { missile: 2156 }));
+    fireEvent.click(screen.getByRole("button", { name: "Buy Missile" }));
+    expect(onBuy).toHaveBeenCalledWith("missile");
+
+    // Without Free Market the rows are as they were: the list price, and no signs
+    rerender(shop(2000));
+    expect(screen.getByLabelText("5 for $1,875")).toHaveTextContent("$1875/5");
+    expect(document.querySelector(".shop__trend")).toBeNull();
+    expect(document.querySelector(".shop__sells")).toBeNull();
+  });
+
   it("hides what the settings make useless unless Useless Items is on, but not what the player has of it", () => {
     const settings = { traces: true, suspendDirt: 0, tunnelling: true, uselessItems: false };
     const shop = (more: Partial<typeof settings>, counts: Record<string, number> = {}) =>

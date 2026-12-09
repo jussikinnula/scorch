@@ -212,6 +212,18 @@ describe("the sky, the bomb icon and the useless items in the settings", () => {
     expect(change).toHaveBeenCalledWith({ uselessItems: true });
   });
 
+  it("has Free Market, which is off at first as in the original", () => {
+    const settings = defaultSettings();
+    const change = vi.fn();
+    render(<LobbySettings settings={settings} players={1} current={() => settings} change={change} />);
+    const market = screen.getByRole("group", { name: "Free market" });
+    expect(within(market).getByRole("button", { name: "Off" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(market).getByRole("button", { name: "On" }));
+    expect(change).toHaveBeenCalledWith({ freeMarket: true });
+    expect(describeSettings(settings).join()).not.toContain("market");
+    expect(describeSettings({ ...settings, freeMarket: true })).toContain("free market");
+  });
+
   it("tells them among the settings of a game only when they are not as at first", () => {
     const told = describeSettings(defaultSettings()).join();
     for (const word of ["sky", "skies", "shots", "useless"]) expect(told).not.toContain(word);
