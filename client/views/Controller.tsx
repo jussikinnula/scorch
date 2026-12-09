@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 
 import { AIM_INTERVAL, canMove, MAX_ANGLE, MAX_ENERGY, MIN_ANGLE, MIN_POWER, RoomState } from "../../shared/protocol";
-import { findAccessory, GUIDANCE, isTargeted } from "../../shared/accessories";
+import { ACCESSORIES, findAccessory, GUIDANCE, isTargeted } from "../../shared/accessories";
 import { WEAPONS } from "../../shared/weapons";
 import { gameKey } from "../keys";
 import { playerColor } from "../colors";
@@ -29,6 +29,7 @@ import { navigate } from "../routes";
 import { Ending, trackOf } from "../sound/music";
 import { useMusic } from "../sound/sound";
 import SoundControls from "../components/SoundControls";
+import SystemMenu, { MenuStep } from "../components/SystemMenu";
 import { loadPlayerKey, savePlayerKey } from "../session";
 
 interface Props {
@@ -44,11 +45,16 @@ interface Props {
    * shows it on its own field without waiting for the server, on anyone's turn.
    */
   onAim?: (aim: { angle: number; power: number }) => void;
+  /** In an online game: wipes the traces off the field of this page (Clear Screen of the original). */
+  onClear?: () => void;
   /** Whether the round has a storm sky: it has music of its own. */
   storm?: boolean;
   /** What can be done when the game is finished, e.g. play again: shown in a row with the button that leaves. */
   endActions?: React.ReactNode;
 }
+
+/** The shields, which S chooses from and E engages. */
+const SHIELDS = ACCESSORIES.filter((accessory) => accessory.kind === "shield");
 
 /** Why this device cannot be a controller of the room. */
 type Problem = "not-player" | "no-room" | "replaced";
@@ -69,6 +75,7 @@ export default function Controller({
   online = false,
   field,
   onAim,
+  onClear,
   storm,
   localPlayerKey,
   endActions
@@ -253,6 +260,25 @@ export default function Controller({
   // In the classic mode a shield or a battery is used only on the player's own turn, before the shot, as in the original
   const canUseNow = energy > 0 && result === null && (state?.settings.turns === "live" || myTurn);
 
+  /** Retreats from the round: in the classic mode on the player's own turn before the shot, as everything else. */
+  const retreat = () => api.send({ type: "retreat" });
+  const canRetreat = canUseNow && state?.phase === "playing";
+  // The host of an online game, and the player of single player, can end the round with a Mass Kill
+  const massKill =
+    online && state?.host === self && state.phase === "playing" && result === null
+      ? () => api.send({ type: "massKill" })
+      : undefined;
+  const openMenu = useRef<((step: MenuStep) => void) | null>(null);
+  // What a key answered with, shown over the field for a moment
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (notice === null) return;
+    const timer = setTimeout(() => setNotice(null), 3000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  // The shield that E engages, which S chooses from those the player has: the first of them until then
+  const [shieldChoice, setShieldChoice] = useState<string | null>(null);
+
   /** Chooses the weapon the tank fires next. It is shown at once; the server answers with what the tank really has. */
   const chooseWeapon = (weapon: string) => {
     setWeapons((current) => current && { ...current, selected: weapon });
@@ -279,6 +305,11 @@ export default function Controller({
   const openInventory = useRef<(() => void) | null>(null);
   const keys = useRef<(event: KeyboardEvent) => void>(() => {});
   keys.current = (event) => {
+    // The System Menu opens also for a player whose tank is gone: the host may still want its Mass Kill
+    if (event.key === "F1" && state?.phase === "playing") {
+      event.preventDefault();
+      return openMenu.current?.("menu");
+    }
     if (!canAim || !aim || event.ctrlKey || event.metaKey || event.altKey) return;
     // Not while something is being written, e.g. a speech bubble
     const target = event.target as HTMLElement | null;
@@ -324,6 +355,32 @@ export default function Controller({
           setParachutes({ deployed: !weapons.parachutes.deployed });
         }
         return;
+      case "shield": {
+        const owned = SHIELDS.filter((item) => (weapons?.counts[item.id] ?? 0) > 0);
+        if (owned.length === 0) return setNotice("You have no shields.");
+        const now = owned.find((item) => item.id === shieldChoice) ?? owned[0];
+        if (action.engage) {
+          if (canUseNow) useItem(now.id);
+          return;
+        }
+        // S goes through the shields the player has, the first of them first
+        const next = shieldChoice === null ? now : owned[(owned.indexOf(now) + 1) % owned.length];
+        setShieldChoice(next.id);
+        return setNotice(`${next.name} × ${weapons?.counts[next.id]}: E engages it`);
+      }
+      case "status":
+        if (state) {
+          setNotice(
+            `Round ${state.round} of ${state.settings.rounds} · ${state.settings.rounds - state.round} left · Walls: ${state.walls}`
+          );
+        }
+        return;
+      case "kibitz":
+        return setNotice("No kibitzing, please.");
+      case "retreat":
+        return openMenu.current?.("retreat");
+      case "menu":
+        return openMenu.current?.("menu");
       case "inventory":
         return openInventory.current?.();
     }
@@ -465,6 +522,14 @@ export default function Controller({
           {/* Leaving, the whole screen and the sound: small pictures at the end of the bar, so that no
               bar under the field takes its room */}
           <div className="bar__tools">
+            <SystemMenu
+              compact
+              onClear={onClear}
+              onRetreat={retreat}
+              canRetreat={canRetreat}
+              onMassKill={massKill}
+              opener={openMenu}
+            />
             <LeaveButton compact onLeave={leave} />
             <FullScreenButton />
             <SoundControls compact />
@@ -473,6 +538,11 @@ export default function Controller({
         {/* The standings of a round that is over are laid over the field: nothing under it moves */}
         <div className="online__field">
           {field}
+          {notice !== null && (
+            <p className="online__notice" role="status">
+              {notice}
+            </p>
+          )}
           {!result && energy <= 0 && (
             <p className="online__eliminated" role="status">
               Your tank was destroyed.{localPlayerKey && " Fast-forwarding the rest of the round."}
@@ -497,6 +567,8 @@ export default function Controller({
         {/* What is said goes under the field in an online game; single player has no one to talk to */}
         {!localPlayerKey && (
           <div className="online__rest">
+            {/* On the phone of a hotseat game only retreating: the field and the host are the big screen */}
+            <SystemMenu onRetreat={retreat} canRetreat={canRetreat} />
             <SayControl onSay={(text) => api.send({ type: "say", text })} />
           </div>
         )}

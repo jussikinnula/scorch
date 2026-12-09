@@ -2417,6 +2417,61 @@ describe("Rooms", () => {
       expect(money(screen, 0)).toBe(40000);
     });
 
+    it("lets a player retreat from the round: the tank is gone, and nobody is paid or charged for it", () => {
+      const { screen, players } = startGame(0);
+      const [ann, bob, cid] = players;
+      rooms.handle(ann, { type: "retreat" });
+      expect(errors(ann)).toEqual([]);
+      expect(last(ann, "energy")).toMatchObject({ energy: 0, shield: 0 });
+      expect(last(screen, "terrain").tanks.find((tank) => tank.id === 0)!.energy).toBe(0);
+      expect(state(screen).alive).toEqual([1, 2]);
+      // Its tank blows up as one that was destroyed does, and the round goes on
+      vi.advanceTimersByTime(4000);
+      expect(all(screen, "explode").length).toBeGreaterThan(0);
+      expect(state(screen).phase).toBe("playing");
+      expect(state(screen).players.map((player) => player.money)).toEqual([0, 0, 0]);
+      // A tank that is gone cannot retreat again
+      rooms.handle(ann, { type: "retreat" });
+      expect(errors(ann).pop()).toEqual({ type: "error", code: "destroyed", re: "retreat" });
+      // The last one left wins the round as ever
+      rooms.handle(bob, { type: "retreat" });
+      vi.advanceTimersByTime(4000);
+      expect(last(screen, "roundOver")).toMatchObject({ winner: 2 });
+      expect(money(screen, 2)).toBe(5000);
+      expect(errors(cid)).toEqual([]);
+    });
+
+    it("lets a player retreat only on its own turn with classic turns, and passes the turn", () => {
+      const { screen, players } = startGame(0, { turns: "classic" });
+      const turn = state(screen).turn!.player;
+      const other = players[(turn + 1) % players.length];
+      rooms.handle(other, { type: "retreat" });
+      expect(errors(other).pop()).toEqual({ type: "error", code: "not-your-turn", re: "retreat" });
+      rooms.handle(players[turn], { type: "retreat" });
+      expect(state(screen).alive).not.toContain(turn);
+      expect(state(screen).turn!.player).not.toBe(turn);
+    });
+
+    it("ends the round with a Mass Kill of the host: those left share the reward, and nobody wins", () => {
+      const { screen, players } = startGame(0);
+      const [ann] = players;
+      // Only the host: in a hotseat room that is the screen
+      rooms.handle(ann, { type: "massKill" });
+      expect(errors(ann).pop()).toEqual({ type: "error", code: "not-allowed", re: "massKill" });
+      rooms.handle(ann, { type: "retreat" });
+      vi.advanceTimersByTime(4000);
+      rooms.handle(screen, { type: "massKill" });
+      expect(state(screen).alive).toEqual([]);
+      vi.advanceTimersByTime(4000);
+      expect(last(screen, "roundOver")).toMatchObject({ winner: null });
+      // The 5,000 of the last one left, between the two who were
+      expect(state(screen).players.map((player) => player.money)).toEqual([0, 2500, 2500]);
+      expect(state(screen).players.map((player) => player.wins)).toEqual([0, 0, 0]);
+      // Not when no round is on
+      rooms.handle(screen, { type: "massKill" });
+      expect(errors(screen).pop()).toEqual({ type: "error", code: "wrong-phase", re: "massKill" });
+    });
+
     it("pays the interest the room is set to", () => {
       const { screen, players } = startGame(0, { interest: 30 });
       destroySelf(players[0]);
