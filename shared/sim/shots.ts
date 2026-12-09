@@ -23,10 +23,8 @@ import {
   chargeOf,
   DEFAULT_WEAPON,
   findWeapon,
-  FUNKY_BOMBS,
-  FUNKY_FAR,
-  FUNKY_REACH,
-  funkyThrow,
+  FUNKY_BOMBS_LEAST,
+  FUNKY_BOMBS_MOST,
   LEAP_FROG_RADII,
   MIRV_WARHEADS,
   Weapon,
@@ -93,6 +91,18 @@ export const BABY_MISSILE_RADIUS = blastRadius(WEAPONS[0]);
  */
 export const MIRV_SPREAD = 40;
 /**
+ * A MIRV that hits something before it has split throws its other warheads on from there. How much faster or
+ * slower sideways the outermost of them go than the middle of them, in pixels a second: about 1.4 pixels of the
+ * original a step, measured for both a MIRV and a Death's Head, with the others evenly between.
+ */
+export const MIRV_THROWN_FAN = (1.4 * ORIGINAL_SCALE) / ORIGINAL_STEP;
+/**
+ * How fast the warheads are thrown on at the most, in pixels a second: the way the MIRV was going, but slower. In
+ * the original they went on at anything up to 7 pixels a step when the shot came at 10 to 18, and the rule was
+ * not found: this is our own value, 2.5 pixels of the original a step, as fast as a projectile goes through dirt.
+ */
+export const MIRV_THROWN_SPEED = (2.5 * ORIGINAL_SCALE) / ORIGINAL_STEP;
+/**
  * How a Leap Frog leaps on after an explosion: upwards at this speed, in pixels a second, and
  * sideways the way it was going at a part of the speed it came with, but never slower than the
  * least. Our own values: the leap of the original is not measured.
@@ -100,14 +110,31 @@ export const MIRV_SPREAD = 40;
 export const LEAP_SPEED = 150;
 export const LEAP_KEEP = 0.5;
 export const LEAP_LEAST = 50;
-/** How fast a Funky Bomb throws its bombs upwards, in pixels a second: a little less or more for each. Our own value. */
-export const FUNKY_SPEED = 220;
-/** How long a bomb of a Funky Bomb flies over level ground, in seconds, when it is thrown up at FUNKY_SPEED. */
-export const FUNKY_FLIGHT = (2 * FUNKY_SPEED) / GRAVITY;
+/**
+ * How fast a Funky Bomb throws its bombs upwards, in pixels of the original a step: all the bombs of one as fast,
+ * and the faster the lower on the field it goes off. Measured from the original (docs/ORIGINAL.md, "The Funky
+ * Bomb"): 8.55 at the bottom of the field, and 0.0184 less for each pixel above it. The least is our own value,
+ * for the top of our field, which the measurements did not reach.
+ */
+export const FUNKY_UP_BOTTOM = 8.55;
+export const FUNKY_UP_PER_PIXEL = 0.0184;
+export const FUNKY_UP_LEAST = 2;
+/** How fast a Funky Bomb that goes off at a height of a field throws its bombs upwards, in pixels a second. */
+export const funkyUp = (field: Pick<FieldState, "height">, y: number) =>
+  (Math.max(FUNKY_UP_LEAST, FUNKY_UP_BOTTOM - (FUNKY_UP_PER_PIXEL * Math.max(0, field.height - y)) / ORIGINAL_SCALE) *
+    ORIGINAL_SCALE) /
+  ORIGINAL_STEP;
+/**
+ * How fast sideways a Funky Bomb throws a bomb at the most, in pixels a second: each bomb at a speed of its own,
+ * any speed up to a pixel of the original a step to either side as likely, as measured.
+ */
+export const FUNKY_ASIDE = ORIGINAL_SCALE / ORIGINAL_STEP;
+/** How long a bomb of a Funky Bomb flies at the most, in seconds: over level ground at the bottom of the field. */
+export const FUNKY_FLIGHT = (2 * FUNKY_UP_BOTTOM * ORIGINAL_SCALE) / ORIGINAL_STEP / GRAVITY;
 /** How long after the one before it each bomb of a Funky Bomb is thrown, in seconds. Our own value. */
 export const FUNKY_GAP = 0.15;
-/** The furthest a Funky Bomb throws a bomb, in pixels. */
-export const FUNKY_FURTHEST = FUNKY_REACH * FUNKY_FAR * ORIGINAL_SCALE;
+/** The furthest a Funky Bomb throws a bomb over level ground, in pixels. */
+export const FUNKY_FURTHEST = FUNKY_ASIDE * FUNKY_FLIGHT;
 /** How close to the turret a charge starts to destroy dirt from, as the radius of what is destroyed there, in pixels. */
 const CHARGE_START = 8;
 /** How large the flash of an Earth Disrupter is shown, in pixels. It destroys nothing. */
@@ -324,9 +351,10 @@ export interface Shot {
   /**
    * A roller that has landed and rolls along the ground: which way (-1 is left), how far it has
    * still to go towards the next pixel, the lowest ground it has been on and for how long it has
-   * rolled in seconds.
+   * rolled in seconds. One that came down on a shield rolls down the outside of its ring first: `ring` is the id
+   * of that tank.
    */
-  roll?: { direction: 1 | -1; progress: number; low: number; time: number };
+  roll?: { direction: 1 | -1; progress: number; low: number; time: number; ring?: number };
   /**
    * The guidance system that steers the projectile (shared/accessories.ts): the id of the tank it steers to, and
    * once it steers, how fast it flies. Heat Guidance has no target until it finds one.
@@ -910,6 +938,26 @@ function rollShot(field: FieldState, shot: Shot, weapon: Weapon, events: ShotEve
 
   let x = Math.round(shot.x);
   roll.time += 1 / STEPS_PER_SECOND;
+  if (roll.ring !== undefined) {
+    // On a shield it rolls down the outside of the ring, as in the original, to the ground at its foot, and from
+    // there on as any roller, away from the tank. The shield loses nothing
+    const tank = field.tanks.find(({ id }) => id === roll.ring);
+    if (tank && tank.energy > 0 && tank.shield > 0) {
+      const middle = shieldMiddle(tank);
+      const around = SHIELD_RADIUS + 1;
+      const angle =
+        Math.atan2(shot.y - middle.y, shot.x - middle.x) + (roll.direction * ROLLER_SPEED) / STEPS_PER_SECOND / around;
+      const on = { x: middle.x + Math.cos(angle) * around, y: middle.y + Math.sin(angle) * around };
+      // Still over the foot of the ring, and in the air
+      if (Math.sin(angle) < 0 && on.y < ground(Math.round(on.x))) return { ...shot, roll, ...on, vx: 0, vy: 0 };
+      x = Math.min(field.width - 1, Math.max(0, Math.round(on.x)));
+    }
+    // A shield that went down under it drops it where it is
+    delete roll.ring;
+    roll.progress = 0;
+    roll.low = ground(x);
+    return { ...shot, roll, x, y: ground(x) - ROLLER_HEIGHT, vx: 0, vy: 0 };
+  }
   if (roll.time > ROLLER_TIME || atTank(x)) return explode(x);
 
   roll.progress += ROLLER_SPEED / STEPS_PER_SECOND;
@@ -944,22 +992,27 @@ function rollShot(field: FieldState, shot: Shot, weapon: Weapon, events: ShotEve
   return { ...shot, roll, x, y: ground(x) - ROLLER_HEIGHT, vx: 0, vy: 0 };
 }
 
-/** A Funky Bomb throws bombs around where it went off: each of them explodes where it comes down. */
+/**
+ * How many bombs a Funky Bomb throws: from five to ten, by chance, but the same whenever the same bomb goes off
+ * at the same place.
+ */
+export const funkyCount = (id: number, x: number) =>
+  FUNKY_BOMBS_LEAST + Math.floor(scatter(id + 2, x, 3) * (FUNKY_BOMBS_MOST - FUNKY_BOMBS_LEAST + 1));
+
+/**
+ * A Funky Bomb throws bombs from where it went off: each of them explodes where it comes down. As in the original
+ * (docs/ORIGINAL.md, "The Funky Bomb") they all rise as high, the higher the lower on the field it went off, and
+ * each goes sideways at a speed of its own.
+ */
 function funkyBombs(
+  field: FieldState,
   shot: Shot,
   at: { x: number; y: number },
   weapon: Weapon,
-  nextId: () => number,
-  scale: number
+  nextId: () => number
 ): Shot[] {
-  return Array.from({ length: FUNKY_BOMBS }, (_, i) => {
-    // By turns to the left and to the right, so that as many go each way, each to a distance of its
-    // own by chance: more of them near, some far
-    const side = (i + (scatter(shot.id, at.x, 0) < 0.5 ? 0 : 1)) % 2 === 0 ? -1 : 1;
-    const reach = side * funkyThrow(scatter(at.x + 1, shot.id, i)) * FUNKY_REACH * ORIGINAL_SCALE;
-    const up = FUNKY_SPEED * (0.8 + 0.4 * scatter(at.x, shot.id, i + FUNKY_BOMBS));
-    // On level ground a bomb thrown up at this speed is in the air for this long
-    const time = (2 * up) / GRAVITY;
+  const up = funkyUp(field, at.y);
+  return Array.from({ length: funkyCount(shot.id, at.x) }, (_, i) => {
     // From six tenths of the size of the weapon to a fifth larger: radii of 12 to 24 pixels of the
     // original at Normal, as measured
     const size = 0.6 + 0.6 * scatter(shot.id + 1, at.x, i);
@@ -973,12 +1026,12 @@ function funkyBombs(
       weapon: weapon.id,
       blastGroup: shot.blastGroup ?? shot.id,
       warhead: true,
-      leaving: blastRadius(weapon) * scale,
+      leaving: blastRadius(weapon) * scaleOf(field),
       part: i,
       // They are thrown one after another, the first at once
       ...(i > 0 ? { wait: Math.round(i * FUNKY_GAP * STEPS_PER_SECOND) } : {}),
       size,
-      vx: reach / time,
+      vx: (2 * scatter(at.x + 1, shot.id, i) - 1) * FUNKY_ASIDE,
       vy: -up
     };
   });
@@ -1101,7 +1154,7 @@ function deathBlast(
     }
     case "funky-bomb":
       detonate(field, weapon, at, shot, events, world);
-      flying.push(...funkyBombs({ ...shot, ...at }, at, weapon, nextId, scaleOf(field)));
+      flying.push(...funkyBombs(field, { ...shot, ...at }, at, weapon, nextId));
       return;
     default:
       detonate(field, weapon, at, shot, events, world);
@@ -1378,7 +1431,8 @@ export function stepShots(
     let bounced: Shot | null = null;
     let wall = false;
     let before = from;
-    for (let i = 1; i <= steps && !hit && !bounced && !halt && !absorbed; i++) {
+    let rolledOff: Shot | null = null;
+    for (let i = 1; i <= steps && !hit && !bounced && !halt && !absorbed && !rolledOff; i++) {
       const x = way ? way[i - 1].x : from.x + ((to.x - from.x) * i) / steps;
       const y = way ? way[i - 1].y : from.y + ((to.y - from.y) * i) / steps;
       // A shield that deflects throws back the projectile of another that flies into it from outside: it goes
@@ -1418,6 +1472,19 @@ export function stepShots(
               !onShield(candidate, last.x, last.y, shot.owner) &&
               !isDirt(field.terrain, x, y)
           );
+      if (shield && weapon.kind === "roller") {
+        // "If a roller hits a shield, it will just roll off!", says the manual, and so it does
+        const middle = shieldMiddle(shield);
+        const direction = x === middle.x ? (vx < 0 ? -1 : 1) : x < middle.x ? -1 : 1;
+        const angle = Math.atan2(y - middle.y, x - middle.x);
+        const on = {
+          x: middle.x + Math.cos(angle) * (SHIELD_RADIUS + 1),
+          y: middle.y + Math.sin(angle) * (SHIELD_RADIUS + 1)
+        };
+        const roll = { direction, progress: 0, low: 0, time: 0, ring: shield.id } as const;
+        rolledOff = { ...shot, ...on, vx: 0, vy: 0, guide: undefined, roll };
+        break;
+      }
       if (shield) {
         absorbed = shield;
         break;
@@ -1446,8 +1513,8 @@ export function stepShots(
       else dug = 0;
     }
 
-    if (bounced) {
-      flying.push(bounced);
+    if (bounced || rolledOff) {
+      flying.push((bounced ?? rolledOff)!);
       continue;
     }
     if (absorbed) {
@@ -1508,12 +1575,32 @@ export function stepShots(
         });
       }
     } else if (hit) {
-      // A MIRV that hits something on its way up goes off as the one warhead it still is
       const at = { x: Math.round(hit.x), y: Math.round(hit.y) };
       const r = shot.size === undefined ? undefined : Math.round(blastRadius(weapon) * shot.size);
       detonate(field, weapon, at, shot, events, world, r, shot.part);
-      if (weapon.kind === "funky" && !shot.warhead)
-        flying.push(...funkyBombs(shot, at, weapon, nextId, scaleOf(field)));
+      if (weapon.kind === "funky" && !shot.warhead) flying.push(...funkyBombs(field, shot, at, weapon, nextId));
+      // A MIRV that hits something before it has split goes off there as one warhead, and throws the others on
+      // the way it was going, as in the original: each goes off where it comes down, most often close by. At a
+      // Concrete wall there is nowhere to throw them
+      if (weapon.kind === "mirv" && !shot.warhead && !wall) {
+        const others = (weapon.warheads ?? MIRV_WARHEADS) - 1;
+        const slower = Math.min(1, MIRV_THROWN_SPEED / (Math.hypot(vx, vy) || 1));
+        for (let i = 0; i < others; i++) {
+          const spread = others > 1 ? ((2 * i) / (others - 1) - 1) * MIRV_THROWN_FAN : 0;
+          flying.push({
+            ...shot,
+            ...at,
+            id: nextId(),
+            blastGroup: shot.blastGroup ?? shot.id,
+            warhead: true,
+            vx: vx * slower + spread,
+            vy: vy * slower,
+            // Out of the explosion that threw it: the hole is not there yet
+            leaving: blastRadius(weapon) * scaleOf(field),
+            dug: undefined
+          });
+        }
+      }
     } else if (to.x < -borderOf(field) || to.x > field.width + borderOf(field) || to.y >= field.height) {
       // Past the sides a projectile is gone. Above the field it flies on: it comes back down.
     } else if (weapon.kind === "mirv" && !shot.warhead && shot.vy < 0 && vy >= 0) {
