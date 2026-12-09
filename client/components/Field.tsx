@@ -245,42 +245,42 @@ export function shieldBlocks(
 }
 
 /**
- * The parachute of the original, pixel by pixel as measured (docs/ORIGINAL.md, "Parachutes"): a white
- * canopy 17 wide and 10 high with three lines, right above the body of the tank.
+ * How wide the parachute of a tank is and how high it stands over the body, in pixels of the field. As
+ * measured, the parachute of the original is 17 pixels wide and 10 high over a tank of 9
+ * (docs/ORIGINAL.md, "Parachutes"): about as much against a tank of ours, which is 28 wide.
  */
-const PARACHUTE = [
-  "......#####......",
-  "...###########...",
-  ".###############.",
-  "####....#....####",
-  ".#......#......#.",
-  "..#.....#.....#..",
-  "...#....#....#...",
-  "....#...#...#....",
-  "........#..#.....",
-  "........#.#......"
-];
+const PARACHUTE_WIDTH = 52;
+export const PARACHUTE_HEIGHT = 30;
+/** How much of that height is the canopy at its tips: the lines hang from there. */
+const CANOPY_HEIGHT = 12;
 
 /**
- * The side of a pixel of the parachute on the field. Our own value: a tank of SCORCH is 28 wide for the
- * 9 of the original, so in pixels of 3 the parachute is about as wide against the tank as in the original.
+ * The parachute of a tank that comes down under one: of the shape of that of the original, a white
+ * canopy with three lines to the top of the tank, but drawn smooth as the tanks of SCORCH are, not in
+ * the pixels of the original.
  */
-const PARACHUTE_PIXEL = 3;
-
-/** How high the parachute stands over the body of a tank, in pixels of the field. */
-export const PARACHUTE_HEIGHT = PARACHUTE.length * PARACHUTE_PIXEL;
-
 function drawParachute(context: CanvasRenderingContext2D, tank: TankState) {
-  const left = tank.x - (PARACHUTE[0].length * PARACHUTE_PIXEL) / 2;
-  const top = tank.y - TANK_HEIGHT - PARACHUTE_HEIGHT;
+  const half = PARACHUTE_WIDTH / 2;
+  const bottom = tank.y - TANK_HEIGHT;
+  const top = bottom - PARACHUTE_HEIGHT;
+  const edge = top + CANOPY_HEIGHT;
+  // The lines, from the tips and the middle of the canopy to the top of the tank
+  context.strokeStyle = "rgba(255, 255, 255, 0.85)";
+  context.lineWidth = 1.5;
+  context.lineCap = "round";
+  context.beginPath();
+  for (const x of [-half + 2, 0, half - 2]) {
+    context.moveTo(tank.x + x, edge - (x === 0 ? 3 : 0));
+    context.lineTo(tank.x, bottom);
+  }
+  context.stroke();
+  // The canopy: a dome whose lower edge rises in the middle
   context.fillStyle = "#fff";
-  PARACHUTE.forEach((row, y) => {
-    for (let x = 0; x < row.length; x++) {
-      if (row[x] === "#") {
-        context.fillRect(left + x * PARACHUTE_PIXEL, top + y * PARACHUTE_PIXEL, PARACHUTE_PIXEL, PARACHUTE_PIXEL);
-      }
-    }
-  });
+  context.beginPath();
+  context.moveTo(tank.x - half, edge);
+  context.bezierCurveTo(tank.x - half, top - 3, tank.x + half, top - 3, tank.x + half, edge);
+  context.quadraticCurveTo(tank.x, edge - 8, tank.x - half, edge);
+  context.fill();
 }
 
 function drawTanks(

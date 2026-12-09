@@ -342,7 +342,7 @@ The host chooses the scoring of the original: Basic, Standard or Greedy, with th
 
 A shield that is up can be taken down with "Lower shield" beside the accessories, as choosing no shield and engaging it does in the original: a tank can then put up another one.
 
-The parachutes can be set passive or deployed, and their safety threshold from 1 to 100, beside the accessories; `p` changes the state in the online view. A parachute that opens is seen: the tank comes down under the white parachute of the original at half the speed of a fall, as measured (docs/ORIGINAL.md, "Parachutes"). The shop sells the part of a bundle that still fits under 99 for a fifth more per item, and shows the rounds left and the interest earned.
+The parachutes can be set passive or deployed, and their safety threshold from 1 to 100, beside the accessories; `p` changes the state in the online view. A parachute that opens is seen: the tank comes down under a white parachute of the shape of that of the original, at half the speed of a fall, as measured (docs/ORIGINAL.md, "Parachutes"). The shop sells the part of a bundle that still fits under 99 for a fifth more per item, and shows the rounds left and the interest earned.
 
 Auto Defense is in the shop at the price of the original, by the rounds left and the interest. Its owner chooses a shield in the shop, and one of it goes up by itself at the start of each round (docs/ORIGINAL.md, "Auto Defense").
 

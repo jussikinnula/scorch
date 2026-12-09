@@ -16,7 +16,7 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 ### Added
 
-- A parachute that opens is seen: the tank comes down under the white parachute of the original, drawn pixel for pixel as it was measured, and at half the speed of a fall without one.
+- A parachute that opens is seen: the tank comes down under a white parachute of the shape of that of the original, at half the speed of a fall without one, as measured.
 
 ### Changed
 
