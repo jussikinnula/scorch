@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { defaultSettings, ServerMessage, TURN_TIME } from "../../shared/protocol";
+import { DEATH_LINES, FIRE_LINES } from "../../shared/talk";
 import { BOT_DELAY, createSoloMatch, FAST_BOT_DELAY } from "./match";
 
 describe("single player match", () => {
@@ -133,6 +134,43 @@ describe("single player match", () => {
       expect(fired.size).toBeGreaterThan(2);
     } finally {
       match.close();
+      vi.useRealTimers();
+    }
+  });
+
+  it("lets only the computers talk with Talking Tanks set to Computers, and nobody when it is off", async () => {
+    vi.useFakeTimers();
+    const said = async (talkingTanks: "off" | "computers" | "all") => {
+      const settings = { ...defaultSettings(), maxPlayers: 2, rounds: 1, maxWind: 0, talkingTanks };
+      const match = createSoloMatch(settings, "tosser", { seed: 1 });
+      const messages: ServerMessage[] = [];
+      const send = match.api.send;
+      const state = () => messages.filter((message) => message.type === "room").at(-1)?.state;
+      try {
+        match.api.subscribe((message) => messages.push(message));
+        send({ type: "resume", room: match.room, playerKey: match.playerKey });
+        await vi.advanceTimersByTimeAsync(0);
+        // Each fires once: the human as soon as it is its turn, away from the computer or not
+        for (let step = 0; step < 60 && state()?.phase === "playing"; step++) {
+          if (state()?.turn?.player === 0 && state()!.turn!.time > 0) send({ type: "fire" });
+          await vi.advanceTimersByTimeAsync(500);
+          const owners = new Set(
+            messages.flatMap((message) => (message.type === "shots" ? message.shots.map((shot) => shot.owner) : []))
+          );
+          if (owners.size === 2) break;
+        }
+        const says = messages.filter((message) => message.type === "say");
+        for (const say of says) expect(FIRE_LINES.concat(DEATH_LINES)).toContain(say.text);
+        return new Set(says.map((say) => say.id));
+      } finally {
+        match.close();
+      }
+    };
+    try {
+      expect(await said("off")).toEqual(new Set());
+      expect(await said("computers")).toEqual(new Set([1]));
+      expect(await said("all")).toEqual(new Set([0, 1]));
+    } finally {
       vi.useRealTimers();
     }
   });

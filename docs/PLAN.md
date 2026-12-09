@@ -150,7 +150,7 @@ The manual tells the principles of the scoring but no numbers, and nothing about
 
 ### 3.6 Speech bubbles
 
-A dead player can write short texts, which are shown as a speech bubble above the wreck of the tank, both on the big screen and to the online players. This gives the dead something to do until the round ends, and it is the place of the Talking Tanks of the original (the comments of the tanks when they fire and die), with texts of our own and of the players.
+A dead player can write short texts, which are shown as a speech bubble above the wreck of the tank, both on the big screen and to the online players. This gives the dead something to do until the round ends, and it is the place of the Talking Tanks of the original (the comments of the tanks when they fire and die), with texts of our own and of the players. With the setting Talking Tanks on, the tanks also say ready-made lines of our own by themselves, when they fire and when they are destroyed, as often as Talk Probability says; what a player writes always goes first.
 
 It is free text in front of other people, so in public online games it is limited (see 4.8).
 
@@ -366,7 +366,11 @@ Computers Buy and Fast Computers, as settings of single player only, kept in the
 
 Play Order, as a setting of the classic mode: Random as measured from the original (one player is drawn to go first, and the turn passes from tank to tank from the left to the right), and Losers-First, Winners-First and Round-Robin as its manual tells them (docs/ORIGINAL.md, "Play order").
 
-**Phase 5 – Finishing.** Teams (Standard, Corporate, Vicious), the Synchronous mode, Free Market, the skies and the hostile environment (lightning), sound effects (launches and explosions by weapon, the other events of a round and the flight tone: done, see 3.7), the ready-made comments of the tanks, a spectator mode, the damage of the tank and the DANGER light on the controller (see 4.7). The look of the original for the whole user interface, and a weapon menu of our own in place of the plain dropdown (see 4.7, "The look of the original").
+Extra Dirt, off by default as in the original: on, a Dirt Charge throws its dirt half as far again, a value of our own (docs/ORIGINAL.md, "Weapons").
+
+Talking Tanks (Off, Computers in single player, or All) with Talk Probability, off and 100 by default as in the original: a tank says a line by itself in a speech bubble when it fires and when it is destroyed. The lines are our own, in `shared/talk.ts`, and the server draws them, so that everyone sees the same bubble (docs/ORIGINAL.md, "Play options").
+
+**Phase 5 – Finishing.** Teams (Standard, Corporate, Vicious), the Synchronous mode, Free Market, the skies and the hostile environment (lightning), sound effects (launches and explosions by weapon, the other events of a round and the flight tone: done, see 3.7), the ready-made comments of the tanks (done: Talking Tanks, above), a spectator mode, the damage of the tank and the DANGER light on the controller (see 4.7). The look of the original for the whole user interface, and a weapon menu of our own in place of the plain dropdown (see 4.7, "The look of the original").
 
 Online is phase 3 on purpose: with hotseat the core of the game can be played and tuned in the same room before the demands of a public service come along. The architecture is still the same from the start, so phase 3 is new views and joining logic, not a rewrite.
 

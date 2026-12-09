@@ -163,7 +163,8 @@ export function createSoloMatch(
       else if (message.type === "beam" && message.weapon === "lightning") openingLightning = message;
     },
     () => {},
-    { ...roomOptions, fastForward: hurried }
+    // The rules are told who the computers are, for Talking Tanks set to Computers
+    { ...roomOptions, fastForward: hurried, isComputer: (member) => member !== HUMAN }
   );
 
   function cancelBot(id: number) {
