@@ -274,10 +274,10 @@ controller                          server
 - A player starts a game with no weapons but the Baby Missile. The rest are bought in the shop (see below). What is left is kept from round to round.
 - What the weapons do (`shared/sim/shots.ts`):
   - Baby Missile, Missile, Baby Nuke, Nuke: an explosion of the radius of the weapon, which destroys dirt and damages tanks.
-  - MIRV: at the top of its flight it becomes five warheads that spread sideways, each of which explodes like a Missile. One that hits something on its way up explodes as a single warhead.
+  - MIRV: at the top of its flight it becomes five warheads that spread sideways, each of which explodes like a Missile. One that hits something before that explodes there as one warhead and throws the others on from there, the way it was going.
   - Death's Head: a MIRV of nine larger warheads.
   - Leap Frog: explodes three times, each time larger. After the first two it leaps on the way it was going; from a tank it leaps straight up and comes down on it again, so that a shield does not save the tank.
-  - Funky Bomb: explodes where it hits and throws six bombs around itself, each of which explodes where it comes down. The bombs have `part`. Where they go looks like chance but is decided by where the bomb hit, so that the same shot always does the same.
+  - Funky Bomb: explodes where it hits and throws five to ten bombs up and around itself, each of which explodes where it comes down. The bombs have `part`. Where they go looks like chance but is decided by where the bomb hit, so that the same shot always does the same.
   - Dirt Clod, Dirt Ball, Ton of Dirt: a ball of dirt (`fill`), which then falls. A tank under it is buried but not harmed; when it fires, its shot goes off at the turret and hurts it.
   - Riot Bomb, Heavy Riot Bomb: destroys dirt, does not damage tanks.
   - Baby Digger, Digger, Heavy Digger: where it lands it tunnels on into the dirt the way it was going, as one, three or five tunnels that fan out. Each tunnel is dug by a head that is in `shots` like any projectile and eats the dirt as it goes, a hundred pixels a second; the dirt above the tunnels comes down when all of them are done. It does nothing to a tank, and one that comes down on a tank fizzles.

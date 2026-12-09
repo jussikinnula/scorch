@@ -12,6 +12,13 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.30.0 – 2026-12-09
+
+### Changed
+
+- A MIRV or a Death's Head that hits something before it has split goes off there as one warhead and throws the others on the way it was going, as measured from the original.
+- A Funky Bomb throws five to ten bombs instead of six, all as high and each sideways at a speed of its own, as measured from the original: low on the field they fly far, high on a hill they fall back near where it hit.
+
 ## 0.29.0 – 2026-12-09
 
 ### Changed

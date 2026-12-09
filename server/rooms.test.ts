@@ -1268,14 +1268,17 @@ describe("Rooms", () => {
       expect(errors(ann)).toEqual([]);
       vi.advanceTimersByTime(15000);
       const parts = all(screen, "shots").flatMap((message) => message.shots.flatMap((shot) => shot.part ?? []));
-      expect(new Set(parts).size).toBe(6);
+      // Five to ten bombs, as many as this one happens to throw
+      const bombs = new Set(parts).size;
+      expect(bombs).toBeGreaterThanOrEqual(5);
+      expect(bombs).toBeLessThanOrEqual(10);
       const blasts = all(screen, "explode").filter((message) => message.weapon === "funky-bomb");
       expect(
         blasts
           .map((blast) => blast.part)
           .filter((part) => part !== undefined)
-          .sort()
-      ).toEqual([0, 1, 2, 3, 4, 5]);
+          .sort((a, b) => a - b)
+      ).toEqual(Array.from({ length: bombs }, (_, part) => part));
     });
 
     it("tells a roller as landed once it rolls, so that only its flight is traced", () => {
