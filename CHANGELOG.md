@@ -12,6 +12,14 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.33.0 – 2026-12-09
+
+### Added
+
+- Extra Dirt as a setting of a game, off at first as in the original: on, a Dirt Charge throws its dirt half as far again.
+- Talking Tanks as a setting of a game, off at first as in the original: the tanks say a line of their own in a speech bubble when they fire and when they are destroyed, all of them or, in single player, only the computers.
+- Talk Probability as a setting of a game: how often a tank that talks says its line, from 0 to 100 per cent.
+
 ## 0.30.0 – 2026-12-09
 
 ### Changed
