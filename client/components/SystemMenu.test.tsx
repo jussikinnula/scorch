@@ -70,4 +70,46 @@ describe("SystemMenu", () => {
     expect(screen.getByRole("dialog", { name: "System menu" })).toBeInTheDocument();
     window.removeEventListener("keydown", game);
   });
+
+  it("lists the tanks for Reassign Players, and turns one over at once", () => {
+    const onAssign = vi.fn();
+    const computers = [
+      { value: "moron", name: "Moron" },
+      { value: "cyborg", name: "Cyborg" }
+    ];
+    const reassign = {
+      tanks: [
+        { id: 0, name: "You", control: "human", choices: [{ value: "human", name: "You" }, ...computers] },
+        { id: 1, name: "Moron 1", control: "moron", choices: computers }
+      ],
+      onAssign
+    };
+    render(<SystemMenu compact reassign={reassign} />);
+    fireEvent.click(screen.getByRole("button", { name: "System menu" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reassign players" }));
+    expect(screen.getByRole("dialog", { name: "Reassign players" })).toBeInTheDocument();
+    const own = screen.getByRole<HTMLSelectElement>("combobox", { name: "You" });
+    const other = screen.getByRole<HTMLSelectElement>("combobox", { name: "Moron 1" });
+    expect(own.value).toBe("human");
+    // Only the tank of the player can be the player's
+    expect([...other.options].map((option) => option.value)).toEqual(["moron", "cyborg"]);
+    fireEvent.change(own, { target: { value: "cyborg" } });
+    expect(onAssign).toHaveBeenCalledWith(0, "cyborg");
+    fireEvent.change(other, { target: { value: "cyborg" } });
+    expect(onAssign).toHaveBeenCalledWith(1, "cyborg");
+    // The list stays open for the next tank, until it is closed
+    expect(screen.getByRole("dialog", { name: "Reassign players" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("has no Reassign Players where there are no computer players", () => {
+    const opener: React.MutableRefObject<((step: MenuStep) => void) | null> = { current: null };
+    render(<SystemMenu onClear={() => {}} onMassKill={() => {}} opener={opener} />);
+    fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+    expect(screen.queryByRole("button", { name: "Reassign players" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    act(() => opener.current?.("reassign"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
 });
