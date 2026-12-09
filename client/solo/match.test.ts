@@ -8,7 +8,7 @@ describe("single player match", () => {
   it("runs computer turns, finishes and rematches in memory with no guests or network room", async () => {
     vi.useFakeTimers();
     const settings = { ...defaultSettings(), maxPlayers: 2, rounds: 1, maxWind: 0, cash: 50000 };
-    const match = createSoloMatch(settings, "normal", { seed: 1 });
+    const match = createSoloMatch(settings, "tosser", { seed: 1 });
     const messages: ServerMessage[] = [];
     const send = match.api.send;
     const state = () => messages.filter((message) => message.type === "room").at(-1)?.state;
@@ -20,7 +20,7 @@ describe("single player match", () => {
       expect(state()).toMatchObject({
         phase: "shop",
         public: false,
-        players: [{ name: "You" }, { name: "Computer 1" }],
+        players: [{ name: "You" }, { name: "Tosser 1" }],
         shop: { ready: [1] }
       });
       send({ type: "buy", weapon: "baby-nuke" });
@@ -53,6 +53,40 @@ describe("single player match", () => {
     }
   });
 
+  it("gives each opponent its kind and the name of it, and an Unknown a name that does not tell", async () => {
+    vi.useFakeTimers();
+    const settings = { ...defaultSettings(), maxPlayers: 6, cash: 50000 };
+    const names = async (...args: [Parameters<typeof createSoloMatch>[1], number]) => {
+      const match = createSoloMatch(settings, args[0], { seed: args[1] });
+      const messages: ServerMessage[] = [];
+      try {
+        match.api.subscribe((message) => messages.push(message));
+        match.api.send({ type: "resume", room: match.room, playerKey: match.playerKey });
+        await vi.advanceTimersByTimeAsync(0);
+        const state = messages.filter((message) => message.type === "room").at(-1)!.state;
+        expect(state.shop?.ready).toEqual([1, 2, 3, 4, 5]);
+        return state.players.map((player) => player.name);
+      } finally {
+        match.close();
+      }
+    };
+    try {
+      expect(await names(["cyborg", "unknown", "shooter"], 1)).toEqual([
+        "You",
+        "Cyborg 1",
+        "Computer 2",
+        "Shooter 3",
+        // Those that are not told are as in a new game
+        "Shooter 4",
+        "Chooser 5"
+      ]);
+      expect(await names("poolshark", 1)).toEqual(["You", ...[1, 2, 3, 4, 5].map((n) => `Poolshark ${n}`)]);
+      expect(await names("unknown", 2)).toEqual(["You", ...[1, 2, 3, 4, 5].map((n) => `Computer ${n}`)]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("runs simultaneous computer turns, respects the arms level and speeds up after the human is out", async () => {
     vi.useFakeTimers();
     const settings = {
@@ -63,7 +97,7 @@ describe("single player match", () => {
       maxPlayers: 3,
       maxWind: 0
     };
-    const match = createSoloMatch(settings, "hard", { seed: 1, fastComputers: true });
+    const match = createSoloMatch(settings, "spoiler", { seed: 1, fastComputers: true });
     const messages: ServerMessage[] = [];
     const send = match.api.send;
     try {
@@ -108,7 +142,7 @@ describe("single player match", () => {
     vi.useFakeTimers();
     const said = async (talkingTanks: "off" | "computers" | "all") => {
       const settings = { ...defaultSettings(), maxPlayers: 2, rounds: 1, maxWind: 0, talkingTanks };
-      const match = createSoloMatch(settings, "normal", { seed: 1 });
+      const match = createSoloMatch(settings, "tosser", { seed: 1 });
       const messages: ServerMessage[] = [];
       const send = match.api.send;
       const state = () => messages.filter((message) => message.type === "room").at(-1)?.state;
@@ -145,7 +179,7 @@ describe("single player match", () => {
     vi.useFakeTimers();
     const settings = { ...defaultSettings(), maxPlayers: 3, cash: 50000 };
     const money = async (computersBuy?: boolean) => {
-      const match = createSoloMatch(settings, "hard", { seed: 1, computersBuy });
+      const match = createSoloMatch(settings, "spoiler", { seed: 1, computersBuy });
       const messages: ServerMessage[] = [];
       try {
         match.api.subscribe((message) => messages.push(message));
@@ -174,7 +208,7 @@ describe("single player match", () => {
     const STEP = 50;
     /** Plays a game in which the human destroys itself with its first shot, and tells what the computers did after it. */
     const play = async (fastComputers?: boolean) => {
-      const match = createSoloMatch(settings, "normal", { seed: 3, fastComputers });
+      const match = createSoloMatch(settings, "tosser", { seed: 3, fastComputers });
       const messages: ServerMessage[] = [];
       const state = () => messages.filter((message) => message.type === "room").at(-1)?.state;
       let fired = false;

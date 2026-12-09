@@ -14,7 +14,7 @@ The deliberate differences to the original:
 
 | The original                                 | This game                                                                  |
 | -------------------------------------------- | -------------------------------------------------------------------------- |
-| Computer opponents (Moron … Cyborg)          | Only in the single player game: three levels (easy, normal, hard)          |
+| Computer opponents (Moron … Cyborg)          | Only in the single player game: the same seven kinds and Unknown           |
 | Everyone on the same keyboard                | Everyone has a device: a phone or a tablet as a controller, or a browser   |
 | Local play only                              | Two ways to join: hotseat (QR code) and online                             |
 | Simultaneous mode without reload times       | Live mode, where each weapon has its own reload time                       |
@@ -340,6 +340,8 @@ All the guidance systems of the original are in the game: Heat Guidance, Ballist
 
 The host chooses the scoring of the original: Basic, Standard or Greedy, with the points measured from the original. The standings show the points each player has scored, or with Greedy scoring its net worth, as the rankings of the original do (docs/ORIGINAL.md, "Scoring").
 
+A player can retreat from a round (`r`, or the System Menu, with a question first), and the System Menu (F1, or its button) has Clear Screen and, for the host, Mass Kill. The keys `s`, `e`, `t`, `u` and `k` of the original work in the online view (docs/ORIGINAL.md, "Keys in a round").
+
 A shield that is up can be taken down with "Lower shield" beside the accessories, as choosing no shield and engaging it does in the original: a tank can then put up another one.
 
 A roller rolls on the Shield or the Heavy Shield of another tank as on ground, as measured from the original: one that comes down on the shield rolls off it and takes nothing from it, and one that rolls to it along the ground explodes where the ring meets the ground (docs/ORIGINAL.md, "Shields").
@@ -357,6 +359,8 @@ Air Viscosity, as a setting from 0 to 20 that is 0 by default: the air slows dow
 Gravity, as a setting from 0.05 to 10 that is 0.2 by default, as in the original: it pulls what flies, and the computer players and Ballistic Guidance aim with it (docs/ORIGINAL.md, "Gravity"). The fall of the tanks and of the dirt does not follow it.
 
 Borders Extend, as a setting from 0 to 10000 that is 75 by default, as in the original: how far past the sides of the field a projectile is followed before it is lost (docs/ORIGINAL.md, "Borders Extend").
+
+The computer players of the original in single player: Moron, Shooter, Poolshark, Tosser, Chooser, Spoiler, Cyborg and Unknown, chosen for each opponent, in place of the three levels (easy, normal, hard) there were. How each aims, chooses its targets and shops is our reading of the manual, as nothing of it was measured (docs/ORIGINAL.md, "The computer players"). A new game has a Moron, a Tosser and a Spoiler, which are what the three levels were.
 
 Computers Buy and Fast Computers, as settings of single player only, kept in the browser and not in the settings of a room: with Computers Buy off the computer players keep their money, and with Fast Computers on the rest of a round goes faster once the human is out of it (docs/ORIGINAL.md, "Play options").
 

@@ -139,6 +139,34 @@ Extra Dirt is a setting of a game too (`settings.extraDirt`), off by default as 
 - The angle is 0–90 from the horizon, to either side.
 - A tank falls when the dirt under it goes, and takes damage from the fall. A tank that lands on another damages it.
 
+### The computer players
+
+The manual tells of each kind in a line or two:
+
+- **Moron**: picks an angle and a power and shoots.
+- **Shooter**: deadlier, but only with a straight line of fire.
+- **Poolshark**: as the Shooter, but with walls that rebound it bounces its shots off them.
+- **Tosser**: starts as a Moron and corrects its aim shot by shot.
+- **Chooser**: chooses the best of the methods above.
+- **Spoiler**: counts the wind and the gravity, and hits nearly every time when nothing is in the way; it cannot correct for viscous air.
+- **Cyborg**: as the Spoiler, and goes for the tanks that are weak, that are winning or that have attacked it.
+- **Unknown**: one of the seven by chance, and does not tell which.
+
+**Nothing of how they aim, choose their targets or shop was measured.** SCORCH has the seven kinds and Unknown in single player, one for each opponent (`client/solo/aim.ts`, `client/solo/shop.ts`), and what each does is our reading of the lines above:
+
+- **Moron**: an angle of 22 to 86 degrees towards the target and 25 to 85 hundredths of the power it has, by chance, for every shot.
+- **Shooter**: when a straight line from its turret to the middle of the target is free of dirt, a low and hard shot along it (about nine tenths of its full power), with the gravity counted and the wind not. Without such a line, or when the target is too far for such a shot, it shoots as a Moron.
+- **Poolshark**: as the Shooter with a line of fire. Without one, when the walls rebound (Padded, Rubber or Spring), it tries shots both ways on the simulation, with the walls and the gravity but without the wind, and takes the one off a wall that hurts the target most; when none does, or the walls do not rebound, it shoots as a Moron.
+- **Tosser**: its first shot at a target is a Moron's. After that it keeps the angle and changes the power by where the last shot came down, counting that the distance grows with the square of the power, by 180 at the most for a shot; a shot that is short at full power changes its angle.
+- **Chooser**: the shot of the Shooter with a line of fire, else that of the Poolshark off the walls when there is one, else it corrects shot by shot as the Tosser.
+- **Spoiler**: tries its shots out on the simulation, with the wind, the gravity, the walls and the dirt, and takes the best; one shot in ten is a little off. The air of its simulation has no viscosity, so in viscous air its shots fall short. That it counts the dirt, and so finds the way over a hill, is more than the manual promises.
+- **Cyborg**: aims as the Spoiler. It shoots at the tank it wants most: the less energy a tank has the more (up to 1), the tank of the player who leads the game 0.4 more, and a tank whose shots have hurt it in the round 0.5 more. The rules do not tell a tank who hurt it, so it blames those whose shots were in the air last. The other kinds shoot at the nearest tank and keep to it.
+- **Unknown**: drawn for each opponent when the game starts, each of the seven as likely. Its tank is named Computer and its number; the others have the name of their kind.
+
+What they buy is our own as well, as the manual does not tell it. The Moron and the Shooter buy one thing at the most with four tenths of their money; the Poolshark, the Tosser and the Chooser two things with seven tenths, and a parachute now and then; the Spoiler and the Cyborg four things with all of it, and a parachute more often. All buy only the weapons that hurt where they come down, by chance from what they can afford.
+
+The kinds that try their shots out do it in a worker of the browser. Where there is none, they correct shot by shot as the Tosser instead (a Cyborg still chooses its targets).
+
 ### What a player can do on a turn
 
 - Turn the turret, set the power, change the weapon, fire.
@@ -162,7 +190,11 @@ From the manual (`SCORCH.DOC`, "Controls available"), with the playing field in 
 - With the status bar on: `b` uses a battery, `p` changes the state of the parachutes, `s` chooses the type of the shield and `e` engages it, `g` chooses the guidance system, `f` opens the Moving Control Panel (whose Left and Right arrows move the tank), and `-` turns the contact trigger on and off.
 - F1 or Alt-S opens the system menu at any time.
 
-SCORCH (`client/keys.ts`) has the arrows, Page Up and Page Down, Tab and Shift-Tab, the space bar and Enter, `b`, `g`, `-` (the contact trigger, which SCORCH arms for the next shot only, as it does the guidance), `p` (the parachutes deployed or passive), `i` (its Inventory), and `f` with the arrows until `f` or Escape, as in the original; A and D move the tank at any time as well. Shift makes the power change by one instead of five; Alt is left out, because with the arrows it goes back and forward in a browser. The rest of the keys have nothing in SCORCH to use yet: the Tank Control Panel, retreating, the choice of a shield type, the boxes of `k`, `u` and the numbers, and the system menu.
+SCORCH (`client/keys.ts`) has the arrows, Page Up and Page Down, Tab and Shift-Tab, the space bar and Enter, `b`, `g`, `-` (the contact trigger, which SCORCH arms for the next shot only, as it does the guidance), `p` (the parachutes deployed or passive), `i` (its Inventory), `s` and `e` (the next of the shields the player has, and engaging it), `r` (retreating, with a question first), F1 (its System Menu) and `f` with the arrows until `f` or Escape, as in the original; A and D move the tank at any time as well. `t` opens the Inventory too, which stands for the Tank Control Panel; `u` tells the round, the rounds left and the walls in effect over the field for a moment; and `k` answers "No kibitzing, please." the same way. Shift makes the power change by one instead of five; Alt is left out, because with the arrows it goes back and forward in a browser. Left out on purpose: the numbers `0`–`9`, because the name and the energy of every tank are on the field all the time, and Alt-S, which a browser keeps for itself.
+
+Retreating (`retreat` in `server/rooms.ts`) is as the manual tells it: the tank is out of the round and blows up, nobody is paid for it, and it does not cost what destroying one's own tank does. What the explosion does to those near it was not measured: in SCORCH it is the explosion of any destroyed tank, in the name of the one who retreated. With classic turns a player retreats on its own turn before the shot; with live turns at any time. There is no helicopter.
+
+Of the System Menu of the original SCORCH has Clear Screen, which wipes the traces off the field of the device it is chosen on, and Mass Kill for the host of the room: every tank that is left is destroyed, and what the last one would have got for surviving is shared evenly between them, rounded down, with no win of the round for anyone. That the share is of that reward is our reading of the manual ("shares what was left to win"); it was not measured. Reassign Players is not done.
 
 ## Buying and selling
 
@@ -340,7 +372,7 @@ Measured with Baby Missiles at angles of 45 to 75 degrees and powers of 300 to 1
 - The 36 is our fit, not a number read from the game. Not measured: whether the drag of a step depends on the graphics mode, as the speed does.
 - The manual says that Ballistic Guidance and some of the computer players do not correct for viscous air.
 
-SCORCH does the same (`airKeeps` in `shared/sim/shots.ts`): over each step of its own, a projectile in the air keeps the part of its speed that the steps of the original in that time would leave. It slows down everything that flies by gravity. Ballistic Guidance does not correct for it, as in the original. The computer players of normal level correct their aim from where their last shot landed, and those of hard level try their shots with the simulation itself, so both follow the air.
+SCORCH does the same (`airKeeps` in `shared/sim/shots.ts`): over each step of its own, a projectile in the air keeps the part of its speed that the steps of the original in that time would leave. It slows down everything that flies by gravity. Ballistic Guidance does not correct for it, as in the original. Of the computer players, the Tosser corrects its aim from where its last shot landed, and so follows the air. The Spoiler and the Cyborg try their shots out in air with no viscosity, and the Shooter and the Poolshark do not count it either: none of them corrects for it, as the manual says of the Spoiler ("The computer players").
 
 ### Damage
 

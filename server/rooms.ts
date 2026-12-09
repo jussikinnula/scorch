@@ -453,6 +453,12 @@ class Rooms<Member> {
       case "move":
         this.move(member, message.direction);
         return true;
+      case "retreat":
+        this.retreat(member);
+        return true;
+      case "massKill":
+        this.massKill(member);
+        return true;
       case "say":
         this.say(member, message.text);
         return true;
@@ -1054,6 +1060,63 @@ class Rooms<Member> {
       this.endRoundIfOver(room);
       if (room.turn === player.id && !room.nextRoundTimer) this.passTurn(room);
     }
+  }
+
+  /**
+   * A tank is out of the round without anyone having shot it: it has no energy or shield left, and it blows
+   * up a moment later as a tank that was destroyed does. What that explosion does is in its own name.
+   */
+  private destroy(room: Room<Member>, tank: TankState) {
+    tank.energy = 0;
+    tank.power = 0;
+    tank.shield = 0;
+    const player = room.players.find(({ id }) => id === tank.id);
+    if (player?.member) this.send(player.member, { type: "energy", energy: 0, shield: 0 });
+    room.shots.push(deathShot(tank, tank.id, room.nextShot++));
+  }
+
+  /**
+   * A player retreats from the round, as in the original: the tank is gone and blows up behind the player.
+   * Nobody is paid for it, and it does not cost what destroying one's own tank does. In the classic mode it is
+   * done on the player's own turn before the shot, as everything else a player does there.
+   */
+  private retreat(member: Member) {
+    const session = this.sessions.get(member);
+    if (!session?.player) return this.refuse(member, "not-allowed", "retreat");
+    const { room, player } = session;
+    const tank = room.phase === "playing" && room.field?.tanks.find((candidate) => candidate.id === player.id);
+    if (!tank || room.nextRoundTimer) return this.refuse(member, "wrong-phase", "retreat");
+    if (tank.energy <= 0) return this.refuse(member, "destroyed", "retreat");
+    if (room.settings.turns === "classic" && (room.turn !== player.id || room.turnFired)) {
+      return this.refuse(member, "not-your-turn", "retreat");
+    }
+    this.destroy(room, tank);
+    this.show(room, { type: "terrain", changes: [], tanks: room.field!.tanks });
+    this.startTicker();
+    if (room.turn === player.id) this.passTurn(room);
+    else this.announce(room);
+  }
+
+  /**
+   * The host ends the round with a Mass Kill, as in the original: every tank that is left is destroyed, and
+   * they share evenly what the last one left would have got for surviving. Nobody wins the round.
+   */
+  private massKill(member: Member) {
+    const room = this.roomOfHost(member, "massKill");
+    if (!room) return;
+    const left =
+      room.phase === "playing" && !room.nextRoundTimer && room.field?.tanks.filter((tank) => tank.energy > 0);
+    if (!left || left.length === 0) return this.refuse(member, "wrong-phase", "massKill");
+    const share = Math.floor(survivalReward(room.settings.scoring, room.field!.tanks.length) / left.length);
+    for (const tank of left) {
+      const player = room.players.find(({ id }) => id === tank.id);
+      if (player) this.pay(player, share);
+      this.destroy(room, tank);
+    }
+    this.setTurn(room, null);
+    this.show(room, { type: "terrain", changes: [], tanks: room.field!.tanks });
+    this.announce(room);
+    this.startTicker();
   }
 
   /**

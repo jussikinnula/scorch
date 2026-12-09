@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 36;
+export const PROTOCOL_VERSION = 37;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -652,6 +652,18 @@ export type ClientMessage =
    * and the fuel left to the player with "weapons".
    */
   | { type: "move"; direction: -1 | 1 }
+  /**
+   * A player retreats from the round, as with the R of the original: its tank is out of the round and blows
+   * up, and nobody is paid for it or loses anything for it. In the classic mode on its own turn before it
+   * fires, in the live mode at any time.
+   */
+  | { type: "retreat" }
+  /**
+   * The host ends the round with a Mass Kill, as in the System Menu of the original: every tank that is left
+   * is destroyed, and what the last one would have got for surviving is shared evenly between them. Nobody
+   * wins the round. For when those who are left cannot hit each other.
+   */
+  | { type: "massKill" }
   /** A player says something in a speech bubble above the tank. */
   | { type: "say"; text: string };
 
@@ -820,6 +832,8 @@ export function isClientMessage(value: unknown): value is ClientMessage {
     case "lobby":
     case "ready":
     case "lower":
+    case "retreat":
+    case "massKill":
       return true;
     case "fire":
       return (

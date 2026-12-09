@@ -76,6 +76,8 @@ describe("isClientMessage", () => {
     expect(isClientMessage({ type: "use", item: "battery" })).toBe(true);
     expect(isClientMessage({ type: "use" })).toBe(false);
     expect(isClientMessage({ type: "lower" })).toBe(true);
+    expect(isClientMessage({ type: "retreat" })).toBe(true);
+    expect(isClientMessage({ type: "massKill" })).toBe(true);
     expect(isClientMessage({ type: "parachutes", deployed: false })).toBe(true);
     expect(isClientMessage({ type: "parachutes", threshold: 100 })).toBe(true);
     expect(isClientMessage({ type: "parachutes", deployed: true, threshold: 1 })).toBe(true);
@@ -718,7 +720,8 @@ describe("the version of the protocol", () => {
     33: "ab9e098d1bd43d23",
     34: "a8fcd69eaa01bd36",
     35: "583f6ced0be139df",
-    36: "74a03a065138b3f1"
+    36: "3a509ea9f6ec0de5",
+    37: "fb18acd63d136a56"
   };
 
   it("is raised when the protocol changes", () => {
