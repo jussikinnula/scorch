@@ -779,6 +779,32 @@ describe("a roller", () => {
     expect(direct.tanks[1].energy).toBeLessThan(50);
   });
 
+  it("rolls off the Shield of another tank it comes down on, takes nothing from it, and rolls on downhill", () => {
+    // A slope down to the right with its foot at x = 900, and a tank with its shield up half way down
+    const slope = (x: number) => (x < 900 ? 400 + x * 0.3 : 670 - (x - 900));
+    const field = shaped(slope, [{ x: 100 }, { x: 700, shield: 100, shieldMax: 100 }]);
+    const { rolled, explosion } = roll(field, 700);
+    expect(rolled).toBe(true);
+    expect(Math.abs(explosion!.x - 900)).toBeLessThanOrEqual(4);
+    expect(field.tanks[1].shield).toBe(100);
+    expect(field.tanks[1].energy).toBe(100);
+  });
+
+  it("cannot roll up the Shield of a tank it rolls to: it explodes where the ring meets the ground", () => {
+    const field = shaped((x) => 400 + x * 0.3, [{ x: 100 }, { x: 700, shield: 100, shieldMax: 100 }]);
+    const { explosion } = roll(field, 400);
+    // The ring is 30 pixels from the middle of the tank, and the body of the tank half its width
+    expect(explosion!.x).toBeGreaterThanOrEqual(700 - 32);
+    expect(explosion!.x).toBeLessThanOrEqual(700 - 26);
+    expect(field.tanks[1].shield).toBeLessThan(100);
+  });
+
+  it("rolls through the shield of the tank that fired it, as its other shots do", () => {
+    const field = shaped((x) => 400 + x * 0.3, [{ x: 700, shield: 100, shieldMax: 100 }, { x: 100 }]);
+    const { explosion } = roll(field, 400);
+    expect(explosion!.x).toBeGreaterThanOrEqual(700 - TANK_WIDTH / 2 - 1);
+  });
+
   it("is gone when it rolls off the field, and never rolls for ever", () => {
     expect(
       roll(
