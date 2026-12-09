@@ -1452,6 +1452,33 @@ describe("the weapons of the fourth phase", () => {
     expect(field.terrain[640 + 70][0]).toBeGreaterThan(600);
   });
 
+  it("hurt a tank that the last ball of a Funky Bomb reaches, as an explosion of its radius does", () => {
+    // 60 pixels from where the Funky Bomb hit: out of reach of its first ball, within that of the last
+    const field = flatField(600, [{ x: 100 }, { x: 700 }]);
+    const tank = { ...field.tanks[1] };
+    const reach = blastRadius(findWeapon("funky-bomb")!);
+    expect(damageTo(tank, 640, 600, reach, 75)).toBe(0);
+    const most = damageTo(tank, 640, 600, 2 * reach, 75);
+    expect(most).toBeGreaterThan(10);
+    // The last ball alone, as it waits when nothing else of its Funky Bomb is left
+    const last: Shot = {
+      id: 5,
+      owner: 0,
+      weapon: "funky-bomb",
+      blastGroup: 1,
+      last: true,
+      x: 640,
+      y: 600,
+      vx: 0,
+      vy: 0
+    };
+    const events = play(field, last);
+    expect(explosions(events)).toEqual([{ event: "explode", x: 640, y: 600, radius: 2 * reach, weapon: "funky-bomb" }]);
+    // What the blast takes comes first, the fall into its crater after it
+    expect(events.find((event) => event.event === "damage")).toMatchObject({ id: 1, by: 0, amount: most });
+    expect(field.tanks[1].energy).toBeLessThanOrEqual(100 - most);
+  });
+
   it("tell the last ball of a Funky Bomb from its other balls at every Scale", () => {
     for (const scale of ["normal", "medium", "large"] as const) {
       const factor = SCALE_FACTORS[scale];
