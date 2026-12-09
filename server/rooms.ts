@@ -1687,8 +1687,8 @@ class Rooms<Member> {
       // Also when the last one has gone: an empty list tells that nothing is in the air any more
       if (this.viewers(room).length > 0) {
         const shots = room.shots
-          // What waits to land, to settle or to be thrown is not in the air
-          .filter((shot) => !shot.landing && !shot.settlement && !shot.wait)
+          // What waits to land, to settle, to be thrown or to go off is not in the air
+          .filter((shot) => !shot.landing && !shot.settlement && !shot.wait && !shot.last)
           .map(({ id, owner, weapon, x, y, part, walk, spill, pour, roll }) => ({
             id,
             owner,

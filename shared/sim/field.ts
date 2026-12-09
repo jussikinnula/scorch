@@ -70,7 +70,9 @@ export const MEAN_WIND = 0.15;
  * The wind of a round. As in the original it is mostly light, and now and then strong: fourteen
  * games of the original with a Max. Wind of 200 had winds of 0 to 98, 30 on average and half of
  * them under 27 (docs/ORIGINAL.md, "Wind"). Drawn so that a wind is the rarer the stronger it is,
- * with that average, to either side as often.
+ * with that average, to either side as often. Forty more games since had most winds under a quarter of
+ * Max. Wind and about one in eight much stronger: the draw of the original is not this one, but its
+ * strong winds are not rarer than ours, so this one is kept.
  */
 export function drawWind(maxWind: number, random: Random) {
   if (maxWind <= 0) return 0;
