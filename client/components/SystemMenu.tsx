@@ -1,9 +1,16 @@
 import React, { useEffect, useRef, useState } from "react";
 
+import { playerColor } from "../colors";
 import { MenuIcon } from "./Icons";
 
-/** What the menu can be opened at: its list, or one of the questions it asks before it does something. */
-export type MenuStep = "menu" | "retreat" | "massKill";
+/** What the menu can be opened at: its list, one of the questions it asks before it does something, or the list of the tanks. */
+export type MenuStep = "menu" | "retreat" | "massKill" | "reassign";
+
+/** Reassign Players: the tanks of the game, what plays each now, and what it can be turned over to. */
+export interface Reassign {
+  tanks: { id: number; name: string; control: string; choices: { value: string; name: string }[] }[];
+  onAssign: (id: number, control: string) => void;
+}
 
 interface Props {
   /** Wipes the traces off the field of this device. Without it there is no such button. */
@@ -13,6 +20,8 @@ interface Props {
   canRetreat?: boolean;
   /** Ends the round with a Mass Kill: only the host has it. */
   onMassKill?: () => void;
+  /** Reassign Players: only single player has it, where the computer players are. Without it there is no such button. */
+  reassign?: Reassign;
   /** Only a picture on the button, for the bar of a round. */
   compact?: boolean;
   className?: string;
@@ -20,7 +29,7 @@ interface Props {
   opener?: React.MutableRefObject<((step: MenuStep) => void) | null>;
 }
 
-const QUESTIONS: Record<Exclude<MenuStep, "menu">, { title: string; text: string; yes: string }> = {
+const QUESTIONS: Record<Exclude<MenuStep, "menu" | "reassign">, { title: string; text: string; yes: string }> = {
   retreat: {
     title: "Retreat from the round?",
     text: "Your tank leaves the round and blows up behind you. Nobody gets points for it, and it costs you nothing.",
@@ -35,13 +44,15 @@ const QUESTIONS: Record<Exclude<MenuStep, "menu">, { title: string; text: string
 
 /**
  * The System Menu of the original, as far as SCORCH has it: Clear Screen, which wipes the traces off the field,
- * retreating from the round, and for the host Mass Kill. What cannot be undone is asked first.
+ * retreating from the round, for the host Mass Kill, and in single player Reassign Players. What cannot be undone
+ * is asked first.
  */
 export default function SystemMenu({
   onClear,
   onRetreat,
   canRetreat = false,
   onMassKill,
+  reassign,
   compact = false,
   className,
   opener
@@ -55,12 +66,13 @@ export default function SystemMenu({
     opener.current = (wanted) => {
       if (wanted === "retreat" && !(onRetreat && canRetreat)) return;
       if (wanted === "massKill" && !onMassKill) return;
+      if (wanted === "reassign" && !reassign) return;
       setStep(wanted);
     };
     return () => {
       opener.current = null;
     };
-  }, [opener, onRetreat, canRetreat, onMassKill]);
+  }, [opener, onRetreat, canRetreat, onMassKill, reassign !== undefined]);
 
   // While the menu is open the keys of the game do nothing, and Escape closes it
   useEffect(() => {
@@ -78,7 +90,7 @@ export default function SystemMenu({
     action?.();
     close();
   };
-  const question = step !== null && step !== "menu" ? QUESTIONS[step] : null;
+  const question = step !== null && step !== "menu" && step !== "reassign" ? QUESTIONS[step] : null;
 
   return (
     <>
@@ -128,6 +140,52 @@ export default function SystemMenu({
                   Mass kill
                 </button>
               )}
+              {reassign && (
+                <button type="button" className="button" onClick={() => setStep("reassign")}>
+                  Reassign players
+                </button>
+              )}
+            </div>
+            <div className="ask__answers">
+              <button type="button" className="button" ref={safe} onClick={close}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {step === "reassign" && reassign && (
+        <div className="ask" onClick={close}>
+          <div
+            className="ask__plate"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="system-menu-reassign"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 id="system-menu-reassign">Reassign players</h2>
+            <p>Who plays each tank from now on. A tank keeps its weapons, its money and its score.</p>
+            <div className="gear__list">
+              {reassign.tanks.map((tank) => (
+                <label key={tank.id} className="reassign__tank">
+                  <span>
+                    <span className="players__color" style={{ background: playerColor(tank.id) }} />
+                    {tank.name}
+                  </span>
+                  {/* It changes at once: the list stays open, so that several tanks can be set */}
+                  <select
+                    className="weapon__select"
+                    value={tank.control}
+                    onChange={(event) => reassign.onAssign(tank.id, event.target.value)}
+                  >
+                    {tank.choices.map((choice) => (
+                      <option key={choice.value} value={choice.value}>
+                        {choice.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
             </div>
             <div className="ask__answers">
               <button type="button" className="button" ref={safe} onClick={close}>

@@ -22,6 +22,46 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 - The Funky Bomb is stronger than before because of its last ball.
 
+## 0.38.0 – 2026-12-09
+
+### Added
+
+- A third way to take turns, Synchronous: everyone sets a shot and presses fire to get ready, and when all are ready the shots go off at the same time.
+- In the Synchronous mode a tick above a tank shows that its player is ready, and the bar tells how many are still waited for and how much time is left.
+- The computer players of single player play the Synchronous mode too.
+- The list of online games can show only the Synchronous games.
+
+## 0.37.0 – 2026-12-09
+
+### Added
+
+- Reassign players in the System Menu of single player: turn your tank over to a computer of any kind in the middle of a game, and take it back.
+- In the same list you can change the kind of any computer tank, and its name follows.
+
+## 0.36.0 – 2026-12-09
+
+### Added
+
+- A guidance system can be aimed at any point of the field: with one chosen, click or tap the field in an online game or in single player, and the shot is steered there and goes off at that point.
+- The point is marked on the field with a cross, and the list of targets takes it back to a tank or to none.
+
+## 0.35.0 – 2026-12-09
+
+### Added
+
+- Free Market, a setting of a game as in the original, off at first: the prices of the shop follow the demand, so what is bought a lot gets more expensive and what nobody buys gets cheaper, with a delay and a little bounce.
+- With Free Market the shop shows the prices of the day, an arrow where a price is above or below its list price, and what each item you have sells for.
+
+### Changed
+
+- With Free Market the computer players of single player pay the prices of the day too.
+
+## 0.34.0 – 2026-12-09
+
+### Added
+
+- Two more pieces of music for the rounds.
+
 ## 0.33.0 – 2026-12-09
 
 ### Added

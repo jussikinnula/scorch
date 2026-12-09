@@ -264,4 +264,223 @@ describe("single player match", () => {
       vi.useRealTimers();
     }
   });
+
+  it("turns the tank of the player over to a computer and back, and changes the kind of a computer", async () => {
+    vi.useFakeTimers();
+    const settings = { ...defaultSettings(), maxPlayers: 3, rounds: 1, maxWind: 0, turns: "live" as const };
+    const match = createSoloMatch(settings, ["moron", "unknown"], { seed: 1 });
+    const messages: ServerMessage[] = [];
+    const send = match.api.send;
+    const names = () =>
+      messages
+        .filter((message) => message.type === "room")
+        .at(-1)
+        ?.state.players.map((player) => player.name);
+    const shotsOf = (id: number) =>
+      new Set(
+        messages.flatMap((message) =>
+          message.type === "shots" ? message.shots.filter((shot) => shot.owner === id).map((shot) => shot.id) : []
+        )
+      ).size;
+    try {
+      match.api.subscribe((message) => messages.push(message));
+      send({ type: "resume", room: match.room, playerKey: match.playerKey });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(match.assignments()).toEqual([
+        { id: 0, name: "You", own: true, control: "human" },
+        { id: 1, name: "Moron 1", own: false, control: "moron" },
+        { id: 2, name: "Computer 2", own: false, control: "unknown" }
+      ]);
+      expect(send({ type: "ready" })).toBe(true);
+      await vi.advanceTimersByTimeAsync(BOT_DELAY * 4);
+      // The player has not fired, so its tank has not
+      expect(shotsOf(0)).toBe(0);
+
+      // A computer tank is never the player's, and there is no such tank
+      expect(match.assign(1, "human")).toBe(false);
+      expect(match.assign(7, "moron")).toBe(false);
+
+      expect(match.assign(0, "moron")).toBe(true);
+      await vi.advanceTimersByTimeAsync(0);
+      // The name follows: the tank of the player is numbered after the opponents
+      expect(names()).toEqual(["Moron 3", "Moron 1", "Computer 2"]);
+      expect(match.assignments()[0]).toEqual({ id: 0, name: "Moron 3", own: true, control: "moron" });
+      // The controls of the player do nothing now
+      expect(send({ type: "aim", angle: 10, power: 10 })).toBe(false);
+      expect(send({ type: "fire" })).toBe(false);
+      expect(send({ type: "retreat" })).toBe(false);
+      messages.length = 0;
+      await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
+      expect(shotsOf(0)).toBe(1);
+      // The page of the player is told what the computer aimed with its tank
+      expect(messages.some((message) => message.type === "aim" && message.id === 0)).toBe(true);
+
+      // The kind of a computer changes, and its name with it
+      expect(match.assign(2, "cyborg")).toBe(true);
+      expect(match.assign(1, "unknown")).toBe(true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(names()).toEqual(["Moron 3", "Computer 1", "Cyborg 2"]);
+
+      // Taken back, the tank waits for the player again
+      expect(match.assign(0, "human")).toBe(true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(names()).toEqual(["You", "Computer 1", "Cyborg 2"]);
+      expect(match.assignments()[0]).toEqual({ id: 0, name: "You", own: true, control: "human" });
+      await vi.advanceTimersByTimeAsync(8000);
+      const before = shotsOf(0);
+      await vi.advanceTimersByTimeAsync(BOT_DELAY * 4);
+      expect(shotsOf(0)).toBe(before);
+      const alive = messages.filter((message) => message.type === "energy").at(-1)?.energy !== 0;
+      expect(send({ type: "aim", angle: 90, power: 100 })).toBe(true);
+      if (alive) {
+        send({ type: "fire" });
+        await vi.advanceTimersByTimeAsync(100);
+        expect(shotsOf(0)).toBe(before + 1);
+      }
+    } finally {
+      match.close();
+      vi.useRealTimers();
+    }
+  });
+
+  it("plays a game to its end by itself when a computer has the tank of the player, faster with Fast Computers", async () => {
+    vi.useFakeTimers();
+    const settings = { ...defaultSettings(), maxPlayers: 2, rounds: 2, maxWind: 0, cash: 50000 };
+    const STEP = 50;
+    /** Gives the tank away in the first shop, and tells how long the game took and how it went. */
+    const play = async (fastComputers: boolean) => {
+      const match = createSoloMatch(settings, "shooter", { seed: 2, fastComputers });
+      const messages: ServerMessage[] = [];
+      const state = () => messages.filter((message) => message.type === "room").at(-1)?.state;
+      let time = 0;
+      try {
+        match.api.subscribe((message) => messages.push(message));
+        match.api.send({ type: "resume", room: match.room, playerKey: match.playerKey });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(state()).toMatchObject({ phase: "shop", shop: { ready: [1] } });
+        // The computer does the shopping of the tank it is given, in this shop and in the next
+        match.assign(0, "shooter");
+        while (state()?.phase !== "finished" && time < 900000) {
+          await vi.advanceTimersByTimeAsync(STEP);
+          time += STEP;
+        }
+        expect(state()?.phase).toBe("finished");
+        expect(state()!.players[0].money).not.toBe(50000);
+        return {
+          time,
+          explosions: messages.filter((message) => message.type === "explode"),
+          players: state()?.players
+        };
+      } finally {
+        match.close();
+      }
+    };
+    try {
+      const normal = await play(false);
+      const fast = await play(true);
+      expect(normal.players!.reduce((wins, player) => wins + player.wins, 0)).toBeGreaterThan(0);
+      // The same game, as when the tank of the player is gone: only the flights and the thinking are shorter
+      expect(fast.explosions).toEqual(normal.explosions);
+      expect(fast.players).toEqual(normal.players);
+      expect(fast.time).toBeLessThan(normal.time * 0.75);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("lets the computers get ready in the synchronous mode, and fires everyone's shots when the human is ready too", async () => {
+    vi.useFakeTimers();
+    const settings = {
+      ...defaultSettings(),
+      turns: "synchronous" as const,
+      maxPlayers: 3,
+      rounds: 1,
+      maxWind: 0,
+      cash: 0
+    };
+    const match = createSoloMatch(settings, "tosser", { seed: 1 });
+    const messages: ServerMessage[] = [];
+    const send = match.api.send;
+    const state = () => messages.filter((message) => message.type === "room").at(-1)?.state;
+    const owners = () =>
+      new Set(messages.flatMap((msg) => (msg.type === "shots" ? msg.shots.map((s) => s.owner) : [])));
+    try {
+      match.api.subscribe((message) => messages.push(message));
+      send({ type: "resume", room: match.room, playerKey: match.playerKey });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(state()).toMatchObject({ phase: "playing", volley: { ready: [] } });
+      // The computers set their shots and wait for the human: nothing flies
+      await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
+      expect(state()?.volley?.ready).toEqual([1, 2]);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(owners().size).toBe(0);
+
+      send({ type: "aim", angle: 90, power: 0 });
+      send({ type: "fire" });
+      await vi.advanceTimersByTimeAsync(100);
+      expect(state()?.volley).toBeNull();
+      expect([...owners()].sort()).toEqual([0, 1, 2]);
+
+      // When everything has landed the computers set their next shots
+      await vi.advanceTimersByTimeAsync(15000);
+      expect(state()).toMatchObject({ phase: "playing" });
+      expect(state()?.volley?.ready).toEqual(state()?.alive.filter((id) => id !== 0));
+    } finally {
+      match.close();
+      vi.useRealTimers();
+    }
+  });
+
+  it("plays a synchronous round to its end with the computers alone, in less time with Fast Computers", async () => {
+    vi.useFakeTimers();
+    const settings = {
+      ...defaultSettings(),
+      turns: "synchronous" as const,
+      maxPlayers: 3,
+      rounds: 1,
+      maxWind: 0,
+      cash: 50000
+    };
+    const STEP = 50;
+    /** Plays a game in which the human destroys itself with its first shot, and tells how the computers went on. */
+    const play = async (fastComputers: boolean) => {
+      const match = createSoloMatch(settings, "tosser", { seed: 3, fastComputers });
+      const messages: ServerMessage[] = [];
+      const state = () => messages.filter((message) => message.type === "room").at(-1)?.state;
+      let out: number | null = null;
+      let time = 0;
+      try {
+        match.api.subscribe((message) => {
+          messages.push(message);
+          if (message.type === "energy" && message.energy === 0) out ??= time;
+        });
+        match.api.send({ type: "resume", room: match.room, playerKey: match.playerKey });
+        await vi.advanceTimersByTimeAsync(0);
+        match.api.send({ type: "buy", weapon: "baby-nuke" });
+        match.api.send({ type: "ready" });
+        match.api.send({ type: "weapon", weapon: "baby-nuke" });
+        match.api.send({ type: "aim", angle: 90, power: 100 });
+        match.api.send({ type: "fire" });
+        while (state()?.phase !== "finished" && time < 600000) {
+          await vi.advanceTimersByTimeAsync(STEP);
+          time += STEP;
+        }
+        expect(state()?.phase).toBe("finished");
+        expect(out).not.toBeNull();
+        const volleys = messages.filter((message) => message.type === "room" && message.state.volley === null);
+        return { took: time - out!, volleys: volleys.length };
+      } finally {
+        match.close();
+      }
+    };
+    try {
+      const normal = await play(false);
+      const fast = await play(true);
+      expect(normal.volleys).toBeGreaterThan(1);
+      expect(fast.volleys).toBeGreaterThan(1);
+      expect(fast.took).toBeLessThan(normal.took * 0.75);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

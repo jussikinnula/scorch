@@ -28,6 +28,7 @@ import {
   plasmaColor,
   pulseBands,
   placeShots,
+  pointOnField,
   barPixels,
   ringPixels,
   shieldBlocks,
@@ -62,6 +63,25 @@ describe("layoutField", () => {
 
   it("is centered in a taller window, with the whole width", () => {
     expect(layoutField(field, 640, 1000)).toEqual({ scale: 0.5, left: 0, top: 320 });
+  });
+});
+
+describe("pointOnField", () => {
+  const field = { width: 1280, height: 720 };
+
+  it("is the point of the field under a place of the canvas, in whole pixels of the field", () => {
+    // A field at half its size in the middle of a taller canvas
+    const layout = layoutField(field, 640, 1000);
+    expect(pointOnField(field, layout, 0, 320)).toEqual({ x: 0, y: 0 });
+    expect(pointOnField(field, layout, 100.2, 420.3)).toEqual({ x: 200, y: 201 });
+    expect(pointOnField(field, layout, 640, 680)).toEqual({ x: 1280, y: 720 });
+  });
+
+  it("is nothing beside the field", () => {
+    const layout = layoutField(field, 640, 1000);
+    expect(pointOnField(field, layout, 100, 300)).toBeNull();
+    expect(pointOnField(field, layout, 100, 700)).toBeNull();
+    expect(pointOnField(field, layoutField(field, 2000, 720), 300, 100)).toBeNull();
   });
 });
 

@@ -4,6 +4,7 @@ import {
   BombIcon,
   DEFAULT_TANK,
   ExplosionScale,
+  FieldPoint,
   FieldState,
   PlayerInfo,
   ShotState,
@@ -128,6 +129,8 @@ interface Props {
   action?: Action;
   /** The id of the player whose turn it is, in the classic mode: the tank is pointed out. */
   turn?: number | null;
+  /** The ids of the players who are ready, in the synchronous mode: their tanks are marked. */
+  ready?: readonly number[];
   /** The wind now, which the original writes in the top right corner of the field. */
   wind?: number;
   /** The walls in effect now, which the edge of the field is drawn in the colour of. */
@@ -138,6 +141,13 @@ interface Props {
    */
   boxed?: boolean;
   solo?: boolean;
+  /** The point of the field that the player has chosen as the target of a guidance system: it is marked. */
+  mark?: FieldPoint | null;
+  /**
+   * Told the point of the field that was clicked or tapped, while the player chooses the target of a guidance
+   * system: the field is then something to point at.
+   */
+  onPoint?: (point: FieldPoint) => void;
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -156,6 +166,55 @@ export function layoutField(
 ): Layout {
   const scale = Math.min(width / field.width, height / field.height);
   return { scale, left: alignLeft ? 0 : (width - field.width * scale) / 2, top: (height - field.height * scale) / 2 };
+}
+
+/**
+ * The point of the field that is at a place of the canvas, in whole pixels of the field, or null when the place is
+ * beside the field. The place is in pixels of the canvas itself, not of the page.
+ */
+export function pointOnField(
+  field: { width: number; height: number },
+  layout: Layout,
+  x: number,
+  y: number
+): FieldPoint | null {
+  const point = { x: Math.round((x - layout.left) / layout.scale), y: Math.round((y - layout.top) / layout.scale) };
+  return point.x >= 0 && point.x <= field.width && point.y >= 0 && point.y <= field.height ? point : null;
+}
+
+/** How far from the point the mark of a target reaches, in pixels of the field, and how wide its gap in the middle is. */
+const MARK_REACH = 14;
+const MARK_GAP = 4;
+
+/**
+ * Marks the point that a guidance system is aimed at: a cross with a ring, white with a dark edge so that it shows
+ * on any sky and on the dirt. Only the player who chose it sees it. Our own drawing.
+ */
+function drawMark(context: CanvasRenderingContext2D, point: FieldPoint, now: number, minDot: number) {
+  // It breathes a little, so that it is not taken for something that lies on the field
+  const reach = MARK_REACH + Math.sin(now / 250);
+  const lines = () => {
+    context.beginPath();
+    context.arc(point.x, point.y, reach * 0.6, 0, 2 * Math.PI);
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1]
+    ]) {
+      context.moveTo(point.x + dx * MARK_GAP, point.y + dy * MARK_GAP);
+      context.lineTo(point.x + dx * reach, point.y + dy * reach);
+    }
+    context.stroke();
+  };
+  const width = Math.max(1.5, minDot);
+  context.lineCap = "butt";
+  context.strokeStyle = "rgba(0, 0, 0, 0.7)";
+  context.lineWidth = width * 2.5;
+  lines();
+  context.strokeStyle = "#fff";
+  context.lineWidth = width;
+  lines();
 }
 
 /** Draws the sky and the terrain, which change rarely, to a canvas of their own to be copied on each redraw. */
@@ -291,7 +350,8 @@ function drawTanks(
   players: PlayerInfo[],
   turn: number | null | undefined,
   now: number,
-  parachutes?: ReadonlySet<number>
+  parachutes?: ReadonlySet<number>,
+  ready?: readonly number[]
 ) {
   for (const tank of field.tanks) {
     const player = players.find((candidate) => candidate.id === tank.id);
@@ -371,6 +431,26 @@ function drawTanks(
       context.lineTo(tank.x + 8, top);
       context.lineTo(tank.x, top + 12);
       context.fill();
+    }
+    if (ready?.includes(tank.id)) {
+      // A tick above a tank whose shot is set, where the arrow of a turn would be: it stays still
+      const top = tank.y - over - 44;
+      context.lineCap = "round";
+      context.lineJoin = "round";
+      for (const [colour, width] of [
+        ["rgba(0, 0, 0, 0.6)", 7],
+        ["#3ddc84", 3]
+      ] as const) {
+        context.strokeStyle = colour;
+        context.lineWidth = width;
+        context.beginPath();
+        context.moveTo(tank.x - 8, top + 6);
+        context.lineTo(tank.x - 2, top + 12);
+        context.lineTo(tank.x + 9, top);
+        context.stroke();
+      }
+      context.lineCap = "butt";
+      context.lineJoin = "miter";
     }
     // The energy of the tank, as a bar under its name. The original has none, but the energy of the
     // others is worth seeing at a glance
@@ -1399,6 +1479,9 @@ function useCanvasSize(canvas: React.RefObject<HTMLCanvasElement | null>, boxed:
   return size;
 }
 
+/** The window in which the field of single player is drawn from the left edge: a phone held sideways. */
+const SOLO_LANDSCAPE = "(orientation: landscape) and (max-height: 500px) and (min-width: 520px)";
+
 /** The playing field: the terrain, the tanks and what flies, drawn on a canvas that covers the whole window. */
 export default function Field({
   field,
@@ -1406,10 +1489,13 @@ export default function Field({
   bubbles,
   action,
   turn,
+  ready,
   wind,
   walls,
   boxed = false,
-  solo = false
+  solo = false,
+  mark = null,
+  onPoint
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -1425,18 +1511,31 @@ export default function Field({
   const drawnAt = useRef(performance.now());
   const { width, height } = useCanvasSize(canvas, boxed);
   // What to draw is kept where the drawing of each frame finds the latest of it
-  const scene = useRef({ field, players, bubbles, action, turn, wind, walls, width, height });
-  scene.current = { field, players, bubbles, action, turn, wind, walls, width, height };
+  const scene = useRef({ field, players, bubbles, action, turn, ready, wind, walls, width, height, mark });
+  scene.current = { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark };
+
+  /** A click or a tap on the canvas chooses the point of the field under it. */
+  const point = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    if (!onPoint || box.width === 0 || box.height === 0) return;
+    // Where the field is on the canvas, as it is drawn
+    const layout = layoutField(field, width, height, solo && window.matchMedia?.(SOLO_LANDSCAPE)?.matches);
+    // The canvas has more pixels than the page gives it on a dense screen
+    const x = ((event.clientX - box.left) * width) / box.width;
+    const y = ((event.clientY - box.top) * height) / box.height;
+    const chosen = pointOnField(field, layout, x, y);
+    if (chosen) onPoint(chosen);
+  };
 
   useEffect(() => {
     const context = canvas.current?.getContext("2d");
     if (!context) return;
 
-    const landscape = window.matchMedia?.("(orientation: landscape) and (max-height: 500px) and (min-width: 520px)");
+    const landscape = window.matchMedia?.(SOLO_LANDSCAPE);
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, wind, walls, width, height } = scene.current;
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark } = scene.current;
       const layout = layoutField(field, width, height, solo && landscape?.matches);
       if (action !== lastAction) {
         tails.current.clear();
@@ -1479,13 +1578,14 @@ export default function Field({
         )
       };
       const hanging = new Set([...shown.current].filter(([, tank]) => tank.open).map(([id]) => id));
-      drawTanks(context, seen, players, turn, now, hanging);
+      drawTanks(context, seen, players, turn, now, hanging, ready);
+      const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;
       if (action) {
         drawBurns(context, action, field.terrain, field.height, now);
-        const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;
         drawBeams(context, action, now, minDot);
         drawAction(context, action, tails.current, now, minDot, field.bombIcon, field.scale);
       }
+      if (mark) drawMark(context, mark, now, minDot);
       if (bubbles) drawBubbles(context, seen, bubbles);
       context.restore();
       drawWind(context, field, layout, wind ?? field.wind);
@@ -1499,11 +1599,12 @@ export default function Field({
   return (
     <canvas
       ref={canvas}
-      className={boxed ? "field field--boxed" : "field"}
+      className={`${boxed ? "field field--boxed" : "field"}${onPoint ? " field--pointing" : ""}`}
       width={width}
       height={height}
       role="img"
       aria-label="The playing field"
+      onClick={onPoint ? point : undefined}
     />
   );
 }

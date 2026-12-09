@@ -29,6 +29,11 @@ interface Props {
   interest?: number;
   /** The interest the money of the player has earned since the start of the game: shown when it is given. */
   earned?: number;
+  /**
+   * With Free Market: the prices of the day, of a bundle of each item the market moves, by its id. The
+   * shop then also shows whether a price is above or below the list price, and what the item sells for.
+   */
+  prices?: Record<string, number>;
   /** With Auto Defense: the shield that goes up by itself at the start of a round, or null for none. */
   defense?: string | null;
   onBuy: (weapon: string) => void;
@@ -42,6 +47,9 @@ const PAGES: { heading: string; items: readonly Item[] }[] = [
   { heading: "Weapons", items: WEAPONS },
   { heading: "Miscellaneous", items: ACCESSORIES }
 ];
+
+/** A sum as the shop of the original writes it: with no comma. */
+const plain = (money: number) => formatMoney(money).replace(/,/g, "");
 
 /** The shields, which Auto Defense can put up. */
 const SHIELDS = ACCESSORIES.filter((accessory) => accessory.kind === "shield");
@@ -61,6 +69,7 @@ export default function Shop({
   roundsLeft = 1,
   interest = 0,
   earned,
+  prices,
   defense = null,
   onBuy,
   onSell,
@@ -115,10 +124,17 @@ export default function Shop({
         <ul className="shop__items">
           {pages[shown].items.map((weapon) => {
             const owned = counts[weapon.id] ?? 0;
-            const price = priceNow(weapon, roundsLeft, interest);
+            const price = prices?.[weapon.id] ?? priceNow(weapon, roundsLeft, interest);
+            const sold = sellCount(weapon, owned);
+            const paid = sellPrice(weapon, sold, price);
             // A bundle that does not fit under the most a player can have is sold in part, for more per item
             const offer = buyOffer(weapon, owned, price) ?? { count: weapon.bundle, price };
             const full = buyOffer(weapon, owned, price) === null;
+            const priceCell = (
+              <span className="shop__price" aria-label={`${offer.count} for ${formatMoney(offer.price)}`}>
+                {plain(offer.price)}/{offer.count}
+              </span>
+            );
             return (
               // A row as in the original: how many the player has, the icon, the name, and the price of a bundle
               <li key={weapon.id}>
@@ -127,17 +143,35 @@ export default function Shop({
                 </span>
                 <WeaponIcon id={weapon.id} />
                 <span className="shop__name">{weapon.name}</span>
-                <span className="shop__price" aria-label={`${offer.count} for ${formatMoney(offer.price)}`}>
-                  {formatMoney(offer.price).replace(/,/g, "")}/{offer.count}
-                </span>
+                {prices === undefined ? (
+                  priceCell
+                ) : (
+                  // With Free Market: where the price is against the list price, and what the shop pays for the item
+                  <span className="shop__market">
+                    <span>
+                      {price !== weapon.price && (
+                        <span
+                          className={`shop__trend shop__trend--${price > weapon.price ? "up" : "down"}`}
+                          role="img"
+                          aria-label={`${price > weapon.price ? "Above" : "Below"} the list price ${formatMoney(weapon.price)}`}
+                          title={`List price ${formatMoney(weapon.price)}`}
+                        >
+                          {price > weapon.price ? "▲" : "▼"}
+                        </span>
+                      )}
+                      {priceCell}
+                    </span>
+                    {owned > 0 && (
+                      <span className="shop__sells" aria-label={`Sells ${sold} for ${formatMoney(paid)}`}>
+                        sells {plain(paid)}/{sold}
+                      </span>
+                    )}
+                  </span>
+                )}
                 <button
                   className="button button--small"
                   aria-label={`Sell ${weapon.name}`}
-                  title={
-                    owned > 0
-                      ? `${sellCount(weapon, owned)} for ${formatMoney(sellPrice(weapon, sellCount(weapon, owned), price))}`
-                      : undefined
-                  }
+                  title={owned > 0 ? `${sold} for ${formatMoney(paid)}` : undefined}
                   onClick={() => onSell(weapon.id)}
                   disabled={ready || owned <= 0}
                 >

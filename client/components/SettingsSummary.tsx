@@ -6,7 +6,7 @@ import { formatMoney } from "../money";
 /** The settings of a game in a few words each, for someone who is choosing a game or is about to play one. */
 export function describeSettings(settings: RoomSettings): string[] {
   return [
-    settings.turns === "classic" ? "Classic turns" : "Live",
+    settings.turns === "classic" ? "Classic turns" : settings.turns === "live" ? "Live" : "Synchronous",
     ...(settings.turns === "classic" && settings.playOrder !== "random" ? [`play order: ${settings.playOrder}`] : []),
     `${settings.rounds} ${settings.rounds === 1 ? "round" : "rounds"}`,
     `up to ${settings.maxPlayers} players`,
@@ -21,6 +21,7 @@ export function describeSettings(settings: RoomSettings): string[] {
     `${formatMoney(settings.cash)} at start`,
     `${settings.interest} % interest`,
     `arms level ${settings.armsLevel}`,
+    ...(settings.freeMarket ? ["free market"] : []),
     ...(settings.suspendDirt > 0 ? [`dirt hangs ${settings.suspendDirt} % of the time`] : []),
     ...(settings.traces ? ["every shot leaves a trace"] : []),
     ...(settings.sky !== "random" ? [`${settings.sky} sky`] : []),
