@@ -30,8 +30,30 @@ def buy(what): return [(at, what, 200) for at in (17000, 24000)] + [(21500, "d",
 DROP = [(34000, "tab", 0), (34500, " ".join(["pgdown"] * 13), 150), (37500, "space", 0)]
 
 
-def run(name, keys, limit=50, cycles=30000, **over):
-    """Plays the keys and records cap_<name>/scorch_001.avi (scorch_000.avi is the text mode before the game)."""
+# With the clock of DOS set to the same moment before the game starts, the game is the same every time:
+# the same land, the same places of the tanks and the same first turn. So one run shows the field, and the
+# next ones aim at it. A change of the settings that the land is made from changes the game.
+CLOCK = ["date 03-15-1995", "time 12:00:00"]
+# The Baby Roller is the 13th of the weapons and the Shield the 9th of the accessories
+ROLLERS = "home " + " ".join(["down"] * 12) + " space"
+SHIELD = "tab " + " ".join(["down"] * 8) + " space"
+# A turn that puts the Shield up (s chooses it, e engages it) and fires what the tank has, as it is aimed
+def shield_up(at): return [(at, "s", 0), (at + 600, "e", 0), (at + 1200, "space", 0)]
+
+
+def aim(at, turns, power, gap=80):
+    """A turn that takes the next weapon, turns the turret clockwise by so many degrees and sets the power, up from
+    the 200 of a new tank. Returns the keys and when they are done: the shot is fired then with space."""
+    ups, ones = divmod(power - 200, 15)
+    set_power = at + 700 + gap * turns
+    keys = [(at, "tab", 0), (at + 400, " ".join(["right"] * turns), gap),
+            (set_power, " ".join(["pgup"] * ups + ["up"] * ones), gap)]
+    return keys, set_power + gap * (ups + ones) + 600
+
+
+def run(name, keys, limit=50, cycles=30000, pre=(), **over):
+    """Plays the keys and records cap_<name>/scorch_001.avi (scorch_000.avi is the text mode before the game).
+    pre is commands of DOS that are run before the keys are set, such as CLOCK."""
     s = open(f"{D}/cfg.base", "rb").read().decode("latin1")
     for k, v in {**CFG, **over}.items():
         s, n = re.subn(r"(?m)^" + k + r"=[^\r\n]*", f"{k}={v}", s)
@@ -39,7 +61,7 @@ def run(name, keys, limit=50, cycles=30000, **over):
     open(f"{D}/game/SCORCH.CFG", "wb").write(s.encode("latin1"))
     cap = f"{D}/cap_{name}"
     os.makedirs(cap)
-    lines = []
+    lines = list(pre)
     for at, buttons, gap in keys:
         bs = buttons.split()
         # A DOS command line is short: a long row of buttons is typed by several commands, each at its own time

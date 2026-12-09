@@ -905,16 +905,49 @@ function scatter(a: number, b: number, c: number) {
 }
 
 /**
+ * What a roller of a player rolls on at a column: the ground, or the top of the ring of a Shield or a
+ * Heavy Shield of another tank where that is over the ground. As measured from the original, such a
+ * ring is as ground to a roller: one that comes down on it rolls off along it, and one that rolls to
+ * it along the ground cannot go up it (docs/ORIGINAL.md, "Shields"). The shields that deflect or lift
+ * what comes are not measured, and a roller does not roll on them.
+ */
+function rollerGround(field: FieldState, x: number, by: number) {
+  let y = groundAt(field.terrain, Math.min(field.width - 1, Math.max(0, x)), field.height);
+  for (const tank of field.tanks) {
+    if (tank.energy <= 0 || tank.shield <= 0 || tank.deflects || tank.repels || tank.id === by) continue;
+    const middle = shieldMiddle(tank);
+    const aside = Math.abs(x - middle.x);
+    if (aside > SHIELD_RADIUS) continue;
+    y = Math.min(y, Math.round(middle.y - Math.sqrt(SHIELD_RADIUS ** 2 - aside ** 2)));
+  }
+  return y;
+}
+
+/**
+ * A roller that has come down at a column and starts to roll: downhill, as in the original even when
+ * it came the other way; on level ground the way it was going.
+ */
+function startRoll(field: FieldState, shot: Shot, at: number, vx: number): Shot {
+  const x = Math.min(field.width - 1, Math.max(0, Math.round(at)));
+  const ground = (x: number) => rollerGround(field, x, shot.owner);
+  const way = vx < 0 ? -1 : 1;
+  // A few pixels to each side: a gentle slope is a staircase of whole pixels
+  const direction: 1 | -1 = ground(x - 4 * way) > ground(x + 4 * way) ? (way === 1 ? -1 : 1) : way;
+  const roll = { direction, progress: 0, low: ground(x), time: 0 };
+  return { ...shot, x, y: ground(x) - ROLLER_HEIGHT, vx: 0, vy: 0, roll };
+}
+
+/**
  * Moves a roller that is on the ground one step of the simulation forward. As in the original it
  * rolls at an even pace, down slopes and along level ground but never up: where the ground rises
  * ahead of it, it is in a valley and explodes. It also explodes when it reaches a tank, and when it
- * has rolled for too long.
+ * has rolled for too long. The ring of a shield is ground to it (`rollerGround`).
  *
  * @returns The roller after the step, or null when it has exploded or rolled off the field.
  */
 function rollShot(field: FieldState, shot: Shot, weapon: Weapon, events: ShotEvent[], world: World): Shot | null {
   const roll = { ...shot.roll! };
-  const ground = (x: number) => groundAt(field.terrain, x, field.height);
+  const ground = (x: number) => rollerGround(field, x, shot.owner);
   const explode = (x: number) => {
     detonate(field, weapon, { x, y: ground(x) }, shot, events, world);
     return null;
@@ -1471,6 +1504,11 @@ export function stepShots(
       flying.push(bounced);
       continue;
     }
+    if (absorbed && weapon.kind === "roller") {
+      // A roller is not stopped by the shield, and takes nothing from it: it rolls off along the ring
+      flying.push(startRoll(field, shot, before.x, vx));
+      continue;
+    }
     if (absorbed) {
       // The projectile is gone, and the shield is a little weaker. It pays the one who fired as other damage to a shield
       const taken = Math.min(absorbed.shield, shieldHitCost(absorbed));
@@ -1483,16 +1521,7 @@ export function stepShots(
       // What rolls or tunnels has no ground at a wall to do it on: it goes off as it is
       detonate(field, weapon, { x: Math.round(hit.x), y: Math.round(hit.y) }, shot, events, world);
     } else if (hit && weapon.kind === "roller" && !hit.tank) {
-      // A roller that lands on the ground rolls downhill, as in the original even when it came the
-      // other way; on level ground the way it was going
-      const x = Math.min(field.width - 1, Math.max(0, Math.round(hit.x)));
-      const ground = (x: number) => groundAt(field.terrain, Math.min(field.width - 1, Math.max(0, x)), field.height);
-      const way = vx < 0 ? -1 : 1;
-      // A few pixels to each side: a gentle slope is a staircase of whole pixels
-      const direction: 1 | -1 = ground(x - 4 * way) > ground(x + 4 * way) ? (way === 1 ? -1 : 1) : way;
-      const roll = { direction, progress: 0, low: ground(x), time: 0 };
-      const y = ground(x) - ROLLER_HEIGHT;
-      flying.push({ ...shot, x, y, vx: 0, vy: 0, roll });
+      flying.push(startRoll(field, shot, hit.x, vx));
     } else if (hit && (weapon.kind === "digger" || weapon.kind === "sandhog")) {
       const at = { x: Math.round(hit.x), y: Math.round(hit.y) };
       // On a tank a digger fizzles, and a sandhog goes off as the one charge it still is

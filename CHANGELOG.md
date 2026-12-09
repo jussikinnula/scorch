@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.29.0 – 2026-12-09
+
+### Changed
+
+- A roller rolls on the Shield or the Heavy Shield of another tank as on ground, as in the original: one that comes down on the shield rolls off it and takes nothing from it, and one that rolls to it along the ground explodes at its edge.
+
 ## 0.28.0 – 2026-12-09
 
 ### Added
