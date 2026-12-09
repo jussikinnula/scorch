@@ -220,3 +220,43 @@ describe("computer tank aiming", () => {
     expect(drawKinds(["cyborg", "unknown", "moron"], createRandom(1))).toMatchObject({ 0: "cyborg", 2: "moron" });
   });
 });
+
+describe("computer tanks in a game of teams", () => {
+  it("do not aim at a teammate, however near or weak it is", () => {
+    // The tank at 300 is the nearest, and for a Cyborg the weakest
+    const field = battlefield(0, 300, 900);
+    field.tanks[1].energy = 10;
+    for (const kind of COMPUTER_KINDS) {
+      expect(chooseAim(request(field, kind))?.target).toBe(1);
+      expect(chooseAim({ ...request(field, kind), allies: [1] })?.target).toBe(2);
+    }
+  });
+
+  it("do not keep to a target that has become a teammate, and do not fire when only teammates are left", () => {
+    const field = battlefield(0, 300, 900);
+    const attempt = { target: 1, angle: 52, power: 350, impactX: 280 };
+    expect(chooseAim({ ...request(field, "tosser"), attempt })?.target).toBe(1);
+    expect(chooseAim({ ...request(field, "tosser"), attempt, allies: [1] })?.target).toBe(2);
+    expect(chooseAim({ ...request(field, "tosser"), allies: [1, 2] })).toBeNull();
+  });
+
+  it("try out their shots so that they do not come down on a teammate", () => {
+    // A teammate stands right in front of the target: the shot that is best without it hurts it
+    const field = battlefield(0, 620, 650);
+    const free = chooseAim({ ...request(field, "spoiler"), seed: 3 })!;
+    const careful = chooseAim({ ...request(field, "spoiler"), seed: 3, allies: [1] })!;
+    expect(careful.target).toBe(2);
+    const damageTo = (aim: Aim, id: number) => {
+      const copy = structuredClone(field);
+      let shots = [launch({ ...copy.tanks[0], ...aim }, 1)];
+      let damage = 0;
+      for (let i = 0; i < 900 && shots.length; i++) {
+        const next = stepShots(copy, shots);
+        for (const event of next.events) if (event.event === "damage" && event.id === id) damage += event.amount;
+        shots = next.shots;
+      }
+      return damage;
+    };
+    expect(damageTo(careful, 1)).toBeLessThanOrEqual(damageTo(free, 1));
+  });
+});

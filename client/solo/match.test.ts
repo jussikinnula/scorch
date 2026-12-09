@@ -4,6 +4,9 @@ import { defaultSettings, ServerMessage, TURN_TIME } from "../../shared/protocol
 import { DEATH_LINES, FIRE_LINES } from "../../shared/talk";
 import { BOT_DELAY, createSoloMatch, FAST_BOT_DELAY } from "./match";
 
+/** A seed of a game of three where the first computer player stands between the human and the second. */
+const SEED_BETWEEN = 8;
+
 describe("single player match", () => {
   it("runs computer turns, finishes and rematches in memory with no guests or network room", async () => {
     vi.useFakeTimers();
@@ -263,6 +266,80 @@ describe("single player match", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe("with teams", () => {
+    /** A game of three with the given teams, as far as its first room state after the shop of the computers. */
+    const open = (
+      settings: ReturnType<typeof defaultSettings>,
+      teams: number[],
+      kind: "moron" | "spoiler",
+      seed = 1
+    ) => {
+      const match = createSoloMatch(settings, kind, { seed, teams });
+      const messages: ServerMessage[] = [];
+      match.api.subscribe((message) => messages.push(message));
+      match.api.send({ type: "resume", room: match.room, playerKey: match.playerKey });
+      const state = () => messages.filter((message) => message.type === "room").at(-1)!.state;
+      return { match, messages, state };
+    };
+
+    it("puts the human and the computer players in the teams that were chosen", async () => {
+      vi.useFakeTimers();
+      const settings = { ...defaultSettings(), maxPlayers: 4, teams: "standard" as const, cash: 50000 };
+      const { match, state } = open(settings, [2, 0, 2, 1], "moron");
+      try {
+        await vi.advanceTimersByTimeAsync(0);
+        expect(state().players.map((player) => player.team)).toEqual([2, 0, 2, 1]);
+      } finally {
+        match.close();
+        vi.useRealTimers();
+      }
+    });
+
+    it("has a computer player fire only at the other team, not at the human of its own", async () => {
+      vi.useFakeTimers();
+      // The human and the first computer are a team; the first computer stands between the human and the other
+      const settings = { ...defaultSettings(), maxPlayers: 3, rounds: 1, maxWind: 0, teams: "standard" as const };
+      const { match, messages } = open(settings, [0, 0, 1], "moron", SEED_BETWEEN);
+      try {
+        await vi.advanceTimersByTimeAsync(0);
+        const field = messages.filter((message) => message.type === "field").at(-1)!.field;
+        const [human, mate, enemy] = [0, 1, 2].map((id) => field.tanks.find((tank) => tank.id === id)!);
+        expect(Math.sign(human.x - mate.x)).toBe(-Math.sign(enemy.x - mate.x));
+        // The human does nothing: its turns run out, and the computers play
+        for (let time = 0; time < 400000 && !messages.some((message) => message.type === "roundOver"); time += 500) {
+          await vi.advanceTimersByTimeAsync(500);
+        }
+        const aims = messages.flatMap((message) => (message.type === "aim" && message.id === 1 ? [message] : []));
+        expect(aims.length).toBeGreaterThan(0);
+        // A Moron always fires towards its target: never towards the human
+        for (const aim of aims) expect(aim.angle < 90).toBe(enemy.x > mate.x);
+      } finally {
+        match.close();
+        vi.useRealTimers();
+      }
+    });
+
+    it("has a computer player spend only its share of the account of a Corporate team", async () => {
+      vi.useFakeTimers();
+      const settings = { ...defaultSettings(), maxPlayers: 3, teams: "corporate" as const, cash: 10000 };
+      // A Spoiler spends nearly all it has: of an account that were all its own, more than its half
+      const { match, state } = open(settings, [0, 0, 1], "spoiler");
+      try {
+        await vi.advanceTimersByTimeAsync(0);
+        const [human, mate, enemy] = state().players;
+        expect(state()).toMatchObject({ phase: "shop", shop: { ready: [1, 2] } });
+        // The account of the team had 20,000: the computer has been shopping, and left the half of the human
+        expect(human.money).toBe(mate.money);
+        expect(human.money).toBeLessThan(20000);
+        expect(human.money).toBeGreaterThanOrEqual(10000);
+        expect(enemy.money).toBeLessThan(10000);
+      } finally {
+        match.close();
+        vi.useRealTimers();
+      }
+    });
   });
 
   it("turns the tank of the player over to a computer and back, and changes the kind of a computer", async () => {

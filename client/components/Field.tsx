@@ -25,6 +25,7 @@ import {
   FALL_GRAVITY
 } from "../../shared/sim/shots";
 import { groundAt, groundBelow, isDirt, standBelow, Terrain } from "../../shared/sim/terrain";
+import { EMBLEM_SIZE, powerShare, Team, TEAM_LIST, teamPower } from "../../shared/teams";
 import { findWeapon, TRIPLE_SPREAD, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
 import { drawTankBody } from "../tanks";
@@ -201,6 +202,8 @@ interface Props {
    */
   boxed?: boolean;
   solo?: boolean;
+  /** Whether the game is played in teams: the mark of its team is written after the name of each tank. */
+  teams?: boolean;
   /** The point of the field that the player has chosen as the target of a guidance system: it is marked. */
   mark?: FieldPoint | null;
   /**
@@ -404,6 +407,135 @@ function drawParachute(context: CanvasRenderingContext2D, tank: TankState) {
   context.fill();
 }
 
+/** How large the emblem of a team is over a tank, and how far it is from the name, in pixels. */
+const EMBLEM_SIDE = 22;
+/** How large the emblem is before the name of a tank: about as high as its capital letters, and clear of the bar under the name. */
+const EMBLEM_LABEL = 15;
+const EMBLEM_GAP = 4;
+
+/** The shapes of the emblems as the canvas draws them: made once for each. */
+const emblemPaths = new Map<string, Path2D>();
+const emblemPath = (d: string) => {
+  let path = emblemPaths.get(d);
+  if (!path) emblemPaths.set(d, (path = new Path2D(d)));
+  return path;
+};
+
+/**
+ * Draws the emblem of a team with its top left corner at a point, as it is on the field: one shape in the
+ * colour of the team, with a dark edge around its outline so that it is seen against any sky.
+ */
+function drawEmblem(context: CanvasRenderingContext2D, team: Team, left: number, top: number, side: number) {
+  // Where there are no paths to draw with (a test without a canvas) there is no emblem
+  if (typeof Path2D === "undefined") return;
+  context.save();
+  context.translate(left, top);
+  context.scale(side / EMBLEM_SIZE, side / EMBLEM_SIZE);
+  context.lineJoin = "round";
+  context.lineWidth = 3;
+  context.strokeStyle = "rgba(0, 0, 0, 0.6)";
+  context.stroke(emblemPath(team.emblem[0].d));
+  // What is left out of the shape is dark as the edge is, and not the sky: the inside of the emblem is seen
+  context.fillStyle = "rgba(0, 0, 0, 0.6)";
+  context.fill(emblemPath(team.emblem[0].d));
+  context.fillStyle = team.colours.main;
+  context.fill(emblemPath(team.mono));
+  context.restore();
+}
+
+/**
+ * Writes the name of a player over its tank. In a game of teams the name is in the colour of its team, and the
+ * emblem of the team is before it in the same colour. The colours of the tanks stay those of the players.
+ *
+ * @param y The baseline of the name.
+ * @param wreck Whether the tank is destroyed: the name and the emblem are faint, and the name has no outline.
+ */
+function drawLabel(
+  context: CanvasRenderingContext2D,
+  player: Pick<PlayerInfo, "name" | "team">,
+  teams: boolean,
+  x: number,
+  y: number,
+  wreck: boolean
+) {
+  const team = teams ? TEAM_LIST[player.team] : undefined;
+  context.font = '16px "IBM VGA", ui-monospace, monospace';
+  context.textAlign = "center";
+  // The emblem and the name are centred over the tank together: the emblem first
+  const middle = x + (team ? (EMBLEM_GAP + EMBLEM_LABEL) / 2 : 0);
+  const alpha = context.globalAlpha;
+  if (wreck) {
+    context.globalAlpha = alpha * 0.45;
+  } else {
+    context.lineWidth = 3;
+    context.strokeStyle = "rgba(0, 0, 0, 0.6)";
+    context.strokeText(player.name, middle, y);
+  }
+  context.fillStyle = team ? team.colours.main : "#fff";
+  context.fillText(player.name, middle, y);
+  if (team) {
+    const left = Math.round(middle - context.measureText(player.name).width / 2 - EMBLEM_GAP - EMBLEM_LABEL);
+    drawEmblem(context, team, left, Math.round(y - EMBLEM_LABEL + 2), EMBLEM_LABEL);
+  }
+  context.globalAlpha = alpha;
+}
+
+/**
+ * How large the power of the teams is shown on the field, and how far from its bottom edge, in pixels of the
+ * field: at the bottom, in the middle, where nothing else is written.
+ */
+const POWER_BOTTOM = 10;
+const POWER_COUNT = 22;
+const POWER_BAR = 200;
+const POWER_HEIGHT = 12;
+
+/**
+ * Shows how a round of teams stands, at the bottom of the field: the emblem of each team with the number of its
+ * tanks that are left, and between them a bar that is shared by the energy those tanks have together.
+ */
+function drawTeamPower(context: CanvasRenderingContext2D, field: FieldState, players: PlayerInfo[]) {
+  const teams = Object.fromEntries(players.map((player) => [player.id, player.team]));
+  const power = teamPower(field.tanks, teams);
+  const share = powerShare(power);
+  const [first, second] = TEAM_LIST;
+  const count = POWER_COUNT;
+  const left = Math.round(field.width / 2 - POWER_BAR / 2 - count - EMBLEM_SIDE);
+  const top = field.height - POWER_BOTTOM - EMBLEM_SIDE;
+  const bar = left + EMBLEM_SIDE + count;
+  const middle = top + EMBLEM_SIDE / 2;
+  context.save();
+  context.font = '16px "IBM VGA", ui-monospace, monospace';
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.lineWidth = 3;
+  context.strokeStyle = "rgba(0, 0, 0, 0.6)";
+  // The bar: the part of the first team from the left, that of the second from the right
+  context.fillStyle = "rgba(0, 0, 0, 0.6)";
+  context.fillRect(bar - 2, middle - POWER_HEIGHT / 2 - 2, POWER_BAR + 4, POWER_HEIGHT + 4);
+  const split = Math.round(POWER_BAR * share);
+  context.fillStyle = first.colours.main;
+  context.fillRect(bar, middle - POWER_HEIGHT / 2, split, POWER_HEIGHT);
+  context.fillStyle = second.colours.main;
+  context.fillRect(bar + split, middle - POWER_HEIGHT / 2, POWER_BAR - split, POWER_HEIGHT);
+  // Where they meet, and the middle of the bar, which tells who is ahead
+  context.fillStyle = "#fff";
+  context.fillRect(bar + split - 1, middle - POWER_HEIGHT / 2 - 2, 2, POWER_HEIGHT + 4);
+  context.fillStyle = "rgba(0, 0, 0, 0.6)";
+  context.fillRect(bar + POWER_BAR / 2 - 0.5, middle - POWER_HEIGHT / 2, 1, POWER_HEIGHT);
+  // The emblems at the ends, and beside each the tanks its team has left
+  drawEmblem(context, first, left, top, EMBLEM_SIDE);
+  drawEmblem(context, second, bar + POWER_BAR + count, top, EMBLEM_SIDE);
+  [
+    { team: first, tanks: power[0].tanks, x: left + EMBLEM_SIDE + count / 2 },
+    { team: second, tanks: power[1].tanks, x: bar + POWER_BAR + count / 2 }
+  ].forEach(({ team, tanks, x }) => {
+    context.strokeText(String(tanks), x, middle + 1);
+    context.fillStyle = team.colours.main;
+    context.fillText(String(tanks), x, middle + 1);
+  });
+  context.restore();
+}
+
 function drawTanks(
   context: CanvasRenderingContext2D,
   field: FieldState,
@@ -411,7 +543,8 @@ function drawTanks(
   turn: number | null | undefined,
   now: number,
   parachutes?: ReadonlySet<number>,
-  ready?: readonly number[]
+  ready?: readonly number[],
+  teams = false
 ) {
   for (const tank of field.tanks) {
     const player = players.find((candidate) => candidate.id === tank.id);
@@ -426,12 +559,7 @@ function drawTanks(
       context.lineTo(tank.x + width / 4, tank.y - TANK_HEIGHT * 0.7);
       context.lineTo(tank.x + width / 2, tank.y);
       context.fill();
-      if (player) {
-        context.font = '16px "IBM VGA", ui-monospace, monospace';
-        context.textAlign = "center";
-        context.fillStyle = "rgba(255, 255, 255, 0.45)";
-        context.fillText(player.name, tank.x, tank.y - TANK_HEIGHT - 6);
-      }
+      if (player) drawLabel(context, player, teams, tank.x, tank.y - TANK_HEIGHT - 6, true);
       continue;
     }
     const color = playerColor(tank.id);
@@ -474,13 +602,7 @@ function drawTanks(
     // The name of the player over the tank: the original has none, but on a shared screen it tells
     // whose tank is whose
     if (player) {
-      context.font = '16px "IBM VGA", ui-monospace, monospace';
-      context.textAlign = "center";
-      context.lineWidth = 3;
-      context.strokeStyle = "rgba(0, 0, 0, 0.6)";
-      context.strokeText(player.name, tank.x, tank.y - over - 10);
-      context.fillStyle = "#fff";
-      context.fillText(player.name, tank.x, tank.y - over - 10);
+      drawLabel(context, player, teams, tank.x, tank.y - over - 11, false);
     }
     if (tank.id === turn) {
       // An arrow that bobs above the tank whose turn it is
@@ -1561,6 +1683,7 @@ export default function Field({
   walls,
   boxed = false,
   solo = false,
+  teams = false,
   mark = null,
   onPoint
 }: Props) {
@@ -1578,8 +1701,8 @@ export default function Field({
   const drawnAt = useRef(performance.now());
   const { width, height } = useCanvasSize(canvas, boxed);
   // What to draw is kept where the drawing of each frame finds the latest of it
-  const scene = useRef({ field, players, bubbles, action, turn, ready, wind, walls, width, height, mark });
-  scene.current = { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark };
+  const scene = useRef({ field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams });
+  scene.current = { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
   const point = (event: React.MouseEvent<HTMLCanvasElement>) => {
@@ -1602,7 +1725,7 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark } = scene.current;
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams } = scene.current;
       const layout = layoutField(field, width, height, solo && landscape?.matches);
       if (action !== lastAction) {
         tails.current.clear();
@@ -1645,7 +1768,8 @@ export default function Field({
         )
       };
       const hanging = new Set([...shown.current].filter(([, tank]) => tank.open).map(([id]) => id));
-      drawTanks(context, seen, players, turn, now, hanging, ready);
+      drawTanks(context, seen, players, turn, now, hanging, ready, teams);
+      if (teams) drawTeamPower(context, seen, players);
       const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;
       if (action) {
         drawBurns(context, action, field.terrain, field.height, now);

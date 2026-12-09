@@ -10,6 +10,7 @@ import {
   TankType
 } from "../../shared/protocol";
 import { createRandom } from "../../shared/sim/random";
+import { areAllies, teamsInPlay } from "../../shared/teams";
 import { Api } from "../hooks/useApiConnection";
 import { AimRequest, Attempt, chooseAim, ComputerChoice, ComputerKind, drawKinds, KIND_NAMES, SIMULATES } from "./aim";
 import { chooseShopping, chooseWeapon } from "./shop";
@@ -87,9 +88,20 @@ export function createSoloMatch(
   options?: RoomsOptions<string> & {
     /** The tank of the human player. */
     tank?: TankType;
+    /**
+     * The team of each player, for a game of teams: that of the human first, then those of the opponents in
+     * order. Those that are not told are put in teams as the players of any game are.
+     */
+    teams?: readonly number[];
   } & Partial<ComputerOptions>
 ) {
-  const { tank: humanTank = DEFAULT_TANK, computersBuy = true, fastComputers = false, ...roomOptions } = options ?? {};
+  const {
+    tank: humanTank = DEFAULT_TANK,
+    teams,
+    computersBuy = true,
+    fastComputers = false,
+    ...roomOptions
+  } = options ?? {};
   // The rules run the flights faster and the computers think for a shorter time, but in the same order
   // and so does a round that the player has turned over to a computer
   const hurried = (current: FieldState) => fastComputers && (controls.has(0) || humanIsOut(current));
@@ -221,7 +233,14 @@ export function createSoloMatch(
   function shopFor(id: number) {
     const member = members[id];
     const counts = botWeapons.get(member) ?? {};
-    const money = state?.players.find((player) => player.id === id)?.money ?? 0;
+    const self = state?.players.find((player) => player.id === id);
+    // With Corporate teams the money is that of the whole team: a computer player spends its share of it
+    // at the most, so that it does not empty the account before its teammates have bought
+    const sharing =
+      self && state && teamsInPlay(settings.teams, state.players) === "corporate"
+        ? state.players.filter((player) => player.team === self.team).length
+        : 1;
+    const money = Math.floor((self?.money ?? 0) / sharing);
     // Without Computers Buy a computer player keeps its money, and fires what it has
     // With Free Market the computers pay the prices of the day, as everyone does
     const wanted = computersBuy
@@ -262,6 +281,15 @@ export function createSoloMatch(
     return first && first.id !== id && (first.wins > 0 || first.score > 0) ? first.id : undefined;
   }
 
+  /** The players a computer player does not aim at now: those of its team, while the rules count them as on its side. */
+  function alliesOf(id: number, current: FieldState) {
+    const players = state?.players ?? [];
+    const mode = teamsInPlay(settings.teams, players);
+    const teamOf = Object.fromEntries(players.map((player) => [player.id, player.team]));
+    const alive = current.tanks.filter((tank) => tank.energy > 0).map((tank) => tank.id);
+    return alive.filter((other) => areAllies(mode, teamOf, alive, id, other));
+  }
+
   function scheduleBot(id: number, current: FieldState) {
     const member = members[id];
     const delay = hurried(current) ? FAST_BOT_DELAY : BOT_DELAY;
@@ -279,6 +307,7 @@ export function createSoloMatch(
         attempt: attempts.get(id),
         leader: kind === "cyborg" ? leaderFor(id) : undefined,
         attackers: kind === "cyborg" ? [...(attackers.get(id) ?? [])] : undefined,
+        allies: alliesOf(id, field),
         seed: Math.floor(random() * 2 ** 32)
       };
       const fire = (aim: ReturnType<typeof chooseAim>) => {
@@ -325,11 +354,14 @@ export function createSoloMatch(
     settings,
     tank: humanTank
   });
+  if (teams?.[0] !== undefined) rules.handle(HUMAN, { type: "team", team: teams[0] });
   // A computer player has any of the tanks, the triple turret too, which only computers have
-  for (const bot of bots) {
+  bots.forEach((bot, index) => {
     const tank = TANK_TYPES[Math.floor(random() * TANK_TYPES.length)];
-    rules.handle(bot, { type: "join", token, name: bot, tank });
-  }
+    const team = teams?.[index + 1];
+    // The team is told with the joining: the game starts by itself when the last one has joined
+    rules.handle(bot, { type: "join", token, name: bot, tank, ...(team === undefined ? {} : { team }) });
+  });
   if (!identity) throw new Error("The local player could not be created");
   const { room, playerKey } = identity;
   initializing = false;

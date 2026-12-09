@@ -20,6 +20,7 @@ import Rooms, { ROOM_ID_LENGTH, RoomsOptions } from "./rooms";
 import { TANK_WIDTHS, widthOf } from "../shared/sim/field";
 import { MOVE_INTERVAL, planMove } from "../shared/sim/move";
 import { DEATH_LINES, FIRE_LINES, TALK_INTERVAL } from "../shared/talk";
+import { mayChangeTeam } from "../shared/teams";
 
 /** A connection of a test: it collects what the rooms send to it. */
 interface Member {
@@ -128,6 +129,7 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
+          teams: "none",
           freeMarket: false
         },
         players: [],
@@ -169,8 +171,8 @@ describe("Rooms", () => {
       });
       expect(last(bob, "joined").id).toBe(1);
       const players = [
-        { id: 0, name: "Ann", connected: true, wins: 0, money: 0, score: 0, interest: 0, tank: "tank" },
-        { id: 1, name: "Bob", connected: true, wins: 0, money: 0, score: 0, interest: 0, tank: "tank" }
+        { id: 0, name: "Ann", connected: true, wins: 0, money: 0, score: 0, interest: 0, tank: "tank", team: 0 },
+        { id: 1, name: "Bob", connected: true, wins: 0, money: 0, score: 0, interest: 0, tank: "tank", team: 1 }
       ];
       for (const who of [screen, ann, bob]) expect(state(who).players).toEqual(players);
     });
@@ -236,6 +238,7 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
+          teams: "none",
           freeMarket: false
         }
       });
@@ -391,6 +394,7 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
+          teams: "none",
           freeMarket: false
         }
       });
@@ -433,6 +437,7 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
+          teams: "none",
           freeMarket: false
         }
       });
@@ -473,6 +478,7 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
+          teams: "none",
           freeMarket: false
         }
       });
@@ -502,6 +508,7 @@ describe("Rooms", () => {
         extraDirt: false,
         talkingTanks: "off",
         talkProbability: 100,
+        teams: "none",
         freeMarket: false
       });
 
@@ -533,6 +540,7 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
+          teams: "none",
           freeMarket: false
         }
       });
@@ -563,6 +571,7 @@ describe("Rooms", () => {
         extraDirt: false,
         talkingTanks: "off",
         talkProbability: 100,
+        teams: "none",
         freeMarket: false
       });
     });
@@ -600,6 +609,7 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
+          teams: "none",
           freeMarket: false
         }
       });
@@ -653,6 +663,7 @@ describe("Rooms", () => {
             extraDirt: false,
             talkingTanks: "off",
             talkProbability: 100,
+            teams: "none",
             freeMarket: false
           }
         });
@@ -690,6 +701,7 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
+          teams: "none",
           freeMarket: false
         }
       });
@@ -734,14 +746,14 @@ describe("Rooms", () => {
 
       rooms.disconnect(ann);
       expect(state(screen).players).toEqual([
-        { id: 0, name: "Ann", connected: false, wins: 0, money: 0, score: 0, interest: 0, tank: "tank" }
+        { id: 0, name: "Ann", connected: false, wins: 0, money: 0, score: 0, interest: 0, tank: "tank", team: 0 }
       ]);
 
       const again = member("Ann again");
       rooms.handle(again, { type: "resume", room, playerKey });
       expect(last(again, "joined")).toEqual({ type: "joined", room, id: 0, playerKey });
       expect(state(screen).players).toEqual([
-        { id: 0, name: "Ann", connected: true, wins: 0, money: 0, score: 0, interest: 0, tank: "tank" }
+        { id: 0, name: "Ann", connected: true, wins: 0, money: 0, score: 0, interest: 0, tank: "tank", team: 0 }
       ]);
     });
 
@@ -758,7 +770,7 @@ describe("Rooms", () => {
       // The old connection going away does not take the player with it
       rooms.disconnect(ann);
       expect(state(screen).players).toEqual([
-        { id: 0, name: "Ann", connected: true, wins: 0, money: 0, score: 0, interest: 0, tank: "tank" }
+        { id: 0, name: "Ann", connected: true, wins: 0, money: 0, score: 0, interest: 0, tank: "tank", team: 0 }
       ]);
     });
 
@@ -776,8 +788,8 @@ describe("Rooms", () => {
       expect(last(again, "joined")).toEqual({ type: "joined", room, id: 0, playerKey });
       expect(last(again, "aim")).toMatchObject({ type: "aim", id: 0 });
       expect(state(screen).players).toEqual([
-        { id: 0, name: "Ann", connected: true, wins: 0, money: 0, score: 0, interest: 0, tank: "tank" },
-        { id: 1, name: "Bob", connected: true, wins: 0, money: 0, score: 0, interest: 0, tank: "tank" }
+        { id: 0, name: "Ann", connected: true, wins: 0, money: 0, score: 0, interest: 0, tank: "tank", team: 0 },
+        { id: 1, name: "Bob", connected: true, wins: 0, money: 0, score: 0, interest: 0, tank: "tank", team: 1 }
       ]);
     });
 
@@ -878,10 +890,10 @@ describe("Rooms", () => {
 
       rooms.handle(ann, { type: "join", token: last(second, "token").token, name: "Ann" });
       expect(state(first).players).toEqual([
-        { id: 0, name: "Ann", connected: false, wins: 0, money: 0, score: 0, interest: 0, tank: "tank" }
+        { id: 0, name: "Ann", connected: false, wins: 0, money: 0, score: 0, interest: 0, tank: "tank", team: 0 }
       ]);
       expect(state(second).players).toEqual([
-        { id: 0, name: "Ann", connected: true, wins: 0, money: 0, score: 0, interest: 0, tank: "tank" }
+        { id: 0, name: "Ann", connected: true, wins: 0, money: 0, score: 0, interest: 0, tank: "tank", team: 0 }
       ]);
     });
   });
@@ -920,6 +932,7 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
+          teams: "none",
           freeMarket: false
         }
       });
@@ -974,6 +987,7 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
+          teams: "none",
           freeMarket: false
         }
       });
@@ -1097,6 +1111,7 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
+          teams: "none",
           freeMarket: false
         }
       });
@@ -1540,6 +1555,7 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
+          teams: "none",
           freeMarket: false
         }
       });
@@ -1588,6 +1604,7 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
+          teams: "none",
           freeMarket: false
         }
       } as never);
@@ -1696,6 +1713,7 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
+          teams: "none",
           freeMarket: false
         }
       });
@@ -1834,6 +1852,7 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
+          teams: "none",
           freeMarket: false
         }
       });
@@ -2075,6 +2094,7 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
+          teams: "none",
           freeMarket: false
         }
       });
@@ -2427,6 +2447,7 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
+          teams: "none",
           freeMarket: false
         }
       });
@@ -2679,6 +2700,7 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
+          teams: "none",
           freeMarket: false,
           ...more
         }
@@ -2982,6 +3004,7 @@ describe("Rooms", () => {
         extraDirt: false,
         talkingTanks: "off",
         talkProbability: 100,
+        teams: "none",
         freeMarket: false
       });
       const [ann] = players;
@@ -4138,6 +4161,277 @@ describe("Rooms", () => {
       expect(state(screen)).toMatchObject({ mode: "hotseat", host: null, public: false });
       rooms.handle(ann, { type: "start" });
       expect(errors(ann)).toEqual([{ type: "error", code: "not-allowed", re: "start" }]);
+    });
+  });
+
+  describe("teams", () => {
+    const money = (of: Member) => state(of).players.map((player) => player.money);
+    const wins = (of: Member) => state(of).players.map((player) => player.wins);
+
+    /**
+     * A game of three in the live mode with a team mode: Ann and Cid are in the first team and Bob in the second,
+     * as those who join are put, unless the teams are given.
+     */
+    const startGame = (
+      teams: RoomState["settings"]["teams"],
+      chosen?: number[],
+      more: Partial<RoomState["settings"]> = {},
+      options: RoomsOptions<Member> = { shopTime: 0 }
+    ) => {
+      rooms.shutdown();
+      rooms = createRooms(options);
+      const screen = createRoom();
+      const players = [joinRoom(screen, "Ann"), joinRoom(screen, "Bob"), joinRoom(screen, "Cid")];
+      // The teams stay even on the way: a player changes when it may, until everyone is where it was put
+      for (let round = 0; chosen && round < chosen.length; round++) {
+        chosen.forEach((team, id) => {
+          const now = state(screen).players;
+          if (now[id].team !== team && mayChangeTeam(now, now[id].team, team)) {
+            rooms.handle(players[id], { type: "team", team });
+          }
+        });
+      }
+      if (chosen) expect(state(screen).players.map((player) => player.team)).toEqual(chosen);
+      rooms.handle(screen, {
+        type: "settings",
+        settings: { ...defaultSettings(), rounds: 3, turns: "live", maxWind: 0, tunnelling: false, teams, ...more }
+      });
+      rooms.handle(screen, { type: "start" });
+      return { screen, players };
+    };
+    /** A player fires Baby Missiles straight up at low power until they have come down on its own tank often enough to destroy it. */
+    const destroySelf = (who: Member) => {
+      for (let shot = 0; shot < 20 && last(who, "energy").energy > 0; shot++) {
+        rooms.handle(who, { type: "aim", angle: 90, power: 100 });
+        rooms.handle(who, { type: "fire" });
+        // Long enough to reload, too
+        vi.advanceTimersByTime(3100);
+        untilStill();
+      }
+    };
+    /**
+     * A game where the first tank from the left and the second are in one team and the third in the other: the
+     * fields of a seed are the same, so the places are looked up in a game before it.
+     */
+    const startNeighbours = (teams: RoomState["settings"]["teams"]) => {
+      const before = startGame("none");
+      const order = [...last(before.screen, "field").field.tanks].sort((a, b) => a.x - b.x).map((tank) => tank.id);
+      const chosen = [0, 1, 2].map((id) => (id === order[2] ? 1 : 0));
+      const { screen, players } = startGame(teams, chosen);
+      expect([...last(screen, "field").field.tanks].sort((a, b) => a.x - b.x).map((tank) => tank.id)).toEqual(order);
+      return { screen, shooter: players[order[0]], from: order[0], to: order[1], third: players[order[2]] };
+    };
+    /** The first tank from the left fires at the second until a shot changes its money: how much, and the energy left to the second. */
+    const fireAtNeighbour = (screen: Member, shooter: Member, from: number, to: number) => {
+      const start = money(screen)[from];
+      let paid = 0;
+      for (let power = 150; power <= 700 && paid === 0; power += 5) {
+        rooms.handle(shooter, { type: "aim", angle: 60, power });
+        rooms.handle(shooter, { type: "fire" });
+        vi.advanceTimersByTime(8000);
+        paid = money(screen)[from] - start;
+      }
+      return { paid, energy: last(screen, "terrain").tanks.find((tank) => tank.id === to)!.energy };
+    };
+
+    it("puts those who join by turns in the two teams, and lets a player change while the teams stay even", () => {
+      const screen = createRoom();
+      const players = [joinRoom(screen, "Ann"), joinRoom(screen, "Bob"), joinRoom(screen, "Cid")];
+      const teams = () => state(screen).players.map((player) => player.team);
+      const refused = [{ type: "error", code: "not-allowed", re: "team" }];
+      expect(teams()).toEqual([0, 1, 0]);
+      expect(state(screen).settings.teams).toBe("none");
+
+      // One of the larger team may change: the teams are then as even
+      rooms.handle(players[0], { type: "team", team: 1 });
+      expect(teams()).toEqual([1, 1, 0]);
+      // One of the smaller team may not: three against none is not even
+      rooms.handle(players[2], { type: "team", team: 1 });
+      expect(errors(players[2])).toEqual(refused);
+      expect(teams()).toEqual([1, 1, 0]);
+      // The next one evens out the teams, and then nobody can change
+      const dee = joinRoom(screen, "Dee");
+      expect(teams()).toEqual([1, 1, 0, 0]);
+      rooms.handle(dee, { type: "team", team: 1 });
+      expect(errors(dee)).toEqual(refused);
+      // One who joins with a team is in it, while the team has less than half of the places of the room
+      const eve = member("Eve");
+      rooms.handle(eve, { type: "join", token: last(screen, "token").token, name: "Eve", team: 1 });
+      expect(teams()).toEqual([1, 1, 0, 0, 1]);
+
+      // Only a player has a team, and only until the game starts
+      rooms.handle(screen, { type: "team", team: 1 });
+      expect(errors(screen)).toEqual(refused);
+      rooms.handle(screen, { type: "start" });
+      rooms.handle(players[1], { type: "team", team: 0 });
+      expect(errors(players[1])).toEqual([{ type: "error", code: "wrong-phase", re: "team" }]);
+      expect(teams()).toEqual([1, 1, 0, 0, 1]);
+    });
+
+    it("puts one who joins with a team in the other when the team has half of the places of the room", () => {
+      const screen = createRoom();
+      rooms.handle(screen, { type: "settings", settings: { ...defaultSettings(), maxPlayers: 4, teams: "standard" } });
+      const token = () => last(screen, "token").token;
+      for (const name of ["Ann", "Bob", "Cid"]) {
+        rooms.handle(member(name), { type: "join", token: token(), name, team: 0 });
+      }
+      expect(state(screen).players.map((player) => player.team)).toEqual([0, 0, 1]);
+    });
+
+    it("makes the teams even when the game starts, if players have left the lobby", () => {
+      const screen = createRoom();
+      const players = ["Ann", "Bob", "Cid", "Dee"].map((name) => joinRoom(screen, name));
+      const teams = () => state(screen).players.map((player) => player.team);
+      rooms.handle(screen, { type: "settings", settings: { ...defaultSettings(), teams: "standard" } });
+      expect(teams()).toEqual([0, 1, 0, 1]);
+      rooms.handle(players[1], { type: "leave" });
+      rooms.handle(players[3], { type: "leave" });
+      expect(teams()).toEqual([0, 0]);
+      rooms.handle(screen, { type: "start" });
+      // The last of the larger team changes: a game of teams always has two sides
+      expect(teams()).toEqual([0, 1]);
+    });
+
+    it("changes nothing with no teams: the round goes on until one tank is left, whatever the teams of the players", () => {
+      const { screen, players } = startGame("none");
+      destroySelf(players[1]);
+      expect(all(screen, "roundOver")).toEqual([]);
+      destroySelf(players[0]);
+      expect(all(screen, "roundOver")).toEqual([{ type: "roundOver", round: 1, winner: 2 }]);
+      expect(wins(screen)).toEqual([0, 0, 1]);
+      expect(money(screen)).toEqual([-1500, -1500, 5000]);
+    });
+
+    it("ends a Standard round when the tanks left are of one team: the team wins, and those left share the reward", () => {
+      const { screen, players } = startGame("standard");
+      destroySelf(players[1]);
+      expect(all(screen, "roundOver")).toEqual([{ type: "roundOver", round: 1, winner: null, team: 0 }]);
+      // Each player of the team has won the round, and the 5,000 of the last one left is between the two who are
+      expect(wins(screen)).toEqual([1, 0, 1]);
+      expect(money(screen)).toEqual([2500, -1500, 2500]);
+      vi.advanceTimersByTime(5000);
+      expect(state(screen)).toMatchObject({ phase: "playing", round: 2 });
+    });
+
+    it("gives a round to the whole team also when one of it is left, who alone gets the reward", () => {
+      const { screen, players } = startGame("standard");
+      destroySelf(players[0]);
+      expect(all(screen, "roundOver")).toEqual([]);
+      destroySelf(players[1]);
+      expect(last(screen, "roundOver")).toEqual({ type: "roundOver", round: 1, winner: 2, team: 0 });
+      expect(wins(screen)).toEqual([1, 0, 1]);
+      expect(money(screen)).toEqual([-1500, -1500, 5000]);
+    });
+
+    it("charges for the damage to a teammate what damage to oneself costs", () => {
+      const { screen, shooter, from, to } = startNeighbours("standard");
+      const { paid, energy } = fireAtNeighbour(screen, shooter, from, to);
+      expect(energy).toBeLessThan(100);
+      expect(paid).toBe(-(100 - energy) * 15);
+      expect(state(screen).players[from].score).toBe(paid);
+    });
+
+    it("charges 1,500 for destroying a teammate with Basic scoring, and nothing for less", () => {
+      const before = startGame("none");
+      const order = [...last(before.screen, "field").field.tanks].sort((a, b) => a.x - b.x).map((tank) => tank.id);
+      const chosen = [0, 1, 2].map((id) => (id === order[2] ? 1 : 0));
+      const { screen, players } = startGame("standard", chosen, { scoring: "basic" });
+      const shooter = players[order[0]];
+      let energy = 100;
+      for (let power = 150; power <= 700 && energy > 0; power += energy < 100 ? 0 : 5) {
+        // A hit that does not destroy costs nothing
+        expect(money(screen)[order[0]]).toBe(0);
+        rooms.handle(shooter, { type: "aim", angle: 60, power });
+        rooms.handle(shooter, { type: "fire" });
+        vi.advanceTimersByTime(8000);
+        energy = last(screen, "terrain").tanks.find((tank) => tank.id === order[1])!.energy;
+      }
+      expect(energy).toBe(0);
+      expect(money(screen)[order[0]]).toBe(-1500);
+    });
+
+    it("keeps a Vicious round going until one tank is left, which alone wins it", () => {
+      const { screen, players } = startGame("vicious");
+      destroySelf(players[1]);
+      // One team is left: now everyone is against everyone
+      expect(all(screen, "roundOver")).toEqual([]);
+      expect(state(screen).alive).toEqual([0, 2]);
+      destroySelf(players[0]);
+      expect(all(screen, "roundOver")).toEqual([{ type: "roundOver", round: 1, winner: 2 }]);
+      expect(wins(screen)).toEqual([0, 0, 1]);
+      expect(money(screen)).toEqual([-1500, -1500, 5000]);
+    });
+
+    it("charges for hitting a teammate in a Vicious game while another team is left, and pays for it after that", () => {
+      const allied = startNeighbours("vicious");
+      const first = fireAtNeighbour(allied.screen, allied.shooter, allied.from, allied.to);
+      expect(first.paid).toBe(-(100 - first.energy) * 15);
+
+      const alone = startNeighbours("vicious");
+      destroySelf(alone.third);
+      expect(all(alone.screen, "roundOver")).toEqual([]);
+      const { paid, energy } = fireAtNeighbour(alone.screen, alone.shooter, alone.from, alone.to);
+      expect(energy).toBeLessThan(100);
+      expect(paid).toBe((100 - energy) * 20 + (energy === 0 ? 1500 : 0));
+    });
+
+    it("gives a Corporate team one bank account: what one earns or spends is the money of all of it", () => {
+      const { screen, players } = startGame("corporate", undefined, { cash: 10000 }, {});
+      const [ann, bob, cid] = players;
+      // The account of a team starts with the money of each of its players
+      expect(state(screen).phase).toBe("shop");
+      expect(money(screen)).toEqual([20000, 10000, 20000]);
+      rooms.handle(ann, { type: "buy", weapon: "missile" });
+      expect(money(screen)).toEqual([18125, 10000, 18125]);
+      // What is bought is the buyer's own
+      expect(last(ann, "weapons").counts).toEqual({ missile: 5 });
+      expect(last(cid, "weapons").counts).toEqual({});
+      for (const player of players) rooms.handle(player, { type: "ready" });
+
+      destroySelf(bob);
+      expect(last(screen, "roundOver")).toEqual({ type: "roundOver", round: 1, winner: null, team: 0 });
+      // The reward of the two who are left goes to the one account, and each has scored its half
+      expect(money(screen)).toEqual([23125, 8500, 23125]);
+      expect(state(screen).players.map((player) => player.score)).toEqual([2500, -1500, 2500]);
+
+      // The interest is paid once to an account, not once for each player of the team
+      vi.advanceTimersByTime(5000);
+      expect(state(screen).phase).toBe("shop");
+      expect(money(screen)).toEqual([24281, 8925, 24281]);
+      expect(state(screen).players.map((player) => player.interest)).toEqual([1156, 425, 1156]);
+      // One of a team can spend what the other earned, down to the last dollar
+      rooms.handle(cid, { type: "buy", weapon: "missile" });
+      expect(money(screen)).toEqual([22406, 8925, 22406]);
+    });
+
+    it("gives everyone an account of its own again in the next game, when the teams are not Corporate any more", () => {
+      const { screen, players } = startGame("corporate", undefined, { rounds: 1, cash: 10000 }, {});
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      destroySelf(players[1]);
+      vi.advanceTimersByTime(5000);
+      expect(state(screen).phase).toBe("finished");
+      rooms.handle(screen, { type: "lobby" });
+      rooms.handle(screen, { type: "settings", settings: { ...state(screen).settings, teams: "standard" } });
+      rooms.handle(screen, { type: "start" });
+      expect(money(screen)).toEqual([10000, 10000, 10000]);
+      rooms.handle(players[0], { type: "buy", weapon: "missile" });
+      expect(money(screen)).toEqual([8125, 10000, 10000]);
+    });
+
+    it("tells the teams of a room to those who choose a game, and keeps them through a new game", () => {
+      const ann = member("Ann");
+      rooms.handle(ann, {
+        type: "create",
+        mode: "online",
+        name: "Ann",
+        public: true,
+        settings: { ...defaultSettings(), teams: "vicious" }
+      });
+      const bob = member("Bob");
+      rooms.handle(bob, { type: "list" });
+      expect(last(bob, "rooms").rooms[0].settings.teams).toBe("vicious");
+      rooms.handle(bob, { type: "join", token: last(ann, "token").token, name: "Bob" });
+      expect(state(ann).players.map((player) => player.team)).toEqual([0, 1]);
     });
   });
 

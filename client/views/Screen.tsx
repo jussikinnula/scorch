@@ -1,12 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
 
 import { MIN_PLAYERS, RoomState } from "../../shared/protocol";
+import { teamsInPlay } from "../../shared/teams";
 import Field from "../components/Field";
 import PlayerList from "../components/PlayerList";
 import LobbySettings from "../components/LobbySettings";
 import QrCode from "../components/QrCode";
 import Wind from "../components/Wind";
-import Standings, { overallWinner } from "../components/Standings";
+import Standings, { gameOutcome } from "../components/Standings";
+import { TeamName } from "../components/TeamMark";
 import TestPhoneButton from "../components/TestPhoneButton";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
 import { useCountdown } from "../hooks/useCountdown";
@@ -40,7 +42,8 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
   const { state, field, bubbles, action, flying, result, clearTraces } = useFieldView(api, room);
   // The big screen plays the music of the game for everyone in the room
   // At the end of a game the big screen celebrates the winner, or plays the music of a draw when there is none
-  const drawn = state?.phase === "finished" && !overallWinner(state.players, state.settings.scoring);
+  const outcome = state ? gameOutcome(state.players, state.settings) : null;
+  const drawn = state?.phase === "finished" && !outcome?.winner && outcome?.team === null;
   useMusic(trackOf(state?.phase, drawn ? "draw" : "won", field?.scenery?.sky === "storm"));
   const [token, setToken] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -105,20 +108,28 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
   const joinUrl = token && toUrl({ view: "join", token });
   const full = players.length >= settings.maxPlayers;
   const away = players.filter((player) => !player.connected).length;
+  // Whether the game is played in teams: not when everyone is in the same one
+  const teams = teamsInPlay(settings.teams, players) !== "none";
   const change = (changed: Partial<RoomState["settings"]>) => {
     wanted.current = { ...(wanted.current ?? settings), ...changed };
     api.send({ type: "settings", settings: wanted.current });
   };
 
   if (phase === "finished") {
-    const winner = overallWinner(players, settings.scoring);
+    // A game of teams against each other is won by a team, which is told with its emblem
+    const winner =
+      outcome && outcome.team !== null ? (
+        <TeamName team={outcome.team} />
+      ) : outcome?.winner ? (
+        outcome.winner.name
+      ) : null;
     return (
       <section className="view results">
-        <h2>{winner ? `${winner.name} wins the game` : "It's a draw!"}</h2>
+        <h2>{winner ? <>{winner} wins the game</> : "It's a draw!"}</h2>
         <p className="note">
           {state.round} {state.round === 1 ? "round" : "rounds"} played
         </p>
-        <Standings players={players} scoring={settings.scoring} />
+        <Standings players={players} scoring={settings.scoring} teams={teams} />
         <button className="button button--primary" onClick={() => api.send({ type: "lobby" })}>
           New game
         </button>
@@ -135,7 +146,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
           Round {state.round + 1} of {settings.rounds} starts when everyone is ready
           {shopTime !== null && shopTime > 0 && `, or in ${shopTime} s`}. {ready.size} of {players.length} ready.
         </p>
-        <Standings players={players} scoring={settings.scoring} money />
+        <Standings players={players} scoring={settings.scoring} money teams={teams} />
       </section>
     );
   }
@@ -153,6 +164,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
             ready={state.volley?.ready}
             wind={state.wind}
             walls={state.walls}
+            teams={teams}
           />
         ) : (
           <p className="note">Getting the playing field…</p>
@@ -207,10 +219,16 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
             <span>
               Round {result.round} of {settings.rounds}
             </span>
-            {result.winner === null
-              ? "Nobody is left"
-              : `${players.find((player) => player.id === result.winner)?.name ?? "?"} wins`}
-            <Standings players={players} scoring={settings.scoring} />
+            {result.team !== undefined ? (
+              <span>
+                <TeamName team={result.team} /> wins
+              </span>
+            ) : result.winner === null ? (
+              "Nobody is left"
+            ) : (
+              `${players.find((player) => player.id === result.winner)?.name ?? "?"} wins`
+            )}
+            <Standings players={players} scoring={settings.scoring} teams={teams} />
           </div>
         )}
         {!api.connected && (
@@ -247,7 +265,11 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
           {players.length} of {settings.maxPlayers} players
           {away > 0 && `, ${away} disconnected`}
         </p>
-        <PlayerList players={players} onKick={(player) => api.send({ type: "kick", id: player.id })} />
+        <PlayerList
+          players={players}
+          teams={settings.teams !== "none"}
+          onKick={(player) => api.send({ type: "kick", id: player.id })}
+        />
 
         <div className="screen__controls">
           <LobbySettings

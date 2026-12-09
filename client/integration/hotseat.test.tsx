@@ -163,6 +163,32 @@ describe("a hotseat game", () => {
       expect(await screen.findByRole("img", { name: "The playing field" }, FIND)).toBeInTheDocument();
     });
 
+    it("sets the teams, marks the team of each player, and tells which team won a round", async () => {
+      await start();
+      await join("Ann");
+      const bob = await join("Bob");
+      await screen.findByText("2 of 8 players", {}, FIND);
+      // Without teams nothing tells of them
+      expect(screen.queryByTitle("Team Vanguard")).toBeNull();
+      const teams = screen.getByRole("group", { name: "Teams" });
+      fireEvent.click(within(teams).getByRole("button", { name: "Standard" }));
+      // Those who join are put in the two teams by turns
+      const row = (await screen.findByTitle("Team Vanguard", {}, FIND)).closest("li")!;
+      expect(row).toHaveTextContent("Ann");
+      expect(screen.getByTitle("Team Aegis").closest("li")).toHaveTextContent("Bob");
+      await chooseLive();
+      fireEvent.click(screen.getByRole("button", { name: "Start the game" }));
+      await screen.findByRole("img", { name: "The playing field" }, FIND);
+
+      bob.send({ type: "weapon", weapon: "baby-nuke" });
+      bob.send({ type: "aim", angle: 90, power: 100 });
+      bob.send({ type: "fire" });
+      const result = await screen.findByRole("alert", {}, ROUND_OVER);
+      expect(result).toHaveTextContent("Team Vanguard wins");
+      expect(within(result).getByTitle("Team Aegis").closest("li")).toHaveTextContent("Bob");
+      expect(screen.getByLabelText("Rounds won by Ann")).toHaveTextContent("1");
+    });
+
     it("shows the playing field and the aims of the tanks, also after the page is opened again", async () => {
       await start();
       await join("Ann");
@@ -364,6 +390,7 @@ describe("a hotseat game", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
+          teams: "none",
           freeMarket: false
         }
       });
@@ -481,6 +508,24 @@ describe("a hotseat game", () => {
       host.send({ type: "start" });
       expect(await screen.findByLabelText("Angle", {}, FIND)).toHaveTextContent(/^60° [→←]$/);
       expect(screen.getByLabelText("Power value")).toHaveTextContent("500");
+    });
+
+    it("chooses its team in the lobby of a game of teams, and has no teams to choose without them", async () => {
+      await joinAs("Ann");
+      expect(screen.queryByRole("group", { name: "Your team" })).toBeNull();
+      const { settings } = (await host.next("room")).state;
+      host.send({ type: "settings", settings: { ...settings, teams: "vicious" } });
+      const group = await screen.findByRole("group", { name: "Your team" }, FIND);
+      expect(within(group).getByRole("button", { name: "Team Vanguard" })).toHaveAttribute("aria-pressed", "true");
+      fireEvent.click(within(group).getByRole("button", { name: "Team Aegis" }));
+      await vi.waitFor(
+        () => expect(within(group).getByRole("button", { name: "Team Aegis" })).toHaveAttribute("aria-pressed", "true"),
+        FIND
+      );
+      // Its mark is beside its name in the list of the players
+      expect(screen.getByTitle("Team Aegis").closest("li")).toHaveTextContent("Ann (you)");
+      const told = host.messages.filter((message) => message.type === "room").at(-1)!;
+      expect(told.state.players.map((player) => player.team)).toEqual([1]);
     });
 
     it("turns the turret and sets the power, also after the page is opened again", async () => {
@@ -610,6 +655,7 @@ describe("a hotseat game", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
+          teams: "none",
           freeMarket: false
         }
       });
@@ -660,6 +706,7 @@ describe("a hotseat game", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
+          teams: "none",
           freeMarket: false
         }
       });
@@ -862,6 +909,7 @@ describe("a hotseat game", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
+          teams: "none",
           freeMarket: false
         }
       });

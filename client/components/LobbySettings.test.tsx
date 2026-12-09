@@ -314,3 +314,33 @@ describe("the Talking Tanks in the settings", () => {
     expect(describeSettings({ ...defaultSettings(), talkingTanks: "computers" }).join()).not.toContain("talking");
   });
 });
+
+describe("the teams in the settings", () => {
+  afterEach(cleanup);
+
+  it("are chosen among the modes of the original, None first, and each is told in a line", () => {
+    const settings = defaultSettings();
+    const change = vi.fn();
+    const { rerender } = render(
+      <LobbySettings settings={settings} players={1} current={() => settings} change={change} />
+    );
+    const group = screen.getByRole("group", { name: "Teams" });
+    expect(
+      within(group)
+        .getAllByRole("button")
+        .map((button) => button.textContent)
+    ).toEqual(["None", "Standard", "Corporate", "Vicious"]);
+    expect(within(group).getByRole("button", { name: "None" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByText(/a team has one bank account/)).toBeNull();
+    fireEvent.click(within(group).getByRole("button", { name: "Corporate" }));
+    expect(change).toHaveBeenCalledWith({ teams: "corporate" });
+    const corporate = { ...settings, teams: "corporate" as const };
+    rerender(<LobbySettings settings={corporate} players={1} current={() => corporate} change={change} />);
+    expect(screen.getByText(/a team has one bank account/)).toBeInTheDocument();
+  });
+
+  it("are told among the settings of a game only when there are teams", () => {
+    expect(describeSettings(defaultSettings()).join()).not.toContain("teams");
+    expect(describeSettings({ ...defaultSettings(), teams: "vicious" })).toContain("vicious teams");
+  });
+});

@@ -67,6 +67,7 @@ import {
   withInterest
 } from "../shared/economy";
 import { DEATH_LINES, FIRE_LINES, pickLine, TALK_INTERVAL, talks } from "../shared/talk";
+import { areAllies, isRoundOver, mayChangeTeam, movedToEven, smallerTeam, teamsInPlay } from "../shared/teams";
 import { batteriesFor, DEFAULT_WEAPON, findWeapon, starterKit, TRIPLE_SPREAD, TRIPLE_WEAPONS } from "../shared/weapons";
 
 /** How long a room is kept when its screen is away, in milliseconds. */
@@ -119,6 +120,13 @@ export interface RoomsOptions<Member = unknown> {
   isComputer?: (member: Member) => boolean;
 }
 
+/** Money in the bank: that of a player, or with Corporate teams that of a whole team. */
+interface Account {
+  money: number;
+  /** The interest the money has earned since the start of the game. */
+  interest: number;
+}
+
 interface Player<Member> {
   id: number;
   name: string;
@@ -140,8 +148,12 @@ interface Player<Member> {
   joined: number;
   /** How many rounds of the game the player has won. */
   wins: number;
-  /** The money of the player in dollars. It can be below zero. */
+  /** Where the money of the player is: an account of its own, or with Corporate teams the one its team shares. */
+  account: Account;
+  /** The money of the player in dollars, which is that of its account. It can be below zero. */
   money: number;
+  /** The team of the player, from 0. It means something only with a team mode. */
+  team: number;
   /** The points the player has scored in the game: the money it has earned with its shots and by surviving. */
   points: number;
   /** How many the player has of each weapon, by its id. The weapons there is no end of are not here. */
@@ -150,7 +162,7 @@ interface Player<Member> {
   defense: string | null;
   /** Whether the parachutes of the player open when its tank falls (deployed), and from how much damage of a fall on. */
   parachutes: { deployed: boolean; threshold: number };
-  /** The interest the money of the player has earned since the start of the game. */
+  /** The interest the money of the player has earned since the start of the game: that of its account. */
   interest: number;
   /** The id of the weapon the tank fires next. */
   weapon: string;
@@ -302,6 +314,7 @@ function knownSettings(settings: RoomSettings): RoomSettings {
     extraDirt,
     talkingTanks,
     talkProbability,
+    teams,
     freeMarket
   } = settings;
   return {
@@ -330,6 +343,7 @@ function knownSettings(settings: RoomSettings): RoomSettings {
     extraDirt,
     talkingTanks,
     talkProbability,
+    teams,
     freeMarket
   };
 }
@@ -417,7 +431,10 @@ class Rooms<Member> {
         this.host(member, message.room, message.hostKey);
         return true;
       case "join":
-        this.join(member, message.token, message.name, message.tank);
+        this.join(member, message.token, message.name, message.tank, message.team);
+        return true;
+      case "team":
+        this.chooseTeam(member, message.team);
         return true;
       case "resume":
         this.resume(member, message.room, message.playerKey);
@@ -689,7 +706,7 @@ class Rooms<Member> {
     return undefined;
   }
 
-  private join(member: Member, token: string, name: string, tank?: TankType) {
+  private join(member: Member, token: string, name: string, tank?: TankType, team?: number) {
     const room = this.roomOfCode(member, token, "join");
     if (!room) return;
     // Nobody new comes in once the game has started: not during a round, and not in the shop between two
@@ -697,7 +714,7 @@ class Rooms<Member> {
     if (room.players.length >= room.settings.maxPlayers) return this.refuse(member, "room-full", "join");
     this.disconnect(member);
 
-    const player = this.addPlayer(room, member, name, tank);
+    const player = this.addPlayer(room, member, name, tank, team);
     this.send(member, { type: "joined", room: room.id, id: player.id, playerKey: player.key });
     if (room.mode === "online") this.sendToken(room, member);
     this.startIfFull(room);
@@ -706,7 +723,16 @@ class Rooms<Member> {
   }
 
   /** Makes a member a new player of a room. */
-  private addPlayer(room: Room<Member>, member: Member, name: string, tank: TankType = DEFAULT_TANK) {
+  private addPlayer(room: Room<Member>, member: Member, name: string, tank: TankType = DEFAULT_TANK, wanted?: number) {
+    // One who does not choose evens out the teams. One who does gets its team while the team has less than
+    // half of the places of the room: so the teams can still be even when the room is full
+    const half = Math.ceil(room.settings.maxPlayers / 2);
+    const team =
+      wanted !== undefined && room.players.filter((player) => player.team === wanted).length < half
+        ? wanted
+        : wanted === undefined
+          ? smallerTeam(room.players)
+          : 1 - wanted;
     // The lowest free number, so that the colours of those who left are used again
     let id = 0;
     while (room.players.some((player) => player.id === id)) id += 1;
@@ -723,9 +749,22 @@ class Rooms<Member> {
       movedAt: 0,
       joined: room.joins++,
       wins: 0,
-      money: 0,
+      // The money and its interest are those of the account, which a team may share
+      account: { money: 0, interest: 0 },
+      get money() {
+        return this.account.money;
+      },
+      set money(money: number) {
+        this.account.money = money;
+      },
+      get interest() {
+        return this.account.interest;
+      },
+      set interest(interest: number) {
+        this.account.interest = interest;
+      },
+      team,
       points: 0,
-      interest: 0,
       defense: null,
       parachutes: { deployed: true, threshold: PARACHUTE_THRESHOLD },
       weapons: {},
@@ -816,6 +855,28 @@ class Rooms<Member> {
     this.startIfFull(room);
     this.announce(room);
     this.sendField(room);
+  }
+
+  /** A player chooses its team, while the game has not started. */
+  private chooseTeam(member: Member, team: number) {
+    const session = this.sessions.get(member);
+    if (!session?.player) return this.refuse(member, "not-allowed", "team");
+    const { room, player } = session;
+    if (room.phase !== "lobby") return this.refuse(member, "wrong-phase", "team");
+    // The teams stay even: as many players in both, or one more in one of them
+    if (!mayChangeTeam(room.players, player.team, team)) return this.refuse(member, "not-allowed", "team");
+    player.team = team;
+    this.announce(room);
+  }
+
+  /** The team mode the game of a room is played in: none while its players are all of one team. */
+  private teams(room: Room<Member>) {
+    return teamsInPlay(room.settings.teams, room.players);
+  }
+
+  /** The team of each player of a room, by its id. */
+  private teamsOf(room: Room<Member>): Record<number, number> {
+    return Object.fromEntries(room.players.map((player) => [player.id, player.team]));
   }
 
   private kick(member: Member, id: number) {
@@ -1183,22 +1244,42 @@ class Rooms<Member> {
   }
 
   /**
-   * A round is over when at most one tank is left and nothing is in the air any more. Its result is
-   * told to everyone and shown for a while, and then the next round starts.
+   * A round is over when at most one tank is left, or with Standard and Corporate teams when those left are
+   * all of one team, and nothing is in the air any more. Its result is told to everyone and shown for a
+   * while, and then the next round starts.
    */
   private endRoundIfOver(room: Room<Member>) {
     if (!room.field || room.nextRoundTimer || room.shots.length > 0) return;
     const left = room.field.tanks.filter((tank) => tank.energy > 0);
-    if (left.length > 1) return;
+    const mode = this.teams(room);
+    const teams = this.teamsOf(room);
+    const alive = left.map((tank) => tank.id);
+    if (!isRoundOver(mode, teams, alive)) return;
 
     this.setTurn(room, null);
     room.volley = null;
-    const winner = room.players.find((player) => player.id === left[0]?.id);
-    if (winner) {
+    const reward = survivalReward(room.settings.scoring, room.field.tanks.length);
+    const winner = left.length === 1 ? room.players.find((player) => player.id === left[0].id) : undefined;
+    // With Standard and Corporate teams a team wins the round: each of its players has won it, and its tanks
+    // that are left share what the last one left gets. In a Vicious game only the last tank wins.
+    const team = left.length > 0 && (mode === "standard" || mode === "corporate") ? teams[left[0].id] : undefined;
+    if (team !== undefined) {
+      for (const player of room.players) if (player.team === team) player.wins += 1;
+      const share = Math.floor(reward / left.length);
+      for (const tank of left) {
+        const survivor = room.players.find((player) => player.id === tank.id);
+        if (survivor) this.pay(survivor, share);
+      }
+    } else if (winner) {
       winner.wins += 1;
-      this.pay(winner, survivalReward(room.settings.scoring, room.field.tanks.length));
+      this.pay(winner, reward);
     }
-    const message: ServerMessage = { type: "roundOver", round: room.round, winner: winner?.id ?? null };
+    const message: ServerMessage = {
+      type: "roundOver",
+      round: room.round,
+      winner: winner?.id ?? null,
+      ...(team === undefined ? {} : { team })
+    };
     if (room.screen) this.send(room.screen, message);
     for (const player of room.players) if (player.member) this.send(player.member, message);
     // The wins and the money of the players are in the state of the room
@@ -1213,10 +1294,11 @@ class Rooms<Member> {
         return;
       }
       // Money that was not spent earns interest between the rounds
-      for (const player of room.players) {
-        const money = withInterest(player.money, room.settings.interest);
-        player.interest += money - player.money;
-        player.money = money;
+      // Once for each account: with Corporate teams a team has one
+      for (const account of new Set(room.players.map((player) => player.account))) {
+        const money = withInterest(account.money, room.settings.interest);
+        account.interest += money - account.money;
+        account.money = money;
       }
       // With Free Market the prices move by what was bought and sold before the round
       if (room.market) moveMarket(room.market, ITEMS, room.players.length);
@@ -1234,6 +1316,8 @@ class Rooms<Member> {
   private newGame(room: Room<Member>) {
     if (room.lobbyTimer) clearTimeout(room.lobbyTimer);
     room.lobbyTimer = null;
+    // Players may have left the lobby, or chosen their teams before the room was full: the teams are made even
+    for (const player of movedToEven(room.players)) player.team = 1 - player.team;
     this.resetPlayers(room);
     // Each game has a market of its own: nothing of it is kept for the next
     room.market = room.settings.freeMarket ? newMarket() : null;
@@ -1241,14 +1325,18 @@ class Rooms<Member> {
   }
 
   private resetPlayers(room: Room<Member>) {
+    // With Corporate teams a team has one account, which starts with the money of all of its players
+    const corporate = this.teams(room) === "corporate";
+    const shared = new Map<number, Account>();
     for (const player of room.players) {
+      player.account = (corporate && shared.get(player.team)) || { money: 0, interest: 0 };
+      shared.set(player.team, player.account);
       player.wins = 0;
       player.points = 0;
-      player.interest = 0;
       player.reloadedAt = 0;
       player.saidAt = -Infinity;
       player.talkedAt = -Infinity;
-      player.money = room.settings.cash;
+      player.money += room.settings.cash;
       player.weapons = this.kit ? starterKit() : {};
       player.defense = null;
       player.parachutes = { deployed: true, threshold: PARACHUTE_THRESHOLD };
@@ -1509,8 +1597,13 @@ class Rooms<Member> {
     const { volley, field } = room;
     if (!volley || !field || room.phase !== "playing" || room.nextRoundTimer) return;
     const left = field.tanks.filter((tank) => tank.energy > 0);
-    // The round is ending: the last tank left does not fire at the wreck that is still blowing up
-    if (left.length <= 1 && room.shots.length > 0) return;
+    // The round is ending: the last tank left, or the last team, does not fire at the wreck that is still blowing up
+    const over = isRoundOver(
+      this.teams(room),
+      this.teamsOf(room),
+      left.map((tank) => tank.id)
+    );
+    if (over && room.shots.length > 0) return;
     if (room.turnTimer) clearTimeout(room.turnTimer);
     room.turnTimer = null;
     room.turnEndsAt = Date.now();
@@ -1583,6 +1676,8 @@ class Rooms<Member> {
       // The tanks whose parachute opened during the tick: they are shown coming down under it
       const opened: number[] = [];
       const stepsPerTick = (STEPS_PER_SECOND * SHOTS_INTERVAL) / 1000;
+      const mode = this.teams(room);
+      const teams = this.teamsOf(room);
       for (let step = 0; step < speed * stepsPerTick; step++) {
         // Keep a blast animation at normal speed even while an unattended round is accelerated.
         if (step >= stepsPerTick && room.shots.some((shot) => shot.settlement && shot.settlement.steps > 0)) break;
@@ -1592,6 +1687,8 @@ class Rooms<Member> {
         // With Suspend Dirt the dirt an explosion leaves in the air stays there, as often as the room is set to
         const { settings, random } = room;
         const hangs = () => random() * 100 < settings.suspendDirt;
+        // The tanks that were left before the step: in a Vicious game they tell whether teammates are still allies
+        const alive = room.field.tanks.filter((tank) => tank.energy > 0).map((tank) => tank.id);
         const { shots, events } = stepShots(
           room.field,
           room.shots,
@@ -1604,13 +1701,12 @@ class Rooms<Member> {
         for (const event of events) {
           if (event.event === "damage") {
             told = true;
-            // The one who fired is paid for the damage to others, and pays for the damage to itself
+            // The one who fired is paid for the damage to others, and pays for the damage to itself and,
+            // in a team game, to a teammate, which costs what damage to itself does
             const shooter = room.players.find((player) => player.id === event.by);
             if (shooter) {
-              this.pay(
-                shooter,
-                damageReward(settings.scoring, event.by === event.id, event.amount, event.energy === 0)
-              );
+              const own = event.by === event.id || areAllies(mode, teams, alive, event.by, event.id);
+              this.pay(shooter, damageReward(settings.scoring, own, event.amount, event.energy === 0));
             }
             paid = true;
             // The player is told the energy of its own tank; the screen gets it with the tanks below
@@ -1619,9 +1715,12 @@ class Rooms<Member> {
             if (hit?.member) this.send(hit.member, { type: "energy", energy: event.energy, shield });
             if (hit && event.energy === 0) this.talk(room, hit, DEATH_LINES);
           } else if (event.event === "shield") {
-            // Damage to a shield pays as damage to the tank would have
+            // Damage to a shield pays as damage to the tank would have, and costs as much when it is a teammate's
             const shooter = room.players.find((player) => player.id === event.by);
-            if (shooter) this.pay(shooter, damageReward(settings.scoring, false, event.amount, false));
+            if (shooter) {
+              const own = areAllies(mode, teams, alive, event.by, event.id);
+              this.pay(shooter, damageReward(settings.scoring, own, event.amount, false));
+            }
             paid = true;
             const owner = room.players.find((player) => player.id === event.id);
             const tank = room.field.tanks.find((candidate) => candidate.id === event.id);
@@ -1978,7 +2077,7 @@ class Rooms<Member> {
   private state(room: Room<Member>): RoomState {
     const greedy = room.settings.scoring === "greedy";
     const players: PlayerInfo[] = room.players.map(
-      ({ id, name, member, wins, money, points, interest, weapons, tank }) => ({
+      ({ id, name, member, wins, money, points, interest, weapons, tank, team }) => ({
         id,
         name,
         connected: member !== null,
@@ -1986,7 +2085,8 @@ class Rooms<Member> {
         money,
         score: greedy ? netWorth(money, weapons, (item) => this.priceNow(room, item)) : points,
         interest,
-        tank
+        tank,
+        team
       })
     );
     return {

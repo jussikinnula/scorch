@@ -23,7 +23,8 @@ describe("the target of a guidance system in a game that shows the field", () =>
     money: 0,
     score: 0,
     interest: 0,
-    tank: "tank"
+    tank: "tank",
+    team: 0
   });
   const state: RoomState = {
     room: "test",

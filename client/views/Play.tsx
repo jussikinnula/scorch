@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 
 import { MIN_PLAYERS } from "../../shared/protocol";
+import { teamsInPlay } from "../../shared/teams";
 import Field from "../components/Field";
 import SettingsSummary from "../components/SettingsSummary";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
@@ -118,6 +119,7 @@ export default function Play({ api, room, localPlayerKey, onSettings, reassign }
                   ready={state.volley?.ready}
                   wind={state.wind}
                   walls={state.walls}
+                  teams={teamsInPlay(state.settings.teams, state.players) !== "none"}
                   mark={mark}
                   onPoint={onPoint}
                 />

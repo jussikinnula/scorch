@@ -2,6 +2,7 @@ import React from "react";
 
 import { PlayerInfo } from "../../shared/protocol";
 import { playerColor } from "../colors";
+import TeamMark from "./TeamMark";
 
 interface Props {
   players: PlayerInfo[];
@@ -9,13 +10,15 @@ interface Props {
   self?: number;
   /** Removes a player. Without it there are no buttons for removing. */
   onKick?: (player: PlayerInfo) => void;
+  /** Whether the game is set to be played in teams: the team of each player is marked. */
+  teams?: boolean;
 }
 
 /**
  * The players of a room, each with the colour of its tank. A player whose device is not connected
  * stays in the list, but looks different: dimmed, with a hollow colour and a label.
  */
-export default function PlayerList({ players, self, onKick }: Props) {
+export default function PlayerList({ players, self, onKick, teams = false }: Props) {
   if (players.length === 0) return <p className="note">Nobody has joined yet.</p>;
 
   return (
@@ -29,6 +32,7 @@ export default function PlayerList({ players, self, onKick }: Props) {
           <span className="players__name">
             {player.name}
             {player.id === self && " (you)"}
+            {teams && <TeamMark team={player.team} />}
           </span>
           {!player.connected && <span className="players__status">Disconnected</span>}
           {onKick && player.id !== self && (

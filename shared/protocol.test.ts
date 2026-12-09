@@ -53,6 +53,7 @@ describe("isClientMessage", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
+          teams: "none",
           freeMarket: false
         }
       },
@@ -71,6 +72,15 @@ describe("isClientMessage", () => {
     expect(isClientMessage({ type: "join", token: "abc", name: "Ann" })).toBe(true);
     expect(isClientMessage({ type: "join", token: "abc", name: "Ann", tank: "triple" })).toBe(false);
     expect(isClientMessage({ type: "join", token: "abc", name: "Ann", tank: "boat" })).toBe(false);
+    // A player chooses one of the teams, in the lobby or when joining
+    expect(isClientMessage({ type: "team", team: 0 })).toBe(true);
+    expect(isClientMessage({ type: "team", team: 1 })).toBe(true);
+    expect(isClientMessage({ type: "team", team: 2 })).toBe(false);
+    expect(isClientMessage({ type: "team", team: -1 })).toBe(false);
+    expect(isClientMessage({ type: "team", team: "A" })).toBe(false);
+    expect(isClientMessage({ type: "team" })).toBe(false);
+    expect(isClientMessage({ type: "join", token: "abc", name: "Ann", team: 1 })).toBe(true);
+    expect(isClientMessage({ type: "join", token: "abc", name: "Ann", team: 4 })).toBe(false);
     expect(isClientMessage({ type: "buy", weapon: "missile" })).toBe(true);
     expect(isClientMessage({ type: "sell", weapon: "missile" })).toBe(true);
     expect(isClientMessage({ type: "sell" })).toBe(false);
@@ -160,6 +170,7 @@ describe("isClientMessage", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
+          teams: "none",
           freeMarket: false
         }
       },
@@ -191,6 +202,7 @@ describe("isClientMessage", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
+          teams: "none",
           freeMarket: false
         }
       },
@@ -243,6 +255,7 @@ describe("isClientMessage", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
+          teams: "none",
           freeMarket: false
         }
       },
@@ -274,6 +287,7 @@ describe("isClientMessage", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
+          teams: "none",
           freeMarket: false
         }
       },
@@ -305,6 +319,7 @@ describe("isClientMessage", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
+          teams: "none",
           freeMarket: false
         }
       },
@@ -368,6 +383,7 @@ describe("isRoomSettings", () => {
         extraDirt: false,
         talkingTanks: "off",
         talkProbability: 100,
+        teams: "none",
         freeMarket: false
       })
     ).toBe(true);
@@ -398,6 +414,7 @@ describe("isRoomSettings", () => {
         extraDirt: false,
         talkingTanks: "off",
         talkProbability: 100,
+        teams: "none",
         freeMarket: false
       })
     ).toBe(true);
@@ -429,6 +446,7 @@ describe("isRoomSettings", () => {
         extraDirt: false,
         talkingTanks: "off",
         talkProbability: 100,
+        teams: "none",
         freeMarket: false
       })
     ).toBe(true);
@@ -459,6 +477,7 @@ describe("isRoomSettings", () => {
         extraDirt: false,
         talkingTanks: "off",
         talkProbability: 100,
+        teams: "none",
         freeMarket: false
       })
     ).toBe(true);
@@ -495,6 +514,7 @@ describe("isRoomSettings", () => {
         extraDirt: false,
         talkingTanks: "off",
         talkProbability: 100,
+        teams: "none",
         freeMarket: false
       })
     ).toBe(true);
@@ -525,6 +545,7 @@ describe("isRoomSettings", () => {
         extraDirt: false,
         talkingTanks: "off",
         talkProbability: 100,
+        teams: "none",
         freeMarket: false
       })
     ).toBe(false);
@@ -561,6 +582,7 @@ describe("the settings of the economy", () => {
     extraDirt: false,
     talkingTanks: "off",
     talkProbability: 100,
+    teams: "none",
     freeMarket: false
   };
 
@@ -595,6 +617,7 @@ describe("the settings of the economy", () => {
         extraDirt: false,
         talkingTanks: "off",
         talkProbability: 100,
+        teams: "none",
         freeMarket: false
       })
     ).toBe(true);
@@ -612,6 +635,18 @@ describe("the scoring of a room", () => {
     for (const scoring of ["basic", "standard", "greedy"]) expect(isRoomSettings({ ...settings, scoring })).toBe(true);
     for (const scoring of [undefined, "Basic", "", 1]) expect(isRoomSettings({ ...settings, scoring })).toBe(false);
     expect(settings.scoring).toBe("standard");
+  });
+});
+
+describe("the teams of a room", () => {
+  it("are one of the four modes of the original, None in a new room", () => {
+    const settings = { ...defaultSettings() };
+    expect(settings.teams).toBe("none");
+    for (const teams of ["none", "standard", "corporate", "vicious"]) {
+      expect(isRoomSettings({ ...settings, teams })).toBe(true);
+    }
+    for (const teams of [undefined, "Standard", "", 2, true])
+      expect(isRoomSettings({ ...settings, teams })).toBe(false);
   });
 });
 
@@ -641,6 +676,7 @@ describe("the walls of a room", () => {
     extraDirt: false,
     talkingTanks: "off",
     talkProbability: 100,
+    teams: "none",
     freeMarket: false
   };
 
@@ -767,7 +803,8 @@ describe("the version of the protocol", () => {
     37: "fb18acd63d136a56",
     38: "90eeb08c989bf656",
     39: "b5d80d71a3089c16",
-    40: "df6e137b88ad74fc"
+    40: "df6e137b88ad74fc",
+    41: "4a906b6375985570"
   };
 
   it("is raised when the protocol changes", () => {
