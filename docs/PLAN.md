@@ -14,7 +14,7 @@ The deliberate differences to the original:
 
 | The original                                 | This game                                                                  |
 | -------------------------------------------- | -------------------------------------------------------------------------- |
-| Computer opponents (Moron … Cyborg)          | Only in the single player game: three levels (easy, normal, hard)          |
+| Computer opponents (Moron … Cyborg)          | Only in the single player game: the same seven kinds and Unknown           |
 | Everyone on the same keyboard                | Everyone has a device: a phone or a tablet as a controller, or a browser   |
 | Local play only                              | Two ways to join: hotseat (QR code) and online                             |
 | Simultaneous mode without reload times       | Live mode, where each weapon has its own reload time                       |
@@ -357,6 +357,8 @@ Air Viscosity, as a setting from 0 to 20 that is 0 by default: the air slows dow
 Gravity, as a setting from 0.05 to 10 that is 0.2 by default, as in the original: it pulls what flies, and the computer players and Ballistic Guidance aim with it (docs/ORIGINAL.md, "Gravity"). The fall of the tanks and of the dirt does not follow it.
 
 Borders Extend, as a setting from 0 to 10000 that is 75 by default, as in the original: how far past the sides of the field a projectile is followed before it is lost (docs/ORIGINAL.md, "Borders Extend").
+
+The computer players of the original in single player: Moron, Shooter, Poolshark, Tosser, Chooser, Spoiler, Cyborg and Unknown, chosen for each opponent, in place of the three levels (easy, normal, hard) there were. How each aims, chooses its targets and shops is our reading of the manual, as nothing of it was measured (docs/ORIGINAL.md, "The computer players"). A new game has a Moron, a Tosser and a Spoiler, which are what the three levels were.
 
 Computers Buy and Fast Computers, as settings of single player only, kept in the browser and not in the settings of a room: with Computers Buy off the computer players keep their money, and with Fast Computers on the rest of a round goes faster once the human is out of it (docs/ORIGINAL.md, "Play options").
 

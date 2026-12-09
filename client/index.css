@@ -415,6 +415,30 @@ a.button {
   row-gap: 0.4rem;
 }
 
+/* What each computer opponent of single player is: a menu for each, side by side, on as many rows as they take */
+.solo__kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.solo__kind {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* The menu that sets them all has a row of its own */
+.solo__kind--all {
+  flex-basis: 100%;
+}
+
+.solo__kind .weapon__select {
+  flex: none;
+  padding: 0.4rem 0.5rem;
+  font-size: 1rem;
+}
+
 .stepper output {
   min-width: 1.5em;
   text-align: center;

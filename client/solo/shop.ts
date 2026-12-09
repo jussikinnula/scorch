@@ -2,7 +2,7 @@ import { ACCESSORIES } from "../../shared/accessories";
 import { isForSale } from "../../shared/economy";
 import { Random } from "../../shared/sim/random";
 import { DEFAULT_WEAPON, findWeapon, MAX_ITEMS, WeaponKind, WEAPONS } from "../../shared/weapons";
-import { Difficulty } from "./aim";
+import { ComputerKind } from "./aim";
 
 /**
  * The kinds of weapons a computer player knows how to use: those that hurt where they come down.
@@ -10,15 +10,30 @@ import { Difficulty } from "./aim";
  */
 const KINDS: WeaponKind[] = ["blast", "mirv", "leapfrog", "funky", "roller", "napalm", "sandhog"];
 
+/**
+ * How a computer player shops, by how good its kind is: the weaker kinds buy fewer and simpler things. The manual
+ * of the original does not tell what its computer players buy, so this is our own.
+ */
+type Shopper = "simple" | "middling" | "keen";
+const SHOPPERS: Record<ComputerKind, Shopper> = {
+  moron: "simple",
+  shooter: "simple",
+  poolshark: "middling",
+  tosser: "middling",
+  chooser: "middling",
+  spoiler: "keen",
+  cyborg: "keen"
+};
+
 /** How many things a computer player buys before a round at the most, and how large a part of its money it spends on them. */
-const BUYS: Record<Difficulty, { most: number; share: number }> = {
-  easy: { most: 1, share: 0.4 },
-  normal: { most: 2, share: 0.7 },
-  hard: { most: 4, share: 1 }
+const BUYS: Record<Shopper, { most: number; share: number }> = {
+  simple: { most: 1, share: 0.4 },
+  middling: { most: 2, share: 0.7 },
+  keen: { most: 4, share: 1 }
 };
 
 /** How often a computer player fires the free weapon though it has better ones: it saves them, and has its moods. */
-const SAVES: Record<Difficulty, number> = { easy: 0.5, normal: 0.3, hard: 0.15 };
+const SAVES: Record<Shopper, number> = { simple: 0.5, middling: 0.3, keen: 0.15 };
 
 const usable = (id: string) => {
   const weapon = findWeapon(id);
@@ -35,13 +50,14 @@ const usable = (id: string) => {
  * @returns The ids of what to buy, in order. The same thing can be there more than once.
  */
 export function chooseShopping(
-  difficulty: Difficulty,
+  kind: ComputerKind,
   money: number,
   armsLevel: number,
   counts: Record<string, number>,
   random: Random
 ): string[] {
-  const { most, share } = BUYS[difficulty];
+  const shopper = SHOPPERS[kind];
+  const { most, share } = BUYS[shopper];
   const have = { ...counts };
   const bought: string[] = [];
   let budget = money * share;
@@ -54,8 +70,8 @@ export function chooseShopping(
   };
 
   const parachute = ACCESSORIES.find((item) => item.id === "parachute");
-  if (difficulty !== "easy" && parachute && isForSale(parachute, armsLevel) && !have.parachute && fits(parachute)) {
-    if (random() < (difficulty === "hard" ? 0.5 : 0.25)) buy(parachute);
+  if (shopper !== "simple" && parachute && isForSale(parachute, armsLevel) && !have.parachute && fits(parachute)) {
+    if (random() < (shopper === "keen" ? 0.5 : 0.25)) buy(parachute);
   }
   while (bought.length < most) {
     const choices = WEAPONS.filter((weapon) => usable(weapon.id) && isForSale(weapon, armsLevel) && fits(weapon));
@@ -71,10 +87,10 @@ export function chooseShopping(
  * The weapon a computer player fires next: one of those it has, by chance, or now and then the
  * free one, to save the others.
  */
-export function chooseWeapon(difficulty: Difficulty, counts: Record<string, number>, random: Random): string {
+export function chooseWeapon(kind: ComputerKind, counts: Record<string, number>, random: Random): string {
   const owned = Object.keys(counts)
     .filter((id) => counts[id] > 0 && usable(id))
     .sort();
-  if (owned.length === 0 || random() < SAVES[difficulty]) return DEFAULT_WEAPON;
+  if (owned.length === 0 || random() < SAVES[SHOPPERS[kind]]) return DEFAULT_WEAPON;
   return owned[Math.floor(random() * owned.length)];
 }
