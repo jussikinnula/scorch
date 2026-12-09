@@ -124,7 +124,7 @@ The prices, the bundle sizes and the blast radii are those of the original (chec
 
 **Phase 4:** Leap Frog, Funky Bomb, Death's Head, Napalm and Hot Napalm, Smoke Tracer, Riot Charge and Riot Blast, the Diggers, the Sandhogs, Liquid Dirt, Dirt Charge, Earth Disrupter, Plasma Blast, Laser.
 
-**Accessories (phase 4):** Parachute, Battery, Mag Deflector, Shield, Force Shield, Heavy Shield, Super Mag, Auto Defense, Fuel Tank, Contact Trigger and the guidance systems Heat, Ballistic, Horizontal, Vertical and Lazy Boy. The target of a guidance system is chosen on the controller by tapping the name of an opponent.
+**Accessories (phase 4):** Parachute, Battery, Mag Deflector, Shield, Force Shield, Heavy Shield, Super Mag, Auto Defense, Fuel Tank, Contact Trigger and the guidance systems Heat, Ballistic, Horizontal, Vertical and Lazy Boy. The target of a guidance system is chosen on the controller by tapping the name of an opponent, or, where the player has the field on the page, by clicking or tapping any point of the field.
 
 ### 3.5 Economy and scoring
 
@@ -336,7 +336,7 @@ All the walls of the original are in the game: None, Concrete, Padded, Rubber, S
 
 The Sandhogs dig as in the original: several heads that dig straight tunnels in the eight directions, which turn now and then, and set off charges along them (docs/ORIGINAL.md, "Sandhogs").
 
-All the guidance systems of the original are in the game: Heat Guidance, Ballistic Guidance, Horz Guidance, Vert Guidance and the Lazy Boy. The player chooses one for the next shot beside the weapon, and its target by tapping the name of an opponent; the choice goes back to none after the shot (docs/ORIGINAL.md, "Guidance").
+All the guidance systems of the original are in the game: Heat Guidance, Ballistic Guidance, Horz Guidance, Vert Guidance and the Lazy Boy. The player chooses one for the next shot beside the weapon, and its target by tapping the name of an opponent; the choice goes back to none after the shot (docs/ORIGINAL.md, "Guidance"). In an online game and in single player the target can also be any point of the field, chosen with a click or a tap on it and marked there; the phone of a hotseat game, which does not show the field, chooses tanks only.
 
 The host chooses the scoring of the original: Basic, Standard or Greedy, with the points measured from the original. The standings show the points each player has scored, or with Greedy scoring its net worth, as the rankings of the original do (docs/ORIGINAL.md, "Scoring").
 

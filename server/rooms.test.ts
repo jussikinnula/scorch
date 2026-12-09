@@ -2943,6 +2943,44 @@ describe("Rooms", () => {
       expect(energyOf()).toBeLessThan(before);
     });
 
+    it("fires with a guidance system at a point of the field, which has to be inside it", () => {
+      const { screen, players } = startGame(100000);
+      const [ann] = players;
+      for (const weapon of ["lazy-boy", "ballistic-guidance"]) rooms.handle(ann, { type: "buy", weapon });
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      expect(state(screen).phase).toBe("playing");
+      const { field } = last(screen, "field");
+
+      // A point beside the field is no target
+      for (const target of [
+        { x: -1, y: 100 },
+        { x: field.width + 1, y: 100 },
+        { x: 100, y: -1 },
+        { x: 100, y: field.height + 1 }
+      ]) {
+        rooms.handle(ann, { type: "fire", guidance: "lazy-boy", target });
+      }
+      expect(errors(ann)).toEqual(Array(4).fill({ type: "error", code: "not-allowed", re: "fire" }));
+      expect(last(ann, "weapons").counts["lazy-boy"]).toBe(2);
+
+      // A Lazy Boy goes off exactly at the point, here high in the sky over the tank that fired it
+      const tank = field.tanks.find((candidate) => candidate.id === 0)!;
+      const point = { x: Math.round(tank.x), y: 20 };
+      rooms.handle(ann, { type: "fire", guidance: "lazy-boy", target: point });
+      expect(last(ann, "weapons").counts["lazy-boy"]).toBe(1);
+      untilStill();
+      expect(last(screen, "explode")).toMatchObject(point);
+      vi.advanceTimersByTime(20000);
+
+      // Ballistic Guidance chooses the power for a point too, and tells it
+      const aside = tank.x < field.width / 2 ? 1 : -1;
+      const ground = { x: Math.round(tank.x + aside * 300), y: Math.round(tank.y) };
+      rooms.handle(ann, { type: "aim", angle: aside === 1 ? 60 : 120, power: 0 });
+      rooms.handle(ann, { type: "fire", guidance: "ballistic-guidance", target: ground });
+      expect(last(ann, "weapons").counts["ballistic-guidance"]).toBe(1);
+      expect(last(ann, "aim").power).toBeGreaterThan(0);
+    });
+
     it("puts up a force shield, which those who show the field see as one that deflects", () => {
       const { screen, players } = startGame(100000);
       const [ann] = players;

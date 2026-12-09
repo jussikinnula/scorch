@@ -348,6 +348,7 @@ controller                          server                          those who sh
 ```
 controller                          server                          those who show the field
   │ ── fire { guidance: "lazy-boy", target: 2 } ─▶ │
+  │ ── fire { guidance: "lazy-boy", target: { x: 640, y: 200 } } ─▶ │   a point of the field
   │ ◀── weapons { selected, counts } ─ │
   │ ◀── aim { id, angle, power } ───── │ ── aim { id, angle, power } ─▶   Ballistic Guidance only
 ```
@@ -357,6 +358,7 @@ controller                          server                          those who sh
 - The guidance system is used up by the shot, and `weapons` tells what is left, when it can steer the weapon: a MIRV, a Death's Head and what is not thrown (Riot Charge, Riot Blast, Dirt Charge, Plasma Blast, Laser) are fired without it, and it is kept, as in the original.
 - How each of them steers is in `shared/sim/shots.ts` (docs/ORIGINAL.md, "Guidance"); the server does it all, and the screen draws the shot from `shots` as any other. Ballistic Guidance sets the power of the shot, which is told with `aim` to everyone, the player too.
 - The controller chooses none after each shot, as the original does. `guidance`, `target` and `alive` were added in version 23 of the protocol.
+- **A point as the target.** `target` may also be a point of the field, `{ x, y }` in its pixels (x from the left edge, y from the top down), which the shot is steered to as to the middle of a tank, and at which it goes off (docs/ORIGINAL.md, "Guidance"). The two have to be numbers that are finite, or the message is not one of the API (`bad-message`); they need not be whole. A point that is not inside the field (0 to its `width`, 0 to its `height`) is refused with `not-allowed`, as a tank that cannot be a target is. The client that shows the field to its player lets the player click it; the point is not told to anyone else. Added in version 39 of the protocol: an older server answers such a `fire` with `bad-message`.
 
 ### Moving with fuel
 

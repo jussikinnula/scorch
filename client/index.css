@@ -1141,6 +1141,11 @@ a.button {
   border-radius: 0.5rem;
 }
 
+/* While the target of a guidance system is chosen, the field is something to point at */
+.field--pointing {
+  cursor: crosshair;
+}
+
 .play {
   display: flex;
   flex-direction: column;

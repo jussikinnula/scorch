@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 38;
+export const PROTOCOL_VERSION = 39;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -442,6 +442,12 @@ export interface TankState {
   laserproof?: boolean;
 }
 
+/** A point of the playing field, in its pixels: x from the left edge, y from the top down. */
+export interface FieldPoint {
+  x: number;
+  y: number;
+}
+
 /** A projectile in the air, as it is shown. */
 export interface ShotState {
   id: number;
@@ -650,10 +656,10 @@ export type ClientMessage =
   /**
    * A player fires the tank, with the aim and the weapon it has. With a guidance system that the player has
    * (shared/accessories.ts), which steers the shot and is used up by it if it can steer the weapon; all but Heat
-   * Guidance have a target, the id of the player whose tank they steer to. The power that Ballistic Guidance
-   * chooses is told with "aim", also to the player.
+   * Guidance have a target, the id of the player whose tank they steer to, or a point of the field. The power
+   * that Ballistic Guidance chooses is told with "aim", also to the player.
    */
-  | { type: "fire"; guidance?: string; target?: number; contact?: boolean }
+  | { type: "fire"; guidance?: string; target?: number | FieldPoint; contact?: boolean }
   /**
    * A player moves the tank a step to the left (-1) or to the right (1) with its fuel: in the classic
    * mode on its own turn before it fires. Held, it is sent again every MOVE_INTERVAL (shared/sim/move.ts):
@@ -748,6 +754,16 @@ const isInteger = (value: unknown, min: number, max: number): value is number =>
   typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
 
 const isId = (value: unknown): value is string => typeof value === "string" && ID.test(value);
+
+/**
+ * A point whose two numbers are numbers: not NaN and not infinite. Whether it is on the field is for the server to
+ * say, which knows the field.
+ */
+const isFieldPoint = (value: unknown): value is FieldPoint =>
+  typeof value === "object" &&
+  value !== null &&
+  Number.isFinite((value as FieldPoint).x) &&
+  Number.isFinite((value as FieldPoint).y);
 
 /** A text of at most the given number of characters that is not empty or only spaces, and has no control characters. */
 function isText(value: unknown, maxLength: number): value is string {
@@ -849,7 +865,9 @@ export function isClientMessage(value: unknown): value is ClientMessage {
     case "fire":
       return (
         (message.guidance === undefined || isId(message.guidance)) &&
-        (message.target === undefined || isInteger(message.target, 0, MAX_PLAYERS - 1)) &&
+        (message.target === undefined ||
+          isInteger(message.target, 0, MAX_PLAYERS - 1) ||
+          isFieldPoint(message.target)) &&
         (message.contact === undefined || typeof message.contact === "boolean")
       );
     case "create":

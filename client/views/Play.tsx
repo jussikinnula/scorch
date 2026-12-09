@@ -100,7 +100,7 @@ export default function Play({ api, room, localPlayerKey, onSettings }: Props) {
               </>
             ) : undefined
           }
-          field={
+          field={({ mark, onPoint }) =>
             state?.phase === "playing" && shown ? (
               <div className="play__field">
                 <Field
@@ -113,6 +113,8 @@ export default function Play({ api, room, localPlayerKey, onSettings }: Props) {
                   turn={state.turn?.player}
                   wind={state.wind}
                   walls={state.walls}
+                  mark={mark}
+                  onPoint={onPoint}
                 />
                 {/* The canvas is a picture: this tells the same to those who cannot see it */}
                 <p className="visually-hidden" role="status">

@@ -12,6 +12,13 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.36.0 – 2026-12-09
+
+### Added
+
+- A guidance system can be aimed at any point of the field: with one chosen, click or tap the field in an online game or in single player, and the shot is steered there and goes off at that point.
+- The point is marked on the field with a cross, and the list of targets takes it back to a tank or to none.
+
 ## 0.35.0 – 2026-12-09
 
 ### Added

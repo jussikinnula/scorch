@@ -155,6 +155,82 @@ describe("the Lazy Boy", () => {
   });
 });
 
+describe("a point of the field as the target", () => {
+  // Ann (0) fires from 100; Bob (1) stands far away at 1200, on level ground at 600
+  const field = () => flatField(600, [{ x: 100 }, { x: 1200 }]);
+  const explosions = (events: ShotEvent[]) => events.filter(({ event }) => event === "explode");
+
+  it("makes a Lazy Boy explode exactly at the point, also in the air", () => {
+    const shot = { ...launch(field().tanks[0], 1, "baby-missile"), guide: { kind: "lazy", point: { x: 640, y: 200 } } };
+    const { explosion, events } = fly(field(), shot as Shot);
+    expect(explosion).toMatchObject({ x: 640, y: 200 });
+    expect(explosions(events)).toHaveLength(1);
+  });
+
+  it("takes a Lazy Boy over a hill that is in the way of the point", () => {
+    const hilly = field();
+    for (let x = 500; x < 560; x++) hilly.terrain[x] = [300, FIELD_HEIGHT];
+    const shot = { ...launch(hilly.tanks[0], 1, "baby-missile"), guide: { kind: "lazy", point: { x: 800, y: 500 } } };
+    const { path, explosion } = fly(hilly, shot as Shot);
+    expect(explosion).toMatchObject({ x: 800, y: 500 });
+    expect(Math.min(...path.map((point) => point.y))).toBeLessThanOrEqual(300);
+  });
+
+  it("makes a Lazy Boy go off on the ground over a point that is under it", () => {
+    const { explosion } = fly(field(), { ...dropped(300, 400), guide: { kind: "lazy", point: { x: 700, y: 680 } } });
+    // It comes along the ground, and digs in when the point is nearly straight under it
+    expect(Math.abs(explosion.x - 700)).toBeLessThanOrEqual(14);
+    expect(Math.abs(explosion.y - 600)).toBeLessThanOrEqual(2);
+  });
+
+  it("sends a projectile with Horz Guidance level to the point from its height, and it goes off there", () => {
+    const guided = fly(field(), dropped(300, 100, { kind: "horizontal", point: { x: 800, y: 350 } }));
+    expect(guided.explosion).toMatchObject({ x: 800, y: 350 });
+    const level = guided.path.filter((point) => point.guide?.speed !== undefined);
+    expect(level.length).toBeGreaterThan(5);
+    for (const point of level) expect(Math.abs(point.y - 350)).toBeLessThan(TANK_HEIGHT / 2);
+  });
+
+  it("sends a projectile with Vert Guidance straight down to the point from over it, and not up to it", () => {
+    const speed = { vx: 300, vy: 0 };
+    const guided = fly(field(), dropped(100, 100, { kind: "vertical", point: { x: 500, y: 400 } }, speed));
+    expect(guided.explosion).toMatchObject({ x: 500, y: 400 });
+    // One that passes under the point flies on
+    const under = fly(field(), dropped(100, 450, { kind: "vertical", point: { x: 500, y: 400 } }, speed));
+    expect(under.explosion.x).toBe(fly(field(), dropped(100, 450, undefined, speed)).explosion.x);
+  });
+
+  it("lets go of what works on the ground at a point in the air: it comes down from there", () => {
+    const roller = { ...dropped(300, 300), weapon: "roller", guide: { kind: "lazy", point: { x: 640, y: 200 } } };
+    const { path, events } = fly(field(), roller as Shot);
+    const there = path.findIndex((point) => point.x === 640 && point.y === 200);
+    expect(there).toBeGreaterThan(0);
+    expect(path[there].guide).toBeUndefined();
+    // It went off on the ground, not in the air
+    for (const explosion of explosions(events)) expect((explosion as { y: number }).y).toBeGreaterThan(550);
+    expect(path.some((point) => point.y > 590)).toBe(true);
+  });
+
+  it("steers to the point even when every other tank is gone, and the same way every time", () => {
+    const alone = () => flatField(600, [{ x: 100 }, { x: 1200, energy: 0 }]);
+    const shot = (): Shot => ({ ...dropped(300, 400), guide: { kind: "lazy", point: { x: 900, y: 250 } } });
+    const first = fly(alone(), shot());
+    expect(first.explosion).toMatchObject({ x: 900, y: 250 });
+    expect(fly(alone(), shot())).toEqual(first);
+  });
+
+  it("is what Ballistic Guidance chooses the power for", () => {
+    const aimed = flatField(600, [{ x: 200, angle: 45 }, { x: 1200 }]);
+    const point = { x: 800, y: 594 };
+    const power = ballisticPower(aimed, aimed.tanks[0], point);
+    expect(power).not.toBeNull();
+    const { explosion } = fly(aimed, launch({ ...aimed.tanks[0], power: power! }, 1, "baby-missile"));
+    expect(Math.abs(explosion.x - 800)).toBeLessThanOrEqual(14);
+    // A point that no power reaches at this angle
+    expect(ballisticPower(aimed, { ...aimed.tanks[0], angle: 89 }, point)).toBeNull();
+  });
+});
+
 describe("the weapons a guidance system steers", () => {
   it("are not those that are not thrown or split, as in the original", () => {
     const steered = (id: string) => canGuide(findWeapon(id)!);
