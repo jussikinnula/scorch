@@ -245,14 +245,15 @@ export function shieldBlocks(
 }
 
 /**
- * How wide the parachute of a tank is and how high it stands over the body, in pixels of the field. As
- * measured, the parachute of the original is 17 pixels wide and 10 high over a tank of 9
- * (docs/ORIGINAL.md, "Parachutes"): about as much against a tank of ours, which is 28 wide.
+ * How wide the parachute of a tank is and how high it stands over the body, in pixels of the field: the
+ * 17 by 10 pixels of the original, as measured (docs/ORIGINAL.md, "Parachutes"), at the two pixels of the
+ * field for one of the original, as the shields are. A tank of SCORCH is larger than that scale makes
+ * it, so the parachute is smaller against the tank than in the original, and as large on the field.
  */
-const PARACHUTE_WIDTH = 52;
-export const PARACHUTE_HEIGHT = 30;
+const PARACHUTE_WIDTH = 34;
+export const PARACHUTE_HEIGHT = 20;
 /** How much of that height is the canopy at its tips: the lines hang from there. */
-const CANOPY_HEIGHT = 12;
+const CANOPY_HEIGHT = 8;
 
 /**
  * The parachute of a tank that comes down under one: of the shape of that of the original, a white
@@ -266,11 +267,11 @@ function drawParachute(context: CanvasRenderingContext2D, tank: TankState) {
   const edge = top + CANOPY_HEIGHT;
   // The lines, from the tips and the middle of the canopy to the top of the tank
   context.strokeStyle = "rgba(255, 255, 255, 0.85)";
-  context.lineWidth = 1.5;
+  context.lineWidth = 1.25;
   context.lineCap = "round";
   context.beginPath();
-  for (const x of [-half + 2, 0, half - 2]) {
-    context.moveTo(tank.x + x, edge - (x === 0 ? 3 : 0));
+  for (const x of [-half + 1.5, 0, half - 1.5]) {
+    context.moveTo(tank.x + x, edge - (x === 0 ? 2 : 0));
     context.lineTo(tank.x, bottom);
   }
   context.stroke();
@@ -278,8 +279,8 @@ function drawParachute(context: CanvasRenderingContext2D, tank: TankState) {
   context.fillStyle = "#fff";
   context.beginPath();
   context.moveTo(tank.x - half, edge);
-  context.bezierCurveTo(tank.x - half, top - 3, tank.x + half, top - 3, tank.x + half, edge);
-  context.quadraticCurveTo(tank.x, edge - 8, tank.x - half, edge);
+  context.bezierCurveTo(tank.x - half, top - 2, tank.x + half, top - 2, tank.x + half, edge);
+  context.quadraticCurveTo(tank.x, edge - 5, tank.x - half, edge);
   context.fill();
 }
 
