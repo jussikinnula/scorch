@@ -8,6 +8,7 @@ import { useCountdown } from "../hooks/useCountdown";
 import { useFieldView } from "../hooks/useFieldView";
 import { formatCode } from "../code";
 import { toUrl } from "../routes";
+import { Reassign } from "../components/SystemMenu";
 import Controller from "./Controller";
 
 interface Props {
@@ -15,6 +16,8 @@ interface Props {
   room: string;
   localPlayerKey?: string;
   onSettings?: () => void;
+  /** In single player: Reassign Players of the System Menu. */
+  reassign?: Reassign;
 }
 
 /**
@@ -23,7 +26,7 @@ interface Props {
  * them are the field, the link to the game and its settings, which were chosen when the game was
  * created and cannot be changed, and for the host the button that starts the game.
  */
-export default function Play({ api, room, localPlayerKey, onSettings }: Props) {
+export default function Play({ api, room, localPlayerKey, onSettings, reassign }: Props) {
   const { state, field, bubbles, action, flying, clearTraces } = useFieldView(api, room);
   const [self, setSelf] = useState<number | null>(null);
   const [token, setToken] = useState<string | null>(null);
@@ -79,6 +82,7 @@ export default function Play({ api, room, localPlayerKey, onSettings }: Props) {
           localPlayerKey={localPlayerKey}
           onAim={setAim}
           onClear={clearTraces}
+          reassign={reassign}
           storm={field?.scenery?.sky === "storm"}
           endActions={
             host ? (

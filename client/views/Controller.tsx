@@ -29,7 +29,7 @@ import { navigate } from "../routes";
 import { Ending, trackOf } from "../sound/music";
 import { useMusic } from "../sound/sound";
 import SoundControls from "../components/SoundControls";
-import SystemMenu, { MenuStep } from "../components/SystemMenu";
+import SystemMenu, { MenuStep, Reassign } from "../components/SystemMenu";
 import { loadPlayerKey, savePlayerKey } from "../session";
 
 interface Props {
@@ -47,6 +47,8 @@ interface Props {
   onAim?: (aim: { angle: number; power: number }) => void;
   /** In an online game: wipes the traces off the field of this page (Clear Screen of the original). */
   onClear?: () => void;
+  /** In single player: Reassign Players of the System Menu, which turns a tank over to a computer or back. */
+  reassign?: Reassign;
   /** Whether the round has a storm sky: it has music of its own. */
   storm?: boolean;
   /** What can be done when the game is finished, e.g. play again: shown in a row with the button that leaves. */
@@ -76,6 +78,7 @@ export default function Controller({
   field,
   onAim,
   onClear,
+  reassign,
   storm,
   localPlayerKey,
   endActions
@@ -528,6 +531,7 @@ export default function Controller({
               onRetreat={retreat}
               canRetreat={canRetreat}
               onMassKill={massKill}
+              reassign={reassign}
               opener={openMenu}
             />
             <LeaveButton compact onLeave={leave} />

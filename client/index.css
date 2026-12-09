@@ -439,6 +439,20 @@ a.button {
   font-size: 1rem;
 }
 
+/* Reassign Players: a tank and what plays it, on one row */
+.reassign__tank {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.reassign__tank .weapon__select {
+  flex: none;
+  padding: 0.4rem 0.5rem;
+  font-size: 1rem;
+}
+
 /* On a wide screen the settings have room beside their column: a choice of many stays on one row
    there, and wraps only when the window itself is full */
 @media (min-width: 900px) {
