@@ -1,6 +1,15 @@
 import React, { useEffect, useRef, useState } from "react";
 
-import { AIM_INTERVAL, canMove, MAX_ANGLE, MAX_ENERGY, MIN_ANGLE, MIN_POWER, RoomState } from "../../shared/protocol";
+import {
+  AIM_INTERVAL,
+  canMove,
+  FieldPoint,
+  MAX_ANGLE,
+  MAX_ENERGY,
+  MIN_ANGLE,
+  MIN_POWER,
+  RoomState
+} from "../../shared/protocol";
 import { ACCESSORIES, findAccessory, GUIDANCE, isTargeted } from "../../shared/accessories";
 import { WEAPONS } from "../../shared/weapons";
 import { gameKey } from "../keys";
@@ -38,8 +47,11 @@ interface Props {
   localPlayerKey?: string;
   /** Whether this is the player of an online game, whose page also has the playing field (see Play). */
   online?: boolean;
-  /** In an online game: the playing field, which is shown under the bar of the controls during a round. */
-  field?: React.ReactNode;
+  /**
+   * In an online game: the playing field, which is shown under the bar of the controls during a round. It is given
+   * what the field has to do with the target of a guidance system (Targeting).
+   */
+  field?: (targeting: Targeting) => React.ReactNode;
   /**
    * Told the aim of the tank whenever the player changes it, at once: the page of an online game
    * shows it on its own field without waiting for the server, on anyone's turn.
@@ -53,6 +65,15 @@ interface Props {
   storm?: boolean;
   /** What can be done when the game is finished, e.g. play again: shown in a row with the button that leaves. */
   endActions?: React.ReactNode;
+}
+
+/**
+ * What the field of an online game has to do with the target of a guidance system: the point that is chosen, which
+ * it marks, and while the player can choose one, where to tell the point that was clicked or tapped.
+ */
+export interface Targeting {
+  mark: FieldPoint | null;
+  onPoint?: (point: FieldPoint) => void;
 }
 
 /** The shields, which S chooses from and E engages. */
@@ -116,11 +137,12 @@ export default function Controller({
   const { bubbles, say: showBubble, clear: clearBubbles } = useBubbles();
   const said: string | undefined = self === null ? undefined : bubbles[self];
   /**
-   * The guidance system the next shot is fired with, and the id of the player whose tank it steers to: none after
-   * each shot, as in the original.
+   * The guidance system the next shot is fired with, and what it steers to, the id of the player whose tank it is
+   * or a point of the field: none after each shot, as in the original. A point can be chosen only where the field
+   * is on the page, in an online game and in single player: on the phone of a hotseat game the target is a tank.
    */
   const [guidance, setGuidance] = useState<string | null>(null);
-  const [target, setTarget] = useState<number | null>(null);
+  const [target, setTarget] = useState<number | FieldPoint | null>(null);
   /** Whether a Contact Trigger is armed for the next shot: not after each shot, as with the guidance. */
   const [contact, setContact] = useState(false);
   /** The aim of the tank of the player, once the server has told it. */
@@ -229,7 +251,10 @@ export default function Controller({
   // A Contact Trigger does something only where projectiles burrow
   const triggers = state?.settings.tunnelling ? (weapons?.counts["contact-trigger"] ?? 0) : 0;
   const triggered = contact && triggers > 0;
-  const aimedAt = needsTarget && targets.some((tank) => tank.id === target) ? target : null;
+  // A point of the field stays where it is, whatever happens to the tanks
+  const aimedAt =
+    needsTarget && (typeof target === "object" || targets.some((tank) => tank.id === target)) ? target : null;
+  const markedAt = typeof aimedAt === "object" ? aimedAt : null;
   /** Why the fire button cannot be pressed now, if it cannot. */
   const waiting = turn && !myTurn ? "Wait" : needsTarget && aimedAt === null ? "Choose a target" : undefined;
 
@@ -299,6 +324,8 @@ export default function Controller({
 
   // In an online game, and in single player, the keys work as in the original (client/keys.ts)
   const canAim = online && state?.phase === "playing" && aim !== null && energy > 0 && result === null;
+  // While a guidance system that needs a target is chosen, a click or a tap on the field chooses that point
+  const targeting: Targeting = { mark: markedAt, ...(canAim && needsTarget ? { onPoint: setTarget } : {}) };
   // Whether the arrows move the tank instead of aiming: the Moving Control Panel of the original, opened with F
   const [moving, setMoving] = useState(false);
   const isMoving = moving && canMoveNow;
@@ -476,6 +503,7 @@ export default function Controller({
               {weapons && (
                 <GuidanceControl
                   compact
+                  pointing
                   counts={weapons.counts}
                   selected={armed}
                   target={aimedAt}
@@ -541,7 +569,7 @@ export default function Controller({
         </div>
         {/* The standings of a round that is over are laid over the field: nothing under it moves */}
         <div className="online__field">
-          {field}
+          {field?.(targeting)}
           {notice !== null && (
             <p className="online__notice" role="status">
               {notice}
@@ -699,6 +727,7 @@ export default function Controller({
             roundsLeft={state.settings.rounds - state.round}
             interest={state.settings.interest}
             earned={me.interest}
+            prices={state.shop.prices}
             defense={weapons?.defense ?? null}
             onDefense={(shield) => api.send({ type: "defense", shield })}
             onBuy={(weapon) => api.send({ type: "buy", weapon })}

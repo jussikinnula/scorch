@@ -11,6 +11,7 @@ import {
   LOBBY_TIME,
   MAX_ENERGY,
   ErrorCode,
+  FieldPoint,
   FieldState,
   JOIN_CODE_ALPHABET,
   JOIN_CODE_LENGTH,
@@ -46,6 +47,7 @@ import { ballisticPower } from "../shared/sim/ballistic";
 import { playOrder } from "../shared/sim/order";
 import { changeWind, createField, drawWalls, removeTank, TANK_WIDTHS } from "../shared/sim/field";
 import { applyMove, MOVE_INTERVAL, planMove } from "../shared/sim/move";
+import { isOnMarket, Market, marketPrice, marketPrices, moveMarket, newMarket, trade } from "../shared/market";
 import { createRandom, Random } from "../shared/sim/random";
 import { drawScenery, strikeLightning } from "../shared/sim/weather";
 import { Accessory, findAccessory, isTargeted, PARACHUTE_THRESHOLD } from "../shared/accessories";
@@ -208,6 +210,8 @@ interface Room<Member> {
   /** While the shop is open: the ids of the players who are ready, when it closes at the latest, and the timer that closes it. */
   ready: Set<number>;
   shopEndsAt: number;
+  /** With Free Market: the market of the game that is being played, which is new for each game. Otherwise null. */
+  market: Market | null;
   shopTimer: ReturnType<typeof setTimeout> | null;
   /** In the classic mode: the ids of the players in the order of their turns in this round. */
   order: number[];
@@ -283,7 +287,8 @@ function knownSettings(settings: RoomSettings): RoomSettings {
     uselessItems,
     extraDirt,
     talkingTanks,
-    talkProbability
+    talkProbability,
+    freeMarket
   } = settings;
   return {
     maxPlayers,
@@ -310,7 +315,8 @@ function knownSettings(settings: RoomSettings): RoomSettings {
     uselessItems,
     extraDirt,
     talkingTanks,
-    talkProbability
+    talkProbability,
+    freeMarket
   };
 }
 
@@ -619,6 +625,7 @@ class Rooms<Member> {
       token: this.newToken(),
       removeTimer: null,
       ready: new Set(),
+      market: null,
       shopEndsAt: 0,
       shopTimer: null
     };
@@ -834,6 +841,8 @@ class Rooms<Member> {
     room.shots = [];
     room.nextShot = 1;
     room.ready.clear();
+    // The market is that of one game
+    room.market = null;
     room.shopEndsAt = 0;
     room.order = [];
     this.setTurn(room, null);
@@ -911,7 +920,7 @@ class Rooms<Member> {
     player: Player<Member>,
     tank: TankState,
     guidance?: Accessory,
-    target?: TankState,
+    target?: TankState | FieldPoint,
     contact?: boolean
   ) {
     const chosen = findWeapon(player.weapon);
@@ -941,7 +950,9 @@ class Rooms<Member> {
       }
     }
     const guide: Guide | undefined =
-      guided && guided !== "ballistic" ? { kind: guided, ...(target ? { target: target.id } : {}) } : undefined;
+      guided && guided !== "ballistic"
+        ? { kind: guided, ...(!target ? {} : "energy" in target ? { target: target.id } : { point: target }) }
+        : undefined;
     const shot = launch(tank, room.nextShot++, weapon.id, batteries);
     // A Contact Trigger is used up only by a shot that would burrow: one covers all of its projectiles
     const triggered = contact === true && burrows(room.field!, shot, weapon);
@@ -966,24 +977,30 @@ class Rooms<Member> {
     return weapon;
   }
 
-  private fire(member: Member, guidanceId?: string, targetId?: number, contact?: boolean) {
+  private fire(member: Member, guidanceId?: string, targetAt?: number | FieldPoint, contact?: boolean) {
     const session = this.sessions.get(member);
     if (!session?.player) return this.refuse(member, "not-allowed", "fire");
     const { room, player } = session;
     const tank = room.phase === "playing" && room.field?.tanks.find((candidate) => candidate.id === player.id);
     if (!tank) return this.refuse(member, "wrong-phase", "fire");
     if (tank.energy <= 0) return this.refuse(member, "destroyed", "fire");
-    // A guidance system the player has, and the target it needs: the tank of another player that is still there
+    // A guidance system the player has, and the target it needs: the tank of another player that is still there,
+    // or a point of the field
     const guidance = guidanceId === undefined ? undefined : findAccessory(guidanceId);
     if (guidanceId !== undefined && (guidance?.kind !== "guidance" || !(player.weapons[guidanceId] > 0))) {
       return this.refuse(member, "no-weapon", "fire");
     }
-    const target =
-      guidance && isTargeted(guidance)
-        ? room.field!.tanks.find(
-            (candidate) => candidate.id === targetId && candidate.id !== player.id && candidate.energy > 0
-          )
-        : undefined;
+    const { width, height } = room.field!;
+    const target: TankState | FieldPoint | undefined =
+      !guidance || !isTargeted(guidance)
+        ? undefined
+        : typeof targetAt === "object"
+          ? targetAt.x >= 0 && targetAt.x <= width && targetAt.y >= 0 && targetAt.y <= height
+            ? { x: targetAt.x, y: targetAt.y }
+            : undefined
+          : room.field!.tanks.find(
+              (candidate) => candidate.id === targetAt && candidate.id !== player.id && candidate.energy > 0
+            );
     if (guidance && isTargeted(guidance) && !target) return this.refuse(member, "not-allowed", "fire");
     if (contact && !(player.weapons["contact-trigger"] > 0)) return this.refuse(member, "no-weapon", "fire");
     // Nobody fires while the result of a round is shown
@@ -1154,6 +1171,8 @@ class Rooms<Member> {
         player.interest += money - player.money;
         player.money = money;
       }
+      // With Free Market the prices move by what was bought and sold before the round
+      if (room.market) moveMarket(room.market, ITEMS, room.players.length);
       this.nextRound(room);
     }, ROUND_PAUSE);
   }
@@ -1169,6 +1188,8 @@ class Rooms<Member> {
     if (room.lobbyTimer) clearTimeout(room.lobbyTimer);
     room.lobbyTimer = null;
     this.resetPlayers(room);
+    // Each game has a market of its own: nothing of it is kept for the next
+    room.market = room.settings.freeMarket ? newMarket() : null;
     this.nextRound(room);
   }
 
@@ -1190,7 +1211,9 @@ class Rooms<Member> {
 
   /** Before each round the shop opens, if anyone has the money to buy anything. Otherwise the round starts at once. */
   private nextRound(room: Room<Member>) {
-    const prices = ITEMS.filter((item) => isForSale(item, room.settings.armsLevel)).map((item) => item.price);
+    const prices = ITEMS.filter((item) => isForSale(item, room.settings.armsLevel)).map((item) =>
+      room.market ? marketPrice(room.market, item) : item.price
+    );
     const cheapest = Math.min(...prices);
     if (this.shopTime > 0 && room.players.some((player) => player.money >= cheapest)) {
       room.phase = "shop";
@@ -1214,8 +1237,9 @@ class Rooms<Member> {
     this.lightning(room);
   }
 
-  /** What an item costs in the shop of a room now: Auto Defense by the rounds that are left. */
+  /** What an item costs in the shop of a room now: Auto Defense by the rounds that are left, the rest by the market, if there is one. */
   private priceNow(room: Room<Member>, item: Item) {
+    if (room.market && isOnMarket(item)) return marketPrice(room.market, item);
     return priceNow(item, room.settings.rounds - room.round, room.settings.interest);
   }
 
@@ -1243,6 +1267,7 @@ class Rooms<Member> {
 
     player.money -= offer.price;
     player.weapons[id] = owned + offer.count;
+    if (room.market) trade(room.market, weapon, offer.count);
     this.sendWeapons(player);
     this.announce(room);
   }
@@ -1258,6 +1283,7 @@ class Rooms<Member> {
 
     const count = sellCount(weapon, owned);
     player.money += sellPrice(weapon, count, this.priceNow(room, weapon));
+    if (room.market) trade(room.market, weapon, -count);
     // What lasts for the rest of the game does nothing once it is sold
     if (id === "auto-defense") player.defense = null;
     if (owned > count) player.weapons[id] = owned - count;
@@ -1851,7 +1877,14 @@ class Rooms<Member> {
         room.phase === "playing" && room.field
           ? room.field.tanks.filter((tank) => tank.energy > 0).map((tank) => tank.id)
           : [],
-      shop: room.phase === "shop" ? { time: Math.max(0, room.shopEndsAt - Date.now()), ready: [...room.ready] } : null
+      shop:
+        room.phase === "shop"
+          ? {
+              time: Math.max(0, room.shopEndsAt - Date.now()),
+              ready: [...room.ready],
+              ...(room.market ? { prices: marketPrices(room.market, ITEMS) } : {})
+            }
+          : null
     };
   }
 
