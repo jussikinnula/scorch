@@ -2,17 +2,22 @@
 import { describe, expect, it } from "vitest";
 
 import { TankState } from "../../shared/protocol";
+import { funkyFlight, funkyRise, funkyUp, ORIGINAL_SCALE } from "../../shared/sim/shots";
 import { WEAPONS } from "../../shared/weapons";
 import {
   absorbed,
   explosionSound,
   fallTime,
-  FLIGHT_LOW,
-  FLIGHT_OCTAVES,
+  chirp,
+  FLIGHT_LEAST,
+  FLIGHT_MOST,
+  FLIGHT_PER_PIXEL,
+  FLIGHT_START,
   flightPitch,
   landed,
   launched,
   launchSound,
+  leftFrom,
   settleDirt,
   tankSounds,
   thrown
@@ -107,7 +112,10 @@ describe("the sounds of the field", () => {
     expect(explosionSound("baby-nuke", 80)).toBe("nuke");
     expect(explosionSound("plasma-blast", 150)).toBe("plasma");
     expect(explosionSound("heavy-roller", 90)).toBe("explosion");
-    expect(explosionSound("funky-bomb", 40)).toBe("explosion");
+    // The balls of a Funky Bomb have the sound of the original, and its last ball that of a Baby Nuke
+    expect(explosionSound("funky-bomb", 40)).toBe("funky");
+    expect(explosionSound("funky-bomb", 80, true)).toBe("nuke");
+    expect(explosionSound("missile", 40, true)).toBe("explosion");
     expect(explosionSound("sandhog", 24)).toBe("explosion");
     // Dirt that lands is a thud: the dirt weapons, Liquid Dirt and a Dirt Charge
     expect(explosionSound("dirt-ball", 70)).toBe("dirt");
@@ -122,19 +130,41 @@ describe("the sounds of the field", () => {
     expect(explosionSound("no-such", 40)).toBe("click");
   });
 
-  it("tell how fast each bomb flies that a weapon has just thrown, once", () => {
+  it("tell each bomb that a weapon has just thrown, once", () => {
     const bomb = shot(1, 500, 300);
-    // The bombs are first told a moment after they were thrown: how fast they fly is not known yet
-    const first = [shot(2, 505, 290, 0), shot(3, 480, 290, 1)];
-    expect(thrown([], [bomb], first)).toEqual([]);
-    // At the next telling it is: 10 and 30 pixels in a twentieth of a second
-    const second = [shot(2, 515, 275, 0), shot(3, 450, 275, 1)];
-    expect(thrown([bomb], first, second)).toEqual([200, 600]);
-    // After that they are not new any more, and one that already went off is left out
-    expect(thrown(first, second, [shot(2, 525, 265, 0)])).toEqual([]);
-    expect(thrown([bomb], first, [shot(2, 515, 275, 0)])).toEqual([200]);
-    // A shot that is not a thrown bomb has no whine
-    expect(thrown([], [bomb], [shot(1, 520, 310)])).toEqual([]);
+    // One bomb at a time is in the air: each is heard when it is first told
+    const first = [shot(2, 505, 290, 0)];
+    expect(thrown([bomb], first).map((found) => found.id)).toEqual([2]);
+    // After that it is not new any more
+    expect(thrown(first, [shot(2, 515, 275, 0)])).toEqual([]);
+    // The next one is, also when the one before it is still told
+    expect(thrown(first, [shot(2, 515, 275, 0), shot(3, 480, 290, 1)]).map((found) => found.id)).toEqual([3]);
+    // A shot that is not a thrown bomb has no chirp, nor one that has landed and digs
+    expect(thrown([], [shot(1, 520, 310)])).toEqual([]);
+    expect(thrown([], [{ ...shot(4, 520, 310, 2), landed: true as const }])).toEqual([]);
+  });
+
+  it("chirp for as long as a thrown bomb flies, with a sweep for each 30 pixels of the original it rises", () => {
+    const field = { height: 720, gravity: 0.2 };
+    const low = chirp(field, 720);
+    const high = chirp(field, 100);
+    // As long as the simulation flies the bomb over level ground
+    expect(low.time).toBeCloseTo(funkyFlight(field, funkyUp(field, 720)));
+    expect(high.time).toBeLessThan(low.time);
+    // A Funky Bomb that goes off low throws its bombs higher: more sweeps. Measured in the original: 5 for a rise of 150
+    const rise = (y: number) => funkyRise(field, funkyUp(field, y)) / ORIGINAL_SCALE;
+    expect(low.sweeps).toBe(Math.round(rise(720) / 30));
+    expect(low.sweeps).toBeGreaterThan(high.sweeps);
+    expect(high.sweeps).toBeGreaterThanOrEqual(1);
+  });
+
+  it("tell the height a shot left from: the top of the tank it was fired from", () => {
+    expect(leftFrom([], [shot(1, 130, 370)], tanks)).toBe(400);
+    expect(leftFrom([], [shot(1, 880, 280)], tanks)).toBe(300);
+    // Not for a shot that was already in the air, one that is far from the tanks, or a thrown bomb
+    expect(leftFrom([shot(1, 130, 370)], [shot(1, 180, 320)], tanks)).toBeNull();
+    expect(leftFrom([], [shot(1, 500, 100)], tanks)).toBeNull();
+    expect(leftFrom([], [shot(1, 130, 370, 0)], tanks)).toBeNull();
   });
 
   it("hear a tank that falls, and one that is destroyed", () => {
@@ -232,23 +262,25 @@ describe("the sounds of the field", () => {
     expect(settleDirt(hanging, [{ op: "settle" }], height)).toBe(0);
   });
 
-  it("raise the flight tone with the height of the highest projectile", () => {
-    const height = 720;
-    expect(flightPitch([], height)).toBeNull();
-    // At the bottom of the field the lowest pitch, at its top three octaves higher, an octave for each third
-    expect(flightPitch([shot(1, 100, 720)], height)).toBeCloseTo(FLIGHT_LOW);
-    expect(flightPitch([shot(1, 100, 480)], height)).toBeCloseTo(FLIGHT_LOW * 2);
-    expect(flightPitch([shot(1, 100, 0)], height)).toBeCloseTo(FLIGHT_LOW * 2 ** FLIGHT_OCTAVES);
+  it("raise the flight tone with how high the highest projectile is above where it left, as measured", () => {
+    const from = 500;
+    const pixel = FLIGHT_PER_PIXEL / ORIGINAL_SCALE;
+    expect(flightPitch([], from)).toBeNull();
+    // 1,010 Hz as it leaves, whatever the height it leaves from, and 7.94 Hz more for each pixel of the original
+    expect(FLIGHT_START).toBe(1010);
+    expect(FLIGHT_PER_PIXEL).toBe(7.94);
+    expect(flightPitch([shot(1, 100, 500)], from)).toBeCloseTo(1010);
+    expect(flightPitch([shot(1, 100, 200)], 200)).toBeCloseTo(1010);
+    expect(flightPitch([shot(1, 100, 400)], from)).toBeCloseTo(1010 + 100 * pixel);
+    // As much lower below where it left
+    expect(flightPitch([shot(1, 100, 540)], from)).toBeCloseTo(1010 - 40 * pixel);
     // Where it is sideways does not matter, and of many the highest is heard
-    expect(flightPitch([shot(1, 900, 480)], height)).toBeCloseTo(FLIGHT_LOW * 2);
-    expect(flightPitch([shot(1, 100, 700), shot(2, 100, 240)], height)).toBeCloseTo(FLIGHT_LOW * 4);
-    // Above the field it rises a little more and then stays; below the field it does not sink further
-    const above = flightPitch([shot(1, 100, -5000)], height)!;
-    expect(above).toBeGreaterThan(FLIGHT_LOW * 2 ** FLIGHT_OCTAVES);
-    expect(above).toBeLessThan(FLIGHT_LOW * 2 ** (FLIGHT_OCTAVES + 1));
-    expect(flightPitch([shot(1, 100, -9000)], height)).toBe(above);
-    expect(flightPitch([shot(1, 100, 900)], height)).toBeCloseTo(FLIGHT_LOW);
+    expect(flightPitch([shot(1, 900, 400)], from)).toBeCloseTo(1010 + 100 * pixel);
+    expect(flightPitch([shot(1, 100, 700), shot(2, 100, 240)], from)).toBeCloseTo(1010 + 260 * pixel);
+    // Far above and far below it stays within what can be listened to
+    expect(flightPitch([shot(1, 100, -9000)], from)).toBe(FLIGHT_MOST);
+    expect(flightPitch([shot(1, 100, 5000)], from)).toBe(FLIGHT_LEAST);
     // What digs or rolls after it has landed has no tone, nor do the bombs a weapon threw
-    expect(flightPitch([{ ...shot(1, 100, 300), landed: true as const }, shot(2, 100, 300, 0)], height)).toBeNull();
+    expect(flightPitch([{ ...shot(1, 100, 300), landed: true as const }, shot(2, 100, 300, 0)], from)).toBeNull();
   });
 });

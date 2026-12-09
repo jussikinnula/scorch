@@ -74,6 +74,66 @@ export interface Trace {
   gone?: number;
   /** Where it went. A point with gap is where the trace goes on after an explosion took a piece of it. */
   points: { x: number; y: number; gap?: boolean }[];
+  /**
+   * Of a bomb that a weapon threw: the places it was told at, from where it was thrown. Such a bomb is in the air
+   * for a fraction of a second, so they are few, and its trace is drawn as the arc through them (arcOf).
+   */
+  told?: { x: number; y: number }[];
+}
+
+/** How far apart the points of the arc of a thrown bomb are at the most, in pixels of the field. */
+const ARC_STEP = 4;
+/** How far from an arc the places a bomb was told at may be, in pixels, for its trace to be drawn as that arc. */
+const ARC_FIT = 3;
+
+/**
+ * The arc of a bomb that a weapon threw, through the few places it was told at: what flies freely flies a parabola,
+ * so its trace is that parabola and not the straight lines between a handful of places. Null when the places are
+ * not on one: too few, above one another, or the bomb did not fly freely (it went through dirt, or off a wall).
+ */
+export function arcOf(told: { x: number; y: number }[]) {
+  if (told.length < 3) return null;
+  const from = told[0];
+  const span = told[told.length - 1].x - from.x;
+  const way = Math.sign(span);
+  if (Math.abs(span) < 2 * ARC_STEP || told.some((point, i) => i > 0 && (point.x - told[i - 1].x) * way <= 0)) {
+    return null;
+  }
+  // The parabola y = a + b u + c u u nearest to the places, by least squares, with u counted from the first place
+  const sums = [0, 0, 0, 0, 0];
+  const right = [0, 0, 0];
+  for (const point of told) {
+    const u = point.x - from.x;
+    for (let power = 0; power <= 4; power++) sums[power] += u ** power;
+    for (let power = 0; power <= 2; power++) right[power] += point.y * u ** power;
+  }
+  const rows = [0, 1, 2].map((row) => [sums[row], sums[row + 1], sums[row + 2], right[row]]);
+  for (let column = 0; column < 3; column++) {
+    const pivot = rows[column][column];
+    if (Math.abs(pivot) < 1e-9) return null;
+    for (let row = 0; row < 3; row++) {
+      if (row === column) continue;
+      const times = rows[row][column] / pivot;
+      for (let k = column; k < 4; k++) rows[row][k] -= times * rows[column][k];
+    }
+  }
+  const [a, b, c] = rows.map((row, i) => row[3] / row[i]);
+  const at = (u: number) => a + b * u + c * u * u;
+  if (told.some((point) => Math.abs(at(point.x - from.x) - point.y) > ARC_FIT)) return null;
+  const pieces = Math.ceil(Math.abs(span) / ARC_STEP);
+  return Array.from({ length: pieces + 1 }, (_, i) => {
+    const u = (span * i) / pieces;
+    return { x: from.x + u, y: at(u) };
+  });
+}
+
+/**
+ * Adds a place to the trace of a bomb that a weapon threw, and draws the trace anew through all its places: as
+ * their arc when they are on one, else from one to the next.
+ */
+export function extendPartTrace(trace: Trace, point: { x: number; y: number }) {
+  trace.told = [...(trace.told ?? trace.points.map(({ x, y }) => ({ x, y }))), { x: point.x, y: point.y }];
+  trace.points = arcOf(trace.told) ?? trace.told.map(({ x, y }) => ({ x, y }));
 }
 
 /**
@@ -873,8 +933,15 @@ export function traceLines<P extends { x: number; y: number; gap?: boolean }>(po
   return lines;
 }
 
-export function tracePoints(trace: Pick<Trace, "points">, flying: { x: number; y: number } | undefined) {
-  return flying ? [...trace.points.slice(0, -1), { x: flying.x, y: flying.y }] : trace.points;
+export function tracePoints(trace: Pick<Trace, "points" | "told">, flying: { x: number; y: number } | undefined) {
+  if (!flying) return trace.points;
+  const told = trace.told;
+  if (told && trace.points.length > told.length) {
+    // The arc of a thrown bomb: as much of it as the bomb has behind it
+    const way = Math.sign(told[told.length - 1].x - told[0].x);
+    return [...trace.points.filter((point) => (flying.x - point.x) * way >= 0), { x: flying.x, y: flying.y }];
+  }
+  return [...trace.points.slice(0, -1), { x: flying.x, y: flying.y }];
 }
 
 /** How long a beam is shown, in milliseconds. */

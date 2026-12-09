@@ -1,6 +1,6 @@
-import { ShotState, SHOTS_INTERVAL, TankState, TerrainChange } from "../../shared/protocol";
+import { FieldState, ShotState, TankState, TerrainChange } from "../../shared/protocol";
 import { SHIELD_RADIUS, shieldMiddle } from "../../shared/sim/field";
-import { fallSeconds } from "../../shared/sim/shots";
+import { fallSeconds, funkyFlight, funkyRise, funkyUp, ORIGINAL_SCALE } from "../../shared/sim/shots";
 import { applyTerrainOp, Terrain } from "../../shared/sim/terrain";
 import { findWeapon, WeaponKind } from "../../shared/weapons";
 
@@ -90,29 +90,59 @@ export function landed(before: ShotState[], now: ShotState[], field: { width: nu
 }
 
 /**
- * How fast sideways, in pixels a second, each bomb flies that a weapon has just thrown (a Funky
- * Bomb): the bombs that were new in the telling before this one. Only now is it known how far such
- * a bomb moves between two tellings, and with that how far it is thrown.
- *
- * @param earlier The projectiles as they were told before `before`.
+ * The bombs that a weapon has just thrown (a Funky Bomb): those that are in the air now and were not when the
+ * projectiles were last told. Each is heard as it leaves.
  */
-export function thrown(earlier: ShotState[], before: ShotState[], now: ShotState[]) {
-  return before
-    .filter((shot) => shot.part !== undefined && !earlier.some((old) => old.id === shot.id))
-    .flatMap((shot) => {
-      const later = now.find((candidate) => candidate.id === shot.id);
-      return later ? [(Math.abs(later.x - shot.x) * 1000) / SHOTS_INTERVAL] : [];
-    });
+export function thrown(before: ShotState[], now: ShotState[]) {
+  return now.filter(
+    (shot) => shot.part !== undefined && !shot.landed && !before.some((earlier) => earlier.id === shot.id)
+  );
 }
 
 /**
- * The sound of something that went off: the roar of a nuclear weapon, the crackle of a Plasma Blast,
- * the rumble of an explosion, the thud of dirt that lands, or the click of what does not explode.
+ * Where the shots that were fired between two tellings of the projectiles left from: the height of the top of the
+ * tank that the first of them is at, in pixels of the field. Null when none was fired.
  */
-export function explosionSound(weapon: string, radius: number): "nuke" | "plasma" | "explosion" | "dirt" | "click" {
+export function leftFrom(before: ShotState[], now: ShotState[], tanks: { x: number; y: number }[]) {
+  for (const shot of now) {
+    if (shot.part !== undefined || before.some((earlier) => earlier.id === shot.id)) continue;
+    const tank = tanks.find((candidate) => Math.hypot(shot.x - candidate.x, shot.y - candidate.y) <= LAUNCH_REACH);
+    if (tank) return tank.y;
+  }
+  return null;
+}
+
+/** For how many pixels of the original that a thrown bomb rises its chirp sweeps up and down once: measured. */
+export const CHIRP_RISE = 30;
+
+/**
+ * The chirp of a bomb that a Funky Bomb has just thrown: how long the bomb is in the air, in seconds, and how many
+ * times its chirp sweeps up and down on the way, the more the higher the bomb rises. In the original a bomb that
+ * rose 43 pixels swept twice and one that rose 150 five times (docs/ORIGINAL.md, "Sounds").
+ *
+ * @param y The height the Funky Bomb went off at, in pixels of the field.
+ */
+export function chirp(field: Pick<FieldState, "height" | "gravity">, y: number) {
+  const up = funkyUp(field, y);
+  const sweeps = Math.max(1, Math.round(funkyRise(field, up) / ORIGINAL_SCALE / CHIRP_RISE));
+  return { time: funkyFlight(field, up), sweeps };
+}
+
+export type ExplosionSound = "nuke" | "plasma" | "funky" | "explosion" | "dirt" | "click";
+
+/**
+ * The sound of something that went off: the roar of a nuclear weapon, the crackle of a Plasma Blast, the jumping
+ * tones of a ball of a Funky Bomb, the rumble of an explosion, the thud of dirt that lands, or the click of what
+ * does not explode. The last, large ball of a Funky Bomb roars as a nuclear weapon does: in the original it
+ * growls as a Baby Nuke, and so it has the sound that a Baby Nuke has here (docs/ORIGINAL.md, "Sounds").
+ *
+ * @param last Whether it is the last, large ball of a Funky Bomb (isFunkyLast).
+ */
+export function explosionSound(weapon: string, radius: number, last = false): ExplosionSound {
   const found = findWeapon(weapon);
   const kind = found?.kind;
   if (weapon === "baby-nuke" || weapon === "nuke") return "nuke";
+  if (kind === "funky") return last ? "nuke" : "funky";
   if (kind === "plasma") return "plasma";
   // What throws dirt: the dirt weapons, Liquid Dirt and a Dirt Charge
   if (kind === "dirt" || kind === "liquid" || found?.dirt) return "dirt";
@@ -213,24 +243,31 @@ export function settleDirt(terrain: Terrain, changes: TerrainChange[], height: n
   return fell;
 }
 
-/** The pitch of the flight tone at the bottom of the field, in hertz, and how many octaves it rises to the top. Our own values. */
-export const FLIGHT_LOW = 220;
-export const FLIGHT_OCTAVES = 3;
-/** How far above the top of the field the tone still rises, as a part of the height of the field. Higher than that it stays. */
-const FLIGHT_ABOVE = 0.2;
+/**
+ * The flight tone of the original, measured (docs/ORIGINAL.md, "Sounds"): 1,010 Hz as a shot leaves, and 7.94 Hz
+ * more for each of its pixels that the shot is above where it left, as much less for each pixel below.
+ */
+export const FLIGHT_START = 1010;
+export const FLIGHT_PER_PIXEL = 7.94;
+/**
+ * The lowest and the highest the flight tone goes, in hertz, for a shot far below or far above where it left. Our
+ * own values: the original was measured from 564 to 2,777 Hz.
+ */
+export const FLIGHT_LEAST = 75;
+export const FLIGHT_MOST = 6000;
 
 /**
- * The pitch of the flight tone, in hertz: it follows the height of the highest projectile in the air,
- * and rises by the same interval for every pixel. Null when nothing flies. What has landed and digs
- * or rolls has no tone, nor do the bombs a weapon threw, which whine by themselves.
+ * The pitch of the flight tone, in hertz, as in the original with Flight Sounds at Pos: it follows how high the
+ * shot is above where it left. Null when nothing flies. With several in the air it follows the highest: it has
+ * one voice. What has landed and digs or rolls has no tone, nor do the bombs a weapon threw, which have a sound
+ * of their own.
  *
- * The original has such a tone (Flight Sounds); how its pitch follows the projectile was not
- * measured, so this is our own (docs/ORIGINAL.md, "Sounds").
+ * @param from The height the shot left from, in pixels of the field: the top of the tank that fired it.
  */
-export function flightPitch(shots: ShotState[], height: number): number | null {
+export function flightPitch(shots: ShotState[], from: number): number | null {
   const flying = shots.filter((shot) => !shot.landed && shot.part === undefined);
-  if (flying.length === 0 || height <= 0) return null;
+  if (flying.length === 0) return null;
   const top = Math.min(...flying.map((shot) => shot.y));
-  const up = Math.min(1 + FLIGHT_ABOVE, Math.max(0, (height - top) / height));
-  return FLIGHT_LOW * 2 ** (FLIGHT_OCTAVES * up);
+  const pitch = FLIGHT_START + (FLIGHT_PER_PIXEL * (from - top)) / ORIGINAL_SCALE;
+  return Math.min(FLIGHT_MOST, Math.max(FLIGHT_LEAST, pitch));
 }

@@ -12,6 +12,18 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.40.0 – 2026-12-09
+
+### Changed
+
+- A Funky Bomb throws its bombs one at a time, each when the ball of the one before has grown, and they fly much faster, as in the original.
+- A Funky Bomb sounds as in the original: each ball is a run of jumping tones, each bomb chirps as it flies, and the last ball roars as a Baby Nuke does.
+- The flight tone follows the original: it starts at the same pitch from every tank and rises with how high the shot is above where it was fired.
+- The bombs of a Funky Bomb come down further apart, as on the default screen of the original: up to about twice as far from the hit as before.
+- The wind no longer pushes the bombs of a Funky Bomb, as in the original: they fly the same arcs in every wind.
+- The bombs of a Funky Bomb rise as high and come down as far in every gravity, as in the original.
+- A Funky Bomb beside a side of the field throws its bombs slower towards it, so none of them flies out, as in the original.
+
 ## 0.39.0 – 2026-12-09
 
 ### Added

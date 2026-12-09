@@ -112,30 +112,64 @@ export const LEAP_SPEED = 150;
 export const LEAP_KEEP = 0.5;
 export const LEAP_LEAST = 50;
 /**
- * How fast a Funky Bomb throws its bombs upwards, in pixels of the original a step: all the bombs of one as fast,
- * and the faster the lower on the field it goes off. Measured from the original (docs/ORIGINAL.md, "The Funky
- * Bomb"): 8.55 at the bottom of the field, and 0.0184 less for each pixel above it. The least is our own value,
- * for the top of our field, which the measurements did not reach.
+ * How fast a Funky Bomb throws its bombs upwards, in pixels of the original a step in the default gravity: all the
+ * bombs of one as fast, and the faster the lower on the field it goes off. Measured from the original
+ * (docs/ORIGINAL.md, "The Funky Bomb"): 8.55 at the bottom of the field, and 0.0184 less for each pixel above it.
+ * The least is our own value, for the top of our field, which the measurements did not reach.
  */
 export const FUNKY_UP_BOTTOM = 8.55;
 export const FUNKY_UP_PER_PIXEL = 0.0184;
 export const FUNKY_UP_LEAST = 2;
+/**
+ * How many times as fast a Funky Bomb throws its bombs in the gravity of a field as in the default one: as the
+ * square root of the gravity, so that they rise as high and come down as far in every gravity, only sooner or
+ * later. Measured from the original (docs/ORIGINAL.md, "The Funky Bomb").
+ */
+const funkyHaste = (field: Pick<FieldState, "gravity">) => Math.sqrt(gravityOf(field) / GRAVITY);
 /** How fast a Funky Bomb that goes off at a height of a field throws its bombs upwards, in pixels a second. */
-export const funkyUp = (field: Pick<FieldState, "height">, y: number) =>
+export const funkyUp = (field: Pick<FieldState, "height" | "gravity">, y: number) =>
   (Math.max(FUNKY_UP_LEAST, FUNKY_UP_BOTTOM - (FUNKY_UP_PER_PIXEL * Math.max(0, field.height - y)) / ORIGINAL_SCALE) *
-    ORIGINAL_SCALE) /
+    ORIGINAL_SCALE *
+    funkyHaste(field)) /
   ORIGINAL_STEP;
 /**
- * How fast sideways a Funky Bomb throws a bomb at the most, in pixels a second: each bomb at a speed of its own,
- * any speed up to a pixel of the original a step to either side as likely, as measured.
+ * How much further sideways a Funky Bomb throws its bombs in the default graphics mode of the original, 360x480,
+ * than at 640x480, against the width of the screen and the size of the explosions: the original throws them as
+ * many pixels in both, and draws its explosions and flies its shots by the width of the screen. SCORCH takes
+ * the default mode here, the one most played: a choice between the two that is our own (docs/ORIGINAL.md,
+ * "The Funky Bomb").
  */
-export const FUNKY_ASIDE = ORIGINAL_SCALE / ORIGINAL_STEP;
-/** How long a bomb of a Funky Bomb flies at the most, in seconds: over level ground at the bottom of the field. */
-export const FUNKY_FLIGHT = (2 * FUNKY_UP_BOTTOM * ORIGINAL_SCALE) / ORIGINAL_STEP / GRAVITY;
-/** How long after the one before it each bomb of a Funky Bomb is thrown, in seconds. Our own value. */
-export const FUNKY_GAP = 0.15;
-/** The furthest a Funky Bomb throws a bomb over level ground, in pixels. */
-export const FUNKY_FURTHEST = FUNKY_ASIDE * FUNKY_FLIGHT;
+export const FUNKY_MODE = 640 / 360;
+/**
+ * How fast sideways a Funky Bomb throws a bomb at the most in the default gravity, in pixels a second: each bomb
+ * at a speed of its own, any speed up to a pixel of the original a step to either side as likely, as measured,
+ * on a screen as wide as that of the default mode (FUNKY_MODE).
+ */
+export const FUNKY_ASIDE = (FUNKY_MODE * ORIGINAL_SCALE) / ORIGINAL_STEP;
+/** How fast sideways a Funky Bomb throws a bomb at the most in the gravity of a field, in pixels a second. */
+export const funkyAside = (field: Pick<FieldState, "gravity">) => FUNKY_ASIDE * funkyHaste(field);
+/**
+ * How near a side of the field a bomb of a Funky Bomb comes at the most, in pixels: one that would pass a side on
+ * its way down to the bottom of the field is thrown slower, so that it would come to the bottom this far inside
+ * the side. A pixel of the original, as measured at 640x480 (two at 360x480).
+ */
+export const FUNKY_INSIDE = ORIGINAL_SCALE;
+/**
+ * How many times as fast as any other projectile the bombs of a Funky Bomb fly: the same way through the air, in a
+ * part of the time. In the original a bomb is up and down as fast as the machine can count it, from 2 ms to a
+ * tenth of a second on the machines that were tried (docs/ORIGINAL.md, "The Funky Bomb"). This is our own value:
+ * with it a bomb is in the air for about as long as on the slowest of them, and is still seen on its way.
+ */
+export const FUNKY_PACE = 24;
+/** The furthest a Funky Bomb throws a bomb over level ground, in pixels: as far in every gravity. */
+export const FUNKY_FURTHEST = (FUNKY_ASIDE * (2 * FUNKY_UP_BOTTOM * ORIGINAL_SCALE)) / ORIGINAL_STEP / GRAVITY;
+/**
+ * How long a bomb that a Funky Bomb throws is in the air, in seconds as it is shown: by how fast it is thrown
+ * upwards (funkyUp), over level ground, in the gravity of a field.
+ */
+export const funkyFlight = (field: Pick<FieldState, "gravity">, up: number) => (2 * up) / gravityOf(field) / FUNKY_PACE;
+/** How high above where it was thrown from such a bomb rises, in pixels of the field. */
+export const funkyRise = (field: Pick<FieldState, "gravity">, up: number) => (up * up) / (2 * gravityOf(field));
 /**
  * How large the last ball of a Funky Bomb is, as a multiple of the radius of the weapon: when the balls of its
  * bombs are gone, one more explosion goes off where the Funky Bomb hit, of a radius of 40 pixels of the original
@@ -337,6 +371,11 @@ export interface Shot {
   id: number;
   /** How many steps a bomb that a Funky Bomb throws still waits before it leaves: they leave one after another. */
   wait?: number;
+  /**
+   * A bomb of a Funky Bomb that is thrown only when the bomb before it is gone: its wait starts then, and lasts
+   * until the ball of that bomb has grown. They are thrown one at a time, as in the original.
+   */
+  behind?: boolean;
   /** A pending landing keeps the turn open but is not a visible projectile. */
   landing?: { tank: number; damage: number; steps: number };
   /** The original projectile shared by the warheads, bounces and pending blasts of a shot. */
@@ -1079,7 +1118,8 @@ export const funkyCount = (id: number, x: number) =>
 /**
  * A Funky Bomb throws bombs from where it went off: each of them explodes where it comes down. As in the original
  * (docs/ORIGINAL.md, "The Funky Bomb") they all rise as high, the higher the lower on the field it went off, and
- * each goes sideways at a speed of its own. With them comes the last, large ball, which waits for them.
+ * each goes sideways at a speed of its own, but none so fast that it could leave the field. With them comes the
+ * last, large ball, which waits for them.
  */
 function funkyBombs(
   field: FieldState,
@@ -1089,11 +1129,22 @@ function funkyBombs(
   nextId: () => number
 ): Shot[] {
   const up = funkyUp(field, at.y);
+  const aside = funkyAside(field);
+  // No bomb is thrown out of the field, as in the original: one that would pass a side before it has fallen to the
+  // bottom of the field is thrown slower, so that it would come to the bottom just inside the side
+  const gravity = gravityOf(field);
+  const rise = (up * up) / (2 * gravity);
+  const air = up / gravity + Math.sqrt((2 * (rise + Math.max(0, field.height - at.y))) / gravity);
+  const least = Math.min(0, (FUNKY_INSIDE - at.x) / air);
+  const most = Math.max(0, (field.width - FUNKY_INSIDE - at.x) / air);
   const blastGroup = shot.blastGroup ?? shot.id;
-  const bombs = Array.from({ length: funkyCount(shot.id, at.x) }, (_, i): Shot => {
-    // From six tenths of the size of the weapon to a fifth larger: radii of 12 to 24 pixels of the
-    // original at Normal, as measured
-    const size = 0.6 + 0.6 * scatter(shot.id + 1, at.x, i);
+  // From six tenths of the size of the weapon to a fifth larger: radii of 12 to 24 pixels of the
+  // original at Normal, as measured
+  const sizes = Array.from({ length: funkyCount(shot.id, at.x) }, (_, i) => 0.6 + 0.6 * scatter(shot.id + 1, at.x, i));
+  /** How many steps the ball of an explosion of the weapon of a size grows for: the next bomb is thrown then. */
+  const grows = (size: number) =>
+    stepsAt(explosionTime(Math.round(blastRadius(weapon) * size * scaleOf(field)), weapon.id) * EXPLOSION_GROWTH);
+  const bombs = sizes.map((size, i): Shot => {
     return {
       ...shot,
       // A bomb thrown from a tank that explodes is a bomb as any other, and one thrown from a guided shot is not guided
@@ -1106,10 +1157,12 @@ function funkyBombs(
       warhead: true,
       leaving: blastRadius(weapon) * scaleOf(field),
       part: i,
-      // They are thrown one after another, the first at once
-      ...(i > 0 ? { wait: Math.round(i * FUNKY_GAP * STEPS_PER_SECOND) } : {}),
+      // One at a time, as in the original: the first when the ball of the Funky Bomb has grown, and each of the
+      // others when the bomb before it has gone off and its ball has grown
+      wait: grows(i === 0 ? 1 : sizes[i - 1]),
+      ...(i > 0 ? { behind: true } : {}),
       size,
-      vx: (2 * scatter(at.x + 1, shot.id, i) - 1) * FUNKY_ASIDE,
+      vx: Math.min(most, Math.max(least, (2 * scatter(at.x + 1, shot.id, i) - 1) * aside)),
       vy: -up
     };
   });
@@ -1274,7 +1327,9 @@ const middleOf = (tank: TankState) => ({ x: tank.x, y: tank.y - TANK_HEIGHT / 2 
  */
 function steer(field: FieldState, shot: Shot, dt: number): { vx: number; vy: number; guide?: Guide } {
   const keeps = airKeeps(field.viscosity ?? 0, dt);
-  const free = { vx: shot.vx * keeps + field.wind * WIND_PER_UNIT * dt, vy: shot.vy * keeps + gravityOf(field) * dt };
+  // The wind does not push the bombs that a Funky Bomb throws, as measured (docs/ORIGINAL.md, "The Funky Bomb")
+  const push = shot.part === undefined ? field.wind * WIND_PER_UNIT * dt : 0;
+  const free = { vx: shot.vx * keeps + push, vy: shot.vy * keeps + gravityOf(field) * dt };
   const guide = shot.guide;
   if (!guide) return free;
   const alive = (tank: TankState) => tank.energy > 0;
@@ -1342,6 +1397,14 @@ function lazyWay(field: FieldState, from: { x: number; y: number }, to: { x: num
   return points;
 }
 
+/** Whether a projectile is a bomb of a Funky Bomb in the air: it flies FUNKY_PACE times as fast as the others. */
+const hurries = (shot: Shot) =>
+  shot.part !== undefined && !shot.wait && !shot.settlement && !shot.last && !shot.landing && !shot.death;
+
+/**
+ * Moves everything that flies by a step. The bombs of a Funky Bomb that are in the air are moved FUNKY_PACE steps:
+ * they fly the way any projectile would, only faster, as in the original.
+ */
 export function stepShots(
   field: FieldState,
   shots: Shot[],
@@ -1352,6 +1415,26 @@ export function stepShots(
   parachutes: Record<number, number> = {},
   hangs: () => boolean = () => false,
   thresholds: Record<number, number> = {}
+): { shots: Shot[]; events: ShotEvent[] } {
+  const step = stepOnce(field, shots, nextId, parachutes, hangs, thresholds);
+  for (let pass = 1; pass < FUNKY_PACE; pass++) {
+    const fast = step.shots.filter(hurries);
+    if (fast.length === 0) break;
+    const more = stepOnce(field, fast, nextId, parachutes, hangs, thresholds);
+    step.shots = [...step.shots.filter((shot) => !fast.includes(shot)), ...more.shots];
+    step.events.push(...more.events);
+  }
+  return step;
+}
+
+/** Moves everything by one step of the simulation. */
+function stepOnce(
+  field: FieldState,
+  shots: Shot[],
+  nextId: () => number,
+  parachutes: Record<number, number>,
+  hangs: () => boolean,
+  thresholds: Record<number, number>
 ): { shots: Shot[]; events: ShotEvent[] } {
   const dt = 1 / STEPS_PER_SECOND;
   const flying: Shot[] = [];
@@ -1418,7 +1501,19 @@ export function stepShots(
       continue;
     }
     if (shot.wait) {
-      // Not thrown yet: it waits where the weapon went off
+      // Not thrown yet: it waits where the weapon went off. A bomb that is thrown after another starts to wait
+      // only when that one is gone: it went off, or it flew out of the field
+      if (shot.behind) {
+        const before = shots.some(
+          (other) =>
+            other.blastGroup === shot.blastGroup &&
+            other.part === (shot.part ?? 0) - 1 &&
+            !other.settlement &&
+            !other.last
+        );
+        flying.push(before ? shot : { ...shot, behind: undefined });
+        continue;
+      }
       const { wait, ...thrown } = shot;
       flying.push(wait > 1 ? { ...thrown, wait: wait - 1 } : thrown);
       continue;

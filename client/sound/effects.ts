@@ -20,6 +20,14 @@ const FLIGHT_VOLUME = 0.07;
 /** How long the flight tone goes on after its pitch was last told, in seconds: it never hangs when the telling stops. */
 const FLIGHT_HOLD = 0.25;
 
+/** The chirp of a thrown bomb: from where it starts, up to where it turns, and how low it dips between two sweeps, in hertz. */
+const CHIRP_LOW = 1500;
+const CHIRP_HIGH = 9000;
+const CHIRP_DIP = 4500;
+/** Between which pitches the sound of a ball of a Funky Bomb jumps, in hertz: as measured. */
+const BALL_LOW = 150;
+const BALL_HIGH = 3000;
+
 type AudioContextClass = typeof AudioContext;
 
 /** Takes away what was set to happen to a value, without a jump where the browser can hold it. */
@@ -281,29 +289,60 @@ export class Effects {
   }
 
   /**
-   * A bomb that a Funky Bomb threw flies: a whine that falls as the bomb does. The further the bomb
-   * is thrown, the higher its whine starts, so each bomb has a voice of its own.
+   * A bomb that a Funky Bomb threw flies: a chirp of the PC speaker of the original, a square wave that shoots up
+   * from a tone to the edge of hearing and comes back down as the bomb lands, dipping on the way once for each of
+   * its sweeps. The higher the bomb is thrown, the longer the chirp and the more sweeps in it. The pitches are our
+   * own, after the measured ones: the original goes far above what can be heard (docs/ORIGINAL.md, "Sounds").
    *
-   * @param far How far the bomb is thrown, from 0 (the nearest) to 1 (the furthest).
-   * @param time How long it flies, in seconds.
+   * @param time How long the bomb flies, in seconds.
+   * @param sweeps How many times the chirp sweeps up and down.
    */
-  whine(far: number, time: number) {
+  chirp(time: number, sweeps: number) {
     const audio = this.audio();
     if (!audio || time <= 0) return;
     const { context, out } = audio;
     const now = context.currentTime;
-    const from = 700 + 1500 * Math.min(1, Math.max(0, far));
+    const count = Math.max(1, Math.round(sweeps));
     const oscillator = context.createOscillator();
     const gain = context.createGain();
-    oscillator.type = "triangle";
-    // It rises for a moment as the bomb is thrown, then falls with it
-    oscillator.frequency.setValueAtTime(from * 0.85, now);
-    oscillator.frequency.linearRampToValueAtTime(from, now + time * 0.2);
-    oscillator.frequency.exponentialRampToValueAtTime(from * 0.45, now + time);
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.16, now + 0.03);
-    gain.gain.setValueAtTime(0.16, now + time * 0.8);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + time);
+    oscillator.type = "square";
+    oscillator.frequency.setValueAtTime(CHIRP_LOW, now);
+    for (let sweep = 0; sweep < count; sweep++) {
+      const from = now + (time * sweep) / count;
+      const part = time / count;
+      // Up fast, down to a dip between two sweeps, and all the way down at the end of the last
+      oscillator.frequency.exponentialRampToValueAtTime(CHIRP_HIGH, from + part * 0.6);
+      oscillator.frequency.exponentialRampToValueAtTime(sweep === count - 1 ? CHIRP_LOW : CHIRP_DIP, from + part);
+    }
+    gain.gain.setValueAtTime(0.09, now);
+    gain.gain.setValueAtTime(0.09, now + time);
+    gain.gain.linearRampToValueAtTime(0, now + time + 0.005);
+    oscillator.connect(gain).connect(out);
+    oscillator.start(now);
+    oscillator.stop(now + time + 0.02);
+  }
+
+  /**
+   * A ball of a Funky Bomb grows: the PC speaker of the original jumps from one pitch to another, any pitch from
+   * low to high, and holds each a little longer than the one before. Measured: pitches from 150 to 3,000 Hz, held
+   * from a few milliseconds at first to some 25 at the end (docs/ORIGINAL.md, "Sounds").
+   *
+   * @param time How long the ball grows, in seconds.
+   */
+  funkyBall(time: number) {
+    const audio = this.audio();
+    if (!audio || time <= 0) return;
+    const { context, out } = audio;
+    const now = context.currentTime;
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = "square";
+    for (let moment = 0; moment < time; moment += 0.004 + 0.022 * (moment / time)) {
+      oscillator.frequency.setValueAtTime(BALL_LOW + (BALL_HIGH - BALL_LOW) * Math.random(), now + moment);
+    }
+    gain.gain.setValueAtTime(0.09, now);
+    gain.gain.setValueAtTime(0.09, now + time);
+    gain.gain.linearRampToValueAtTime(0, now + time + 0.005);
     oscillator.connect(gain).connect(out);
     oscillator.start(now);
     oscillator.stop(now + time + 0.02);
