@@ -21,10 +21,14 @@ import {
   EXPLOSION_GROWTH,
   explosionTime,
   FUNKY_ASIDE,
+  FUNKY_INSIDE,
+  FUNKY_MODE,
   FUNKY_FURTHEST,
   FUNKY_PACE,
   funkyFlight,
+  funkyRise,
   funkyCount,
+  funkyAside,
   funkyUp,
   isFunkyLast,
   GRAVITY,
@@ -1513,8 +1517,12 @@ describe("the weapons of the fourth phase", () => {
     }
     const share = (test: (speed: number) => boolean) => speeds.filter(test).length / speeds.length;
     expect(Math.max(...speeds.map(Math.abs))).toBeLessThanOrEqual(FUNKY_ASIDE);
-    // A pixel of the original a step at the most, as measured
-    expect(FUNKY_ASIDE).toBeCloseTo((1 * 2) / 0.0375);
+    // A pixel of the original a step at the most, as measured, on a screen of the 360 pixels of its default mode:
+    // against the width of the field that is 640 / 360 times as fast as on the 640 that the field otherwise follows
+    expect(FUNKY_MODE).toBeCloseTo(640 / 360);
+    expect(FUNKY_ASIDE).toBeCloseTo((1 * (640 / 360) * 2) / 0.0375);
+    // So over level ground at the bottom of the field a bomb comes down up to 152 pixels of 640x480 away: 304 here
+    expect(FUNKY_FURTHEST).toBeCloseTo(304, 0);
     // Any speed is as likely: about as many to each side, and about half of them slower than half the most
     expect(share((speed) => speed < 0)).toBeGreaterThan(0.4);
     expect(share((speed) => speed < 0)).toBeLessThan(0.6);
@@ -1547,6 +1555,92 @@ describe("the weapons of the fourth phase", () => {
     expect(funkyUp({ height: 720 }, 720)).toBeCloseTo((8.55 * 2) / 0.0375);
     expect(funkyUp({ height: 720 }, 520)).toBeCloseTo(((8.55 - 1.84) * 2) / 0.0375);
     expect(funkyUp({ height: 720 }, 0)).toBeCloseTo((2 * 2) / 0.0375);
+  });
+
+  it("throws the bombs of a Funky Bomb as high and as far in every gravity, as the original", () => {
+    /** How high each bomb of a Funky Bomb rises and how far from it each goes off, in a gravity. */
+    const thrown = (gravity: number) => {
+      const field = { ...flatField(600), gravity };
+      let shots: Shot[] = [{ ...falling("funky-bomb", 640), y: 550 }];
+      let id = 1;
+      const tops: Record<number, number> = {};
+      const ends: Record<number, number> = {};
+      for (let step = 0; shots.length > 0 && step < 20000; step++) {
+        const result = stepShots(field, shots, () => ++id);
+        shots = result.shots;
+        for (const shot of shots) {
+          if (shot.part !== undefined && !shot.wait) tops[shot.part] = Math.min(tops[shot.part] ?? 600, shot.y);
+        }
+        for (const event of result.events) {
+          if (event.event === "explode" && event.part !== undefined) ends[event.part] = event.x - 640;
+        }
+      }
+      return { rises: Object.values(tops).map((top) => 600 - top), ends: Object.values(ends) };
+    };
+    const usual = thrown(0.2);
+    expect(usual.rises).toHaveLength(funkyCount(1, 640));
+    for (const gravity of [0.05, 1]) {
+      const other = thrown(gravity);
+      expect(other.ends).toHaveLength(usual.ends.length);
+      other.ends.forEach((end, part) => expect(Math.abs(end - usual.ends[part])).toBeLessThan(12));
+      // In a strong gravity a bomb is up and down within a few steps, so its top is seen only in a weak one
+      if (gravity < 0.2) {
+        other.rises.forEach((rise, part) => expect(Math.abs(rise - usual.rises[part])).toBeLessThan(12));
+      }
+      expect(funkyRise({ gravity }, funkyUp({ height: 720, gravity }, 720))).toBeCloseTo(
+        funkyRise({}, funkyUp({ height: 720 }, 720))
+      );
+    }
+    // The speeds go as the square root of the gravity: half as fast in a quarter of it, and in the air twice as long
+    expect(funkyUp({ height: 720, gravity: 0.05 }, 720)).toBeCloseTo(funkyUp({ height: 720 }, 720) / 2);
+    expect(funkyAside({ gravity: 0.05 })).toBeCloseTo(FUNKY_ASIDE / 2);
+    expect(funkyAside({})).toBeCloseTo(FUNKY_ASIDE);
+    const up = (gravity: number) => funkyUp({ height: 720, gravity }, 720);
+    expect(funkyFlight({ gravity: 0.05 }, up(0.05))).toBeCloseTo(2 * funkyFlight({ gravity: 0.2 }, up(0.2)));
+  });
+
+  it("does not let the wind push the bombs of a Funky Bomb, as the original", () => {
+    /** Where a projectile thrown straight up from the ground goes off in a gale: as a bomb of a Funky Bomb, or not. */
+    const lands = (part?: number) => {
+      const field = { ...flatField(600), wind: 100 };
+      const bomb = { id: 5, owner: 0, weapon: "funky-bomb", warhead: true, size: 1, x: 640, y: 590, vx: 0, vy: -400 };
+      let shots: Shot[] = [{ ...bomb, ...(part === undefined ? {} : { part }) }];
+      for (let step = 1; step < 2000; step++) {
+        const result = stepShots(field, shots);
+        shots = result.shots;
+        const blast = explosions(result.events)[0];
+        if (blast) return blast.x;
+      }
+      throw new Error("It never came down");
+    };
+    // Any other projectile is carried far downwind; the bomb comes down where it was thrown from
+    expect(lands()).toBeGreaterThan(640 + 200);
+    expect(lands(0)).toBe(640);
+  });
+
+  it("throws no bomb of a Funky Bomb out of the field: beside a side they are thrown slower, as the original", () => {
+    for (const x of [6, 30, 70, 120, FIELD_WIDTH - 120, FIELD_WIDTH - 70, FIELD_WIDTH - 30, FIELD_WIDTH - 6]) {
+      for (const pit of [false, true]) {
+        const field = flatField(600);
+        // A pit to the bottom of the field between the Funky Bomb and the side: a bomb falls further there
+        if (pit) for (let at = 0; at < FIELD_WIDTH; at++) if (Math.abs(at - x) > 50) field.terrain[at] = [];
+        const blasts = explosions(play(field, falling("funky-bomb", x)));
+        // Every bomb goes off: none has flown out of the field
+        expect(blasts).toHaveLength(2 + funkyCount(1, x));
+        const bombs = blasts.slice(1, -1);
+        for (const blast of bombs) {
+          expect(blast.x).toBeGreaterThanOrEqual(0);
+          expect(blast.x).toBeLessThanOrEqual(FIELD_WIDTH);
+        }
+        // To the side of the field that is far they still go as far as they did
+        const inward = bombs.map((blast) => (x < FIELD_WIDTH / 2 ? blast.x - x : x - blast.x));
+        expect(Math.max(...inward)).toBeGreaterThan(20);
+      }
+    }
+    // Far from the sides nothing holds them back: over level ground the furthest still come down past half the furthest
+    const far = explosions(play(flatField(600), falling("funky-bomb", 640))).slice(1, -1);
+    expect(Math.max(...far.map((blast) => Math.abs(blast.x - 640)))).toBeGreaterThan(FUNKY_FURTHEST / 2);
+    expect(FUNKY_INSIDE).toBe(2);
   });
 
   it("throws the bombs of a Funky Bomb one at a time: each when the ball of the one before has grown, as the original", () => {

@@ -112,24 +112,48 @@ export const LEAP_SPEED = 150;
 export const LEAP_KEEP = 0.5;
 export const LEAP_LEAST = 50;
 /**
- * How fast a Funky Bomb throws its bombs upwards, in pixels of the original a step: all the bombs of one as fast,
- * and the faster the lower on the field it goes off. Measured from the original (docs/ORIGINAL.md, "The Funky
- * Bomb"): 8.55 at the bottom of the field, and 0.0184 less for each pixel above it. The least is our own value,
- * for the top of our field, which the measurements did not reach.
+ * How fast a Funky Bomb throws its bombs upwards, in pixels of the original a step in the default gravity: all the
+ * bombs of one as fast, and the faster the lower on the field it goes off. Measured from the original
+ * (docs/ORIGINAL.md, "The Funky Bomb"): 8.55 at the bottom of the field, and 0.0184 less for each pixel above it.
+ * The least is our own value, for the top of our field, which the measurements did not reach.
  */
 export const FUNKY_UP_BOTTOM = 8.55;
 export const FUNKY_UP_PER_PIXEL = 0.0184;
 export const FUNKY_UP_LEAST = 2;
+/**
+ * How many times as fast a Funky Bomb throws its bombs in the gravity of a field as in the default one: as the
+ * square root of the gravity, so that they rise as high and come down as far in every gravity, only sooner or
+ * later. Measured from the original (docs/ORIGINAL.md, "The Funky Bomb").
+ */
+const funkyHaste = (field: Pick<FieldState, "gravity">) => Math.sqrt(gravityOf(field) / GRAVITY);
 /** How fast a Funky Bomb that goes off at a height of a field throws its bombs upwards, in pixels a second. */
-export const funkyUp = (field: Pick<FieldState, "height">, y: number) =>
+export const funkyUp = (field: Pick<FieldState, "height" | "gravity">, y: number) =>
   (Math.max(FUNKY_UP_LEAST, FUNKY_UP_BOTTOM - (FUNKY_UP_PER_PIXEL * Math.max(0, field.height - y)) / ORIGINAL_SCALE) *
-    ORIGINAL_SCALE) /
+    ORIGINAL_SCALE *
+    funkyHaste(field)) /
   ORIGINAL_STEP;
 /**
- * How fast sideways a Funky Bomb throws a bomb at the most, in pixels a second: each bomb at a speed of its own,
- * any speed up to a pixel of the original a step to either side as likely, as measured.
+ * How much further sideways a Funky Bomb throws its bombs in the default graphics mode of the original, 360x480,
+ * than at 640x480, against the width of the screen and the size of the explosions: the original throws them as
+ * many pixels in both, and draws its explosions and flies its shots by the width of the screen. SCORCH takes
+ * the default mode here, the one most played: a choice between the two that is our own (docs/ORIGINAL.md,
+ * "The Funky Bomb").
  */
-export const FUNKY_ASIDE = ORIGINAL_SCALE / ORIGINAL_STEP;
+export const FUNKY_MODE = 640 / 360;
+/**
+ * How fast sideways a Funky Bomb throws a bomb at the most in the default gravity, in pixels a second: each bomb
+ * at a speed of its own, any speed up to a pixel of the original a step to either side as likely, as measured,
+ * on a screen as wide as that of the default mode (FUNKY_MODE).
+ */
+export const FUNKY_ASIDE = (FUNKY_MODE * ORIGINAL_SCALE) / ORIGINAL_STEP;
+/** How fast sideways a Funky Bomb throws a bomb at the most in the gravity of a field, in pixels a second. */
+export const funkyAside = (field: Pick<FieldState, "gravity">) => FUNKY_ASIDE * funkyHaste(field);
+/**
+ * How near a side of the field a bomb of a Funky Bomb comes at the most, in pixels: one that would pass a side on
+ * its way down to the bottom of the field is thrown slower, so that it would come to the bottom this far inside
+ * the side. A pixel of the original, as measured at 640x480 (two at 360x480).
+ */
+export const FUNKY_INSIDE = ORIGINAL_SCALE;
 /**
  * How many times as fast as any other projectile the bombs of a Funky Bomb fly: the same way through the air, in a
  * part of the time. In the original a bomb is up and down as fast as the machine can count it, from 2 ms to a
@@ -137,7 +161,7 @@ export const FUNKY_ASIDE = ORIGINAL_SCALE / ORIGINAL_STEP;
  * with it a bomb is in the air for about as long as on the slowest of them, and is still seen on its way.
  */
 export const FUNKY_PACE = 24;
-/** The furthest a Funky Bomb throws a bomb over level ground, in pixels. */
+/** The furthest a Funky Bomb throws a bomb over level ground, in pixels: as far in every gravity. */
 export const FUNKY_FURTHEST = (FUNKY_ASIDE * (2 * FUNKY_UP_BOTTOM * ORIGINAL_SCALE)) / ORIGINAL_STEP / GRAVITY;
 /**
  * How long a bomb that a Funky Bomb throws is in the air, in seconds as it is shown: by how fast it is thrown
@@ -1094,7 +1118,8 @@ export const funkyCount = (id: number, x: number) =>
 /**
  * A Funky Bomb throws bombs from where it went off: each of them explodes where it comes down. As in the original
  * (docs/ORIGINAL.md, "The Funky Bomb") they all rise as high, the higher the lower on the field it went off, and
- * each goes sideways at a speed of its own. With them comes the last, large ball, which waits for them.
+ * each goes sideways at a speed of its own, but none so fast that it could leave the field. With them comes the
+ * last, large ball, which waits for them.
  */
 function funkyBombs(
   field: FieldState,
@@ -1104,6 +1129,14 @@ function funkyBombs(
   nextId: () => number
 ): Shot[] {
   const up = funkyUp(field, at.y);
+  const aside = funkyAside(field);
+  // No bomb is thrown out of the field, as in the original: one that would pass a side before it has fallen to the
+  // bottom of the field is thrown slower, so that it would come to the bottom just inside the side
+  const gravity = gravityOf(field);
+  const rise = (up * up) / (2 * gravity);
+  const air = up / gravity + Math.sqrt((2 * (rise + Math.max(0, field.height - at.y))) / gravity);
+  const least = Math.min(0, (FUNKY_INSIDE - at.x) / air);
+  const most = Math.max(0, (field.width - FUNKY_INSIDE - at.x) / air);
   const blastGroup = shot.blastGroup ?? shot.id;
   // From six tenths of the size of the weapon to a fifth larger: radii of 12 to 24 pixels of the
   // original at Normal, as measured
@@ -1129,7 +1162,7 @@ function funkyBombs(
       wait: grows(i === 0 ? 1 : sizes[i - 1]),
       ...(i > 0 ? { behind: true } : {}),
       size,
-      vx: (2 * scatter(at.x + 1, shot.id, i) - 1) * FUNKY_ASIDE,
+      vx: Math.min(most, Math.max(least, (2 * scatter(at.x + 1, shot.id, i) - 1) * aside)),
       vy: -up
     };
   });
@@ -1294,7 +1327,9 @@ const middleOf = (tank: TankState) => ({ x: tank.x, y: tank.y - TANK_HEIGHT / 2 
  */
 function steer(field: FieldState, shot: Shot, dt: number): { vx: number; vy: number; guide?: Guide } {
   const keeps = airKeeps(field.viscosity ?? 0, dt);
-  const free = { vx: shot.vx * keeps + field.wind * WIND_PER_UNIT * dt, vy: shot.vy * keeps + gravityOf(field) * dt };
+  // The wind does not push the bombs that a Funky Bomb throws, as measured (docs/ORIGINAL.md, "The Funky Bomb")
+  const push = shot.part === undefined ? field.wind * WIND_PER_UNIT * dt : 0;
+  const free = { vx: shot.vx * keeps + push, vy: shot.vy * keeps + gravityOf(field) * dt };
   const guide = shot.guide;
   if (!guide) return free;
   const alive = (tank: TankState) => tank.energy > 0;
