@@ -112,9 +112,9 @@ describe("the sounds of the field", () => {
     expect(explosionSound("baby-nuke", 80)).toBe("nuke");
     expect(explosionSound("plasma-blast", 150)).toBe("plasma");
     expect(explosionSound("heavy-roller", 90)).toBe("explosion");
-    // The balls of a Funky Bomb have the sound of the original, and its last ball another
+    // The balls of a Funky Bomb have the sound of the original, and its last ball that of a Baby Nuke
     expect(explosionSound("funky-bomb", 40)).toBe("funky");
-    expect(explosionSound("funky-bomb", 80, true)).toBe("funky-last");
+    expect(explosionSound("funky-bomb", 80, true)).toBe("nuke");
     expect(explosionSound("missile", 40, true)).toBe("explosion");
     expect(explosionSound("sandhog", 24)).toBe("explosion");
     // Dirt that lands is a thud: the dirt weapons, Liquid Dirt and a Dirt Charge

@@ -168,10 +168,10 @@ export function useFieldView(api: Api, room: string) {
       // A rumble for what explodes, by its size; a thud for dirt; a click for what only digs or flashes
       const last = isFunkyLast({ weapon, radius, part }, fieldNow.current?.scale);
       const sound = explosionSound(weapon, radius, last);
-      if (sound === "nuke") effects.nuke(radius, explosionTime(radius, weapon) / 1000);
-      // A ball of a Funky Bomb is heard while it grows, and its last ball for as long as it is shown
+      // The roar lasts as long as the explosion is shown: that of the last ball of a Funky Bomb too
+      if (sound === "nuke") effects.nuke(radius, explosionTime(radius, weapon, last) / 1000);
+      // A ball of a Funky Bomb is heard while it grows
       else if (sound === "funky") effects.funkyBall((explosionTime(radius, weapon) * EXPLOSION_GROWTH) / 1000);
-      else if (sound === "funky-last") effects.funkyLast(explosionTime(radius, weapon, true) / 1000);
       else if (sound === "plasma") effects.plasma(radius);
       else if (sound === "explosion") effects.explode(radius);
       else if (sound === "dirt") effects.dirt(radius / DIRT_MOST);

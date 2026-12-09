@@ -348,34 +348,6 @@ export class Effects {
     oscillator.stop(now + time + 0.02);
   }
 
-  /**
-   * The last, large ball of a Funky Bomb: the growl of the PC speaker of the original, a square wave that goes
-   * back and forth between 200 and 100 Hz, in stretches that grow from a hundredth of a second to 70 ms over the
-   * first second, as measured. In the original it lasts two seconds; here as long as the ball is shown.
-   *
-   * @param time How long the ball is shown, in seconds.
-   */
-  funkyLast(time: number) {
-    const audio = this.audio();
-    if (!audio || time <= 0) return;
-    const { context, out } = audio;
-    const now = context.currentTime;
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    oscillator.type = "square";
-    let high = false;
-    for (let moment = 0; moment < time; moment += 0.01 + 0.06 * Math.min(1, moment)) {
-      oscillator.frequency.setValueAtTime(high ? 200 : 100, now + moment);
-      high = !high;
-    }
-    gain.gain.setValueAtTime(0.22, now);
-    gain.gain.setValueAtTime(0.22, now + time);
-    gain.gain.linearRampToValueAtTime(0, now + time + 0.01);
-    oscillator.connect(gain).connect(out);
-    oscillator.start(now);
-    oscillator.stop(now + time + 0.03);
-  }
-
   /** A Plasma Blast: a rising hum of energy that breaks into a crackle. */
   plasma(radius: number) {
     const audio = this.audio();

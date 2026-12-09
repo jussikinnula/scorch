@@ -19,7 +19,6 @@ const heard = vi.hoisted(() => {
     "zap",
     "chirp",
     "funkyBall",
-    "funkyLast",
     "fall",
     "destroyed",
     "shieldHit",
@@ -209,7 +208,7 @@ describe("useFieldView", () => {
     expect(field.terrain[x]).toEqual([top, field.height]);
 
     // A Funky Bomb: each of its balls is heard as it grows, each bomb chirps once as it is thrown, and the last
-    // ball growls for as long as it is shown. None of it is the rumble of an explosion
+    // ball roars as a Baby Nuke for as long as it is shown. None of it is the rumble of an explosion
     Object.values(heard).forEach((sound) => sound.mockClear());
     const bomb = { owner: 0, weapon: "funky-bomb" };
     act(() => {
@@ -240,7 +239,7 @@ describe("useFieldView", () => {
     expect(arc.told).toHaveLength(4);
     expect(arc.told![3]).toEqual({ x: 640, y: 400 });
     act(() => receive({ type: "explode", x: 600, y: 400, radius: 80, weapon: "funky-bomb" }));
-    expect(heard.funkyLast.mock.calls).toEqual([[explosionTime(80, "funky-bomb", true) / 1000]]);
+    expect(heard.nuke.mock.calls).toEqual([[80, explosionTime(80, "funky-bomb", true) / 1000]]);
     expect(heard.funkyBall).toHaveBeenCalledTimes(2);
     expect(heard.explode).not.toHaveBeenCalled();
 

@@ -128,12 +128,13 @@ export function chirp(field: Pick<FieldState, "height" | "gravity">, y: number) 
   return { time: funkyFlight(field, up), sweeps };
 }
 
-export type ExplosionSound = "nuke" | "plasma" | "funky" | "funky-last" | "explosion" | "dirt" | "click";
+export type ExplosionSound = "nuke" | "plasma" | "funky" | "explosion" | "dirt" | "click";
 
 /**
  * The sound of something that went off: the roar of a nuclear weapon, the crackle of a Plasma Blast, the jumping
- * tones of a ball of a Funky Bomb and the growl of its last one, the rumble of an explosion, the thud of dirt
- * that lands, or the click of what does not explode.
+ * tones of a ball of a Funky Bomb, the rumble of an explosion, the thud of dirt that lands, or the click of what
+ * does not explode. The last, large ball of a Funky Bomb roars as a nuclear weapon does: in the original it
+ * growls as a Baby Nuke, and so it has the sound that a Baby Nuke has here (docs/ORIGINAL.md, "Sounds").
  *
  * @param last Whether it is the last, large ball of a Funky Bomb (isFunkyLast).
  */
@@ -141,7 +142,7 @@ export function explosionSound(weapon: string, radius: number, last = false): Ex
   const found = findWeapon(weapon);
   const kind = found?.kind;
   if (weapon === "baby-nuke" || weapon === "nuke") return "nuke";
-  if (kind === "funky") return last ? "funky-last" : "funky";
+  if (kind === "funky") return last ? "nuke" : "funky";
   if (kind === "plasma") return "plasma";
   // What throws dirt: the dirt weapons, Liquid Dirt and a Dirt Charge
   if (kind === "dirt" || kind === "liquid" || found?.dirt) return "dirt";
