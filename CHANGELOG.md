@@ -12,6 +12,16 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.39.0 – 2026-12-09
+
+### Added
+
+- A Funky Bomb ends as in the original: when its bombs have gone off, a last large ball of red and black plasma goes off where it hit, digs a crater twice as wide as the first and hurts the tanks it reaches.
+
+### Changed
+
+- The Funky Bomb is stronger than before because of its last ball.
+
 ## 0.33.0 – 2026-12-09
 
 ### Added
