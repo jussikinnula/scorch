@@ -20,6 +20,10 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 - The System Menu, with F1 or its button: Clear the traces wipes the traces off your field, and the host can end a round with a Mass Kill, where those who are left share the reward and nobody wins.
 - More keys of the original in a round: S chooses a shield and E engages it, T opens the Inventory, U tells the round and the walls, and K answers as the original does.
 
+### Changed
+
+- On a wide screen the choices of Walls and Sky in the settings of a game are on one row.
+
 ## 0.30.0 – 2026-12-09
 
 ### Changed

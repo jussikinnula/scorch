@@ -415,6 +415,15 @@ a.button {
   row-gap: 0.4rem;
 }
 
+/* On a wide screen the settings have room beside their column: a choice of many stays on one row
+   there, and wraps only when the window itself is full */
+@media (min-width: 900px) {
+  .screen__controls > .stepper--wrap {
+    width: max-content;
+    max-width: calc(100vw - 8rem);
+  }
+}
+
 .stepper output {
   min-width: 1.5em;
   text-align: center;
