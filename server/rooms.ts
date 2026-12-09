@@ -1386,6 +1386,8 @@ class Rooms<Member> {
             if (owner?.member && tank) {
               this.send(owner.member, { type: "energy", energy: tank.energy, shield: tank.shield });
             }
+            // Those who show the field are told at once too: the dirt may settle only when other blasts are over
+            told = true;
           } else if (event.event === "deflect") {
             // The shield lost some of itself: its owner is told, and so are those who show the field
             const owner = room.players.find((player) => player.id === event.id);
