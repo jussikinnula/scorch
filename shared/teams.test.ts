@@ -6,6 +6,8 @@ import {
   EMBLEM_SIZE,
   isRoundOver,
   mayChangeTeam,
+  powerShare,
+  teamPower,
   movedToEven,
   smallerTeam,
   TEAM_LIST,
@@ -43,6 +45,12 @@ describe("the teams of a game", () => {
       expect(new Set(emblem.map((part) => part.fill)).size).toBe(3);
     }
     expect(TEAM_LIST[0].emblem).not.toEqual(TEAM_LIST[1].emblem);
+    // In one colour the emblem is its outline with what is dark left out as holes: the outline comes first
+    for (const { emblem, mono } of TEAM_LIST) {
+      expect(mono.startsWith(emblem[0].d)).toBe(true);
+      expect(mono.length).toBeGreaterThan(emblem[0].d.length);
+      expect(mono).toMatch(/^M[-\d. A-Za-z]+Z$/);
+    }
     expect(TEAM_LIST[0].colours.main).not.toBe(TEAM_LIST[1].colours.main);
   });
 
@@ -91,6 +99,31 @@ describe("the teams of a game", () => {
     expect(smallerTeam([{ team: 0 }])).toBe(1);
     expect(smallerTeam([{ team: 0 }, { team: 1 }])).toBe(0);
     expect(smallerTeam([{ team: 1 }, { team: 1 }, { team: 0 }])).toBe(0);
+  });
+});
+
+describe("the power of the teams in a round", () => {
+  it("is the tanks each team has left and the energy of those together", () => {
+    const tanks = [
+      { id: 0, energy: 100 },
+      { id: 1, energy: 40 },
+      { id: 2, energy: 0 },
+      { id: 3, energy: 20 }
+    ];
+    // Players 0 and 2 are of the first team, 1 and 3 of the second
+    const power = teamPower(tanks, teams);
+    expect(power).toEqual([
+      { tanks: 1, energy: 100 },
+      { tanks: 2, energy: 60 }
+    ]);
+    expect(powerShare(power)).toBeCloseTo(100 / 160);
+  });
+
+  it("is shared in halves when no tank is left, and is all of one team when only it has tanks", () => {
+    expect(powerShare(teamPower([], teams))).toBe(0.5);
+    expect(powerShare(teamPower([{ id: 0, energy: 0 }], teams))).toBe(0.5);
+    expect(powerShare(teamPower([{ id: 1, energy: 5 }], teams))).toBe(0);
+    expect(powerShare(teamPower([{ id: 2, energy: 5 }], teams))).toBe(1);
   });
 });
 

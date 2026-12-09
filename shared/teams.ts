@@ -22,33 +22,42 @@ export interface EmblemPart {
   fill: "main" | "light" | "dark";
 }
 
-/** A team: its name, its colours, and its emblem as shapes from the back to the front, the first its outline. */
+/**
+ * A team: its name, its colours, and its emblem. The emblem is there twice: as shapes in the three colours of
+ * the team, from the back to the front and the first its outline, and as one shape of one colour (`mono`), in
+ * which what is dark in the other is a hole.
+ */
 export interface Team {
   name: string;
   colours: Record<EmblemPart["fill"], string>;
   emblem: readonly EmblemPart[];
+  mono: string;
 }
 
 /**
  * The two teams of a game. The emblem of a team stands for it beside the name of a player and of the team.
- * Vanguard, those who go first: a V with the head of a spear in it, over the track of a tank. Aegis, the
- * shield: an armoured shield with spikes, and an A on it. The names and the emblems are our own.
+ * Vanguard, those who go first: the head of a spear in a V, over the track of a tank. Aegis, the shield: an
+ * armoured shield with spikes, and an A on it. The names and the emblems are our own.
  */
 export const TEAM_LIST: readonly Team[] = [
   {
     name: "Vanguard",
     colours: { main: "#ff8a1f", light: "#fff0cf", dark: "#2a1608" },
     emblem: [
-      // The V, and under it the track
-      { d: "M3 2.5H8L12 10L16 2.5H21L13.8 15.5H10.2ZM5 17H19A3 3 0 0 1 19 23H5A3 3 0 0 1 5 17Z", fill: "main" },
+      // The V with the head of the spear in its notch, and under them the track
+      {
+        d: "M1 2.5H5.5L12 15L18.5 2.5H23L14 18H10ZM12 0L15 7.5L12 12L9 7.5ZM5 19.5H19A2 2 0 0 1 19 23.5H5A2 2 0 0 1 5 19.5Z",
+        fill: "main"
+      },
       // The wheels of the track
       {
-        d: "M4.6 20a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0ZM10.6 20a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0ZM16.6 20a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0Z",
+        d: "M4.9 21.5a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0ZM10.9 21.5a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0ZM16.9 21.5a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0Z",
         fill: "dark"
       },
-      // The head of the spear, in the notch of the V
-      { d: "M12 0.5L13.4 5.5L12 8.4L10.6 5.5Z", fill: "light" }
-    ]
+      // The head of the spear
+      { d: "M12 0L15 7.5L12 12L9 7.5Z", fill: "light" }
+    ],
+    mono: "M1 2.5H5.5L12 15L18.5 2.5H23L14 18H10ZM12 0L15 7.5L12 12L9 7.5ZM5 19.5H19A2 2 0 0 1 19 23.5H5A2 2 0 0 1 5 19.5ZM4.9 21.5a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0ZM10.9 21.5a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0ZM16.9 21.5a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0Z"
   },
   {
     name: "Aegis",
@@ -64,9 +73,35 @@ export const TEAM_LIST: readonly Team[] = [
       // The A
       { d: "M11 8.2H13L15.4 16.6H13.6L13.2 15H10.8L10.4 16.6H8.6Z", fill: "light" },
       { d: "M12 10.4L12.7 13.3H11.3Z", fill: "dark" }
-    ]
+    ],
+    mono: "M12 23C6.5 20 4 15.5 4 6.5L12 3.5L20 6.5C20 15.5 17.5 20 12 23ZM12 0L14 4.5H10ZM0.8 3.5L6 5L4.2 9ZM23.2 3.5L19.8 9L18 5ZM1.5 15L5.6 12.5L6.4 16.6ZM22.5 15L17.6 16.6L18.4 12.5ZM12 20.6C16 18.3 17.8 14.8 17.8 8L12 5.9L6.2 8C6.2 14.8 8 18.3 12 20.6ZM11 8.2H13L15.4 16.6H13.6L13.2 15H10.8L10.4 16.6H8.6ZM12 10.4L11.3 13.3H12.7Z"
   }
 ];
+
+/**
+ * The power of each of the two teams in a round: how many of its tanks are left, and how much energy those
+ * have together. It tells how the round stands between the teams.
+ *
+ * @param teams The team of each player, by its id.
+ */
+export function teamPower(
+  tanks: readonly { id: number; energy: number }[],
+  teams: Readonly<Record<number, number>>
+): { tanks: number; energy: number }[] {
+  return TEAM_LIST.map((_, team) => {
+    const left = tanks.filter((tank) => teams[tank.id] === team && tank.energy > 0);
+    return { tanks: left.length, energy: left.reduce((sum, tank) => sum + tank.energy, 0) };
+  });
+}
+
+/**
+ * How much of the power of the two teams together is that of the first, from 0 to 1: its share of the energy
+ * of the tanks that are left. A half when no tank is left.
+ */
+export function powerShare(power: readonly { energy: number }[]) {
+  const all = (power[0]?.energy ?? 0) + (power[1]?.energy ?? 0);
+  return all > 0 ? (power[0]?.energy ?? 0) / all : 0.5;
+}
 
 /** The name of a team. */
 export const teamName = (team: number) => `Team ${TEAM_LIST[team]?.name ?? team + 1}`;
