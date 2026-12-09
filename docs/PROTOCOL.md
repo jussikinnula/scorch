@@ -74,8 +74,8 @@ Protocol 17 adds the authoritative round scenery to `field`: the sky, terrain pa
 procedural details. The server draws both palettes independently at the beginning of each round.
 The terrain palette is no longer used by the client: it draws the dirt colour from the seed, among
 the six flat colours of the original. The palette is kept so that the messages stay the same.
-On a storm sky it rolls for a lightning strike at the start of each Classic turn, or once at the
-start of a Live round. The `beam` message uses `weapon: "lightning"` for its visual. A hit removes
+On a storm sky it rolls for a lightning strike at the start of each Classic turn, before each time the
+shots of the Synchronous mode are set, or once at the start of a Live round. The `beam` message uses `weapon: "lightning"` for its visual. A hit removes
 up to eight energy, leaving at least one, without awarding damage money or changing the terrain.
 The affected player receives `energy` and field viewers receive updated tanks in `terrain`.
 
@@ -236,7 +236,7 @@ controller                          server                          screen
 - The host sets the strongest wind of the room in the lobby: `settings.maxWind`, 0–500, 200 by default as in the original. 0 is no wind.
 - Each round has a wind of its own, to either side, at most the strongest allowed and mostly much less, as in the original: on average 0.15 times the strongest. It is a whole number with a sign: positive blows to the right.
 - The wind is in the state of the room (`wind`), because everyone aims by it: the screen shows it in a corner and a phone above the energy of the tank. It is also in the `field`. Outside a round it is 0.
-- With `settings.changingWind` on (Changing Wind of the original, off by default), the wind moves by -5 to 5 whenever the air has cleared after a shot: after every turn in the classic mode, and in the live mode whenever nothing is flying. The new wind comes in the state of the room.
+- With `settings.changingWind` on (Changing Wind of the original, off by default), the wind moves by -5 to 5 whenever the air has cleared after a shot: after every turn in the classic mode, after every volley in the synchronous mode, and in the live mode whenever nothing is flying. The new wind comes in the state of the room.
 - The wind pushes everything in the air sideways, as measured from the original (`WIND_PER_UNIT` in `shared/sim/shots.ts`): a wind of 400 pushes as hard as gravity pulls.
 
 ### Walls
@@ -316,6 +316,7 @@ controller                          server                          everyone
 - `buy { weapon }` buys one bundle of a weapon at its price (`shared/weapons.ts`). A bundle that would take the player past 99 is sold in part: as many as still fit, each for a fifth more than in a whole bundle, rounded to the nearest dollar (`buyOffer` in `shared/economy.ts`; with 94 of an item sold 10 for $10,000, 5 for $6,000, as in the manual of the original). It is answered with `weapons`, and the new money comes in the state of the room. It is refused with `no-weapon` (no such weapon, or one that is not sold: the Baby Missile), `no-money`, or `too-many` (the player has all 99 of it). Selling a part is from version 34 of the protocol: before it such a purchase was refused with `too-many`.
 - **The interest earned** by each player since the start of the game is in the state of the room (`players[].interest`), for the shop to show beside the rounds left, as Update does on the buying screen of the original. Added in version 34 of the protocol.
 - `sell { weapon }` sells a bundle of a weapon back, or what the player has left of one, at four fifths of its price (`SELL_RATE` in `shared/economy.ts`, our own value). It is answered with `weapons`, and refused with `no-weapon` when the player has none of it. When the weapon the tank had chosen is sold out, the tank goes back to the Baby Missile.
+- **Free Market**: with `settings.freeMarket` (Free Market of the original, off by default) the prices follow the demand (`shared/market.ts`, rules of our own). The `shop` of the state of the room then has `prices`: the price of the day of a bundle of each item the market moves, in dollars, by the id of the item. Every item that is sold is there but Auto Defense, whose price goes by the rounds left. `buy` and `sell` go by these prices in place of the list prices, with the same rules for a part of a bundle and for selling at four fifths, and so does the net worth of Greedy scoring. The prices are the same for as long as a shop is open: they move once between two rounds, by what was bought and sold in the shop before. The market is that of one game: a new game of the room starts at the list prices. Without Free Market there is no `prices`, and a client counts the prices from the data both sides have. `settings.freeMarket` and `shop.prices` were added in version 38 of the protocol.
 - `ready` tells that the player is done. The round starts when every player who is connected is ready, or when the time is out. A player who is not connected is not waited for.
 - A device that returns to the shop gets the state of the room and its `weapons`.
 
@@ -347,6 +348,7 @@ controller                          server                          those who sh
 ```
 controller                          server                          those who show the field
   │ ── fire { guidance: "lazy-boy", target: 2 } ─▶ │
+  │ ── fire { guidance: "lazy-boy", target: { x: 640, y: 200 } } ─▶ │   a point of the field
   │ ◀── weapons { selected, counts } ─ │
   │ ◀── aim { id, angle, power } ───── │ ── aim { id, angle, power } ─▶   Ballistic Guidance only
 ```
@@ -356,6 +358,7 @@ controller                          server                          those who sh
 - The guidance system is used up by the shot, and `weapons` tells what is left, when it can steer the weapon: a MIRV, a Death's Head and what is not thrown (Riot Charge, Riot Blast, Dirt Charge, Plasma Blast, Laser) are fired without it, and it is kept, as in the original.
 - How each of them steers is in `shared/sim/shots.ts` (docs/ORIGINAL.md, "Guidance"); the server does it all, and the screen draws the shot from `shots` as any other. Ballistic Guidance sets the power of the shot, which is told with `aim` to everyone, the player too.
 - The controller chooses none after each shot, as the original does. `guidance`, `target` and `alive` were added in version 23 of the protocol.
+- **A point as the target.** `target` may also be a point of the field, `{ x, y }` in its pixels (x from the left edge, y from the top down), which the shot is steered to as to the middle of a tank, and at which it goes off (docs/ORIGINAL.md, "Guidance"). The two have to be numbers that are finite, or the message is not one of the API (`bad-message`); they need not be whole. A point that is not inside the field (0 to its `width`, 0 to its `height`) is refused with `not-allowed`, as a tank that cannot be a target is. The client that shows the field to its player lets the player click it; the point is not told to anyone else. Added in version 39 of the protocol: an older server answers such a `fire` with `bad-message`.
 
 ### Moving with fuel
 
@@ -372,9 +375,9 @@ controller                          server                          those who sh
 - In the classic mode a tank moves only on its own turn, before the shot: otherwise `move` is refused with `not-your-turn`. In the live mode it moves at any time.
 - `move` is refused with `no-weapon` when the tank does not have the fuel for the step, with `not-allowed` for a fixed emplacement, with `destroyed` for a tank that is gone, and with `wrong-phase` outside a round. The player is sent `weapons` with the fuel left, and those who show the field the tanks.
 
-### Turns: classic and live
+### Turns: classic, live and synchronous
 
-The screen chooses in the lobby how the turns go (`settings.turns`). A new room has the classic mode.
+The screen chooses in the lobby how the turns go (`settings.turns`: `classic`, `live` or `synchronous`). A new room has the classic mode.
 
 - **Live**: everyone fires whenever their tank has reloaded, as described above. The state of the room has no `turn`.
 - **Classic**: one player at a time fires, as in the Sequential mode of the original. The state of the room tells whose turn it is and how long the player still has: `turn: { player, time }`. The state is sent to everyone whenever the turn changes.
@@ -385,7 +388,16 @@ The screen chooses in the lobby how the turns go (`settings.turns`). A new room 
   - Players whose tanks have been destroyed are skipped. If the player whose turn it is leaves or is removed, the turn passes at once.
   - There is no reloading, and while the result of a round is shown it is nobody's turn.
 
-A device that returns gets the turn with the state of the room, with the time that is left.
+- **Synchronous**: everyone sets a shot, and the shots go off at the same time, as in the Synchronous mode of the original. Added in version 40 of the protocol. The state of the room has no `turn`, and tells who is ready and how long there still is to get ready: `volley: { time, ready }`, where `ready` is the ids of the players who are ready, in the order they got ready. `volley` is null while the shots are in the air, while the result of a round is shown, and always in the other modes.
+  - `fire` makes the player ready: nothing is fired yet, and the state is sent to everyone. The guidance, the target and the Contact Trigger of the `fire` are kept for the shot.
+  - A player who is ready cannot take it back: a second `fire`, and an `aim` or a `weapon` that would change the shot, are refused with `not-your-turn`, and so are `use`, `lower`, `parachutes`, `move` and `retreat`, which are done before getting ready as on one's own turn of the classic mode. Everyone is refused the same while the shots are in the air, except `aim` and `weapon`, which are for the next shot then.
+  - The aims of the others are sent with `aim` as always, so they are seen before the shots go off.
+  - When every player whose tank is left is ready, the shots are launched in the same step, in the order of the ids of the players, and `volley` is null. The weapons, and the guidance that steers, are used up then. A guidance system whose target has gone since stays unused.
+  - The time is that of a turn (`TURN_TIME`, 45 seconds), one for all. When it ends the shots of those who are ready go off and the others do not fire. When nobody was ready the time starts again.
+  - A tank that is destroyed is not waited for. When a player who was not ready leaves, is removed or retreats, and all the others are ready, the shots go off. The shot of a player who leaves after getting ready is dropped.
+  - When everything has landed a new `volley` with nobody ready is in the state. There is no reloading.
+
+A device that returns gets the turn, or the volley, with the state of the room, with the time that is left.
 
 ### Damage and rounds
 
@@ -421,27 +433,27 @@ controller                          server                          screen
 
 When the server refuses something, it answers `error { code, re }`, where `re` is the type of the message that was refused. An error that is not an answer to a message (`replaced`, a removed player, a removed room) has no `re`.
 
-| Code             | Meaning                                                                                                             |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `wrong-version`  | The client has another version of the protocol than the server.                                                     |
-| `bad-message`    | Not a message of the API: not JSON, an unknown type, a missing or wrong field.                                      |
-| `bad-token`      | The join code is not of a room (any more).                                                                          |
-| `too-many-codes` | The address has given too many codes that are not of a room lately; it can try again later.                         |
-| `no-room`        | There is no such room (any more).                                                                                   |
-| `no-session`     | The key does not open the room.                                                                                     |
-| `room-full`      | The room has its maximum number of players.                                                                         |
-| `busy`           | The server has as many games as it takes: in all (200), online (50), or from this address (5, of which one online). |
-| `bad-name`       | The name was refused (the word filter, later).                                                                      |
-| `not-allowed`    | The client is not in a room, or its role may not do this.                                                           |
-| `wrong-phase`    | The room is not in a phase where this can be done, e.g. joining a game that has started.                            |
-| `reloading`      | The tank is still reloading after its last shot.                                                                    |
-| `no-weapon`      | There is no such weapon, or the player has none of it.                                                              |
-| `no-money`       | In the shop: the player does not have the money for it.                                                             |
-| `too-many`       | In the shop: the player has as many of the item as anyone can have.                                                 |
-| `destroyed`      | The tank of the player has been destroyed.                                                                          |
-| `not-your-turn`  | In the classic mode: it is not the turn of the player, or the player has already fired on this turn.                |
-| `rate-limited`   | Too many messages.                                                                                                  |
-| `replaced`       | Another connection took over this screen or player. The connection is closed.                                       |
+| Code             | Meaning                                                                                                                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `wrong-version`  | The client has another version of the protocol than the server.                                                                                                                 |
+| `bad-message`    | Not a message of the API: not JSON, an unknown type, a missing or wrong field.                                                                                                  |
+| `bad-token`      | The join code is not of a room (any more).                                                                                                                                      |
+| `too-many-codes` | The address has given too many codes that are not of a room lately; it can try again later.                                                                                     |
+| `no-room`        | There is no such room (any more).                                                                                                                                               |
+| `no-session`     | The key does not open the room.                                                                                                                                                 |
+| `room-full`      | The room has its maximum number of players.                                                                                                                                     |
+| `busy`           | The server has as many games as it takes: in all (200), online (50), or from this address (5, of which one online).                                                             |
+| `bad-name`       | The name was refused (the word filter, later).                                                                                                                                  |
+| `not-allowed`    | The client is not in a room, or its role may not do this.                                                                                                                       |
+| `wrong-phase`    | The room is not in a phase where this can be done, e.g. joining a game that has started.                                                                                        |
+| `reloading`      | The tank is still reloading after its last shot.                                                                                                                                |
+| `no-weapon`      | There is no such weapon, or the player has none of it.                                                                                                                          |
+| `no-money`       | In the shop: the player does not have the money for it.                                                                                                                         |
+| `too-many`       | In the shop: the player has as many of the item as anyone can have.                                                                                                             |
+| `destroyed`      | The tank of the player has been destroyed.                                                                                                                                      |
+| `not-your-turn`  | In the classic mode: it is not the turn of the player, or the player has already fired on this turn. In the synchronous mode: the player is ready, or the shots are in the air. |
+| `rate-limited`   | Too many messages.                                                                                                                                                              |
+| `replaced`       | Another connection took over this screen or player. The connection is closed.                                                                                                   |
 
 A connection that sends more than 40 messages within a second gets `rate-limited` once, and the extra messages are dropped.
 
@@ -453,7 +465,6 @@ One address can have 60 connections at a time; more are refused before they are 
 
 Sketched only, to check that the design above has room for them. They are designed properly when their phase comes.
 
-- **The shop, later**: Free Market.
 - **The live mode** (phase 2): the same `aim` and `fire`; the server answers a `fire` during a reload with an error and tells each player when its reload ends.
 
 ### More kinds of projectiles and changes

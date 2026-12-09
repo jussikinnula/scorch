@@ -1,6 +1,15 @@
 import React, { useEffect, useRef, useState } from "react";
 
-import { AIM_INTERVAL, canMove, MAX_ANGLE, MAX_ENERGY, MIN_ANGLE, MIN_POWER, RoomState } from "../../shared/protocol";
+import {
+  AIM_INTERVAL,
+  canMove,
+  FieldPoint,
+  MAX_ANGLE,
+  MAX_ENERGY,
+  MIN_ANGLE,
+  MIN_POWER,
+  RoomState
+} from "../../shared/protocol";
 import { ACCESSORIES, findAccessory, GUIDANCE, isTargeted } from "../../shared/accessories";
 import { WEAPONS } from "../../shared/weapons";
 import { gameKey } from "../keys";
@@ -29,7 +38,7 @@ import { navigate } from "../routes";
 import { Ending, trackOf } from "../sound/music";
 import { useMusic } from "../sound/sound";
 import SoundControls from "../components/SoundControls";
-import SystemMenu, { MenuStep } from "../components/SystemMenu";
+import SystemMenu, { MenuStep, Reassign } from "../components/SystemMenu";
 import { loadPlayerKey, savePlayerKey } from "../session";
 
 interface Props {
@@ -38,8 +47,11 @@ interface Props {
   localPlayerKey?: string;
   /** Whether this is the player of an online game, whose page also has the playing field (see Play). */
   online?: boolean;
-  /** In an online game: the playing field, which is shown under the bar of the controls during a round. */
-  field?: React.ReactNode;
+  /**
+   * In an online game: the playing field, which is shown under the bar of the controls during a round. It is given
+   * what the field has to do with the target of a guidance system (Targeting).
+   */
+  field?: (targeting: Targeting) => React.ReactNode;
   /**
    * Told the aim of the tank whenever the player changes it, at once: the page of an online game
    * shows it on its own field without waiting for the server, on anyone's turn.
@@ -47,10 +59,21 @@ interface Props {
   onAim?: (aim: { angle: number; power: number }) => void;
   /** In an online game: wipes the traces off the field of this page (Clear Screen of the original). */
   onClear?: () => void;
+  /** In single player: Reassign Players of the System Menu, which turns a tank over to a computer or back. */
+  reassign?: Reassign;
   /** Whether the round has a storm sky: it has music of its own. */
   storm?: boolean;
   /** What can be done when the game is finished, e.g. play again: shown in a row with the button that leaves. */
   endActions?: React.ReactNode;
+}
+
+/**
+ * What the field of an online game has to do with the target of a guidance system: the point that is chosen, which
+ * it marks, and while the player can choose one, where to tell the point that was clicked or tapped.
+ */
+export interface Targeting {
+  mark: FieldPoint | null;
+  onPoint?: (point: FieldPoint) => void;
 }
 
 /** The shields, which S chooses from and E engages. */
@@ -76,6 +99,7 @@ export default function Controller({
   field,
   onAim,
   onClear,
+  reassign,
   storm,
   localPlayerKey,
   endActions
@@ -94,12 +118,19 @@ export default function Controller({
   // The turns of the classic mode: whose it is, and how long that player still has
   const turn = state?.turn ?? null;
   const myTurn = turn !== null && turn.player === self && turn.time > 0;
-  const turnTime = useCountdown(turn ? turn.time : null, state);
+  // The synchronous mode: everyone sets a shot and gets ready with the fire button, and the shots go off together
+  const volley = state?.volley ?? null;
+  const synchronous = state?.settings.turns === "synchronous";
+  const amReady = volley !== null && self !== null && volley.ready.includes(self);
+  /** Whether the player sets a shot now: what the classic mode has on one's own turn is done then. */
+  const setting = volley !== null && !amReady && energy > 0;
+  const acting = myTurn || setting;
+  const turnTime = useCountdown(turn ? turn.time : volley ? volley.time : null, state);
   const shopTime = useCountdown(state?.shop ? state.shop.time : null, state);
   useEffect(() => {
     // The phone tells that the turn has come, also to one who is looking at the big screen
-    if (myTurn) window.navigator.vibrate?.(200);
-  }, [myTurn]);
+    if (acting) window.navigator.vibrate?.(200);
+  }, [acting]);
   // The reload of the tank that is going on, as the server told it
   const [reload, setReload] = useState({ until: 0, time: 0 });
   /** The weapons of the player and the one the tank fires next, once the server has told them. */
@@ -113,11 +144,12 @@ export default function Controller({
   const { bubbles, say: showBubble, clear: clearBubbles } = useBubbles();
   const said: string | undefined = self === null ? undefined : bubbles[self];
   /**
-   * The guidance system the next shot is fired with, and the id of the player whose tank it steers to: none after
-   * each shot, as in the original.
+   * The guidance system the next shot is fired with, and what it steers to, the id of the player whose tank it is
+   * or a point of the field: none after each shot, as in the original. A point can be chosen only where the field
+   * is on the page, in an online game and in single player: on the phone of a hotseat game the target is a tank.
    */
   const [guidance, setGuidance] = useState<string | null>(null);
-  const [target, setTarget] = useState<number | null>(null);
+  const [target, setTarget] = useState<number | FieldPoint | null>(null);
   /** Whether a Contact Trigger is armed for the next shot: not after each shot, as with the guidance. */
   const [contact, setContact] = useState(false);
   /** The aim of the tank of the player, once the server has told it. */
@@ -134,6 +166,8 @@ export default function Controller({
 
   /** The player turned the turret or set the power: it is shown at once and sent to the server. */
   const changeAim = (change: { angle?: number; power?: number }) => {
+    // A shot that is set in the synchronous mode stays as it is
+    if (amReady) return;
     setAim((current) => current && { ...current, ...change });
     unsent.current = { ...unsent.current, ...change };
     sendAim();
@@ -226,9 +260,29 @@ export default function Controller({
   // A Contact Trigger does something only where projectiles burrow
   const triggers = state?.settings.tunnelling ? (weapons?.counts["contact-trigger"] ?? 0) : 0;
   const triggered = contact && triggers > 0;
-  const aimedAt = needsTarget && targets.some((tank) => tank.id === target) ? target : null;
+  // A point of the field stays where it is, whatever happens to the tanks
+  const aimedAt =
+    needsTarget && (typeof target === "object" || targets.some((tank) => tank.id === target)) ? target : null;
+  const markedAt = typeof aimedAt === "object" ? aimedAt : null;
   /** Why the fire button cannot be pressed now, if it cannot. */
-  const waiting = turn && !myTurn ? "Wait" : needsTarget && aimedAt === null ? "Choose a target" : undefined;
+  const waiting =
+    turn && !myTurn
+      ? "Wait"
+      : synchronous && !setting
+        ? amReady
+          ? "Ready"
+          : "Wait"
+        : needsTarget && aimedAt === null
+          ? "Choose a target"
+          : undefined;
+  // In the synchronous mode: how many of those who are left are not ready yet, and what the lamp of the turn tells
+  const waitedFor = volley ? (state?.alive ?? []).filter((id) => !volley.ready.includes(id)).length : 0;
+  const clock = turnTime ? ` · ${turnTime}` : "";
+  const volleyText = !volley
+    ? "The shots are on their way"
+    : setting
+      ? `Set your shot and fire${clock}`
+      : `${amReady ? "Ready: waiting" : "Waiting"} for ${waitedFor}${clock}`;
 
   /** Fires the tank. The aim that was just set goes before the shot, not after it. */
   const fire = () => {
@@ -258,7 +312,7 @@ export default function Controller({
   const setParachutes = (change: { deployed?: boolean; threshold?: number }) =>
     api.send({ type: "parachutes", ...change });
   // In the classic mode a shield or a battery is used only on the player's own turn, before the shot, as in the original
-  const canUseNow = energy > 0 && result === null && (state?.settings.turns === "live" || myTurn);
+  const canUseNow = energy > 0 && result === null && (state?.settings.turns === "live" || acting);
 
   /** Retreats from the round: in the classic mode on the player's own turn before the shot, as everything else. */
   const retreat = () => api.send({ type: "retreat" });
@@ -281,6 +335,7 @@ export default function Controller({
 
   /** Chooses the weapon the tank fires next. It is shown at once; the server answers with what the tank really has. */
   const chooseWeapon = (weapon: string) => {
+    if (amReady) return;
     setWeapons((current) => current && { ...current, selected: weapon });
     api.send({ type: "weapon", weapon });
   };
@@ -292,10 +347,12 @@ export default function Controller({
   const fuel = weapons?.counts.fuel ?? 0;
   const mobile = state?.players.some((player) => player.id === self && canMove(player.tank)) ?? false;
   const canMoveNow =
-    mobile && fuel > 0 && energy > 0 && result === null && (state?.settings.turns === "live" || myTurn);
+    mobile && fuel > 0 && energy > 0 && result === null && (state?.settings.turns === "live" || acting);
 
   // In an online game, and in single player, the keys work as in the original (client/keys.ts)
   const canAim = online && state?.phase === "playing" && aim !== null && energy > 0 && result === null;
+  // While a guidance system that needs a target is chosen, a click or a tap on the field chooses that point
+  const targeting: Targeting = { mark: markedAt, ...(canAim && needsTarget ? { onPoint: setTarget } : {}) };
   // Whether the arrows move the tank instead of aiming: the Moving Control Panel of the original, opened with F
   const [moving, setMoving] = useState(false);
   const isMoving = moving && canMoveNow;
@@ -325,7 +382,9 @@ export default function Controller({
       case "power":
         return changeAim({ power: Math.min(energy * 10, Math.max(MIN_POWER, aim.power + action.by)) });
       case "fire":
-        if (!event.repeat && (!turn || myTurn) && reload.until <= performance.now()) fire();
+        if (!event.repeat && (!turn || myTurn) && (!synchronous || setting) && reload.until <= performance.now()) {
+          fire();
+        }
         return;
       case "weapon": {
         if (!weapons) return;
@@ -466,13 +525,14 @@ export default function Controller({
                 angle={aim.angle}
                 power={aim.power}
                 maxPower={energy * 10}
-                disabled={energy <= 0 || result !== null}
+                disabled={energy <= 0 || result !== null || amReady}
                 onChange={changeAim}
               />
               {weapons && <WeaponControl selected={weapons.selected} counts={weapons.counts} onSelect={chooseWeapon} />}
               {weapons && (
                 <GuidanceControl
                   compact
+                  pointing
                   counts={weapons.counts}
                   selected={armed}
                   target={aimedAt}
@@ -519,6 +579,16 @@ export default function Controller({
                 : "\u00a0"}
             </p>
           )}
+          {synchronous && (
+            <p
+              className={`bar__turn${setting ? " bar__turn--mine" : ""}`}
+              role="status"
+              aria-label="Turn"
+              hidden={state.phase !== "playing" || result !== null}
+            >
+              {volleyText}
+            </p>
+          )}
           {/* Leaving, the whole screen and the sound: small pictures at the end of the bar, so that no
               bar under the field takes its room */}
           <div className="bar__tools">
@@ -528,6 +598,7 @@ export default function Controller({
               onRetreat={retreat}
               canRetreat={canRetreat}
               onMassKill={massKill}
+              reassign={reassign}
               opener={openMenu}
             />
             <LeaveButton compact onLeave={leave} />
@@ -537,7 +608,7 @@ export default function Controller({
         </div>
         {/* The standings of a round that is over are laid over the field: nothing under it moves */}
         <div className="online__field">
-          {field}
+          {field?.(targeting)}
           {notice !== null && (
             <p className="online__notice" role="status">
               {notice}
@@ -628,6 +699,15 @@ export default function Controller({
                   : `${state.players.find((player) => player.id === turn.player)?.name ?? "?"} is aiming`}
             </p>
           )}
+          {synchronous && (
+            <p
+              className={`controller__turn${setting ? " controller__turn--mine" : ""}`}
+              role="status"
+              aria-label="Turn"
+            >
+              {volleyText}
+            </p>
+          )}
           <p className="controller__energy" aria-label="Energy">
             <span
               style={{
@@ -695,6 +775,7 @@ export default function Controller({
             roundsLeft={state.settings.rounds - state.round}
             interest={state.settings.interest}
             earned={me.interest}
+            prices={state.shop.prices}
             defense={weapons?.defense ?? null}
             onDefense={(shield) => api.send({ type: "defense", shield })}
             onBuy={(weapon) => api.send({ type: "buy", weapon })}

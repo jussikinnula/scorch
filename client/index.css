@@ -439,6 +439,27 @@ a.button {
   font-size: 1rem;
 }
 
+/* Reassign Players: a tank and what plays it, on one row */
+.reassign__tank {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+/* The colour of the tank, then its name */
+.reassign__tank > span {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.reassign__tank .weapon__select {
+  flex: none;
+  padding: 0.4rem 0.5rem;
+  font-size: 1rem;
+}
+
 /* On a wide screen the settings have room beside their column: a choice of many stays on one row
    there, and wraps only when the window itself is full */
 @media (min-width: 900px) {
@@ -1139,6 +1160,11 @@ a.button {
   height: auto;
   aspect-ratio: 16 / 9;
   border-radius: 0.5rem;
+}
+
+/* While the target of a guidance system is chosen, the field is something to point at */
+.field--pointing {
+  cursor: crosshair;
 }
 
 .play {
@@ -2969,6 +2995,33 @@ select option,
 
 .shop__price {
   white-space: nowrap;
+}
+
+/* With Free Market: the price of the day with a sign of where it is against the list price, and under
+   it what the shop pays for the item */
+.shop__market {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.shop__trend {
+  margin-right: 0.2rem;
+  font-size: 0.75em;
+}
+
+.shop__trend--up {
+  color: #8a1010;
+}
+
+.shop__trend--down {
+  color: #0a5a0a;
+}
+
+.shop__sells {
+  font-size: 0.75em;
 }
 
 .view .shop__heading {

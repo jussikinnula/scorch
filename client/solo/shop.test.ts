@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { findItem } from "../../shared/economy";
+import { findItem, ITEMS } from "../../shared/economy";
 import { createRandom } from "../../shared/sim/random";
 import { DEFAULT_WEAPON, findWeapon } from "../../shared/weapons";
 import { chooseShopping, chooseWeapon } from "./shop";
@@ -32,6 +32,25 @@ describe("the shopping of a computer player", () => {
       for (const id of chooseShopping("tosser", 50000, 4, {}, createRandom(seed))) bought.add(id);
     }
     expect(bought.size).toBeGreaterThan(6);
+  });
+
+  it("pays the prices of the day with Free Market: what it cannot afford at them it does not buy", () => {
+    const twice = Object.fromEntries(ITEMS.map((item) => [item.id, item.price * 2]));
+    const half = Object.fromEntries(ITEMS.map((item) => [item.id, item.price / 2]));
+    for (let seed = 1; seed <= 30; seed++) {
+      const dear = chooseShopping("spoiler", 20000, 4, {}, createRandom(seed), twice);
+      expect(price(dear) * 2).toBeLessThanOrEqual(20000);
+      const cheap = chooseShopping("spoiler", 20000, 4, {}, createRandom(seed), half);
+      expect(price(cheap) / 2).toBeLessThanOrEqual(20000);
+    }
+    // A Missile at $1,875 is within $2,000, but not at twice that
+    const only = { missile: 5 };
+    const counts = Object.fromEntries(ITEMS.filter((item) => item.id !== "missile").map((item) => [item.id, 99]));
+    expect(chooseShopping("spoiler", 2000, 4, { ...counts, ...only }, createRandom(1))).toContain("missile");
+    expect(chooseShopping("spoiler", 2000, 4, { ...counts, ...only }, createRandom(1), twice)).toEqual([]);
+    // And what is cheap enough on the day is bought though its list price is too much
+    expect(chooseShopping("spoiler", 1000, 4, { ...counts, ...only }, createRandom(1))).toEqual([]);
+    expect(chooseShopping("spoiler", 1000, 4, { ...counts, ...only }, createRandom(1), half)).toContain("missile");
   });
 
   it("buys nothing without money, and only what the arms level of the game allows", () => {

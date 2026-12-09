@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 
-import { PublicRoom, TurnMode } from "../../shared/protocol";
+import { PublicRoom, TURN_MODES, TurnMode } from "../../shared/protocol";
 import { describeSettings } from "../components/SettingsSummary";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
 import { takeNotice } from "../notice";
@@ -57,14 +57,16 @@ export default function Online({ api }: Props) {
       )}
       <div className="stepper" role="group" aria-label="Show games">
         <span>Show</span>
-        {([null, "classic", "live"] as const).map((choice) => (
+        {([null, ...TURN_MODES] as const).map((choice) => (
           <button
             key={choice ?? "all"}
             className={`button button--small${turns === choice ? " button--chosen" : ""}`}
             aria-pressed={turns === choice}
             onClick={() => setTurns(choice)}
           >
-            {choice === null ? "All games" : choice === "classic" ? "Classic games" : "Live games"}
+            {choice === null
+              ? "All games"
+              : { classic: "Classic games", live: "Live games", synchronous: "Synchronous games" }[choice]}
           </button>
         ))}
       </div>

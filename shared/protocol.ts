@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 37;
+export const PROTOCOL_VERSION = 40;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -101,7 +101,10 @@ export const WRONG_CODES_PERIOD = 10 * 60 * 1000;
 export const AIM_INTERVAL = 50;
 /** The shortest time between the speech bubbles of a player, in milliseconds. */
 export const SAY_INTERVAL = 2000;
-/** How long a player has for a turn in the classic mode, in milliseconds. After it the turn is skipped. */
+/**
+ * How long a player has for a turn in the classic mode, in milliseconds. After it the turn is skipped. In the
+ * synchronous mode it is how long everyone has to get ready: those who are not ready by then do not fire.
+ */
 export const TURN_TIME = 45000;
 /** The energy of a new tank. A tank is destroyed when its energy is 0. */
 export const MAX_ENERGY = 100;
@@ -140,9 +143,11 @@ export type RoomPhase = "lobby" | "playing" | "shop" | "finished";
 /**
  * How the turns of a round go. Classic: one player at a time aims and fires, and the turn passes
  * when the shot is over (the Sequential mode of the original). Live: everyone fires whenever their
- * tank has reloaded.
+ * tank has reloaded. Synchronous: everyone sets a shot and gets ready, and when all are ready the shots
+ * go off at the same time (the Synchronous mode of the original).
  */
-export type TurnMode = "classic" | "live";
+export type TurnMode = "classic" | "live" | "synchronous";
+export const TURN_MODES: readonly TurnMode[] = ["classic", "live", "synchronous"];
 
 /**
  * What the edges of the field do to a projectile (the walls of the original, Effect of Walls):
@@ -268,6 +273,12 @@ export interface RoomSettings {
   talkingTanks: TalkingTanks;
   /** How often a tank that talks says its line, in per cent, from 0 to MAX_TALK_PROBABILITY (Talk Probability). */
   talkProbability: number;
+  /**
+   * Whether the prices of the shop follow the demand (Free Market): what is bought a lot gets more
+   * expensive and what nobody buys gets cheaper (shared/market.ts). Off, as in the original by
+   * default, everything costs its list price.
+   */
+  freeMarket: boolean;
 }
 
 /**
@@ -334,7 +345,8 @@ export const defaultSettings = (): RoomSettings => ({
   uselessItems: false,
   extraDirt: false,
   talkingTanks: "off",
-  talkProbability: DEFAULT_TALK_PROBABILITY
+  talkProbability: DEFAULT_TALK_PROBABILITY,
+  freeMarket: false
 });
 
 /** Everything about a room that everyone in it may know. There are no keys or tokens in it. */
@@ -366,6 +378,12 @@ export interface RoomState {
    */
   turn: { player: number; time: number } | null;
   /**
+   * In the synchronous mode, while the players of a round set their shots: how long they still have, in
+   * milliseconds, and the ids of the players who are ready, in the order they got ready. Null while the shots
+   * of a volley are in the air, while the result of a round is shown, and in the other modes.
+   */
+  volley: { time: number; ready: number[] } | null;
+  /**
    * The wind of the round that is being played: how hard it blows, with a sign for the way. Positive
    * blows to the right. It pushes everything in the air sideways (shared/sim/shots.ts). 0 outside a
    * round. With Changing Wind on it changes during the round, and the state is sent again when it does.
@@ -384,9 +402,11 @@ export interface RoomState {
   alive: number[];
   /**
    * While the shop is open: how long it still is, in milliseconds, and the ids of the players who
-   * have said they are ready. Otherwise null.
+   * have said they are ready. Otherwise null. With Free Market also the prices of the day: of a
+   * bundle of each item whose price the market moves, in dollars, by the id of the item. They stay
+   * the same while the shop is open. An item that is not there costs what it costs without a market.
    */
-  shop: { time: number; ready: number[] } | null;
+  shop: { time: number; ready: number[]; prices?: Record<string, number> } | null;
 }
 
 /** An online room in the list of public games. */
@@ -431,6 +451,12 @@ export interface TankState {
   repels?: number;
   /** Whether a Laser does nothing to the tank while its shield is up (a Super Mag). Not there when it does. */
   laserproof?: boolean;
+}
+
+/** A point of the playing field, in its pixels: x from the left edge, y from the top down. */
+export interface FieldPoint {
+  x: number;
+  y: number;
 }
 
 /** A projectile in the air, as it is shown. */
@@ -559,7 +585,10 @@ export type ErrorCode =
   | "too-many"
   /** The tank of the player has been destroyed. */
   | "destroyed"
-  /** In the classic mode: it is not the turn of the player, or the player has already fired on this turn. */
+  /**
+   * In the classic mode: it is not the turn of the player, or the player has already fired on this turn. In the
+   * synchronous mode: the player is ready, or the shots of the volley are in the air.
+   */
   | "not-your-turn"
   /** Another connection took over this screen or this player. The server closes this one. */
   | "replaced";
@@ -639,12 +668,13 @@ export type ClientMessage =
    */
   | { type: "parachutes"; deployed?: boolean; threshold?: number }
   /**
-   * A player fires the tank, with the aim and the weapon it has. With a guidance system that the player has
+   * A player fires the tank, with the aim and the weapon it has. In the synchronous mode the shot goes off
+   * when everyone is ready: until then the player is ready, and cannot change the shot. With a guidance system that the player has
    * (shared/accessories.ts), which steers the shot and is used up by it if it can steer the weapon; all but Heat
-   * Guidance have a target, the id of the player whose tank they steer to. The power that Ballistic Guidance
-   * chooses is told with "aim", also to the player.
+   * Guidance have a target, the id of the player whose tank they steer to, or a point of the field. The power
+   * that Ballistic Guidance chooses is told with "aim", also to the player.
    */
-  | { type: "fire"; guidance?: string; target?: number; contact?: boolean }
+  | { type: "fire"; guidance?: string; target?: number | FieldPoint; contact?: boolean }
   /**
    * A player moves the tank a step to the left (-1) or to the right (1) with its fuel: in the classic
    * mode on its own turn before it fires. Held, it is sent again every MOVE_INTERVAL (shared/sim/move.ts):
@@ -740,6 +770,16 @@ const isInteger = (value: unknown, min: number, max: number): value is number =>
 
 const isId = (value: unknown): value is string => typeof value === "string" && ID.test(value);
 
+/**
+ * A point whose two numbers are numbers: not NaN and not infinite. Whether it is on the field is for the server to
+ * say, which knows the field.
+ */
+const isFieldPoint = (value: unknown): value is FieldPoint =>
+  typeof value === "object" &&
+  value !== null &&
+  Number.isFinite((value as FieldPoint).x) &&
+  Number.isFinite((value as FieldPoint).y);
+
 /** A text of at most the given number of characters that is not empty or only spaces, and has no control characters. */
 function isText(value: unknown, maxLength: number): value is string {
   if (typeof value !== "string") return false;
@@ -785,7 +825,8 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
     uselessItems,
     extraDirt,
     talkingTanks,
-    talkProbability
+    talkProbability,
+    freeMarket
   } = value as RoomSettings;
   return (
     isInteger(maxPlayers, MIN_PLAYERS, MAX_PLAYERS) &&
@@ -812,7 +853,8 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
     typeof extraDirt === "boolean" &&
     TALKING_TANKS.includes(talkingTanks) &&
     isInteger(talkProbability, 0, MAX_TALK_PROBABILITY) &&
-    (turns === "classic" || turns === "live")
+    typeof freeMarket === "boolean" &&
+    TURN_MODES.includes(turns)
   );
 }
 
@@ -838,7 +880,9 @@ export function isClientMessage(value: unknown): value is ClientMessage {
     case "fire":
       return (
         (message.guidance === undefined || isId(message.guidance)) &&
-        (message.target === undefined || isInteger(message.target, 0, MAX_PLAYERS - 1)) &&
+        (message.target === undefined ||
+          isInteger(message.target, 0, MAX_PLAYERS - 1) ||
+          isFieldPoint(message.target)) &&
         (message.contact === undefined || typeof message.contact === "boolean")
       );
     case "create":

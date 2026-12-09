@@ -2,6 +2,7 @@ import {
   DEFAULT_BORDERS,
   DEFAULT_GRAVITY,
   ExplosionScale,
+  FieldPoint,
   FieldState,
   SHOTS_INTERVAL,
   TankState,
@@ -329,6 +330,11 @@ export const DIRT_HOLD = 150;
  */
 export const TUNNEL_DEPTH = 10 * ORIGINAL_SCALE;
 export const TUNNEL_SPEED = (2.5 * ORIGINAL_SCALE) / ORIGINAL_STEP;
+/**
+ * The weapons that do their work on or in the ground. One that is steered to a point of the field does not go off
+ * at a point in the air: it is let go there, and falls on as any other. Our own rule.
+ */
+const NEEDS_GROUND: readonly WeaponKind[] = ["roller", "digger", "sandhog", "liquid", "napalm"];
 /** The weapons whose projectiles burrow: those that explode where they land. */
 const TUNNELLING: readonly WeaponKind[] = ["blast", "mirv", "leapfrog", "funky", "riot"];
 
@@ -419,8 +425,9 @@ export interface Shot {
    */
   roll?: { direction: 1 | -1; progress: number; low: number; time: number };
   /**
-   * The guidance system that steers the projectile (shared/accessories.ts): the id of the tank it steers to, and
-   * once it steers, how fast it flies. Heat Guidance has no target until it finds one.
+   * The guidance system that steers the projectile (shared/accessories.ts): the id of the tank it steers to or the
+   * point of the field it steers to, and once it steers, how fast it flies. Heat Guidance has no target until it
+   * finds one.
    */
   guide?: Guide;
   x: number;
@@ -433,7 +440,10 @@ export interface Shot {
 /** A guidance system that steers a projectile in flight. Ballistic Guidance only chooses the power of the shot. */
 export interface Guide {
   kind: Exclude<GuidanceKind, "ballistic">;
+  /** The id of the tank it steers to. */
   target?: number;
+  /** The point of the field it steers to, when the target is not a tank. Heat Guidance has none. */
+  point?: FieldPoint;
   speed?: number;
 }
 
@@ -1278,8 +1288,9 @@ const middleOf = (tank: TankState) => ({ x: tank.x, y: tank.y - TANK_HEIGHT / 2 
  * The speed of a projectile in the next step: as viscous air, gravity and the wind change it, or as its guidance system steers
  * it. A guidance system steers from when the projectile has come where it works (docs/ORIGINAL.md, "Guidance"):
  * Heat Guidance near a tank of another player, Horz Guidance level with its target, Vert Guidance over it, and a
- * Lazy Boy from the start. From then on the projectile flies straight to the middle of the tank, without gravity or
- * wind. When the target is gone, the projectile flies on as any other.
+ * Lazy Boy from the start. From then on the projectile flies straight to its target, the middle of the tank or the
+ * point of the field that was chosen, without gravity or wind. When the tank it steers to is gone, the projectile
+ * flies on as any other; a point is never gone.
  */
 function steer(field: FieldState, shot: Shot, dt: number): { vx: number; vy: number; guide?: Guide } {
   const keeps = airKeeps(field.viscosity ?? 0, dt);
@@ -1287,12 +1298,12 @@ function steer(field: FieldState, shot: Shot, dt: number): { vx: number; vy: num
   const guide = shot.guide;
   if (!guide) return free;
   const alive = (tank: TankState) => tank.energy > 0;
-  let target = field.tanks.find((tank) => tank.id === guide.target && alive(tank));
-  if (guide.target !== undefined && !target) {
+  let target = guide.point ? undefined : field.tanks.find((tank) => tank.id === guide.target && alive(tank));
+  if (!guide.point && guide.target !== undefined && !target) {
     // The target is gone: Heat Guidance looks for another, the others fly on as any other
     return guide.kind === "heat" ? { ...free, guide: { kind: "heat" } } : free;
   }
-  if (!target && guide.kind !== "heat") return free;
+  if (!target && !guide.point && guide.kind !== "heat") return free;
   let speed = guide.speed;
   if (speed === undefined) {
     const next = { x: shot.x + free.vx * dt, y: shot.y + free.vy * dt };
@@ -1306,21 +1317,22 @@ function steer(field: FieldState, shot: Shot, dt: number): { vx: number; vy: num
       if (!near) return { ...free, guide };
       target = near.tank;
     } else if (guide.kind === "horizontal") {
-      const level = middleOf(target!).y;
+      const level = (guide.point ?? middleOf(target!)).y;
       if ((shot.y - level) * (next.y - level) > 0) return { ...free, guide };
     } else if (guide.kind === "vertical") {
       // Only from above: one that passes under the target is not sent up to it
-      const over = target!.x;
-      if ((shot.x - over) * (next.x - over) > 0 || shot.y >= middleOf(target!).y) return { ...free, guide };
+      const over = guide.point ?? middleOf(target!);
+      if ((shot.x - over.x) * (next.x - over.x) > 0 || shot.y >= over.y) return { ...free, guide };
     }
     speed = guide.kind === "lazy" ? LAZY_SPEED : Math.max(GUIDED_LEAST, Math.hypot(shot.vx, shot.vy));
   }
-  const to = middleOf(target!);
+  // Heat Guidance is never given a point: it has found a tank
+  const to = target ? middleOf(target) : guide.point!;
   const distance = Math.hypot(to.x - shot.x, to.y - shot.y) || 1;
   return {
     vx: ((to.x - shot.x) / distance) * speed,
     vy: ((to.y - shot.y) / distance) * speed,
-    guide: { ...guide, target: target!.id, speed }
+    guide: { ...guide, ...(target ? { target: target.id } : {}), speed }
   };
 }
 
@@ -1547,10 +1559,17 @@ function stepOnce(
     }
     const from = { x: shot.x, y: shot.y };
     // A Lazy Boy goes its own way, to its target inside the field: the walls have nothing to do with it
-    const target =
-      guide?.kind === "lazy" && guide.speed ? field.tanks.find((tank) => tank.id === guide!.target) : undefined;
-    const way = target ? lazyWay(field, from, middleOf(target), guide!.speed! * dt) : null;
+    const lazy = guide?.kind === "lazy" && guide.speed ? guide : undefined;
+    const aimed = lazy && !lazy.point ? field.tanks.find((tank) => tank.id === lazy.target) : undefined;
+    const target = lazy?.point ?? (aimed && middleOf(aimed));
+    const way = target ? lazyWay(field, from, target, lazy!.speed! * dt) : null;
     const to = way ? { ...way[way.length - 1] } : { x: shot.x + vx * dt, y: shot.y + vy * dt };
+    // A projectile that is steered to a point of the field is there when the step takes it that far: it stops at
+    // the point, and does not fly past it
+    const point = guide?.speed ? guide.point : undefined;
+    const arrives =
+      point !== undefined && Math.hypot(point.x - from.x, point.y - from.y) <= Math.max(1, guide!.speed! * dt);
+    if (arrives && !way) Object.assign(to, point);
     const bounce = WALL_BOUNCE[field.walls];
     if (way) {
       // Not near the walls
@@ -1659,6 +1678,15 @@ function stepOnce(
     if (bounced) {
       flying.push(bounced);
       continue;
+    }
+    if (arrives && !hit && !halt && !absorbed && before.x === point!.x && before.y === point!.y) {
+      if (NEEDS_GROUND.includes(weapon.kind)) {
+        // What works on the ground is let go at the point, and comes down from there
+        flying.push({ ...shot, ...point!, vx: 0, vy: 0, guide: undefined, ...(repelled ? { repelled } : {}) });
+        continue;
+      }
+      // At the point it was steered to it goes off, as on anything it lands on: "exactly where you click"
+      hit = { ...point!, tank: false };
     }
     if (absorbed && weapon.kind === "roller") {
       // A roller is not stopped by the shield, and takes nothing from it: it rolls off along the ring
