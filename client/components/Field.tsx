@@ -409,7 +409,9 @@ function drawParachute(context: CanvasRenderingContext2D, tank: TankState) {
 
 /** How large the emblem of a team is over a tank, and how far it is from the name, in pixels. */
 const EMBLEM_SIDE = 22;
-const EMBLEM_GAP = 5;
+/** How large the emblem is before the name of a tank: as high as the letters of the name. */
+const EMBLEM_LABEL = 16;
+const EMBLEM_GAP = 4;
 
 /** The shapes of the emblems as the canvas draws them: made once for each. */
 const emblemPaths = new Map<string, Path2D>();
@@ -457,7 +459,7 @@ function drawLabel(
   context.font = '16px "IBM VGA", ui-monospace, monospace';
   context.textAlign = "center";
   // The emblem and the name are centred over the tank together: the emblem first
-  const middle = x + (team ? (EMBLEM_GAP + EMBLEM_SIDE) / 2 : 0);
+  const middle = x + (team ? (EMBLEM_GAP + EMBLEM_LABEL) / 2 : 0);
   const alpha = context.globalAlpha;
   if (wreck) {
     context.globalAlpha = alpha * 0.45;
@@ -469,8 +471,8 @@ function drawLabel(
   context.fillStyle = team ? team.colours.main : "#fff";
   context.fillText(player.name, middle, y);
   if (team) {
-    const left = Math.round(middle - context.measureText(player.name).width / 2 - EMBLEM_GAP - EMBLEM_SIDE);
-    drawEmblem(context, team, left, Math.round(y - EMBLEM_SIDE + 5), EMBLEM_SIDE);
+    const left = Math.round(middle - context.measureText(player.name).width / 2 - EMBLEM_GAP - EMBLEM_LABEL);
+    drawEmblem(context, team, left, Math.round(y - EMBLEM_LABEL + 3), EMBLEM_LABEL);
   }
   context.globalAlpha = alpha;
 }
