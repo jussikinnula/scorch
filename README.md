@@ -32,7 +32,7 @@ There is no game yet. What works: a screen creates a hotseat room, phones join i
 
 The frontend is a static site in GitHub Pages, which cannot serve the same page for every path. That is why the view is in the hash of the address (`client/routes.ts`): `#/screen/<room>`, `#/join/<token>`, `#/controller/<room>`, `#/play/<room>`, `#/online`, `#/online/new`, `#/solo` and `#/changelog`.
 
-The single player game (`#/solo`) needs no backend: it runs the rules of the backend (`server/rooms.ts`) in the browser, against computer players (`client/solo`). Its view has the settings of a game and three of its own: the difficulty, Computers Buy (off: the computer players keep their money) and Fast Computers (on: the round goes faster once only computers are left in it). That is why `server/rooms.ts` and what it imports must not use anything that only Node has.
+The single player game (`#/solo`) needs no backend: it runs the rules of the backend (`server/rooms.ts`) in the browser, against computer players (`client/solo`). Its view has the settings of a game and some of its own: the kind of each computer opponent, with the names of the original from Moron to Cyborg, and Unknown (a menu sets all of them at once), Computers Buy (off: the computer players keep their money) and Fast Computers (on: the round goes faster once only computers are left in it). That is why `server/rooms.ts` and what it imports must not use anything that only Node has.
 
 ## The icon and the preview picture
 
