@@ -1,8 +1,10 @@
 /**
  * The keys of a round, as in the original (docs/ORIGINAL.md, "Keys in a round"): the arrows aim, the
  * space bar and Enter fire, Tab changes the weapon, B uses a battery, G chooses the guidance system, the
- * minus key arms the Contact Trigger and disarms it, P sets the parachutes deployed or passive, I opens the
- * inventory and F the moving of the tank, whose arrows then move it until Escape or F.
+ * minus key arms the Contact Trigger and disarms it, P sets the parachutes deployed or passive, S chooses the type of the shield and E engages it, I and T open the
+ * inventory (T is the Tank Control Panel of the original, which the inventory stands for), U tells the state of
+ * the game, R retreats, K answers as the original does, F1 opens the System Menu, and F the moving of the
+ * tank, whose arrows then move it until Escape or F.
  */
 export type KeyAction =
   | { do: "turn"; by: number }
@@ -15,6 +17,11 @@ export type KeyAction =
   | { do: "guidance" }
   | { do: "contact" }
   | { do: "parachutes" }
+  | { do: "shield"; engage: boolean }
+  | { do: "status" }
+  | { do: "retreat" }
+  | { do: "kibitz" }
+  | { do: "menu" }
   | { do: "inventory" };
 
 /** How much an arrow changes the power: less with Shift, which is for fine aiming in the original. */
@@ -66,6 +73,19 @@ export function gameKey(event: { key: string; shiftKey: boolean }, moving: boole
       return { do: "contact" };
     case "p":
       return { do: "parachutes" };
+    case "s":
+      return { do: "shield", engage: false };
+    case "e":
+      return { do: "shield", engage: true };
+    case "u":
+      return { do: "status" };
+    case "r":
+      return { do: "retreat" };
+    case "k":
+      return { do: "kibitz" };
+    case "F1":
+      return { do: "menu" };
+    case "t":
     case "i":
       return { do: "inventory" };
     default:

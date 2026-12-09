@@ -340,6 +340,8 @@ All the guidance systems of the original are in the game: Heat Guidance, Ballist
 
 The host chooses the scoring of the original: Basic, Standard or Greedy, with the points measured from the original. The standings show the points each player has scored, or with Greedy scoring its net worth, as the rankings of the original do (docs/ORIGINAL.md, "Scoring").
 
+A player can retreat from a round (`r`, or the System Menu, with a question first), and the System Menu (F1, or its button) has Clear Screen and, for the host, Mass Kill. The keys `s`, `e`, `t`, `u` and `k` of the original work in the online view (docs/ORIGINAL.md, "Keys in a round").
+
 A shield that is up can be taken down with "Lower shield" beside the accessories, as choosing no shield and engaging it does in the original: a tank can then put up another one.
 
 A roller rolls on the Shield or the Heavy Shield of another tank as on ground, as measured from the original: one that comes down on the shield rolls off it and takes nothing from it, and one that rolls to it along the ground explodes where the ring meets the ground (docs/ORIGINAL.md, "Shields").

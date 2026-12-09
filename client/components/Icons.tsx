@@ -11,6 +11,13 @@ const Icon = ({ children }: { children: React.ReactNode }) => (
   </svg>
 );
 
+/** Three bars, one under another: a menu. */
+export const MenuIcon = () => (
+  <Icon>
+    <path d="M2 3h12v2H2zM2 7h12v2H2zM2 11h12v2H2z" fill="currentColor" />
+  </Icon>
+);
+
 /** A door with an arrow out of it. */
 export const LeaveIcon = () => (
   <Icon>

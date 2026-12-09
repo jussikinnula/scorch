@@ -40,6 +40,22 @@ describe("the keys of a round", () => {
     expect(press("P", true)).toEqual({ do: "parachutes" });
   });
 
+  it("choose a shield with S and engage it with E, as in the original", () => {
+    expect(press("s")).toEqual({ do: "shield", engage: false });
+    expect(press("E", true)).toEqual({ do: "shield", engage: true });
+  });
+
+  it("open the inventory with T too, tell the state of the game with U, and answer K", () => {
+    expect(press("t")).toEqual({ do: "inventory" });
+    expect(press("u")).toEqual({ do: "status" });
+    expect(press("k")).toEqual({ do: "kibitz" });
+  });
+
+  it("retreat with R and open the System Menu with F1", () => {
+    expect(press("r")).toEqual({ do: "retreat" });
+    expect(press("F1")).toEqual({ do: "menu" });
+  });
+
   it("move the tank with the arrows after F, until F or Escape, and with A and D at any time", () => {
     expect(press("f")).toEqual({ do: "moving", on: true });
     expect(press("ArrowLeft", false, true)).toEqual({ do: "move", direction: -1 });

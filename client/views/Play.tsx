@@ -24,7 +24,7 @@ interface Props {
  * created and cannot be changed, and for the host the button that starts the game.
  */
 export default function Play({ api, room, localPlayerKey, onSettings }: Props) {
-  const { state, field, bubbles, action, flying } = useFieldView(api, room);
+  const { state, field, bubbles, action, flying, clearTraces } = useFieldView(api, room);
   const [self, setSelf] = useState<number | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -78,6 +78,7 @@ export default function Play({ api, room, localPlayerKey, onSettings }: Props) {
           online
           localPlayerKey={localPlayerKey}
           onAim={setAim}
+          onClear={clearTraces}
           storm={field?.scenery?.sky === "storm"}
           endActions={
             host ? (

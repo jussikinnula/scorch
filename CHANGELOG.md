@@ -24,6 +24,18 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 - The kinds replace the levels Easy, Normal and Hard: a Moron is what Easy was, a Tosser is near Normal but its first shot is a guess, and a Spoiler is Hard that hits more often but does not count viscous air.
 
+## 0.31.0 – 2026-12-09
+
+### Added
+
+- You can retreat from a round, with the R key or from the System Menu: your tank leaves and blows up, nobody gets points for it, and it costs you nothing. It asks first.
+- The System Menu, with F1 or its button: Clear the traces wipes the traces off your field, and the host can end a round with a Mass Kill, where those who are left share the reward and nobody wins.
+- More keys of the original in a round: S chooses a shield and E engages it, T opens the Inventory, U tells the round and the walls, and K answers as the original does.
+
+### Changed
+
+- On a wide screen the choices of Walls and Sky in the settings of a game are on one row.
+
 ## 0.30.0 – 2026-12-09
 
 ### Changed
