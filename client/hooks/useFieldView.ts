@@ -193,5 +193,8 @@ export function useFieldView(api: Api, room: string) {
     }
   });
 
-  return { state, field, bubbles, action: action.current, flying, result };
+  /** Wipes the traces off the field of this view, as Clear Screen of the original does. */
+  const clearTraces = () => action.current.traces.clear();
+
+  return { state, field, bubbles, action: action.current, flying, result, clearTraces };
 }

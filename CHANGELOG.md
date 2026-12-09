@@ -12,6 +12,38 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.33.0 – 2026-12-09
+
+### Added
+
+- Extra Dirt as a setting of a game, off at first as in the original: on, a Dirt Charge throws its dirt half as far again.
+- Talking Tanks as a setting of a game, off at first as in the original: the tanks say a line of their own in a speech bubble when they fire and when they are destroyed, all of them or, in single player, only the computers.
+- Talk Probability as a setting of a game: how often a tank that talks says its line, from 0 to 100 per cent.
+
+## 0.32.0 – 2026-12-09
+
+### Added
+
+- Single player has the computer players of the original: Moron, Shooter, Poolshark, Tosser, Chooser, Spoiler and Cyborg, chosen for each opponent, and Unknown, which is one of them and does not tell which.
+- A Cyborg goes for the tanks that are weak, that lead the game or that have shot at it.
+- The computer tanks are named after their kind.
+
+### Changed
+
+- The kinds replace the levels Easy, Normal and Hard: a Moron is what Easy was, a Tosser is near Normal but its first shot is a guess, and a Spoiler is Hard that hits more often but does not count viscous air.
+
+## 0.31.0 – 2026-12-09
+
+### Added
+
+- You can retreat from a round, with the R key or from the System Menu: your tank leaves and blows up, nobody gets points for it, and it costs you nothing. It asks first.
+- The System Menu, with F1 or its button: Clear the traces wipes the traces off your field, and the host can end a round with a Mass Kill, where those who are left share the reward and nobody wins.
+- More keys of the original in a round: S chooses a shield and E engages it, T opens the Inventory, U tells the round and the walls, and K answers as the original does.
+
+### Changed
+
+- On a wide screen the choices of Walls and Sky in the settings of a game are on one row.
+
 ## 0.30.0 – 2026-12-09
 
 ### Changed

@@ -360,7 +360,10 @@ describe("a hotseat game", () => {
           sky: "random",
           hostile: true,
           bombIcon: "big",
-          uselessItems: false
+          uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100
         }
       });
       window.location.hash = `#/join/${token}`;
@@ -602,7 +605,10 @@ describe("a hotseat game", () => {
           sky: "random",
           hostile: true,
           bombIcon: "big",
-          uselessItems: false
+          uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100
         }
       });
       host.send({ type: "start" });
@@ -648,7 +654,10 @@ describe("a hotseat game", () => {
           sky: "random",
           hostile: true,
           bombIcon: "big",
-          uselessItems: false
+          uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100
         }
       });
       await joinAs("Ann");
@@ -810,7 +819,10 @@ describe("a hotseat game", () => {
           sky: "random",
           hostile: true,
           bombIcon: "big",
-          uselessItems: false
+          uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100
         }
       });
       window.location.hash = `#/join/${token}`;

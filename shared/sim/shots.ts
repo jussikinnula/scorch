@@ -162,6 +162,12 @@ const DISRUPTER_FLASH = 16;
 const CHARGE_CIRCLES = 8;
 /** How far from the end of the turret the dirt of a Dirt Charge starts, in pixels: it is thrown, and does not bury the turret that threw it. */
 const DIRT_CHARGE_START = 24;
+/**
+ * How many times as far a Dirt Charge throws its dirt with Extra Dirt on: half as far again, so the wedge is
+ * as much wider too, and has a little over twice the dirt. Our own value: how much more the original lets out
+ * is not measured.
+ */
+export const EXTRA_DIRT = 1.5;
 /** How fast liquid dirt oozes out of where it landed, in pixels of dirt a second. Our own value. */
 export const POUR_SPEED = 6000;
 /** Over how many columns Napalm rises by a pixel where it lies: it is runnier than liquid dirt. Our own value. */
@@ -864,7 +870,9 @@ function charge(field: FieldState, weapon: Weapon, shot: Shot, events: ShotEvent
   const way = speed > 0 ? { x: shot.vx / speed, y: shot.vy / speed } : { x: 0, y: -1 };
   const narrow = Math.sin(((weapon.spread ?? 30) * Math.PI) / 180);
   // The middle of the last circle is where the circle just reaches the radius of the weapon
-  const far = (blastRadius(weapon) * scaleOf(field)) / (1 + narrow);
+  // With Extra Dirt a Dirt Charge throws further; a charge that destroys dirt is as it was
+  const more = weapon.dirt && field.extraDirt === true ? EXTRA_DIRT : 1;
+  const far = (blastRadius(weapon) * scaleOf(field) * more) / (1 + narrow);
   const ops: TerrainOp[] = [];
   const near = weapon.dirt ? DIRT_CHARGE_START : 0;
   for (let i = 0; i <= CHARGE_CIRCLES; i++) {

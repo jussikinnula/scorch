@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 35;
+export const PROTOCOL_VERSION = 37;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -186,6 +186,17 @@ export type PlayOrder = (typeof PLAY_ORDERS)[number];
 export const SCORING_MODES = ["basic", "standard", "greedy"] as const;
 export type ScoringMode = (typeof SCORING_MODES)[number];
 
+/**
+ * Which tanks say a line by themselves in a speech bubble when they fire and when they are destroyed (the
+ * Talking Tanks of the original): none, those of the computer players, or all. Only single player has
+ * computer players. The lines are our own (shared/talk.ts).
+ */
+export const TALKING_TANKS = ["off", "computers", "all"] as const;
+export type TalkingTanks = (typeof TALKING_TANKS)[number];
+/** How often a tank that talks says its line, in per cent: the range and the default of the original (Talk Probability). */
+export const MAX_TALK_PROBABILITY = 100;
+export const DEFAULT_TALK_PROBABILITY = 100;
+
 export interface RoomSettings {
   /** The room is full, and in the lobby the game starts by itself, when this many have joined. */
   maxPlayers: number;
@@ -251,6 +262,12 @@ export interface RoomSettings {
    * them (isUseless in shared/economy.ts).
    */
   uselessItems: boolean;
+  /** Whether a Dirt Charge lets out more dirt (Extra Dirt): EXTRA_DIRT in shared/sim/shots.ts. */
+  extraDirt: boolean;
+  /** Which tanks say a line by themselves when they fire and when they are destroyed (Talking Tanks). */
+  talkingTanks: TalkingTanks;
+  /** How often a tank that talks says its line, in per cent, from 0 to MAX_TALK_PROBABILITY (Talk Probability). */
+  talkProbability: number;
 }
 
 /**
@@ -314,7 +331,10 @@ export const defaultSettings = (): RoomSettings => ({
   sky: "random",
   hostile: true,
   bombIcon: "big",
-  uselessItems: false
+  uselessItems: false,
+  extraDirt: false,
+  talkingTanks: "off",
+  talkProbability: DEFAULT_TALK_PROBABILITY
 });
 
 /** Everything about a room that everyone in it may know. There are no keys or tokens in it. */
@@ -501,6 +521,8 @@ export interface FieldState {
   gravity?: number;
   /** How far past its sides a projectile is followed, as in the settings of the room. DEFAULT_BORDERS when it is not told. */
   borders?: number;
+  /** Whether a Dirt Charge lets out more dirt, as in the settings of the room. It does not when it is not told. */
+  extraDirt?: boolean;
 }
 
 // The messages
@@ -630,6 +652,18 @@ export type ClientMessage =
    * and the fuel left to the player with "weapons".
    */
   | { type: "move"; direction: -1 | 1 }
+  /**
+   * A player retreats from the round, as with the R of the original: its tank is out of the round and blows
+   * up, and nobody is paid for it or loses anything for it. In the classic mode on its own turn before it
+   * fires, in the live mode at any time.
+   */
+  | { type: "retreat" }
+  /**
+   * The host ends the round with a Mass Kill, as in the System Menu of the original: every tank that is left
+   * is destroyed, and what the last one would have got for surviving is shared evenly between them. Nobody
+   * wins the round. For when those who are left cannot hit each other.
+   */
+  | { type: "massKill" }
   /** A player says something in a speech bubble above the tank. */
   | { type: "say"; text: string };
 
@@ -693,7 +727,10 @@ export type ServerMessage =
    * such a tank is shown coming down under it, to where it now is.
    */
   | { type: "terrain"; changes: TerrainChange[]; tanks: TankState[]; parachutes?: number[] }
-  /** To those who show the playing field, and to the one who said it: a speech bubble. */
+  /**
+   * To those who show the playing field, and to the one who said it: a speech bubble. With Talking Tanks also
+   * a line that a tank says by itself, when it fires or is destroyed.
+   */
   | { type: "say"; id: number; text: string };
 
 // Checking what a client sent. Nothing a client sends is trusted.
@@ -745,7 +782,10 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
     sky,
     hostile,
     bombIcon,
-    uselessItems
+    uselessItems,
+    extraDirt,
+    talkingTanks,
+    talkProbability
   } = value as RoomSettings;
   return (
     isInteger(maxPlayers, MIN_PLAYERS, MAX_PLAYERS) &&
@@ -769,6 +809,9 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
     typeof hostile === "boolean" &&
     BOMB_ICONS.includes(bombIcon) &&
     typeof uselessItems === "boolean" &&
+    typeof extraDirt === "boolean" &&
+    TALKING_TANKS.includes(talkingTanks) &&
+    isInteger(talkProbability, 0, MAX_TALK_PROBABILITY) &&
     (turns === "classic" || turns === "live")
   );
 }
@@ -789,6 +832,8 @@ export function isClientMessage(value: unknown): value is ClientMessage {
     case "lobby":
     case "ready":
     case "lower":
+    case "retreat":
+    case "massKill":
       return true;
     case "fire":
       return (

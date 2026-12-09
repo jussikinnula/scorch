@@ -9,6 +9,7 @@ import {
   MAX_INTEREST,
   MAX_PLAYERS,
   MAX_ROUNDS,
+  MAX_TALK_PROBABILITY,
   MAX_WIND,
   MIN_PLAYERS,
   MIN_ROUNDS,
@@ -16,6 +17,8 @@ import {
   SCORING_MODES,
   SKY_SETTINGS,
   SkySetting,
+  TALKING_TANKS,
+  TalkingTanks,
   WALL_SETTINGS,
   WallSetting,
   BORDERS_STEPS,
@@ -31,6 +34,12 @@ const CASH_STEPS = [0, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 100000
 
 /** How much a press changes the chance that dirt stays in the air, in per cent. */
 const SUSPEND_STEP = 10;
+
+/** How much a press changes how often the tanks talk, in per cent. */
+const TALK_STEP = 10;
+
+/** The choices of Talking Tanks, as in the original. */
+const TALKING_NAMES: Record<TalkingTanks, string> = { off: "Off", computers: "Computers", all: "All" };
 
 /** The names of the skies, as in the original. */
 const SKY_NAMES: Record<SkySetting, string> = {
@@ -308,6 +317,25 @@ export default function LobbySettings({ settings, players, current, change, solo
           </button>
         ))}
       </div>
+      <div className="stepper" role="group" aria-label="Extra dirt">
+        <span>Extra dirt</span>
+        <button
+          type="button"
+          className={`button button--small${settings.extraDirt ? "" : " button--chosen"}`}
+          aria-pressed={!settings.extraDirt}
+          onClick={() => change({ extraDirt: false })}
+        >
+          Off
+        </button>
+        <button
+          type="button"
+          className={`button button--small${settings.extraDirt ? " button--chosen" : ""}`}
+          aria-pressed={settings.extraDirt}
+          onClick={() => change({ extraDirt: true })}
+        >
+          On
+        </button>
+      </div>
       <div className="stepper" role="group" aria-label="Tunneling">
         <span>Tunneling</span>
         <button
@@ -527,6 +555,47 @@ export default function LobbySettings({ settings, players, current, change, solo
           Sold
         </button>
       </div>
+      <div className="stepper" role="group" aria-label="Talking tanks">
+        <span>Talking tanks</span>
+        {/* Only single player has computer players: elsewhere the choice would do nothing */}
+        {TALKING_TANKS.filter((talking) => solo || talking !== "computers").map((talking) => (
+          <button
+            key={talking}
+            type="button"
+            className={`button button--small${settings.talkingTanks === talking ? " button--chosen" : ""}`}
+            aria-pressed={settings.talkingTanks === talking}
+            onClick={() => change({ talkingTanks: talking })}
+          >
+            {TALKING_NAMES[talking]}
+          </button>
+        ))}
+      </div>
+      {settings.talkingTanks !== "off" && (
+        <div className="stepper">
+          <span id="talk-probability">Talk probability</span>
+          <button
+            type="button"
+            className="button button--small"
+            aria-label="Tanks talk less often"
+            onClick={() => change({ talkProbability: Math.max(0, current().talkProbability - TALK_STEP) })}
+            disabled={settings.talkProbability <= 0}
+          >
+            −
+          </button>
+          <output aria-labelledby="talk-probability">{settings.talkProbability} %</output>
+          <button
+            type="button"
+            className="button button--small"
+            aria-label="Tanks talk more often"
+            onClick={() =>
+              change({ talkProbability: Math.min(MAX_TALK_PROBABILITY, current().talkProbability + TALK_STEP) })
+            }
+            disabled={settings.talkProbability >= MAX_TALK_PROBABILITY}
+          >
+            +
+          </button>
+        </div>
+      )}
     </>
   );
 }

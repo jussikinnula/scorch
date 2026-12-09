@@ -14,7 +14,7 @@ The deliberate differences to the original:
 
 | The original                                 | This game                                                                  |
 | -------------------------------------------- | -------------------------------------------------------------------------- |
-| Computer opponents (Moron … Cyborg)          | Only in the single player game: three levels (easy, normal, hard)          |
+| Computer opponents (Moron … Cyborg)          | Only in the single player game: the same seven kinds and Unknown           |
 | Everyone on the same keyboard                | Everyone has a device: a phone or a tablet as a controller, or a browser   |
 | Local play only                              | Two ways to join: hotseat (QR code) and online                             |
 | Simultaneous mode without reload times       | Live mode, where each weapon has its own reload time                       |
@@ -150,7 +150,7 @@ The manual tells the principles of the scoring but no numbers, and nothing about
 
 ### 3.6 Speech bubbles
 
-A dead player can write short texts, which are shown as a speech bubble above the wreck of the tank, both on the big screen and to the online players. This gives the dead something to do until the round ends, and it is the place of the Talking Tanks of the original (the comments of the tanks when they fire and die), with texts of our own and of the players.
+A dead player can write short texts, which are shown as a speech bubble above the wreck of the tank, both on the big screen and to the online players. This gives the dead something to do until the round ends, and it is the place of the Talking Tanks of the original (the comments of the tanks when they fire and die), with texts of our own and of the players. With the setting Talking Tanks on, the tanks also say ready-made lines of our own by themselves, when they fire and when they are destroyed, as often as Talk Probability says; what a player writes always goes first.
 
 It is free text in front of other people, so in public online games it is limited (see 4.8).
 
@@ -340,6 +340,8 @@ All the guidance systems of the original are in the game: Heat Guidance, Ballist
 
 The host chooses the scoring of the original: Basic, Standard or Greedy, with the points measured from the original. The standings show the points each player has scored, or with Greedy scoring its net worth, as the rankings of the original do (docs/ORIGINAL.md, "Scoring").
 
+A player can retreat from a round (`r`, or the System Menu, with a question first), and the System Menu (F1, or its button) has Clear Screen and, for the host, Mass Kill. The keys `s`, `e`, `t`, `u` and `k` of the original work in the online view (docs/ORIGINAL.md, "Keys in a round").
+
 A shield that is up can be taken down with "Lower shield" beside the accessories, as choosing no shield and engaging it does in the original: a tank can then put up another one.
 
 A roller rolls on the Shield or the Heavy Shield of another tank as on ground, as measured from the original: one that comes down on the shield rolls off it and takes nothing from it, and one that rolls to it along the ground explodes where the ring meets the ground (docs/ORIGINAL.md, "Shields").
@@ -358,11 +360,17 @@ Gravity, as a setting from 0.05 to 10 that is 0.2 by default, as in the original
 
 Borders Extend, as a setting from 0 to 10000 that is 75 by default, as in the original: how far past the sides of the field a projectile is followed before it is lost (docs/ORIGINAL.md, "Borders Extend").
 
+The computer players of the original in single player: Moron, Shooter, Poolshark, Tosser, Chooser, Spoiler, Cyborg and Unknown, chosen for each opponent, in place of the three levels (easy, normal, hard) there were. How each aims, chooses its targets and shops is our reading of the manual, as nothing of it was measured (docs/ORIGINAL.md, "The computer players"). A new game has a Moron, a Tosser and a Spoiler, which are what the three levels were.
+
 Computers Buy and Fast Computers, as settings of single player only, kept in the browser and not in the settings of a room: with Computers Buy off the computer players keep their money, and with Fast Computers on the rest of a round goes faster once the human is out of it (docs/ORIGINAL.md, "Play options").
 
 Play Order, as a setting of the classic mode: Random as measured from the original (one player is drawn to go first, and the turn passes from tank to tank from the left to the right), and Losers-First, Winners-First and Round-Robin as its manual tells them (docs/ORIGINAL.md, "Play order").
 
-**Phase 5 – Finishing.** Teams (Standard, Corporate, Vicious), the Synchronous mode, Free Market, the skies and the hostile environment (lightning), sound effects (launches and explosions by weapon, the other events of a round and the flight tone: done, see 3.7), the ready-made comments of the tanks, a spectator mode, the damage of the tank and the DANGER light on the controller (see 4.7). The look of the original for the whole user interface, and a weapon menu of our own in place of the plain dropdown (see 4.7, "The look of the original").
+Extra Dirt, off by default as in the original: on, a Dirt Charge throws its dirt half as far again, a value of our own (docs/ORIGINAL.md, "Weapons").
+
+Talking Tanks (Off, Computers in single player, or All) with Talk Probability, off and 100 by default as in the original: a tank says a line by itself in a speech bubble when it fires and when it is destroyed. The lines are our own, in `shared/talk.ts`, and the server draws them, so that everyone sees the same bubble (docs/ORIGINAL.md, "Play options").
+
+**Phase 5 – Finishing.** Teams (Standard, Corporate, Vicious), the Synchronous mode, Free Market, the skies and the hostile environment (lightning), sound effects (launches and explosions by weapon, the other events of a round and the flight tone: done, see 3.7), the ready-made comments of the tanks (done: Talking Tanks, above), a spectator mode, the damage of the tank and the DANGER light on the controller (see 4.7). The look of the original for the whole user interface, and a weapon menu of our own in place of the plain dropdown (see 4.7, "The look of the original").
 
 Online is phase 3 on purpose: with hotseat the core of the game can be played and tuned in the same room before the demands of a public service come along. The architecture is still the same from the start, so phase 3 is new views and joining logic, not a rewrite.
 

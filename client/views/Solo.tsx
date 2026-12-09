@@ -6,16 +6,27 @@ import TankPicker from "../components/TankPicker";
 import { loadTank, saveTank } from "../session";
 import { toHash } from "../routes";
 import { useMusic } from "../sound/sound";
-import { Difficulty } from "../solo/aim";
-import { ComputerOptions, createSoloMatch, defaultComputerOptions } from "../solo/match";
+import { COMPUTER_KINDS, ComputerChoice, KIND_NAMES } from "../solo/aim";
+import { ComputerOptions, createSoloMatch, DEFAULT_KINDS, defaultComputerOptions } from "../solo/match";
 import Play from "./Play";
 
-/** How good the computer players are: chosen like the other settings, from buttons side by side. */
-const DIFFICULTIES: [Difficulty, string][] = [
-  ["easy", "Easy"],
-  ["normal", "Normal"],
-  ["hard", "Hard"]
-];
+/** What an opponent can be: the kinds of the original from the weakest to the strongest, and Unknown, which does not tell. */
+const CHOICES: ComputerChoice[] = [...COMPUTER_KINDS, "unknown"];
+
+/** What tells that the opponents are not all the same, in the menu that sets them all at once. */
+const MIXED = "mixed";
+
+function KindOptions() {
+  return (
+    <>
+      {CHOICES.map((choice) => (
+        <option key={choice} value={choice}>
+          {KIND_NAMES[choice]}
+        </option>
+      ))}
+    </>
+  );
+}
 
 /**
  * The settings of the original about the computer players, with its names. They are not settings of
@@ -29,7 +40,10 @@ const COMPUTER_OPTIONS: [keyof ComputerOptions, string][] = [
 export default function Solo() {
   const [settings, setSettings] = useState<RoomSettings>(() => ({ ...defaultSettings(), maxPlayers: 4, rounds: 3 }));
   const wanted = useRef(settings);
-  const [difficulty, setDifficulty] = useState<Difficulty>("normal");
+  // One for each opponent there can be: those past the number of opponents keep what they were set to
+  const [kinds, setKinds] = useState<ComputerChoice[]>(() => [...DEFAULT_KINDS]);
+  const opponents = kinds.slice(0, settings.maxPlayers - 1);
+  const same = opponents.every((kind) => kind === opponents[0]);
   const [computers, setComputers] = useState(defaultComputerOptions);
   const [tank, setTank] = useState(loadTank);
   const [match, setMatch] = useState<ReturnType<typeof createSoloMatch> | null>(null);
@@ -62,24 +76,45 @@ export default function Solo() {
           event.preventDefault();
           if (current.current) return;
           saveTank(tank);
-          current.current = createSoloMatch(wanted.current, difficulty, { tank, ...computers });
+          current.current = createSoloMatch(wanted.current, kinds, { tank, ...computers });
           setMatch(current.current);
         }}
       >
         <TankPicker value={tank} onChange={setTank} />
         <div className="screen__controls">
-          <div className="stepper" role="group" aria-label="Difficulty">
-            <span>Difficulty</span>
-            {DIFFICULTIES.map(([level, name]) => (
-              <button
-                key={level}
-                type="button"
-                className={`button button--small${difficulty === level ? " button--chosen" : ""}`}
-                aria-pressed={difficulty === level}
-                onClick={() => setDifficulty(level)}
+          <div className="solo__kinds" role="group" aria-label="Computer opponents">
+            <label className="solo__kind solo__kind--all">
+              <span>All computers</span>
+              <select
+                className="weapon__select"
+                value={same ? opponents[0] : MIXED}
+                onChange={(event) => {
+                  const kind = event.target.value as ComputerChoice;
+                  setKinds((now) => now.map(() => kind));
+                }}
               >
-                {name}
-              </button>
+                {!same && (
+                  <option value={MIXED} disabled>
+                    Mixed
+                  </option>
+                )}
+                <KindOptions />
+              </select>
+            </label>
+            {opponents.map((kind, index) => (
+              <label key={index} className="solo__kind">
+                <span>Computer {index + 1}</span>
+                <select
+                  className="weapon__select"
+                  value={kind}
+                  onChange={(event) => {
+                    const chosen = event.target.value as ComputerChoice;
+                    setKinds((now) => now.map((old, at) => (at === index ? chosen : old)));
+                  }}
+                >
+                  <KindOptions />
+                </select>
+              </label>
             ))}
           </div>
           {COMPUTER_OPTIONS.map(([option, name]) => (

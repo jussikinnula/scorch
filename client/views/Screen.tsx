@@ -14,6 +14,7 @@ import { useFieldView } from "../hooks/useFieldView";
 import { trackOf } from "../sound/music";
 import { useMusic } from "../sound/sound";
 import SoundControls from "../components/SoundControls";
+import SystemMenu from "../components/SystemMenu";
 import { formatCode } from "../code";
 import { toUrl } from "../routes";
 import { loadHostKey, saveHostKey } from "../session";
@@ -36,7 +37,7 @@ const PROBLEMS: Record<Problem, string> = {
 
 /** The big screen of a hotseat game: the lobby with the QR code, and later the playing field. */
 export default function Screen({ api, room, playerTesting = false }: Props) {
-  const { state, field, bubbles, action, flying, result } = useFieldView(api, room);
+  const { state, field, bubbles, action, flying, result, clearTraces } = useFieldView(api, room);
   // The big screen plays the music of the game for everyone in the room
   // At the end of a game the big screen celebrates the winner, or plays the music of a draw when there is none
   const drawn = state?.phase === "finished" && !overallWinner(state.players, state.settings.scoring);
@@ -181,7 +182,11 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
         </ul>
         {/* The wind is written in the corner of the field, as in the original */}
         <Wind wind={state.wind} className="visually-hidden" />
-        <SoundControls className="game__sound" />
+        <div className="game__sound">
+          {/* The host of a hotseat game is its screen: Clear Screen and Mass Kill are here */}
+          <SystemMenu onClear={clearTraces} onMassKill={result ? undefined : () => api.send({ type: "massKill" })} />
+          <SoundControls />
+        </div>
         {state.turn && !result && (
           <p className="game__turn" role="status" aria-label="Turn">
             {players.find((player) => player.id === state.turn?.player)?.name}

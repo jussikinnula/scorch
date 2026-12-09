@@ -10,7 +10,7 @@ import {
 } from "../../shared/protocol";
 import { createRandom } from "../../shared/sim/random";
 import { Api } from "../hooks/useApiConnection";
-import { AimRequest, Attempt, chooseAim, Difficulty } from "./aim";
+import { AimRequest, Attempt, chooseAim, ComputerChoice, ComputerKind, drawKinds, KIND_NAMES, SIMULATES } from "./aim";
 import { chooseShopping, chooseWeapon } from "./shop";
 
 const HUMAN = "human";
@@ -29,12 +29,32 @@ export interface ComputerOptions {
 
 export const defaultComputerOptions = (): ComputerOptions => ({ computersBuy: true, fastComputers: false });
 
+/**
+ * What the opponents of a new single player game are: the three first are one of each of the levels the game had
+ * before the kinds (Moron, Tosser and Spoiler were Easy, Normal and Hard), then the other kinds, and Tossers after them.
+ */
+export const DEFAULT_KINDS: readonly ComputerChoice[] = [
+  "moron",
+  "tosser",
+  "spoiler",
+  "shooter",
+  "chooser",
+  "poolshark",
+  "cyborg",
+  "tosser",
+  "tosser"
+];
+
 const humanIsOut = (field: FieldState) => field.tanks.some((tank) => tank.id === 0 && tank.energy <= 0);
 
-/** A private rules-engine instance for one browser tab. Its members never have network connections. */
+/**
+ * A private rules-engine instance for one browser tab. Its members never have network connections.
+ *
+ * @param choices What each opponent is, in order, or one choice for all of them. Those that are not told are as in DEFAULT_KINDS.
+ */
 export function createSoloMatch(
   settings: RoomSettings,
-  difficulty: Difficulty,
+  choices: ComputerChoice | readonly ComputerChoice[],
   options?: RoomsOptions<string> & {
     /** The tank of the human player. */
     tank?: TankType;
@@ -44,9 +64,20 @@ export function createSoloMatch(
   // The rules run the flights faster and the computers think for a shorter time, but in the same order
   const hurried = (current: FieldState) => fastComputers && humanIsOut(current);
   const listeners = new Set<(message: ServerMessage) => void>();
-  const bots = Array.from({ length: settings.maxPlayers - 1 }, (_, index) => `Computer ${index + 1}`);
-  const members = [HUMAN, ...bots];
   const random = createRandom(options?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0]);
+  const chosen = Array.from({ length: settings.maxPlayers - 1 }, (_, index) =>
+    typeof choices === "string" ? choices : (choices[index] ?? DEFAULT_KINDS[index % DEFAULT_KINDS.length])
+  );
+  /** The kind of each opponent, by the id of its player (the human is 0). What an Unknown is stays here: nothing shows it. */
+  const kinds: ComputerKind[] = drawKinds(chosen, random);
+  const kindOf = (id: number) => kinds[id - 1] ?? "tosser";
+  // A computer player has the name of its kind, as in the original; an Unknown does not tell
+  const bots = chosen.map((choice, index) => `${choice === "unknown" ? "Computer" : KIND_NAMES[choice]} ${index + 1}`);
+  const members = [HUMAN, ...bots];
+  /** For the Cyborgs: the energy each computer tank had last, who had shots in the air last, and who has hurt whom in this round. */
+  const energies = new Map<number, number>();
+  const attackers = new Map<number, Set<number>>();
+  let flying: number[] = [];
   const attempts = new Map<number, Attempt>();
   const active = new Map<number, Attempt>();
   let roundOver = false;
@@ -74,6 +105,16 @@ export function createSoloMatch(
       if (closed) return;
       if (member !== HUMAN) {
         if (message.type === "weapons") botWeapons.set(member, { ...message.counts });
+        if (message.type === "energy") {
+          // Nothing tells a tank who hurt it: it blames those whose shots were in the air last
+          const id = members.indexOf(member);
+          if (message.energy < (energies.get(id) ?? message.energy)) {
+            const blamed = attackers.get(id) ?? new Set<number>();
+            for (const owner of flying) if (owner !== id) blamed.add(owner);
+            attackers.set(id, blamed);
+          }
+          energies.set(id, message.energy);
+        }
         if (message.type === "reload") {
           reloadUntil.set(member, Date.now() + message.time);
           cancelBot(members.indexOf(member));
@@ -88,6 +129,9 @@ export function createSoloMatch(
           field = undefined;
           active.clear();
           attempts.clear();
+          energies.clear();
+          attackers.clear();
+          flying = [];
           roundOver = false;
         }
         state = message.state;
@@ -104,6 +148,7 @@ export function createSoloMatch(
         for (const attempt of active.values()) attempt.impactX = message.x;
       }
       if (message.type === "shots") {
+        if (message.shots.length > 0) flying = [...new Set(message.shots.map(({ owner }) => owner))];
         for (const [shooter, attempt] of active) {
           const shot = message.shots.find(({ owner }) => owner === shooter);
           if (shot) attempt.impactX = shot.x;
@@ -118,7 +163,8 @@ export function createSoloMatch(
       else if (message.type === "beam" && message.weapon === "lightning") openingLightning = message;
     },
     () => {},
-    { ...roomOptions, fastForward: hurried }
+    // The rules are told who the computers are, for Talking Tanks set to Computers
+    { ...roomOptions, fastForward: hurried, isComputer: (member) => member !== HUMAN }
   );
 
   function cancelBot(id: number) {
@@ -135,9 +181,10 @@ export function createSoloMatch(
       shopProcessed = true;
       for (const bot of bots) {
         const counts = botWeapons.get(bot) ?? {};
+        const kind = kindOf(members.indexOf(bot));
         const money = state.players.find((player) => members[player.id] === bot)?.money ?? 0;
         // Without Computers Buy a computer player keeps its money, and fires what it has
-        const wanted = computersBuy ? chooseShopping(difficulty, money, settings.armsLevel, counts, random) : [];
+        const wanted = computersBuy ? chooseShopping(kind, money, settings.armsLevel, counts, random) : [];
         for (const item of wanted) rules.handle(bot, { type: "buy", weapon: item });
         rules.handle(bot, { type: "ready" });
       }
@@ -158,6 +205,12 @@ export function createSoloMatch(
     for (const id of ready) if (!pending.has(id) && field) scheduleBot(id, field);
   }
 
+  /** The player who leads the game, for a Cyborg to go for: the first in the ranking, once someone has won or scored. Not the Cyborg itself. */
+  function leaderFor(id: number) {
+    const first = [...(state?.players ?? [])].sort((a, b) => b.wins - a.wins || b.score - a.score)[0];
+    return first && first.id !== id && (first.wins > 0 || first.score > 0) ? first.id : undefined;
+  }
+
   function scheduleBot(id: number, current: FieldState) {
     const member = members[id];
     const delay = hurried(current) ? FAST_BOT_DELAY : BOT_DELAY;
@@ -165,13 +218,16 @@ export function createSoloMatch(
     const timer = setTimeout(() => {
       if (!field || closed) return;
       const counts = botWeapons.get(member) ?? {};
-      const weapon = chooseWeapon(difficulty, counts, random);
+      const kind = kindOf(id);
+      const weapon = chooseWeapon(kind, counts, random);
       const request: AimRequest = {
         field,
         shooter: id,
-        difficulty,
+        kind,
         weapon,
         attempt: attempts.get(id),
+        leader: kind === "cyborg" ? leaderFor(id) : undefined,
+        attackers: kind === "cyborg" ? [...(attackers.get(id) ?? [])] : undefined,
         seed: Math.floor(random() * 2 ** 32)
       };
       const fire = (aim: ReturnType<typeof chooseAim>) => {
@@ -185,8 +241,10 @@ export function createSoloMatch(
         rules.handle(member, { type: "aim", angle, power });
         rules.handle(member, { type: "fire" });
       };
-      const fallback = () => fire(chooseAim({ ...request, difficulty: difficulty === "hard" ? "normal" : difficulty }));
-      if (difficulty === "hard" && typeof Worker !== "undefined") {
+      // Without a worker the kinds that try their shots out would stop the page while they think: they aim
+      // without trying, shot by shot as a Tosser where they would have tried
+      const fallback = () => fire(chooseAim({ ...request, simulate: false }));
+      if (SIMULATES.includes(kind) && typeof Worker !== "undefined") {
         try {
           const worker = new Worker(new URL("./aim.worker.ts", import.meta.url), { type: "module" });
           job.worker = worker;
