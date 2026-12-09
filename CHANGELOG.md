@@ -12,6 +12,14 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.31.0 – 2026-12-09
+
+### Added
+
+- You can retreat from a round, with the R key or from the System Menu: your tank leaves and blows up, nobody gets points for it, and it costs you nothing. It asks first.
+- The System Menu, with F1 or its button: Clear the traces wipes the traces off your field, and the host can end a round with a Mass Kill, where those who are left share the reward and nobody wins.
+- More keys of the original in a round: S chooses a shield and E engages it, T opens the Inventory, U tells the round and the walls, and K answers as the original does.
+
 ## 0.30.0 – 2026-12-09
 
 ### Changed
