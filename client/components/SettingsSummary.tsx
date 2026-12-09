@@ -26,7 +26,11 @@ export function describeSettings(settings: RoomSettings): string[] {
     ...(settings.sky !== "random" ? [`${settings.sky} sky`] : []),
     ...(settings.hostile ? [] : ["harmless skies"]),
     ...(settings.bombIcon !== "big" ? [`${settings.bombIcon} shots`] : []),
-    ...(settings.uselessItems ? ["useless items sold"] : [])
+    ...(settings.uselessItems ? ["useless items sold"] : []),
+    ...(settings.extraDirt ? ["extra dirt"] : []),
+    ...(settings.talkingTanks === "all"
+      ? [`talking tanks${settings.talkProbability < 100 ? `, ${settings.talkProbability} % of the time` : ""}`]
+      : [])
   ];
 }
 
