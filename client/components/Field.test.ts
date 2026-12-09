@@ -689,6 +689,13 @@ describe("ballLook", () => {
     }
   });
 
+  it("draws the last, large ball of a Funky Bomb as plasma, and as the nukes at the other Scales", () => {
+    expect(ballLook("funky-bomb", "normal", true)).toBe("plasma");
+    expect(ballLook("funky-bomb", "medium", true)).toBe("shaded");
+    expect(ballLook("funky-bomb", "large", true)).toBe("shaded");
+    expect(ballLook("funky-bomb", "normal", false)).toBe("funky");
+  });
+
   it("keeps the look of the other weapons at every Scale", () => {
     for (const scale of EXPLOSION_SCALES) {
       expect(ballLook("plasma-blast", scale)).toBe("plasma");

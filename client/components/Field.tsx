@@ -19,6 +19,7 @@ import {
   DEATH_BEAM_TIME,
   EXPLOSION_GROWTH,
   explosionTime,
+  isFunkyLast,
   fallSeconds,
   FALL_GRAVITY
 } from "../../shared/sim/shots";
@@ -531,11 +532,15 @@ export type BallLook = "plasma" | "shaded" | "funky" | "fire";
  * How the ball of a weapon is drawn at a Scale of the explosions. As measured in the original
  * (docs/ORIGINAL.md, "The sizes of the explosions"), a Baby Nuke and a Nuke are a ball of plasma, clouds
  * whose colours run, only at Normal: at Medium and Large they are a ball of bands that shade from red
- * to black. The Plasma Blast was not measured at Medium and Large, and stays plasma.
+ * to black. The Plasma Blast was not measured at Medium and Large, and stays plasma. The last, large ball of
+ * a Funky Bomb is a ball of plasma too ("The Funky Bomb"): it was measured at Normal only, and at Medium and
+ * Large it is drawn as the nukes are there.
+ *
+ * @param last Whether it is the last ball of a Funky Bomb.
  */
-export function ballLook(weapon: string, scale: ExplosionScale = "normal"): BallLook {
+export function ballLook(weapon: string, scale: ExplosionScale = "normal", last = false): BallLook {
   if (weapon === "plasma-blast") return "plasma";
-  if (weapon === "baby-nuke" || weapon === "nuke") return scale === "normal" ? "plasma" : "shaded";
+  if (weapon === "baby-nuke" || weapon === "nuke" || last) return scale === "normal" ? "plasma" : "shaded";
   return findWeapon(weapon)?.kind === "funky" ? "funky" : "fire";
 }
 
@@ -1195,15 +1200,17 @@ function drawAction(
     context.fill();
   }
 
-  action.explosions = action.explosions.filter(
-    (explosion) => now - explosion.at < explosionTime(explosion.radius, explosion.weapon)
-  );
+  // The last ball of a Funky Bomb is plasma, and lingers as plasma does
+  const lasts = (explosion: Action["explosions"][number]) =>
+    explosionTime(explosion.radius, explosion.weapon, isFunkyLast(explosion, scale));
+  action.explosions = action.explosions.filter((explosion) => now - explosion.at < lasts(explosion));
   for (const explosion of action.explosions) {
     if (!showsExplosion(explosion.weapon)) continue;
     // The ball of fire grows fast to its full size and then fades
-    const age = (now - explosion.at) / explosionTime(explosion.radius, explosion.weapon);
+    const last = isFunkyLast(explosion, scale);
+    const age = (now - explosion.at) / lasts(explosion);
     const radius = Math.max(1, explosion.radius * Math.min(1, age / EXPLOSION_GROWTH));
-    const look = ballLook(explosion.weapon, scale);
+    const look = ballLook(explosion.weapon, scale, last);
     if (look === "plasma") {
       // A ball of plasma, as in the original: red clouds whose colours run. It fades only at the very end.
       context.globalAlpha = Math.min(1, (1 - age) * 3);

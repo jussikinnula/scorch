@@ -1279,6 +1279,15 @@ describe("Rooms", () => {
           .filter((part) => part !== undefined)
           .sort((a, b) => a - b)
       ).toEqual(Array.from({ length: bombs }, (_, part) => part));
+      // The last, large ball is told as an explosion of the weapon, twice as large as the first. While it waits
+      // for the bombs it is not in the air: only the Funky Bomb and its bombs are told as projectiles
+      const whole = blasts.filter((blast) => blast.part === undefined);
+      expect(whole.map((blast) => blast.radius)).toEqual([40, 80]);
+      expect(blasts[blasts.length - 1]).toMatchObject({ x: whole[0].x, y: whole[0].y, radius: 80 });
+      const funky = all(screen, "shots").flatMap((message) =>
+        message.shots.filter((shot) => shot.weapon === "funky-bomb")
+      );
+      expect(new Set(funky.map((shot) => shot.id)).size).toBe(1 + bombs);
     });
 
     it("tells a roller as landed once it rolls, so that only its flight is traced", () => {

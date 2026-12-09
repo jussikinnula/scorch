@@ -24,6 +24,7 @@ import {
   FUNKY_GAP,
   funkyCount,
   funkyUp,
+  isFunkyLast,
   GRAVITY,
   borderOf,
   gravityOf,
@@ -1312,14 +1313,15 @@ describe("the weapons of the fourth phase", () => {
     expect(missile[0]).toMatchObject({ x: 640, y: FIELD_HEIGHT });
 
     const funky = explosions(play(field, falling("funky-bomb", 640)));
-    expect(funky).toHaveLength(1 + funkyCount(1, 640));
+    expect(funky).toHaveLength(2 + funkyCount(1, 640));
     expect(funky[0]).toMatchObject({ x: 640, y: FIELD_HEIGHT });
   });
 
   it.each([
     ["baby-missile", 1],
     ["missile", 1],
-    ["funky-bomb", 1 + funkyCount(1, 640)],
+    // Its first ball, its bombs and its last ball
+    ["funky-bomb", 2 + funkyCount(1, 640)],
     ["deaths-head", 9]
   ])("opens each %s crater at full size and settles only after the last blast", (weapon, count) => {
     const field = flatField(600, [
@@ -1339,7 +1341,7 @@ describe("the weapons of the fourth phase", () => {
       shots = result.shots.filter((shot) => !shot.death);
       for (const event of result.events) {
         if (event.event === "explode") {
-          const duration = explosionTime(event.radius, weapon);
+          const duration = explosionTime(event.radius, weapon, isFunkyLast(event));
           const stepsAt = (ms: number) => step + Math.ceil(((ms + SHOTS_INTERVAL) * STEPS_PER_SECOND) / 1000);
           peakSteps.push(stepsAt(duration * EXPLOSION_GROWTH));
           lastFade = Math.max(lastFade, stepsAt(duration));
@@ -1401,14 +1403,64 @@ describe("the weapons of the fourth phase", () => {
   it("throw bombs around where a Funky Bomb hits: each explodes where it comes down", () => {
     const field = flatField(600);
     const blasts = explosions(play(field, falling("funky-bomb", 640)));
-    expect(blasts).toHaveLength(1 + funkyCount(1, 640));
+    expect(blasts).toHaveLength(2 + funkyCount(1, 640));
     expect(blasts[0]).toMatchObject({ x: 640, y: 600, radius: 40 });
-    const thrown = blasts.slice(1).map((blast) => blast.x);
+    const thrown = blasts.slice(1, -1).map((blast) => blast.x);
     // To places of their own, but for two that may come down together, and never further than the furthest a bomb is thrown
     expect(new Set(thrown).size).toBeGreaterThanOrEqual(thrown.length - 1);
     for (const x of thrown) expect(Math.abs(x - 640)).toBeLessThan(FUNKY_FURTHEST + 60);
     // The same bomb at the same place scatters the same way
     expect(explosions(play(flatField(600), falling("funky-bomb", 640)))).toEqual(blasts);
+  });
+
+  it("set off a last, large ball where a Funky Bomb hit, when the balls of its bombs are gone, as the original", () => {
+    const field = flatField(600);
+    let shots: Shot[] = [falling("funky-bomb", 640)];
+    let id = 1;
+    const seen: { step: number; weapon: string; radius: number; part?: number; x: number; y: number }[] = [];
+    const carved: { step: number; r: number }[] = [];
+    let settled = -1;
+    for (let step = 0; shots.length > 0 && step < STEPS_PER_SECOND * 30; step++) {
+      const result = stepShots(field, shots, () => ++id);
+      shots = result.shots;
+      for (const event of result.events) {
+        if (event.event === "explode") seen.push({ step, ...event });
+        if (event.event !== "terrain") continue;
+        for (const op of event.ops) {
+          if (op.op === "carve") carved.push({ step, r: op.r });
+          if (op.op === "settle") settled = step;
+        }
+      }
+    }
+    const last = seen[seen.length - 1];
+    // Twice the radius of the first ball: 40 pixels of the original against 20
+    expect(seen[0]).toMatchObject({ x: 640, y: 600, radius: 40 });
+    expect(last).toMatchObject({ x: 640, y: 600, radius: 80 });
+    expect(last.part).toBeUndefined();
+    expect(isFunkyLast(last)).toBe(true);
+    expect(seen.filter((blast) => isFunkyLast(blast))).toHaveLength(1);
+    // Only when every ball before it has been shown to its end
+    for (const blast of seen.slice(0, -1)) {
+      const fades = blast.step + Math.floor((explosionTime(blast.radius, "funky-bomb") * STEPS_PER_SECOND) / 1000);
+      expect(last.step).toBeGreaterThanOrEqual(fades);
+    }
+    // It digs a crater of its size, and the dirt falls only after it
+    const crater = carved[carved.length - 1];
+    expect(crater.r).toBe(80);
+    expect(crater.step).toBeGreaterThan(last.step);
+    expect(settled).toBeGreaterThan(crater.step);
+    expect(field.terrain[640 + 70][0]).toBeGreaterThan(600);
+  });
+
+  it("tell the last ball of a Funky Bomb from its other balls at every Scale", () => {
+    for (const scale of ["normal", "medium", "large"] as const) {
+      const factor = SCALE_FACTORS[scale];
+      expect(isFunkyLast({ weapon: "funky-bomb", radius: 80 * factor }, scale)).toBe(true);
+      // The first ball, and a bomb as large as they come
+      expect(isFunkyLast({ weapon: "funky-bomb", radius: 40 * factor }, scale)).toBe(false);
+      expect(isFunkyLast({ weapon: "funky-bomb", radius: 80 * factor, part: 2 }, scale)).toBe(false);
+      expect(isFunkyLast({ weapon: "baby-nuke", radius: 80 * factor }, scale)).toBe(false);
+    }
   });
 
   it("throws from five to ten bombs from a Funky Bomb, as the original", () => {
@@ -1491,10 +1543,10 @@ describe("the weapons of the fourth phase", () => {
   it("do not set off the bombs of a Funky Bomb at the tank it hit: they fly out of it first", () => {
     const field = flatField(600, [{ x: 100 }, { x: 700 }]);
     const blasts = explosions(play(field, falling("funky-bomb", 700)));
-    expect(blasts).toHaveLength(1 + funkyCount(1, 700));
-    expect(blasts.slice(1).filter((blast) => Math.abs(blast.x - 700) > TANK_WIDTH / 2).length).toBeGreaterThanOrEqual(
-      funkyCount(1, 700) - 2
-    );
+    expect(blasts).toHaveLength(2 + funkyCount(1, 700));
+    expect(
+      blasts.slice(1, -1).filter((blast) => Math.abs(blast.x - 700) > TANK_WIDTH / 2).length
+    ).toBeGreaterThanOrEqual(funkyCount(1, 700) - 2);
   });
 
   it("set off each bomb of a Funky Bomb, also one thrown from inside a slope that it does not come out of", () => {
@@ -1504,7 +1556,7 @@ describe("the weapons of the fourth phase", () => {
     const field = flatField(600);
     field.terrain = field.terrain.map((_, x) => [Math.round(540 + 170 * Math.sin(x * 0.022 + 94)), FIELD_HEIGHT]);
     const blasts = explosions(play(field, { id: 94, owner: 0, weapon: "funky-bomb", x: 338, y: 0, vx: 0, vy: 0 }));
-    expect(blasts).toHaveLength(1 + funkyCount(94, 338));
+    expect(blasts).toHaveLength(2 + funkyCount(94, 338));
   });
 
   it("do nothing with a smoke tracer", () => {
@@ -1646,14 +1698,15 @@ describe("the weapons of the fourth phase", () => {
   it("tell which bomb of a Funky Bomb each explosion is of, and not for the one where it hit", () => {
     const blasts = explosions(play(flatField(600), falling("funky-bomb", 640)));
     expect(blasts[0].part).toBeUndefined();
+    expect(blasts[blasts.length - 1].part).toBeUndefined();
     expect(
       blasts
-        .slice(1)
+        .slice(1, -1)
         .map((blast) => blast.part)
         .sort()
     ).toEqual(Array.from({ length: funkyCount(1, 640) }, (_, part) => part));
     // The bombs are of different sizes, around that of the first explosion
-    const sizes = blasts.slice(1).map((blast) => blast.radius);
+    const sizes = blasts.slice(1, -1).map((blast) => blast.radius);
     expect(new Set(sizes).size).toBeGreaterThan(2);
     for (const size of sizes) {
       expect(size).toBeGreaterThanOrEqual(28);
@@ -2281,11 +2334,13 @@ describe("the explosion of a destroyed tank", () => {
   it("throws the bombs of a Funky Bomb out of the tank", () => {
     const { field, shot } = dying("funky-bomb");
     const blasts = run(field, [shot]).filter((event) => event.event === "explode");
-    expect(blasts).toHaveLength(1 + funkyCount(shot.id, 600));
+    expect(blasts).toHaveLength(2 + funkyCount(shot.id, 600));
     expect(blasts[0]).toMatchObject({ x: 600, weapon: "funky-bomb" });
-    expect(new Set(blasts.slice(1).map((blast) => blast.event === "explode" && blast.x)).size).toBe(
+    expect(new Set(blasts.slice(1, -1).map((blast) => blast.event === "explode" && blast.x)).size).toBe(
       funkyCount(shot.id, 600)
     );
+    // And the last, large ball where the tank was
+    expect(blasts[blasts.length - 1]).toMatchObject({ x: 600, weapon: "funky-bomb", radius: 80 });
   });
 
   it("burns in Napalm that spills from the tank", () => {
@@ -2396,7 +2451,7 @@ describe("the size of the explosions", () => {
     const radii: number[] = [];
     const sizes = (scale: FieldState["scale"], x = 640) =>
       blastAt("funky-bomb", scale, x)
-        .blasts.slice(1)
+        .blasts.slice(1, -1)
         .map((blast) => blast.radius)
         .sort((a, b) => a - b);
     for (let x = 300; x < 1000; x += 50) radii.push(...sizes("normal", x));

@@ -135,6 +135,25 @@ export const FUNKY_FLIGHT = (2 * FUNKY_UP_BOTTOM * ORIGINAL_SCALE) / ORIGINAL_ST
 export const FUNKY_GAP = 0.15;
 /** The furthest a Funky Bomb throws a bomb over level ground, in pixels. */
 export const FUNKY_FURTHEST = FUNKY_ASIDE * FUNKY_FLIGHT;
+/**
+ * How large the last ball of a Funky Bomb is, as a multiple of the radius of the weapon: when the balls of its
+ * bombs are gone, one more explosion goes off where the Funky Bomb hit, of a radius of 40 pixels of the original
+ * against the 20 of the first. Measured from the original, with its crater and what it takes from a tank
+ * (docs/ORIGINAL.md, "The Funky Bomb").
+ */
+export const FUNKY_LAST = 2;
+/**
+ * Whether an explosion is the last, large ball of a Funky Bomb: it is told as any explosion of the weapon, and is
+ * known by its size. The bombs have a number of their own, and the first ball is of the radius of the weapon.
+ */
+export function isFunkyLast(
+  explosion: { weapon: string; radius: number; part?: number },
+  scale: ExplosionScale = "normal"
+) {
+  const weapon = findWeapon(explosion.weapon);
+  if (weapon?.kind !== "funky" || explosion.part !== undefined) return false;
+  return explosion.radius > (blastRadius(weapon) * SCALE_FACTORS[scale] * (1 + FUNKY_LAST)) / 2;
+}
 /** How close to the turret a charge starts to destroy dirt from, as the radius of what is destroyed there, in pixels. */
 const CHARGE_START = 8;
 /** How large the flash of an Earth Disrupter is shown, in pixels. It destroys nothing. */
@@ -256,9 +275,14 @@ export const fallSeconds = (fall: number, parachute = false) =>
 /** The fraction of the animation spent growing to full radius. */
 export const EXPLOSION_GROWTH = 0.25;
 
-/** Plasma clouds linger longer than the other explosions. */
-export function explosionTime(radius: number, weapon?: string) {
-  return (400 + radius * 5) * (weapon === "nuke" || weapon === "baby-nuke" || weapon === "plasma-blast" ? 2 : 1);
+/**
+ * Plasma clouds linger longer than the other explosions.
+ *
+ * @param plasma Whether it is a ball of plasma of a weapon that otherwise has none: the last ball of a Funky Bomb.
+ */
+export function explosionTime(radius: number, weapon?: string, plasma = false) {
+  const lingers = plasma || weapon === "nuke" || weapon === "baby-nuke" || weapon === "plasma-blast";
+  return (400 + radius * 5) * (lingers ? 2 : 1);
 }
 
 /**
@@ -342,6 +366,11 @@ export interface Shot {
   part?: number;
   /** How large the explosion of such a bomb is, as a multiple of that of the weapon: they are of different sizes. */
   size?: number;
+  /**
+   * The last, large ball of a Funky Bomb, which waits where the Funky Bomb went off: it goes off when the bombs
+   * have all gone off and their balls are gone.
+   */
+  last?: boolean;
   /**
    * Napalm that has landed and spills out: how much of it there is, and the tops of the ground it
    * flows over.
@@ -556,7 +585,8 @@ function detonate(
   events: ShotEvent[],
   world: World,
   r = blastRadius(weapon),
-  part?: number
+  part?: number,
+  plasma = false
 ) {
   const by = shot.owner;
   if (weapon.kind === "tracer") return;
@@ -587,7 +617,7 @@ function detonate(
   if (["blast", "mirv", "funky", "leapfrog", "roller"].includes(weapon.kind)) {
     // The crater opens at full radius. The tanks lose their energy when the blast has faded, so that
     // nothing is seen to be hurt before the explosion is over, and gravity waits for the fade too.
-    const duration = explosionTime(r, weapon.id);
+    const duration = explosionTime(r, weapon.id, plasma);
     const steps = stepsAt(duration);
     world.settleAfterBlast(
       at,
@@ -1031,7 +1061,7 @@ export const funkyCount = (id: number, x: number) =>
 /**
  * A Funky Bomb throws bombs from where it went off: each of them explodes where it comes down. As in the original
  * (docs/ORIGINAL.md, "The Funky Bomb") they all rise as high, the higher the lower on the field it went off, and
- * each goes sideways at a speed of its own.
+ * each goes sideways at a speed of its own. With them comes the last, large ball, which waits for them.
  */
 function funkyBombs(
   field: FieldState,
@@ -1041,7 +1071,8 @@ function funkyBombs(
   nextId: () => number
 ): Shot[] {
   const up = funkyUp(field, at.y);
-  return Array.from({ length: funkyCount(shot.id, at.x) }, (_, i) => {
+  const blastGroup = shot.blastGroup ?? shot.id;
+  const bombs = Array.from({ length: funkyCount(shot.id, at.x) }, (_, i): Shot => {
     // From six tenths of the size of the weapon to a fifth larger: radii of 12 to 24 pixels of the
     // original at Normal, as measured
     const size = 0.6 + 0.6 * scatter(shot.id + 1, at.x, i);
@@ -1053,7 +1084,7 @@ function funkyBombs(
       ...at,
       id: nextId(),
       weapon: weapon.id,
-      blastGroup: shot.blastGroup ?? shot.id,
+      blastGroup,
       warhead: true,
       leaving: blastRadius(weapon) * scaleOf(field),
       part: i,
@@ -1064,6 +1095,17 @@ function funkyBombs(
       vy: -up
     };
   });
+  const last: Shot = {
+    id: nextId(),
+    owner: shot.owner,
+    weapon: weapon.id,
+    blastGroup,
+    last: true,
+    ...at,
+    vx: 0,
+    vy: 0
+  };
+  return [...bombs, last];
 }
 
 /**
@@ -1339,6 +1381,20 @@ export function stepShots(
         }
       }
       flying.push({ ...shot, settlement: { ...shot.settlement, steps: Math.max(0, steps - 1) } });
+      continue;
+    }
+    if (shot.last) {
+      // The last ball of a Funky Bomb goes off when nothing else of the Funky Bomb is in the air or seen
+      const others = [...flying, ...shots.slice(index + 1)].some(
+        (other) =>
+          other.blastGroup === shot.blastGroup && !other.last && (!other.settlement || other.settlement.steps > 0)
+      );
+      if (others) flying.push(shot);
+      else {
+        const at = { x: Math.round(shot.x), y: Math.round(shot.y) };
+        const weapon = findWeapon(shot.weapon) ?? WEAPONS[0];
+        detonate(field, weapon, at, shot, events, world, blastRadius(weapon) * FUNKY_LAST, undefined, true);
+      }
       continue;
     }
     if (shot.wait) {
