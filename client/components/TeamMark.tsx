@@ -1,22 +1,26 @@
 import React from "react";
 
-import { emblemDots, TEAM_LIST, teamName } from "../../shared/teams";
+import { EMBLEM_SIZE, TEAM_LIST, teamName } from "../../shared/teams";
 
-/** The emblem of a team as a picture: its dots in the colour of the team. */
+/**
+ * The emblem of a team as a picture: its shapes in the colours of the team, with a dark edge around its outline.
+ *
+ * @param title What the picture is, for where the name of the team is not written beside it.
+ */
 export function Emblem({ team, title }: { team: number; title?: string }) {
-  const size = TEAM_LIST[0].emblem.length;
+  const { emblem, colours } = TEAM_LIST[team] ?? TEAM_LIST[0];
   return (
     <svg
       className="team"
-      viewBox={`0 0 ${size} ${size}`}
-      shapeRendering="crispEdges"
+      viewBox={`-1.5 -1.5 ${EMBLEM_SIZE + 3} ${EMBLEM_SIZE + 3}`}
       role={title ? "img" : undefined}
       aria-label={title}
       aria-hidden={title ? undefined : true}
     >
       {title && <title>{title}</title>}
-      {emblemDots(team).map(({ x, y }) => (
-        <rect key={`${x},${y}`} x={x} y={y} width={1} height={1} fill={TEAM_LIST[team]?.colour} />
+      <path d={emblem[0].d} fill="none" stroke="rgba(0, 0, 0, 0.6)" strokeWidth={3} strokeLinejoin="round" />
+      {emblem.map((part) => (
+        <path key={part.d} d={part.d} fill={colours[part.fill]} />
       ))}
     </svg>
   );
@@ -25,6 +29,16 @@ export function Emblem({ team, title }: { team: number; title?: string }) {
 /** The mark of the team of a player, beside its name: the emblem of the team. The colours of the tanks are those of the players. */
 export default function TeamMark({ team }: { team: number }) {
   return <Emblem team={team} title={teamName(team)} />;
+}
+
+/** The name of a team with its emblem before it, for where a team is told of. */
+export function TeamName({ team }: { team: number }) {
+  return (
+    <span className="team-name">
+      <Emblem team={team} />
+      {teamName(team)}
+    </span>
+  );
 }
 
 interface PickerProps {

@@ -1,13 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
 
 import { MIN_PLAYERS, RoomState } from "../../shared/protocol";
-import { teamName, teamsInPlay } from "../../shared/teams";
+import { teamsInPlay } from "../../shared/teams";
 import Field from "../components/Field";
 import PlayerList from "../components/PlayerList";
 import LobbySettings from "../components/LobbySettings";
 import QrCode from "../components/QrCode";
 import Wind from "../components/Wind";
 import Standings, { gameOutcome } from "../components/Standings";
+import { TeamName } from "../components/TeamMark";
 import TestPhoneButton from "../components/TestPhoneButton";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
 import { useCountdown } from "../hooks/useCountdown";
@@ -115,11 +116,16 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
   };
 
   if (phase === "finished") {
+    // A game of teams against each other is won by a team, which is told with its emblem
     const winner =
-      outcome && outcome.team !== null ? teamName(outcome.team) : outcome?.winner ? outcome.winner.name : null;
+      outcome && outcome.team !== null ? (
+        <TeamName team={outcome.team} />
+      ) : outcome?.winner ? (
+        outcome.winner.name
+      ) : null;
     return (
       <section className="view results">
-        <h2>{winner ? `${winner} wins the game` : "It's a draw!"}</h2>
+        <h2>{winner ? <>{winner} wins the game</> : "It's a draw!"}</h2>
         <p className="note">
           {state.round} {state.round === 1 ? "round" : "rounds"} played
         </p>
@@ -213,11 +219,15 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
             <span>
               Round {result.round} of {settings.rounds}
             </span>
-            {result.team !== undefined
-              ? `${teamName(result.team)} wins`
-              : result.winner === null
-                ? "Nobody is left"
-                : `${players.find((player) => player.id === result.winner)?.name ?? "?"} wins`}
+            {result.team !== undefined ? (
+              <span>
+                <TeamName team={result.team} /> wins
+              </span>
+            ) : result.winner === null ? (
+              "Nobody is left"
+            ) : (
+              `${players.find((player) => player.id === result.winner)?.name ?? "?"} wins`
+            )}
             <Standings players={players} scoring={settings.scoring} teams={teams} />
           </div>
         )}

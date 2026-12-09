@@ -25,7 +25,7 @@ import {
   FALL_GRAVITY
 } from "../../shared/sim/shots";
 import { groundAt, groundBelow, isDirt, standBelow, Terrain } from "../../shared/sim/terrain";
-import { emblemDots, TEAM_LIST } from "../../shared/teams";
+import { EMBLEM_SIZE, Team, TEAM_LIST } from "../../shared/teams";
 import { findWeapon, TRIPLE_SPREAD, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
 import { drawTankBody } from "../tanks";
@@ -407,16 +407,45 @@ function drawParachute(context: CanvasRenderingContext2D, tank: TankState) {
   context.fill();
 }
 
-/** How large a dot of the emblem of a team is over a tank, and how far the emblem is from the name, in pixels. */
-const EMBLEM_DOT = 2;
+/** How large the emblem of a team is over a tank, and how far it is from the name, in pixels. */
+const EMBLEM_SIDE = 16;
 const EMBLEM_GAP = 5;
 
+/** The shapes of the emblems as the canvas draws them: made once for each. */
+const emblemPaths = new Map<string, Path2D>();
+const emblemPath = (d: string) => {
+  let path = emblemPaths.get(d);
+  if (!path) emblemPaths.set(d, (path = new Path2D(d)));
+  return path;
+};
+
 /**
- * Writes the name of a player over its tank, and in a game of teams the emblem of its team after it, on a dark
- * plate so that it is seen against any sky. The colours of the tanks stay those of the players.
+ * Draws the emblem of a team with its top left corner at a point: its shapes in the colours of the team, with a
+ * dark edge around its outline so that it is seen against any sky.
+ */
+function drawEmblem(context: CanvasRenderingContext2D, team: Team, left: number, top: number, side: number) {
+  // Where there are no paths to draw with (a test without a canvas) there is no emblem
+  if (typeof Path2D === "undefined") return;
+  context.save();
+  context.translate(left, top);
+  context.scale(side / EMBLEM_SIZE, side / EMBLEM_SIZE);
+  context.lineJoin = "round";
+  context.lineWidth = 3;
+  context.strokeStyle = "rgba(0, 0, 0, 0.6)";
+  context.stroke(emblemPath(team.emblem[0].d));
+  for (const part of team.emblem) {
+    context.fillStyle = team.colours[part.fill];
+    context.fill(emblemPath(part.d));
+  }
+  context.restore();
+}
+
+/**
+ * Writes the name of a player over its tank, and in a game of teams the emblem of its team after it. The
+ * colours of the tanks stay those of the players.
  *
  * @param y The baseline of the name.
- * @param wreck Whether the tank is destroyed: the name is faint and has no outline.
+ * @param wreck Whether the tank is destroyed: the name and the emblem are faint, and the name has no outline.
  */
 function drawLabel(
   context: CanvasRenderingContext2D,
@@ -426,12 +455,11 @@ function drawLabel(
   y: number,
   wreck: boolean
 ) {
-  const emblem = teams ? TEAM_LIST[player.team] : undefined;
-  const side = emblem ? emblem.emblem.length * EMBLEM_DOT : 0;
+  const team = teams ? TEAM_LIST[player.team] : undefined;
   context.font = '16px "IBM VGA", ui-monospace, monospace';
   context.textAlign = "center";
   // The name and the emblem are centred over the tank together
-  const middle = x - (emblem ? (EMBLEM_GAP + side) / 2 : 0);
+  const middle = x - (team ? (EMBLEM_GAP + EMBLEM_SIDE) / 2 : 0);
   if (wreck) {
     context.fillStyle = "rgba(255, 255, 255, 0.45)";
   } else {
@@ -441,17 +469,11 @@ function drawLabel(
     context.fillStyle = "#fff";
   }
   context.fillText(player.name, middle, y);
-  if (!emblem) return;
+  if (!team) return;
   const left = Math.round(middle + context.measureText(player.name).width / 2 + EMBLEM_GAP);
-  const top = Math.round(y - side + 1);
   const alpha = context.globalAlpha;
   if (wreck) context.globalAlpha = alpha * 0.45;
-  context.fillStyle = "rgba(0, 0, 0, 0.6)";
-  context.fillRect(left - 2, top - 2, side + 4, side + 4);
-  context.fillStyle = emblem.colour;
-  for (const dot of emblemDots(player.team)) {
-    context.fillRect(left + dot.x * EMBLEM_DOT, top + dot.y * EMBLEM_DOT, EMBLEM_DOT, EMBLEM_DOT);
-  }
+  drawEmblem(context, team, left, Math.round(y - EMBLEM_SIDE + 2), EMBLEM_SIDE);
   context.globalAlpha = alpha;
 }
 

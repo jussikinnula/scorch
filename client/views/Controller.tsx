@@ -11,7 +11,7 @@ import {
   RoomState
 } from "../../shared/protocol";
 import { ACCESSORIES, findAccessory, GUIDANCE, isTargeted } from "../../shared/accessories";
-import { mayChangeTeam, teamName, teamsInPlay } from "../../shared/teams";
+import { mayChangeTeam, teamsInPlay } from "../../shared/teams";
 import { WEAPONS } from "../../shared/weapons";
 import { gameKey } from "../keys";
 import { playerColor } from "../colors";
@@ -28,7 +28,7 @@ import PlayerList from "../components/PlayerList";
 import SayControl from "../components/SayControl";
 import Shop from "../components/Shop";
 import Standings, { gameOutcome, rankOf } from "../components/Standings";
-import { TeamPicker } from "../components/TeamMark";
+import { TeamName, TeamPicker } from "../components/TeamMark";
 import WeaponControl from "../components/WeaponControl";
 import Wind from "../components/Wind";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
@@ -473,15 +473,21 @@ export default function Controller({
   const teams = state ? teamsInPlay(state.settings.teams, state.players) !== "none" : false;
   /** What tells who won the round that just ended. */
   const roundResult = (ended: { winner: number | null; team?: number }) =>
-    ended.team !== undefined
-      ? ended.team === me?.team
-        ? `Your team won the round!`
-        : `${teamName(ended.team)} won the round.`
-      : ended.winner === null
-        ? "Nobody is left."
-        : ended.winner === me?.id
-          ? "You won the round!"
-          : `${state?.players.find((player) => player.id === ended.winner)?.name ?? "?"} won the round.`;
+    ended.team !== undefined ? (
+      ended.team === me?.team ? (
+        `Your team won the round!`
+      ) : (
+        <>
+          <TeamName team={ended.team} /> won the round.
+        </>
+      )
+    ) : ended.winner === null ? (
+      "Nobody is left."
+    ) : ended.winner === me?.id ? (
+      "You won the round!"
+    ) : (
+      `${state?.players.find((player) => player.id === ended.winner)?.name ?? "?"} won the round.`
+    );
   // An online player hears the music of the game, and at its end that of how it went for this player: the
   // first of the ranking, alone or with others, has won. A phone of a hotseat game is silent.
   const best = Math.max(...(state?.players ?? []).map((player) => rankOf(player, scoring)));
@@ -829,17 +835,25 @@ export default function Controller({
       {state.phase === "finished" && (
         <>
           <p className="controller__status" role="status">
-            {outcome?.byTeam
-              ? outcome.team === null
-                ? "No team won more rounds than the others."
-                : outcome.team === me.team
-                  ? "Your team won the game!"
-                  : `${teamName(outcome.team)} wins the game!`
-              : winner
-                ? winner.id === me.id
-                  ? "You won the game!"
-                  : `${winner.name} wins the game!`
-                : "Nobody won more rounds than the others."}
+            {outcome?.byTeam ? (
+              outcome.team === null ? (
+                "No team won more rounds than the others."
+              ) : outcome.team === me.team ? (
+                "Your team won the game!"
+              ) : (
+                <>
+                  <TeamName team={outcome.team} /> wins the game!
+                </>
+              )
+            ) : winner ? (
+              winner.id === me.id ? (
+                "You won the game!"
+              ) : (
+                `${winner.name} wins the game!`
+              )
+            ) : (
+              "Nobody won more rounds than the others."
+            )}
           </p>
           <Standings players={state.players} scoring={scoring} self={me.id} teams={teams} />
         </>

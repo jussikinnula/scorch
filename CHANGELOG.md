@@ -16,12 +16,12 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 ### Added
 
-- Teams, as in the original: a game can be set to Standard, Corporate or Vicious teams, and each player chooses one of two teams in the lobby, Team Scorch or Team Earth.
-- The teams are always even: as many players in both, or one more in one of them. A change that would make them uneven cannot be chosen.
+- Teams, as in the original: a game can be set to Standard, Corporate or Vicious teams, and each player chooses one of two teams in the lobby, Team Vanguard or Team Aegis.
+- The teams are always even: as many players in both, or one more in one of them. A change that would make them uneven cannot be chosen, and if players leave before the game starts, those who joined the larger team last are moved.
 - Standard teams: a round ends when one team is left, the whole team wins it, and hitting a teammate costs points.
 - Corporate teams: as Standard, and a team shares one bank account in the shop.
 - Vicious teams: as Standard until one team is left, and then everyone is against everyone.
-- The emblem of the team of a tank is after its name, on the field and in the standings: a flame for Team Scorch and a mountain for Team Earth.
+- The emblem of the team of a tank is after its name, on the field and in the standings, and beside the name of the team: a V with a spearhead over a tank track for Team Vanguard, and a spiked shield with an A for Team Aegis.
 - Single player: the teams of you and of each computer opponent are set before the game, and the computers do not aim at their teammates.
 
 ## 0.40.0 – 2026-12-09

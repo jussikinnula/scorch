@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   areAllies,
   areEven,
-  emblemDots,
+  EMBLEM_SIZE,
   isRoundOver,
   mayChangeTeam,
   movedToEven,
@@ -19,18 +19,31 @@ import { TEAMS } from "./protocol";
 const teams = { 0: 0, 1: 1, 2: 0, 3: 1 };
 
 describe("the teams of a game", () => {
-  it("are two, each with a name and an emblem of its own", () => {
+  it("are two, Vanguard and Aegis, each with a name, colours and an emblem of its own", () => {
     expect(TEAM_LIST).toHaveLength(TEAMS);
-    expect([0, 1].map(teamName)).toEqual(["Team Scorch", "Team Earth"]);
-    // An emblem is a square of dots, and the two are not the same picture or colour
-    for (const { emblem } of TEAM_LIST) {
-      expect(emblem).toHaveLength(7);
-      for (const row of emblem) expect(row).toMatch(/^[.#]{7}$/);
+    expect([0, 1].map(teamName)).toEqual(["Team Vanguard", "Team Aegis"]);
+    // An emblem is shapes that are closed paths inside its square, filled with the colours of the team
+    for (const { emblem, colours } of TEAM_LIST) {
+      expect(emblem.length).toBeGreaterThan(2);
+      for (const part of emblem) {
+        expect(part.d).toMatch(/^M[-\d. A-Za-z]+Z$/);
+        expect(colours[part.fill]).toMatch(/^#[0-9a-f]{6}$/);
+        // The points that end a line or a curve are inside the square (the turns of an arc are not points)
+        const points = part.d
+          .replace(/[aA][^A-Za-z]*/g, "")
+          .match(/-?\d+(\.\d+)?/g)!
+          .map(Number);
+        for (const point of points) {
+          expect(point).toBeGreaterThanOrEqual(0);
+          expect(point).toBeLessThanOrEqual(EMBLEM_SIZE);
+        }
+      }
+      // The outline is the first shape, in the colour of the team, and each emblem uses all three colours
+      expect(emblem[0].fill).toBe("main");
+      expect(new Set(emblem.map((part) => part.fill)).size).toBe(3);
     }
-    expect(emblemDots(0)).not.toEqual(emblemDots(1));
-    expect(emblemDots(0).length).toBeGreaterThan(10);
-    expect(emblemDots(1)[0]).toEqual({ x: 3, y: 1 });
-    expect(TEAM_LIST[0].colour).not.toBe(TEAM_LIST[1].colour);
+    expect(TEAM_LIST[0].emblem).not.toEqual(TEAM_LIST[1].emblem);
+    expect(TEAM_LIST[0].colours.main).not.toBe(TEAM_LIST[1].colours.main);
   });
 
   it("stay even: a player may change its team only when both then have as many, or one of them one more", () => {
@@ -49,13 +62,20 @@ describe("the teams of a game", () => {
     expect(mayChangeTeam(players(0), 0, 1)).toBe(true);
   });
 
-  it("are made even when players have left: the last of the larger team change", () => {
+  it("are made even when players have left: those of the larger team who joined last change", () => {
     const [ann, bob, cid, dee] = [{ team: 0 }, { team: 0 }, { team: 0 }, { team: 0 }];
     expect(movedToEven([ann, bob])).toEqual([bob]);
     expect(movedToEven([ann, bob, cid])).toEqual([cid]);
     expect(movedToEven([ann, bob, cid, dee])).toEqual([cid, dee]);
     expect(movedToEven([{ team: 0 }, { team: 1 }, { team: 0 }])).toEqual([]);
     expect(movedToEven([])).toEqual([]);
+    // The one who joined last is not always the last of the list: a new player takes the number of one who left
+    const [eve, fay, gus] = [
+      { team: 1, joined: 5 },
+      { team: 1, joined: 2 },
+      { team: 1, joined: 3 }
+    ];
+    expect(movedToEven([eve, fay, gus])).toEqual([eve]);
   });
 
   it("are in play only when the players are of at least two of them", () => {

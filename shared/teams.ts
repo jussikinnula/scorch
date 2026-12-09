@@ -13,27 +13,60 @@ export const TEAM_MODE_NAMES: Record<TeamMode, string> = {
   vicious: "Vicious"
 };
 
+/** How wide and how high the emblem of a team is drawn, in the units of its shapes. */
+export const EMBLEM_SIZE = 24;
+
+/** A shape of an emblem: its outline as the path of an SVG, and which of the colours of the team fills it. */
+export interface EmblemPart {
+  d: string;
+  fill: "main" | "light" | "dark";
+}
+
+/** A team: its name, its colours, and its emblem as shapes from the back to the front, the first its outline. */
+export interface Team {
+  name: string;
+  colours: Record<EmblemPart["fill"], string>;
+  emblem: readonly EmblemPart[];
+}
+
 /**
- * The two teams of a game, after the two words of the name of the original: a name, and an emblem that stands
- * for the team beside the name of a player. An emblem is a small picture of dots, drawn in the colour of the
- * team: a flame and a mountain. The names and the emblems are our own.
+ * The two teams of a game. The emblem of a team stands for it beside the name of a player and of the team.
+ * Vanguard, those who go first: a V with the head of a spear in it, over the track of a tank. Aegis, the
+ * shield: an armoured shield with spikes, and an A on it. The names and the emblems are our own.
  */
-export const TEAM_LIST = [
+export const TEAM_LIST: readonly Team[] = [
   {
-    name: "Scorch",
-    colour: "#ff8a1f",
-    emblem: ["...#...", "...##..", "..###..", ".####.#", ".######", "##.####", ".#####."]
+    name: "Vanguard",
+    colours: { main: "#ff8a1f", light: "#fff0cf", dark: "#2a1608" },
+    emblem: [
+      // The V, and under it the track
+      { d: "M3 2.5H8L12 10L16 2.5H21L13.8 15.5H10.2ZM5 17H19A3 3 0 0 1 19 23H5A3 3 0 0 1 5 17Z", fill: "main" },
+      // The wheels of the track
+      {
+        d: "M4.6 20a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0ZM10.6 20a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0ZM16.6 20a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0Z",
+        fill: "dark"
+      },
+      // The head of the spear, in the notch of the V
+      { d: "M12 0.5L13.4 5.5L12 8.4L10.6 5.5Z", fill: "light" }
+    ]
   },
   {
-    name: "Earth",
-    colour: "#7ddc5a",
-    emblem: [".......", "...#...", "..###..", "..###.#", ".#####.", ".######", "#######"]
+    name: "Aegis",
+    colours: { main: "#6fc3ff", light: "#eef8ff", dark: "#0d2a40" },
+    emblem: [
+      // The shield, and its five spikes
+      {
+        d: "M12 23C6.5 20 4 15.5 4 6.5L12 3.5L20 6.5C20 15.5 17.5 20 12 23ZM12 0L14 4.5H10ZM0.8 3.5L6 5L4.2 9ZM23.2 3.5L18 5L19.8 9ZM1.5 15L5.6 12.5L6.4 16.6ZM22.5 15L18.4 12.5L17.6 16.6Z",
+        fill: "main"
+      },
+      // The plate of the armour, inside the rim
+      { d: "M12 20.6C8 18.3 6.2 14.8 6.2 8L12 5.9L17.8 8C17.8 14.8 16 18.3 12 20.6Z", fill: "dark" },
+      // The A
+      { d: "M11 8.2H13L15.4 16.6H13.6L13.2 15H10.8L10.4 16.6H8.6Z", fill: "light" },
+      { d: "M12 10.4L12.7 13.3H11.3Z", fill: "dark" }
+    ]
   }
-] as const;
-
-/** The dots of the emblem of a team: where each is, from the top left corner of the emblem. */
-export const emblemDots = (team: number) =>
-  (TEAM_LIST[team]?.emblem ?? []).flatMap((row, y) => [...row].flatMap((dot, x) => (dot === "#" ? [{ x, y }] : [])));
+];
 
 /** The name of a team. */
 export const teamName = (team: number) => `Team ${TEAM_LIST[team]?.name ?? team + 1}`;
@@ -59,13 +92,22 @@ export function mayChangeTeam(players: readonly { team: number }[], from: number
 
 /**
  * The players that change their team so that the teams become even, when a player has left and they are not:
- * the last ones of the larger team, as many as it takes.
+ * those of the larger team who joined last, as many as it takes.
+ *
+ * @param players The players, each with the turn in which it joined (`joined`): in the order they are given,
+ *   when it is not told.
  */
-export function movedToEven<Player extends { team: number }>(players: readonly Player[]): Player[] {
+export function movedToEven<Player extends { team: number; joined?: number }>(players: readonly Player[]): Player[] {
   const sizes = teamSizes(players);
   const larger = sizes[0] > sizes[1] ? 0 : 1;
   const moves = Math.floor(Math.abs(sizes[0] - sizes[1]) / 2);
-  return moves === 0 ? [] : players.filter((player) => player.team === larger).slice(-moves);
+  if (moves === 0) return [];
+  return players
+    .map((player, index) => ({ player, joined: player.joined ?? index }))
+    .filter(({ player }) => player.team === larger)
+    .sort((a, b) => a.joined - b.joined)
+    .slice(-moves)
+    .map(({ player }) => player);
 }
 
 /**
