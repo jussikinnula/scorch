@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 36;
+export const PROTOCOL_VERSION = 37;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -186,6 +186,16 @@ export type PlayOrder = (typeof PLAY_ORDERS)[number];
 export const SCORING_MODES = ["basic", "standard", "greedy"] as const;
 export type ScoringMode = (typeof SCORING_MODES)[number];
 
+/**
+ * The teams of a game (the Teams of the original, `TEAM_MODE`): none, everyone against everyone; standard, teams
+ * against each other; corporate, as standard, but a team has one bank account; vicious, as standard until one
+ * team is left, and then everyone against everyone. See shared/teams.ts.
+ */
+export const TEAM_MODES = ["none", "standard", "corporate", "vicious"] as const;
+export type TeamMode = (typeof TEAM_MODES)[number];
+/** How many teams a game has at the most: a player is of one of them, from 0. Our own number. */
+export const TEAMS = 4;
+
 export interface RoomSettings {
   /** The room is full, and in the lobby the game starts by itself, when this many have joined. */
   maxPlayers: number;
@@ -251,6 +261,8 @@ export interface RoomSettings {
    * them (isUseless in shared/economy.ts).
    */
   uselessItems: boolean;
+  /** Whether the players are in teams, and how (Teams). */
+  teams: TeamMode;
 }
 
 /**
@@ -289,6 +301,11 @@ export interface PlayerInfo {
   interest: number;
   /** The looks of the tank of the player. */
   tank: TankType;
+  /**
+   * The team of the player, from 0 to TEAMS - 1. Every player has one, also when the game has no teams:
+   * it means something only with a team mode (shared/teams.ts).
+   */
+  team: number;
 }
 
 /** The settings of a new room: those of the original where it has them. */
@@ -314,7 +331,8 @@ export const defaultSettings = (): RoomSettings => ({
   sky: "random",
   hostile: true,
   bombIcon: "big",
-  uselessItems: false
+  uselessItems: false,
+  teams: "none"
 });
 
 /** Everything about a room that everyone in it may know. There are no keys or tokens in it. */
@@ -558,8 +576,11 @@ export type ClientMessage =
   | { type: "list" }
   /** A screen returns to its room, e.g. after a reload. Answered with "created". */
   | { type: "host"; room: string; hostKey: string }
-  /** A controller joins the room of a code, from the QR code, a link or typed. Answered with "joined". */
-  | { type: "join"; token: string; name: string; tank?: TankType }
+  /**
+   * A controller joins the room of a code, from the QR code, a link or typed. Answered with "joined". Without
+   * a team the player is put in the smaller of the first two teams.
+   */
+  | { type: "join"; token: string; name: string; tank?: TankType; team?: number }
   /** A controller returns to its player, e.g. after the phone was locked. Answered with "joined". */
   | { type: "resume"; room: string; playerKey: string }
   /**
@@ -570,6 +591,8 @@ export type ClientMessage =
   | { type: "rejoin"; token: string; playerKey: string }
   /** A player leaves the room for good. */
   | { type: "leave" }
+  /** A player chooses its team, in the lobby. The team is in the state of the room. */
+  | { type: "team"; team: number }
   /** The host changes the settings of a hotseat room, in the lobby. Those of an online room cannot be changed. */
   | { type: "settings"; settings: RoomSettings }
   /** The host removes a player. */
@@ -670,8 +693,11 @@ export type ServerMessage =
   | { type: "aim"; id: number; angle: number; power: number }
   /** To a player: the energy of its tank and what is left of its shield (0 when it has none), at first and whenever either changes. */
   | { type: "energy"; energy: number; shield: number }
-  /** To everyone in the room: the round ended. The winner is the id of the player whose tank is left, null if none is. */
-  | { type: "roundOver"; round: number; winner: number | null }
+  /**
+   * To everyone in the room: the round ended. The winner is the id of the player whose tank is the only one
+   * left, null if none or several are. When a team won the round (Standard and Corporate teams), the team is told.
+   */
+  | { type: "roundOver"; round: number; winner: number | null; team?: number }
   /** To a player: how long its tank still reloads, in milliseconds. 0 when it can fire. */
   | { type: "reload"; time: number }
   /** To those who show the playing field: all the projectiles in the air, while there are any, and once more when there are none. */
@@ -757,7 +783,8 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
     sky,
     hostile,
     bombIcon,
-    uselessItems
+    uselessItems,
+    teams
   } = value as RoomSettings;
   return (
     isInteger(maxPlayers, MIN_PLAYERS, MAX_PLAYERS) &&
@@ -781,6 +808,7 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
     typeof hostile === "boolean" &&
     BOMB_ICONS.includes(bombIcon) &&
     typeof uselessItems === "boolean" &&
+    TEAM_MODES.includes(teams) &&
     (turns === "classic" || turns === "live")
   );
 }
@@ -823,7 +851,14 @@ export function isClientMessage(value: unknown): value is ClientMessage {
     case "host":
       return isId(message.room) && isId(message.hostKey);
     case "join":
-      return isId(message.token) && isText(message.name, MAX_NAME_LENGTH) && isPlayerTank(message.tank);
+      return (
+        isId(message.token) &&
+        isText(message.name, MAX_NAME_LENGTH) &&
+        isPlayerTank(message.tank) &&
+        (message.team === undefined || isInteger(message.team, 0, TEAMS - 1))
+      );
+    case "team":
+      return isInteger(message.team, 0, TEAMS - 1);
     case "resume":
       return isId(message.room) && isId(message.playerKey);
     case "rejoin":

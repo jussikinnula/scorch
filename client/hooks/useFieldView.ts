@@ -37,7 +37,7 @@ export function useFieldView(api: Api, room: string) {
   const action = useRef(noAction());
   const [flying, setFlying] = useState(0);
   /** The result of the round that just ended, while it is shown. */
-  const [result, setResult] = useState<{ round: number; winner: number | null } | null>(null);
+  const [result, setResult] = useState<{ round: number; winner: number | null; team?: number } | null>(null);
   // Kept where the next message finds them, as the messages can come faster than the view is redrawn
   const tracesNow = useRef(false);
   const roundNow = useRef(0);
@@ -69,7 +69,8 @@ export function useFieldView(api: Api, room: string) {
       setField(message.field);
       // A new field is a new round: the result of the old one has been seen
       setResult(null);
-    } else if (message.type === "roundOver") setResult({ round: message.round, winner: message.winner });
+    } else if (message.type === "roundOver")
+      setResult({ round: message.round, winner: message.winner, team: message.team });
     else if (message.type === "say") say(message.id, message.text);
     else if (message.type === "shots") {
       // A Tracer and a Smoke Tracer leave a trace of its path, and with Trace Paths on everything does

@@ -1,8 +1,10 @@
 import React from "react";
 
-import { PlayerInfo, ScoringMode } from "../../shared/protocol";
+import { PlayerInfo, RoomSettings, ScoringMode } from "../../shared/protocol";
+import { teamsInPlay } from "../../shared/teams";
 import { playerColor } from "../colors";
 import { formatMoney } from "../money";
+import TeamMark from "./TeamMark";
 
 interface Props {
   players: PlayerInfo[];
@@ -12,6 +14,8 @@ interface Props {
   self?: number;
   /** Whether the money each player has is shown instead of its score: in the shop, where it is what can be spent. */
   money?: boolean;
+  /** Whether the game is played in teams: the team of each player is marked. */
+  teams?: boolean;
 }
 
 /**
@@ -34,10 +38,33 @@ export function overallWinner(players: PlayerInfo[], scoring: ScoringMode) {
 }
 
 /**
+ * The team that won a game of teams against each other: the one that won more rounds than any other, whatever
+ * the scoring. Every player of a team has the rounds its team won. Null when no team won more than the others.
+ */
+export function winningTeam(players: PlayerInfo[]) {
+  const wins = new Map<number, number>();
+  for (const player of players) wins.set(player.team, Math.max(wins.get(player.team) ?? 0, player.wins));
+  const [first, second] = [...wins].sort((a, b) => b[1] - a[1]);
+  return first && first[1] > (second?.[1] ?? 0) ? first[0] : null;
+}
+
+/**
+ * How a game ended. With Standard and Corporate teams a team wins it, or none does; otherwise, and in a
+ * Vicious game, where only the last tank wins a round, a player does, or none.
+ */
+export function gameOutcome(players: PlayerInfo[], settings: Pick<RoomSettings, "scoring" | "teams">) {
+  const mode = teamsInPlay(settings.teams, players);
+  if (mode === "standard" || mode === "corporate") {
+    return { byTeam: true, team: winningTeam(players), winner: null };
+  }
+  return { byTeam: false, team: null, winner: overallWinner(players, settings.scoring) };
+}
+
+/**
  * The standings of a game, as the rankings of the original: the players, their points (with Greedy
  * scoring their net worth) and the rounds each has won.
  */
-export default function Standings({ players, scoring, self, money = false }: Props) {
+export default function Standings({ players, scoring, self, money = false, teams = false }: Props) {
   const label = money ? "Money" : scoring === "greedy" ? "Net worth" : "Score";
   return (
     <ol className="standings">
@@ -47,6 +74,7 @@ export default function Standings({ players, scoring, self, money = false }: Pro
           <span className="standings__name">
             {player.name}
             {player.id === self && " (you)"}
+            {teams && <TeamMark team={player.team} />}
           </span>
           <span className="standings__money" aria-label={`${label} of ${player.name}`}>
             {formatMoney(money ? player.money : player.score)}

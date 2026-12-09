@@ -102,6 +102,20 @@ SCORCH has Sky and Hostile Environment as settings of a game (`settings.sky`, `s
 - _Corporate_: as Standard, but a team has one bank account.
 - _Vicious_: as Standard until one team is left, then everyone against everyone.
 
+SCORCH has the teams as a setting of a game (`settings.teams`), None by default, with which nothing changes. The lines above and the line of the manual under "Economics" (a player loses points for hitting a teammate) are all that is known of the teams of the original: nothing of them was measured. Everything below is **our own**, the simplest that fits those lines (`shared/teams.ts`, `server/rooms.ts`):
+
+- **How many teams.** At most four, A to D. The colours of the tanks stay those of the players: the team is a letter after the name, over the tank on the field and in the lists of the players and the standings.
+- **How a player gets its team.** One who joins is put in the smaller of the teams A and B, in A when they are as large, so that the players are in two teams by turns. A player chooses another team in the lobby (the phone of a hotseat game, the lobby of an online game), and not after the game has started. In single player the setup page gives the team of the human and of each computer player. The System Menu of the original can move a player to another team during a game: SCORCH does not have that.
+- **A game with everyone in one team** is played as with no teams, as long as that is so: there is nobody to play against as a team.
+- **When a round ends.** Standard and Corporate: when the tanks left are all of one team, or none is left. Vicious: only when at most one tank is left.
+- **Who wins a round.** Standard and Corporate: the team whose tanks are left, and every player of it has the round among the rounds it has won, also those whose tanks were destroyed. Vicious: only the player of the last tank, as with no teams.
+- **What surviving pays.** Standard and Corporate: what the last tank left gets without teams (`survivalReward`) is shared evenly, rounded down, between the players of the tanks that are left, as a Mass Kill shares it. Vicious: all of it to the last tank.
+- **What hitting a teammate costs.** What hitting oneself costs: with Standard and Greedy scoring 15 for each point of energy, with Basic scoring 1,500 for destroying its tank and nothing for less. Damage to the shield of a teammate costs as damage to its tank would (with Basic scoring nothing). Nothing is paid for destroying a teammate.
+- **Vicious, once one team is left.** The teammates are opponents from then on: damage to them pays as damage to anyone. Until then it costs as in Standard.
+- **The bank account of a Corporate team.** The money of the players of a team is one account: it starts with the cash at start of each of its players together, everything a player of the team earns or loses goes to it, any of them spends it in the shop, and the interest is paid on it once. What is bought is the buyer's own, and so are the points of each player. With Greedy scoring the net worth of a player is the account of its team and the items of its own. A player who leaves leaves the account to the team.
+- **Who wins the game.** Standard and Corporate: the team that won more rounds than any other, whatever the scoring; with no such team it is a draw. Vicious: a player, as with no teams.
+- **The computer players** of single player do not aim at a tank of their own team, and the kinds that try their shots out count damage to a teammate against a shot as damage to themselves; in a Vicious game only while another team is left. In a Corporate game a computer player spends at most its share of the account of its team (the account divided by the players of the team), so that it does not empty the account before the human has bought.
+
 **The play order**: by the manual, Random draws the order for each turn. Losers-First lets the last in the ranking go first, Winners-First the opposite. Round-Robin is random, but the first shot of a round passes from one player to the next. What Random does was measured: see "Play order".
 
 **Computers Buy and Fast Computers**: SCORCH has both as settings of single player, the only game with computer players, with the defaults of the original (`client/solo/match.ts`). They are kept in the browser and are not settings of a room, so the protocol does not know them. With Computers Buy off the computer players buy nothing and keep their money. With Fast Computers on, once the tank of the human is destroyed, the rest of the round goes faster until the next round begins. How much faster the original goes was not measured, and the factors are our own: the flights are simulated four times as fast, and a computer player thinks for 0.12 seconds instead of 0.65 before it fires. The explosions are shown at their usual pace. In the classic mode the round ends just as it would have at the usual pace, shot for shot. In the live mode the reload times are a quarter of the usual, and since the shots of that mode depend on when they are fired, the round is not the same shot for shot.
@@ -803,5 +817,5 @@ The manual does not give these, and the simulation needs them. They are measured
 **Before phase 5**
 
 - How fast and how far the prices of the Free Market move.
-- How the points are shared in each of the team modes.
+- How the points are shared in each of the team modes. SCORCH has the teams with choices of its own (see "The teams" under "Play options"): none of them is measured.
 - What each sky does when the environment is hostile.

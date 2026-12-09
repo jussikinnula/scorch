@@ -921,6 +921,20 @@ a.button {
   text-align: right;
 }
 
+/* The mark of the team of a player, after its name in the lists: a letter in a frame */
+
+.team {
+  display: inline-block;
+  margin-left: 0.5em;
+  padding: 0 0.35em;
+  border: 1px solid currentColor;
+  border-radius: 0.2em;
+  font-size: 0.75em;
+  font-weight: 700;
+  text-decoration: none;
+  vertical-align: 0.1em;
+}
+
 /* The money in the standings */
 
 .standings__money {

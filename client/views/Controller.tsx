@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 
 import { AIM_INTERVAL, canMove, MAX_ANGLE, MAX_ENERGY, MIN_ANGLE, MIN_POWER, RoomState } from "../../shared/protocol";
 import { ACCESSORIES, findAccessory, GUIDANCE, isTargeted } from "../../shared/accessories";
+import { teamName, teamsInPlay } from "../../shared/teams";
 import { WEAPONS } from "../../shared/weapons";
 import { gameKey } from "../keys";
 import { playerColor } from "../colors";
@@ -17,7 +18,8 @@ import MoveControl from "../components/MoveControl";
 import PlayerList from "../components/PlayerList";
 import SayControl from "../components/SayControl";
 import Shop from "../components/Shop";
-import Standings, { overallWinner, rankOf } from "../components/Standings";
+import Standings, { gameOutcome, rankOf } from "../components/Standings";
+import { TeamPicker } from "../components/TeamMark";
 import WeaponControl from "../components/WeaponControl";
 import Wind from "../components/Wind";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
@@ -89,7 +91,12 @@ export default function Controller({
   /** What is left of the shield of the tank, 0 when it has none. */
   const [shield, setShield] = useState(0);
   /** The result of the round that just ended, until the next round starts. */
-  const [result, setResult] = useState<{ round: number; winner: number | null; barHeight?: number } | null>(null);
+  const [result, setResult] = useState<{
+    round: number;
+    winner: number | null;
+    team?: number;
+    barHeight?: number;
+  } | null>(null);
   const aimBar = useRef<HTMLDivElement>(null);
   // The turns of the classic mode: whose it is, and how long that player still has
   const turn = state?.turn ?? null;
@@ -189,6 +196,7 @@ export default function Controller({
       setResult({
         round: message.round,
         winner: message.winner,
+        team: message.team,
         barHeight: aimBar.current?.getBoundingClientRect().height
       });
     } else if (message.type === "reload") {
@@ -400,18 +408,42 @@ export default function Controller({
 
   const me = state?.players.find((player) => player.id === self);
   const scoring = state?.settings.scoring ?? "standard";
-  const winner = state?.phase === "finished" ? overallWinner(state.players, scoring) : null;
+  const outcome = state?.phase === "finished" ? gameOutcome(state.players, state.settings) : null;
+  const winner = outcome?.winner ?? null;
+  // Whether the game is played in teams: not when everyone is in the same one
+  const teams = state ? teamsInPlay(state.settings.teams, state.players) !== "none" : false;
+  /** What tells who won the round that just ended. */
+  const roundResult = (ended: { winner: number | null; team?: number }) =>
+    ended.team !== undefined
+      ? ended.team === me?.team
+        ? `Your team won the round!`
+        : `${teamName(ended.team)} won the round.`
+      : ended.winner === null
+        ? "Nobody is left."
+        : ended.winner === me?.id
+          ? "You won the round!"
+          : `${state?.players.find((player) => player.id === ended.winner)?.name ?? "?"} won the round.`;
   // An online player hears the music of the game, and at its end that of how it went for this player: the
   // first of the ranking, alone or with others, has won. A phone of a hotseat game is silent.
   const best = Math.max(...(state?.players ?? []).map((player) => rankOf(player, scoring)));
   // How the game ended for this player: with no winner it is a draw for those who share the lead
-  const ending: Ending = winner
-    ? winner.id === me?.id
-      ? "won"
-      : "lost"
-    : me && rankOf(me, scoring) === best
-      ? "draw"
-      : "lost";
+  // A game of teams against each other is won by a team, with all of its players
+  const mostWins = Math.max(...(state?.players ?? []).map((player) => player.wins));
+  const ending: Ending = outcome?.byTeam
+    ? outcome.team !== null
+      ? outcome.team === me?.team
+        ? "won"
+        : "lost"
+      : me?.wins === mostWins
+        ? "draw"
+        : "lost"
+    : winner
+      ? winner.id === me?.id
+        ? "won"
+        : "lost"
+      : me && rankOf(me, scoring) === best
+        ? "draw"
+        : "lost";
   useMusic(online ? trackOf(state?.phase, ending, storm) : null);
 
   if (problem) {
@@ -551,16 +583,12 @@ export default function Controller({
           {result && (
             <div className="online__result" role="alert">
               <p>
-                {result.winner === null
-                  ? "Nobody is left."
-                  : result.winner === me.id
-                    ? "You won the round!"
-                    : `${name(result.winner)} won the round.`}{" "}
+                {roundResult(result)}{" "}
                 {state.round < state.settings.rounds
                   ? "The next round starts in a moment."
                   : "That was the last round."}
               </p>
-              <Standings players={state.players} scoring={scoring} self={me.id} />
+              <Standings players={state.players} scoring={scoring} self={me.id} teams={teams} />
             </div>
           )}
         </div>
@@ -598,11 +626,7 @@ export default function Controller({
       )}
       {state.phase === "playing" && result && (
         <p className="controller__result" role="alert">
-          {result.winner === null
-            ? "Nobody is left."
-            : result.winner === me.id
-              ? "You won the round!"
-              : `${state.players.find((player) => player.id === result.winner)?.name ?? "?"} won the round.`}{" "}
+          {roundResult(result)}{" "}
           {state.round < state.settings.rounds ? "The next round starts in a moment." : "That was the last round."}
         </p>
       )}
@@ -615,7 +639,9 @@ export default function Controller({
           {said !== undefined && <p className="note">You said: {said}</p>}
         </>
       )}
-      {state.phase === "playing" && result && <Standings players={state.players} scoring={scoring} self={me.id} />}
+      {state.phase === "playing" && result && (
+        <Standings players={state.players} scoring={scoring} self={me.id} teams={teams} />
+      )}
       {/* When a round is over the tank has nothing to do: its controls come back with the next round */}
       {state.phase === "playing" && aim && energy > 0 && !result && (
         <>
@@ -703,10 +729,14 @@ export default function Controller({
           />
         </>
       )}
+      {state.phase === "lobby" && state.settings.teams !== "none" && (
+        <TeamPicker value={me.team} onChange={(team) => api.send({ type: "team", team })} />
+      )}
       {state.phase === "lobby" && (
         <PlayerList
           players={state.players}
           self={me.id}
+          teams={state.settings.teams !== "none"}
           // The host of an online game can remove the others
           onKick={online && state.host === me.id ? (player) => api.send({ type: "kick", id: player.id }) : undefined}
         />
@@ -714,13 +744,19 @@ export default function Controller({
       {state.phase === "finished" && (
         <>
           <p className="controller__status" role="status">
-            {winner
-              ? winner.id === me.id
-                ? "You won the game!"
-                : `${winner.name} wins the game!`
-              : "Nobody won more rounds than the others."}
+            {outcome?.byTeam
+              ? outcome.team === null
+                ? "No team won more rounds than the others."
+                : outcome.team === me.team
+                  ? "Your team won the game!"
+                  : `${teamName(outcome.team)} wins the game!`
+              : winner
+                ? winner.id === me.id
+                  ? "You won the game!"
+                  : `${winner.name} wins the game!`
+                : "Nobody won more rounds than the others."}
           </p>
-          <Standings players={state.players} scoring={scoring} self={me.id} />
+          <Standings players={state.players} scoring={scoring} self={me.id} teams={teams} />
         </>
       )}
       {state.phase === "finished" && endActions ? (

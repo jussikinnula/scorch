@@ -23,6 +23,7 @@ import {
   FALL_GRAVITY
 } from "../../shared/sim/shots";
 import { groundAt, groundBelow, isDirt, standBelow, Terrain } from "../../shared/sim/terrain";
+import { teamMark } from "../../shared/teams";
 import { findWeapon, TRIPLE_SPREAD, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
 import { drawTankBody } from "../tanks";
@@ -137,6 +138,8 @@ interface Props {
    */
   boxed?: boolean;
   solo?: boolean;
+  /** Whether the game is played in teams: the mark of its team is written after the name of each tank. */
+  teams?: boolean;
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -284,16 +287,25 @@ function drawParachute(context: CanvasRenderingContext2D, tank: TankState) {
   context.fill();
 }
 
+/**
+ * What is written over the tank of a player: its name, and in a game of teams the mark of its team after it.
+ * The colours of the tanks stay those of the players.
+ */
+export const tankLabel = (player: Pick<PlayerInfo, "name" | "team">, teams: boolean) =>
+  teams ? `${player.name} [${teamMark(player.team)}]` : player.name;
+
 function drawTanks(
   context: CanvasRenderingContext2D,
   field: FieldState,
   players: PlayerInfo[],
   turn: number | null | undefined,
   now: number,
-  parachutes?: ReadonlySet<number>
+  parachutes?: ReadonlySet<number>,
+  teams = false
 ) {
   for (const tank of field.tanks) {
     const player = players.find((candidate) => candidate.id === tank.id);
+    const label = player ? tankLabel(player, teams) : "";
     if (tank.energy <= 0) {
       // A destroyed tank is a wreck: a dark heap with no turret, as wide as the tank was
       const width = widthOf(tank);
@@ -309,7 +321,7 @@ function drawTanks(
         context.font = '16px "IBM VGA", ui-monospace, monospace';
         context.textAlign = "center";
         context.fillStyle = "rgba(255, 255, 255, 0.45)";
-        context.fillText(player.name, tank.x, tank.y - TANK_HEIGHT - 6);
+        context.fillText(label, tank.x, tank.y - TANK_HEIGHT - 6);
       }
       continue;
     }
@@ -357,9 +369,9 @@ function drawTanks(
       context.textAlign = "center";
       context.lineWidth = 3;
       context.strokeStyle = "rgba(0, 0, 0, 0.6)";
-      context.strokeText(player.name, tank.x, tank.y - over - 10);
+      context.strokeText(label, tank.x, tank.y - over - 10);
       context.fillStyle = "#fff";
-      context.fillText(player.name, tank.x, tank.y - over - 10);
+      context.fillText(label, tank.x, tank.y - over - 10);
     }
     if (tank.id === turn) {
       // An arrow that bobs above the tank whose turn it is
@@ -1402,7 +1414,8 @@ export default function Field({
   wind,
   walls,
   boxed = false,
-  solo = false
+  solo = false,
+  teams = false
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -1418,8 +1431,8 @@ export default function Field({
   const drawnAt = useRef(performance.now());
   const { width, height } = useCanvasSize(canvas, boxed);
   // What to draw is kept where the drawing of each frame finds the latest of it
-  const scene = useRef({ field, players, bubbles, action, turn, wind, walls, width, height });
-  scene.current = { field, players, bubbles, action, turn, wind, walls, width, height };
+  const scene = useRef({ field, players, bubbles, action, turn, wind, walls, width, height, teams });
+  scene.current = { field, players, bubbles, action, turn, wind, walls, width, height, teams };
 
   useEffect(() => {
     const context = canvas.current?.getContext("2d");
@@ -1429,7 +1442,7 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, wind, walls, width, height } = scene.current;
+      const { field, players, bubbles, action, turn, wind, walls, width, height, teams } = scene.current;
       const layout = layoutField(field, width, height, solo && landscape?.matches);
       if (action !== lastAction) {
         tails.current.clear();
@@ -1472,7 +1485,7 @@ export default function Field({
         )
       };
       const hanging = new Set([...shown.current].filter(([, tank]) => tank.open).map(([id]) => id));
-      drawTanks(context, seen, players, turn, now, hanging);
+      drawTanks(context, seen, players, turn, now, hanging, teams);
       if (action) {
         drawBurns(context, action, field.terrain, field.height, now);
         const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;

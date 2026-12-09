@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 
 import { MIN_PLAYERS } from "../../shared/protocol";
+import { teamsInPlay } from "../../shared/teams";
 import Field from "../components/Field";
 import SettingsSummary from "../components/SettingsSummary";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
@@ -113,6 +114,7 @@ export default function Play({ api, room, localPlayerKey, onSettings }: Props) {
                   turn={state.turn?.player}
                   wind={state.wind}
                   walls={state.walls}
+                  teams={teamsInPlay(state.settings.teams, state.players) !== "none"}
                 />
                 {/* The canvas is a picture: this tells the same to those who cannot see it */}
                 <p className="visually-hidden" role="status">

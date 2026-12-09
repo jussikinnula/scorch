@@ -58,6 +58,8 @@ export interface AimRequest {
   leader?: number;
   /** For a Cyborg: the ids of the players whose shots have hurt it in this round. */
   attackers?: number[];
+  /** In a game of teams: the ids of the players on its side, whose tanks it does not aim at and tries not to hit. */
+  allies?: number[];
   /**
    * Whether the shots may be tried out with the simulation, which takes time. When not, a kind that would try
    * its shots out corrects them shot by shot instead, as a Tosser. They may when it is not told.
@@ -103,8 +105,8 @@ const ATTACKER_WEIGHT = 0.5;
  * The tank a computer player shoots at. A Cyborg goes for the tanks that are weak, that lead the game or that
  * have attacked it; the others keep to the one they shot at last, and begin with the nearest.
  */
-function chooseTarget({ field, shooter, kind, attempt, leader, attackers }: AimRequest, tank: TankState) {
-  const opponents = field.tanks.filter(({ id, energy }) => id !== shooter && energy > 0);
+function chooseTarget({ field, shooter, kind, attempt, leader, attackers, allies }: AimRequest, tank: TankState) {
+  const opponents = field.tanks.filter(({ id, energy }) => id !== shooter && energy > 0 && !allies?.includes(id));
   const nearer = (a: TankState, b: TankState) => Math.abs(a.x - tank.x) < Math.abs(b.x - tank.x);
   if (kind === "cyborg") {
     const wanted = (other: TankState) =>
@@ -127,7 +129,7 @@ function chooseTarget({ field, shooter, kind, attempt, leader, attackers }: AimR
 }
 
 export function chooseAim(request: AimRequest) {
-  const { field, shooter, kind, weapon, seed, attempt, simulate = true } = request;
+  const { field, shooter, kind, weapon, seed, attempt, allies, simulate = true } = request;
   const tank = field.tanks.find(({ id }) => id === shooter);
   if (!tank || tank.energy <= 0) return null;
   const target = chooseTarget(request, tank);
@@ -206,7 +208,8 @@ export function chooseAim(request: AimRequest) {
       for (const event of next.events) {
         if (event.event === "explode") closest = Math.min(closest, Math.hypot(event.x - target.x, event.y - target.y));
         if (event.event === "damage" && event.id === target.id) hit += event.amount;
-        if (event.event === "damage" && event.id === shooter) hit -= 3 * event.amount;
+        // What a shot would do to the tank itself counts against it, and so does what it would do to a teammate
+        if (event.event === "damage" && (event.id === shooter || allies?.includes(event.id))) hit -= 3 * event.amount;
       }
     }
     return { value: hit * 8 - Math.min(closest, field.width), hit, bounced };

@@ -18,6 +18,7 @@ export function describeSettings(settings: RoomSettings): string[] {
     ...(settings.gravity !== DEFAULT_GRAVITY ? [`gravity ${settings.gravity}`] : []),
     ...(settings.borders !== DEFAULT_BORDERS ? [`borders extend ${settings.borders}`] : []),
     `${settings.scoring} scoring`,
+    ...(settings.teams !== "none" ? [`${settings.teams} teams`] : []),
     `${formatMoney(settings.cash)} at start`,
     `${settings.interest} % interest`,
     `arms level ${settings.armsLevel}`,

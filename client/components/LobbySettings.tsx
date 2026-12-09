@@ -16,6 +16,7 @@ import {
   SCORING_MODES,
   SKY_SETTINGS,
   SkySetting,
+  TEAM_MODES,
   WALL_SETTINGS,
   WallSetting,
   BORDERS_STEPS,
@@ -24,6 +25,7 @@ import {
   PLAY_ORDERS,
   WIND_STEP
 } from "../../shared/protocol";
+import { TEAM_MODE_NAMES } from "../../shared/teams";
 import { formatMoney } from "../money";
 
 /** The amounts of money the screen offers for the start of a game. */
@@ -294,6 +296,31 @@ export default function LobbySettings({ settings, players, current, change, solo
           </button>
         ))}
       </div>
+      <div className="stepper" role="group" aria-label="Teams">
+        <span>Teams</span>
+        {TEAM_MODES.map((teams) => (
+          <button
+            type="button"
+            key={teams}
+            className={`button button--small${settings.teams === teams ? " button--chosen" : ""}`}
+            aria-pressed={settings.teams === teams}
+            onClick={() => change({ teams })}
+          >
+            {TEAM_MODE_NAMES[teams]}
+          </button>
+        ))}
+      </div>
+      {settings.teams !== "none" && (
+        <p className="note">
+          {
+            {
+              standard: "Standard: teams against each other. Hitting a teammate costs points.",
+              corporate: "Corporate: as Standard, and a team has one bank account.",
+              vicious: "Vicious: as Standard until one team is left, then everyone against everyone."
+            }[settings.teams]
+          }
+        </p>
+      )}
       <div className="stepper" role="group" aria-label="Explosions">
         <span>Explosions</span>
         {EXPLOSION_SCALES.map((scale) => (

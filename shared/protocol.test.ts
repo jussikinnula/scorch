@@ -49,7 +49,8 @@ describe("isClientMessage", () => {
           sky: "random",
           hostile: true,
           bombIcon: "big",
-          uselessItems: false
+          uselessItems: false,
+          teams: "none"
         }
       },
       { type: "lobby" },
@@ -67,6 +68,15 @@ describe("isClientMessage", () => {
     expect(isClientMessage({ type: "join", token: "abc", name: "Ann" })).toBe(true);
     expect(isClientMessage({ type: "join", token: "abc", name: "Ann", tank: "triple" })).toBe(false);
     expect(isClientMessage({ type: "join", token: "abc", name: "Ann", tank: "boat" })).toBe(false);
+    // A player chooses one of the teams, in the lobby or when joining
+    expect(isClientMessage({ type: "team", team: 0 })).toBe(true);
+    expect(isClientMessage({ type: "team", team: 3 })).toBe(true);
+    expect(isClientMessage({ type: "team", team: 4 })).toBe(false);
+    expect(isClientMessage({ type: "team", team: -1 })).toBe(false);
+    expect(isClientMessage({ type: "team", team: "A" })).toBe(false);
+    expect(isClientMessage({ type: "team" })).toBe(false);
+    expect(isClientMessage({ type: "join", token: "abc", name: "Ann", team: 1 })).toBe(true);
+    expect(isClientMessage({ type: "join", token: "abc", name: "Ann", team: 4 })).toBe(false);
     expect(isClientMessage({ type: "buy", weapon: "missile" })).toBe(true);
     expect(isClientMessage({ type: "sell", weapon: "missile" })).toBe(true);
     expect(isClientMessage({ type: "sell" })).toBe(false);
@@ -135,7 +145,8 @@ describe("isClientMessage", () => {
           sky: "random",
           hostile: true,
           bombIcon: "big",
-          uselessItems: false
+          uselessItems: false,
+          teams: "none"
         }
       },
       {
@@ -162,7 +173,8 @@ describe("isClientMessage", () => {
           sky: "random",
           hostile: true,
           bombIcon: "big",
-          uselessItems: false
+          uselessItems: false,
+          teams: "none"
         }
       },
       { type: "settings", settings: { ...defaultSettings(), viscosity: 21 } },
@@ -205,7 +217,8 @@ describe("isClientMessage", () => {
           sky: "random",
           hostile: true,
           bombIcon: "big",
-          uselessItems: false
+          uselessItems: false,
+          teams: "none"
         }
       },
       {
@@ -232,7 +245,8 @@ describe("isClientMessage", () => {
           sky: "random",
           hostile: true,
           bombIcon: "big",
-          uselessItems: false
+          uselessItems: false,
+          teams: "none"
         }
       },
       {
@@ -259,7 +273,8 @@ describe("isClientMessage", () => {
           sky: "random",
           hostile: true,
           bombIcon: "big",
-          uselessItems: false
+          uselessItems: false,
+          teams: "none"
         }
       },
       { type: "kick" },
@@ -318,7 +333,8 @@ describe("isRoomSettings", () => {
         sky: "random",
         hostile: true,
         bombIcon: "big",
-        uselessItems: false
+        uselessItems: false,
+        teams: "none"
       })
     ).toBe(true);
     expect(
@@ -344,7 +360,8 @@ describe("isRoomSettings", () => {
         sky: "random",
         hostile: true,
         bombIcon: "big",
-        uselessItems: false
+        uselessItems: false,
+        teams: "none"
       })
     ).toBe(true);
     expect(isRoomSettings({ maxPlayers: 2, rounds: 1 })).toBe(false);
@@ -371,7 +388,8 @@ describe("isRoomSettings", () => {
         sky: "random",
         hostile: true,
         bombIcon: "big",
-        uselessItems: false
+        uselessItems: false,
+        teams: "none"
       })
     ).toBe(true);
     expect(
@@ -397,7 +415,8 @@ describe("isRoomSettings", () => {
         sky: "random",
         hostile: true,
         bombIcon: "big",
-        uselessItems: false
+        uselessItems: false,
+        teams: "none"
       })
     ).toBe(true);
     for (const maxWind of [undefined, -1, 501, 0.5, "200"]) {
@@ -429,7 +448,8 @@ describe("isRoomSettings", () => {
         sky: "random",
         hostile: true,
         bombIcon: "big",
-        uselessItems: false
+        uselessItems: false,
+        teams: "none"
       })
     ).toBe(true);
     expect(
@@ -455,7 +475,8 @@ describe("isRoomSettings", () => {
         sky: "random",
         hostile: true,
         bombIcon: "big",
-        uselessItems: false
+        uselessItems: false,
+        teams: "none"
       })
     ).toBe(false);
     expect(isRoomSettings({ maxPlayers: 8, rounds: 2.5 })).toBe(false);
@@ -487,7 +508,8 @@ describe("the settings of the economy", () => {
     sky: "random",
     hostile: true,
     bombIcon: "big",
-    uselessItems: false
+    uselessItems: false,
+    teams: "none"
   };
 
   it("have a chance of 0 to 100 per cent that dirt stays in the air", () => {
@@ -517,7 +539,8 @@ describe("the settings of the economy", () => {
         sky: "random",
         hostile: true,
         bombIcon: "big",
-        uselessItems: false
+        uselessItems: false,
+        teams: "none"
       })
     ).toBe(true);
     for (const interest of [undefined, -1, 31, 2.5]) expect(isRoomSettings({ ...settings, interest })).toBe(false);
@@ -534,6 +557,18 @@ describe("the scoring of a room", () => {
     for (const scoring of ["basic", "standard", "greedy"]) expect(isRoomSettings({ ...settings, scoring })).toBe(true);
     for (const scoring of [undefined, "Basic", "", 1]) expect(isRoomSettings({ ...settings, scoring })).toBe(false);
     expect(settings.scoring).toBe("standard");
+  });
+});
+
+describe("the teams of a room", () => {
+  it("are one of the four modes of the original, None in a new room", () => {
+    const settings = { ...defaultSettings() };
+    expect(settings.teams).toBe("none");
+    for (const teams of ["none", "standard", "corporate", "vicious"]) {
+      expect(isRoomSettings({ ...settings, teams })).toBe(true);
+    }
+    for (const teams of [undefined, "Standard", "", 2, true])
+      expect(isRoomSettings({ ...settings, teams })).toBe(false);
   });
 });
 
@@ -559,7 +594,8 @@ describe("the walls of a room", () => {
     sky: "random",
     hostile: true,
     bombIcon: "big",
-    uselessItems: false
+    uselessItems: false,
+    teams: "none"
   };
 
   it("are those of the original: one of the walls, or random or erratic", () => {
@@ -650,7 +686,8 @@ describe("the version of the protocol", () => {
     33: "ab9e098d1bd43d23",
     34: "a8fcd69eaa01bd36",
     35: "583f6ced0be139df",
-    36: "3a509ea9f6ec0de5"
+    36: "3a509ea9f6ec0de5",
+    37: "dfff796fe7757639"
   };
 
   it("is raised when the protocol changes", () => {
