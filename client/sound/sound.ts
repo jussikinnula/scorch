@@ -4,24 +4,28 @@ import { Effects } from "./effects";
 import { Music, Track, tracksOf } from "./music";
 
 /**
- * The sound of this device: the music and the effects, each on or off as the user has chosen. The
- * choices are remembered on the device. The music is off until it is turned on; the effects are on.
+ * The sound of this device: the music and the effects, each on or off as the user has chosen, and
+ * the flight tone of the original, which is one of the effects. The choices are remembered on the
+ * device. The music and the flight tone are off until they are turned on; the effects are on.
  */
 
 export interface SoundSettings {
   music: boolean;
   effects: boolean;
+  /** The flight tone of the original: a tone that follows the height of what flies. It is one of the effects. */
+  flightTone: boolean;
 }
 
 const KEY = "scorch.sound";
-const DEFAULTS: SoundSettings = { music: false, effects: true };
+const DEFAULTS: SoundSettings = { music: false, effects: true, flightTone: false };
 
 function load(): SoundSettings {
   try {
     const saved = JSON.parse(window.localStorage.getItem(KEY) ?? "{}") as Partial<SoundSettings>;
     return {
       music: typeof saved.music === "boolean" ? saved.music : DEFAULTS.music,
-      effects: typeof saved.effects === "boolean" ? saved.effects : DEFAULTS.effects
+      effects: typeof saved.effects === "boolean" ? saved.effects : DEFAULTS.effects,
+      flightTone: typeof saved.flightTone === "boolean" ? saved.flightTone : DEFAULTS.flightTone
     };
   } catch {
     return DEFAULTS;
@@ -38,6 +42,7 @@ export const music = new Music(tracksOf(files), (url) => new Audio(url));
 export const effects = new Effects();
 music.setEnabled(settings.music);
 effects.setEnabled(settings.effects);
+effects.setFlightTone(settings.flightTone);
 
 // A browser lets a page make sound only after the user has touched it. Which event counts as a touch
 // differs: the press of a mouse does, but of a finger only its lifting, and some browsers want the
@@ -60,6 +65,7 @@ export function setSound(changed: Partial<SoundSettings>) {
   }
   music.setEnabled(settings.music);
   effects.setEnabled(settings.effects);
+  effects.setFlightTone(settings.flightTone);
   listeners.forEach((listener) => listener());
 }
 

@@ -239,6 +239,20 @@ const ROLLER_HEIGHT = 3;
 export const FALL_DAMAGE = 2;
 export const FALL_GRAVITY = 900;
 
+/**
+ * How many times as long a tank takes to come down under a parachute as without one: as measured, a
+ * tank of the original falls at half its speed under a parachute (docs/ORIGINAL.md, "Parachutes").
+ */
+export const PARACHUTE_SLOWER = 2;
+
+/**
+ * How long a tank is shown falling a distance in pixels, in seconds. Without a parachute it speeds up
+ * as it falls (FALL_GRAVITY, our own value); under one it takes PARACHUTE_SLOWER times as long, and
+ * comes down at a steady speed.
+ */
+export const fallSeconds = (fall: number, parachute = false) =>
+  Math.sqrt((2 * Math.max(0, fall)) / FALL_GRAVITY) * (parachute ? PARACHUTE_SLOWER : 1);
+
 /** The fraction of the animation spent growing to full radius. */
 export const EXPLOSION_GROWTH = 0.25;
 
@@ -403,9 +417,10 @@ export type ShotEvent =
 /** What the simulation is told from outside the field: the parachutes of the tanks, and whether dirt in the air stays there. */
 interface World {
   parachutes: Record<number, number>;
+  thresholds: Record<number, number>;
   hangs: () => boolean;
   settleAfterBlast: (at: { x: number; y: number }, settlement: NonNullable<Shot["settlement"]>, shot: Shot) => void;
-  land: (tank: TankState, damage: number, fall: number, by: number) => void;
+  land: (tank: TankState, damage: number, fall: number, by: number, parachute: boolean) => void;
 }
 
 /** The dirt that has nothing under it falls, unless it stays hanging this time. */
@@ -886,12 +901,14 @@ function changeField(
     tank.y += fall;
     let hurt = Math.floor((fall / ORIGINAL_SCALE) * FALL_DAMAGE);
     // A parachute opens when the fall would hurt enough to be worth one, and takes all of its damage
-    if (tank.energy > 0 && hurt > PARACHUTE_THRESHOLD && world.parachutes[tank.id] > 0) {
+    let parachute = false;
+    if (tank.energy > 0 && hurt > (world.thresholds[tank.id] ?? PARACHUTE_THRESHOLD) && world.parachutes[tank.id] > 0) {
       world.parachutes[tank.id] -= 1;
       hurt = 0;
+      parachute = true;
       events.push({ event: "parachute", id: tank.id });
     }
-    if (delayFalls && tank.energy > 0 && fall > 0) world.land(tank, hurt, fall, by);
+    if (delayFalls && tank.energy > 0 && fall > 0) world.land(tank, hurt, fall, by, parachute);
     else damageTank(tank, amount + hurt, by, events);
   }
   events.push({ event: "terrain", ops });
@@ -916,16 +933,49 @@ function scatter(a: number, b: number, c: number) {
 }
 
 /**
+ * What a roller of a player rolls on at a column: the ground, or the top of the ring of a Shield or a
+ * Heavy Shield of another tank where that is over the ground. As measured from the original, such a
+ * ring is as ground to a roller: one that comes down on it rolls off along it, and one that rolls to
+ * it along the ground cannot go up it (docs/ORIGINAL.md, "Shields"). The shields that deflect or lift
+ * what comes are not measured, and a roller does not roll on them.
+ */
+function rollerGround(field: FieldState, x: number, by: number) {
+  let y = groundAt(field.terrain, Math.min(field.width - 1, Math.max(0, x)), field.height);
+  for (const tank of field.tanks) {
+    if (tank.energy <= 0 || tank.shield <= 0 || tank.deflects || tank.repels || tank.id === by) continue;
+    const middle = shieldMiddle(tank);
+    const aside = Math.abs(x - middle.x);
+    if (aside > SHIELD_RADIUS) continue;
+    y = Math.min(y, Math.round(middle.y - Math.sqrt(SHIELD_RADIUS ** 2 - aside ** 2)));
+  }
+  return y;
+}
+
+/**
+ * A roller that has come down at a column and starts to roll: downhill, as in the original even when
+ * it came the other way; on level ground the way it was going.
+ */
+function startRoll(field: FieldState, shot: Shot, at: number, vx: number): Shot {
+  const x = Math.min(field.width - 1, Math.max(0, Math.round(at)));
+  const ground = (x: number) => rollerGround(field, x, shot.owner);
+  const way = vx < 0 ? -1 : 1;
+  // A few pixels to each side: a gentle slope is a staircase of whole pixels
+  const direction: 1 | -1 = ground(x - 4 * way) > ground(x + 4 * way) ? (way === 1 ? -1 : 1) : way;
+  const roll = { direction, progress: 0, low: ground(x), time: 0 };
+  return { ...shot, x, y: ground(x) - ROLLER_HEIGHT, vx: 0, vy: 0, roll };
+}
+
+/**
  * Moves a roller that is on the ground one step of the simulation forward. As in the original it
  * rolls at an even pace, down slopes and along level ground but never up: where the ground rises
  * ahead of it, it is in a valley and explodes. It also explodes when it reaches a tank, and when it
- * has rolled for too long.
+ * has rolled for too long. The ring of a shield is ground to it (`rollerGround`).
  *
  * @returns The roller after the step, or null when it has exploded or rolled off the field.
  */
 function rollShot(field: FieldState, shot: Shot, weapon: Weapon, events: ShotEvent[], world: World): Shot | null {
   const roll = { ...shot.roll! };
-  const ground = (x: number) => groundAt(field.terrain, x, field.height);
+  const ground = (x: number) => rollerGround(field, x, shot.owner);
   const explode = (x: number) => {
     detonate(field, weapon, { x, y: ground(x) }, shot, events, world);
     return null;
@@ -1169,6 +1219,7 @@ function deathBlast(
  * @param nextId Gives the id of a new projectile: the warheads of a MIRV are new ones.
  * @param parachutes How many parachutes each tank has, by the id of its player. One that opens is taken from here.
  * @param hangs Asked whenever dirt is left with nothing under it: whether it stays hanging in the air instead of falling (Suspend Dirt).
+ * @param thresholds The safety threshold of the parachutes of each tank, by the id of its player: PARACHUTE_THRESHOLD for one that is not told.
  * @returns The projectiles that are still in the air, and what happened.
  */
 /** Where a guided projectile is aimed at a tank: the middle of it. */
@@ -1258,7 +1309,8 @@ export function stepShots(
     return () => ++id;
   })(),
   parachutes: Record<number, number> = {},
-  hangs: () => boolean = () => false
+  hangs: () => boolean = () => false,
+  thresholds: Record<number, number> = {}
 ): { shots: Shot[]; events: ShotEvent[] } {
   const dt = 1 / STEPS_PER_SECOND;
   const flying: Shot[] = [];
@@ -1266,6 +1318,7 @@ export function stepShots(
 
   const world: World = {
     parachutes,
+    thresholds,
     hangs,
     settleAfterBlast: (at, settlement, shot) =>
       flying.push({
@@ -1278,7 +1331,7 @@ export function stepShots(
         blastGroup: shot.blastGroup ?? shot.id,
         settlement
       }),
-    land: (tank, damage, fall, by) =>
+    land: (tank, damage, fall, by, parachute) =>
       flying.push({
         id: nextId(),
         owner: by,
@@ -1287,7 +1340,8 @@ export function stepShots(
         y: tank.y,
         vx: 0,
         vy: 0,
-        landing: { tank: tank.id, damage, steps: Math.ceil(Math.sqrt((2 * fall) / FALL_GRAVITY) * STEPS_PER_SECOND) }
+        // The turn stays open for as long as the tank is shown coming down
+        landing: { tank: tank.id, damage, steps: Math.ceil(fallSeconds(fall, parachute) * STEPS_PER_SECOND) }
       })
   };
 
@@ -1517,6 +1571,11 @@ export function stepShots(
       flying.push((bounced ?? rolledOff)!);
       continue;
     }
+    if (absorbed && weapon.kind === "roller") {
+      // A roller is not stopped by the shield, and takes nothing from it: it rolls off along the ring
+      flying.push(startRoll(field, shot, before.x, vx));
+      continue;
+    }
     if (absorbed) {
       // The projectile is gone, and the shield is a little weaker. It pays the one who fired as other damage to a shield
       const taken = Math.min(absorbed.shield, shieldHitCost(absorbed));
@@ -1529,16 +1588,7 @@ export function stepShots(
       // What rolls or tunnels has no ground at a wall to do it on: it goes off as it is
       detonate(field, weapon, { x: Math.round(hit.x), y: Math.round(hit.y) }, shot, events, world);
     } else if (hit && weapon.kind === "roller" && !hit.tank) {
-      // A roller that lands on the ground rolls downhill, as in the original even when it came the
-      // other way; on level ground the way it was going
-      const x = Math.min(field.width - 1, Math.max(0, Math.round(hit.x)));
-      const ground = (x: number) => groundAt(field.terrain, Math.min(field.width - 1, Math.max(0, x)), field.height);
-      const way = vx < 0 ? -1 : 1;
-      // A few pixels to each side: a gentle slope is a staircase of whole pixels
-      const direction: 1 | -1 = ground(x - 4 * way) > ground(x + 4 * way) ? (way === 1 ? -1 : 1) : way;
-      const roll = { direction, progress: 0, low: ground(x), time: 0 };
-      const y = ground(x) - ROLLER_HEIGHT;
-      flying.push({ ...shot, x, y, vx: 0, vy: 0, roll });
+      flying.push(startRoll(field, shot, hit.x, vx));
     } else if (hit && (weapon.kind === "digger" || weapon.kind === "sandhog")) {
       const at = { x: Math.round(hit.x), y: Math.round(hit.y) };
       // On a tank a digger fizzles, and a sandhog goes off as the one charge it still is

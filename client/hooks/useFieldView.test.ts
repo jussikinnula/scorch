@@ -7,7 +7,32 @@ import { noAction } from "../components/Field";
 import { Api } from "./useApiConnection";
 import { useFieldView } from "./useFieldView";
 
-vi.mock("../sound/sound", () => ({ effects: { fire: vi.fn(), click: vi.fn() } }));
+const heard = vi.hoisted(() => {
+  const sounds = [
+    "launch",
+    "click",
+    "explode",
+    "nuke",
+    "plasma",
+    "burn",
+    "zap",
+    "whine",
+    "fall",
+    "destroyed",
+    "shieldHit",
+    "shieldDown",
+    "bounce",
+    "push",
+    "dirt",
+    "thunder",
+    "flight"
+  ] as const;
+  return Object.fromEntries(sounds.map((sound) => [sound, vi.fn()])) as Record<
+    (typeof sounds)[number],
+    ReturnType<typeof vi.fn>
+  >;
+});
+vi.mock("../sound/sound", () => ({ effects: heard }));
 
 describe("useFieldView", () => {
   it("clears the previous match even when both matches have the same round number", () => {
@@ -87,5 +112,94 @@ describe("useFieldView", () => {
     ]);
     // The heads are still shown as they dig
     expect(result.current.flying).toBe(1);
+  });
+
+  it("makes the sounds of a round from what the server tells", () => {
+    let receive: (message: ServerMessage) => void = () => {};
+    const api: Api = {
+      connected: true,
+      mismatch: null,
+      send: () => true,
+      subscribe: (listener) => {
+        receive = listener;
+        return () => {};
+      }
+    };
+    const field = createField([0, 1], () => 0.5, 0, "none");
+    const [first, second] = field.tanks;
+    const { result } = renderHook(() => useFieldView(api, "test"));
+    Object.values(heard).forEach((sound) => sound.mockClear());
+
+    // A shot is fired with the sound of its sort of weapon, and the flight tone is told how high it flies
+    act(() => {
+      receive({ type: "field", field });
+      receive({
+        type: "shots",
+        shots: [{ id: 1, owner: 0, weapon: "baby-missile", x: first.x + 10, y: first.y - 40 }]
+      });
+    });
+    expect(heard.launch.mock.calls).toEqual([["pop"]]);
+    expect(heard.flight).toHaveBeenLastCalledWith(expect.any(Number));
+
+    // An explosion destroys the other tank and takes the ground from under it: it is heard to break and to fall
+    act(() => {
+      receive({ type: "explode", x: second.x, y: second.y, radius: 40, weapon: "missile" });
+      receive({
+        type: "terrain",
+        changes: [],
+        tanks: [first, { ...second, energy: 0, y: second.y + 50 }]
+      });
+      receive({ type: "shots", shots: [] });
+    });
+    expect(heard.explode).toHaveBeenCalledTimes(1);
+    expect(heard.destroyed).toHaveBeenCalledTimes(1);
+    expect(heard.fall).toHaveBeenCalledTimes(1);
+    expect(heard.fall.mock.calls[0][0]).toBeCloseTo(Math.sqrt(100 / 900));
+    expect(heard.flight).toHaveBeenLastCalledWith(null);
+    expect(result.current.field?.tanks[1].energy).toBe(0);
+
+    // The same tanks told again are not heard again
+    act(() => receive({ type: "terrain", changes: [], tanks: [first, { ...second, energy: 0, y: second.y + 50 }] }));
+    expect(heard.destroyed).toHaveBeenCalledTimes(1);
+    expect(heard.fall).toHaveBeenCalledTimes(1);
+
+    // A tank whose parachute opened is heard for twice as long, and the field is told where it comes down
+    act(() =>
+      receive({
+        type: "terrain",
+        changes: [],
+        tanks: [
+          { ...first, y: first.y + 50 },
+          { ...second, energy: 0, y: second.y + 50 }
+        ],
+        parachutes: [0]
+      })
+    );
+    expect(heard.fall).toHaveBeenCalledTimes(2);
+    expect(heard.fall.mock.calls[1][0]).toBeCloseTo(2 * Math.sqrt(100 / 900));
+    expect([...result.current.action.parachutes]).toEqual([[0, first.y + 50]]);
+
+    // Dirt that is left in the air is heard to land when it falls, and the field is changed as before
+    const x = Math.round(first.x) + 200;
+    const top = field.terrain[x][0];
+    act(() =>
+      receive({
+        type: "terrain",
+        changes: [{ op: "carve", x, y: top + 30, r: 5 }, { op: "settle" }],
+        tanks: field.tanks
+      })
+    );
+    expect(heard.dirt).toHaveBeenCalledTimes(1);
+    expect(result.current.field?.terrain[x]).toEqual([top + 11, field.height]);
+    // The terrain that was shown before is not changed: it may still be being drawn
+    expect(field.terrain[x]).toEqual([top, field.height]);
+
+    // Lightning is thunder, and a beam of a weapon is not
+    act(() => {
+      receive({ type: "beam", x1: 300, y1: 0, x2: 300, y2: 400, weapon: "lightning" });
+      receive({ type: "beam", x1: 300, y1: 0, x2: 600, y2: 400, weapon: "laser" });
+    });
+    expect(heard.thunder).toHaveBeenCalledTimes(1);
+    expect(heard.zap).toHaveBeenCalledTimes(1);
   });
 });

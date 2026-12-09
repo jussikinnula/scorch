@@ -17,6 +17,23 @@ describe("LeaveButton", () => {
     expect(onLeave).toHaveBeenCalledOnce();
   });
 
+  it("as a picture, tells in a tip what it is, and with words has the same picture", () => {
+    const compact = render(<LeaveButton compact onLeave={() => undefined} />);
+    const picture = screen.getByRole("button", { name: "Leave the game" });
+    expect(picture).toHaveAttribute("data-tip", "Leave the game");
+    expect(picture).not.toHaveAttribute("title");
+    const paths = (from: HTMLElement) => [...from.querySelectorAll("path")].map((path) => path.getAttribute("d"));
+    const drawn = paths(compact.container);
+    cleanup();
+
+    const worded = render(<LeaveButton onLeave={() => undefined} />);
+    const button = screen.getByRole("button", { name: "Leave the game" });
+    expect(button).toHaveTextContent("Leave the game");
+    // The words tell it: no tip repeats them
+    expect(button).not.toHaveAttribute("data-tip");
+    expect(paths(worded.container)).toEqual(drawn);
+  });
+
   it("asks before it leaves, and leaves only when told to", () => {
     const onLeave = vi.fn();
     render(<LeaveButton onLeave={onLeave} />);

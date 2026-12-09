@@ -24,6 +24,9 @@ describe("FullScreenButton", () => {
     render(<FullScreenButton />);
     const button = screen.getByRole("button", { name: "Full screen" });
     expect(button).toHaveAttribute("aria-pressed", "false");
+    // What it does is told in a tip of our own, not in that of the browser
+    expect(button).toHaveAttribute("data-tip", "Full screen");
+    expect(button).not.toHaveAttribute("title");
     fireEvent.click(button);
     expect(request).toHaveBeenCalledOnce();
   });

@@ -12,6 +12,69 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.29.0 – 2026-12-09
+
+### Changed
+
+- A roller rolls on the Shield or the Heavy Shield of another tank as on ground, as in the original: one that comes down on the shield rolls off it and takes nothing from it, and one that rolls to it along the ground explodes at its edge.
+
+## 0.28.0 – 2026-12-09
+
+### Added
+
+- The picture buttons of a round tell what they are at once when they are pointed at: leaving, the full screen, the music, the effects and the flight tone, which follows the height of what flies.
+- The buttons of the sound and of leaving that have words have the same pictures before the words.
+
+## 0.27.0 – 2026-12-09
+
+### Added
+
+- A parachute that opens is seen: the tank comes down under a white parachute of the shape of that of the original, at half the speed of a fall without one, as measured.
+
+### Changed
+
+- A fall under a parachute is heard for as long as it lasts, and after an explosion the turn waits until the tank is down.
+
+## 0.26.1 – 2026-12-09
+
+### Fixed
+
+- A shield that a blast wears is shown weaker on the field at once, also while other blasts are still seen.
+
+## 0.26.0 – 2026-12-08
+
+### Added
+
+- Each sort of weapon is fired with a sound of its own: a Baby Missile is a pop, a Nuke a deep boom, and rollers, dirt weapons, Napalm, tracers and the weapons that split each have theirs.
+- Sounds for what happens in a round: a tank that falls and lands, a tank destroyed, a shield hit or used up, a Force Shield throwing a shot back, a Mag Deflector pushing one away, dirt landing, and thunder with lightning.
+- The flight tone of the original, as a third sound switch: a tone that rises and falls with the height of the shot. It is off until you turn it on.
+
+### Changed
+
+- A dirt weapon that lands is a soft thud instead of a click.
+
+## 0.25.0 – 2026-12-08
+
+### Added
+
+- Single player has the setting Computers Buy: turn it off and the computer tanks keep their money instead of shopping.
+- Single player has the setting Fast Computers: turn it on and the rest of a round goes faster once your tank is destroyed.
+
+### Changed
+
+- Single player no longer speeds up by itself after your tank is destroyed: that is now the setting Fast Computers, off at first as in the original.
+
+## 0.24.0 – 2026-12-08
+
+### Added
+
+- Parachutes can be set passive or deployed, and their safety threshold from 1 to 100, beside the accessories: one opens only when deployed and the fall would do more damage than the threshold. The P key changes the state, as in the original.
+- The shop shows the rounds left and the interest your money has earned since the start of the game.
+
+### Changed
+
+- A bundle that does not fit under 99 is sold in part, for a fifth more per item, as in the original, instead of being refused.
+
 ## 0.23.2 – 2026-12-08
 
 ### Changed

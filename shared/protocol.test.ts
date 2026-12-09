@@ -73,6 +73,13 @@ describe("isClientMessage", () => {
     expect(isClientMessage({ type: "use", item: "battery" })).toBe(true);
     expect(isClientMessage({ type: "use" })).toBe(false);
     expect(isClientMessage({ type: "lower" })).toBe(true);
+    expect(isClientMessage({ type: "parachutes", deployed: false })).toBe(true);
+    expect(isClientMessage({ type: "parachutes", threshold: 100 })).toBe(true);
+    expect(isClientMessage({ type: "parachutes", deployed: true, threshold: 1 })).toBe(true);
+    expect(isClientMessage({ type: "parachutes" })).toBe(false);
+    expect(isClientMessage({ type: "parachutes", threshold: 0 })).toBe(false);
+    expect(isClientMessage({ type: "parachutes", threshold: 101 })).toBe(false);
+    expect(isClientMessage({ type: "parachutes", deployed: "yes" })).toBe(false);
     expect(isClientMessage({ type: "defense", shield: "heavy-shield" })).toBe(true);
     expect(isClientMessage({ type: "defense", shield: null })).toBe(true);
     expect(isClientMessage({ type: "fire", contact: true })).toBe(true);
@@ -638,7 +645,9 @@ describe("the version of the protocol", () => {
     30: "0a019f05ef8f5e9d",
     31: "ffc667103950bf1f",
     32: "ec65b7dc6a27a981",
-    33: "ab9e098d1bd43d23"
+    33: "ab9e098d1bd43d23",
+    34: "a8fcd69eaa01bd36",
+    35: "583f6ced0be139df"
   };
 
   it("is raised when the protocol changes", () => {

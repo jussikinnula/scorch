@@ -16,6 +16,8 @@ dosbox-x -fastlaunch -time-limit 120 \
 
 `-time-limit` (seconds) ends the run by itself, which makes a measurement repeatable: the same keys at the same times, and screenshots at known moments. On a machine without a display the same works under Xvfb, with the keys sent by `xdotool` and the screenshots taken with ImageMagick (`import -window root`). This is how the facts marked (seen) were checked.
 
+With no display server at all, as on macOS, DOSBox-X runs with `SDL_VIDEODRIVER=dummy` and is driven from inside: its command `ADDKEY` types keys at set times (`addkey p9000 s` presses `s` nine seconds from the start), and `DX-CAPTURE /V scorch` runs the game and records the screen to a video (`.avi`, which `ffmpeg` reads), 70 frames a second in 640x480. The game makes its land and places its tanks from the clock: with the commands `date` and `time` of DOS run first, so that the clock is the same at every start, every run is the same game, and a shot can be aimed in one run at what another run showed. The commands go in a batch file on the mounted drive, since only a few fit on the command line and a second `AUTOTYPE` replaces the first (`tools/original/capture.py`).
+
 Useful keys **(seen)**: in the main menu the highlighted letter of an entry opens it (`e` Economics, `y` Physics, `l` Landscape, `t` Play Options, `w` Weapons, `h` Hardware, `s` Start) and Escape closes a menu. In a menu the highlighted letter of a setting steps its value up or to the next choice; how to step down has not been found yet (Alt with the letter did nothing). When the game starts, each player types a name and presses Enter twice. On the buying screen Tab changes between weapons and accessories; by the manual Page Down shows the next page.
 
 ## Game settings
@@ -102,6 +104,8 @@ SCORCH has Sky and Hostile Environment as settings of a game (`settings.sky`, `s
 
 **The play order**: by the manual, Random draws the order for each turn. Losers-First lets the last in the ranking go first, Winners-First the opposite. Round-Robin is random, but the first shot of a round passes from one player to the next. What Random does was measured: see "Play order".
 
+**Computers Buy and Fast Computers**: SCORCH has both as settings of single player, the only game with computer players, with the defaults of the original (`client/solo/match.ts`). They are kept in the browser and are not settings of a room, so the protocol does not know them. With Computers Buy off the computer players buy nothing and keep their money. With Fast Computers on, once the tank of the human is destroyed, the rest of the round goes faster until the next round begins. How much faster the original goes was not measured, and the factors are our own: the flights are simulated four times as fast, and a computer player thinks for 0.12 seconds instead of 0.65 before it fires. The explosions are shown at their usual pace. In the classic mode the round ends just as it would have at the usual pace, shot for shot. In the live mode the reload times are a quarter of the usual, and since the shots of that mode depend on when they are fired, the round is not the same shot for shot.
+
 **Talking Tanks**: a tank says a line from the attack file when it fires and from the die file when it dies. Each line of the files is one comment; a blank line means saying nothing.
 
 ### Weapons
@@ -154,7 +158,7 @@ From the manual (`SCORCH.DOC`, "Controls available"), with the playing field in 
 - With the status bar on: `b` uses a battery, `p` changes the state of the parachutes, `s` chooses the type of the shield and `e` engages it, `g` chooses the guidance system, `f` opens the Moving Control Panel (whose Left and Right arrows move the tank), and `-` turns the contact trigger on and off.
 - F1 or Alt-S opens the system menu at any time.
 
-SCORCH (`client/keys.ts`) has the arrows, Page Up and Page Down, Tab and Shift-Tab, the space bar and Enter, `b`, `g`, `-` (the contact trigger, which SCORCH arms for the next shot only, as it does the guidance), `i` (its Inventory), and `f` with the arrows until `f` or Escape, as in the original; A and D move the tank at any time as well. Shift makes the power change by one instead of five; Alt is left out, because with the arrows it goes back and forward in a browser. The rest of the keys have nothing in SCORCH to use yet: the Tank Control Panel, retreating, the parachute state, the choice of a shield type, the boxes of `k`, `u` and the numbers, and the system menu.
+SCORCH (`client/keys.ts`) has the arrows, Page Up and Page Down, Tab and Shift-Tab, the space bar and Enter, `b`, `g`, `-` (the contact trigger, which SCORCH arms for the next shot only, as it does the guidance), `p` (the parachutes deployed or passive), `i` (its Inventory), and `f` with the arrows until `f` or Escape, as in the original; A and D move the tank at any time as well. Shift makes the power change by one instead of five; Alt is left out, because with the arrows it goes back and forward in a browser. The rest of the keys have nothing in SCORCH to use yet: the Tank Control Panel, retreating, the choice of a shield type, the boxes of `k`, `u` and the numbers, and the system menu.
 
 ## Buying and selling
 
@@ -165,6 +169,8 @@ SCORCH (`client/keys.ts`) has the arrows, Page Up and Page Down, Tab and Shift-T
 - An item can be sold back from the inventory. The offer depends on the quantity, is usually a loss, and does not change before the next round.
 - With Free Market on, an item that is bought a lot gets more expensive and one that nobody buys gets cheaper. The prices move with a delay and bounce a little.
 - The buying screen shows the cash, the rounds left and, with Update, the interest earned so far.
+
+SCORCH sells the part of a bundle that still fits under 99 for a fifth more per item (`buyOffer` in `shared/economy.ts`), which gives the example of the manual: with 94 of an item sold 10 for $10,000, 5 for $6,000. How the original rounds such a price was not measured: SCORCH rounds it to the nearest dollar, which is our own choice. Its shop shows the rounds left and the interest the player has earned since the start of the game under the money.
 
 ## Equipment
 
@@ -362,9 +368,37 @@ Measured with Riot Bombs and Heavy Riot Bombs, which take the dirt and do not hu
 
 - The fall of 2 pixels that took 4 shows that the bomb itself took nothing.
 - **Tanks Fall off does not keep a tank from falling** in this version of the game (1.5): in two games with `FALLING_TANKS=Off` in the configuration all four tanks came down to the bottom of the crater, 15 or 16 pixels, and lost 2 for each pixel as with it on. The manual says that with it off the tanks do not fall when the ground is shot out from under them.
-- Not measured: whether a parachute or `DAMAGE_TANKS_ON_IMPACT=Off` changes this, and how fast a tank falls (`FALLING_DELAY`).
+- Not measured: whether `DAMAGE_TANKS_ON_IMPACT=Off` changes this.
 
-SCORCH takes the same: 2 for each pixel of the original (`FALL_DAMAGE` in `shared/sim/shots.ts`), for a fall with the ground and for one after a step with fuel. A parachute opens when the fall would take more than 5, which is now a fall of 3 pixels of the original or more. SCORCH has no Tanks Fall setting, as the one of the original does nothing.
+SCORCH takes the same: 2 for each pixel of the original (`FALL_DAMAGE` in `shared/sim/shots.ts`), for a fall with the ground and for one after a step with fuel. A parachute opens when the fall would take more than the safety threshold of the player, 5 by default, which is a fall of 3 pixels of the original or more. As in the original a player sets its parachutes deployed or passive and the threshold from 1 to 100: in SCORCH among the accessories on the phone and in the inventory of the bar, on the player's own turn with classic turns, and deployed or passive also with `p`. What the original does was not measured again for this: the range, the default and the rule are from its manual. SCORCH has no Tanks Fall setting, as the one of the original does nothing.
+
+### Parachutes
+
+Measured from videos of the game in 640x480 (`tools/original/capture.py`): both players bought parachutes and Heavy Riot Bombs, and the first fired one at a power of 5, so that it came down beside the tank and took the ground from under it. The same was done without parachutes. The frames were read one by one (seven runs with a fall, four with parachutes and three without, at `FALLING_DELAY` 10, 100 and 1000).
+
+- **The parachute is seen**: a white (#ffffff) canopy with three lines, 17 pixels wide and 10 high, right above the body of the tank and centred on it. It hides the turret, of which only a few pixels show between the lines. This is all of it, the body of a tank of nine pixels under it (`#` is white):
+
+```
+......#####......
+...###########...
+.###############.
+####....#....####
+.#......#......#.
+..#.....#.....#..
+...#....#....#...
+....#...#...#....
+........#..#.....
+........#.#......
+```
+
+- It is there at once, whole, in the frame in which the tank starts to fall, and gone in the frame in which the tank has landed: it does not open or fold in steps, and it does not sway.
+- The tank stays where it was, in the air, until the blast is over and the dirt has come down; only then it falls, with or without a parachute.
+- **A tank falls at a steady speed, and with a parachute at half of it.** At `FALLING_DELAY=1000` a tank fell 8 pixels in 3 frames without a parachute (33 and 40 pixels, in two runs) and 4 pixels in 3 frames with one (28 pixels); at 100, about 16 and 7 pixels a frame. Nothing speeds up on the way down. How fast that is in seconds was not measured: it depends on the setting and on the speed of the computer.
+- Not measured: that a parachute takes all the damage of the fall and that one is used up (both are from the manual), the sound, and what is seen when a tank falls on another. In one run a parachute was seen on a tank at the bottom of the field that came down 2 pixels, which by the rule of the manual (a damage of 4 against a threshold of 5) should not open one: this was not looked into.
+
+SCORCH draws a parachute of the same shape, a white canopy with three lines to the top of the tank, but smooth, as its tanks are drawn, and not in the pixels of the original (`drawParachute` in `client/components/Field.tsx`). It is 34 pixels wide and stands 20 over the body of the tank (`PARACHUTE_WIDTH`, `PARACHUTE_HEIGHT`): the 17 by 10 of the original at two pixels of the field for one of the original, as the shields are. A tank of SCORCH is 28 wide, more than the 18 that the 9 of the original would make, so the parachute is as large on the field as in the original and smaller against the tank: a little wider than the tank, where that of the original is nearly twice as wide. The turret is left out while the parachute is there. It is there for the whole fall and gone when the tank is down, with no steps between. The name, the energy bar and the arrow of the turn are lifted over the parachute, which the original does not have to do.
+
+A tank under a parachute comes down at a steady speed and in twice the time of a fall without one (`PARACHUTE_SLOWER` and `fallSeconds` in `shared/sim/shots.ts`), which is the half speed of the original. A fall without a parachute still speeds up on the way down (`FALL_GRAVITY`), which is our own and not as measured here: in the original it is steady too. The server keeps the turn open for as long as the tank is shown coming down, as it does for a fall after a blast.
 
 ### Tank icons
 
@@ -613,7 +647,7 @@ Measured from the shop of the original, with a game of two players and $1,000,00
 
 All but the last are $1,500 for each round that is left, each round after the first counted at what it is worth now with the interest, rounded down: $1,500 × (1 + 1/1.05 + 1/1.05² + …) for 5 %. With no interest the price is $1,500, not $15,000, however many rounds are left.
 
-SCORCH asks the same (`autoDefensePrice` in `shared/economy.ts`), by the rounds of the game that are left when the shop is open, and buys it back at four fifths of what it costs then; Greedy scoring counts it at that too. As SCORCH has no Tank Control Panel and every player has a controller of its own, Auto Defense is what the issue of it suggested: in the shop its owner chooses one of the shields, and one of that shield goes up around the tank by itself at the start of each round, if the player has one left; the choice stays for the rest of the game. Parachutes open by themselves in SCORCH, so there is nothing else for it to do.
+SCORCH asks the same (`autoDefensePrice` in `shared/economy.ts`), by the rounds of the game that are left when the shop is open, and buys it back at four fifths of what it costs then; Greedy scoring counts it at that too. As SCORCH has no Tank Control Panel and every player has a controller of its own, Auto Defense is what the issue of it suggested: in the shop its owner chooses one of the shields, and one of that shield goes up around the tank by itself at the start of each round, if the player has one left; the choice stays for the rest of the game. Parachutes are deployed in SCORCH unless the player sets them passive, so there is nothing else for it to do.
 
 In the original the keyboard is shared, and the inventory and the Tank Control Panel open only for the tank whose turn it is, so a shield or a battery is used on the player's own turn. SCORCH does the same in the classic mode: a shield cannot be put up just before the shot of another lands, which is what Auto Defense is for. In the live mode, which has no turns, they are used at any time.
 
@@ -670,7 +704,16 @@ Measured at 640x480 from two games, with each shield put up in turn on a tank on
 - So the hit takes the same from the shield whatever the weapon: a tenth of a Shield and 7 hundredths of a Heavy Shield. No crater was left and the tank stayed where it was.
 - In one more game the tank stood at the bottom of a narrow pit, where most of its ring was in the dirt: there the Nuke went off and destroyed the tank. It met the dirt before the shield.
 - A tank that fired a Baby Missile straight up with its own Shield up was destroyed when it came down: what a shield does to the shot of its own tank was not settled by that one game.
-- Not measured: a roller that rolls onto a shield (the manual: it rolls off), and what the Force Shield, the Mag Deflector and the Super Mag do.
+- **The ring of a Shield is ground to a roller**, as the manual says ("If a roller hits a shield, it will just roll off!"). Measured from videos of the game in 640x480 (`tools/original/capture.py`, the same game three times with the clock of DOS set, see "Running the original"): both tanks put their Shields up, and one fired a Baby Roller at the other at 80 degrees with a power of 699, 683 and 676, so that it came down 16 pixels uphill of the tank, on the top of its ring and on the far side of the ring. The frames were read one by one.
+
+| Where the Baby Roller came down       | What it did                                                                                                                    | Shield after | Energy after |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------ | ------------ |
+| On the slope, 16 pixels from the tank | Rolled 9 pixels down the slope to the ring and went off there, 15 pixels from the middle of the tank                           | 0 %          | 80           |
+| On the top of the ring                | Rolled 9 pixels along the ring, towards the slope, and went off where the ring meets the ground, 16 pixels from the middle     | 0 %          | 82           |
+| On the ring, 6 pixels past its top    | Rolled along the ring to its side, fell 26 pixels straight down to the ground, rolled 11 pixels on downhill and went off there | 100 %        | 100          |
+
+- So a roller that comes down on the ring is not gone as another projectile is, and takes nothing from the shield: it follows the ring down as it follows a slope, a pixel or two a frame, falls to the ground from its side and rolls on. One that rolls to the ring along the ground does not reach the tank: the ring rises ahead of it there, which is a valley to a roller, and it goes off at the ring. An explosion of a Baby Roller that close broke the whole Shield and took a fifth of the energy of the tank, which then fell into the crater; how much of that was the fall was not told apart.
+- Not measured: a roller on a Heavy Shield, and what the Force Shield, the Mag Deflector and the Super Mag do, to a roller or otherwise.
 - Not measured here: the colours of a worn shield (SCORCH darkens the colour with the wear, `shieldShade`).
 
 SCORCH draws them so (`shieldLook`, `ringPixels`, `barPixels` and `shieldBlocks` in `client/components/Field.tsx`), in whole pixels of the original, with nothing inside the ring and only where there is no dirt. The ring is also where a projectile meets the shield in the simulation: `SHIELD_RADIUS` is 30 pixels of the field, the 15 of the original, around the middle of the bottom of the tank (`shieldMiddle` in `shared/sim/field.ts`). Our own: a tank of SCORCH is larger against the field than that of the original (14 of its pixels wide, not 9), so the ring is nearer to the tank than in the original. A projectile of another tank that meets the ring of a Shield or a Heavy Shield in the sky is gone without exploding, and the shield loses the measured part of its full strength (`shieldHitCost` in `shared/sim/shots.ts`); where the ring is in the dirt, the dirt stops the projectile first and it goes off there. The shot of the tank itself goes through its shield, as before: our own.
@@ -697,6 +740,12 @@ Measured with no wind and Trace Paths off, each player having bought Lazy Boys, 
 
 SCORCH has the three (`scoring` in the settings, `shared/economy.ts`), and pays the points as money, as the original. Standard and Greedy: $5,000 for surviving, $20 for each point of energy taken from another tank or its shield and $1,500 more for destroying it, which makes the measured $3,500 for a whole tank (the share between the two is our own), and $15 off for each point taken from one's own tank, which makes the measured $1,500 for a whole tank. Basic: $4,000 for a kill, $1,500 off for destroying one's own tank, and $1,000 for each tank the round started with for surviving; nothing for damage. The standings show the points of each player and are ordered by the rounds won; with Greedy scoring they show the net worth, the money and four fifths of the price of everything the player has (what our shop pays for it), and are ordered by it, as the manual says. The winner of the game is the first of the standings, if no one is as high. In the shop the screen shows the money of each player instead, which is what can be spent. Players with as many wins are in the order they joined: how the original orders them is not measured.
 
+### Sounds
+
+Not measured: nothing of the sounds of the original has been measured. It makes its sounds with the PC speaker, and has the setting Flight Sounds: a tone while a projectile flies, whose pitch follows the projectile.
+
+SCORCH makes its sounds in the browser, and they are all its own (`client/sound/effects.ts`, PLAN.md 3.7). It has the flight tone as a setting of the device, off until it is turned on. Its own: the tone is a square wave, as of a PC speaker, and its pitch follows the height of the highest projectile, 220 Hz at the bottom of the field and three octaves higher at its top (`flightPitch` in `client/sound/events.ts`). Whether the pitch of the original follows the height or the speed, and over what range, is not measured.
+
 ## To be measured
 
 The manual does not give these, and the simulation needs them. They are measured by running the game, and the results are added to this file.
@@ -715,7 +764,7 @@ The manual does not give these, and the simulation needs them. They are measured
 
 **Before phase 4**
 
-- How long each shield lasts, and how the shields deflect. SCORCH has the Shield and the Heavy Shield with strengths of its own (100 and 200 of damage), and they only take damage. The Force Shield (150) also throws back the projectiles of others, at a cost of 30 to itself for each: how the original deflects, and how much it costs the shield, is not measured. The Mag Deflector (50) and the Super Mag (200) push the projectiles above the tank upwards and onwards, and the Super Mag stops lasers: how hard and how far they push, and what it costs them, are SCORCH's own values. A projectile of another tank that flies into a Shield or a Heavy Shield does not explode, as measured ("Shields"): the shield loses a tenth or 7 hundredths of its full strength. An explosion that goes off inside the ring all the same (in the dirt under it, or of a roller at the tank) is taken by the shield as one on the top of the tank (`damageOnShield`).
+- How long each shield lasts, and how the shields deflect. SCORCH has the Shield and the Heavy Shield with strengths of its own (100 and 200 of damage), and they only take damage. The Force Shield (150) also throws back the projectiles of others, at a cost of 30 to itself for each: how the original deflects, and how much it costs the shield, is not measured. The Mag Deflector (50) and the Super Mag (200) push the projectiles above the tank upwards and onwards, and the Super Mag stops lasers: how hard and how far they push, and what it costs them, are SCORCH's own values. A projectile of another tank that flies into a Shield or a Heavy Shield does not explode, as measured ("Shields"): the shield loses a tenth or 7 hundredths of its full strength. A roller of another tank rolls on the ring of a Shield or a Heavy Shield as on the ground (`rollerGround` in `shared/sim/shots.ts`), as measured for the Shield: it rolls off one it comes down on and takes nothing from it, and goes off at the ring when it rolls to it along the ground. That the Heavy Shield does the same is taken from the manual; a roller does not roll on the shields that deflect or lift, which are not measured, and it rolls through the shield of the tank that fired it, as its other shots fly through it: both our own. How much the explosion at the ring takes is as before, by the strengths of SCORCH's own shields. An explosion that goes off inside the ring all the same (in the dirt under it, or of a roller of the tank itself) is taken by the shield as one on the top of the tank (`damageOnShield`).
 - The steepest step that a tank climbs with fuel: from 3 to 8 pixels at 640x480 (see "Moving with fuel").
 - The damage of Napalm by the depth of the pool (see "Napalm" for what it took from a tank it landed on), and of the energy weapons by the batteries used.
 

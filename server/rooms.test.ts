@@ -3,11 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   DEFAULT_MAX_PLAYERS,
+  FieldState,
   JOIN_CODE_LENGTH,
   MAX_NAME_LENGTH,
   MAX_WRONG_CODES,
   RoomState,
   ServerMessage,
+  SHOTS_INTERVAL,
   TankType,
   TURN_TIME,
   WALL_MODES,
@@ -15,7 +17,7 @@ import {
   defaultSettings
 } from "../shared/protocol";
 import Rooms, { ROOM_ID_LENGTH, RoomsOptions } from "./rooms";
-import { TANK_WIDTHS } from "../shared/sim/field";
+import { TANK_WIDTHS, widthOf } from "../shared/sim/field";
 import { MOVE_INTERVAL, planMove } from "../shared/sim/move";
 
 /** A connection of a test: it collects what the rooms send to it. */
@@ -161,8 +163,8 @@ describe("Rooms", () => {
       });
       expect(last(bob, "joined").id).toBe(1);
       const players = [
-        { id: 0, name: "Ann", connected: true, wins: 0, money: 0, score: 0, tank: "tank" },
-        { id: 1, name: "Bob", connected: true, wins: 0, money: 0, score: 0, tank: "tank" }
+        { id: 0, name: "Ann", connected: true, wins: 0, money: 0, score: 0, interest: 0, tank: "tank" },
+        { id: 1, name: "Bob", connected: true, wins: 0, money: 0, score: 0, interest: 0, tank: "tank" }
       ];
       for (const who of [screen, ann, bob]) expect(state(who).players).toEqual(players);
     });
@@ -686,14 +688,14 @@ describe("Rooms", () => {
 
       rooms.disconnect(ann);
       expect(state(screen).players).toEqual([
-        { id: 0, name: "Ann", connected: false, wins: 0, money: 0, score: 0, tank: "tank" }
+        { id: 0, name: "Ann", connected: false, wins: 0, money: 0, score: 0, interest: 0, tank: "tank" }
       ]);
 
       const again = member("Ann again");
       rooms.handle(again, { type: "resume", room, playerKey });
       expect(last(again, "joined")).toEqual({ type: "joined", room, id: 0, playerKey });
       expect(state(screen).players).toEqual([
-        { id: 0, name: "Ann", connected: true, wins: 0, money: 0, score: 0, tank: "tank" }
+        { id: 0, name: "Ann", connected: true, wins: 0, money: 0, score: 0, interest: 0, tank: "tank" }
       ]);
     });
 
@@ -710,7 +712,7 @@ describe("Rooms", () => {
       // The old connection going away does not take the player with it
       rooms.disconnect(ann);
       expect(state(screen).players).toEqual([
-        { id: 0, name: "Ann", connected: true, wins: 0, money: 0, score: 0, tank: "tank" }
+        { id: 0, name: "Ann", connected: true, wins: 0, money: 0, score: 0, interest: 0, tank: "tank" }
       ]);
     });
 
@@ -728,8 +730,8 @@ describe("Rooms", () => {
       expect(last(again, "joined")).toEqual({ type: "joined", room, id: 0, playerKey });
       expect(last(again, "aim")).toMatchObject({ type: "aim", id: 0 });
       expect(state(screen).players).toEqual([
-        { id: 0, name: "Ann", connected: true, wins: 0, money: 0, score: 0, tank: "tank" },
-        { id: 1, name: "Bob", connected: true, wins: 0, money: 0, score: 0, tank: "tank" }
+        { id: 0, name: "Ann", connected: true, wins: 0, money: 0, score: 0, interest: 0, tank: "tank" },
+        { id: 1, name: "Bob", connected: true, wins: 0, money: 0, score: 0, interest: 0, tank: "tank" }
       ]);
     });
 
@@ -830,10 +832,10 @@ describe("Rooms", () => {
 
       rooms.handle(ann, { type: "join", token: last(second, "token").token, name: "Ann" });
       expect(state(first).players).toEqual([
-        { id: 0, name: "Ann", connected: false, wins: 0, money: 0, score: 0, tank: "tank" }
+        { id: 0, name: "Ann", connected: false, wins: 0, money: 0, score: 0, interest: 0, tank: "tank" }
       ]);
       expect(state(second).players).toEqual([
-        { id: 0, name: "Ann", connected: true, wins: 0, money: 0, score: 0, tank: "tank" }
+        { id: 0, name: "Ann", connected: true, wins: 0, money: 0, score: 0, interest: 0, tank: "tank" }
       ]);
     });
   });
@@ -2133,7 +2135,12 @@ describe("Rooms", () => {
     it("starts the first round at once when nobody has money, with only the Baby Missile", () => {
       const { screen, players } = startGame(0);
       expect(state(screen)).toMatchObject({ phase: "playing", round: 1, shop: null });
-      expect(last(players[0], "weapons")).toEqual({ type: "weapons", selected: "baby-missile", counts: {} });
+      expect(last(players[0], "weapons")).toEqual({
+        type: "weapons",
+        selected: "baby-missile",
+        counts: {},
+        parachutes: { deployed: true, threshold: 5 }
+      });
       expect(state(screen).players.map((player) => player.money)).toEqual([0, 0, 0]);
     });
 
@@ -2204,7 +2211,12 @@ describe("Rooms", () => {
       expect(state(screen).phase).toBe("shop");
       const before = money(screen, 0);
       rooms.handle(ann, { type: "sell", weapon: "tracer" });
-      expect(last(ann, "weapons")).toEqual({ type: "weapons", selected: "baby-missile", counts: {} });
+      expect(last(ann, "weapons")).toEqual({
+        type: "weapons",
+        selected: "baby-missile",
+        counts: {},
+        parachutes: { deployed: true, threshold: 5 }
+      });
       expect(money(screen, 0)).toBe(before + 7);
     });
 
@@ -2223,12 +2235,27 @@ describe("Rooms", () => {
       expect(errors(screen)).toEqual([{ type: "error", code: "not-allowed", re: "buy" }]);
       expect(money(screen, 0)).toBe(10000);
 
-      // At most 99 of anything: five bundles of tracers fit, the sixth does not
-      for (let bundle = 0; bundle < 5; bundle++) rooms.handle(ann, { type: "buy", weapon: "tracer" });
+      // At most 99 of anything: four bundles of 20 tracers fit, and of the fifth the 19 that still do,
+      // for a fifth more each: 19 of the 20 for $10 cost $11.40, which is $11
+      for (let bundle = 0; bundle < 4; bundle++) rooms.handle(ann, { type: "buy", weapon: "tracer" });
       expect(last(ann, "weapons").counts.tracer).toBe(80);
+      expect(money(screen, 0)).toBe(9960);
+      rooms.handle(ann, { type: "buy", weapon: "tracer" });
+      expect(last(ann, "weapons").counts.tracer).toBe(99);
+      expect(money(screen, 0)).toBe(9949);
       rooms.handle(ann, { type: "buy", weapon: "tracer" });
       expect(errors(ann).pop()).toEqual({ type: "error", code: "too-many", re: "buy" });
-      expect(money(screen, 0)).toBe(9960);
+      expect(money(screen, 0)).toBe(9949);
+    });
+
+    it("does not sell a part of a bundle to a player without the money for it", () => {
+      const { screen, players } = startGame(45);
+      const [ann] = players;
+      for (let bundle = 0; bundle < 4; bundle++) rooms.handle(ann, { type: "buy", weapon: "tracer" });
+      expect(money(screen, 0)).toBe(5);
+      rooms.handle(ann, { type: "buy", weapon: "tracer" });
+      expect(errors(ann).pop()).toEqual({ type: "error", code: "no-money", re: "buy" });
+      expect(last(ann, "weapons").counts.tracer).toBe(80);
     });
 
     it("starts the round when everyone who is connected is ready", () => {
@@ -2396,6 +2423,8 @@ describe("Rooms", () => {
       destroySelf(players[1]);
       vi.advanceTimersByTime(5000);
       expect(state(screen).players.map((player) => player.money)).toEqual([-1500, -1500, 6500]);
+      // What the money has earned is told, for the shop to show: a debt earns nothing
+      expect(state(screen).players.map((player) => player.interest)).toEqual([0, 0, 1500]);
     });
 
     it("scores the points a player earns, not the money it was given, the interest or what it bought", () => {
@@ -2641,6 +2670,30 @@ describe("Rooms", () => {
       expect(last(ann, "weapons").counts).toMatchObject({ shield: 2, "heavy-shield": 1 });
     });
 
+    it("tells those who show the field of a shield that a blast wore, though other blasts are still seen", () => {
+      const { screen, players } = startGame(100000);
+      const [ann, bob] = players;
+      rooms.handle(ann, { type: "buy", weapon: "shield" });
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      rooms.handle(ann, { type: "use", item: "shield" });
+      rooms.handle(bob, { type: "fire" });
+      // In place of the shot of Bob, a blast of his that has just faded and takes 30 from Ann, and
+      // another that is still seen: the dirt does not settle before it is over, so the field does not change
+      const blast = { owner: 1, weapon: "missile", x: 0, y: 0, vx: 0, vy: 0 };
+      const inside = (rooms as unknown as { rooms: Map<string, { shots: unknown[] }> }).rooms;
+      [...inside.values()][0].shots = [
+        { ...blast, id: 1001, settlement: { ops: [], steps: 1, harm: { 0: 30 } } },
+        { ...blast, id: 1002, settlement: { ops: [], steps: 600 } }
+      ];
+      const before = all(screen, "terrain").length;
+      vi.advanceTimersByTime(SHOTS_INTERVAL);
+
+      expect(last(ann, "energy")).toEqual({ type: "energy", energy: 100, shield: 70 });
+      expect(all(screen, "terrain")).toHaveLength(before + 1);
+      expect(last(screen, "terrain")).toMatchObject({ changes: [] });
+      expect(last(screen, "terrain").tanks.find((tank) => tank.id === 0)).toMatchObject({ energy: 100, shield: 70 });
+    });
+
     it("opens a parachute of a tank that falls, and takes it from what the player has", () => {
       const { screen, players } = startGame(100000);
       const [ann] = players;
@@ -2654,6 +2707,42 @@ describe("Rooms", () => {
       vi.advanceTimersByTime(3100);
       expect(last(ann, "weapons").counts.parachute).toBe(7);
       expect(last(screen, "terrain").tanks.find((tank) => tank.id === 0)!.energy).toBe(100);
+      // Those who show the field are told whose parachute opened, with the change that brings the tank down
+      const opened = all(screen, "terrain").filter((message) => message.parachutes);
+      expect(opened.map((message) => message.parachutes)).toEqual([[0]]);
+    });
+
+    it("opens no parachute when they are passive, or when the fall is under the safety threshold", () => {
+      for (const change of [{ deployed: false }, { threshold: 100 }]) {
+        const { screen, players } = startGame(100000);
+        const [ann] = players;
+        rooms.handle(ann, { type: "buy", weapon: "parachute" });
+        rooms.handle(ann, { type: "buy", weapon: "riot-bomb" });
+        for (const player of players) rooms.handle(player, { type: "ready" });
+        rooms.handle(ann, { type: "parachutes", ...change });
+        expect(last(ann, "weapons").parachutes).toEqual({ deployed: true, threshold: 5, ...change });
+        rooms.handle(ann, { type: "weapon", weapon: "riot-bomb" });
+        rooms.handle(ann, { type: "aim", angle: 90, power: 100 });
+        rooms.handle(ann, { type: "fire" });
+        vi.advanceTimersByTime(3100);
+        expect(last(ann, "weapons").counts.parachute).toBe(8);
+        expect(last(screen, "terrain").tanks.find((tank) => tank.id === 0)!.energy).toBeLessThan(100);
+        expect(all(screen, "terrain").filter((message) => message.parachutes)).toEqual([]);
+      }
+    });
+
+    it("sets the parachutes only in a round, and with classic turns only on the player's own turn", () => {
+      const { screen, players } = startGame(100000, { turns: "classic" });
+      rooms.handle(players[0], { type: "parachutes", deployed: false });
+      expect(errors(players[0]).pop()).toEqual({ type: "error", code: "wrong-phase", re: "parachutes" });
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      const turn = state(screen).turn!.player;
+      const other = players[(turn + 1) % players.length];
+      rooms.handle(other, { type: "parachutes", threshold: 20 });
+      expect(errors(other).pop()).toEqual({ type: "error", code: "not-your-turn", re: "parachutes" });
+      rooms.handle(players[turn], { type: "parachutes", threshold: 20 });
+      rooms.handle(players[turn], { type: "parachutes", deployed: false });
+      expect(last(players[turn], "weapons").parachutes).toEqual({ deployed: false, threshold: 20 });
     });
 
     it("pays for the damage to another tank, and more for destroying it", () => {
@@ -2720,6 +2809,32 @@ describe("Rooms", () => {
       const bunker = startWithFuel("live", "bunker");
       expect(last(bunker.ann, "weapons").counts).toEqual({});
       expect(errors(bunker.ann)).toEqual([{ type: "error", code: "not-allowed", re: "buy" }]);
+    });
+
+    it("tells the screen of the parachute of a tank that slips with fuel and falls", () => {
+      const { screen, ann } = startWithFuel("live", "tank", ["parachute"]);
+      const inside = (rooms as unknown as { rooms: Map<string, { field: FieldState }> }).rooms;
+      const { field } = [...inside.values()][0];
+      const tank = field.tanks.find((candidate) => candidate.id === 0)!;
+      const half = widthOf(tank) / 2;
+      // The ground is taken from under all of the tank but its left edge, and on to the right: a step
+      // to the right takes it off the edge
+      const from = Math.round(tank.x - half) + 2;
+      for (let x = from; x <= Math.min(field.width - 1, from + 120); x++)
+        field.terrain[x] = [tank.y + 40, field.height];
+      const { y } = tank;
+      rooms.handle(ann, { type: "move", direction: 1 });
+
+      const told = last(screen, "terrain");
+      expect(told.parachutes).toEqual([0]);
+      expect(told.tanks.find((candidate) => candidate.id === 0)).toMatchObject({ y: y + 40, energy: 100 });
+      expect(last(ann, "weapons").counts.parachute).toBe(7);
+
+      // A step on the flat ground down there opens none
+      rooms.handle(ann, { type: "move", direction: 1 });
+      vi.advanceTimersByTime(MOVE_INTERVAL);
+      rooms.handle(ann, { type: "move", direction: 1 });
+      expect(last(screen, "terrain").parachutes).toBeUndefined();
     });
 
     it("moves a tank a step at a time for its fuel, and shows it to the screen", () => {

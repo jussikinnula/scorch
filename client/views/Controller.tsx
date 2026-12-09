@@ -100,6 +100,7 @@ export default function Controller({
     selected: string;
     counts: Record<string, number>;
     defense?: string;
+    parachutes: { deployed: boolean; threshold: number };
   } | null>(null);
   // What the player last said, as the server showed it, for as long as the bubble is on the screen
   const { bubbles, say: showBubble, clear: clearBubbles } = useBubbles();
@@ -186,7 +187,12 @@ export default function Controller({
     } else if (message.type === "reload") {
       setReload({ until: performance.now() + message.time, time: message.time });
     } else if (message.type === "weapons") {
-      setWeapons({ selected: message.selected, counts: message.counts, defense: message.defense });
+      setWeapons({
+        selected: message.selected,
+        counts: message.counts,
+        defense: message.defense,
+        parachutes: message.parachutes
+      });
     } else if (message.type === "say" && message.id === selfNow.current) {
       showBubble(message.id, message.text);
     } else if (message.type === "error") {
@@ -241,6 +247,9 @@ export default function Controller({
   /** Uses an accessory of the tank: a battery, or a shield to put up. */
   const useItem = (item: string) => api.send({ type: "use", item });
   const lowerShield = () => api.send({ type: "lower" });
+  /** Sets the parachutes deployed or passive, or their safety threshold. The server answers with how they are set. */
+  const setParachutes = (change: { deployed?: boolean; threshold?: number }) =>
+    api.send({ type: "parachutes", ...change });
   // In the classic mode a shield or a battery is used only on the player's own turn, before the shot, as in the original
   const canUseNow = energy > 0 && result === null && (state?.settings.turns === "live" || myTurn);
 
@@ -309,6 +318,11 @@ export default function Controller({
       }
       case "contact":
         if (triggers > 0) setContact(!triggered);
+        return;
+      case "parachutes":
+        if (canUseNow && weapons && (weapons.counts.parachute ?? 0) > 0) {
+          setParachutes({ deployed: !weapons.parachutes.deployed });
+        }
         return;
       case "inventory":
         return openInventory.current?.();
@@ -420,6 +434,8 @@ export default function Controller({
                   shield={shield}
                   onUse={useItem}
                   onLower={lowerShield}
+                  parachutes={weapons.parachutes}
+                  onParachutes={setParachutes}
                   disabled={!canUseNow}
                   opener={openInventory}
                 />
@@ -578,6 +594,8 @@ export default function Controller({
               shield={shield}
               onUse={useItem}
               onLower={lowerShield}
+              parachutes={weapons.parachutes}
+              onParachutes={setParachutes}
               disabled={!canUseNow}
             />
           )}
@@ -604,6 +622,7 @@ export default function Controller({
             settings={state.settings}
             roundsLeft={state.settings.rounds - state.round}
             interest={state.settings.interest}
+            earned={me.interest}
             defense={weapons?.defense ?? null}
             onDefense={(shield) => api.send({ type: "defense", shield })}
             onBuy={(weapon) => api.send({ type: "buy", weapon })}

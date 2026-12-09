@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 33;
+export const PROTOCOL_VERSION = 35;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -47,6 +47,13 @@ export const MAX_CASH = 1000000;
 /** The interest that unspent money earns between two rounds, in per cent: the range and the default of the original. */
 export const MAX_INTEREST = 30;
 export const DEFAULT_INTEREST = 5;
+/**
+ * The safety threshold of the parachutes of a player: a parachute opens when the fall would take more
+ * energy than this from the tank. The range and the default of the original.
+ */
+export const MIN_PARACHUTE_THRESHOLD = 1;
+export const MAX_PARACHUTE_THRESHOLD = 100;
+export const DEFAULT_PARACHUTE_THRESHOLD = 5;
 /** The arms level of a room: the weapons of a higher level are not sold. The highest, which sells everything, is the default of the original. */
 export const MAX_ARMS_LEVEL = 4;
 /** The most viscous air a room can be set to: the range of the original, 0 (none, the default) to 20. */
@@ -278,6 +285,8 @@ export interface PlayerInfo {
    * what its items are worth, which the players are ranked by.
    */
   score: number;
+  /** The interest the money of the player has earned since the start of the game, in dollars. */
+  interest: number;
   /** The looks of the tank of the player. */
   tank: TankType;
 }
@@ -573,7 +582,11 @@ export type ClientMessage =
   | { type: "aim"; angle?: number; power?: number }
   /** A player chooses the weapon the tank fires next. Answered with "weapons". */
   | { type: "weapon"; weapon: string }
-  /** In the shop: a player buys a bundle of a weapon. Answered with "weapons"; the money is in the state of the room. */
+  /**
+   * In the shop: a player buys a bundle of a weapon, or the part of one that still fits under the most a
+   * player can have, for more per item (shared/economy.ts). Answered with "weapons"; the money is in the
+   * state of the room.
+   */
   | { type: "buy"; weapon: string }
   /**
    * In the shop: a player sells a bundle of a weapon back, or what it has left of one, for less than
@@ -597,6 +610,12 @@ export type ClientMessage =
    * each round, from those it has then, or none. Answered with "weapons".
    */
   | { type: "defense"; shield: string | null }
+  /**
+   * A player sets its parachutes: deployed, so that one opens when the tank falls, or passive, so that none
+   * does; and the safety threshold, how much energy a fall has to take for one to open. During a round,
+   * in the classic mode on its own turn before it fires. Answered with "weapons".
+   */
+  | { type: "parachutes"; deployed?: boolean; threshold?: number }
   /**
    * A player fires the tank, with the aim and the weapon it has. With a guidance system that the player has
    * (shared/accessories.ts), which steers the shot and is used up by it if it can steer the weapon; all but Heat
@@ -649,8 +668,15 @@ export type ServerMessage =
    * To a player: the weapon its tank fires next, and how many it has of each weapon and accessory, by
    * the id of the item. A weapon there is no end of (the Baby Missile) is not among them, nor an item
    * the player has none of. With Auto Defense, the shield that goes up by itself at the start of a round.
+   * And how its parachutes are set: whether they are deployed, and their safety threshold.
    */
-  | { type: "weapons"; selected: string; counts: Record<string, number>; defense?: string }
+  | {
+      type: "weapons";
+      selected: string;
+      counts: Record<string, number>;
+      defense?: string;
+      parachutes: { deployed: boolean; threshold: number };
+    }
   /** To those who show the playing field: a weapon went off. The id of the weapon tells what it looks and sounds like. */
   | { type: "explode"; x: number; y: number; radius: number; weapon: string; part?: number }
   /**
@@ -661,8 +687,12 @@ export type ServerMessage =
   | { type: "burn"; id: number; x: number; depths: number[]; weapon: string }
   /** To those who show the playing field: a beam went from one point to another (Laser or lightning). It is shown for a moment. */
   | { type: "beam"; x1: number; y1: number; x2: number; y2: number; weapon: string }
-  /** To those who show the playing field: the dirt changed, and the tanks are as they are after it: where, and with what energy. */
-  | { type: "terrain"; changes: TerrainChange[]; tanks: TankState[] }
+  /**
+   * To those who show the playing field: the dirt changed, and the tanks are as they are after it: where,
+   * and with what energy. The parachutes are the ids of the tanks whose parachute opened with this change:
+   * such a tank is shown coming down under it, to where it now is.
+   */
+  | { type: "terrain"; changes: TerrainChange[]; tanks: TankState[]; parachutes?: number[] }
   /** To those who show the playing field, and to the one who said it: a speech bubble. */
   | { type: "say"; id: number; text: string };
 
@@ -804,6 +834,14 @@ export function isClientMessage(value: unknown): value is ClientMessage {
       return isId(message.item);
     case "defense":
       return message.shield === null || isId(message.shield);
+    case "parachutes": {
+      const { deployed, threshold } = message;
+      if (deployed === undefined && threshold === undefined) return false;
+      return (
+        (deployed === undefined || typeof deployed === "boolean") &&
+        (threshold === undefined || isInteger(threshold, MIN_PARACHUTE_THRESHOLD, MAX_PARACHUTE_THRESHOLD))
+      );
+    }
     case "move":
       return message.direction === -1 || message.direction === 1;
     case "say":

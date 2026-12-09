@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 
 import { ACCESSORIES } from "../../shared/accessories";
+import { MAX_PARACHUTE_THRESHOLD, MIN_PARACHUTE_THRESHOLD } from "../../shared/protocol";
 
 interface Props {
   /** How many the player has of each item, by its id. */
@@ -12,6 +13,12 @@ interface Props {
   onUse: (item: string) => void;
   /** Takes down the shield that is up, as engaging no shield does in the original. Without it there is no button for that. */
   onLower?: () => void;
+  /**
+   * How the parachutes are set, and what sets them: deployed or passive, and the safety threshold, the damage
+   * of a fall from which one opens. Without these the parachutes are only shown.
+   */
+  parachutes?: { deployed: boolean; threshold: number };
+  onParachutes?: (change: { deployed?: boolean; threshold?: number }) => void;
   /** Whether the accessories cannot be used now: in the classic mode on someone else's turn. They are still shown. */
   disabled?: boolean;
   /**
@@ -25,8 +32,9 @@ interface Props {
 
 /**
  * The accessories of the tank that the player uses during a round: a battery for energy, a shield to
- * put up. Only those the player has are shown. The parachutes are shown too, but not as a button:
- * one opens by itself when the tank falls. The fuel is not here: it is used with the buttons that move
+ * put up. Only those the player has are shown. The parachutes are shown too, but not as something to
+ * use: one opens by itself when the tank falls, if they are deployed and the fall would hurt more than
+ * their safety threshold, which are set here as in the Tank Control Panel of the original. The fuel is not here: it is used with the buttons that move
  * the tank (MoveControl). Nor are the guidance systems, which are chosen for a shot (GuidanceControl), the Contact
  * Trigger, which is armed for a shot (ContactControl), or Auto Defense, which is set in the shop.
  */
@@ -36,6 +44,8 @@ export default function GearControl({
   shield,
   onUse,
   onLower,
+  parachutes,
+  onParachutes,
   disabled = false,
   compact = false,
   opener
@@ -82,9 +92,51 @@ export default function GearControl({
   );
   const items = owned.map((accessory) =>
     accessory.kind === "parachute" ? (
-      <span key={accessory.id} className="gear__worn" aria-label="Parachutes">
-        Parachute × {counts[accessory.id]}
-      </span>
+      <React.Fragment key={accessory.id}>
+        <span className="gear__worn" aria-label="Parachutes">
+          Parachute × {counts[accessory.id]}
+        </span>
+        {parachutes && onParachutes && (
+          <span className="gear__chutes" role="group" aria-label="Parachute settings">
+            <button
+              type="button"
+              className="button button--small"
+              aria-pressed={parachutes.deployed}
+              aria-label="Parachutes deployed"
+              onClick={() => onParachutes({ deployed: !parachutes.deployed })}
+              disabled={disabled}
+            >
+              {parachutes.deployed ? "Deployed" : "Passive"}
+            </button>
+            <span className="gear__threshold">
+              <button
+                type="button"
+                className="button button--small"
+                aria-label="Lower safety threshold"
+                onClick={() => onParachutes({ threshold: parachutes.threshold - 1 })}
+                disabled={disabled || parachutes.threshold <= MIN_PARACHUTE_THRESHOLD}
+              >
+                −
+              </button>
+              <output
+                aria-label="Safety threshold"
+                title="A parachute opens when the fall would do more damage than this"
+              >
+                <small>Opens above</small> {parachutes.threshold}
+              </output>
+              <button
+                type="button"
+                className="button button--small"
+                aria-label="Higher safety threshold"
+                onClick={() => onParachutes({ threshold: parachutes.threshold + 1 })}
+                disabled={disabled || parachutes.threshold >= MAX_PARACHUTE_THRESHOLD}
+              >
+                +
+              </button>
+            </span>
+          </span>
+        )}
+      </React.Fragment>
     ) : (
       <button
         key={accessory.id}

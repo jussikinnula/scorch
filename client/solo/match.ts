@@ -14,8 +14,20 @@ import { AimRequest, Attempt, chooseAim, Difficulty } from "./aim";
 import { chooseShopping, chooseWeapon } from "./shop";
 
 const HUMAN = "human";
-const BOT_DELAY = 650;
-const FAST_BOT_DELAY = 120;
+/** How long a computer player thinks before it fires, in milliseconds. */
+export const BOT_DELAY = 650;
+/** The same with Fast Computers, once no human is left in the round. */
+export const FAST_BOT_DELAY = 120;
+
+/** The settings of the original that are about the computer players: only single player has them. */
+export interface ComputerOptions {
+  /** Computers Buy: whether the computer players spend their money in the shop. On in the original. */
+  computersBuy: boolean;
+  /** Fast Computers: whether a round speeds up once only computers are left in it. Off in the original. */
+  fastComputers: boolean;
+}
+
+export const defaultComputerOptions = (): ComputerOptions => ({ computersBuy: true, fastComputers: false });
 
 const humanIsOut = (field: FieldState) => field.tanks.some((tank) => tank.id === 0 && tank.energy <= 0);
 
@@ -26,9 +38,11 @@ export function createSoloMatch(
   options?: RoomsOptions<string> & {
     /** The tank of the human player. */
     tank?: TankType;
-  }
+  } & Partial<ComputerOptions>
 ) {
-  const { tank: humanTank = DEFAULT_TANK, ...roomOptions } = options ?? {};
+  const { tank: humanTank = DEFAULT_TANK, computersBuy = true, fastComputers = false, ...roomOptions } = options ?? {};
+  // The rules run the flights faster and the computers think for a shorter time, but in the same order
+  const hurried = (current: FieldState) => fastComputers && humanIsOut(current);
   const listeners = new Set<(message: ServerMessage) => void>();
   const bots = Array.from({ length: settings.maxPlayers - 1 }, (_, index) => `Computer ${index + 1}`);
   const members = [HUMAN, ...bots];
@@ -104,7 +118,7 @@ export function createSoloMatch(
       else if (message.type === "beam" && message.weapon === "lightning") openingLightning = message;
     },
     () => {},
-    { ...roomOptions, fastForward: humanIsOut }
+    { ...roomOptions, fastForward: hurried }
   );
 
   function cancelBot(id: number) {
@@ -122,9 +136,9 @@ export function createSoloMatch(
       for (const bot of bots) {
         const counts = botWeapons.get(bot) ?? {};
         const money = state.players.find((player) => members[player.id] === bot)?.money ?? 0;
-        for (const item of chooseShopping(difficulty, money, settings.armsLevel, counts, random)) {
-          rules.handle(bot, { type: "buy", weapon: item });
-        }
+        // Without Computers Buy a computer player keeps its money, and fires what it has
+        const wanted = computersBuy ? chooseShopping(difficulty, money, settings.armsLevel, counts, random) : [];
+        for (const item of wanted) rules.handle(bot, { type: "buy", weapon: item });
         rules.handle(bot, { type: "ready" });
       }
     }
@@ -146,7 +160,7 @@ export function createSoloMatch(
 
   function scheduleBot(id: number, current: FieldState) {
     const member = members[id];
-    const delay = humanIsOut(current) ? FAST_BOT_DELAY : BOT_DELAY;
+    const delay = hurried(current) ? FAST_BOT_DELAY : BOT_DELAY;
     const wait = settings.turns === "live" ? Math.max(delay, (reloadUntil.get(member) ?? 0) - Date.now()) : delay;
     const timer = setTimeout(() => {
       if (!field || closed) return;
