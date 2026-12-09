@@ -435,6 +435,9 @@ function drawEmblem(context: CanvasRenderingContext2D, team: Team, left: number,
   context.lineWidth = 3;
   context.strokeStyle = "rgba(0, 0, 0, 0.6)";
   context.stroke(emblemPath(team.emblem[0].d));
+  // What is left out of the shape is dark as the edge is, and not the sky: the inside of the emblem is seen
+  context.fillStyle = "rgba(0, 0, 0, 0.6)";
+  context.fill(emblemPath(team.emblem[0].d));
   context.fillStyle = team.colours.main;
   context.fill(emblemPath(team.mono));
   context.restore();
