@@ -11,7 +11,7 @@ import {
   RoomState
 } from "../../shared/protocol";
 import { ACCESSORIES, findAccessory, GUIDANCE, isTargeted } from "../../shared/accessories";
-import { teamName, teamsInPlay } from "../../shared/teams";
+import { mayChangeTeam, teamName, teamsInPlay } from "../../shared/teams";
 import { WEAPONS } from "../../shared/weapons";
 import { gameKey } from "../keys";
 import { playerColor } from "../colors";
@@ -811,7 +811,11 @@ export default function Controller({
         </>
       )}
       {state.phase === "lobby" && state.settings.teams !== "none" && (
-        <TeamPicker value={me.team} onChange={(team) => api.send({ type: "team", team })} />
+        <TeamPicker
+          value={me.team}
+          onChange={(team) => api.send({ type: "team", team })}
+          allowed={(team) => mayChangeTeam(state.players, me.team, team)}
+        />
       )}
       {state.phase === "lobby" && (
         <PlayerList

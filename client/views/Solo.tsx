@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 
-import { defaultSettings, RoomSettings, TEAMS } from "../../shared/protocol";
-import { teamName } from "../../shared/teams";
+import { defaultSettings, RoomSettings } from "../../shared/protocol";
+import { areEven, TEAM_LIST, teamName, teamSizes } from "../../shared/teams";
 import LobbySettings from "../components/LobbySettings";
 import TankPicker from "../components/TankPicker";
 import { TeamPicker } from "../components/TeamMark";
@@ -58,10 +58,13 @@ export default function Solo() {
   const opponents = kinds.slice(0, settings.maxPlayers - 1);
   const same = opponents.every((kind) => kind === opponents[0]);
   const [computers, setComputers] = useState(defaultComputerOptions);
-  // The team of the human and of each opponent there can be, for a game of teams: by turns the first two teams
+  // The team of the human and of each opponent there can be, for a game of teams: by turns the one and the other
   const [teams, setTeams] = useState<number[]>(() => [0, ...DEFAULT_KINDS.map((_, index) => (index + 1) % 2)]);
   const setTeam = (of: number, team: number) => setTeams((now) => now.map((old, at) => (at === of ? team : old)));
   const inTeams = settings.teams !== "none";
+  // The teams of a game are even: as many players in both, or one more in one of them
+  const sizes = teamSizes(teams.slice(0, settings.maxPlayers).map((team) => ({ team })));
+  const uneven = inTeams && !areEven(sizes);
   const [tank, setTank] = useState(loadTank);
   const [match, setMatch] = useState<ReturnType<typeof createSoloMatch> | null>(null);
   const current = useRef(match);
@@ -105,7 +108,7 @@ export default function Solo() {
         className="home__online"
         onSubmit={(event) => {
           event.preventDefault();
-          if (current.current) return;
+          if (current.current || uneven) return;
           saveTank(tank);
           current.current = createSoloMatch(wanted.current, kinds, {
             tank,
@@ -160,7 +163,7 @@ export default function Solo() {
                     value={teams[index + 1]}
                     onChange={(event) => setTeam(index + 1, Number(event.target.value))}
                   >
-                    {Array.from({ length: TEAMS }, (_, team) => (
+                    {TEAM_LIST.map((_, team) => (
                       <option key={team} value={team}>
                         {teamName(team)}
                       </option>
@@ -197,7 +200,14 @@ export default function Solo() {
             }}
           />
         </div>
-        <button className="button button--primary">Start single player</button>
+        {uneven && (
+          <p className="note" role="alert">
+            The teams must be even: {teamName(0)} has {sizes[0]} and {teamName(1)} has {sizes[1]}.
+          </p>
+        )}
+        <button className="button button--primary" disabled={uneven}>
+          Start single player
+        </button>
       </form>
       <p className="view__back">
         <a className="button" href={toHash({ view: "home" })}>

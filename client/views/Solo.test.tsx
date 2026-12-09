@@ -15,16 +15,33 @@ describe("the teams of single player", () => {
 
     fireEvent.click(within(screen.getByRole("group", { name: "Teams" })).getByRole("button", { name: "Standard" }));
     const own = screen.getByRole("group", { name: "Your team" });
-    expect(within(own).getByRole("button", { name: "Team A" })).toHaveAttribute("aria-pressed", "true");
-    // The computer players are in the first two teams by turns, so that a new game has two sides
+    expect(within(own).getByRole("button", { name: "Team Scorch" })).toHaveAttribute("aria-pressed", "true");
+    // The computer players are in the two teams by turns, so that a new game has two even sides
     const teams = [1, 2, 3].map((number) => screen.getByLabelText<HTMLSelectElement>(`Team of computer ${number}`));
-    expect(teams.map((select) => select.selectedOptions[0].textContent)).toEqual(["Team B", "Team A", "Team B"]);
-    expect([...teams[0].options].map((option) => option.textContent)).toEqual(["Team A", "Team B", "Team C", "Team D"]);
+    expect(teams.map((select) => select.selectedOptions[0].textContent)).toEqual([
+      "Team Earth",
+      "Team Scorch",
+      "Team Earth"
+    ]);
+    expect([...teams[0].options].map((option) => option.textContent)).toEqual(["Team Scorch", "Team Earth"]);
+    const start = screen.getByRole("button", { name: "Start single player" });
+    expect(start).toBeEnabled();
+    expect(screen.queryByRole("alert")).toBeNull();
 
-    fireEvent.change(teams[1], { target: { value: "3" } });
-    expect(teams[1].selectedOptions[0].textContent).toBe("Team D");
-    fireEvent.click(within(own).getByRole("button", { name: "Team C" }));
-    expect(within(own).getByRole("button", { name: "Team C" })).toHaveAttribute("aria-pressed", "true");
+    // Teams that are not even cannot be played: the page tells so, and the game does not start
+    fireEvent.change(teams[1], { target: { value: "1" } });
+    expect(teams[1].selectedOptions[0].textContent).toBe("Team Earth");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "The teams must be even: Team Scorch has 1 and Team Earth has 3."
+    );
+    expect(start).toBeDisabled();
+    fireEvent.change(teams[0], { target: { value: "0" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(start).toBeEnabled();
+    // The human chooses with buttons, which have the names of the teams
+    fireEvent.click(within(own).getByRole("button", { name: "Team Earth" }));
+    expect(within(own).getByRole("button", { name: "Team Earth" })).toHaveAttribute("aria-pressed", "true");
+    expect(start).toBeDisabled();
     // The kind of each computer player is still set by its own menu
     expect(screen.getByLabelText("Computer 1")).toHaveValue("moron");
   });

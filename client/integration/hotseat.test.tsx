@@ -169,13 +169,13 @@ describe("a hotseat game", () => {
       const bob = await join("Bob");
       await screen.findByText("2 of 8 players", {}, FIND);
       // Without teams nothing tells of them
-      expect(screen.queryByTitle("Team A")).toBeNull();
+      expect(screen.queryByTitle("Team Scorch")).toBeNull();
       const teams = screen.getByRole("group", { name: "Teams" });
       fireEvent.click(within(teams).getByRole("button", { name: "Standard" }));
-      // Those who join are put in the first two teams by turns
-      const row = (await screen.findByTitle("Team A", {}, FIND)).closest("li")!;
+      // Those who join are put in the two teams by turns
+      const row = (await screen.findByTitle("Team Scorch", {}, FIND)).closest("li")!;
       expect(row).toHaveTextContent("Ann");
-      expect(screen.getByTitle("Team B").closest("li")).toHaveTextContent("Bob");
+      expect(screen.getByTitle("Team Earth").closest("li")).toHaveTextContent("Bob");
       await chooseLive();
       fireEvent.click(screen.getByRole("button", { name: "Start the game" }));
       await screen.findByRole("img", { name: "The playing field" }, FIND);
@@ -184,8 +184,8 @@ describe("a hotseat game", () => {
       bob.send({ type: "aim", angle: 90, power: 100 });
       bob.send({ type: "fire" });
       const result = await screen.findByRole("alert", {}, ROUND_OVER);
-      expect(result).toHaveTextContent("Team A wins");
-      expect(within(result).getByTitle("Team B").closest("li")).toHaveTextContent("Bob");
+      expect(result).toHaveTextContent("Team Scorch wins");
+      expect(within(result).getByTitle("Team Earth").closest("li")).toHaveTextContent("Bob");
       expect(screen.getByLabelText("Rounds won by Ann")).toHaveTextContent("1");
     });
 
@@ -516,16 +516,16 @@ describe("a hotseat game", () => {
       const { settings } = (await host.next("room")).state;
       host.send({ type: "settings", settings: { ...settings, teams: "vicious" } });
       const group = await screen.findByRole("group", { name: "Your team" }, FIND);
-      expect(within(group).getByRole("button", { name: "Team A" })).toHaveAttribute("aria-pressed", "true");
-      fireEvent.click(within(group).getByRole("button", { name: "Team C" }));
+      expect(within(group).getByRole("button", { name: "Team Scorch" })).toHaveAttribute("aria-pressed", "true");
+      fireEvent.click(within(group).getByRole("button", { name: "Team Earth" }));
       await vi.waitFor(
-        () => expect(within(group).getByRole("button", { name: "Team C" })).toHaveAttribute("aria-pressed", "true"),
+        () => expect(within(group).getByRole("button", { name: "Team Earth" })).toHaveAttribute("aria-pressed", "true"),
         FIND
       );
       // Its mark is beside its name in the list of the players
-      expect(screen.getByTitle("Team C").closest("li")).toHaveTextContent("Ann (you)");
+      expect(screen.getByTitle("Team Earth").closest("li")).toHaveTextContent("Ann (you)");
       const told = host.messages.filter((message) => message.type === "room").at(-1)!;
-      expect(told.state.players.map((player) => player.team)).toEqual([2]);
+      expect(told.state.players.map((player) => player.team)).toEqual([1]);
     });
 
     it("turns the turret and sets the power, also after the page is opened again", async () => {

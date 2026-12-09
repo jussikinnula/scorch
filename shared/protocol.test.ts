@@ -74,8 +74,8 @@ describe("isClientMessage", () => {
     expect(isClientMessage({ type: "join", token: "abc", name: "Ann", tank: "boat" })).toBe(false);
     // A player chooses one of the teams, in the lobby or when joining
     expect(isClientMessage({ type: "team", team: 0 })).toBe(true);
-    expect(isClientMessage({ type: "team", team: 3 })).toBe(true);
-    expect(isClientMessage({ type: "team", team: 4 })).toBe(false);
+    expect(isClientMessage({ type: "team", team: 1 })).toBe(true);
+    expect(isClientMessage({ type: "team", team: 2 })).toBe(false);
     expect(isClientMessage({ type: "team", team: -1 })).toBe(false);
     expect(isClientMessage({ type: "team", team: "A" })).toBe(false);
     expect(isClientMessage({ type: "team" })).toBe(false);
@@ -804,7 +804,7 @@ describe("the version of the protocol", () => {
     38: "90eeb08c989bf656",
     39: "b5d80d71a3089c16",
     40: "df6e137b88ad74fc",
-    41: "977a1f6e1c4917c0"
+    41: "4a906b6375985570"
   };
 
   it("is raised when the protocol changes", () => {

@@ -13,11 +13,60 @@ export const TEAM_MODE_NAMES: Record<TeamMode, string> = {
   vicious: "Vicious"
 };
 
-/** The mark of a team, which stands for it where there is little room: a letter, A for the first. */
-export const teamMark = (team: number) => String.fromCharCode(65 + team);
+/**
+ * The two teams of a game, after the two words of the name of the original: a name, and an emblem that stands
+ * for the team beside the name of a player. An emblem is a small picture of dots, drawn in the colour of the
+ * team: a flame and a mountain. The names and the emblems are our own.
+ */
+export const TEAM_LIST = [
+  {
+    name: "Scorch",
+    colour: "#ff8a1f",
+    emblem: ["...#...", "...##..", "..###..", ".####.#", ".######", "##.####", ".#####."]
+  },
+  {
+    name: "Earth",
+    colour: "#7ddc5a",
+    emblem: [".......", "...#...", "..###..", "..###.#", ".#####.", ".######", "#######"]
+  }
+] as const;
+
+/** The dots of the emblem of a team: where each is, from the top left corner of the emblem. */
+export const emblemDots = (team: number) =>
+  (TEAM_LIST[team]?.emblem ?? []).flatMap((row, y) => [...row].flatMap((dot, x) => (dot === "#" ? [{ x, y }] : [])));
 
 /** The name of a team. */
-export const teamName = (team: number) => `Team ${teamMark(team)}`;
+export const teamName = (team: number) => `Team ${TEAM_LIST[team]?.name ?? team + 1}`;
+
+/** How many players each of the two teams has. */
+export const teamSizes = (players: readonly { team: number }[]) =>
+  TEAM_LIST.map((_, team) => players.filter((player) => player.team === team).length);
+
+/** Whether teams of these sizes are even: as many players in both, or one more in one of them. */
+export const areEven = (sizes: readonly number[]) => Math.abs((sizes[0] ?? 0) - (sizes[1] ?? 0)) <= 1;
+
+/**
+ * Whether a player of a team may change to another: only when the teams stay even after it. So in teams that
+ * are as large nobody can change, and in others only a player of the larger one.
+ */
+export function mayChangeTeam(players: readonly { team: number }[], from: number, to: number) {
+  if (from === to) return true;
+  const sizes = teamSizes(players);
+  sizes[from]--;
+  sizes[to]++;
+  return areEven(sizes);
+}
+
+/**
+ * The players that change their team so that the teams become even, when a player has left and they are not:
+ * the last ones of the larger team, as many as it takes.
+ */
+export function movedToEven<Player extends { team: number }>(players: readonly Player[]): Player[] {
+  const sizes = teamSizes(players);
+  const larger = sizes[0] > sizes[1] ? 0 : 1;
+  const moves = Math.floor(Math.abs(sizes[0] - sizes[1]) / 2);
+  return moves === 0 ? [] : players.filter((player) => player.team === larger).slice(-moves);
+}
 
 /**
  * The team mode a game is played in: that of its settings, when its players are of at least two teams. With
@@ -27,8 +76,8 @@ export const teamsInPlay = (mode: TeamMode, players: readonly { team: number }[]
   new Set(players.map((player) => player.team)).size > 1 ? mode : "none";
 
 /**
- * The team a new player is put in when it does not choose: the smaller of the first two teams, the first when
- * they are as large. The other teams are for those who choose them.
+ * The team a new player is put in when it does not choose: the smaller of the two, the first when they are as
+ * large.
  */
 export const smallerTeam = (players: readonly { team: number }[]) =>
   players.filter((player) => player.team === 1).length < players.filter((player) => player.team === 0).length ? 1 : 0;

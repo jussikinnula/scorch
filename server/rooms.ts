@@ -67,7 +67,7 @@ import {
   withInterest
 } from "../shared/economy";
 import { DEATH_LINES, FIRE_LINES, pickLine, TALK_INTERVAL, talks } from "../shared/talk";
-import { areAllies, isRoundOver, smallerTeam, teamsInPlay } from "../shared/teams";
+import { areAllies, isRoundOver, mayChangeTeam, movedToEven, smallerTeam, teamsInPlay } from "../shared/teams";
 import { batteriesFor, DEFAULT_WEAPON, findWeapon, starterKit, TRIPLE_SPREAD, TRIPLE_WEAPONS } from "../shared/weapons";
 
 /** How long a room is kept when its screen is away, in milliseconds. */
@@ -723,14 +723,16 @@ class Rooms<Member> {
   }
 
   /** Makes a member a new player of a room. */
-  private addPlayer(
-    room: Room<Member>,
-    member: Member,
-    name: string,
-    tank: TankType = DEFAULT_TANK,
-    // One who does not choose evens out the first two teams
-    team: number = smallerTeam(room.players)
-  ) {
+  private addPlayer(room: Room<Member>, member: Member, name: string, tank: TankType = DEFAULT_TANK, wanted?: number) {
+    // One who does not choose evens out the teams. One who does gets its team while the team has less than
+    // half of the places of the room: so the teams can still be even when the room is full
+    const half = Math.ceil(room.settings.maxPlayers / 2);
+    const team =
+      wanted !== undefined && room.players.filter((player) => player.team === wanted).length < half
+        ? wanted
+        : wanted === undefined
+          ? smallerTeam(room.players)
+          : 1 - wanted;
     // The lowest free number, so that the colours of those who left are used again
     let id = 0;
     while (room.players.some((player) => player.id === id)) id += 1;
@@ -861,6 +863,8 @@ class Rooms<Member> {
     if (!session?.player) return this.refuse(member, "not-allowed", "team");
     const { room, player } = session;
     if (room.phase !== "lobby") return this.refuse(member, "wrong-phase", "team");
+    // The teams stay even: as many players in both, or one more in one of them
+    if (!mayChangeTeam(room.players, player.team, team)) return this.refuse(member, "not-allowed", "team");
     player.team = team;
     this.announce(room);
   }
@@ -1312,6 +1316,8 @@ class Rooms<Member> {
   private newGame(room: Room<Member>) {
     if (room.lobbyTimer) clearTimeout(room.lobbyTimer);
     room.lobbyTimer = null;
+    // Players may have left the lobby, or chosen their teams before the room was full: the teams are made even
+    for (const player of movedToEven(room.players)) player.team = 1 - player.team;
     this.resetPlayers(room);
     // Each game has a market of its own: nothing of it is kept for the next
     room.market = room.settings.freeMarket ? newMarket() : null;

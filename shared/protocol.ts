@@ -198,8 +198,8 @@ export type ScoringMode = (typeof SCORING_MODES)[number];
  */
 export const TEAM_MODES = ["none", "standard", "corporate", "vicious"] as const;
 export type TeamMode = (typeof TEAM_MODES)[number];
-/** How many teams a game has at the most: a player is of one of them, from 0. Our own number. */
-export const TEAMS = 4;
+/** How many teams a game has: a player is of one of them, from 0. Our own number. */
+export const TEAMS = 2;
 
 /**
  * Which tanks say a line by themselves in a speech bubble when they fire and when they are destroyed (the
@@ -629,7 +629,7 @@ export type ClientMessage =
   | { type: "host"; room: string; hostKey: string }
   /**
    * A controller joins the room of a code, from the QR code, a link or typed. Answered with "joined". Without
-   * a team the player is put in the smaller of the first two teams.
+   * a team the player is put in the smaller of the two teams.
    */
   | { type: "join"; token: string; name: string; tank?: TankType; team?: number }
   /** A controller returns to its player, e.g. after the phone was locked. Answered with "joined". */

@@ -48,8 +48,7 @@ import {
   Trace,
   traceLook,
   tracePoints,
-  wrapText,
-  tankLabel
+  wrapText
 } from "./Field";
 import { TANK_WIDTH } from "../../shared/sim/field";
 
@@ -842,13 +841,5 @@ describe("showsExplosion", () => {
     expect(showsExplosion("ton-of-dirt")).toBe(false);
     expect(showsExplosion("dirt-ball")).toBe(false);
     expect(showsExplosion("missile")).toBe(true);
-  });
-});
-
-describe("what is written over a tank", () => {
-  it("is the name of the player, with the mark of its team in a game of teams", () => {
-    expect(tankLabel({ name: "Ann", team: 1 }, false)).toBe("Ann");
-    expect(tankLabel({ name: "Ann", team: 0 }, true)).toBe("Ann [A]");
-    expect(tankLabel({ name: "Bob", team: 3 }, true)).toBe("Bob [D]");
   });
 });
