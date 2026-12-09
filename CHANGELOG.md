@@ -12,6 +12,18 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.32.0 – 2026-12-09
+
+### Added
+
+- Single player has the computer players of the original: Moron, Shooter, Poolshark, Tosser, Chooser, Spoiler and Cyborg, chosen for each opponent, and Unknown, which is one of them and does not tell which.
+- A Cyborg goes for the tanks that are weak, that lead the game or that have shot at it.
+- The computer tanks are named after their kind.
+
+### Changed
+
+- The kinds replace the levels Easy, Normal and Hard: a Moron is what Easy was, a Tosser is near Normal but its first shot is a guess, and a Spoiler is Hard that hits more often but does not count viscous air.
+
 ## 0.30.0 – 2026-12-09
 
 ### Changed
