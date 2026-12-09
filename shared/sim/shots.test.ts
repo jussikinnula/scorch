@@ -754,53 +754,6 @@ describe("a roller", () => {
     return { rolled, explosion: went?.explosion ?? null, seconds: went?.seconds ?? 0 };
   };
 
-  describe("that comes down on a shield", () => {
-    /** A tank on a level top at x = 600, and a slope from x = 540 down to a valley whose bottom is at x = 300. */
-    const hill = (shield: number) =>
-      shaped(
-        (x) => (x >= 540 ? 500 : x >= 300 ? 500 + (540 - x) * 0.5 : 620 - (300 - x) * 0.5),
-        [{ x: 100 }, { x: 600, shield, shieldMax: shield }]
-      );
-
-    it.each([
-      ["Shield", 100],
-      ["Heavy Shield", 200]
-    ])("rolls off a %s to the ground and on down the slope, and the shield loses nothing", (_, strength) => {
-      const field = hill(strength);
-      const { rolled, explosion } = roll(field, 590);
-      expect(rolled).toBe(true);
-      // In the valley, far from the tank
-      expect(Math.abs(explosion!.x - 300)).toBeLessThan(6);
-      expect(field.tanks[1]).toMatchObject({ shield: strength, energy: 100 });
-    });
-
-    it("goes down the side of the ring it came down on, at the pace it rolls", () => {
-      const field = hill(100);
-      let shots: Shot[] = [{ id: 1, owner: 0, weapon: "roller", x: 615, y: 100, vx: 0, vy: 0 }];
-      const middle = { x: 600, y: 500 };
-      const onRing: { x: number; y: number }[] = [];
-      for (let step = 0; shots.length > 0 && step < 2000; step++) {
-        shots = stepShots(field, shots).shots;
-        if (shots[0]?.roll?.ring !== undefined) onRing.push({ x: shots[0].x, y: shots[0].y });
-      }
-      expect(onRing.length).toBeGreaterThan(5);
-      // To the right, on the outside of the ring all the way
-      for (const [i, at] of onRing.entries()) {
-        expect(Math.hypot(at.x - middle.x, at.y - middle.y)).toBeCloseTo(SHIELD_RADIUS + 1, 0);
-        if (i > 0) expect(at.x).toBeGreaterThan(onRing[i - 1].x);
-      }
-      const length = Math.hypot(onRing[1].x - onRing[0].x, onRing[1].y - onRing[0].y);
-      expect(length).toBeCloseTo(ROLLER_SPEED / 60, 1);
-    });
-
-    it("explodes on the tank when there is no shield", () => {
-      const field = hill(0);
-      const { explosion } = roll(field, 590);
-      expect(Math.abs(explosion!.x - 590)).toBeLessThan(3);
-      expect(field.tanks[1].energy).toBeLessThan(100);
-    });
-  });
-
   it("rolls down a slope into the valley, and explodes there", () => {
     // A valley whose bottom is at x = 600
     const field = shaped((x) => 600 - Math.abs(x - 600) * 0.5);

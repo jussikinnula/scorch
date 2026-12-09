@@ -365,10 +365,9 @@ export interface Shot {
   /**
    * A roller that has landed and rolls along the ground: which way (-1 is left), how far it has
    * still to go towards the next pixel, the lowest ground it has been on and for how long it has
-   * rolled in seconds. One that came down on a shield rolls down the outside of its ring first: `ring` is the id
-   * of that tank.
+   * rolled in seconds.
    */
-  roll?: { direction: 1 | -1; progress: number; low: number; time: number; ring?: number };
+  roll?: { direction: 1 | -1; progress: number; low: number; time: number };
   /**
    * The guidance system that steers the projectile (shared/accessories.ts): the id of the tank it steers to, and
    * once it steers, how fast it flies. Heat Guidance has no target until it finds one.
@@ -988,26 +987,6 @@ function rollShot(field: FieldState, shot: Shot, weapon: Weapon, events: ShotEve
 
   let x = Math.round(shot.x);
   roll.time += 1 / STEPS_PER_SECOND;
-  if (roll.ring !== undefined) {
-    // On a shield it rolls down the outside of the ring, as in the original, to the ground at its foot, and from
-    // there on as any roller, away from the tank. The shield loses nothing
-    const tank = field.tanks.find(({ id }) => id === roll.ring);
-    if (tank && tank.energy > 0 && tank.shield > 0) {
-      const middle = shieldMiddle(tank);
-      const around = SHIELD_RADIUS + 1;
-      const angle =
-        Math.atan2(shot.y - middle.y, shot.x - middle.x) + (roll.direction * ROLLER_SPEED) / STEPS_PER_SECOND / around;
-      const on = { x: middle.x + Math.cos(angle) * around, y: middle.y + Math.sin(angle) * around };
-      // Still over the foot of the ring, and in the air
-      if (Math.sin(angle) < 0 && on.y < ground(Math.round(on.x))) return { ...shot, roll, ...on, vx: 0, vy: 0 };
-      x = Math.min(field.width - 1, Math.max(0, Math.round(on.x)));
-    }
-    // A shield that went down under it drops it where it is
-    delete roll.ring;
-    roll.progress = 0;
-    roll.low = ground(x);
-    return { ...shot, roll, x, y: ground(x) - ROLLER_HEIGHT, vx: 0, vy: 0 };
-  }
   if (roll.time > ROLLER_TIME || atTank(x)) return explode(x);
 
   roll.progress += ROLLER_SPEED / STEPS_PER_SECOND;
@@ -1485,8 +1464,7 @@ export function stepShots(
     let bounced: Shot | null = null;
     let wall = false;
     let before = from;
-    let rolledOff: Shot | null = null;
-    for (let i = 1; i <= steps && !hit && !bounced && !halt && !absorbed && !rolledOff; i++) {
+    for (let i = 1; i <= steps && !hit && !bounced && !halt && !absorbed; i++) {
       const x = way ? way[i - 1].x : from.x + ((to.x - from.x) * i) / steps;
       const y = way ? way[i - 1].y : from.y + ((to.y - from.y) * i) / steps;
       // A shield that deflects throws back the projectile of another that flies into it from outside: it goes
@@ -1526,19 +1504,6 @@ export function stepShots(
               !onShield(candidate, last.x, last.y, shot.owner) &&
               !isDirt(field.terrain, x, y)
           );
-      if (shield && weapon.kind === "roller") {
-        // "If a roller hits a shield, it will just roll off!", says the manual, and so it does
-        const middle = shieldMiddle(shield);
-        const direction = x === middle.x ? (vx < 0 ? -1 : 1) : x < middle.x ? -1 : 1;
-        const angle = Math.atan2(y - middle.y, x - middle.x);
-        const on = {
-          x: middle.x + Math.cos(angle) * (SHIELD_RADIUS + 1),
-          y: middle.y + Math.sin(angle) * (SHIELD_RADIUS + 1)
-        };
-        const roll = { direction, progress: 0, low: 0, time: 0, ring: shield.id } as const;
-        rolledOff = { ...shot, ...on, vx: 0, vy: 0, guide: undefined, roll };
-        break;
-      }
       if (shield) {
         absorbed = shield;
         break;
@@ -1567,8 +1532,8 @@ export function stepShots(
       else dug = 0;
     }
 
-    if (bounced || rolledOff) {
-      flying.push((bounced ?? rolledOff)!);
+    if (bounced) {
+      flying.push(bounced);
       continue;
     }
     if (absorbed && weapon.kind === "roller") {
