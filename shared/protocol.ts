@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 34;
+export const PROTOCOL_VERSION = 35;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -687,8 +687,12 @@ export type ServerMessage =
   | { type: "burn"; id: number; x: number; depths: number[]; weapon: string }
   /** To those who show the playing field: a beam went from one point to another (Laser or lightning). It is shown for a moment. */
   | { type: "beam"; x1: number; y1: number; x2: number; y2: number; weapon: string }
-  /** To those who show the playing field: the dirt changed, and the tanks are as they are after it: where, and with what energy. */
-  | { type: "terrain"; changes: TerrainChange[]; tanks: TankState[] }
+  /**
+   * To those who show the playing field: the dirt changed, and the tanks are as they are after it: where,
+   * and with what energy. The parachutes are the ids of the tanks whose parachute opened with this change:
+   * such a tank is shown coming down under it, to where it now is.
+   */
+  | { type: "terrain"; changes: TerrainChange[]; tanks: TankState[]; parachutes?: number[] }
   /** To those who show the playing field, and to the one who said it: a speech bubble. */
   | { type: "say"; id: number; text: string };
 

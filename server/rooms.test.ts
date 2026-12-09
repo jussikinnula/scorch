@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   DEFAULT_MAX_PLAYERS,
+  FieldState,
   JOIN_CODE_LENGTH,
   MAX_NAME_LENGTH,
   MAX_WRONG_CODES,
@@ -16,7 +17,7 @@ import {
   defaultSettings
 } from "../shared/protocol";
 import Rooms, { ROOM_ID_LENGTH, RoomsOptions } from "./rooms";
-import { TANK_WIDTHS } from "../shared/sim/field";
+import { TANK_WIDTHS, widthOf } from "../shared/sim/field";
 import { MOVE_INTERVAL, planMove } from "../shared/sim/move";
 
 /** A connection of a test: it collects what the rooms send to it. */
@@ -2703,6 +2704,9 @@ describe("Rooms", () => {
       vi.advanceTimersByTime(3100);
       expect(last(ann, "weapons").counts.parachute).toBe(7);
       expect(last(screen, "terrain").tanks.find((tank) => tank.id === 0)!.energy).toBe(100);
+      // Those who show the field are told whose parachute opened, with the change that brings the tank down
+      const opened = all(screen, "terrain").filter((message) => message.parachutes);
+      expect(opened.map((message) => message.parachutes)).toEqual([[0]]);
     });
 
     it("opens no parachute when they are passive, or when the fall is under the safety threshold", () => {
@@ -2720,6 +2724,7 @@ describe("Rooms", () => {
         vi.advanceTimersByTime(3100);
         expect(last(ann, "weapons").counts.parachute).toBe(8);
         expect(last(screen, "terrain").tanks.find((tank) => tank.id === 0)!.energy).toBeLessThan(100);
+        expect(all(screen, "terrain").filter((message) => message.parachutes)).toEqual([]);
       }
     });
 
@@ -2801,6 +2806,32 @@ describe("Rooms", () => {
       const bunker = startWithFuel("live", "bunker");
       expect(last(bunker.ann, "weapons").counts).toEqual({});
       expect(errors(bunker.ann)).toEqual([{ type: "error", code: "not-allowed", re: "buy" }]);
+    });
+
+    it("tells the screen of the parachute of a tank that slips with fuel and falls", () => {
+      const { screen, ann } = startWithFuel("live", "tank", ["parachute"]);
+      const inside = (rooms as unknown as { rooms: Map<string, { field: FieldState }> }).rooms;
+      const { field } = [...inside.values()][0];
+      const tank = field.tanks.find((candidate) => candidate.id === 0)!;
+      const half = widthOf(tank) / 2;
+      // The ground is taken from under all of the tank but its left edge, and on to the right: a step
+      // to the right takes it off the edge
+      const from = Math.round(tank.x - half) + 2;
+      for (let x = from; x <= Math.min(field.width - 1, from + 120); x++)
+        field.terrain[x] = [tank.y + 40, field.height];
+      const { y } = tank;
+      rooms.handle(ann, { type: "move", direction: 1 });
+
+      const told = last(screen, "terrain");
+      expect(told.parachutes).toEqual([0]);
+      expect(told.tanks.find((candidate) => candidate.id === 0)).toMatchObject({ y: y + 40, energy: 100 });
+      expect(last(ann, "weapons").counts.parachute).toBe(7);
+
+      // A step on the flat ground down there opens none
+      rooms.handle(ann, { type: "move", direction: 1 });
+      vi.advanceTimersByTime(MOVE_INTERVAL);
+      rooms.handle(ann, { type: "move", direction: 1 });
+      expect(last(screen, "terrain").parachutes).toBeUndefined();
     });
 
     it("moves a tank a step at a time for its fuel, and shows it to the screen", () => {

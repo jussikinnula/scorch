@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { EXPLOSION_SCALES } from "../../shared/protocol";
-import { BURN_TIME, explosionTime } from "../../shared/sim/shots";
+import { BURN_TIME, explosionTime, FALL_GRAVITY, fallSeconds } from "../../shared/sim/shots";
 
 import {
   ballLook,
@@ -13,6 +13,7 @@ import {
   drainTanks,
   eraseTraces,
   fallTanks,
+  Shown,
   flameHeight,
   layoutField,
   LIGHTNING_COLOR,
@@ -134,6 +135,35 @@ describe("fallTanks", () => {
     let y = second;
     for (let frame = 0; frame < 40; frame++) y = fallTanks([lower], shown, 0.05)[0].y;
     expect(y).toBe(560);
+  });
+
+  it("brings a tank whose parachute opened down at a steady speed, in twice the time, under the parachute", () => {
+    const shown = new Map<number, Shown>();
+    fallTanks([tank], shown, 0.016);
+    const lower = { ...tank, y: 560 };
+    // The parachute was told, but the tanks drawn are still those from before: it waits for the fall
+    const parachutes = new Map([[0, 560]]);
+    expect(fallTanks([tank], shown, 0.016, undefined, parachutes)[0].y).toBe(500);
+    expect(parachutes.size).toBe(1);
+
+    const time = fallSeconds(60, true);
+    expect(time).toBeCloseTo(2 * Math.sqrt(120 / FALL_GRAVITY));
+    const first = fallTanks([lower], shown, time / 10, undefined, parachutes)[0].y;
+    expect(parachutes.size).toBe(0);
+    expect(first).toBeCloseTo(506);
+    expect(shown.get(0)).toMatchObject({ open: true });
+    const second = fallTanks([lower], shown, time / 10, undefined, parachutes)[0].y;
+    expect(second - first).toBeCloseTo(first - 500);
+    let y = second;
+    for (let frame = 0; frame < 7; frame++) y = fallTanks([lower], shown, time / 10, undefined, parachutes)[0].y;
+    expect(y).toBeCloseTo(554);
+    expect(shown.get(0)?.open).toBe(true);
+    // Down: the parachute is gone, and the next fall is without one
+    expect(fallTanks([lower], shown, time / 5, undefined, parachutes)[0].y).toBe(560);
+    expect(shown.get(0)).toEqual({ x: 100, y: 560, speed: 0 });
+    const again = fallTanks([{ ...tank, y: 620 }], shown, 0.05, undefined, parachutes)[0].y;
+    expect(again - 560).toBeCloseTo(FALL_GRAVITY * 0.05 * 0.05);
+    expect(shown.get(0)?.open).toBeUndefined();
   });
 
   it("puts a tank at once where it is in a new round, and when it is higher than it was shown", () => {

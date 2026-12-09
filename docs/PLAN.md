@@ -174,7 +174,7 @@ The other events of a round are heard too. The server does not tell them as even
 
 The flight tone of the original is a setting of the device, a third switch beside those of the music and the effects, off until it is turned on and remembered as they are. It is one of the effects, so it is silent when they are off. It is one tone for as long as something flies, and its pitch follows the height of the highest projectile: from 220 Hz at the bottom of the field three octaves up to its top, and a little further above it (`flightPitch`). How the pitch of the original follows the projectile was not measured: the mapping is our own (docs/ORIGINAL.md, "Sounds").
 
-**Not heard, as the client cannot tell them from what the server sends:** a player who takes down a shield (it looks the same as a shield that stopped a projectile some time ago), and a parachute that opens. That a plain Shield stopped a projectile is a guess from where the projectile was going when it vanished, since the server tells the weakened shield only with the next change to the field.
+**Not heard, as the client cannot tell them from what the server sends:** a player who takes down a shield (it looks the same as a shield that stopped a projectile some time ago). A parachute that opens has no sound of its own: the fall under it is heard for twice as long, as it is shown. That a plain Shield stopped a projectile is a guess from where the projectile was going when it vanished, since the server tells the weakened shield only with the next change to the field.
 
 **To do:** listening and tuning: nobody has yet decided by ear how loud each of them should be.
 
@@ -342,7 +342,7 @@ The host chooses the scoring of the original: Basic, Standard or Greedy, with th
 
 A shield that is up can be taken down with "Lower shield" beside the accessories, as choosing no shield and engaging it does in the original: a tank can then put up another one.
 
-The parachutes can be set passive or deployed, and their safety threshold from 1 to 100, beside the accessories; `p` changes the state in the online view. The shop sells the part of a bundle that still fits under 99 for a fifth more per item, and shows the rounds left and the interest earned.
+The parachutes can be set passive or deployed, and their safety threshold from 1 to 100, beside the accessories; `p` changes the state in the online view. A parachute that opens is seen: the tank comes down under a white parachute of the shape of that of the original, at half the speed of a fall, as measured (docs/ORIGINAL.md, "Parachutes"). The shop sells the part of a bundle that still fits under 99 for a fifth more per item, and shows the rounds left and the interest earned.
 
 Auto Defense is in the shop at the price of the original, by the rounds left and the interest. Its owner chooses a shield in the shop, and one of it goes up by itself at the start of each round (docs/ORIGINAL.md, "Auto Defense").
 

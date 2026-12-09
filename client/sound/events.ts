@@ -1,6 +1,6 @@
 import { ShotState, SHOTS_INTERVAL, TankState, TerrainChange } from "../../shared/protocol";
 import { SHIELD_RADIUS, shieldMiddle } from "../../shared/sim/field";
-import { FALL_GRAVITY } from "../../shared/sim/shots";
+import { fallSeconds } from "../../shared/sim/shots";
 import { applyTerrainOp, Terrain } from "../../shared/sim/terrain";
 import { findWeapon, WeaponKind } from "../../shared/weapons";
 
@@ -125,7 +125,7 @@ const LEAST_FALL = 8;
 /** What is heard of a tank, from how it changed between two tellings of the tanks. */
 export type TankSound =
   /** It fell: how far, in pixels. */
-  | { sound: "fall"; drop: number }
+  | { sound: "fall"; drop: number; id: number }
   | { sound: "destroyed" }
   /** An explosion took some of its shield. */
   | { sound: "shield-hit" }
@@ -154,7 +154,7 @@ export function tankSounds(before: TankState[], now: TankState[], blast: boolean
     const was = before.find((candidate) => candidate.id === tank.id);
     if (!was) continue;
     if (was.energy > 0 && tank.energy <= 0) sounds.push({ sound: "destroyed" });
-    if (tank.y - was.y >= LEAST_FALL) sounds.push({ sound: "fall", drop: tank.y - was.y });
+    if (tank.y - was.y >= LEAST_FALL) sounds.push({ sound: "fall", drop: tank.y - was.y, id: tank.id });
     // A shield that is weaker and still the same one, or gone. A weaker one put up in its place is not a hit
     const gone = tank.shield <= 0;
     if (was.shield <= 0 || tank.shield >= was.shield || (!gone && tank.shieldMax !== was.shieldMax)) continue;
@@ -168,7 +168,7 @@ export function tankSounds(before: TankState[], now: TankState[], blast: boolean
 }
 
 /** How long a tank is shown falling a distance, in seconds: it falls as the field draws it (fallTanks). */
-export const fallTime = (drop: number) => Math.sqrt((2 * Math.max(0, drop)) / FALL_GRAVITY);
+export const fallTime = fallSeconds;
 
 /** How much further than it last flew between two tellings a projectile that is gone may have been from the shield that stopped it. */
 const ABSORB_REACH = 1.5;

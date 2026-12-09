@@ -16,6 +16,8 @@ dosbox-x -fastlaunch -time-limit 120 \
 
 `-time-limit` (seconds) ends the run by itself, which makes a measurement repeatable: the same keys at the same times, and screenshots at known moments. On a machine without a display the same works under Xvfb, with the keys sent by `xdotool` and the screenshots taken with ImageMagick (`import -window root`). This is how the facts marked (seen) were checked.
 
+With no display server at all, as on macOS, DOSBox-X runs with `SDL_VIDEODRIVER=dummy` and is driven from inside: its command `ADDKEY` types keys at set times (`addkey p9000 s` presses `s` nine seconds from the start), and `DX-CAPTURE /V scorch` runs the game and records the screen to a video (`.avi`, which `ffmpeg` reads), 70 frames a second in 640x480. The commands go in a batch file on the mounted drive, since only a few fit on the command line and a second `AUTOTYPE` replaces the first (`tools/original/capture.py`).
+
 Useful keys **(seen)**: in the main menu the highlighted letter of an entry opens it (`e` Economics, `y` Physics, `l` Landscape, `t` Play Options, `w` Weapons, `h` Hardware, `s` Start) and Escape closes a menu. In a menu the highlighted letter of a setting steps its value up or to the next choice; how to step down has not been found yet (Alt with the letter did nothing). When the game starts, each player types a name and presses Enter twice. On the buying screen Tab changes between weapons and accessories; by the manual Page Down shows the next page.
 
 ## Game settings
@@ -366,9 +368,37 @@ Measured with Riot Bombs and Heavy Riot Bombs, which take the dirt and do not hu
 
 - The fall of 2 pixels that took 4 shows that the bomb itself took nothing.
 - **Tanks Fall off does not keep a tank from falling** in this version of the game (1.5): in two games with `FALLING_TANKS=Off` in the configuration all four tanks came down to the bottom of the crater, 15 or 16 pixels, and lost 2 for each pixel as with it on. The manual says that with it off the tanks do not fall when the ground is shot out from under them.
-- Not measured: whether a parachute or `DAMAGE_TANKS_ON_IMPACT=Off` changes this, and how fast a tank falls (`FALLING_DELAY`).
+- Not measured: whether `DAMAGE_TANKS_ON_IMPACT=Off` changes this.
 
 SCORCH takes the same: 2 for each pixel of the original (`FALL_DAMAGE` in `shared/sim/shots.ts`), for a fall with the ground and for one after a step with fuel. A parachute opens when the fall would take more than the safety threshold of the player, 5 by default, which is a fall of 3 pixels of the original or more. As in the original a player sets its parachutes deployed or passive and the threshold from 1 to 100: in SCORCH among the accessories on the phone and in the inventory of the bar, on the player's own turn with classic turns, and deployed or passive also with `p`. What the original does was not measured again for this: the range, the default and the rule are from its manual. SCORCH has no Tanks Fall setting, as the one of the original does nothing.
+
+### Parachutes
+
+Measured from videos of the game in 640x480 (`tools/original/capture.py`): both players bought parachutes and Heavy Riot Bombs, and the first fired one at a power of 5, so that it came down beside the tank and took the ground from under it. The same was done without parachutes. The frames were read one by one (seven runs with a fall, four with parachutes and three without, at `FALLING_DELAY` 10, 100 and 1000).
+
+- **The parachute is seen**: a white (#ffffff) canopy with three lines, 17 pixels wide and 10 high, right above the body of the tank and centred on it. It hides the turret, of which only a few pixels show between the lines. This is all of it, the body of a tank of nine pixels under it (`#` is white):
+
+```
+......#####......
+...###########...
+.###############.
+####....#....####
+.#......#......#.
+..#.....#.....#..
+...#....#....#...
+....#...#...#....
+........#..#.....
+........#.#......
+```
+
+- It is there at once, whole, in the frame in which the tank starts to fall, and gone in the frame in which the tank has landed: it does not open or fold in steps, and it does not sway.
+- The tank stays where it was, in the air, until the blast is over and the dirt has come down; only then it falls, with or without a parachute.
+- **A tank falls at a steady speed, and with a parachute at half of it.** At `FALLING_DELAY=1000` a tank fell 8 pixels in 3 frames without a parachute (33 and 40 pixels, in two runs) and 4 pixels in 3 frames with one (28 pixels); at 100, about 16 and 7 pixels a frame. Nothing speeds up on the way down. How fast that is in seconds was not measured: it depends on the setting and on the speed of the computer.
+- Not measured: that a parachute takes all the damage of the fall and that one is used up (both are from the manual), the sound, and what is seen when a tank falls on another. In one run a parachute was seen on a tank at the bottom of the field that came down 2 pixels, which by the rule of the manual (a damage of 4 against a threshold of 5) should not open one: this was not looked into.
+
+SCORCH draws a parachute of the same shape, a white canopy with three lines to the top of the tank, but smooth, as its tanks are drawn, and not in the pixels of the original (`drawParachute` in `client/components/Field.tsx`). It is 34 pixels wide and stands 20 over the body of the tank (`PARACHUTE_WIDTH`, `PARACHUTE_HEIGHT`): the 17 by 10 of the original at two pixels of the field for one of the original, as the shields are. A tank of SCORCH is 28 wide, more than the 18 that the 9 of the original would make, so the parachute is as large on the field as in the original and smaller against the tank: a little wider than the tank, where that of the original is nearly twice as wide. The turret is left out while the parachute is there. It is there for the whole fall and gone when the tank is down, with no steps between. The name, the energy bar and the arrow of the turn are lifted over the parachute, which the original does not have to do.
+
+A tank under a parachute comes down at a steady speed and in twice the time of a fall without one (`PARACHUTE_SLOWER` and `fallSeconds` in `shared/sim/shots.ts`), which is the half speed of the original. A fall without a parachute still speeds up on the way down (`FALL_GRAVITY`), which is our own and not as measured here: in the original it is steady too. The server keeps the turn open for as long as the tank is shown coming down, as it does for a fall after a blast.
 
 ### Tank icons
 

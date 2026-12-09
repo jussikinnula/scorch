@@ -35,6 +35,7 @@ import {
   SPEED_PER_POWER,
   stepShots,
   STEPS_PER_SECOND,
+  fallSeconds,
   TUNNEL_DEPTH,
   TUNNEL_SPEED,
   WIND_PER_UNIT,
@@ -1175,6 +1176,28 @@ describe("the accessories of a tank", () => {
     // The tank still came down
     expect(field.tanks[1].y).toBeGreaterThan(600);
     expect(parachutes).toEqual({ 1: 1 });
+  });
+
+  it("keep the turn open twice as long for a tank that comes down under a parachute", () => {
+    /** How many steps it takes until nothing is in the air, and how far the other tank fell. */
+    const until = (parachutes: Record<number, number>) => {
+      // A shield takes the blast, so that the tank lives through the fall without a parachute too
+      const field = shielded(200);
+      // A Baby Nuke beside the tank: the tank comes down when the blast has faded and the dirt settles
+      let shots: Shot[] = [{ id: 1, owner: 0, weapon: "baby-nuke", x: 735, y: 300, vx: 0, vy: 0 }];
+      let steps = 0;
+      for (; shots.length > 0 && steps < 100000; steps++) shots = stepShots(field, shots, undefined, parachutes).shots;
+      return { steps, fall: field.tanks[1].y - 600 };
+    };
+    const free = until({});
+    const slow = until({ 1: 1 });
+    expect(slow.fall).toBe(free.fall);
+    expect(free.fall).toBeGreaterThan(0);
+    expect(fallSeconds(free.fall, true)).toBe(2 * fallSeconds(free.fall));
+    // The tank is shown coming down for as long, and what is over only then waits for it
+    const landing = (parachute: boolean) => Math.ceil(fallSeconds(free.fall, parachute) * STEPS_PER_SECOND);
+    expect(slow.steps - free.steps).toBe(landing(true) - landing(false));
+    expect(slow.steps).toBeGreaterThan(free.steps);
   });
 
   it("do not waste a parachute on a small fall, and have none to open when there are none", () => {

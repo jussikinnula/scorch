@@ -151,7 +151,12 @@ export function useFieldView(api: Api, room: string) {
       else if (sound === "dirt") effects.dirt(radius / DIRT_MOST);
       else effects.click();
     } else if (message.type === "terrain") {
-      const { changes, tanks } = message;
+      const { changes, tanks, parachutes = [] } = message;
+      // A tank whose parachute opened is drawn coming down under it, to where it now is
+      for (const id of parachutes) {
+        const tank = tanks.find((candidate) => candidate.id === id);
+        if (tank) action.current.parachutes.set(id, tank.y);
+      }
       const current = fieldNow.current;
       if (current) {
         // The same changes as on the server, to a copy: the old terrain is still being drawn
@@ -160,17 +165,17 @@ export function useFieldView(api: Api, room: string) {
         // The dirt that was left in the air lands
         if (fell > 0) effects.dirt(fell / DIRT_MOST);
         // What happened to the tanks is told only by how they are now
-        let drop = 0;
+        let fall = 0;
         for (const heard of tankSounds(current.tanks, tanks, blasted.current)) {
-          if (heard.sound === "fall") drop = Math.max(drop, heard.drop);
+          if (heard.sound === "fall") fall = Math.max(fall, fallTime(heard.drop, parachutes.includes(heard.id)));
           else if (heard.sound === "destroyed") effects.destroyed();
           else if (heard.sound === "shield-hit") effects.shieldHit();
           else if (heard.sound === "shield-down") effects.shieldDown();
           else if (heard.sound === "bounce") effects.bounce();
           else effects.push();
         }
-        // Tanks that fall together are heard as the one that falls the furthest
-        if (drop > 0) effects.fall(fallTime(drop));
+        // Tanks that fall together are heard as the one that is the longest on its way down
+        if (fall > 0) effects.fall(fall);
         // Kept here too: the next message can come before the view is drawn again
         fieldNow.current = { ...current, terrain, tanks };
         setField((shown) => shown && { ...shown, terrain, tanks });

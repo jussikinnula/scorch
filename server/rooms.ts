@@ -1010,7 +1010,12 @@ class Rooms<Member> {
     }
     this.sendWeapons(player);
     if (hurt > 0 || parachute) this.send(member, { type: "energy", energy: tank.energy, shield: tank.shield });
-    this.show(room, { type: "terrain", changes: [], tanks: room.field!.tanks });
+    this.show(room, {
+      type: "terrain",
+      changes: [],
+      tanks: room.field!.tanks,
+      ...(parachute ? { parachutes: [player.id] } : {})
+    });
     if (tank.energy <= 0) {
       // It explodes a moment later, as a tank that a shot destroyed does
       room.shots.push(deathShot(tank, player.id, room.nextShot++));
@@ -1341,6 +1346,8 @@ class Rooms<Member> {
       const changes: TerrainChange[] = [];
       // The tanks are told with the dirt, also when only they changed: what burns them does not change the dirt
       let told = false;
+      // The tanks whose parachute opened during the tick: they are shown coming down under it
+      const opened: number[] = [];
       const stepsPerTick = (STEPS_PER_SECOND * SHOTS_INTERVAL) / 1000;
       for (let step = 0; step < speed * stepsPerTick; step++) {
         // Keep a blast animation at normal speed even while an unattended round is accelerated.
@@ -1397,6 +1404,8 @@ class Rooms<Member> {
             }
             told = true;
           } else if (event.event === "parachute") {
+            opened.push(event.id);
+            told = true;
             const owner = room.players.find((player) => player.id === event.id);
             if (owner) {
               owner.weapons.parachute = (owner.weapons.parachute ?? 1) - 1;
@@ -1430,7 +1439,14 @@ class Rooms<Member> {
           if (player.member) this.send(player.member, { type: "reload", time });
         }
       }
-      if (told) this.show(room, { type: "terrain", changes, tanks: room.field.tanks });
+      if (told) {
+        this.show(room, {
+          type: "terrain",
+          changes,
+          tanks: room.field.tanks,
+          ...(opened.length > 0 ? { parachutes: opened } : {})
+        });
+      }
       // The money of the players is in the state of the room
       if (paid) this.announce(room);
       // Also when the last one has gone: an empty list tells that nothing is in the air any more
