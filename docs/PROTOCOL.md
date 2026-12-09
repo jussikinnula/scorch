@@ -316,6 +316,7 @@ controller                          server                          everyone
 - `buy { weapon }` buys one bundle of a weapon at its price (`shared/weapons.ts`). A bundle that would take the player past 99 is sold in part: as many as still fit, each for a fifth more than in a whole bundle, rounded to the nearest dollar (`buyOffer` in `shared/economy.ts`; with 94 of an item sold 10 for $10,000, 5 for $6,000, as in the manual of the original). It is answered with `weapons`, and the new money comes in the state of the room. It is refused with `no-weapon` (no such weapon, or one that is not sold: the Baby Missile), `no-money`, or `too-many` (the player has all 99 of it). Selling a part is from version 34 of the protocol: before it such a purchase was refused with `too-many`.
 - **The interest earned** by each player since the start of the game is in the state of the room (`players[].interest`), for the shop to show beside the rounds left, as Update does on the buying screen of the original. Added in version 34 of the protocol.
 - `sell { weapon }` sells a bundle of a weapon back, or what the player has left of one, at four fifths of its price (`SELL_RATE` in `shared/economy.ts`, our own value). It is answered with `weapons`, and refused with `no-weapon` when the player has none of it. When the weapon the tank had chosen is sold out, the tank goes back to the Baby Missile.
+- **Free Market**: with `settings.freeMarket` (Free Market of the original, off by default) the prices follow the demand (`shared/market.ts`, rules of our own). The `shop` of the state of the room then has `prices`: the price of the day of a bundle of each item the market moves, in dollars, by the id of the item. Every item that is sold is there but Auto Defense, whose price goes by the rounds left. `buy` and `sell` go by these prices in place of the list prices, with the same rules for a part of a bundle and for selling at four fifths, and so does the net worth of Greedy scoring. The prices are the same for as long as a shop is open: they move once between two rounds, by what was bought and sold in the shop before. The market is that of one game: a new game of the room starts at the list prices. Without Free Market there is no `prices`, and a client counts the prices from the data both sides have. `settings.freeMarket` and `shop.prices` were added in version 38 of the protocol.
 - `ready` tells that the player is done. The round starts when every player who is connected is ready, or when the time is out. A player who is not connected is not waited for.
 - A device that returns to the shop gets the state of the room and its `weapons`.
 
@@ -453,7 +454,6 @@ One address can have 60 connections at a time; more are refused before they are 
 
 Sketched only, to check that the design above has room for them. They are designed properly when their phase comes.
 
-- **The shop, later**: Free Market.
 - **The live mode** (phase 2): the same `aim` and `fire`; the server answers a `fire` during a reload with an error and tells each player when its reload ends.
 
 ### More kinds of projectiles and changes

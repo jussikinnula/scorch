@@ -47,6 +47,7 @@ const usable = (id: string) => {
  * buy parachutes now and then, which open by themselves.
  *
  * @param counts How many of each thing the player has.
+ * @param prices With Free Market: the prices of the day, by the id of the item. What is not there costs its list price.
  * @returns The ids of what to buy, in order. The same thing can be there more than once.
  */
 export function chooseShopping(
@@ -54,18 +55,20 @@ export function chooseShopping(
   money: number,
   armsLevel: number,
   counts: Record<string, number>,
-  random: Random
+  random: Random,
+  prices: Record<string, number> = {}
 ): string[] {
   const shopper = SHOPPERS[kind];
   const { most, share } = BUYS[shopper];
   const have = { ...counts };
   const bought: string[] = [];
   let budget = money * share;
+  const priceOf = (item: { id: string; price: number }) => prices[item.id] ?? item.price;
   const fits = (item: { id: string; price: number; bundle: number }) =>
-    item.price <= budget && (have[item.id] ?? 0) + item.bundle <= MAX_ITEMS;
+    priceOf(item) <= budget && (have[item.id] ?? 0) + item.bundle <= MAX_ITEMS;
   const buy = (item: { id: string; price: number; bundle: number }) => {
     bought.push(item.id);
-    budget -= item.price;
+    budget -= priceOf(item);
     have[item.id] = (have[item.id] ?? 0) + item.bundle;
   };
 
