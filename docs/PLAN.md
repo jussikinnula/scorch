@@ -141,12 +141,12 @@ The economy of the original is taken as it is, with all of its settings for the 
 - Unspent money earns interest between the rounds.
 - Items can be sold back, usually at a loss. The offer depends on the quantity.
 - At most 99 of an item. A bundle that does not fit is sold partly, with a markup of about 20 %.
-- With Free Market on, the prices follow the demand: what is bought a lot gets more expensive, what nobody buys gets cheaper. The market of a room lives for the match; whether it should live longer, as the `scorch.mkt` file of the original does, is decided in phase 5.
+- With Free Market on, the prices follow the demand: what is bought a lot gets more expensive, what nobody buys gets cheaper. The market lives for one game, from its start to its end: the next game of the same room starts at the list prices, and nothing is kept as the `scorch.mkt` file of the original keeps it. Done (`shared/market.ts`): the prices move once between two rounds by what was bought and sold in the shop before, between a half and twice the list price, and the shop shows the prices of the day, whether each is above or below its list price, and what an item sells for. How fast and how far the prices move is our own (ORIGINAL.md, "Buying and selling").
 - The price of some items is not fixed. Auto Defense is listed at $1,500 in the manual, but the game asked $12,161 with ten rounds left and an interest of 5 %: the price depends on the rounds left and on the interest rate.
 
-Phase 1 has Cash at Start, Interest Rate, the Standard scoring, selling and Arms Level. Basic and Greedy scoring come in phase 4 and Free Market in phase 5.
+Phase 1 has Cash at Start, Interest Rate, the Standard scoring, selling and Arms Level. Basic and Greedy scoring come in phase 4 and Free Market in phase 5 (done).
 
-The manual tells the principles of the scoring but no numbers, and nothing about how selling prices, the free market or the price of Auto Defense are calculated. These are measured from the original before they are implemented (see ORIGINAL.md, "To be measured").
+The manual tells the principles of the scoring but no numbers, and nothing about how selling prices, the free market or the price of Auto Defense are calculated. These are measured from the original before they are implemented (see ORIGINAL.md, "To be measured"); the free market was not, and has rules of our own until it is.
 
 ### 3.6 Speech bubbles
 
@@ -370,7 +370,7 @@ Extra Dirt, off by default as in the original: on, a Dirt Charge throws its dirt
 
 Talking Tanks (Off, Computers in single player, or All) with Talk Probability, off and 100 by default as in the original: a tank says a line by itself in a speech bubble when it fires and when it is destroyed. The lines are our own, in `shared/talk.ts`, and the server draws them, so that everyone sees the same bubble (docs/ORIGINAL.md, "Play options").
 
-**Phase 5 – Finishing.** Teams (Standard, Corporate, Vicious), the Synchronous mode, Free Market, the skies and the hostile environment (lightning), sound effects (launches and explosions by weapon, the other events of a round and the flight tone: done, see 3.7), the ready-made comments of the tanks (done: Talking Tanks, above), a spectator mode, the damage of the tank and the DANGER light on the controller (see 4.7). The look of the original for the whole user interface, and a weapon menu of our own in place of the plain dropdown (see 4.7, "The look of the original").
+**Phase 5 – Finishing.** Teams (Standard, Corporate, Vicious), the Synchronous mode, Free Market (done, see 3.5), the skies and the hostile environment (lightning), sound effects (launches and explosions by weapon, the other events of a round and the flight tone: done, see 3.7), the ready-made comments of the tanks (done: Talking Tanks, above), a spectator mode, the damage of the tank and the DANGER light on the controller (see 4.7). The look of the original for the whole user interface, and a weapon menu of our own in place of the plain dropdown (see 4.7, "The look of the original").
 
 Online is phase 3 on purpose: with hotseat the core of the game can be played and tuned in the same room before the demands of a public service come along. The architecture is still the same from the start, so phase 3 is new views and joining logic, not a rewrite.
 

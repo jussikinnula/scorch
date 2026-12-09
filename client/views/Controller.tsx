@@ -723,6 +723,7 @@ export default function Controller({
             roundsLeft={state.settings.rounds - state.round}
             interest={state.settings.interest}
             earned={me.interest}
+            prices={state.shop.prices}
             defense={weapons?.defense ?? null}
             onDefense={(shield) => api.send({ type: "defense", shield })}
             onBuy={(weapon) => api.send({ type: "buy", weapon })}

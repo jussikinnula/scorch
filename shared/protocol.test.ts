@@ -52,7 +52,8 @@ describe("isClientMessage", () => {
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
-          talkProbability: 100
+          talkProbability: 100,
+          freeMarket: false
         }
       },
       { type: "lobby" },
@@ -158,7 +159,8 @@ describe("isClientMessage", () => {
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
-          talkProbability: 100
+          talkProbability: 100,
+          freeMarket: false
         }
       },
       {
@@ -188,7 +190,8 @@ describe("isClientMessage", () => {
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
-          talkProbability: 100
+          talkProbability: 100,
+          freeMarket: false
         }
       },
       { type: "settings", settings: { ...defaultSettings(), viscosity: 21 } },
@@ -208,6 +211,8 @@ describe("isClientMessage", () => {
       { type: "settings", settings: { ...defaultSettings(), extraDirt: "yes" } },
       { type: "settings", settings: { ...defaultSettings(), talkingTanks: "humans" } },
       { type: "settings", settings: { ...defaultSettings(), talkProbability: 101 } },
+      { type: "settings", settings: { ...defaultSettings(), freeMarket: "yes" } },
+      { type: "settings", settings: { ...defaultSettings(), freeMarket: undefined } },
       { type: "settings", settings: { maxPlayers: 8 } },
       { type: "settings", settings: { maxPlayers: 8, rounds: 10 } },
       {
@@ -237,7 +242,8 @@ describe("isClientMessage", () => {
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
-          talkProbability: 100
+          talkProbability: 100,
+          freeMarket: false
         }
       },
       {
@@ -267,7 +273,8 @@ describe("isClientMessage", () => {
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
-          talkProbability: 100
+          talkProbability: 100,
+          freeMarket: false
         }
       },
       {
@@ -297,7 +304,8 @@ describe("isClientMessage", () => {
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
-          talkProbability: 100
+          talkProbability: 100,
+          freeMarket: false
         }
       },
       { type: "kick" },
@@ -359,7 +367,8 @@ describe("isRoomSettings", () => {
         uselessItems: false,
         extraDirt: false,
         talkingTanks: "off",
-        talkProbability: 100
+        talkProbability: 100,
+        freeMarket: false
       })
     ).toBe(true);
     expect(
@@ -388,7 +397,8 @@ describe("isRoomSettings", () => {
         uselessItems: false,
         extraDirt: false,
         talkingTanks: "off",
-        talkProbability: 100
+        talkProbability: 100,
+        freeMarket: false
       })
     ).toBe(true);
     expect(isRoomSettings({ maxPlayers: 2, rounds: 1 })).toBe(false);
@@ -418,7 +428,8 @@ describe("isRoomSettings", () => {
         uselessItems: false,
         extraDirt: false,
         talkingTanks: "off",
-        talkProbability: 100
+        talkProbability: 100,
+        freeMarket: false
       })
     ).toBe(true);
     expect(
@@ -447,7 +458,8 @@ describe("isRoomSettings", () => {
         uselessItems: false,
         extraDirt: false,
         talkingTanks: "off",
-        talkProbability: 100
+        talkProbability: 100,
+        freeMarket: false
       })
     ).toBe(true);
     for (const maxWind of [undefined, -1, 501, 0.5, "200"]) {
@@ -482,7 +494,8 @@ describe("isRoomSettings", () => {
         uselessItems: false,
         extraDirt: false,
         talkingTanks: "off",
-        talkProbability: 100
+        talkProbability: 100,
+        freeMarket: false
       })
     ).toBe(true);
     expect(
@@ -511,7 +524,8 @@ describe("isRoomSettings", () => {
         uselessItems: false,
         extraDirt: false,
         talkingTanks: "off",
-        talkProbability: 100
+        talkProbability: 100,
+        freeMarket: false
       })
     ).toBe(false);
     expect(isRoomSettings({ maxPlayers: 8, rounds: 2.5 })).toBe(false);
@@ -546,7 +560,8 @@ describe("the settings of the economy", () => {
     uselessItems: false,
     extraDirt: false,
     talkingTanks: "off",
-    talkProbability: 100
+    talkProbability: 100,
+    freeMarket: false
   };
 
   it("have a chance of 0 to 100 per cent that dirt stays in the air", () => {
@@ -579,7 +594,8 @@ describe("the settings of the economy", () => {
         uselessItems: false,
         extraDirt: false,
         talkingTanks: "off",
-        talkProbability: 100
+        talkProbability: 100,
+        freeMarket: false
       })
     ).toBe(true);
     for (const interest of [undefined, -1, 31, 2.5]) expect(isRoomSettings({ ...settings, interest })).toBe(false);
@@ -624,7 +640,8 @@ describe("the walls of a room", () => {
     uselessItems: false,
     extraDirt: false,
     talkingTanks: "off",
-    talkProbability: 100
+    talkProbability: 100,
+    freeMarket: false
   };
 
   it("are those of the original: one of the walls, or random or erratic", () => {
@@ -739,7 +756,8 @@ describe("the version of the protocol", () => {
     35: "583f6ced0be139df",
     36: "3a509ea9f6ec0de5",
     37: "fb18acd63d136a56",
-    38: "54927ca1a02ba9df"
+    38: "90eeb08c989bf656",
+    39: "b5d80d71a3089c16"
   };
 
   it("is raised when the protocol changes", () => {

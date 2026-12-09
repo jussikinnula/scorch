@@ -363,7 +363,8 @@ describe("a hotseat game", () => {
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
-          talkProbability: 100
+          talkProbability: 100,
+          freeMarket: false
         }
       });
       window.location.hash = `#/join/${token}`;
@@ -608,7 +609,8 @@ describe("a hotseat game", () => {
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
-          talkProbability: 100
+          talkProbability: 100,
+          freeMarket: false
         }
       });
       host.send({ type: "start" });
@@ -657,7 +659,8 @@ describe("a hotseat game", () => {
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
-          talkProbability: 100
+          talkProbability: 100,
+          freeMarket: false
         }
       });
       await joinAs("Ann");
@@ -822,7 +825,8 @@ describe("a hotseat game", () => {
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
-          talkProbability: 100
+          talkProbability: 100,
+          freeMarket: false
         }
       });
       window.location.hash = `#/join/${token}`;

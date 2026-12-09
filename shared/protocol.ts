@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 38;
+export const PROTOCOL_VERSION = 39;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -268,6 +268,12 @@ export interface RoomSettings {
   talkingTanks: TalkingTanks;
   /** How often a tank that talks says its line, in per cent, from 0 to MAX_TALK_PROBABILITY (Talk Probability). */
   talkProbability: number;
+  /**
+   * Whether the prices of the shop follow the demand (Free Market): what is bought a lot gets more
+   * expensive and what nobody buys gets cheaper (shared/market.ts). Off, as in the original by
+   * default, everything costs its list price.
+   */
+  freeMarket: boolean;
 }
 
 /**
@@ -334,7 +340,8 @@ export const defaultSettings = (): RoomSettings => ({
   uselessItems: false,
   extraDirt: false,
   talkingTanks: "off",
-  talkProbability: DEFAULT_TALK_PROBABILITY
+  talkProbability: DEFAULT_TALK_PROBABILITY,
+  freeMarket: false
 });
 
 /** Everything about a room that everyone in it may know. There are no keys or tokens in it. */
@@ -384,9 +391,11 @@ export interface RoomState {
   alive: number[];
   /**
    * While the shop is open: how long it still is, in milliseconds, and the ids of the players who
-   * have said they are ready. Otherwise null.
+   * have said they are ready. Otherwise null. With Free Market also the prices of the day: of a
+   * bundle of each item whose price the market moves, in dollars, by the id of the item. They stay
+   * the same while the shop is open. An item that is not there costs what it costs without a market.
    */
-  shop: { time: number; ready: number[] } | null;
+  shop: { time: number; ready: number[]; prices?: Record<string, number> } | null;
 }
 
 /** An online room in the list of public games. */
@@ -801,7 +810,8 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
     uselessItems,
     extraDirt,
     talkingTanks,
-    talkProbability
+    talkProbability,
+    freeMarket
   } = value as RoomSettings;
   return (
     isInteger(maxPlayers, MIN_PLAYERS, MAX_PLAYERS) &&
@@ -828,6 +838,7 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
     typeof extraDirt === "boolean" &&
     TALKING_TANKS.includes(talkingTanks) &&
     isInteger(talkProbability, 0, MAX_TALK_PROBABILITY) &&
+    typeof freeMarket === "boolean" &&
     (turns === "classic" || turns === "live")
   );
 }

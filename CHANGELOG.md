@@ -19,6 +19,23 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 - A guidance system can be aimed at any point of the field: with one chosen, click or tap the field in an online game or in single player, and the shot is steered there and goes off at that point.
 - The point is marked on the field with a cross, and the list of targets takes it back to a tank or to none.
 
+## 0.35.0 – 2026-12-09
+
+### Added
+
+- Free Market, a setting of a game as in the original, off at first: the prices of the shop follow the demand, so what is bought a lot gets more expensive and what nobody buys gets cheaper, with a delay and a little bounce.
+- With Free Market the shop shows the prices of the day, an arrow where a price is above or below its list price, and what each item you have sells for.
+
+### Changed
+
+- With Free Market the computer players of single player pay the prices of the day too.
+
+## 0.34.0 – 2026-12-09
+
+### Added
+
+- Two more pieces of music for the rounds.
+
 ## 0.33.0 – 2026-12-09
 
 ### Added

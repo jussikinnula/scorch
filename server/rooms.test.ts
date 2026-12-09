@@ -127,7 +127,8 @@ describe("Rooms", () => {
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
-          talkProbability: 100
+          talkProbability: 100,
+          freeMarket: false
         },
         players: [],
         screen: true,
@@ -233,7 +234,8 @@ describe("Rooms", () => {
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
-          talkProbability: 100
+          talkProbability: 100,
+          freeMarket: false
         }
       });
       joinRoom(screen, "Ann");
@@ -387,7 +389,8 @@ describe("Rooms", () => {
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
-          talkProbability: 100
+          talkProbability: 100,
+          freeMarket: false
         }
       });
       joinRoom(screen, "Ann");
@@ -428,7 +431,8 @@ describe("Rooms", () => {
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
-          talkProbability: 100
+          talkProbability: 100,
+          freeMarket: false
         }
       });
       expect(state(screen).phase).toBe("playing");
@@ -467,7 +471,8 @@ describe("Rooms", () => {
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
-          talkProbability: 100
+          talkProbability: 100,
+          freeMarket: false
         }
       });
       expect(state(ann).settings).toEqual({
@@ -495,7 +500,8 @@ describe("Rooms", () => {
         uselessItems: false,
         extraDirt: false,
         talkingTanks: "off",
-        talkProbability: 100
+        talkProbability: 100,
+        freeMarket: false
       });
 
       rooms.handle(screen, {
@@ -525,7 +531,8 @@ describe("Rooms", () => {
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
-          talkProbability: 100
+          talkProbability: 100,
+          freeMarket: false
         }
       });
       expect(errors(screen)).toEqual([{ type: "error", code: "not-allowed", re: "settings" }]);
@@ -554,7 +561,8 @@ describe("Rooms", () => {
         uselessItems: false,
         extraDirt: false,
         talkingTanks: "off",
-        talkProbability: 100
+        talkProbability: 100,
+        freeMarket: false
       });
     });
 
@@ -590,7 +598,8 @@ describe("Rooms", () => {
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
-          talkProbability: 100
+          talkProbability: 100,
+          freeMarket: false
         }
       });
       expect(errors(screen)).toEqual([{ type: "error", code: "wrong-phase", re: "settings" }]);
@@ -642,7 +651,8 @@ describe("Rooms", () => {
             uselessItems: false,
             extraDirt: false,
             talkingTanks: "off",
-            talkProbability: 100
+            talkProbability: 100,
+            freeMarket: false
           }
         });
         expect(errors(who)).toEqual([
@@ -678,7 +688,8 @@ describe("Rooms", () => {
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
-          talkProbability: 100
+          talkProbability: 100,
+          freeMarket: false
         }
       });
       expect(state(screen).players).toHaveLength(2);
@@ -907,7 +918,8 @@ describe("Rooms", () => {
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
-          talkProbability: 100
+          talkProbability: 100,
+          freeMarket: false
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -960,7 +972,8 @@ describe("Rooms", () => {
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
-          talkProbability: 100
+          talkProbability: 100,
+          freeMarket: false
         }
       });
       joinRoom(screen, "Ann");
@@ -1082,7 +1095,8 @@ describe("Rooms", () => {
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
-          talkProbability: 100
+          talkProbability: 100,
+          freeMarket: false
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1515,7 +1529,8 @@ describe("Rooms", () => {
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
-          talkProbability: 100
+          talkProbability: 100,
+          freeMarket: false
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1562,7 +1577,8 @@ describe("Rooms", () => {
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
-          talkProbability: 100
+          talkProbability: 100,
+          freeMarket: false
         }
       } as never);
     });
@@ -1669,7 +1685,8 @@ describe("Rooms", () => {
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
-          talkProbability: 100
+          talkProbability: 100,
+          freeMarket: false
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1806,7 +1823,8 @@ describe("Rooms", () => {
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
-          talkProbability: 100
+          talkProbability: 100,
+          freeMarket: false
         }
       });
       const ann = joinRoom(screen, "Ann");
@@ -2046,7 +2064,8 @@ describe("Rooms", () => {
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
-          talkProbability: 100
+          talkProbability: 100,
+          freeMarket: false
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -2089,7 +2108,8 @@ describe("Rooms", () => {
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
-          talkProbability: 100
+          talkProbability: 100,
+          freeMarket: false
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -2341,6 +2361,7 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
+          freeMarket: false,
           ...more
         }
       });
@@ -2642,7 +2663,8 @@ describe("Rooms", () => {
         uselessItems: false,
         extraDirt: false,
         talkingTanks: "off",
-        talkProbability: 100
+        talkProbability: 100,
+        freeMarket: false
       });
       const [ann] = players;
       rooms.handle(ann, { type: "buy", weapon: "nuke" });
@@ -2751,6 +2773,76 @@ describe("Rooms", () => {
       destroySelf(bob);
       expect(state(screen).players.map((player) => player.money)).toEqual([18500, 18500, 5000]);
       expect(state(screen).players.map((player) => player.score)).toEqual([18500, 18500, 21000]);
+    });
+
+    it("leaves the prices alone without Free Market, and tells none with the shop", () => {
+      const { screen, players } = startGame(100000);
+      const [ann, bob] = players;
+      expect(state(screen).shop).toEqual({ time: 60000, ready: [] });
+      for (const player of players) rooms.handle(player, { type: "buy", weapon: "missile" });
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      destroySelf(ann);
+      destroySelf(bob);
+      vi.advanceTimersByTime(5000);
+      expect(state(screen)).toMatchObject({ phase: "shop", round: 1 });
+      expect(state(screen).shop).not.toHaveProperty("prices");
+      const before = money(screen, 0);
+      rooms.handle(ann, { type: "buy", weapon: "missile" });
+      expect(before - money(screen, 0)).toBe(1875);
+    });
+
+    it("moves the prices by the demand with Free Market: between the rounds, and for one game", () => {
+      const { screen, players } = startGame(100000, { freeMarket: true, rounds: 2 });
+      const [ann, bob] = players;
+      // The market of a game starts at the list prices, and the shop tells the prices of the day
+      expect(state(screen).shop?.prices).toMatchObject({ missile: 1875, tracer: 10 });
+      expect(state(screen).shop?.prices).not.toHaveProperty("auto-defense");
+      for (const player of players) rooms.handle(player, { type: "buy", weapon: "missile" });
+      // The prices do not move while the shop is open
+      expect(state(screen).shop?.prices).toMatchObject({ missile: 1875 });
+      expect(money(screen, 0)).toBe(98125);
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      destroySelf(ann);
+      destroySelf(bob);
+      vi.advanceTimersByTime(5000);
+      expect(state(screen)).toMatchObject({ phase: "shop", round: 1 });
+
+      // Everyone bought Missiles and nobody Tracers: the first cost more by the most a price moves at a time, the others less
+      expect(state(screen).shop?.prices).toMatchObject({ missile: 2156, tracer: 9 });
+      const before = money(screen, 0);
+      rooms.handle(ann, { type: "buy", weapon: "missile" });
+      expect(before - money(screen, 0)).toBe(2156);
+      // What is sold is paid four fifths of the price of the day
+      rooms.handle(ann, { type: "sell", weapon: "missile" });
+      expect(money(screen, 0)).toBe(before - 2156 + 1724);
+      expect(errors(ann)).toEqual([]);
+
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      destroySelf(ann);
+      destroySelf(bob);
+      vi.advanceTimersByTime(5000);
+      expect(state(screen).phase).toBe("finished");
+      // The next game of the room has a new market
+      rooms.handle(screen, { type: "lobby" });
+      rooms.handle(screen, { type: "start" });
+      expect(state(screen)).toMatchObject({ phase: "shop", round: 0 });
+      expect(state(screen).shop?.prices).toMatchObject({ missile: 1875, tracer: 10 });
+    });
+
+    it("counts the net worth of Greedy scoring at the prices of the day with Free Market", () => {
+      const { screen, players } = startGame(20000, { scoring: "greedy", freeMarket: true, interest: 0 });
+      const [ann, bob, cid] = players;
+      rooms.handle(cid, { type: "buy", weapon: "lazy-boy" });
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      destroySelf(ann);
+      destroySelf(bob);
+      // During the round the Lazy Boy is worth four fifths of its list price, as without a market
+      expect(state(screen).players.map((player) => player.score)).toEqual([18500, 18500, 21000]);
+      vi.advanceTimersByTime(5000);
+      // One of three bought a bundle: the price heads for its list price, and has not moved
+      const price = state(screen).shop!.prices!["lazy-boy"];
+      expect(price).toBe(20000);
+      expect(state(screen).players[2].score).toBe(5000 + price * 0.8);
     });
 
     it("lets nobody new join while the shop is open: the game has started", () => {
