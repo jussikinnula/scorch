@@ -96,6 +96,18 @@ SCORCH has Sky and Hostile Environment as settings of a game (`settings.sky`, `s
 - _Synchronous_: everyone sets a shot, and when all are ready the shots go off at the same time. Everyone gets the same number of shots.
 - _Simultaneous_: everyone aims and fires at once on the same keyboard, six keys each (turret left and right, power up and down, fire, change weapon). A player cannot fire again until the previous projectile has exploded, but can aim meanwhile. The Tank Control Panel, the inventory and the mouse are not available, so guidance, triggers and fuel cannot be used, shields only with Auto Defense, and parachutes are always deployed. Batteries are used automatically when the energy falls below 91. The manual does not recommend more than three players.
 
+**The Synchronous mode in SCORCH** (`settings.turns` is `synchronous`): everyone who is left sets a shot and presses the fire button, which makes the player ready; when all are ready the shots go off at the same time, and when everything has landed those who are left set a shot again. What the above does not tell of the original was not measured, so the rest is our own:
+
+- The aims of the others are seen while the shots are set, as on the shared screen of the original: the turrets turn on every field as they are aimed.
+- A tank that is ready has a tick above it on the field, and the bar tells how many are still waited for.
+- A player who is ready cannot take it back, and the aim and the weapon of the shot cannot be changed any more: the simpler of the two.
+- The clock is the turn clock of the classic mode (45 s), as one time for all. Those who are not ready when it ends do not fire in that volley, as a turn of the classic mode is skipped when its time ends; the shots of those who are ready go off. When nobody was ready the time starts again.
+- What a player does on its own turn in the classic mode (a battery, a shield, the parachutes, moving, retreating) is done before the player is ready. The guidance and the Contact Trigger are chosen for the shot as it is set, and are used up when it goes off. A guidance system whose target has gone before that is kept, and the shot flies without it.
+- The shots go off in the order of the ids of the players, in the same step of the flight. The weapon of a shot is used up when it goes off, not when the player gets ready.
+- A tank that is destroyed, and a player who leaves, are not waited for. When one tank is left the round ends, as in the other modes.
+- Lightning may strike once before each time the shots are set, as before each turn of the classic mode; the wind of Changing Wind and Erratic walls change after each volley, when the air has cleared.
+- The computer players of single player set their shots as soon as they have thought, and then wait for the human.
+
 **The teams**
 
 - _Standard_: teams against each other.

@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 37;
+export const PROTOCOL_VERSION = 38;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -101,7 +101,10 @@ export const WRONG_CODES_PERIOD = 10 * 60 * 1000;
 export const AIM_INTERVAL = 50;
 /** The shortest time between the speech bubbles of a player, in milliseconds. */
 export const SAY_INTERVAL = 2000;
-/** How long a player has for a turn in the classic mode, in milliseconds. After it the turn is skipped. */
+/**
+ * How long a player has for a turn in the classic mode, in milliseconds. After it the turn is skipped. In the
+ * synchronous mode it is how long everyone has to get ready: those who are not ready by then do not fire.
+ */
 export const TURN_TIME = 45000;
 /** The energy of a new tank. A tank is destroyed when its energy is 0. */
 export const MAX_ENERGY = 100;
@@ -140,9 +143,11 @@ export type RoomPhase = "lobby" | "playing" | "shop" | "finished";
 /**
  * How the turns of a round go. Classic: one player at a time aims and fires, and the turn passes
  * when the shot is over (the Sequential mode of the original). Live: everyone fires whenever their
- * tank has reloaded.
+ * tank has reloaded. Synchronous: everyone sets a shot and gets ready, and when all are ready the shots
+ * go off at the same time (the Synchronous mode of the original).
  */
-export type TurnMode = "classic" | "live";
+export type TurnMode = "classic" | "live" | "synchronous";
+export const TURN_MODES: readonly TurnMode[] = ["classic", "live", "synchronous"];
 
 /**
  * What the edges of the field do to a projectile (the walls of the original, Effect of Walls):
@@ -366,6 +371,12 @@ export interface RoomState {
    */
   turn: { player: number; time: number } | null;
   /**
+   * In the synchronous mode, while the players of a round set their shots: how long they still have, in
+   * milliseconds, and the ids of the players who are ready, in the order they got ready. Null while the shots
+   * of a volley are in the air, while the result of a round is shown, and in the other modes.
+   */
+  volley: { time: number; ready: number[] } | null;
+  /**
    * The wind of the round that is being played: how hard it blows, with a sign for the way. Positive
    * blows to the right. It pushes everything in the air sideways (shared/sim/shots.ts). 0 outside a
    * round. With Changing Wind on it changes during the round, and the state is sent again when it does.
@@ -559,7 +570,10 @@ export type ErrorCode =
   | "too-many"
   /** The tank of the player has been destroyed. */
   | "destroyed"
-  /** In the classic mode: it is not the turn of the player, or the player has already fired on this turn. */
+  /**
+   * In the classic mode: it is not the turn of the player, or the player has already fired on this turn. In the
+   * synchronous mode: the player is ready, or the shots of the volley are in the air.
+   */
   | "not-your-turn"
   /** Another connection took over this screen or this player. The server closes this one. */
   | "replaced";
@@ -639,7 +653,8 @@ export type ClientMessage =
    */
   | { type: "parachutes"; deployed?: boolean; threshold?: number }
   /**
-   * A player fires the tank, with the aim and the weapon it has. With a guidance system that the player has
+   * A player fires the tank, with the aim and the weapon it has. In the synchronous mode the shot goes off
+   * when everyone is ready: until then the player is ready, and cannot change the shot. With a guidance system that the player has
    * (shared/accessories.ts), which steers the shot and is used up by it if it can steer the weapon; all but Heat
    * Guidance have a target, the id of the player whose tank they steer to. The power that Ballistic Guidance
    * chooses is told with "aim", also to the player.
@@ -812,7 +827,7 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
     typeof extraDirt === "boolean" &&
     TALKING_TANKS.includes(talkingTanks) &&
     isInteger(talkProbability, 0, MAX_TALK_PROBABILITY) &&
-    (turns === "classic" || turns === "live")
+    TURN_MODES.includes(turns)
   );
 }
 

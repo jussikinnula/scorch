@@ -127,6 +127,8 @@ interface Props {
   action?: Action;
   /** The id of the player whose turn it is, in the classic mode: the tank is pointed out. */
   turn?: number | null;
+  /** The ids of the players who are ready, in the synchronous mode: their tanks are marked. */
+  ready?: readonly number[];
   /** The wind now, which the original writes in the top right corner of the field. */
   wind?: number;
   /** The walls in effect now, which the edge of the field is drawn in the colour of. */
@@ -290,7 +292,8 @@ function drawTanks(
   players: PlayerInfo[],
   turn: number | null | undefined,
   now: number,
-  parachutes?: ReadonlySet<number>
+  parachutes?: ReadonlySet<number>,
+  ready?: readonly number[]
 ) {
   for (const tank of field.tanks) {
     const player = players.find((candidate) => candidate.id === tank.id);
@@ -370,6 +373,26 @@ function drawTanks(
       context.lineTo(tank.x + 8, top);
       context.lineTo(tank.x, top + 12);
       context.fill();
+    }
+    if (ready?.includes(tank.id)) {
+      // A tick above a tank whose shot is set, where the arrow of a turn would be: it stays still
+      const top = tank.y - over - 44;
+      context.lineCap = "round";
+      context.lineJoin = "round";
+      for (const [colour, width] of [
+        ["rgba(0, 0, 0, 0.6)", 7],
+        ["#3ddc84", 3]
+      ] as const) {
+        context.strokeStyle = colour;
+        context.lineWidth = width;
+        context.beginPath();
+        context.moveTo(tank.x - 8, top + 6);
+        context.lineTo(tank.x - 2, top + 12);
+        context.lineTo(tank.x + 9, top);
+        context.stroke();
+      }
+      context.lineCap = "butt";
+      context.lineJoin = "miter";
     }
     // The energy of the tank, as a bar under its name. The original has none, but the energy of the
     // others is worth seeing at a glance
@@ -1399,6 +1422,7 @@ export default function Field({
   bubbles,
   action,
   turn,
+  ready,
   wind,
   walls,
   boxed = false,
@@ -1418,8 +1442,8 @@ export default function Field({
   const drawnAt = useRef(performance.now());
   const { width, height } = useCanvasSize(canvas, boxed);
   // What to draw is kept where the drawing of each frame finds the latest of it
-  const scene = useRef({ field, players, bubbles, action, turn, wind, walls, width, height });
-  scene.current = { field, players, bubbles, action, turn, wind, walls, width, height };
+  const scene = useRef({ field, players, bubbles, action, turn, ready, wind, walls, width, height });
+  scene.current = { field, players, bubbles, action, turn, ready, wind, walls, width, height };
 
   useEffect(() => {
     const context = canvas.current?.getContext("2d");
@@ -1429,7 +1453,7 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, wind, walls, width, height } = scene.current;
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height } = scene.current;
       const layout = layoutField(field, width, height, solo && landscape?.matches);
       if (action !== lastAction) {
         tails.current.clear();
@@ -1472,7 +1496,7 @@ export default function Field({
         )
       };
       const hanging = new Set([...shown.current].filter(([, tank]) => tank.open).map(([id]) => id));
-      drawTanks(context, seen, players, turn, now, hanging);
+      drawTanks(context, seen, players, turn, now, hanging, ready);
       if (action) {
         drawBurns(context, action, field.terrain, field.height, now);
         const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;

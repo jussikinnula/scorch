@@ -264,4 +264,100 @@ describe("single player match", () => {
       vi.useRealTimers();
     }
   });
+
+  it("lets the computers get ready in the synchronous mode, and fires everyone's shots when the human is ready too", async () => {
+    vi.useFakeTimers();
+    const settings = {
+      ...defaultSettings(),
+      turns: "synchronous" as const,
+      maxPlayers: 3,
+      rounds: 1,
+      maxWind: 0,
+      cash: 0
+    };
+    const match = createSoloMatch(settings, "tosser", { seed: 1 });
+    const messages: ServerMessage[] = [];
+    const send = match.api.send;
+    const state = () => messages.filter((message) => message.type === "room").at(-1)?.state;
+    const owners = () =>
+      new Set(messages.flatMap((msg) => (msg.type === "shots" ? msg.shots.map((s) => s.owner) : [])));
+    try {
+      match.api.subscribe((message) => messages.push(message));
+      send({ type: "resume", room: match.room, playerKey: match.playerKey });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(state()).toMatchObject({ phase: "playing", volley: { ready: [] } });
+      // The computers set their shots and wait for the human: nothing flies
+      await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
+      expect(state()?.volley?.ready).toEqual([1, 2]);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(owners().size).toBe(0);
+
+      send({ type: "aim", angle: 90, power: 0 });
+      send({ type: "fire" });
+      await vi.advanceTimersByTimeAsync(100);
+      expect(state()?.volley).toBeNull();
+      expect([...owners()].sort()).toEqual([0, 1, 2]);
+
+      // When everything has landed the computers set their next shots
+      await vi.advanceTimersByTimeAsync(15000);
+      expect(state()).toMatchObject({ phase: "playing" });
+      expect(state()?.volley?.ready).toEqual(state()?.alive.filter((id) => id !== 0));
+    } finally {
+      match.close();
+      vi.useRealTimers();
+    }
+  });
+
+  it("plays a synchronous round to its end with the computers alone, in less time with Fast Computers", async () => {
+    vi.useFakeTimers();
+    const settings = {
+      ...defaultSettings(),
+      turns: "synchronous" as const,
+      maxPlayers: 3,
+      rounds: 1,
+      maxWind: 0,
+      cash: 50000
+    };
+    const STEP = 50;
+    /** Plays a game in which the human destroys itself with its first shot, and tells how the computers went on. */
+    const play = async (fastComputers: boolean) => {
+      const match = createSoloMatch(settings, "tosser", { seed: 3, fastComputers });
+      const messages: ServerMessage[] = [];
+      const state = () => messages.filter((message) => message.type === "room").at(-1)?.state;
+      let out: number | null = null;
+      let time = 0;
+      try {
+        match.api.subscribe((message) => {
+          messages.push(message);
+          if (message.type === "energy" && message.energy === 0) out ??= time;
+        });
+        match.api.send({ type: "resume", room: match.room, playerKey: match.playerKey });
+        await vi.advanceTimersByTimeAsync(0);
+        match.api.send({ type: "buy", weapon: "baby-nuke" });
+        match.api.send({ type: "ready" });
+        match.api.send({ type: "weapon", weapon: "baby-nuke" });
+        match.api.send({ type: "aim", angle: 90, power: 100 });
+        match.api.send({ type: "fire" });
+        while (state()?.phase !== "finished" && time < 600000) {
+          await vi.advanceTimersByTimeAsync(STEP);
+          time += STEP;
+        }
+        expect(state()?.phase).toBe("finished");
+        expect(out).not.toBeNull();
+        const volleys = messages.filter((message) => message.type === "room" && message.state.volley === null);
+        return { took: time - out!, volleys: volleys.length };
+      } finally {
+        match.close();
+      }
+    };
+    try {
+      const normal = await play(false);
+      const fast = await play(true);
+      expect(normal.volleys).toBeGreaterThan(1);
+      expect(fast.volleys).toBeGreaterThan(1);
+      expect(fast.took).toBeLessThan(normal.took * 0.75);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

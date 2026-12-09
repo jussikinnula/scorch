@@ -111,6 +111,7 @@ export default function Play({ api, room, localPlayerKey, onSettings }: Props) {
                   bubbles={bubbles}
                   action={action}
                   turn={state.turn?.player}
+                  ready={state.volley?.ready}
                   wind={state.wind}
                   walls={state.walls}
                 />

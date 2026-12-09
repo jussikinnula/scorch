@@ -218,10 +218,24 @@ interface Room<Member> {
   /** When the turn is skipped if the player has not fired by then, and the timer that skips it. */
   turnEndsAt: number;
   turnTimer: ReturnType<typeof setTimeout> | null;
+  /**
+   * In the synchronous mode, while the players set their shots: the shot of each player who is ready, by the id
+   * of the player, in the order they got ready. Null while the shots of a volley are in the air and between the
+   * rounds. Its clock is that of the turn (turnEndsAt and turnTimer).
+   */
+  volley: Map<number, VolleyShot> | null;
   /** The code to join the room with. It does not change, so that it can be read aloud and typed. */
   token: string;
   /** Removes the room, when the screen has been away for too long. */
   removeTimer: ReturnType<typeof setTimeout> | null;
+}
+
+/** What a player who is ready in the synchronous mode fires with, as its "fire" told. */
+interface VolleyShot {
+  guidance?: Accessory;
+  /** The id of the player whose tank the guidance steers to. */
+  target?: number;
+  contact?: boolean;
 }
 
 /** What a connection is: the screen of a room (no player) or a player of it. */
@@ -616,6 +630,7 @@ class Rooms<Member> {
       turnFired: false,
       turnEndsAt: 0,
       turnTimer: null,
+      volley: null,
       token: this.newToken(),
       removeTimer: null,
       ready: new Set(),
@@ -850,6 +865,8 @@ class Rooms<Member> {
     const tank = room.phase === "playing" && room.field?.tanks.find((candidate) => candidate.id === player.id);
     if (!tank) return this.refuse(member, "wrong-phase", "aim");
     if (tank.energy <= 0) return this.refuse(member, "destroyed", "aim");
+    // In the synchronous mode a shot that is set stays as it is
+    if (room.volley?.has(player.id)) return this.refuse(member, "not-your-turn", "aim");
 
     if (angle !== undefined) tank.angle = angle;
     // A tank cannot fire harder than its energy allows
@@ -881,7 +898,9 @@ class Rooms<Member> {
     if (!session?.player) return this.refuse(member, "not-allowed", "weapon");
     const { room, player } = session;
     if (room.phase !== "playing") return this.refuse(member, "wrong-phase", "weapon");
-    if (this.hasWeapon(player, id)) player.weapon = id;
+    // In the synchronous mode a shot that is set stays as it is
+    if (room.volley?.has(player.id)) this.refuse(member, "not-your-turn", "weapon");
+    else if (this.hasWeapon(player, id)) player.weapon = id;
     else this.refuse(member, "no-weapon", "weapon");
     // Also after a refusal: the controller shows what the tank really has
     this.sendWeapons(player);
@@ -998,6 +1017,17 @@ class Rooms<Member> {
       this.launch(room, player, tank, guidance, target, contact);
       this.talk(room, player, FIRE_LINES);
       this.announce(room);
+    } else if (room.settings.turns === "synchronous") {
+      // The shot is set: it goes off with those of the others, when everyone who is left is ready
+      if (!room.volley || room.volley.has(player.id)) return this.refuse(member, "not-your-turn", "fire");
+      room.volley.set(player.id, {
+        ...(guidance ? { guidance } : {}),
+        ...(target ? { target: target.id } : {}),
+        ...(contact ? { contact } : {})
+      });
+      this.announce(room);
+      this.fireVolleyIfReady(room);
+      return;
     } else {
       if (Date.now() < player.reloadedAt) return this.refuse(member, "reloading", "fire");
       // The bigger the weapon, the longer the tank reloads after it
@@ -1011,10 +1041,21 @@ class Rooms<Member> {
   }
 
   /**
+   * Whether a player may now do what is done on one's own turn in the classic mode (use an accessory, move,
+   * retreat): there on its own turn before it has fired, in the synchronous mode while the shots are set and
+   * before it is ready, in the live mode at any time.
+   */
+  private mayAct(room: Room<Member>, player: Player<Member>) {
+    if (room.settings.turns === "classic") return room.turn === player.id && !room.turnFired;
+    if (room.settings.turns === "synchronous") return room.volley !== null && !room.volley.has(player.id);
+    return true;
+  }
+
+  /**
    * A tank takes a step to the left or to the right with its fuel: in the classic mode on its own turn
-   * before it fires, in the live mode at any time. A step that the ground does not let it take costs
-   * nothing and is not refused: the player may hold the button against a wall. A tank that slips
-   * falls, and the fall hurts it as a fall with the ground does.
+   * before it fires, in the synchronous mode before it is ready, in the live mode at any time. A step that
+   * the ground does not let it take costs nothing and is not refused: the player may hold the button
+   * against a wall. A tank that slips falls, and the fall hurts it as a fall with the ground does.
    */
   private move(member: Member, direction: -1 | 1) {
     const session = this.sessions.get(member);
@@ -1024,7 +1065,7 @@ class Rooms<Member> {
     if (!tank || room.nextRoundTimer) return this.refuse(member, "wrong-phase", "move");
     if (tank.energy <= 0) return this.refuse(member, "destroyed", "move");
     if (!canMove(player.tank)) return this.refuse(member, "not-allowed", "move");
-    if (room.settings.turns === "classic" && (room.turn !== player.id || room.turnFired)) {
+    if (!this.mayAct(room, player)) {
       return this.refuse(member, "not-your-turn", "move");
     }
     // A held button sends steps as fast as the tank takes them: those that come sooner are dropped
@@ -1059,6 +1100,8 @@ class Rooms<Member> {
       // A tank that fell to pieces on its own turn has no turn left
       this.endRoundIfOver(room);
       if (room.turn === player.id && !room.nextRoundTimer) this.passTurn(room);
+      // In the synchronous mode the others may all be ready already
+      this.fireVolleyIfReady(room);
     }
   }
 
@@ -1087,7 +1130,7 @@ class Rooms<Member> {
     const tank = room.phase === "playing" && room.field?.tanks.find((candidate) => candidate.id === player.id);
     if (!tank || room.nextRoundTimer) return this.refuse(member, "wrong-phase", "retreat");
     if (tank.energy <= 0) return this.refuse(member, "destroyed", "retreat");
-    if (room.settings.turns === "classic" && (room.turn !== player.id || room.turnFired)) {
+    if (!this.mayAct(room, player)) {
       return this.refuse(member, "not-your-turn", "retreat");
     }
     this.destroy(room, tank);
@@ -1095,6 +1138,8 @@ class Rooms<Member> {
     this.startTicker();
     if (room.turn === player.id) this.passTurn(room);
     else this.announce(room);
+    // In the synchronous mode the others may all be ready already
+    this.fireVolleyIfReady(room);
   }
 
   /**
@@ -1114,6 +1159,7 @@ class Rooms<Member> {
       this.destroy(room, tank);
     }
     this.setTurn(room, null);
+    room.volley = null;
     this.show(room, { type: "terrain", changes: [], tanks: room.field!.tanks });
     this.announce(room);
     this.startTicker();
@@ -1129,6 +1175,7 @@ class Rooms<Member> {
     if (left.length > 1) return;
 
     this.setTurn(room, null);
+    room.volley = null;
     const winner = room.players.find((player) => player.id === left[0]?.id);
     if (winner) {
       winner.wins += 1;
@@ -1297,7 +1344,7 @@ class Rooms<Member> {
     if (tank.energy <= 0) return this.refuse(member, "destroyed", "use");
     // In the original the inventory opens only for the tank whose turn it is: a shield cannot be put up
     // just before someone else's shot lands. The live mode has no turns, so there it is at any time.
-    if (room.settings.turns === "classic" && (room.turn !== player.id || room.turnFired)) {
+    if (!this.mayAct(room, player)) {
       return this.refuse(member, "not-your-turn", "use");
     }
     const accessory = findAccessory(id);
@@ -1338,7 +1385,7 @@ class Rooms<Member> {
     const tank = room.phase === "playing" && room.field?.tanks.find((candidate) => candidate.id === player.id);
     if (!tank || room.nextRoundTimer) return this.refuse(member, "wrong-phase", "parachutes");
     if (tank.energy <= 0) return this.refuse(member, "destroyed", "parachutes");
-    if (room.settings.turns === "classic" && (room.turn !== player.id || room.turnFired)) {
+    if (!this.mayAct(room, player)) {
       return this.refuse(member, "not-your-turn", "parachutes");
     }
     player.parachutes = {
@@ -1359,7 +1406,7 @@ class Rooms<Member> {
     const tank = room.phase === "playing" && room.field?.tanks.find((candidate) => candidate.id === player.id);
     if (!tank || room.nextRoundTimer) return this.refuse(member, "wrong-phase", "lower");
     if (tank.energy <= 0) return this.refuse(member, "destroyed", "lower");
-    if (room.settings.turns === "classic" && (room.turn !== player.id || room.turnFired)) {
+    if (!this.mayAct(room, player)) {
       return this.refuse(member, "not-your-turn", "lower");
     }
     if (tank.shield <= 0) return this.refuse(member, "not-allowed", "lower");
@@ -1400,6 +1447,70 @@ class Rooms<Member> {
     this.setTurn(room, next);
     if (next !== null) this.lightning(room);
     this.announce(room);
+  }
+
+  /**
+   * In the synchronous mode everyone who is left starts to set a shot, and has the time of a turn for it, one
+   * time for all. Lightning may strike once before it, as before a turn of the classic mode.
+   */
+  private openVolley(room: Room<Member>) {
+    this.startVolley(room);
+    this.lightning(room);
+    this.announce(room);
+  }
+
+  /** Nobody is ready any more, and the time to get ready starts. */
+  private startVolley(room: Room<Member>) {
+    if (room.turnTimer) clearTimeout(room.turnTimer);
+    room.volley = new Map();
+    room.turnEndsAt = Date.now() + TURN_TIME;
+    room.turnTimer = setTimeout(() => this.fireVolley(room), TURN_TIME);
+  }
+
+  /** The shots of a volley go off when every player whose tank is left is ready. */
+  private fireVolleyIfReady(room: Room<Member>) {
+    const { volley, field } = room;
+    if (!volley || !field || room.nextRoundTimer) return;
+    const left = field.tanks.filter((tank) => tank.energy > 0);
+    if (left.length > 0 && left.every((tank) => volley.has(tank.id))) this.fireVolley(room);
+  }
+
+  /**
+   * The shots of those who are ready go off at the same time, in the order of the ids of the players. Those who
+   * were not ready when the time ended do not fire, as a turn of the classic mode is skipped when its time ends.
+   */
+  private fireVolley(room: Room<Member>) {
+    const { volley, field } = room;
+    if (!volley || !field || room.phase !== "playing" || room.nextRoundTimer) return;
+    const left = field.tanks.filter((tank) => tank.energy > 0);
+    // The round is ending: the last tank left does not fire at the wreck that is still blowing up
+    if (left.length <= 1 && room.shots.length > 0) return;
+    if (room.turnTimer) clearTimeout(room.turnTimer);
+    room.turnTimer = null;
+    room.turnEndsAt = Date.now();
+    room.volley = null;
+    let fired = false;
+    for (const tank of left) {
+      const shot = volley.get(tank.id);
+      const player = room.players.find(({ id }) => id === tank.id);
+      if (!shot || !player) continue;
+      // A guidance system whose target has gone since stays unused, and the shot flies without it
+      const target = field.tanks.find((candidate) => candidate.id === shot.target && candidate.energy > 0);
+      const guidance = shot.guidance && isTargeted(shot.guidance) && !target ? undefined : shot.guidance;
+      this.launch(room, player, tank, guidance, target, shot.contact);
+      this.talk(room, player, FIRE_LINES);
+      fired = true;
+    }
+    if (fired) {
+      this.announce(room);
+      this.startTicker();
+    } else if (room.shots.length === 0) {
+      // Nobody was ready: the time starts again
+      this.openVolley(room);
+    } else {
+      // Something is still in the air (a tank that blows up): the shots are set again when it is over
+      this.announce(room);
+    }
   }
 
   private lightning(room: Room<Member>) {
@@ -1575,6 +1686,16 @@ class Rooms<Member> {
       }
       // In the classic mode the turn passes when the shot of the turn is over
       if (room.turnFired && room.shots.length === 0 && !room.nextRoundTimer) this.passTurn(room);
+      // In the synchronous mode the shots are set again when everything of the volley has landed
+      if (
+        room.settings.turns === "synchronous" &&
+        room.phase === "playing" &&
+        !room.volley &&
+        room.shots.length === 0 &&
+        !room.nextRoundTimer
+      ) {
+        this.openVolley(room);
+      }
     }
     if (!flying) this.stopTicker();
   }
@@ -1688,6 +1809,7 @@ class Rooms<Member> {
       }
     }
     if (room.field) removeTank(room.field, player.id);
+    room.volley?.delete(player.id);
     // The turn of a player who went passes on, unless a shot of that turn is still in the air
     if (room.turn === player.id && !room.turnFired) this.passTurn(room);
     else this.announce(room);
@@ -1695,6 +1817,8 @@ class Rooms<Member> {
     this.closeShopIfReady(room);
     // The one who went may have been the last one in the way of the end of the round
     if (room.phase === "playing") this.endRoundIfOver(room);
+    // Or of the volley of the synchronous mode
+    this.fireVolleyIfReady(room);
   }
 
   /** The game starts by itself when the room is full. */
@@ -1755,6 +1879,9 @@ class Rooms<Member> {
       room.order = [];
       this.setTurn(room, null);
     }
+    // In the synchronous mode everyone sets a shot from the start of the round
+    if (room.settings.turns === "synchronous") this.startVolley(room);
+    else room.volley = null;
     // With Auto Defense the chosen shield goes up before the round starts, if the player has one of it
     for (const player of room.players) {
       const shield = player.defense && player.weapons["auto-defense"] > 0 ? findAccessory(player.defense) : undefined;
@@ -1847,6 +1974,10 @@ class Rooms<Member> {
       turn: room.turn === null ? null : { player: room.turn, time: Math.max(0, room.turnEndsAt - Date.now()) },
       wind: room.phase === "playing" && room.field ? room.field.wind : 0,
       walls: room.phase === "playing" && room.field ? room.field.walls : "none",
+      volley:
+        room.phase === "playing" && room.volley
+          ? { time: Math.max(0, room.turnEndsAt - Date.now()), ready: [...room.volley.keys()] }
+          : null,
       alive:
         room.phase === "playing" && room.field
           ? room.field.tanks.filter((tank) => tank.energy > 0).map((tank) => tank.id)

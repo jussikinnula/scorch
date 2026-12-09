@@ -55,6 +55,7 @@ describe("useFieldView", () => {
       screen: false,
       round: 1,
       turn: null,
+      volley: null,
       wind: 0,
       walls: "none",
       alive: [],

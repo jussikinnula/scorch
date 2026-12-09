@@ -58,7 +58,7 @@ The creator of the room is the host (starts the game, changes the settings, remo
 
 In the original the simultaneous mode is a reduced game, because everyone shares one keyboard: no Tank Control Panel, shields only with Auto Defense, batteries used automatically, no guidance, triggers or fuel. Here everyone has a controller of their own, so the live mode has everything the classic mode has.
 
-The third mode of the original, Synchronous (everyone aims, the shots go off at the same time), suits phone controllers well and is cheap to add on top of the other two. It is optional in phase 5.
+**Synchronous.** The third mode of the original. Everyone who is left sets a shot and presses the fire button, which makes the player ready: the tank gets a tick above it, and the bar tells how many are waited for. When all are ready the shots go off at the same time, and when everything has landed those who are left set a shot again, so everyone gets as many shots. The clock of the classic mode is one time for all here: those who are not ready when it ends do not fire in that volley. A player who is ready cannot take it back. The aims of the others are seen while the shots are set, and what is done on one's own turn in the classic mode (accessories, moving, retreating) is done before getting ready. What is our own in it is listed in docs/ORIGINAL.md, "Play options".
 
 ### 2.3 The structure of a match
 
@@ -370,7 +370,7 @@ Extra Dirt, off by default as in the original: on, a Dirt Charge throws its dirt
 
 Talking Tanks (Off, Computers in single player, or All) with Talk Probability, off and 100 by default as in the original: a tank says a line by itself in a speech bubble when it fires and when it is destroyed. The lines are our own, in `shared/talk.ts`, and the server draws them, so that everyone sees the same bubble (docs/ORIGINAL.md, "Play options").
 
-**Phase 5 – Finishing.** Teams (Standard, Corporate, Vicious), the Synchronous mode, Free Market, the skies and the hostile environment (lightning), sound effects (launches and explosions by weapon, the other events of a round and the flight tone: done, see 3.7), the ready-made comments of the tanks (done: Talking Tanks, above), a spectator mode, the damage of the tank and the DANGER light on the controller (see 4.7). The look of the original for the whole user interface, and a weapon menu of our own in place of the plain dropdown (see 4.7, "The look of the original").
+**Phase 5 – Finishing.** Teams (Standard, Corporate, Vicious), the Synchronous mode (done, see 2.2), Free Market, the skies and the hostile environment (lightning), sound effects (launches and explosions by weapon, the other events of a round and the flight tone: done, see 3.7), the ready-made comments of the tanks (done: Talking Tanks, above), a spectator mode, the damage of the tank and the DANGER light on the controller (see 4.7). The look of the original for the whole user interface, and a weapon menu of our own in place of the plain dropdown (see 4.7, "The look of the original").
 
 Online is phase 3 on purpose: with hotseat the core of the game can be played and tuned in the same room before the demands of a public service come along. The architecture is still the same from the start, so phase 3 is new views and joining logic, not a rewrite.
 

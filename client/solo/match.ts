@@ -147,7 +147,8 @@ export function createSoloMatch(
       if (settings.turns === "classic" && message.type === "explode" && message.part === undefined) {
         for (const attempt of active.values()) attempt.impactX = message.x;
       }
-      if (message.type === "shots") {
+      // While the shots of the synchronous mode are set, what flies is not a shot of anyone who is ready
+      if (message.type === "shots" && !state?.volley) {
         if (message.shots.length > 0) flying = [...new Set(message.shots.map(({ owner }) => owner))];
         for (const [shooter, attempt] of active) {
           const shot = message.shots.find(({ owner }) => owner === shooter);
@@ -197,7 +198,10 @@ export function createSoloMatch(
               ({ id, energy }) =>
                 id !== 0 &&
                 energy > 0 &&
-                (settings.turns === "live" || (state?.turn?.player === id && state.turn.time > 0))
+                (settings.turns === "live" ||
+                  (state?.turn?.player === id && state.turn.time > 0) ||
+                  // In the synchronous mode a computer sets a shot when it is not ready yet
+                  (state?.volley != null && !state.volley.ready.includes(id)))
             )
             .map(({ id }) => id)
         : [];
@@ -235,6 +239,7 @@ export function createSoloMatch(
         cancelBot(id);
         if (!aim || !field?.tanks.some((tank) => tank.id === id && tank.energy > 0)) return;
         if (settings.turns === "classic" && (state.turn?.player !== id || !state.turn.time)) return;
+        if (settings.turns === "synchronous" && (!state.volley || state.volley.ready.includes(id))) return;
         const { target, angle, power } = aim;
         active.set(id, { target, angle, power, impactX: field.tanks.find((t) => t.id === id)?.x ?? 0 });
         rules.handle(member, { type: "weapon", weapon });
