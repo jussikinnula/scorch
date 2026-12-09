@@ -387,6 +387,9 @@ describe("a hotseat game", () => {
           hostile: true,
           bombIcon: "big",
           uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100,
           teams: "none"
         }
       });
@@ -648,6 +651,9 @@ describe("a hotseat game", () => {
           hostile: true,
           bombIcon: "big",
           uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100,
           teams: "none"
         }
       });
@@ -695,6 +701,9 @@ describe("a hotseat game", () => {
           hostile: true,
           bombIcon: "big",
           uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100,
           teams: "none"
         }
       });
@@ -858,6 +867,9 @@ describe("a hotseat game", () => {
           hostile: true,
           bombIcon: "big",
           uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100,
           teams: "none"
         }
       });

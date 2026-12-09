@@ -19,6 +19,7 @@ import {
 import Rooms, { ROOM_ID_LENGTH, RoomsOptions } from "./rooms";
 import { TANK_WIDTHS, widthOf } from "../shared/sim/field";
 import { MOVE_INTERVAL, planMove } from "../shared/sim/move";
+import { DEATH_LINES, FIRE_LINES, TALK_INTERVAL } from "../shared/talk";
 
 /** A connection of a test: it collects what the rooms send to it. */
 interface Member {
@@ -124,6 +125,9 @@ describe("Rooms", () => {
           hostile: true,
           bombIcon: "big",
           uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100,
           teams: "none"
         },
         players: [],
@@ -228,6 +232,9 @@ describe("Rooms", () => {
           hostile: true,
           bombIcon: "big",
           uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100,
           teams: "none"
         }
       });
@@ -380,6 +387,9 @@ describe("Rooms", () => {
           hostile: true,
           bombIcon: "big",
           uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100,
           teams: "none"
         }
       });
@@ -419,6 +429,9 @@ describe("Rooms", () => {
           hostile: true,
           bombIcon: "big",
           uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100,
           teams: "none"
         }
       });
@@ -456,6 +469,9 @@ describe("Rooms", () => {
           hostile: true,
           bombIcon: "big",
           uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100,
           teams: "none"
         }
       });
@@ -482,6 +498,9 @@ describe("Rooms", () => {
         hostile: true,
         bombIcon: "big",
         uselessItems: false,
+        extraDirt: false,
+        talkingTanks: "off",
+        talkProbability: 100,
         teams: "none"
       });
 
@@ -510,6 +529,9 @@ describe("Rooms", () => {
           hostile: true,
           bombIcon: "big",
           uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100,
           teams: "none"
         }
       });
@@ -537,6 +559,9 @@ describe("Rooms", () => {
         hostile: true,
         bombIcon: "big",
         uselessItems: false,
+        extraDirt: false,
+        talkingTanks: "off",
+        talkProbability: 100,
         teams: "none"
       });
     });
@@ -571,6 +596,9 @@ describe("Rooms", () => {
           hostile: true,
           bombIcon: "big",
           uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100,
           teams: "none"
         }
       });
@@ -621,6 +649,9 @@ describe("Rooms", () => {
             hostile: true,
             bombIcon: "big",
             uselessItems: false,
+            extraDirt: false,
+            talkingTanks: "off",
+            talkProbability: 100,
             teams: "none"
           }
         });
@@ -655,6 +686,9 @@ describe("Rooms", () => {
           hostile: true,
           bombIcon: "big",
           uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100,
           teams: "none"
         }
       });
@@ -882,6 +916,9 @@ describe("Rooms", () => {
           hostile: true,
           bombIcon: "big",
           uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100,
           teams: "none"
         }
       });
@@ -933,6 +970,9 @@ describe("Rooms", () => {
           hostile: true,
           bombIcon: "big",
           uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100,
           teams: "none"
         }
       });
@@ -1053,6 +1093,9 @@ describe("Rooms", () => {
           hostile: true,
           bombIcon: "big",
           uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100,
           teams: "none"
         }
       });
@@ -1484,6 +1527,9 @@ describe("Rooms", () => {
           hostile: true,
           bombIcon: "big",
           uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100,
           teams: "none"
         }
       });
@@ -1529,6 +1575,9 @@ describe("Rooms", () => {
           hostile: true,
           bombIcon: "big",
           uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100,
           teams: "none"
         }
       } as never);
@@ -1634,6 +1683,9 @@ describe("Rooms", () => {
           hostile: true,
           bombIcon: "big",
           uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100,
           teams: "none"
         }
       });
@@ -1769,6 +1821,9 @@ describe("Rooms", () => {
           hostile: true,
           bombIcon: "big",
           uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100,
           teams: "none"
         }
       });
@@ -2007,6 +2062,9 @@ describe("Rooms", () => {
           hostile: true,
           bombIcon: "big",
           uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100,
           teams: "none"
         }
       });
@@ -2048,6 +2106,9 @@ describe("Rooms", () => {
           hostile: true,
           bombIcon: "big",
           uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100,
           teams: "none"
         }
       });
@@ -2097,6 +2158,168 @@ describe("Rooms", () => {
       expect(errors(screen)).toEqual([{ type: "error", code: "not-allowed", re: "say" }]);
       expect(said(screen)).toEqual([]);
     });
+
+    describe("of the Talking Tanks", () => {
+      /** A game of Ann and Bob with tanks that talk as told. Bob is a computer player where the rules are told so. */
+      const talkGame = (more: Partial<RoomState["settings"]>, options: RoomsOptions<Member> = {}) => {
+        rooms.shutdown();
+        rooms = createRooms({ kit: true, shopTime: 0, ...options });
+        const screen = createRoom();
+        const ann = joinRoom(screen, "Ann");
+        const bob = joinRoom(screen, "Bob");
+        rooms.handle(screen, {
+          type: "settings",
+          settings: { ...defaultSettings(), maxWind: 0, turns: "live", tunnelling: false, ...more }
+        });
+        rooms.handle(screen, { type: "start" });
+        return { screen, ann, bob };
+      };
+      const texts = (of: Member) => all(of, "say").map((message) => message.text);
+      /** A player fires a Baby Missile far away, and the time goes on until it can fire and talk again. */
+      const fire = (who: Member, angle = 90) => {
+        rooms.handle(who, { type: "aim", angle, power: 1000 });
+        rooms.handle(who, { type: "fire" });
+        vi.advanceTimersByTime(TALK_INTERVAL);
+        untilStill();
+      };
+      /** Ann fires a Baby Nuke straight up at low power, so that it comes down on her own tank and destroys it. */
+      const destroySelf = (ann: Member) => {
+        rooms.handle(ann, { type: "weapon", weapon: "baby-nuke" });
+        rooms.handle(ann, { type: "aim", angle: 90, power: 100 });
+        rooms.handle(ann, { type: "fire" });
+        untilStill();
+      };
+      const computers = { isComputer: (who: Member) => who.name === "Bob" };
+
+      it("say nothing when they are off, as in a new room", () => {
+        expect(defaultSettings()).toMatchObject({ talkingTanks: "off", talkProbability: 100 });
+        const { screen, ann, bob } = talkGame({});
+        fire(bob);
+        destroySelf(ann);
+        expect(last(ann, "energy").energy).toBe(0);
+        expect(said(screen)).toEqual([]);
+      });
+
+      it("say a line when they fire and when they are destroyed, to the screen and to the player of the tank", () => {
+        const { screen, ann, bob } = talkGame({ talkingTanks: "all" });
+        fire(bob);
+        expect(texts(screen)).toHaveLength(1);
+        expect(FIRE_LINES).toContain(texts(screen)[0]);
+        expect(said(screen)).toEqual([{ type: "say", id: 1, text: texts(screen)[0] }]);
+        expect(said(bob)).toEqual(said(screen));
+        expect(said(ann)).toEqual([]);
+
+        destroySelf(ann);
+        expect(last(ann, "energy").energy).toBe(0);
+        // One as she fired and one as her tank was destroyed
+        expect(said(ann).map((message) => message.id)).toEqual([0, 0]);
+        expect(FIRE_LINES).toContain(texts(ann)[0]);
+        expect(DEATH_LINES).toContain(texts(ann)[1]);
+        expect(said(screen).slice(1)).toEqual(said(ann));
+      });
+
+      it("always say a line at a probability of 100, never at 0, and sometimes in between", () => {
+        const count = (talkProbability: number) => {
+          const { screen, ann } = talkGame({ talkingTanks: "all", talkProbability });
+          for (let shot = 0; shot < 20; shot++) fire(ann, 160);
+          expect(errors(ann)).toEqual([]);
+          return said(screen).length;
+        };
+        expect(count(100)).toBe(20);
+        expect(count(0)).toBe(0);
+        const half = count(50);
+        expect(half).toBeGreaterThan(4);
+        expect(half).toBeLessThan(16);
+      });
+
+      it("say the same lines in two games with the same seed", () => {
+        const play = () => {
+          const { screen, ann, bob } = talkGame({ talkingTanks: "all", talkProbability: 60 });
+          for (let shot = 0; shot < 6; shot++) {
+            fire(ann, 160);
+            fire(bob, 20);
+          }
+          return said(screen);
+        };
+        const first = play();
+        expect(first.length).toBeGreaterThan(0);
+        expect(play()).toEqual(first);
+      });
+
+      it("let only the computer players talk when set to Computers", () => {
+        const { screen, ann, bob } = talkGame({ talkingTanks: "computers" }, computers);
+        fire(ann, 160);
+        expect(said(screen)).toEqual([]);
+        fire(bob, 20);
+        expect(said(screen)).toHaveLength(1);
+        expect(said(screen)[0]).toMatchObject({ id: 1 });
+        destroySelf(ann);
+        expect(last(ann, "energy").energy).toBe(0);
+        expect(said(screen)).toHaveLength(1);
+
+        // Set to All, the others talk too
+        const everyone = talkGame({ talkingTanks: "all" }, computers);
+        fire(everyone.ann, 160);
+        fire(everyone.bob, 20);
+        expect(said(everyone.screen).map((message) => message.id)).toEqual([0, 1]);
+      });
+
+      it("have no computer players where the rules are not told of any: nothing a player sends makes it one", () => {
+        const { screen, ann, bob } = talkGame({ talkingTanks: "computers" });
+        fire(ann, 160);
+        fire(bob, 20);
+        destroySelf(ann);
+        expect(said(screen)).toEqual([]);
+      });
+
+      it("say a line only every five seconds as they fire in the live mode, and at every shot in the classic mode", () => {
+        const { screen, ann } = talkGame({ talkingTanks: "all" });
+        const shoot = (wait: number) => {
+          rooms.handle(ann, { type: "aim", angle: 160, power: 1000 });
+          rooms.handle(ann, { type: "fire" });
+          vi.advanceTimersByTime(wait);
+        };
+        // A Baby Missile reloads faster than a bubble is read
+        shoot(3100);
+        shoot(3100);
+        expect(errors(ann)).toEqual([]);
+        expect(said(screen)).toHaveLength(1);
+        shoot(0);
+        expect(errors(ann)).toEqual([]);
+        expect(said(screen)).toHaveLength(2);
+
+        const classic = talkGame({ talkingTanks: "all", turns: "classic", playOrder: "round-robin" });
+        const players = [classic.ann, classic.bob];
+        for (let turn = 0; turn < 4; turn++) {
+          const who = players[state(classic.screen).turn!.player];
+          // Away from the other tank, and down again in less than the five seconds
+          rooms.handle(who, { type: "aim", angle: who === classic.ann ? 160 : 20, power: 300 });
+          rooms.handle(who, { type: "fire" });
+          untilStill();
+        }
+        expect(errors(classic.ann).concat(errors(classic.bob))).toEqual([]);
+        expect(said(classic.screen)).toHaveLength(4);
+      });
+
+      it("do not hold back or talk over what a player writes", () => {
+        const { screen, ann } = talkGame({ talkingTanks: "all" });
+        rooms.handle(ann, { type: "aim", angle: 160, power: 1000 });
+        rooms.handle(ann, { type: "fire" });
+        expect(said(screen)).toHaveLength(1);
+        // The line of the tank is not one the player said: she can write at once
+        rooms.handle(ann, { type: "say", text: "Mine!" });
+        expect(errors(ann)).toEqual([]);
+        expect(texts(screen)[1]).toBe("Mine!");
+        // And what she wrote is left to be read: the tank says nothing by itself for a while
+        vi.advanceTimersByTime(TALK_INTERVAL - 1);
+        rooms.handle(ann, { type: "fire" });
+        expect(errors(ann)).toEqual([]);
+        expect(said(screen)).toHaveLength(2);
+        vi.advanceTimersByTime(TALK_INTERVAL);
+        rooms.handle(ann, { type: "fire" });
+        expect(said(screen)).toHaveLength(3);
+      });
+    });
   });
 
   describe("money and the shop", () => {
@@ -2135,6 +2358,9 @@ describe("Rooms", () => {
           hostile: true,
           bombIcon: "big",
           uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100,
           teams: "none",
           ...more
         }
@@ -2347,6 +2573,16 @@ describe("Rooms", () => {
       expect(last(screen, "field").field).toMatchObject({ viscosity: 3, gravity: 1, borders: 300 });
     });
 
+    it("tells Extra Dirt with the field: off unless the room is set to it", () => {
+      const { screen, players } = startGame(100000, { extraDirt: true });
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      expect(last(screen, "field").field.extraDirt).toBe(true);
+
+      const off = startGame(100000);
+      for (const player of off.players) rooms.handle(player, { type: "ready" });
+      expect(last(off.screen, "field").field.extraDirt).toBe(false);
+    });
+
     it("fires with a Contact Trigger, which a shot uses up only where projectiles burrow", () => {
       const { screen, players } = startGame(100000, { tunnelling: true });
       const [ann] = players;
@@ -2425,6 +2661,9 @@ describe("Rooms", () => {
         hostile: true,
         bombIcon: "big",
         uselessItems: false,
+        extraDirt: false,
+        talkingTanks: "off",
+        talkProbability: 100,
         teams: "none"
       });
       const [ann] = players;

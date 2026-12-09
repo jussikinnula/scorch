@@ -198,6 +198,87 @@ describe("the sky, the bomb icon and the useless items in the settings", () => {
   });
 });
 
+describe("Extra Dirt in the settings", () => {
+  afterEach(cleanup);
+
+  it("is off at first, as in the original, and is turned on", () => {
+    const settings = defaultSettings();
+    const change = vi.fn();
+    render(<LobbySettings settings={settings} players={1} current={() => settings} change={change} />);
+    const group = screen.getByRole("group", { name: "Extra dirt" });
+    expect(within(group).getByRole("button", { name: "Off" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(group).getByRole("button", { name: "On" }));
+    expect(change).toHaveBeenCalledWith({ extraDirt: true });
+  });
+
+  it("is told among the settings of a game only when it is on", () => {
+    expect(describeSettings(defaultSettings()).join()).not.toContain("dirt");
+    expect(describeSettings({ ...defaultSettings(), extraDirt: true })).toContain("extra dirt");
+  });
+});
+
+describe("the Talking Tanks in the settings", () => {
+  afterEach(cleanup);
+
+  const names = () =>
+    within(screen.getByRole("group", { name: "Talking tanks" }))
+      .getAllByRole("button")
+      .map((button) => button.textContent);
+
+  it("are off at first, and Off or All where there are no computer players", () => {
+    const settings = defaultSettings();
+    const change = vi.fn();
+    render(<LobbySettings settings={settings} players={1} current={() => settings} change={change} />);
+    const group = screen.getByRole("group", { name: "Talking tanks" });
+    expect(names()).toEqual(["Off", "All"]);
+    expect(within(group).getByRole("button", { name: "Off" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(group).getByRole("button", { name: "All" }));
+    expect(change).toHaveBeenCalledWith({ talkingTanks: "all" });
+  });
+
+  it("are Off, Computers or All in single player, as in the original, and off at first there too", () => {
+    const settings = defaultSettings();
+    const change = vi.fn();
+    render(<LobbySettings settings={settings} players={1} current={() => settings} change={change} solo />);
+    const group = screen.getByRole("group", { name: "Talking tanks" });
+    expect(names()).toEqual(["Off", "Computers", "All"]);
+    expect(within(group).getByRole("button", { name: "Off" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(group).getByRole("button", { name: "Computers" }));
+    expect(change).toHaveBeenCalledWith({ talkingTanks: "computers" });
+  });
+
+  it("have a Talk Probability from 0 to 100 once they talk, 100 at first", () => {
+    const settings = defaultSettings();
+    const change = vi.fn();
+    const { rerender } = render(
+      <LobbySettings settings={settings} players={1} current={() => settings} change={change} />
+    );
+    // Nothing to set while no tank talks
+    expect(screen.queryByRole("button", { name: "Tanks talk less often" })).not.toBeInTheDocument();
+    const talking = { ...settings, talkingTanks: "all" as const };
+    rerender(<LobbySettings settings={talking} players={1} current={() => talking} change={change} />);
+    expect(screen.getByText("100 %")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tanks talk more often" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Tanks talk less often" }));
+    expect(change).toHaveBeenCalledWith({ talkProbability: 90 });
+    const silent = { ...talking, talkProbability: 0 };
+    rerender(<LobbySettings settings={silent} players={1} current={() => silent} change={change} />);
+    expect(screen.getByRole("button", { name: "Tanks talk less often" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Tanks talk more often" }));
+    expect(change).toHaveBeenCalledWith({ talkProbability: 10 });
+  });
+
+  it("are told among the settings of a game when all the tanks talk, with how often if not always", () => {
+    expect(describeSettings(defaultSettings()).join()).not.toContain("talking");
+    expect(describeSettings({ ...defaultSettings(), talkingTanks: "all" })).toContain("talking tanks");
+    expect(describeSettings({ ...defaultSettings(), talkingTanks: "all", talkProbability: 40 })).toContain(
+      "talking tanks, 40 % of the time"
+    );
+    // A room that is joined has no computer players
+    expect(describeSettings({ ...defaultSettings(), talkingTanks: "computers" }).join()).not.toContain("talking");
+  });
+});
+
 describe("the teams in the settings", () => {
   afterEach(cleanup);
 

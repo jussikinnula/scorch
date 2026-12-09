@@ -50,6 +50,9 @@ describe("isClientMessage", () => {
           hostile: true,
           bombIcon: "big",
           uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100,
           teams: "none"
         }
       },
@@ -146,6 +149,9 @@ describe("isClientMessage", () => {
           hostile: true,
           bombIcon: "big",
           uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100,
           teams: "none"
         }
       },
@@ -174,6 +180,9 @@ describe("isClientMessage", () => {
           hostile: true,
           bombIcon: "big",
           uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100,
           teams: "none"
         }
       },
@@ -191,6 +200,9 @@ describe("isClientMessage", () => {
       { type: "settings", settings: { ...defaultSettings(), hostile: undefined } },
       { type: "settings", settings: { ...defaultSettings(), bombIcon: "huge" } },
       { type: "settings", settings: { ...defaultSettings(), uselessItems: "yes" } },
+      { type: "settings", settings: { ...defaultSettings(), extraDirt: "yes" } },
+      { type: "settings", settings: { ...defaultSettings(), talkingTanks: "humans" } },
+      { type: "settings", settings: { ...defaultSettings(), talkProbability: 101 } },
       { type: "settings", settings: { maxPlayers: 8 } },
       { type: "settings", settings: { maxPlayers: 8, rounds: 10 } },
       {
@@ -218,6 +230,9 @@ describe("isClientMessage", () => {
           hostile: true,
           bombIcon: "big",
           uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100,
           teams: "none"
         }
       },
@@ -246,6 +261,9 @@ describe("isClientMessage", () => {
           hostile: true,
           bombIcon: "big",
           uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100,
           teams: "none"
         }
       },
@@ -274,6 +292,9 @@ describe("isClientMessage", () => {
           hostile: true,
           bombIcon: "big",
           uselessItems: false,
+          extraDirt: false,
+          talkingTanks: "off",
+          talkProbability: 100,
           teams: "none"
         }
       },
@@ -334,6 +355,9 @@ describe("isRoomSettings", () => {
         hostile: true,
         bombIcon: "big",
         uselessItems: false,
+        extraDirt: false,
+        talkingTanks: "off",
+        talkProbability: 100,
         teams: "none"
       })
     ).toBe(true);
@@ -361,6 +385,9 @@ describe("isRoomSettings", () => {
         hostile: true,
         bombIcon: "big",
         uselessItems: false,
+        extraDirt: false,
+        talkingTanks: "off",
+        talkProbability: 100,
         teams: "none"
       })
     ).toBe(true);
@@ -389,6 +416,9 @@ describe("isRoomSettings", () => {
         hostile: true,
         bombIcon: "big",
         uselessItems: false,
+        extraDirt: false,
+        talkingTanks: "off",
+        talkProbability: 100,
         teams: "none"
       })
     ).toBe(true);
@@ -416,6 +446,9 @@ describe("isRoomSettings", () => {
         hostile: true,
         bombIcon: "big",
         uselessItems: false,
+        extraDirt: false,
+        talkingTanks: "off",
+        talkProbability: 100,
         teams: "none"
       })
     ).toBe(true);
@@ -449,6 +482,9 @@ describe("isRoomSettings", () => {
         hostile: true,
         bombIcon: "big",
         uselessItems: false,
+        extraDirt: false,
+        talkingTanks: "off",
+        talkProbability: 100,
         teams: "none"
       })
     ).toBe(true);
@@ -476,6 +512,9 @@ describe("isRoomSettings", () => {
         hostile: true,
         bombIcon: "big",
         uselessItems: false,
+        extraDirt: false,
+        talkingTanks: "off",
+        talkProbability: 100,
         teams: "none"
       })
     ).toBe(false);
@@ -509,6 +548,9 @@ describe("the settings of the economy", () => {
     hostile: true,
     bombIcon: "big",
     uselessItems: false,
+    extraDirt: false,
+    talkingTanks: "off",
+    talkProbability: 100,
     teams: "none"
   };
 
@@ -540,6 +582,9 @@ describe("the settings of the economy", () => {
         hostile: true,
         bombIcon: "big",
         uselessItems: false,
+        extraDirt: false,
+        talkingTanks: "off",
+        talkProbability: 100,
         teams: "none"
       })
     ).toBe(true);
@@ -595,6 +640,9 @@ describe("the walls of a room", () => {
     hostile: true,
     bombIcon: "big",
     uselessItems: false,
+    extraDirt: false,
+    talkingTanks: "off",
+    talkProbability: 100,
     teams: "none"
   };
 
@@ -612,6 +660,28 @@ describe("the size of the explosions of a room", () => {
     expect(settings.scale).toBe("normal");
     for (const scale of ["normal", "medium", "large"]) expect(isRoomSettings({ ...settings, scale })).toBe(true);
     for (const scale of [undefined, "huge", "", 2]) expect(isRoomSettings({ ...settings, scale })).toBe(false);
+  });
+});
+
+describe("Extra Dirt and the Talking Tanks of a room", () => {
+  it("are off at first, with a Talk Probability of 100, as in the original", () => {
+    expect(defaultSettings()).toMatchObject({ extraDirt: false, talkingTanks: "off", talkProbability: 100 });
+  });
+
+  it("are on or off, one of Off, Computers and All, and a whole number from 0 to 100", () => {
+    const settings = defaultSettings();
+    for (const extraDirt of [true, false]) expect(isRoomSettings({ ...settings, extraDirt })).toBe(true);
+    for (const extraDirt of [undefined, 1, "on"]) expect(isRoomSettings({ ...settings, extraDirt })).toBe(false);
+    for (const talkingTanks of ["off", "computers", "all"]) {
+      expect(isRoomSettings({ ...settings, talkingTanks })).toBe(true);
+    }
+    for (const talkingTanks of [undefined, "All", "", true]) {
+      expect(isRoomSettings({ ...settings, talkingTanks })).toBe(false);
+    }
+    for (const talkProbability of [0, 37, 100]) expect(isRoomSettings({ ...settings, talkProbability })).toBe(true);
+    for (const talkProbability of [undefined, -1, 101, 2.5, "50"]) {
+      expect(isRoomSettings({ ...settings, talkProbability })).toBe(false);
+    }
   });
 });
 
@@ -687,7 +757,8 @@ describe("the version of the protocol", () => {
     34: "a8fcd69eaa01bd36",
     35: "583f6ced0be139df",
     36: "3a509ea9f6ec0de5",
-    37: "dfff796fe7757639"
+    37: "fb18acd63d136a56",
+    38: "ec590a70e7f8679f"
   };
 
   it("is raised when the protocol changes", () => {

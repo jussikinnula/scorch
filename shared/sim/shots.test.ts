@@ -10,6 +10,7 @@ import {
   damageOnShield,
   damageTo,
   DEATH_BEAM,
+  EXTRA_DIRT,
   DEATH_DELAY,
   DEATH_KINDS,
   deathKind,
@@ -1771,6 +1772,38 @@ describe("the weapons of the fourth phase", () => {
     const next = stepShots(field, [launch(field.tanks[0], 2)]);
     expect(next.events).toEqual([]);
     expect(field.tanks.map((tank) => tank.energy)).toEqual([100, 100]);
+  });
+
+  describe("with Extra Dirt", () => {
+    /** What a charge fired at 30 degrees does to the dirt, how far from the turret, and how much dirt it adds. */
+    const fire = (weapon: string, extraDirt?: boolean) => {
+      const field = { ...flatField(600, [{ x: 100, angle: 30, power: 300 }, { x: 700 }]), extraDirt };
+      const shot = launch(field.tanks[0], 1, weapon);
+      const { events } = stepShots(field, [shot]);
+      const terrain = events.find((event) => event.event === "terrain");
+      const ops = terrain?.event === "terrain" ? terrain.ops.filter((op) => op.op === "fill" || op.op === "carve") : [];
+      const reach = Math.max(...ops.map((op) => Math.hypot(op.x - shot.x, op.y - shot.y) + op.r));
+      const dirt = field.terrain.flat().reduce((sum, y, index) => sum + (index % 2 ? y : -y), 0);
+      return { ops, reach, added: dirt - FIELD_WIDTH * (FIELD_HEIGHT - 600), terrain: field.terrain };
+    };
+
+    it("throw the dirt of a dirt charge as it always did when it is off or not told", () => {
+      expect(fire("dirt-charge", false)).toEqual(fire("dirt-charge"));
+    });
+
+    it("throw the dirt of a dirt charge half as far again, and more of it, when it is on", () => {
+      const off = fire("dirt-charge", false);
+      const on = fire("dirt-charge", true);
+      expect(on.reach / off.reach).toBeCloseTo(EXTRA_DIRT, 1);
+      expect(on.added).toBeGreaterThan(1.5 * off.added);
+      // The turret is not buried by it either
+      expect(on.terrain[100][0]).toBe(600);
+    });
+
+    it("leave a charge that destroys dirt as it is", () => {
+      expect(fire("riot-charge", true)).toEqual(fire("riot-charge", false));
+      expect(fire("riot-blast", true)).toEqual(fire("riot-blast", false));
+    });
   });
 
   describe("with dirt that stays in the air", () => {

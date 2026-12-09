@@ -64,6 +64,7 @@ import {
   SHOP_TIME,
   withInterest
 } from "../shared/economy";
+import { DEATH_LINES, FIRE_LINES, pickLine, TALK_INTERVAL, talks } from "../shared/talk";
 import { areAllies, isRoundOver, smallerTeam, teamsInPlay } from "../shared/teams";
 import { batteriesFor, DEFAULT_WEAPON, findWeapon, starterKit, TRIPLE_SPREAD, TRIPLE_WEAPONS } from "../shared/weapons";
 
@@ -109,6 +110,12 @@ export interface RoomsOptions<Member = unknown> {
   addressOf?: (member: Member) => string | undefined;
   /** How long the host of an online room can be disconnected before another player becomes the host, in milliseconds. */
   hostGrace?: number;
+  /**
+   * Tells whether a member is a computer player, for Talking Tanks set to Computers. Only single player, which
+   * runs these rules in the browser and drives its computer players itself, gives it: the server does not, and
+   * nothing a client sends says so, so in its rooms nobody is a computer.
+   */
+  isComputer?: (member: Member) => boolean;
 }
 
 /** Money in the bank: that of a player, or with Corporate teams that of a whole team. */
@@ -127,6 +134,10 @@ interface Player<Member> {
   member: Member | null;
   /** When the player last said something in a speech bubble. */
   saidAt: number;
+  /** When the tank of the player last said a line by itself as it fired (Talking Tanks). */
+  talkedAt: number;
+  /** Whether the player is a computer player: told by the one who runs the rules when the player joins. */
+  computer: boolean;
   /** When the tank of the player can fire again. */
   reloadedAt: number;
   /** When the tank of the player last took a step with fuel. */
@@ -194,6 +205,11 @@ interface Room<Member> {
   /** What is random in the round that is being played is drawn from this. */
   random: Random;
   weather: Random;
+  /**
+   * Whether a tank talks and what it says is drawn from this (Talking Tanks): a generator of its own, so that
+   * the talk changes nothing else that is random in the round.
+   */
+  talk: Random;
   /** The projectiles in the air. */
   shots: Shot[];
   nextShot: number;
@@ -277,6 +293,9 @@ function knownSettings(settings: RoomSettings): RoomSettings {
     hostile,
     bombIcon,
     uselessItems,
+    extraDirt,
+    talkingTanks,
+    talkProbability,
     teams
   } = settings;
   return {
@@ -302,6 +321,9 @@ function knownSettings(settings: RoomSettings): RoomSettings {
     hostile,
     bombIcon,
     uselessItems,
+    extraDirt,
+    talkingTanks,
+    talkProbability,
     teams
   };
 }
@@ -340,6 +362,7 @@ class Rooms<Member> {
   private readonly maxOnlineRoomsPerAddress: number;
   private readonly lobbyTime: number;
   private readonly addressOf: (member: Member) => string | undefined;
+  private readonly isComputer: (member: Member) => boolean;
   /** Moves the projectiles of all the rooms, while there are any in the air. */
   private ticker: ReturnType<typeof setInterval> | null = null;
 
@@ -365,6 +388,7 @@ class Rooms<Member> {
     this.maxOnlineRoomsPerAddress = options.maxOnlineRoomsPerAddress ?? MAX_ONLINE_ROOMS_PER_ADDRESS;
     this.lobbyTime = options.lobbyTime ?? LOBBY_TIME;
     this.addressOf = options.addressOf ?? (() => undefined);
+    this.isComputer = options.isComputer ?? (() => false);
   }
 
   /** How many rooms there are. */
@@ -599,6 +623,7 @@ class Rooms<Member> {
       field: null,
       random: Math.random,
       weather: Math.random,
+      talk: Math.random,
       shots: [],
       nextShot: 1,
       round: 0,
@@ -694,6 +719,8 @@ class Rooms<Member> {
       key: randomKey(),
       member,
       saidAt: -Infinity,
+      talkedAt: -Infinity,
+      computer: this.isComputer(member),
       reloadedAt: 0,
       movedAt: 0,
       joined: room.joins++,
@@ -1026,6 +1053,7 @@ class Rooms<Member> {
       if (room.turnTimer) clearTimeout(room.turnTimer);
       room.turnTimer = null;
       this.launch(room, player, tank, guidance, target, contact);
+      this.talk(room, player, FIRE_LINES);
       this.announce(room);
     } else {
       if (Date.now() < player.reloadedAt) return this.refuse(member, "reloading", "fire");
@@ -1034,6 +1062,7 @@ class Rooms<Member> {
       const time = (weapon.reload * 1000) / this.speed(room.field);
       player.reloadedAt = Date.now() + time;
       this.send(member, { type: "reload", time });
+      this.talk(room, player, FIRE_LINES);
     }
     this.startTicker();
   }
@@ -1080,6 +1109,7 @@ class Rooms<Member> {
       ...(parachute ? { parachutes: [player.id] } : {})
     });
     if (tank.energy <= 0) {
+      this.talk(room, player, DEATH_LINES);
       // It explodes a moment later, as a tank that a shot destroyed does
       room.shots.push(deathShot(tank, player.id, room.nextShot++));
       this.startTicker();
@@ -1231,6 +1261,7 @@ class Rooms<Member> {
       player.points = 0;
       player.reloadedAt = 0;
       player.saidAt = -Infinity;
+      player.talkedAt = -Infinity;
       player.money += room.settings.cash;
       player.weapons = this.kit ? starterKit() : {};
       player.defense = null;
@@ -1531,6 +1562,7 @@ class Rooms<Member> {
             const hit = room.players.find((player) => player.id === event.id);
             const shield = room.field.tanks.find((tank) => tank.id === event.id)?.shield ?? 0;
             if (hit?.member) this.send(hit.member, { type: "energy", energy: event.energy, shield });
+            if (hit && event.energy === 0) this.talk(room, hit, DEATH_LINES);
           } else if (event.event === "shield") {
             // Damage to a shield pays as damage to the tank would have, and costs as much when it is a teammate's
             const shooter = room.players.find((player) => player.id === event.by);
@@ -1652,6 +1684,26 @@ class Rooms<Member> {
   }
 
   /**
+   * Talking Tanks: the tank of a player says a line by itself in a speech bubble, when it fires or is destroyed,
+   * if the room is set so that it talks and as often as Talk Probability says. Everyone gets the same bubble as
+   * for what a player writes. It does not count as something the player said: the limit of "say" is not touched.
+   * What the player wrote a moment ago is left to be read, and in the live mode a tank says a line as it fires
+   * only every TALK_INTERVAL: a tank that reloads fast would otherwise talk all the time.
+   */
+  private talk(room: Room<Member>, player: Player<Member>, lines: readonly string[]) {
+    if (room.settings.talkingTanks === "off") return;
+    const now = Date.now();
+    if (now - player.saidAt < TALK_INTERVAL) return;
+    const firing = lines === FIRE_LINES && room.settings.turns === "live";
+    if (firing && now - player.talkedAt < TALK_INTERVAL) return;
+    if (!talks(room.settings, player.computer, room.talk)) return;
+    if (firing) player.talkedAt = now;
+    const message: ServerMessage = { type: "say", id: player.id, text: pickLine(lines, room.talk) };
+    this.show(room, message, player.member ?? undefined);
+    if (player.member) this.send(player.member, message);
+  }
+
+  /**
    * Those who show the playing field of a room, and so are told what happens on it: the screen of a
    * hotseat room, and every connected player of an online room, each of whom has the field on its own device.
    */
@@ -1744,11 +1796,15 @@ class Rooms<Member> {
     const seed = (this.seed ?? randomInt(2 ** 32)) + room.round;
     const random = createRandom(seed);
     room.weather = createRandom(seed ^ 0x9e3779b9);
+    room.talk = createRandom(seed ^ 0x7a1c7a1c);
     room.random = random;
     room.phase = "playing";
     room.round += 1;
     room.shots = [];
-    for (const player of room.players) player.reloadedAt = 0;
+    for (const player of room.players) {
+      player.reloadedAt = 0;
+      player.talkedAt = -Infinity;
+    }
     // Who goes first in the classic mode is drawn before the field is made, where the tanks get their places
     const first = room.settings.turns === "classic" ? random() : 0;
     room.field = createField(
@@ -1765,6 +1821,7 @@ class Rooms<Member> {
     room.field.viscosity = room.settings.viscosity;
     room.field.gravity = room.settings.gravity;
     room.field.borders = room.settings.borders;
+    room.field.extraDirt = room.settings.extraDirt;
     room.field.walls = drawWalls(room.settings.walls, random);
     if (room.settings.turns === "classic") {
       const greedy = room.settings.scoring === "greedy";
