@@ -4,6 +4,8 @@ import { EXPLOSION_SCALES } from "../../shared/protocol";
 import { BURN_TIME, explosionTime, FALL_GRAVITY, fallSeconds } from "../../shared/sim/shots";
 
 import {
+  arcOf,
+  extendPartTrace,
   ballLook,
   showsExplosion,
   shotDot,
@@ -28,6 +30,7 @@ import {
   plasmaColor,
   pulseBands,
   placeShots,
+  pointOnField,
   barPixels,
   ringPixels,
   shieldBlocks,
@@ -63,6 +66,25 @@ describe("layoutField", () => {
 
   it("is centered in a taller window, with the whole width", () => {
     expect(layoutField(field, 640, 1000)).toEqual({ scale: 0.5, left: 0, top: 320 });
+  });
+});
+
+describe("pointOnField", () => {
+  const field = { width: 1280, height: 720 };
+
+  it("is the point of the field under a place of the canvas, in whole pixels of the field", () => {
+    // A field at half its size in the middle of a taller canvas
+    const layout = layoutField(field, 640, 1000);
+    expect(pointOnField(field, layout, 0, 320)).toEqual({ x: 0, y: 0 });
+    expect(pointOnField(field, layout, 100.2, 420.3)).toEqual({ x: 200, y: 201 });
+    expect(pointOnField(field, layout, 640, 680)).toEqual({ x: 1280, y: 720 });
+  });
+
+  it("is nothing beside the field", () => {
+    const layout = layoutField(field, 640, 1000);
+    expect(pointOnField(field, layout, 100, 300)).toBeNull();
+    expect(pointOnField(field, layout, 100, 700)).toBeNull();
+    expect(pointOnField(field, layoutField(field, 2000, 720), 300, 100)).toBeNull();
   });
 });
 
@@ -396,6 +418,49 @@ describe("tracePoints", () => {
   });
 });
 
+describe("the trace of a bomb that a weapon threw", () => {
+  /** A place on the parabola of a bomb thrown from (100, 300). */
+  const at = (x: number) => ({ x, y: 300 - 4 * (x - 100) + 0.05 * (x - 100) ** 2 });
+
+  it("is the arc through the few places the bomb was told at", () => {
+    const arc = arcOf([at(100), at(112), at(131), at(160)])!;
+    // From the first place to the last, in pieces of a few pixels, each of them on the parabola
+    expect(arc[0]).toEqual({ x: 100, y: 300 });
+    expect(arc[arc.length - 1].x).toBeCloseTo(160);
+    expect(arc.length).toBeGreaterThanOrEqual(16);
+    for (const point of arc) expect(point.y).toBeCloseTo(at(point.x).y, 6);
+    // Also for a bomb that is thrown to the left
+    const left = arcOf([at(100), at(88), at(69), at(40)].map((point) => ({ x: 200 - point.x, y: point.y })))!;
+    expect(left[left.length - 1].x).toBeCloseTo(160);
+  });
+
+  it("is not an arc when the places are too few, above one another or not on one", () => {
+    expect(arcOf([at(100), at(160)])).toBeNull();
+    expect(arcOf([at(100), { x: 100, y: 250 }, { x: 100, y: 300 }])).toBeNull();
+    // It went off a wall and came back
+    expect(arcOf([at(100), at(130), at(120), at(160)])).toBeNull();
+    // It flew through dirt, which slowed it down
+    expect(arcOf([at(100), at(120), { x: 140, y: at(140).y + 30 }, at(160)])).toBeNull();
+  });
+
+  it("grows by each place the bomb is told at, and ends where the bomb went off", () => {
+    const trace: Trace = { owner: 0, part: 0, points: [at(100)] };
+    extendPartTrace(trace, at(125));
+    // Two places are a line
+    expect(trace.points).toEqual([at(100), at(125)]);
+    extendPartTrace(trace, at(150));
+    extendPartTrace(trace, at(163));
+    expect(trace.told).toEqual([at(100), at(125), at(150), at(163)]);
+    expect(trace.points.length).toBeGreaterThan(10);
+    expect(trace.points[trace.points.length - 1].x).toBeCloseTo(163);
+    // While the bomb flies its trace is the arc up to where the bomb is drawn
+    const shown = tracePoints(trace, at(140));
+    expect(shown[shown.length - 1]).toEqual(at(140));
+    expect(shown.slice(0, -1).every((point) => point.x <= 140)).toBe(true);
+    expect(shown.length).toBeGreaterThan(8);
+  });
+});
+
 describe("shieldShade", () => {
   it("is white for a whole shield, and a darker grey the less of it is left", () => {
     expect(shieldShade(100, 100)).toBe(255);
@@ -688,6 +753,13 @@ describe("ballLook", () => {
       expect(ballLook(weapon, "medium")).toBe("shaded");
       expect(ballLook(weapon, "large")).toBe("shaded");
     }
+  });
+
+  it("draws the last, large ball of a Funky Bomb as plasma, and as the nukes at the other Scales", () => {
+    expect(ballLook("funky-bomb", "normal", true)).toBe("plasma");
+    expect(ballLook("funky-bomb", "medium", true)).toBe("shaded");
+    expect(ballLook("funky-bomb", "large", true)).toBe("shaded");
+    expect(ballLook("funky-bomb", "normal", false)).toBe("funky");
   });
 
   it("keeps the look of the other weapons at every Scale", () => {

@@ -2,6 +2,7 @@ import {
   DEFAULT_BORDERS,
   DEFAULT_GRAVITY,
   ExplosionScale,
+  FieldPoint,
   FieldState,
   SHOTS_INTERVAL,
   TankState,
@@ -111,30 +112,83 @@ export const LEAP_SPEED = 150;
 export const LEAP_KEEP = 0.5;
 export const LEAP_LEAST = 50;
 /**
- * How fast a Funky Bomb throws its bombs upwards, in pixels of the original a step: all the bombs of one as fast,
- * and the faster the lower on the field it goes off. Measured from the original (docs/ORIGINAL.md, "The Funky
- * Bomb"): 8.55 at the bottom of the field, and 0.0184 less for each pixel above it. The least is our own value,
- * for the top of our field, which the measurements did not reach.
+ * How fast a Funky Bomb throws its bombs upwards, in pixels of the original a step in the default gravity: all the
+ * bombs of one as fast, and the faster the lower on the field it goes off. Measured from the original
+ * (docs/ORIGINAL.md, "The Funky Bomb"): 8.55 at the bottom of the field, and 0.0184 less for each pixel above it.
+ * The least is our own value, for the top of our field, which the measurements did not reach.
  */
 export const FUNKY_UP_BOTTOM = 8.55;
 export const FUNKY_UP_PER_PIXEL = 0.0184;
 export const FUNKY_UP_LEAST = 2;
+/**
+ * How many times as fast a Funky Bomb throws its bombs in the gravity of a field as in the default one: as the
+ * square root of the gravity, so that they rise as high and come down as far in every gravity, only sooner or
+ * later. Measured from the original (docs/ORIGINAL.md, "The Funky Bomb").
+ */
+const funkyHaste = (field: Pick<FieldState, "gravity">) => Math.sqrt(gravityOf(field) / GRAVITY);
 /** How fast a Funky Bomb that goes off at a height of a field throws its bombs upwards, in pixels a second. */
-export const funkyUp = (field: Pick<FieldState, "height">, y: number) =>
+export const funkyUp = (field: Pick<FieldState, "height" | "gravity">, y: number) =>
   (Math.max(FUNKY_UP_LEAST, FUNKY_UP_BOTTOM - (FUNKY_UP_PER_PIXEL * Math.max(0, field.height - y)) / ORIGINAL_SCALE) *
-    ORIGINAL_SCALE) /
+    ORIGINAL_SCALE *
+    funkyHaste(field)) /
   ORIGINAL_STEP;
 /**
- * How fast sideways a Funky Bomb throws a bomb at the most, in pixels a second: each bomb at a speed of its own,
- * any speed up to a pixel of the original a step to either side as likely, as measured.
+ * How much further sideways a Funky Bomb throws its bombs in the default graphics mode of the original, 360x480,
+ * than at 640x480, against the width of the screen and the size of the explosions: the original throws them as
+ * many pixels in both, and draws its explosions and flies its shots by the width of the screen. SCORCH takes
+ * the default mode here, the one most played: a choice between the two that is our own (docs/ORIGINAL.md,
+ * "The Funky Bomb").
  */
-export const FUNKY_ASIDE = ORIGINAL_SCALE / ORIGINAL_STEP;
-/** How long a bomb of a Funky Bomb flies at the most, in seconds: over level ground at the bottom of the field. */
-export const FUNKY_FLIGHT = (2 * FUNKY_UP_BOTTOM * ORIGINAL_SCALE) / ORIGINAL_STEP / GRAVITY;
-/** How long after the one before it each bomb of a Funky Bomb is thrown, in seconds. Our own value. */
-export const FUNKY_GAP = 0.15;
-/** The furthest a Funky Bomb throws a bomb over level ground, in pixels. */
-export const FUNKY_FURTHEST = FUNKY_ASIDE * FUNKY_FLIGHT;
+export const FUNKY_MODE = 640 / 360;
+/**
+ * How fast sideways a Funky Bomb throws a bomb at the most in the default gravity, in pixels a second: each bomb
+ * at a speed of its own, any speed up to a pixel of the original a step to either side as likely, as measured,
+ * on a screen as wide as that of the default mode (FUNKY_MODE).
+ */
+export const FUNKY_ASIDE = (FUNKY_MODE * ORIGINAL_SCALE) / ORIGINAL_STEP;
+/** How fast sideways a Funky Bomb throws a bomb at the most in the gravity of a field, in pixels a second. */
+export const funkyAside = (field: Pick<FieldState, "gravity">) => FUNKY_ASIDE * funkyHaste(field);
+/**
+ * How near a side of the field a bomb of a Funky Bomb comes at the most, in pixels: one that would pass a side on
+ * its way down to the bottom of the field is thrown slower, so that it would come to the bottom this far inside
+ * the side. A pixel of the original, as measured at 640x480 (two at 360x480).
+ */
+export const FUNKY_INSIDE = ORIGINAL_SCALE;
+/**
+ * How many times as fast as any other projectile the bombs of a Funky Bomb fly: the same way through the air, in a
+ * part of the time. In the original a bomb is up and down as fast as the machine can count it, from 2 ms to a
+ * tenth of a second on the machines that were tried (docs/ORIGINAL.md, "The Funky Bomb"). This is our own value:
+ * with it a bomb is in the air for about as long as on the slowest of them, and is still seen on its way.
+ */
+export const FUNKY_PACE = 24;
+/** The furthest a Funky Bomb throws a bomb over level ground, in pixels: as far in every gravity. */
+export const FUNKY_FURTHEST = (FUNKY_ASIDE * (2 * FUNKY_UP_BOTTOM * ORIGINAL_SCALE)) / ORIGINAL_STEP / GRAVITY;
+/**
+ * How long a bomb that a Funky Bomb throws is in the air, in seconds as it is shown: by how fast it is thrown
+ * upwards (funkyUp), over level ground, in the gravity of a field.
+ */
+export const funkyFlight = (field: Pick<FieldState, "gravity">, up: number) => (2 * up) / gravityOf(field) / FUNKY_PACE;
+/** How high above where it was thrown from such a bomb rises, in pixels of the field. */
+export const funkyRise = (field: Pick<FieldState, "gravity">, up: number) => (up * up) / (2 * gravityOf(field));
+/**
+ * How large the last ball of a Funky Bomb is, as a multiple of the radius of the weapon: when the balls of its
+ * bombs are gone, one more explosion goes off where the Funky Bomb hit, of a radius of 40 pixels of the original
+ * against the 20 of the first. Measured from the original, with its crater and what it takes from a tank
+ * (docs/ORIGINAL.md, "The Funky Bomb").
+ */
+export const FUNKY_LAST = 2;
+/**
+ * Whether an explosion is the last, large ball of a Funky Bomb: it is told as any explosion of the weapon, and is
+ * known by its size. The bombs have a number of their own, and the first ball is of the radius of the weapon.
+ */
+export function isFunkyLast(
+  explosion: { weapon: string; radius: number; part?: number },
+  scale: ExplosionScale = "normal"
+) {
+  const weapon = findWeapon(explosion.weapon);
+  if (weapon?.kind !== "funky" || explosion.part !== undefined) return false;
+  return explosion.radius > (blastRadius(weapon) * SCALE_FACTORS[scale] * (1 + FUNKY_LAST)) / 2;
+}
 /** How close to the turret a charge starts to destroy dirt from, as the radius of what is destroyed there, in pixels. */
 const CHARGE_START = 8;
 /** How large the flash of an Earth Disrupter is shown, in pixels. It destroys nothing. */
@@ -262,9 +316,14 @@ export const fallSeconds = (fall: number, parachute = false) =>
 /** The fraction of the animation spent growing to full radius. */
 export const EXPLOSION_GROWTH = 0.25;
 
-/** Plasma clouds linger longer than the other explosions. */
-export function explosionTime(radius: number, weapon?: string) {
-  return (400 + radius * 5) * (weapon === "nuke" || weapon === "baby-nuke" || weapon === "plasma-blast" ? 2 : 1);
+/**
+ * Plasma clouds linger longer than the other explosions.
+ *
+ * @param plasma Whether it is a ball of plasma of a weapon that otherwise has none: the last ball of a Funky Bomb.
+ */
+export function explosionTime(radius: number, weapon?: string, plasma = false) {
+  const lingers = plasma || weapon === "nuke" || weapon === "baby-nuke" || weapon === "plasma-blast";
+  return (400 + radius * 5) * (lingers ? 2 : 1);
 }
 
 /**
@@ -295,6 +354,11 @@ export const DIRT_HOLD = 150;
  */
 export const TUNNEL_DEPTH = 10 * ORIGINAL_SCALE;
 export const TUNNEL_SPEED = (2.5 * ORIGINAL_SCALE) / ORIGINAL_STEP;
+/**
+ * The weapons that do their work on or in the ground. One that is steered to a point of the field does not go off
+ * at a point in the air: it is let go there, and falls on as any other. Our own rule.
+ */
+const NEEDS_GROUND: readonly WeaponKind[] = ["roller", "digger", "sandhog", "liquid", "napalm"];
 /** The weapons whose projectiles burrow: those that explode where they land. */
 const TUNNELLING: readonly WeaponKind[] = ["blast", "mirv", "leapfrog", "funky", "riot"];
 
@@ -307,6 +371,11 @@ export interface Shot {
   id: number;
   /** How many steps a bomb that a Funky Bomb throws still waits before it leaves: they leave one after another. */
   wait?: number;
+  /**
+   * A bomb of a Funky Bomb that is thrown only when the bomb before it is gone: its wait starts then, and lasts
+   * until the ball of that bomb has grown. They are thrown one at a time, as in the original.
+   */
+  behind?: boolean;
   /** A pending landing keeps the turn open but is not a visible projectile. */
   landing?: { tank: number; damage: number; steps: number };
   /** The original projectile shared by the warheads, bounces and pending blasts of a shot. */
@@ -349,6 +418,11 @@ export interface Shot {
   /** How large the explosion of such a bomb is, as a multiple of that of the weapon: they are of different sizes. */
   size?: number;
   /**
+   * The last, large ball of a Funky Bomb, which waits where the Funky Bomb went off: it goes off when the bombs
+   * have all gone off and their balls are gone.
+   */
+  last?: boolean;
+  /**
    * Napalm that has landed and spills out: how much of it there is, and the tops of the ground it
    * flows over.
    */
@@ -375,8 +449,9 @@ export interface Shot {
    */
   roll?: { direction: 1 | -1; progress: number; low: number; time: number };
   /**
-   * The guidance system that steers the projectile (shared/accessories.ts): the id of the tank it steers to, and
-   * once it steers, how fast it flies. Heat Guidance has no target until it finds one.
+   * The guidance system that steers the projectile (shared/accessories.ts): the id of the tank it steers to or the
+   * point of the field it steers to, and once it steers, how fast it flies. Heat Guidance has no target until it
+   * finds one.
    */
   guide?: Guide;
   x: number;
@@ -389,7 +464,10 @@ export interface Shot {
 /** A guidance system that steers a projectile in flight. Ballistic Guidance only chooses the power of the shot. */
 export interface Guide {
   kind: Exclude<GuidanceKind, "ballistic">;
+  /** The id of the tank it steers to. */
   target?: number;
+  /** The point of the field it steers to, when the target is not a tank. Heat Guidance has none. */
+  point?: FieldPoint;
   speed?: number;
 }
 
@@ -562,7 +640,8 @@ function detonate(
   events: ShotEvent[],
   world: World,
   r = blastRadius(weapon),
-  part?: number
+  part?: number,
+  plasma = false
 ) {
   const by = shot.owner;
   if (weapon.kind === "tracer") return;
@@ -593,7 +672,7 @@ function detonate(
   if (["blast", "mirv", "funky", "leapfrog", "roller"].includes(weapon.kind)) {
     // The crater opens at full radius. The tanks lose their energy when the blast has faded, so that
     // nothing is seen to be hurt before the explosion is over, and gravity waits for the fade too.
-    const duration = explosionTime(r, weapon.id);
+    const duration = explosionTime(r, weapon.id, plasma);
     const steps = stepsAt(duration);
     world.settleAfterBlast(
       at,
@@ -1039,7 +1118,8 @@ export const funkyCount = (id: number, x: number) =>
 /**
  * A Funky Bomb throws bombs from where it went off: each of them explodes where it comes down. As in the original
  * (docs/ORIGINAL.md, "The Funky Bomb") they all rise as high, the higher the lower on the field it went off, and
- * each goes sideways at a speed of its own.
+ * each goes sideways at a speed of its own, but none so fast that it could leave the field. With them comes the
+ * last, large ball, which waits for them.
  */
 function funkyBombs(
   field: FieldState,
@@ -1049,10 +1129,22 @@ function funkyBombs(
   nextId: () => number
 ): Shot[] {
   const up = funkyUp(field, at.y);
-  return Array.from({ length: funkyCount(shot.id, at.x) }, (_, i) => {
-    // From six tenths of the size of the weapon to a fifth larger: radii of 12 to 24 pixels of the
-    // original at Normal, as measured
-    const size = 0.6 + 0.6 * scatter(shot.id + 1, at.x, i);
+  const aside = funkyAside(field);
+  // No bomb is thrown out of the field, as in the original: one that would pass a side before it has fallen to the
+  // bottom of the field is thrown slower, so that it would come to the bottom just inside the side
+  const gravity = gravityOf(field);
+  const rise = (up * up) / (2 * gravity);
+  const air = up / gravity + Math.sqrt((2 * (rise + Math.max(0, field.height - at.y))) / gravity);
+  const least = Math.min(0, (FUNKY_INSIDE - at.x) / air);
+  const most = Math.max(0, (field.width - FUNKY_INSIDE - at.x) / air);
+  const blastGroup = shot.blastGroup ?? shot.id;
+  // From six tenths of the size of the weapon to a fifth larger: radii of 12 to 24 pixels of the
+  // original at Normal, as measured
+  const sizes = Array.from({ length: funkyCount(shot.id, at.x) }, (_, i) => 0.6 + 0.6 * scatter(shot.id + 1, at.x, i));
+  /** How many steps the ball of an explosion of the weapon of a size grows for: the next bomb is thrown then. */
+  const grows = (size: number) =>
+    stepsAt(explosionTime(Math.round(blastRadius(weapon) * size * scaleOf(field)), weapon.id) * EXPLOSION_GROWTH);
+  const bombs = sizes.map((size, i): Shot => {
     return {
       ...shot,
       // A bomb thrown from a tank that explodes is a bomb as any other, and one thrown from a guided shot is not guided
@@ -1061,17 +1153,30 @@ function funkyBombs(
       ...at,
       id: nextId(),
       weapon: weapon.id,
-      blastGroup: shot.blastGroup ?? shot.id,
+      blastGroup,
       warhead: true,
       leaving: blastRadius(weapon) * scaleOf(field),
       part: i,
-      // They are thrown one after another, the first at once
-      ...(i > 0 ? { wait: Math.round(i * FUNKY_GAP * STEPS_PER_SECOND) } : {}),
+      // One at a time, as in the original: the first when the ball of the Funky Bomb has grown, and each of the
+      // others when the bomb before it has gone off and its ball has grown
+      wait: grows(i === 0 ? 1 : sizes[i - 1]),
+      ...(i > 0 ? { behind: true } : {}),
       size,
-      vx: (2 * scatter(at.x + 1, shot.id, i) - 1) * FUNKY_ASIDE,
+      vx: Math.min(most, Math.max(least, (2 * scatter(at.x + 1, shot.id, i) - 1) * aside)),
       vy: -up
     };
   });
+  const last: Shot = {
+    id: nextId(),
+    owner: shot.owner,
+    weapon: weapon.id,
+    blastGroup,
+    last: true,
+    ...at,
+    vx: 0,
+    vy: 0
+  };
+  return [...bombs, last];
 }
 
 /**
@@ -1216,21 +1321,24 @@ const middleOf = (tank: TankState) => ({ x: tank.x, y: tank.y - TANK_HEIGHT / 2 
  * The speed of a projectile in the next step: as viscous air, gravity and the wind change it, or as its guidance system steers
  * it. A guidance system steers from when the projectile has come where it works (docs/ORIGINAL.md, "Guidance"):
  * Heat Guidance near a tank of another player, Horz Guidance level with its target, Vert Guidance over it, and a
- * Lazy Boy from the start. From then on the projectile flies straight to the middle of the tank, without gravity or
- * wind. When the target is gone, the projectile flies on as any other.
+ * Lazy Boy from the start. From then on the projectile flies straight to its target, the middle of the tank or the
+ * point of the field that was chosen, without gravity or wind. When the tank it steers to is gone, the projectile
+ * flies on as any other; a point is never gone.
  */
 function steer(field: FieldState, shot: Shot, dt: number): { vx: number; vy: number; guide?: Guide } {
   const keeps = airKeeps(field.viscosity ?? 0, dt);
-  const free = { vx: shot.vx * keeps + field.wind * WIND_PER_UNIT * dt, vy: shot.vy * keeps + gravityOf(field) * dt };
+  // The wind does not push the bombs that a Funky Bomb throws, as measured (docs/ORIGINAL.md, "The Funky Bomb")
+  const push = shot.part === undefined ? field.wind * WIND_PER_UNIT * dt : 0;
+  const free = { vx: shot.vx * keeps + push, vy: shot.vy * keeps + gravityOf(field) * dt };
   const guide = shot.guide;
   if (!guide) return free;
   const alive = (tank: TankState) => tank.energy > 0;
-  let target = field.tanks.find((tank) => tank.id === guide.target && alive(tank));
-  if (guide.target !== undefined && !target) {
+  let target = guide.point ? undefined : field.tanks.find((tank) => tank.id === guide.target && alive(tank));
+  if (!guide.point && guide.target !== undefined && !target) {
     // The target is gone: Heat Guidance looks for another, the others fly on as any other
     return guide.kind === "heat" ? { ...free, guide: { kind: "heat" } } : free;
   }
-  if (!target && guide.kind !== "heat") return free;
+  if (!target && !guide.point && guide.kind !== "heat") return free;
   let speed = guide.speed;
   if (speed === undefined) {
     const next = { x: shot.x + free.vx * dt, y: shot.y + free.vy * dt };
@@ -1244,21 +1352,22 @@ function steer(field: FieldState, shot: Shot, dt: number): { vx: number; vy: num
       if (!near) return { ...free, guide };
       target = near.tank;
     } else if (guide.kind === "horizontal") {
-      const level = middleOf(target!).y;
+      const level = (guide.point ?? middleOf(target!)).y;
       if ((shot.y - level) * (next.y - level) > 0) return { ...free, guide };
     } else if (guide.kind === "vertical") {
       // Only from above: one that passes under the target is not sent up to it
-      const over = target!.x;
-      if ((shot.x - over) * (next.x - over) > 0 || shot.y >= middleOf(target!).y) return { ...free, guide };
+      const over = guide.point ?? middleOf(target!);
+      if ((shot.x - over.x) * (next.x - over.x) > 0 || shot.y >= over.y) return { ...free, guide };
     }
     speed = guide.kind === "lazy" ? LAZY_SPEED : Math.max(GUIDED_LEAST, Math.hypot(shot.vx, shot.vy));
   }
-  const to = middleOf(target!);
+  // Heat Guidance is never given a point: it has found a tank
+  const to = target ? middleOf(target) : guide.point!;
   const distance = Math.hypot(to.x - shot.x, to.y - shot.y) || 1;
   return {
     vx: ((to.x - shot.x) / distance) * speed,
     vy: ((to.y - shot.y) / distance) * speed,
-    guide: { ...guide, target: target!.id, speed }
+    guide: { ...guide, ...(target ? { target: target.id } : {}), speed }
   };
 }
 
@@ -1288,6 +1397,14 @@ function lazyWay(field: FieldState, from: { x: number; y: number }, to: { x: num
   return points;
 }
 
+/** Whether a projectile is a bomb of a Funky Bomb in the air: it flies FUNKY_PACE times as fast as the others. */
+const hurries = (shot: Shot) =>
+  shot.part !== undefined && !shot.wait && !shot.settlement && !shot.last && !shot.landing && !shot.death;
+
+/**
+ * Moves everything that flies by a step. The bombs of a Funky Bomb that are in the air are moved FUNKY_PACE steps:
+ * they fly the way any projectile would, only faster, as in the original.
+ */
 export function stepShots(
   field: FieldState,
   shots: Shot[],
@@ -1298,6 +1415,26 @@ export function stepShots(
   parachutes: Record<number, number> = {},
   hangs: () => boolean = () => false,
   thresholds: Record<number, number> = {}
+): { shots: Shot[]; events: ShotEvent[] } {
+  const step = stepOnce(field, shots, nextId, parachutes, hangs, thresholds);
+  for (let pass = 1; pass < FUNKY_PACE; pass++) {
+    const fast = step.shots.filter(hurries);
+    if (fast.length === 0) break;
+    const more = stepOnce(field, fast, nextId, parachutes, hangs, thresholds);
+    step.shots = [...step.shots.filter((shot) => !fast.includes(shot)), ...more.shots];
+    step.events.push(...more.events);
+  }
+  return step;
+}
+
+/** Moves everything by one step of the simulation. */
+function stepOnce(
+  field: FieldState,
+  shots: Shot[],
+  nextId: () => number,
+  parachutes: Record<number, number>,
+  hangs: () => boolean,
+  thresholds: Record<number, number>
 ): { shots: Shot[]; events: ShotEvent[] } {
   const dt = 1 / STEPS_PER_SECOND;
   const flying: Shot[] = [];
@@ -1349,8 +1486,34 @@ export function stepShots(
       flying.push({ ...shot, settlement: { ...shot.settlement, steps: Math.max(0, steps - 1) } });
       continue;
     }
+    if (shot.last) {
+      // The last ball of a Funky Bomb goes off when nothing else of the Funky Bomb is in the air or seen
+      const others = [...flying, ...shots.slice(index + 1)].some(
+        (other) =>
+          other.blastGroup === shot.blastGroup && !other.last && (!other.settlement || other.settlement.steps > 0)
+      );
+      if (others) flying.push(shot);
+      else {
+        const at = { x: Math.round(shot.x), y: Math.round(shot.y) };
+        const weapon = findWeapon(shot.weapon) ?? WEAPONS[0];
+        detonate(field, weapon, at, shot, events, world, blastRadius(weapon) * FUNKY_LAST, undefined, true);
+      }
+      continue;
+    }
     if (shot.wait) {
-      // Not thrown yet: it waits where the weapon went off
+      // Not thrown yet: it waits where the weapon went off. A bomb that is thrown after another starts to wait
+      // only when that one is gone: it went off, or it flew out of the field
+      if (shot.behind) {
+        const before = shots.some(
+          (other) =>
+            other.blastGroup === shot.blastGroup &&
+            other.part === (shot.part ?? 0) - 1 &&
+            !other.settlement &&
+            !other.last
+        );
+        flying.push(before ? shot : { ...shot, behind: undefined });
+        continue;
+      }
       const { wait, ...thrown } = shot;
       flying.push(wait > 1 ? { ...thrown, wait: wait - 1 } : thrown);
       continue;
@@ -1431,10 +1594,17 @@ export function stepShots(
     }
     const from = { x: shot.x, y: shot.y };
     // A Lazy Boy goes its own way, to its target inside the field: the walls have nothing to do with it
-    const target =
-      guide?.kind === "lazy" && guide.speed ? field.tanks.find((tank) => tank.id === guide!.target) : undefined;
-    const way = target ? lazyWay(field, from, middleOf(target), guide!.speed! * dt) : null;
+    const lazy = guide?.kind === "lazy" && guide.speed ? guide : undefined;
+    const aimed = lazy && !lazy.point ? field.tanks.find((tank) => tank.id === lazy.target) : undefined;
+    const target = lazy?.point ?? (aimed && middleOf(aimed));
+    const way = target ? lazyWay(field, from, target, lazy!.speed! * dt) : null;
     const to = way ? { ...way[way.length - 1] } : { x: shot.x + vx * dt, y: shot.y + vy * dt };
+    // A projectile that is steered to a point of the field is there when the step takes it that far: it stops at
+    // the point, and does not fly past it
+    const point = guide?.speed ? guide.point : undefined;
+    const arrives =
+      point !== undefined && Math.hypot(point.x - from.x, point.y - from.y) <= Math.max(1, guide!.speed! * dt);
+    if (arrives && !way) Object.assign(to, point);
     const bounce = WALL_BOUNCE[field.walls];
     if (way) {
       // Not near the walls
@@ -1543,6 +1713,15 @@ export function stepShots(
     if (bounced) {
       flying.push(bounced);
       continue;
+    }
+    if (arrives && !hit && !halt && !absorbed && before.x === point!.x && before.y === point!.y) {
+      if (NEEDS_GROUND.includes(weapon.kind)) {
+        // What works on the ground is let go at the point, and comes down from there
+        flying.push({ ...shot, ...point!, vx: 0, vy: 0, guide: undefined, ...(repelled ? { repelled } : {}) });
+        continue;
+      }
+      // At the point it was steered to it goes off, as on anything it lands on: "exactly where you click"
+      hit = { ...point!, tank: false };
     }
     if (absorbed && weapon.kind === "roller") {
       // A roller is not stopped by the shield, and takes nothing from it: it rolls off along the ring

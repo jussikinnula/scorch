@@ -9,7 +9,14 @@ import { loadTank, saveTank } from "../session";
 import { toHash } from "../routes";
 import { useMusic } from "../sound/sound";
 import { COMPUTER_KINDS, ComputerChoice, KIND_NAMES } from "../solo/aim";
-import { ComputerOptions, createSoloMatch, DEFAULT_KINDS, defaultComputerOptions } from "../solo/match";
+import {
+  Assignment,
+  ComputerOptions,
+  Control,
+  createSoloMatch,
+  DEFAULT_KINDS,
+  defaultComputerOptions
+} from "../solo/match";
 import Play from "./Play";
 
 /** What an opponent can be: the kinds of the original from the weakest to the strongest, and Unknown, which does not tell. */
@@ -17,6 +24,10 @@ const CHOICES: ComputerChoice[] = [...COMPUTER_KINDS, "unknown"];
 
 /** What tells that the opponents are not all the same, in the menu that sets them all at once. */
 const MIXED = "mixed";
+
+/** What a tank can be turned over to in Reassign Players: any computer, and for the tank of the player the player. */
+const COMPUTERS = CHOICES.map((choice) => ({ value: choice as string, name: KIND_NAMES[choice] }));
+const WITH_PLAYER = [{ value: "human", name: "You" }, ...COMPUTERS];
 
 function KindOptions() {
   return (
@@ -54,6 +65,8 @@ export default function Solo() {
   const [tank, setTank] = useState(loadTank);
   const [match, setMatch] = useState<ReturnType<typeof createSoloMatch> | null>(null);
   const current = useRef(match);
+  // What plays each tank of the game, as Reassign Players of the System Menu shows it
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
   useEffect(() => () => current.current?.close(), []);
   useMusic("title", !match);
 
@@ -70,6 +83,18 @@ export default function Solo() {
         room={match.room}
         localPlayerKey={match.playerKey}
         onSettings={changeSettings}
+        reassign={{
+          tanks: assignments.map(({ id, name, own, control }) => ({
+            id,
+            name,
+            control,
+            choices: own ? WITH_PLAYER : COMPUTERS
+          })),
+          onAssign: (id, control) => {
+            match.assign(id, control as Control);
+            setAssignments(match.assignments());
+          }
+        }}
       />
     );
 
@@ -87,6 +112,7 @@ export default function Solo() {
             ...computers,
             ...(wanted.current.teams === "none" ? {} : { teams })
           });
+          setAssignments(current.current.assignments());
           setMatch(current.current);
         }}
       >

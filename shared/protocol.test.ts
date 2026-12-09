@@ -53,7 +53,8 @@ describe("isClientMessage", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
-          teams: "none"
+          teams: "none",
+          freeMarket: false
         }
       },
       { type: "lobby" },
@@ -98,6 +99,23 @@ describe("isClientMessage", () => {
     expect(isClientMessage({ type: "defense", shield: "heavy-shield" })).toBe(true);
     expect(isClientMessage({ type: "defense", shield: null })).toBe(true);
     expect(isClientMessage({ type: "fire", contact: true })).toBe(true);
+    // The target of a guidance system is the id of a player or a point of the field, of numbers that are numbers
+    expect(isClientMessage({ type: "fire", guidance: "lazy-boy", target: 2 })).toBe(true);
+    expect(isClientMessage({ type: "fire", guidance: "lazy-boy", target: { x: 640, y: 200.5 } })).toBe(true);
+    for (const target of [
+      { x: 640 },
+      { x: "640", y: 200 },
+      { x: NaN, y: 200 },
+      { x: 640, y: Infinity },
+      { x: 640, y: null },
+      null,
+      [640, 200],
+      "640,200",
+      -1,
+      1.5
+    ]) {
+      expect(isClientMessage({ type: "fire", guidance: "lazy-boy", target }), JSON.stringify(target)).toBe(false);
+    }
     expect(isClientMessage({ type: "fire", contact: "yes" })).toBe(false);
     expect(isClientMessage({ type: "defense" })).toBe(false);
     expect(isClientMessage({ type: "defense", shield: 3 })).toBe(false);
@@ -152,7 +170,8 @@ describe("isClientMessage", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
-          teams: "none"
+          teams: "none",
+          freeMarket: false
         }
       },
       {
@@ -183,7 +202,8 @@ describe("isClientMessage", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
-          teams: "none"
+          teams: "none",
+          freeMarket: false
         }
       },
       { type: "settings", settings: { ...defaultSettings(), viscosity: 21 } },
@@ -203,6 +223,8 @@ describe("isClientMessage", () => {
       { type: "settings", settings: { ...defaultSettings(), extraDirt: "yes" } },
       { type: "settings", settings: { ...defaultSettings(), talkingTanks: "humans" } },
       { type: "settings", settings: { ...defaultSettings(), talkProbability: 101 } },
+      { type: "settings", settings: { ...defaultSettings(), freeMarket: "yes" } },
+      { type: "settings", settings: { ...defaultSettings(), freeMarket: undefined } },
       { type: "settings", settings: { maxPlayers: 8 } },
       { type: "settings", settings: { maxPlayers: 8, rounds: 10 } },
       {
@@ -233,7 +255,8 @@ describe("isClientMessage", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
-          teams: "none"
+          teams: "none",
+          freeMarket: false
         }
       },
       {
@@ -264,7 +287,8 @@ describe("isClientMessage", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
-          teams: "none"
+          teams: "none",
+          freeMarket: false
         }
       },
       {
@@ -295,7 +319,8 @@ describe("isClientMessage", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
-          teams: "none"
+          teams: "none",
+          freeMarket: false
         }
       },
       { type: "kick" },
@@ -358,7 +383,8 @@ describe("isRoomSettings", () => {
         extraDirt: false,
         talkingTanks: "off",
         talkProbability: 100,
-        teams: "none"
+        teams: "none",
+        freeMarket: false
       })
     ).toBe(true);
     expect(
@@ -388,7 +414,8 @@ describe("isRoomSettings", () => {
         extraDirt: false,
         talkingTanks: "off",
         talkProbability: 100,
-        teams: "none"
+        teams: "none",
+        freeMarket: false
       })
     ).toBe(true);
     expect(isRoomSettings({ maxPlayers: 2, rounds: 1 })).toBe(false);
@@ -419,7 +446,8 @@ describe("isRoomSettings", () => {
         extraDirt: false,
         talkingTanks: "off",
         talkProbability: 100,
-        teams: "none"
+        teams: "none",
+        freeMarket: false
       })
     ).toBe(true);
     expect(
@@ -449,7 +477,8 @@ describe("isRoomSettings", () => {
         extraDirt: false,
         talkingTanks: "off",
         talkProbability: 100,
-        teams: "none"
+        teams: "none",
+        freeMarket: false
       })
     ).toBe(true);
     for (const maxWind of [undefined, -1, 501, 0.5, "200"]) {
@@ -485,7 +514,8 @@ describe("isRoomSettings", () => {
         extraDirt: false,
         talkingTanks: "off",
         talkProbability: 100,
-        teams: "none"
+        teams: "none",
+        freeMarket: false
       })
     ).toBe(true);
     expect(
@@ -515,7 +545,8 @@ describe("isRoomSettings", () => {
         extraDirt: false,
         talkingTanks: "off",
         talkProbability: 100,
-        teams: "none"
+        teams: "none",
+        freeMarket: false
       })
     ).toBe(false);
     expect(isRoomSettings({ maxPlayers: 8, rounds: 2.5 })).toBe(false);
@@ -551,7 +582,8 @@ describe("the settings of the economy", () => {
     extraDirt: false,
     talkingTanks: "off",
     talkProbability: 100,
-    teams: "none"
+    teams: "none",
+    freeMarket: false
   };
 
   it("have a chance of 0 to 100 per cent that dirt stays in the air", () => {
@@ -585,7 +617,8 @@ describe("the settings of the economy", () => {
         extraDirt: false,
         talkingTanks: "off",
         talkProbability: 100,
-        teams: "none"
+        teams: "none",
+        freeMarket: false
       })
     ).toBe(true);
     for (const interest of [undefined, -1, 31, 2.5]) expect(isRoomSettings({ ...settings, interest })).toBe(false);
@@ -643,7 +676,8 @@ describe("the walls of a room", () => {
     extraDirt: false,
     talkingTanks: "off",
     talkProbability: 100,
-    teams: "none"
+    teams: "none",
+    freeMarket: false
   };
 
   it("are those of the original: one of the walls, or random or erratic", () => {
@@ -712,6 +746,15 @@ describe("the messages of online rooms", () => {
   });
 });
 
+describe("the turns in the settings", () => {
+  it("are classic, live or synchronous, and nothing else", () => {
+    for (const turns of ["classic", "live", "synchronous"]) {
+      expect(isRoomSettings({ ...defaultSettings(), turns }), turns).toBe(true);
+    }
+    for (const turns of ["fast", "", undefined, 1]) expect(isRoomSettings({ ...defaultSettings(), turns })).toBe(false);
+  });
+});
+
 describe("the version of the protocol", () => {
   /**
    * The fingerprint of the protocol of each version: of everything in protocol.ts from the limits
@@ -758,7 +801,10 @@ describe("the version of the protocol", () => {
     35: "583f6ced0be139df",
     36: "3a509ea9f6ec0de5",
     37: "fb18acd63d136a56",
-    38: "ec590a70e7f8679f"
+    38: "90eeb08c989bf656",
+    39: "b5d80d71a3089c16",
+    40: "df6e137b88ad74fc",
+    41: "977a1f6e1c4917c0"
   };
 
   it("is raised when the protocol changes", () => {

@@ -128,12 +128,14 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
-          teams: "none"
+          teams: "none",
+          freeMarket: false
         },
         players: [],
         screen: true,
         round: 0,
         turn: null,
+        volley: null,
         wind: 0,
         walls: "none",
         alive: [],
@@ -235,7 +237,8 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
-          teams: "none"
+          teams: "none",
+          freeMarket: false
         }
       });
       joinRoom(screen, "Ann");
@@ -390,7 +393,8 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
-          teams: "none"
+          teams: "none",
+          freeMarket: false
         }
       });
       joinRoom(screen, "Ann");
@@ -432,7 +436,8 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
-          teams: "none"
+          teams: "none",
+          freeMarket: false
         }
       });
       expect(state(screen).phase).toBe("playing");
@@ -472,7 +477,8 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
-          teams: "none"
+          teams: "none",
+          freeMarket: false
         }
       });
       expect(state(ann).settings).toEqual({
@@ -501,7 +507,8 @@ describe("Rooms", () => {
         extraDirt: false,
         talkingTanks: "off",
         talkProbability: 100,
-        teams: "none"
+        teams: "none",
+        freeMarket: false
       });
 
       rooms.handle(screen, {
@@ -532,7 +539,8 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
-          teams: "none"
+          teams: "none",
+          freeMarket: false
         }
       });
       expect(errors(screen)).toEqual([{ type: "error", code: "not-allowed", re: "settings" }]);
@@ -562,7 +570,8 @@ describe("Rooms", () => {
         extraDirt: false,
         talkingTanks: "off",
         talkProbability: 100,
-        teams: "none"
+        teams: "none",
+        freeMarket: false
       });
     });
 
@@ -599,7 +608,8 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
-          teams: "none"
+          teams: "none",
+          freeMarket: false
         }
       });
       expect(errors(screen)).toEqual([{ type: "error", code: "wrong-phase", re: "settings" }]);
@@ -652,7 +662,8 @@ describe("Rooms", () => {
             extraDirt: false,
             talkingTanks: "off",
             talkProbability: 100,
-            teams: "none"
+            teams: "none",
+            freeMarket: false
           }
         });
         expect(errors(who)).toEqual([
@@ -689,7 +700,8 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
-          teams: "none"
+          teams: "none",
+          freeMarket: false
         }
       });
       expect(state(screen).players).toHaveLength(2);
@@ -919,7 +931,8 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
-          teams: "none"
+          teams: "none",
+          freeMarket: false
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -973,7 +986,8 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
-          teams: "none"
+          teams: "none",
+          freeMarket: false
         }
       });
       joinRoom(screen, "Ann");
@@ -1096,7 +1110,8 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
-          teams: "none"
+          teams: "none",
+          freeMarket: false
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1336,6 +1351,15 @@ describe("Rooms", () => {
           .filter((part) => part !== undefined)
           .sort((a, b) => a - b)
       ).toEqual(Array.from({ length: bombs }, (_, part) => part));
+      // The last, large ball is told as an explosion of the weapon, twice as large as the first. While it waits
+      // for the bombs it is not in the air: only the Funky Bomb and its bombs are told as projectiles
+      const whole = blasts.filter((blast) => blast.part === undefined);
+      expect(whole.map((blast) => blast.radius)).toEqual([40, 80]);
+      expect(blasts[blasts.length - 1]).toMatchObject({ x: whole[0].x, y: whole[0].y, radius: 80 });
+      const funky = all(screen, "shots").flatMap((message) =>
+        message.shots.filter((shot) => shot.weapon === "funky-bomb")
+      );
+      expect(new Set(funky.map((shot) => shot.id)).size).toBe(1 + bombs);
     });
 
     it("tells a roller as landed once it rolls, so that only its flight is traced", () => {
@@ -1530,7 +1554,8 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
-          teams: "none"
+          teams: "none",
+          freeMarket: false
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1578,7 +1603,8 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
-          teams: "none"
+          teams: "none",
+          freeMarket: false
         }
       } as never);
     });
@@ -1686,7 +1712,8 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
-          teams: "none"
+          teams: "none",
+          freeMarket: false
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -1824,7 +1851,8 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
-          teams: "none"
+          teams: "none",
+          freeMarket: false
         }
       });
       const ann = joinRoom(screen, "Ann");
@@ -2065,7 +2093,8 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
-          teams: "none"
+          teams: "none",
+          freeMarket: false
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -2073,6 +2102,314 @@ describe("Rooms", () => {
       rooms.handle(ann, { type: "fire" });
       rooms.handle(bob, { type: "fire" });
       expect(errors(ann).concat(errors(bob))).toEqual([]);
+    });
+  });
+
+  describe("the synchronous mode", () => {
+    /** A game of three in the synchronous mode. With cash the shop opens before the first round. */
+    const startSynchronous = (cash = 0) => {
+      if (cash > 0) rooms = createRooms({ kit: true });
+      const screen = createRoom();
+      const players = ["Ann", "Bob", "Cat"].map((name) => joinRoom(screen, name));
+      rooms.handle(screen, {
+        type: "settings",
+        settings: { ...defaultSettings(), turns: "synchronous", maxWind: 0, cash, tunnelling: false }
+      });
+      rooms.handle(screen, { type: "start" });
+      return { screen, players };
+    };
+    /** Sets a shot that lands far from every tank, and gets ready. */
+    const fireAway = (who: Member) => {
+      rooms.handle(who, { type: "aim", angle: 90, power: 0 });
+      rooms.handle(who, { type: "aim", angle: 45, power: 40 });
+      rooms.handle(who, { type: "fire" });
+    };
+    const flying = (screen: Member) => all(screen, "shots").at(-1)?.shots ?? [];
+
+    it("lets everyone set a shot from the start of a round, with one time for all and nobody's turn", () => {
+      const { screen, players } = startSynchronous();
+      expect(state(screen)).toMatchObject({ turn: null, volley: { time: 45000, ready: [] } });
+      for (const player of players) expect(state(player).volley).toEqual(state(screen).volley);
+    });
+
+    it("makes a player who fires ready, and fires nothing before everyone is ready", () => {
+      const { screen, players } = startSynchronous();
+      const [ann, bob, cat] = players;
+      fireAway(bob);
+      vi.advanceTimersByTime(1000);
+      fireAway(ann);
+      expect(state(screen).volley).toEqual({ time: 44000, ready: [1, 0] });
+      expect(flying(screen)).toEqual([]);
+      // Nothing is used up before the shot goes off
+      rooms.handle(cat, { type: "weapon", weapon: "missile" });
+      expect(last(ann, "weapons").counts.missile).toBe(last(cat, "weapons").counts.missile);
+
+      fireAway(cat);
+      // The time stops, and all the shots are in the air at the same time
+      expect(state(screen).volley).toBeNull();
+      vi.advanceTimersByTime(50);
+      expect(
+        flying(screen)
+          .map((shot) => shot.owner)
+          .sort()
+      ).toEqual([0, 1, 2]);
+      expect(flying(screen).find((shot) => shot.owner === 2)?.weapon).toBe("missile");
+      expect(errors(ann).concat(errors(bob), errors(cat))).toEqual([]);
+    });
+
+    it("does not let a player who is ready take it back, fire again or change the shot", () => {
+      const { screen, players } = startSynchronous();
+      const [ann] = players;
+      rooms.handle(ann, { type: "aim", angle: 45, power: 40 });
+      rooms.handle(ann, { type: "fire" });
+      rooms.handle(ann, { type: "fire" });
+      rooms.handle(ann, { type: "aim", angle: 120, power: 900 });
+      rooms.handle(ann, { type: "weapon", weapon: "baby-nuke" });
+      expect(errors(ann)).toEqual([
+        { type: "error", code: "not-your-turn", re: "fire" },
+        { type: "error", code: "not-your-turn", re: "aim" },
+        { type: "error", code: "not-your-turn", re: "weapon" }
+      ]);
+      expect(last(ann, "weapons").selected).toBe("baby-missile");
+      rooms.handle(screen, { type: "host", room: state(screen).room, hostKey: last(screen, "created").hostKey });
+      expect(last(screen, "field").field.tanks[0]).toMatchObject({ angle: 45, power: 40 });
+      expect(state(screen).volley!.ready).toEqual([0]);
+    });
+
+    it("shows the aims of the others while the shots are set", () => {
+      const { screen, players } = startSynchronous();
+      rooms.handle(players[1], { type: "aim", angle: 33, power: 250 });
+      expect(last(screen, "aim")).toEqual({ type: "aim", id: 1, angle: 33, power: 250 });
+    });
+
+    it("lets everyone set a shot again when everything has landed, and nobody fire meanwhile", () => {
+      const { screen, players } = startSynchronous();
+      for (const player of players) fireAway(player);
+      rooms.handle(players[0], { type: "fire" });
+      expect(errors(players[0])).toEqual([{ type: "error", code: "not-your-turn", re: "fire" }]);
+      vi.advanceTimersByTime(5000);
+      expect(flying(screen)).toEqual([]);
+      expect(state(screen).volley).toMatchObject({ ready: [] });
+      expect(state(screen).volley!.time).toBeGreaterThan(40000);
+
+      // Everyone gets as many shots: a second volley goes as the first
+      for (const player of players) fireAway(player);
+      expect(state(screen).volley).toBeNull();
+      vi.advanceTimersByTime(50);
+      expect(flying(screen)).toHaveLength(3);
+      expect(errors(players[1]).concat(errors(players[2]))).toEqual([]);
+    });
+
+    it("fires the shots of those who are ready when the time ends: the others do not fire, as a turn that is skipped", () => {
+      const { screen, players } = startSynchronous();
+      fireAway(players[1]);
+      vi.advanceTimersByTime(44999);
+      expect(state(screen).volley!.ready).toEqual([1]);
+      vi.advanceTimersByTime(51);
+      expect(state(screen).volley).toBeNull();
+      expect(flying(screen).map((shot) => shot.owner)).toEqual([1]);
+      vi.advanceTimersByTime(5000);
+      expect(state(screen).volley).toMatchObject({ ready: [] });
+    });
+
+    it("starts the time again when nobody was ready", () => {
+      const { screen } = startSynchronous();
+      vi.advanceTimersByTime(45000);
+      expect(state(screen).volley).toEqual({ time: 45000, ready: [] });
+      expect(flying(screen)).toEqual([]);
+      vi.advanceTimersByTime(45000);
+      expect(state(screen).volley).toEqual({ time: 45000, ready: [] });
+    });
+
+    it("does not wait for a tank that has been destroyed", () => {
+      const { screen, players } = startSynchronous();
+      const [ann, bob, cat] = players;
+      // Ann destroys herself: a shot straight up comes down on the tank
+      rooms.handle(ann, { type: "weapon", weapon: "baby-nuke" });
+      rooms.handle(ann, { type: "aim", angle: 90, power: 100 });
+      rooms.handle(ann, { type: "fire" });
+      fireAway(bob);
+      fireAway(cat);
+      untilStill();
+      expect(state(screen).alive).toEqual([1, 2]);
+      expect(state(screen).volley).toMatchObject({ ready: [] });
+
+      rooms.handle(ann, { type: "fire" });
+      expect(errors(ann)).toEqual([{ type: "error", code: "destroyed", re: "fire" }]);
+      fireAway(bob);
+      expect(state(screen).volley!.ready).toEqual([1]);
+      fireAway(cat);
+      expect(state(screen).volley).toBeNull();
+      vi.advanceTimersByTime(50);
+      expect(
+        flying(screen)
+          .map((shot) => shot.owner)
+          .sort()
+      ).toEqual([1, 2]);
+    });
+
+    it("fires the volley when the last one who was not ready leaves, is removed or retreats", () => {
+      for (const how of ["leave", "kick", "retreat"] as const) {
+        const { screen, players } = startSynchronous();
+        const [ann, bob, cat] = players;
+        fireAway(ann);
+        fireAway(bob);
+        if (how === "kick") rooms.handle(screen, { type: "kick", id: 2 });
+        else rooms.handle(cat, { type: how });
+        expect(state(screen).volley, how).toBeNull();
+        vi.advanceTimersByTime(50);
+        expect(
+          flying(screen)
+            .filter((shot) => shot.weapon === "baby-missile")
+            .map((shot) => shot.owner)
+            .sort(),
+          how
+        ).toEqual([0, 1]);
+      }
+    });
+
+    it("drops the shot of a player who leaves after getting ready", () => {
+      const { screen, players } = startSynchronous();
+      const [ann, bob, cat] = players;
+      fireAway(ann);
+      rooms.handle(ann, { type: "leave" });
+      expect(state(screen).volley!.ready).toEqual([]);
+      fireAway(bob);
+      fireAway(cat);
+      vi.advanceTimersByTime(50);
+      expect(
+        flying(screen)
+          .map((shot) => shot.owner)
+          .sort()
+      ).toEqual([1, 2]);
+    });
+
+    it("lets a player use what is used on one's own turn before it is ready, and not after", () => {
+      const { screen, players } = startSynchronous(100000);
+      const [ann, bob, cat] = players;
+      for (const weapon of ["shield", "fuel"]) rooms.handle(ann, { type: "buy", weapon });
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      expect(state(screen)).toMatchObject({ phase: "playing", volley: { ready: [] } });
+
+      rooms.handle(ann, { type: "use", item: "shield" });
+      rooms.handle(ann, { type: "parachutes", deployed: false });
+      expect(last(ann, "energy").shield).toBe(100);
+      expect(last(ann, "weapons").parachutes.deployed).toBe(false);
+      expect(errors(ann)).toEqual([]);
+
+      fireAway(ann);
+      rooms.handle(ann, { type: "use", item: "shield" });
+      rooms.handle(ann, { type: "lower" });
+      rooms.handle(ann, { type: "parachutes", deployed: true });
+      rooms.handle(ann, { type: "move", direction: 1 });
+      rooms.handle(ann, { type: "retreat" });
+      const refused = ["use", "lower", "parachutes", "move", "retreat"].map((re) => ({
+        type: "error",
+        code: "not-your-turn",
+        re
+      }));
+      expect(errors(ann)).toEqual(refused);
+      expect(last(ann, "weapons").counts.shield).toBe(2);
+
+      // And nobody while the shots are in the air
+      fireAway(bob);
+      fireAway(cat);
+      rooms.handle(bob, { type: "retreat" });
+      expect(errors(bob)).toEqual([{ type: "error", code: "not-your-turn", re: "retreat" }]);
+      vi.advanceTimersByTime(5000);
+      rooms.handle(ann, { type: "lower" });
+      expect(last(ann, "energy").shield).toBe(0);
+      expect(errors(ann)).toEqual(refused);
+    });
+
+    it("keeps a guidance system whose target has gone before the shots go off", () => {
+      const { screen, players } = startSynchronous(100000);
+      const [ann, bob, cat] = players;
+      rooms.handle(ann, { type: "buy", weapon: "lazy-boy" });
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      const had = last(ann, "weapons").counts["lazy-boy"];
+
+      rooms.handle(ann, { type: "aim", angle: 45, power: 40 });
+      rooms.handle(ann, { type: "fire", guidance: "lazy-boy", target: 1 });
+      rooms.handle(bob, { type: "leave" });
+      fireAway(cat);
+      expect(state(screen).volley).toBeNull();
+      vi.advanceTimersByTime(50);
+      expect(flying(screen).map((shot) => shot.owner)).toEqual([0, 2]);
+      expect(last(ann, "weapons").counts["lazy-boy"]).toBe(had);
+    });
+
+    it("uses up a guidance system that steers a shot of the volley", () => {
+      const { players } = startSynchronous(100000);
+      const [ann, bob, cat] = players;
+      rooms.handle(ann, { type: "buy", weapon: "lazy-boy" });
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      const had = last(ann, "weapons").counts["lazy-boy"];
+
+      rooms.handle(ann, { type: "fire", guidance: "lazy-boy", target: 1 });
+      expect(last(ann, "weapons").counts["lazy-boy"]).toBe(had);
+      fireAway(bob);
+      fireAway(cat);
+      expect(last(ann, "weapons").counts["lazy-boy"]).toBe(had - 1);
+    });
+
+    it("keeps a point of the field as the target of a guidance system until the shots go off", () => {
+      const { players } = startSynchronous(100000);
+      const [ann, bob, cat] = players;
+      rooms.handle(ann, { type: "buy", weapon: "lazy-boy" });
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      const had = last(ann, "weapons").counts["lazy-boy"];
+
+      rooms.handle(ann, { type: "fire", guidance: "lazy-boy", target: { x: 600, y: 100 } });
+      expect(all(ann, "error")).toEqual([]);
+      fireAway(bob);
+      fireAway(cat);
+      expect(last(ann, "weapons").counts["lazy-boy"]).toBe(had - 1);
+    });
+
+    it("ends the round when one tank is left, and lets everyone set a shot in the next round", () => {
+      const screen = createRoom();
+      const players = [joinRoom(screen, "Ann"), joinRoom(screen, "Bob")];
+      rooms.handle(screen, {
+        type: "settings",
+        settings: { ...defaultSettings(), turns: "synchronous", maxWind: 0 }
+      });
+      rooms.handle(screen, { type: "start" });
+      rooms.handle(players[0], { type: "weapon", weapon: "baby-nuke" });
+      rooms.handle(players[0], { type: "aim", angle: 90, power: 100 });
+      rooms.handle(players[0], { type: "fire" });
+      fireAway(players[1]);
+      untilStill();
+
+      expect(last(screen, "roundOver")).toEqual({ type: "roundOver", round: 1, winner: 1 });
+      expect(state(screen).volley).toBeNull();
+      rooms.handle(players[1], { type: "fire" });
+      expect(errors(players[1])).toEqual([{ type: "error", code: "wrong-phase", re: "fire" }]);
+      vi.advanceTimersByTime(5000);
+      expect(state(screen)).toMatchObject({ round: 2, turn: null, volley: { time: 45000, ready: [] } });
+    });
+
+    it("tells a player who returns who is ready and how much time is left", () => {
+      const { players } = startSynchronous();
+      const { room, playerKey } = last(players[0], "joined");
+      fireAway(players[0]);
+      rooms.disconnect(players[0]);
+      vi.advanceTimersByTime(10000);
+
+      const again = member("Ann again");
+      rooms.handle(again, { type: "resume", room, playerKey });
+      expect(state(again).volley).toEqual({ time: 35000, ready: [0] });
+    });
+
+    it("has no volley in the classic and the live mode", () => {
+      for (const turns of ["classic", "live"] as const) {
+        const screen = createRoom();
+        joinRoom(screen, "Ann");
+        joinRoom(screen, "Bob");
+        rooms.handle(screen, { type: "settings", settings: { ...defaultSettings(), turns, maxWind: 0 } });
+        rooms.handle(screen, { type: "start" });
+        expect(state(screen).volley, turns).toBeNull();
+      }
     });
   });
 
@@ -2109,7 +2446,8 @@ describe("Rooms", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
-          teams: "none"
+          teams: "none",
+          freeMarket: false
         }
       });
       rooms.handle(screen, { type: "start" });
@@ -2362,6 +2700,7 @@ describe("Rooms", () => {
           talkingTanks: "off",
           talkProbability: 100,
           teams: "none",
+          freeMarket: false,
           ...more
         }
       });
@@ -2664,7 +3003,8 @@ describe("Rooms", () => {
         extraDirt: false,
         talkingTanks: "off",
         talkProbability: 100,
-        teams: "none"
+        teams: "none",
+        freeMarket: false
       });
       const [ann] = players;
       rooms.handle(ann, { type: "buy", weapon: "nuke" });
@@ -2775,6 +3115,76 @@ describe("Rooms", () => {
       expect(state(screen).players.map((player) => player.score)).toEqual([18500, 18500, 21000]);
     });
 
+    it("leaves the prices alone without Free Market, and tells none with the shop", () => {
+      const { screen, players } = startGame(100000);
+      const [ann, bob] = players;
+      expect(state(screen).shop).toEqual({ time: 60000, ready: [] });
+      for (const player of players) rooms.handle(player, { type: "buy", weapon: "missile" });
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      destroySelf(ann);
+      destroySelf(bob);
+      vi.advanceTimersByTime(5000);
+      expect(state(screen)).toMatchObject({ phase: "shop", round: 1 });
+      expect(state(screen).shop).not.toHaveProperty("prices");
+      const before = money(screen, 0);
+      rooms.handle(ann, { type: "buy", weapon: "missile" });
+      expect(before - money(screen, 0)).toBe(1875);
+    });
+
+    it("moves the prices by the demand with Free Market: between the rounds, and for one game", () => {
+      const { screen, players } = startGame(100000, { freeMarket: true, rounds: 2 });
+      const [ann, bob] = players;
+      // The market of a game starts at the list prices, and the shop tells the prices of the day
+      expect(state(screen).shop?.prices).toMatchObject({ missile: 1875, tracer: 10 });
+      expect(state(screen).shop?.prices).not.toHaveProperty("auto-defense");
+      for (const player of players) rooms.handle(player, { type: "buy", weapon: "missile" });
+      // The prices do not move while the shop is open
+      expect(state(screen).shop?.prices).toMatchObject({ missile: 1875 });
+      expect(money(screen, 0)).toBe(98125);
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      destroySelf(ann);
+      destroySelf(bob);
+      vi.advanceTimersByTime(5000);
+      expect(state(screen)).toMatchObject({ phase: "shop", round: 1 });
+
+      // Everyone bought Missiles and nobody Tracers: the first cost more by the most a price moves at a time, the others less
+      expect(state(screen).shop?.prices).toMatchObject({ missile: 2156, tracer: 9 });
+      const before = money(screen, 0);
+      rooms.handle(ann, { type: "buy", weapon: "missile" });
+      expect(before - money(screen, 0)).toBe(2156);
+      // What is sold is paid four fifths of the price of the day
+      rooms.handle(ann, { type: "sell", weapon: "missile" });
+      expect(money(screen, 0)).toBe(before - 2156 + 1724);
+      expect(errors(ann)).toEqual([]);
+
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      destroySelf(ann);
+      destroySelf(bob);
+      vi.advanceTimersByTime(5000);
+      expect(state(screen).phase).toBe("finished");
+      // The next game of the room has a new market
+      rooms.handle(screen, { type: "lobby" });
+      rooms.handle(screen, { type: "start" });
+      expect(state(screen)).toMatchObject({ phase: "shop", round: 0 });
+      expect(state(screen).shop?.prices).toMatchObject({ missile: 1875, tracer: 10 });
+    });
+
+    it("counts the net worth of Greedy scoring at the prices of the day with Free Market", () => {
+      const { screen, players } = startGame(20000, { scoring: "greedy", freeMarket: true, interest: 0 });
+      const [ann, bob, cid] = players;
+      rooms.handle(cid, { type: "buy", weapon: "lazy-boy" });
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      destroySelf(ann);
+      destroySelf(bob);
+      // During the round the Lazy Boy is worth four fifths of its list price, as without a market
+      expect(state(screen).players.map((player) => player.score)).toEqual([18500, 18500, 21000]);
+      vi.advanceTimersByTime(5000);
+      // One of three bought a bundle: the price heads for its list price, and has not moved
+      const price = state(screen).shop!.prices!["lazy-boy"];
+      expect(price).toBe(20000);
+      expect(state(screen).players[2].score).toBe(5000 + price * 0.8);
+    });
+
     it("lets nobody new join while the shop is open: the game has started", () => {
       const { screen } = startGame(10000);
       expect(state(screen).phase).toBe("shop");
@@ -2871,6 +3281,44 @@ describe("Rooms", () => {
       expect(last(ann, "weapons").counts["lazy-boy"]).toBe(1);
       untilStill();
       expect(energyOf()).toBeLessThan(before);
+    });
+
+    it("fires with a guidance system at a point of the field, which has to be inside it", () => {
+      const { screen, players } = startGame(100000);
+      const [ann] = players;
+      for (const weapon of ["lazy-boy", "ballistic-guidance"]) rooms.handle(ann, { type: "buy", weapon });
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      expect(state(screen).phase).toBe("playing");
+      const { field } = last(screen, "field");
+
+      // A point beside the field is no target
+      for (const target of [
+        { x: -1, y: 100 },
+        { x: field.width + 1, y: 100 },
+        { x: 100, y: -1 },
+        { x: 100, y: field.height + 1 }
+      ]) {
+        rooms.handle(ann, { type: "fire", guidance: "lazy-boy", target });
+      }
+      expect(errors(ann)).toEqual(Array(4).fill({ type: "error", code: "not-allowed", re: "fire" }));
+      expect(last(ann, "weapons").counts["lazy-boy"]).toBe(2);
+
+      // A Lazy Boy goes off exactly at the point, here high in the sky over the tank that fired it
+      const tank = field.tanks.find((candidate) => candidate.id === 0)!;
+      const point = { x: Math.round(tank.x), y: 20 };
+      rooms.handle(ann, { type: "fire", guidance: "lazy-boy", target: point });
+      expect(last(ann, "weapons").counts["lazy-boy"]).toBe(1);
+      untilStill();
+      expect(last(screen, "explode")).toMatchObject(point);
+      vi.advanceTimersByTime(20000);
+
+      // Ballistic Guidance chooses the power for a point too, and tells it
+      const aside = tank.x < field.width / 2 ? 1 : -1;
+      const ground = { x: Math.round(tank.x + aside * 300), y: Math.round(tank.y) };
+      rooms.handle(ann, { type: "aim", angle: aside === 1 ? 60 : 120, power: 0 });
+      rooms.handle(ann, { type: "fire", guidance: "ballistic-guidance", target: ground });
+      expect(last(ann, "weapons").counts["ballistic-guidance"]).toBe(1);
+      expect(last(ann, "aim").power).toBeGreaterThan(0);
     });
 
     it("puts up a force shield, which those who show the field see as one that deflects", () => {

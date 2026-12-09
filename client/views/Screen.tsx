@@ -52,7 +52,8 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
   // The settings as they will be once what was just clicked has gone through the server: a click
   // changes these, so that several quick clicks are not all counted from the same old settings
   const wanted = useRef<RoomState["settings"] | null>(null);
-  const turnTime = useCountdown(state?.turn ? state.turn.time : null, state);
+  // The clock of a turn of the classic mode, or of the time to get ready in the synchronous mode
+  const turnTime = useCountdown(state?.turn ? state.turn.time : state?.volley ? state.volley.time : null, state);
   const shopTime = useCountdown(state?.shop ? state.shop.time : null, state);
 
   const stop = (reason: Problem) => {
@@ -154,6 +155,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
             bubbles={bubbles}
             action={action}
             turn={state.turn?.player}
+            ready={state.volley?.ready}
             wind={state.wind}
             walls={state.walls}
             teams={teams}
@@ -172,6 +174,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
               <li key={player.id}>
                 {player.name}
                 {!player.connected && " (disconnected)"}
+                {state.volley?.ready.includes(player.id) && " (ready)"}
                 {tank && <span aria-label={`Energy of ${player.name}`}>{tank.energy}</span>}
                 {bubbles[player.id] !== undefined && (
                   <span aria-label={`Speech bubble of ${player.name}`}>{bubbles[player.id]}</span>
@@ -196,6 +199,12 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
         {state.turn && !result && (
           <p className="game__turn" role="status" aria-label="Turn">
             {players.find((player) => player.id === state.turn?.player)?.name}
+            {turnTime !== null && turnTime > 0 && <span>{turnTime}</span>}
+          </p>
+        )}
+        {state.volley && !result && (
+          <p className="game__turn" role="status" aria-label="Ready">
+            {state.volley.ready.length} of {state.alive.length} ready
             {turnTime !== null && turnTime > 0 && <span>{turnTime}</span>}
           </p>
         )}

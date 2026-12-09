@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { defaultSettings, RoomState, ServerMessage } from "../../shared/protocol";
 import { createField } from "../../shared/sim/field";
+import { EXPLOSION_GROWTH, explosionTime, funkyFlight, funkyUp } from "../../shared/sim/shots";
 import { noAction } from "../components/Field";
 import { Api } from "./useApiConnection";
 import { useFieldView } from "./useFieldView";
@@ -16,7 +17,8 @@ const heard = vi.hoisted(() => {
     "plasma",
     "burn",
     "zap",
-    "whine",
+    "chirp",
+    "funkyBall",
     "fall",
     "destroyed",
     "shieldHit",
@@ -55,6 +57,7 @@ describe("useFieldView", () => {
       screen: false,
       round: 1,
       turn: null,
+      volley: null,
       wind: 0,
       walls: "none",
       alive: [],
@@ -139,7 +142,17 @@ describe("useFieldView", () => {
       });
     });
     expect(heard.launch.mock.calls).toEqual([["pop"]]);
-    expect(heard.flight).toHaveBeenLastCalledWith(expect.any(Number));
+    // The tone of the original: 1,010 Hz where the shot left, the top of the tank, and higher above it
+    const pitch = heard.flight.mock.calls[heard.flight.mock.calls.length - 1][0] as number;
+    expect(pitch).toBeGreaterThan(1010);
+    expect(pitch).toBeLessThan(1400);
+    act(() =>
+      receive({
+        type: "shots",
+        shots: [{ id: 1, owner: 0, weapon: "baby-missile", x: first.x + 50, y: first.y - 340 }]
+      })
+    );
+    expect(heard.flight.mock.calls[heard.flight.mock.calls.length - 1][0]).toBeGreaterThan(pitch + 500);
 
     // An explosion destroys the other tank and takes the ground from under it: it is heard to break and to fall
     act(() => {
@@ -193,6 +206,42 @@ describe("useFieldView", () => {
     expect(result.current.field?.terrain[x]).toEqual([top + 11, field.height]);
     // The terrain that was shown before is not changed: it may still be being drawn
     expect(field.terrain[x]).toEqual([top, field.height]);
+
+    // A Funky Bomb: each of its balls is heard as it grows, each bomb chirps once as it is thrown, and the last
+    // ball roars as a Baby Nuke for as long as it is shown. None of it is the rumble of an explosion
+    Object.values(heard).forEach((sound) => sound.mockClear());
+    const bomb = { owner: 0, weapon: "funky-bomb" };
+    act(() => {
+      receive({ type: "shots", shots: [{ ...bomb, id: 20, x: 600, y: 380 }] });
+      receive({ type: "explode", x: 600, y: 400, radius: 40, weapon: "funky-bomb" });
+      receive({ type: "shots", shots: [] });
+    });
+    expect(heard.funkyBall).toHaveBeenCalledTimes(1);
+    expect(heard.funkyBall.mock.calls[0][0]).toBeCloseTo((explosionTime(40) * EXPLOSION_GROWTH) / 1000);
+    expect(heard.chirp).not.toHaveBeenCalled();
+    act(() => {
+      receive({ type: "shots", shots: [{ ...bomb, id: 21, part: 0, x: 610, y: 340 }] });
+      receive({ type: "shots", shots: [{ ...bomb, id: 21, part: 0, x: 620, y: 300 }] });
+    });
+    // As long as the bomb flies, by how high the Funky Bomb went off; and the flight tone is silent for it
+    expect(heard.chirp).toHaveBeenCalledTimes(1);
+    expect(heard.chirp.mock.calls[0][0]).toBeCloseTo(funkyFlight(field, funkyUp(field, 400)));
+    expect(heard.chirp.mock.calls[0][1]).toBeGreaterThanOrEqual(1);
+    expect(heard.flight).toHaveBeenLastCalledWith(null);
+    act(() => {
+      receive({ type: "explode", x: 640, y: 400, radius: 30, weapon: "funky-bomb", part: 0 });
+      receive({ type: "shots", shots: [] });
+    });
+    expect(heard.funkyBall).toHaveBeenCalledTimes(2);
+    // The trace of the bomb goes from where the Funky Bomb went off to where the bomb did
+    const arc = result.current.action.traces.get(21)!;
+    expect(arc.points[0]).toEqual({ x: 600, y: 400 });
+    expect(arc.told).toHaveLength(4);
+    expect(arc.told![3]).toEqual({ x: 640, y: 400 });
+    act(() => receive({ type: "explode", x: 600, y: 400, radius: 80, weapon: "funky-bomb" }));
+    expect(heard.nuke.mock.calls).toEqual([[80, explosionTime(80, "funky-bomb", true) / 1000]]);
+    expect(heard.funkyBall).toHaveBeenCalledTimes(2);
+    expect(heard.explode).not.toHaveBeenCalled();
 
     // Lightning is thunder, and a beam of a weapon is not
     act(() => {

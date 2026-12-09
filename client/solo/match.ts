@@ -1,5 +1,6 @@
 import Rooms, { RoomsOptions } from "../../server/rooms";
 import {
+  ClientMessage,
   DEFAULT_TANK,
   RoomSettings,
   RoomState,
@@ -48,6 +49,34 @@ export const DEFAULT_KINDS: readonly ComputerChoice[] = [
 
 const humanIsOut = (field: FieldState) => field.tanks.some((tank) => tank.id === 0 && tank.energy <= 0);
 
+/** What plays a tank: the player, or a computer of a kind. */
+export type Control = "human" | ComputerChoice;
+
+/** A tank in the list of Reassign Players: whose it is, and what plays it now. */
+export interface Assignment {
+  id: number;
+  name: string;
+  /** Whether it is the tank the player started with: only that one can be played by the player. */
+  own: boolean;
+  control: Control;
+}
+
+/** What the player cannot do while a computer plays its tank: everything that drives the tank or shops for it. */
+const DRIVES: readonly ClientMessage["type"][] = [
+  "aim",
+  "weapon",
+  "fire",
+  "use",
+  "lower",
+  "defense",
+  "parachutes",
+  "move",
+  "retreat",
+  "buy",
+  "sell",
+  "ready"
+];
+
 /**
  * A private rules-engine instance for one browser tab. Its members never have network connections.
  *
@@ -74,18 +103,27 @@ export function createSoloMatch(
     ...roomOptions
   } = options ?? {};
   // The rules run the flights faster and the computers think for a shorter time, but in the same order
-  const hurried = (current: FieldState) => fastComputers && humanIsOut(current);
+  // and so does a round that the player has turned over to a computer
+  const hurried = (current: FieldState) => fastComputers && (controls.has(0) || humanIsOut(current));
   const listeners = new Set<(message: ServerMessage) => void>();
   const random = createRandom(options?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0]);
   const chosen = Array.from({ length: settings.maxPlayers - 1 }, (_, index) =>
     typeof choices === "string" ? choices : (choices[index] ?? DEFAULT_KINDS[index % DEFAULT_KINDS.length])
   );
-  /** The kind of each opponent, by the id of its player (the human is 0). What an Unknown is stays here: nothing shows it. */
-  const kinds: ComputerKind[] = drawKinds(chosen, random);
-  const kindOf = (id: number) => kinds[id - 1] ?? "tosser";
   // A computer player has the name of its kind, as in the original; an Unknown does not tell
-  const bots = chosen.map((choice, index) => `${choice === "unknown" ? "Computer" : KIND_NAMES[choice]} ${index + 1}`);
+  const nameOf = (choice: ComputerChoice, id: number) =>
+    `${choice === "unknown" ? "Computer" : KIND_NAMES[choice]} ${id}`;
+  const bots = chosen.map((choice, index) => nameOf(choice, index + 1));
   const members = [HUMAN, ...bots];
+  /**
+   * The tanks a computer plays, by the id of the player (the human is 0, and is here while a computer plays its
+   * tank): what it was set to, and the kind it is. What an Unknown is stays here: nothing shows it.
+   */
+  const controls = new Map<number, { choice: ComputerChoice; kind: ComputerKind }>();
+  drawKinds(chosen, random).forEach((kind, index) => controls.set(index + 1, { choice: chosen[index], kind }));
+  const kindOf = (id: number) => controls.get(id)?.kind ?? "tosser";
+  /** The names as they are now: a tank whose computer was changed has the name of the new one. The rules keep the first. */
+  const names = new Map<number, string>();
   /** For the Cyborgs: the energy each computer tank had last, who had shots in the air last, and who has hurt whom in this round. */
   const energies = new Map<number, number>();
   const attackers = new Map<number, Set<number>>();
@@ -107,6 +145,8 @@ export function createSoloMatch(
 
   const deliver = (message: ServerMessage) => {
     const snapshot = structuredClone(message);
+    if (snapshot.type === "room")
+      for (const player of snapshot.state.players) player.name = names.get(player.id) ?? player.name;
     queueMicrotask(() => {
       if (!closed) listeners.forEach((listener) => listener(snapshot));
     });
@@ -115,25 +155,26 @@ export function createSoloMatch(
   const rules = new Rooms<string>(
     (member, message) => {
       if (closed) return;
-      if (member !== HUMAN) {
-        if (message.type === "weapons") botWeapons.set(member, { ...message.counts });
-        if (message.type === "energy") {
-          // Nothing tells a tank who hurt it: it blames those whose shots were in the air last
-          const id = members.indexOf(member);
-          if (message.energy < (energies.get(id) ?? message.energy)) {
-            const blamed = attackers.get(id) ?? new Set<number>();
-            for (const owner of flying) if (owner !== id) blamed.add(owner);
-            attackers.set(id, blamed);
-          }
-          energies.set(id, message.energy);
+      // Kept for the tank of the player too: a computer that is given it knows what it has
+      if (message.type === "weapons") botWeapons.set(member, { ...message.counts });
+      if (message.type === "energy") {
+        // Nothing tells a tank who hurt it: it blames those whose shots were in the air last
+        const id = members.indexOf(member);
+        if (message.energy < (energies.get(id) ?? message.energy)) {
+          const blamed = attackers.get(id) ?? new Set<number>();
+          for (const owner of flying) if (owner !== id) blamed.add(owner);
+          attackers.set(id, blamed);
         }
-        if (message.type === "reload") {
-          reloadUntil.set(member, Date.now() + message.time);
+        energies.set(id, message.energy);
+      }
+      if (message.type === "reload") {
+        reloadUntil.set(member, Date.now() + message.time);
+        if (controls.has(members.indexOf(member))) {
           cancelBot(members.indexOf(member));
           queueMicrotask(advanceBots);
         }
-        return;
       }
+      if (member !== HUMAN) return;
       if (message.type === "joined") identity = message;
       if (message.type === "token") token = message.token;
       if (message.type === "room") {
@@ -159,7 +200,8 @@ export function createSoloMatch(
       if (settings.turns === "classic" && message.type === "explode" && message.part === undefined) {
         for (const attempt of active.values()) attempt.impactX = message.x;
       }
-      if (message.type === "shots") {
+      // While the shots of the synchronous mode are set, what flies is not a shot of anyone who is ready
+      if (message.type === "shots" && !state?.volley) {
         if (message.shots.length > 0) flying = [...new Set(message.shots.map(({ owner }) => owner))];
         for (const [shooter, attempt] of active) {
           const shot = message.shots.find(({ owner }) => owner === shooter);
@@ -187,26 +229,32 @@ export function createSoloMatch(
     pending.delete(id);
   }
 
+  /** A computer player does its shopping and is ready. */
+  function shopFor(id: number) {
+    const member = members[id];
+    const counts = botWeapons.get(member) ?? {};
+    const self = state?.players.find((player) => player.id === id);
+    // With Corporate teams the money is that of the whole team: a computer player spends its share of it
+    // at the most, so that it does not empty the account before its teammates have bought
+    const sharing =
+      self && state && teamsInPlay(settings.teams, state.players) === "corporate"
+        ? state.players.filter((player) => player.team === self.team).length
+        : 1;
+    const money = Math.floor((self?.money ?? 0) / sharing);
+    // Without Computers Buy a computer player keeps its money, and fires what it has
+    // With Free Market the computers pay the prices of the day, as everyone does
+    const wanted = computersBuy
+      ? chooseShopping(kindOf(id), money, settings.armsLevel, counts, random, state?.shop?.prices)
+      : [];
+    for (const item of wanted) rules.handle(member, { type: "buy", weapon: item });
+    rules.handle(member, { type: "ready" });
+  }
+
   function advanceBots() {
     if (closed || !state) return;
     if (state.phase === "shop" && !shopProcessed) {
       shopProcessed = true;
-      for (const bot of bots) {
-        const counts = botWeapons.get(bot) ?? {};
-        const kind = kindOf(members.indexOf(bot));
-        const self = state.players.find((player) => members[player.id] === bot);
-        // With Corporate teams the money is that of the whole team: a computer player spends its share of it
-        // at the most, so that it does not empty the account before its teammates have bought
-        const sharing =
-          self && teamsInPlay(settings.teams, state.players) === "corporate"
-            ? state.players.filter((player) => player.team === self.team).length
-            : 1;
-        const money = Math.floor((self?.money ?? 0) / sharing);
-        // Without Computers Buy a computer player keeps its money, and fires what it has
-        const wanted = computersBuy ? chooseShopping(kind, money, settings.armsLevel, counts, random) : [];
-        for (const item of wanted) rules.handle(bot, { type: "buy", weapon: item });
-        rules.handle(bot, { type: "ready" });
-      }
+      for (const id of [...controls.keys()].sort((a, b) => a - b)) shopFor(id);
     }
 
     const ready =
@@ -214,9 +262,12 @@ export function createSoloMatch(
         ? field.tanks
             .filter(
               ({ id, energy }) =>
-                id !== 0 &&
+                controls.has(id) &&
                 energy > 0 &&
-                (settings.turns === "live" || (state?.turn?.player === id && state.turn.time > 0))
+                (settings.turns === "live" ||
+                  (state?.turn?.player === id && state.turn.time > 0) ||
+                  // In the synchronous mode a computer sets a shot when it is not ready yet
+                  (state?.volley != null && !state.volley.ready.includes(id)))
             )
             .map(({ id }) => id)
         : [];
@@ -264,10 +315,13 @@ export function createSoloMatch(
         cancelBot(id);
         if (!aim || !field?.tanks.some((tank) => tank.id === id && tank.energy > 0)) return;
         if (settings.turns === "classic" && (state.turn?.player !== id || !state.turn.time)) return;
+        if (settings.turns === "synchronous" && (!state.volley || state.volley.ready.includes(id))) return;
         const { target, angle, power } = aim;
         active.set(id, { target, angle, power, impactX: field.tanks.find((t) => t.id === id)?.x ?? 0 });
         rules.handle(member, { type: "weapon", weapon });
         rules.handle(member, { type: "aim", angle, power });
+        // The rules do not tell a player its own aim back: the page of the player is told what the computer aimed
+        if (member === HUMAN) deliver({ type: "aim", id, angle, power });
         rules.handle(member, { type: "fire" });
       };
       // Without a worker the kinds that try their shots out would stop the page while they think: they aim
@@ -317,6 +371,8 @@ export function createSoloMatch(
     mismatch: null,
     send: (message) => {
       if (closed) return false;
+      // While a computer plays the tank of the player, the controls of the player do nothing
+      if (controls.has(0) && DRIVES.includes(message.type)) return false;
       const handled = rules.handle(HUMAN, message);
       if (openingLightning && message.type === "resume" && message.room === room && message.playerKey === playerKey) {
         deliver(openingLightning);
@@ -333,6 +389,43 @@ export function createSoloMatch(
     api,
     room,
     playerKey,
+    /** The tanks of the game for Reassign Players, in the order of the players. */
+    assignments(): Assignment[] {
+      return members.map((member, id) => ({
+        id,
+        name: names.get(id) ?? (id === 0 ? "You" : member),
+        own: id === 0,
+        control: controls.get(id)?.choice ?? "human"
+      }));
+    },
+    /**
+     * Reassign Players of the original: who plays a tank from now on, in the middle of a game. The tank of the
+     * player goes to a computer of a kind and comes back; a computer tank becomes another kind, and never the
+     * player's. The name follows: a computer tank has the name of its kind, and the tank of the player is "You"
+     * again when it is taken back. The tank, its weapons, its money and its score stay as they are.
+     */
+    assign(id: number, control: Control) {
+      if (closed || id < 0 || id >= members.length) return false;
+      if (control === "human" && id !== 0) return false;
+      if ((controls.get(id)?.choice ?? "human") === control) return true;
+      // What the computer that played it was about to do is dropped, and what it had learned of its shots
+      cancelBot(id);
+      attempts.delete(id);
+      if (control === "human") {
+        controls.delete(id);
+        names.delete(id);
+      } else {
+        const taken = !controls.has(id);
+        controls.set(id, { choice: control, kind: drawKinds([control], random)[0] });
+        // The tank of the player is numbered after the opponents
+        names.set(id, nameOf(control, id === 0 ? members.length : id));
+        // The shop of a tank that is given away there is done by its computer; the others have done theirs
+        if (taken && state?.phase === "shop") shopFor(id);
+      }
+      if (state) deliver({ type: "room", state });
+      advanceBots();
+      return true;
+    },
     close() {
       closed = true;
       for (const id of pending.keys()) cancelBot(id);

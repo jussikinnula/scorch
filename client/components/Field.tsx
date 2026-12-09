@@ -4,6 +4,7 @@ import {
   BombIcon,
   DEFAULT_TANK,
   ExplosionScale,
+  FieldPoint,
   FieldState,
   PlayerInfo,
   ShotState,
@@ -19,6 +20,7 @@ import {
   DEATH_BEAM_TIME,
   EXPLOSION_GROWTH,
   explosionTime,
+  isFunkyLast,
   fallSeconds,
   FALL_GRAVITY
 } from "../../shared/sim/shots";
@@ -73,6 +75,66 @@ export interface Trace {
   gone?: number;
   /** Where it went. A point with gap is where the trace goes on after an explosion took a piece of it. */
   points: { x: number; y: number; gap?: boolean }[];
+  /**
+   * Of a bomb that a weapon threw: the places it was told at, from where it was thrown. Such a bomb is in the air
+   * for a fraction of a second, so they are few, and its trace is drawn as the arc through them (arcOf).
+   */
+  told?: { x: number; y: number }[];
+}
+
+/** How far apart the points of the arc of a thrown bomb are at the most, in pixels of the field. */
+const ARC_STEP = 4;
+/** How far from an arc the places a bomb was told at may be, in pixels, for its trace to be drawn as that arc. */
+const ARC_FIT = 3;
+
+/**
+ * The arc of a bomb that a weapon threw, through the few places it was told at: what flies freely flies a parabola,
+ * so its trace is that parabola and not the straight lines between a handful of places. Null when the places are
+ * not on one: too few, above one another, or the bomb did not fly freely (it went through dirt, or off a wall).
+ */
+export function arcOf(told: { x: number; y: number }[]) {
+  if (told.length < 3) return null;
+  const from = told[0];
+  const span = told[told.length - 1].x - from.x;
+  const way = Math.sign(span);
+  if (Math.abs(span) < 2 * ARC_STEP || told.some((point, i) => i > 0 && (point.x - told[i - 1].x) * way <= 0)) {
+    return null;
+  }
+  // The parabola y = a + b u + c u u nearest to the places, by least squares, with u counted from the first place
+  const sums = [0, 0, 0, 0, 0];
+  const right = [0, 0, 0];
+  for (const point of told) {
+    const u = point.x - from.x;
+    for (let power = 0; power <= 4; power++) sums[power] += u ** power;
+    for (let power = 0; power <= 2; power++) right[power] += point.y * u ** power;
+  }
+  const rows = [0, 1, 2].map((row) => [sums[row], sums[row + 1], sums[row + 2], right[row]]);
+  for (let column = 0; column < 3; column++) {
+    const pivot = rows[column][column];
+    if (Math.abs(pivot) < 1e-9) return null;
+    for (let row = 0; row < 3; row++) {
+      if (row === column) continue;
+      const times = rows[row][column] / pivot;
+      for (let k = column; k < 4; k++) rows[row][k] -= times * rows[column][k];
+    }
+  }
+  const [a, b, c] = rows.map((row, i) => row[3] / row[i]);
+  const at = (u: number) => a + b * u + c * u * u;
+  if (told.some((point) => Math.abs(at(point.x - from.x) - point.y) > ARC_FIT)) return null;
+  const pieces = Math.ceil(Math.abs(span) / ARC_STEP);
+  return Array.from({ length: pieces + 1 }, (_, i) => {
+    const u = (span * i) / pieces;
+    return { x: from.x + u, y: at(u) };
+  });
+}
+
+/**
+ * Adds a place to the trace of a bomb that a weapon threw, and draws the trace anew through all its places: as
+ * their arc when they are on one, else from one to the next.
+ */
+export function extendPartTrace(trace: Trace, point: { x: number; y: number }) {
+  trace.told = [...(trace.told ?? trace.points.map(({ x, y }) => ({ x, y }))), { x: point.x, y: point.y }];
+  trace.points = arcOf(trace.told) ?? trace.told.map(({ x, y }) => ({ x, y }));
 }
 
 /**
@@ -128,6 +190,8 @@ interface Props {
   action?: Action;
   /** The id of the player whose turn it is, in the classic mode: the tank is pointed out. */
   turn?: number | null;
+  /** The ids of the players who are ready, in the synchronous mode: their tanks are marked. */
+  ready?: readonly number[];
   /** The wind now, which the original writes in the top right corner of the field. */
   wind?: number;
   /** The walls in effect now, which the edge of the field is drawn in the colour of. */
@@ -140,6 +204,13 @@ interface Props {
   solo?: boolean;
   /** Whether the game is played in teams: the mark of its team is written after the name of each tank. */
   teams?: boolean;
+  /** The point of the field that the player has chosen as the target of a guidance system: it is marked. */
+  mark?: FieldPoint | null;
+  /**
+   * Told the point of the field that was clicked or tapped, while the player chooses the target of a guidance
+   * system: the field is then something to point at.
+   */
+  onPoint?: (point: FieldPoint) => void;
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -158,6 +229,55 @@ export function layoutField(
 ): Layout {
   const scale = Math.min(width / field.width, height / field.height);
   return { scale, left: alignLeft ? 0 : (width - field.width * scale) / 2, top: (height - field.height * scale) / 2 };
+}
+
+/**
+ * The point of the field that is at a place of the canvas, in whole pixels of the field, or null when the place is
+ * beside the field. The place is in pixels of the canvas itself, not of the page.
+ */
+export function pointOnField(
+  field: { width: number; height: number },
+  layout: Layout,
+  x: number,
+  y: number
+): FieldPoint | null {
+  const point = { x: Math.round((x - layout.left) / layout.scale), y: Math.round((y - layout.top) / layout.scale) };
+  return point.x >= 0 && point.x <= field.width && point.y >= 0 && point.y <= field.height ? point : null;
+}
+
+/** How far from the point the mark of a target reaches, in pixels of the field, and how wide its gap in the middle is. */
+const MARK_REACH = 14;
+const MARK_GAP = 4;
+
+/**
+ * Marks the point that a guidance system is aimed at: a cross with a ring, white with a dark edge so that it shows
+ * on any sky and on the dirt. Only the player who chose it sees it. Our own drawing.
+ */
+function drawMark(context: CanvasRenderingContext2D, point: FieldPoint, now: number, minDot: number) {
+  // It breathes a little, so that it is not taken for something that lies on the field
+  const reach = MARK_REACH + Math.sin(now / 250);
+  const lines = () => {
+    context.beginPath();
+    context.arc(point.x, point.y, reach * 0.6, 0, 2 * Math.PI);
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1]
+    ]) {
+      context.moveTo(point.x + dx * MARK_GAP, point.y + dy * MARK_GAP);
+      context.lineTo(point.x + dx * reach, point.y + dy * reach);
+    }
+    context.stroke();
+  };
+  const width = Math.max(1.5, minDot);
+  context.lineCap = "butt";
+  context.strokeStyle = "rgba(0, 0, 0, 0.7)";
+  context.lineWidth = width * 2.5;
+  lines();
+  context.strokeStyle = "#fff";
+  context.lineWidth = width;
+  lines();
 }
 
 /** Draws the sky and the terrain, which change rarely, to a canvas of their own to be copied on each redraw. */
@@ -301,6 +421,7 @@ function drawTanks(
   turn: number | null | undefined,
   now: number,
   parachutes?: ReadonlySet<number>,
+  ready?: readonly number[],
   teams = false
 ) {
   for (const tank of field.tanks) {
@@ -382,6 +503,26 @@ function drawTanks(
       context.lineTo(tank.x + 8, top);
       context.lineTo(tank.x, top + 12);
       context.fill();
+    }
+    if (ready?.includes(tank.id)) {
+      // A tick above a tank whose shot is set, where the arrow of a turn would be: it stays still
+      const top = tank.y - over - 44;
+      context.lineCap = "round";
+      context.lineJoin = "round";
+      for (const [colour, width] of [
+        ["rgba(0, 0, 0, 0.6)", 7],
+        ["#3ddc84", 3]
+      ] as const) {
+        context.strokeStyle = colour;
+        context.lineWidth = width;
+        context.beginPath();
+        context.moveTo(tank.x - 8, top + 6);
+        context.lineTo(tank.x - 2, top + 12);
+        context.lineTo(tank.x + 9, top);
+        context.stroke();
+      }
+      context.lineCap = "butt";
+      context.lineJoin = "miter";
     }
     // The energy of the tank, as a bar under its name. The original has none, but the energy of the
     // others is worth seeing at a glance
@@ -543,11 +684,15 @@ export type BallLook = "plasma" | "shaded" | "funky" | "fire";
  * How the ball of a weapon is drawn at a Scale of the explosions. As measured in the original
  * (docs/ORIGINAL.md, "The sizes of the explosions"), a Baby Nuke and a Nuke are a ball of plasma, clouds
  * whose colours run, only at Normal: at Medium and Large they are a ball of bands that shade from red
- * to black. The Plasma Blast was not measured at Medium and Large, and stays plasma.
+ * to black. The Plasma Blast was not measured at Medium and Large, and stays plasma. The last, large ball of
+ * a Funky Bomb is a ball of plasma too ("The Funky Bomb"): it was measured at Normal only, and at Medium and
+ * Large it is drawn as the nukes are there.
+ *
+ * @param last Whether it is the last ball of a Funky Bomb.
  */
-export function ballLook(weapon: string, scale: ExplosionScale = "normal"): BallLook {
+export function ballLook(weapon: string, scale: ExplosionScale = "normal", last = false): BallLook {
   if (weapon === "plasma-blast") return "plasma";
-  if (weapon === "baby-nuke" || weapon === "nuke") return scale === "normal" ? "plasma" : "shaded";
+  if (weapon === "baby-nuke" || weapon === "nuke" || last) return scale === "normal" ? "plasma" : "shaded";
   return findWeapon(weapon)?.kind === "funky" ? "funky" : "fire";
 }
 
@@ -800,8 +945,15 @@ export function traceLines<P extends { x: number; y: number; gap?: boolean }>(po
   return lines;
 }
 
-export function tracePoints(trace: Pick<Trace, "points">, flying: { x: number; y: number } | undefined) {
-  return flying ? [...trace.points.slice(0, -1), { x: flying.x, y: flying.y }] : trace.points;
+export function tracePoints(trace: Pick<Trace, "points" | "told">, flying: { x: number; y: number } | undefined) {
+  if (!flying) return trace.points;
+  const told = trace.told;
+  if (told && trace.points.length > told.length) {
+    // The arc of a thrown bomb: as much of it as the bomb has behind it
+    const way = Math.sign(told[told.length - 1].x - told[0].x);
+    return [...trace.points.filter((point) => (flying.x - point.x) * way >= 0), { x: flying.x, y: flying.y }];
+  }
+  return [...trace.points.slice(0, -1), { x: flying.x, y: flying.y }];
 }
 
 /** How long a beam is shown, in milliseconds. */
@@ -1207,15 +1359,17 @@ function drawAction(
     context.fill();
   }
 
-  action.explosions = action.explosions.filter(
-    (explosion) => now - explosion.at < explosionTime(explosion.radius, explosion.weapon)
-  );
+  // The last ball of a Funky Bomb is plasma, and lingers as plasma does
+  const lasts = (explosion: Action["explosions"][number]) =>
+    explosionTime(explosion.radius, explosion.weapon, isFunkyLast(explosion, scale));
+  action.explosions = action.explosions.filter((explosion) => now - explosion.at < lasts(explosion));
   for (const explosion of action.explosions) {
     if (!showsExplosion(explosion.weapon)) continue;
     // The ball of fire grows fast to its full size and then fades
-    const age = (now - explosion.at) / explosionTime(explosion.radius, explosion.weapon);
+    const last = isFunkyLast(explosion, scale);
+    const age = (now - explosion.at) / lasts(explosion);
     const radius = Math.max(1, explosion.radius * Math.min(1, age / EXPLOSION_GROWTH));
-    const look = ballLook(explosion.weapon, scale);
+    const look = ballLook(explosion.weapon, scale, last);
     if (look === "plasma") {
       // A ball of plasma, as in the original: red clouds whose colours run. It fades only at the very end.
       context.globalAlpha = Math.min(1, (1 - age) * 3);
@@ -1404,6 +1558,9 @@ function useCanvasSize(canvas: React.RefObject<HTMLCanvasElement | null>, boxed:
   return size;
 }
 
+/** The window in which the field of single player is drawn from the left edge: a phone held sideways. */
+const SOLO_LANDSCAPE = "(orientation: landscape) and (max-height: 500px) and (min-width: 520px)";
+
 /** The playing field: the terrain, the tanks and what flies, drawn on a canvas that covers the whole window. */
 export default function Field({
   field,
@@ -1411,11 +1568,14 @@ export default function Field({
   bubbles,
   action,
   turn,
+  ready,
   wind,
   walls,
   boxed = false,
   solo = false,
-  teams = false
+  teams = false,
+  mark = null,
+  onPoint
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -1431,18 +1591,31 @@ export default function Field({
   const drawnAt = useRef(performance.now());
   const { width, height } = useCanvasSize(canvas, boxed);
   // What to draw is kept where the drawing of each frame finds the latest of it
-  const scene = useRef({ field, players, bubbles, action, turn, wind, walls, width, height, teams });
-  scene.current = { field, players, bubbles, action, turn, wind, walls, width, height, teams };
+  const scene = useRef({ field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams });
+  scene.current = { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams };
+
+  /** A click or a tap on the canvas chooses the point of the field under it. */
+  const point = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    if (!onPoint || box.width === 0 || box.height === 0) return;
+    // Where the field is on the canvas, as it is drawn
+    const layout = layoutField(field, width, height, solo && window.matchMedia?.(SOLO_LANDSCAPE)?.matches);
+    // The canvas has more pixels than the page gives it on a dense screen
+    const x = ((event.clientX - box.left) * width) / box.width;
+    const y = ((event.clientY - box.top) * height) / box.height;
+    const chosen = pointOnField(field, layout, x, y);
+    if (chosen) onPoint(chosen);
+  };
 
   useEffect(() => {
     const context = canvas.current?.getContext("2d");
     if (!context) return;
 
-    const landscape = window.matchMedia?.("(orientation: landscape) and (max-height: 500px) and (min-width: 520px)");
+    const landscape = window.matchMedia?.(SOLO_LANDSCAPE);
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, wind, walls, width, height, teams } = scene.current;
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams } = scene.current;
       const layout = layoutField(field, width, height, solo && landscape?.matches);
       if (action !== lastAction) {
         tails.current.clear();
@@ -1485,13 +1658,14 @@ export default function Field({
         )
       };
       const hanging = new Set([...shown.current].filter(([, tank]) => tank.open).map(([id]) => id));
-      drawTanks(context, seen, players, turn, now, hanging, teams);
+      drawTanks(context, seen, players, turn, now, hanging, ready, teams);
+      const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;
       if (action) {
         drawBurns(context, action, field.terrain, field.height, now);
-        const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;
         drawBeams(context, action, now, minDot);
         drawAction(context, action, tails.current, now, minDot, field.bombIcon, field.scale);
       }
+      if (mark) drawMark(context, mark, now, minDot);
       if (bubbles) drawBubbles(context, seen, bubbles);
       context.restore();
       drawWind(context, field, layout, wind ?? field.wind);
@@ -1505,11 +1679,12 @@ export default function Field({
   return (
     <canvas
       ref={canvas}
-      className={boxed ? "field field--boxed" : "field"}
+      className={`${boxed ? "field field--boxed" : "field"}${onPoint ? " field--pointing" : ""}`}
       width={width}
       height={height}
       role="img"
       aria-label="The playing field"
+      onClick={onPoint ? point : undefined}
     />
   );
 }

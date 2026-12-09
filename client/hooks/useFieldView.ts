@@ -1,19 +1,21 @@
 import { useRef, useState } from "react";
 
-import { FieldState, RoomState, SHOTS_INTERVAL } from "../../shared/protocol";
-import { explosionTime, FUNKY_FLIGHT, FUNKY_FURTHEST } from "../../shared/sim/shots";
+import { FieldState, RoomState } from "../../shared/protocol";
+import { EXPLOSION_GROWTH, explosionTime, isFunkyLast } from "../../shared/sim/shots";
 import { TANK_HEIGHT } from "../../shared/sim/field";
 import { findWeapon } from "../../shared/weapons";
-import { eraseTraces, noAction } from "../components/Field";
+import { eraseTraces, extendPartTrace, noAction } from "../components/Field";
 import { effects } from "../sound/sound";
 import {
   absorbed,
+  chirp,
   explosionSound,
   fallTime,
   flightPitch,
   landed,
   launched,
   launchSound,
+  leftFrom,
   settleDirt,
   tankSounds,
   thrown
@@ -47,6 +49,8 @@ export function useFieldView(api: Api, room: string) {
   const wentOff = useRef(0);
   // Whether something exploded, burned or struck since the tanks were last told: what took of a shield, if so
   const blasted = useRef(false);
+  // The height the shot in the air left from: the flight tone follows how high the shot is above it
+  const leftAt = useRef<number | null>(null);
 
   useApiMessages(api, (message) => {
     if (message.type === "room" && message.state.room === room) {
@@ -56,6 +60,7 @@ export function useFieldView(api: Api, room: string) {
         action.current = noAction();
         wentOff.current = 0;
         blasted.current = false;
+        leftAt.current = null;
         effects.flight(null);
         setFlying(0);
         setResult(null);
@@ -88,7 +93,9 @@ export function useFieldView(api: Api, room: string) {
             .find((explosion) => explosion.weapon === shot.weapon && explosion.part === undefined);
           if (shot.part !== undefined && thrown) trace.points.push({ x: thrown.x, y: thrown.y });
         }
-        trace.points.push({ x: shot.x, y: shot.y });
+        // A thrown bomb is in the air for a moment only: its trace is the arc through the few places it is told at
+        if (shot.part !== undefined) extendPartTrace(trace, shot);
+        else trace.points.push({ x: shot.x, y: shot.y });
         action.current.traces.set(shot.id, trace);
       }
       // A shot that appears at a tank was fired from it; one that is gone without going off landed quietly
@@ -102,11 +109,20 @@ export function useFieldView(api: Api, room: string) {
         if (stopped > 0) effects.shieldHit();
         else effects.click();
       }
-      // The flight tone, when it is on: its pitch follows the highest of what flies
-      effects.flight(fieldNow.current ? flightPitch(message.shots, fieldNow.current.height) : null);
-      // Each bomb that a Funky Bomb threw whines as it flies, the higher the further it is thrown
-      for (const speed of thrown(action.current.previous, before, message.shots)) {
-        effects.whine((speed * FUNKY_FLIGHT) / FUNKY_FURTHEST, FUNKY_FLIGHT - (2 * SHOTS_INTERVAL) / 1000);
+      // The flight tone, when it is on: its pitch follows how high the highest of what flies is above where it left
+      leftAt.current = leftFrom(before, message.shots, tanks) ?? leftAt.current;
+      if (message.shots.length === 0) leftAt.current = null;
+      else leftAt.current ??= Math.max(...message.shots.map((shot) => shot.y));
+      effects.flight(leftAt.current === null ? null : flightPitch(message.shots, leftAt.current));
+      // Each bomb that a Funky Bomb throws chirps as it flies, the longer the higher it is thrown: by how high the
+      // Funky Bomb went off. It is a sound of the effects and not of the flight tone, as in the original
+      for (const bomb of thrown(before, message.shots)) {
+        const from = [...action.current.explosions]
+          .reverse()
+          .find((explosion) => explosion.weapon === bomb.weapon && explosion.part === undefined);
+        if (!fieldNow.current) continue;
+        const { time, sweeps } = chirp(fieldNow.current, from?.y ?? bomb.y);
+        effects.chirp(time, sweeps);
       }
       wentOff.current = 0;
       action.current.previous = action.current.shots;
@@ -140,13 +156,23 @@ export function useFieldView(api: Api, room: string) {
     } else if (message.type === "explode") {
       const { x, y, radius, weapon, part } = message;
       action.current.explosions.push({ x, y, radius, weapon, part, at: performance.now() });
+      // The trace of a thrown bomb ends where the bomb went off: it was last told a moment before that
+      if (part !== undefined) {
+        const flown = action.current.shots.find((shot) => shot.part === part && shot.weapon === weapon);
+        const trace = flown && action.current.traces.get(flown.id);
+        if (trace) extendPartTrace(trace, { x, y });
+      }
       // An explosion blows away the traces it covers
       eraseTraces(action.current.traces, x, y, radius);
       wentOff.current++;
       blasted.current = true;
       // A rumble for what explodes, by its size; a thud for dirt; a click for what only digs or flashes
-      const sound = explosionSound(weapon, radius);
-      if (sound === "nuke") effects.nuke(radius, explosionTime(radius, weapon) / 1000);
+      const last = isFunkyLast({ weapon, radius, part }, fieldNow.current?.scale);
+      const sound = explosionSound(weapon, radius, last);
+      // The roar lasts as long as the explosion is shown: that of the last ball of a Funky Bomb too
+      if (sound === "nuke") effects.nuke(radius, explosionTime(radius, weapon, last) / 1000);
+      // A ball of a Funky Bomb is heard while it grows
+      else if (sound === "funky") effects.funkyBall((explosionTime(radius, weapon) * EXPLOSION_GROWTH) / 1000);
       else if (sound === "plasma") effects.plasma(radius);
       else if (sound === "explosion") effects.explode(radius);
       else if (sound === "dirt") effects.dirt(radius / DIRT_MOST);

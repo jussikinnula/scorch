@@ -21,10 +21,16 @@ import {
   EXPLOSION_GROWTH,
   explosionTime,
   FUNKY_ASIDE,
+  FUNKY_INSIDE,
+  FUNKY_MODE,
   FUNKY_FURTHEST,
-  FUNKY_GAP,
+  FUNKY_PACE,
+  funkyFlight,
+  funkyRise,
   funkyCount,
+  funkyAside,
   funkyUp,
+  isFunkyLast,
   GRAVITY,
   borderOf,
   gravityOf,
@@ -1313,14 +1319,15 @@ describe("the weapons of the fourth phase", () => {
     expect(missile[0]).toMatchObject({ x: 640, y: FIELD_HEIGHT });
 
     const funky = explosions(play(field, falling("funky-bomb", 640)));
-    expect(funky).toHaveLength(1 + funkyCount(1, 640));
+    expect(funky).toHaveLength(2 + funkyCount(1, 640));
     expect(funky[0]).toMatchObject({ x: 640, y: FIELD_HEIGHT });
   });
 
   it.each([
     ["baby-missile", 1],
     ["missile", 1],
-    ["funky-bomb", 1 + funkyCount(1, 640)],
+    // Its first ball, its bombs and its last ball
+    ["funky-bomb", 2 + funkyCount(1, 640)],
     ["deaths-head", 9]
   ])("opens each %s crater at full size and settles only after the last blast", (weapon, count) => {
     const field = flatField(600, [
@@ -1340,7 +1347,7 @@ describe("the weapons of the fourth phase", () => {
       shots = result.shots.filter((shot) => !shot.death);
       for (const event of result.events) {
         if (event.event === "explode") {
-          const duration = explosionTime(event.radius, weapon);
+          const duration = explosionTime(event.radius, weapon, isFunkyLast(event));
           const stepsAt = (ms: number) => step + Math.ceil(((ms + SHOTS_INTERVAL) * STEPS_PER_SECOND) / 1000);
           peakSteps.push(stepsAt(duration * EXPLOSION_GROWTH));
           lastFade = Math.max(lastFade, stepsAt(duration));
@@ -1402,14 +1409,91 @@ describe("the weapons of the fourth phase", () => {
   it("throw bombs around where a Funky Bomb hits: each explodes where it comes down", () => {
     const field = flatField(600);
     const blasts = explosions(play(field, falling("funky-bomb", 640)));
-    expect(blasts).toHaveLength(1 + funkyCount(1, 640));
+    expect(blasts).toHaveLength(2 + funkyCount(1, 640));
     expect(blasts[0]).toMatchObject({ x: 640, y: 600, radius: 40 });
-    const thrown = blasts.slice(1).map((blast) => blast.x);
+    const thrown = blasts.slice(1, -1).map((blast) => blast.x);
     // To places of their own, but for two that may come down together, and never further than the furthest a bomb is thrown
     expect(new Set(thrown).size).toBeGreaterThanOrEqual(thrown.length - 1);
     for (const x of thrown) expect(Math.abs(x - 640)).toBeLessThan(FUNKY_FURTHEST + 60);
     // The same bomb at the same place scatters the same way
     expect(explosions(play(flatField(600), falling("funky-bomb", 640)))).toEqual(blasts);
+  });
+
+  it("set off a last, large ball where a Funky Bomb hit, when the balls of its bombs are gone, as the original", () => {
+    const field = flatField(600);
+    let shots: Shot[] = [falling("funky-bomb", 640)];
+    let id = 1;
+    const seen: { step: number; weapon: string; radius: number; part?: number; x: number; y: number }[] = [];
+    const carved: { step: number; r: number }[] = [];
+    let settled = -1;
+    for (let step = 0; shots.length > 0 && step < STEPS_PER_SECOND * 30; step++) {
+      const result = stepShots(field, shots, () => ++id);
+      shots = result.shots;
+      for (const event of result.events) {
+        if (event.event === "explode") seen.push({ step, ...event });
+        if (event.event !== "terrain") continue;
+        for (const op of event.ops) {
+          if (op.op === "carve") carved.push({ step, r: op.r });
+          if (op.op === "settle") settled = step;
+        }
+      }
+    }
+    const last = seen[seen.length - 1];
+    // Twice the radius of the first ball: 40 pixels of the original against 20
+    expect(seen[0]).toMatchObject({ x: 640, y: 600, radius: 40 });
+    expect(last).toMatchObject({ x: 640, y: 600, radius: 80 });
+    expect(last.part).toBeUndefined();
+    expect(isFunkyLast(last)).toBe(true);
+    expect(seen.filter((blast) => isFunkyLast(blast))).toHaveLength(1);
+    // Only when every ball before it has been shown to its end
+    for (const blast of seen.slice(0, -1)) {
+      const fades = blast.step + Math.floor((explosionTime(blast.radius, "funky-bomb") * STEPS_PER_SECOND) / 1000);
+      expect(last.step).toBeGreaterThanOrEqual(fades);
+    }
+    // It digs a crater of its size, and the dirt falls only after it
+    const crater = carved[carved.length - 1];
+    expect(crater.r).toBe(80);
+    expect(crater.step).toBeGreaterThan(last.step);
+    expect(settled).toBeGreaterThan(crater.step);
+    expect(field.terrain[640 + 70][0]).toBeGreaterThan(600);
+  });
+
+  it("hurt a tank that the last ball of a Funky Bomb reaches, as an explosion of its radius does", () => {
+    // 60 pixels from where the Funky Bomb hit: out of reach of its first ball, within that of the last
+    const field = flatField(600, [{ x: 100 }, { x: 700 }]);
+    const tank = { ...field.tanks[1] };
+    const reach = blastRadius(findWeapon("funky-bomb")!);
+    expect(damageTo(tank, 640, 600, reach, 75)).toBe(0);
+    const most = damageTo(tank, 640, 600, 2 * reach, 75);
+    expect(most).toBeGreaterThan(10);
+    // The last ball alone, as it waits when nothing else of its Funky Bomb is left
+    const last: Shot = {
+      id: 5,
+      owner: 0,
+      weapon: "funky-bomb",
+      blastGroup: 1,
+      last: true,
+      x: 640,
+      y: 600,
+      vx: 0,
+      vy: 0
+    };
+    const events = play(field, last);
+    expect(explosions(events)).toEqual([{ event: "explode", x: 640, y: 600, radius: 2 * reach, weapon: "funky-bomb" }]);
+    // What the blast takes comes first, the fall into its crater after it
+    expect(events.find((event) => event.event === "damage")).toMatchObject({ id: 1, by: 0, amount: most });
+    expect(field.tanks[1].energy).toBeLessThanOrEqual(100 - most);
+  });
+
+  it("tell the last ball of a Funky Bomb from its other balls at every Scale", () => {
+    for (const scale of ["normal", "medium", "large"] as const) {
+      const factor = SCALE_FACTORS[scale];
+      expect(isFunkyLast({ weapon: "funky-bomb", radius: 80 * factor }, scale)).toBe(true);
+      // The first ball, and a bomb as large as they come
+      expect(isFunkyLast({ weapon: "funky-bomb", radius: 40 * factor }, scale)).toBe(false);
+      expect(isFunkyLast({ weapon: "funky-bomb", radius: 80 * factor, part: 2 }, scale)).toBe(false);
+      expect(isFunkyLast({ weapon: "baby-nuke", radius: 80 * factor }, scale)).toBe(false);
+    }
   });
 
   it("throws from five to ten bombs from a Funky Bomb, as the original", () => {
@@ -1433,8 +1517,12 @@ describe("the weapons of the fourth phase", () => {
     }
     const share = (test: (speed: number) => boolean) => speeds.filter(test).length / speeds.length;
     expect(Math.max(...speeds.map(Math.abs))).toBeLessThanOrEqual(FUNKY_ASIDE);
-    // A pixel of the original a step at the most, as measured
-    expect(FUNKY_ASIDE).toBeCloseTo((1 * 2) / 0.0375);
+    // A pixel of the original a step at the most, as measured, on a screen of the 360 pixels of its default mode:
+    // against the width of the field that is 640 / 360 times as fast as on the 640 that the field otherwise follows
+    expect(FUNKY_MODE).toBeCloseTo(640 / 360);
+    expect(FUNKY_ASIDE).toBeCloseTo((1 * (640 / 360) * 2) / 0.0375);
+    // So over level ground at the bottom of the field a bomb comes down up to 152 pixels of 640x480 away: 304 here
+    expect(FUNKY_FURTHEST).toBeCloseTo(304, 0);
     // Any speed is as likely: about as many to each side, and about half of them slower than half the most
     expect(share((speed) => speed < 0)).toBeGreaterThan(0.4);
     expect(share((speed) => speed < 0)).toBeLessThan(0.6);
@@ -1469,33 +1557,194 @@ describe("the weapons of the fourth phase", () => {
     expect(funkyUp({ height: 720 }, 0)).toBeCloseTo((2 * 2) / 0.0375);
   });
 
-  it("throws the bombs of a Funky Bomb one after another", () => {
+  it("throws the bombs of a Funky Bomb as high and as far in every gravity, as the original", () => {
+    /** How high each bomb of a Funky Bomb rises and how far from it each goes off, in a gravity. */
+    const thrown = (gravity: number) => {
+      const field = { ...flatField(600), gravity };
+      let shots: Shot[] = [{ ...falling("funky-bomb", 640), y: 550 }];
+      let id = 1;
+      const tops: Record<number, number> = {};
+      const ends: Record<number, number> = {};
+      for (let step = 0; shots.length > 0 && step < 20000; step++) {
+        const result = stepShots(field, shots, () => ++id);
+        shots = result.shots;
+        for (const shot of shots) {
+          if (shot.part !== undefined && !shot.wait) tops[shot.part] = Math.min(tops[shot.part] ?? 600, shot.y);
+        }
+        for (const event of result.events) {
+          if (event.event === "explode" && event.part !== undefined) ends[event.part] = event.x - 640;
+        }
+      }
+      return { rises: Object.values(tops).map((top) => 600 - top), ends: Object.values(ends) };
+    };
+    const usual = thrown(0.2);
+    expect(usual.rises).toHaveLength(funkyCount(1, 640));
+    for (const gravity of [0.05, 1]) {
+      const other = thrown(gravity);
+      expect(other.ends).toHaveLength(usual.ends.length);
+      other.ends.forEach((end, part) => expect(Math.abs(end - usual.ends[part])).toBeLessThan(12));
+      // In a strong gravity a bomb is up and down within a few steps, so its top is seen only in a weak one
+      if (gravity < 0.2) {
+        other.rises.forEach((rise, part) => expect(Math.abs(rise - usual.rises[part])).toBeLessThan(12));
+      }
+      expect(funkyRise({ gravity }, funkyUp({ height: 720, gravity }, 720))).toBeCloseTo(
+        funkyRise({}, funkyUp({ height: 720 }, 720))
+      );
+    }
+    // The speeds go as the square root of the gravity: half as fast in a quarter of it, and in the air twice as long
+    expect(funkyUp({ height: 720, gravity: 0.05 }, 720)).toBeCloseTo(funkyUp({ height: 720 }, 720) / 2);
+    expect(funkyAside({ gravity: 0.05 })).toBeCloseTo(FUNKY_ASIDE / 2);
+    expect(funkyAside({})).toBeCloseTo(FUNKY_ASIDE);
+    const up = (gravity: number) => funkyUp({ height: 720, gravity }, 720);
+    expect(funkyFlight({ gravity: 0.05 }, up(0.05))).toBeCloseTo(2 * funkyFlight({ gravity: 0.2 }, up(0.2)));
+  });
+
+  it("does not let the wind push the bombs of a Funky Bomb, as the original", () => {
+    /** Where a projectile thrown straight up from the ground goes off in a gale: as a bomb of a Funky Bomb, or not. */
+    const lands = (part?: number) => {
+      const field = { ...flatField(600), wind: 100 };
+      const bomb = { id: 5, owner: 0, weapon: "funky-bomb", warhead: true, size: 1, x: 640, y: 590, vx: 0, vy: -400 };
+      let shots: Shot[] = [{ ...bomb, ...(part === undefined ? {} : { part }) }];
+      for (let step = 1; step < 2000; step++) {
+        const result = stepShots(field, shots);
+        shots = result.shots;
+        const blast = explosions(result.events)[0];
+        if (blast) return blast.x;
+      }
+      throw new Error("It never came down");
+    };
+    // Any other projectile is carried far downwind; the bomb comes down where it was thrown from
+    expect(lands()).toBeGreaterThan(640 + 200);
+    expect(lands(0)).toBe(640);
+  });
+
+  it("throws no bomb of a Funky Bomb out of the field: beside a side they are thrown slower, as the original", () => {
+    for (const x of [6, 30, 70, 120, FIELD_WIDTH - 120, FIELD_WIDTH - 70, FIELD_WIDTH - 30, FIELD_WIDTH - 6]) {
+      for (const pit of [false, true]) {
+        const field = flatField(600);
+        // A pit to the bottom of the field between the Funky Bomb and the side: a bomb falls further there
+        if (pit) for (let at = 0; at < FIELD_WIDTH; at++) if (Math.abs(at - x) > 50) field.terrain[at] = [];
+        const blasts = explosions(play(field, falling("funky-bomb", x)));
+        // Every bomb goes off: none has flown out of the field
+        expect(blasts).toHaveLength(2 + funkyCount(1, x));
+        const bombs = blasts.slice(1, -1);
+        for (const blast of bombs) {
+          expect(blast.x).toBeGreaterThanOrEqual(0);
+          expect(blast.x).toBeLessThanOrEqual(FIELD_WIDTH);
+        }
+        // To the side of the field that is far they still go as far as they did
+        const inward = bombs.map((blast) => (x < FIELD_WIDTH / 2 ? blast.x - x : x - blast.x));
+        expect(Math.max(...inward)).toBeGreaterThan(20);
+      }
+    }
+    // Far from the sides nothing holds them back: over level ground the furthest still come down past half the furthest
+    const far = explosions(play(flatField(600), falling("funky-bomb", 640))).slice(1, -1);
+    expect(Math.max(...far.map((blast) => Math.abs(blast.x - 640)))).toBeGreaterThan(FUNKY_FURTHEST / 2);
+    expect(FUNKY_INSIDE).toBe(2);
+  });
+
+  it("throws the bombs of a Funky Bomb one at a time: each when the ball of the one before has grown, as the original", () => {
     const field = flatField(600);
     let shots: Shot[] = [falling("funky-bomb", 640)];
     let id = 1;
-    // How many bombs are in the air, of those thrown, at each step after the weapon went off
-    const thrown: number[] = [];
-    for (let step = 0; shots.length > 0 && step < 2000; step++) {
-      shots = stepShots(field, shots, () => ++id).shots;
-      const parts = shots.filter((shot) => shot.part !== undefined);
-      if (parts.length > 0) thrown.push(parts.filter((shot) => !shot.wait).length);
+    /** The step at which each explosion went off: the first ball, then the bombs by their number. */
+    const went: { step: number; radius: number; part?: number }[] = [];
+    /** The first step at which each bomb was in the air, by its number. */
+    const left: number[] = [];
+    let most = 0;
+    for (let step = 0; shots.length > 0 && step < 3000; step++) {
+      const result = stepShots(field, shots, () => ++id);
+      shots = result.shots;
+      for (const event of result.events) {
+        if (event.event === "explode") went.push({ step, radius: event.radius, part: event.part });
+      }
+      const flying = shots.filter((shot) => shot.part !== undefined && !shot.wait);
+      most = Math.max(most, flying.length);
+      for (const shot of flying) left[shot.part!] ??= step;
     }
-    // One at first, and one more at a time: never two new ones at the same step
-    expect(thrown[0]).toBe(1);
-    expect(Math.max(...thrown)).toBeGreaterThan(1);
-    for (let step = 1; step < thrown.length; step++) expect(thrown[step] - thrown[step - 1]).toBeLessThanOrEqual(1);
-    const gap = Math.round(FUNKY_GAP * STEPS_PER_SECOND);
-    expect(thrown[gap - 2]).toBe(1);
-    expect(thrown[gap]).toBe(2);
+    const bombs = funkyCount(1, 640);
+    // Never two in the air, and they go off in the order they are thrown in
+    expect(most).toBe(1);
+    expect(went.slice(1, -1).map((blast) => blast.part)).toEqual(Array.from({ length: bombs }, (_, part) => part));
+    expect(left).toHaveLength(bombs);
+    /** How many steps the ball of an explosion grows for. */
+    const grows = (radius: number) =>
+      Math.floor((explosionTime(radius, "funky-bomb") * EXPLOSION_GROWTH * STEPS_PER_SECOND) / 1000);
+    for (let part = 0; part < bombs; part++) {
+      // The ball before it: that of the Funky Bomb for the first bomb, that of the bomb before for the others
+      const before = went[part];
+      expect(left[part]).toBeGreaterThanOrEqual(before.step + grows(before.radius));
+      // And no later than a tenth of a second after that
+      expect(left[part]).toBeLessThanOrEqual(before.step + grows(before.radius) + STEPS_PER_SECOND / 10);
+    }
+  });
+
+  it("throws the next bomb of a Funky Bomb when the one before it has flown out of the field", () => {
+    const field = flatField(600);
+    const bomb = { owner: 0, weapon: "funky-bomb", warhead: true, blastGroup: 1, size: 1, x: 640, y: 600 };
+    let shots: Shot[] = [
+      // Far past the side, and going down: it is gone at once, with no explosion
+      { ...bomb, id: 2, part: 0, x: -5000, y: 300, vx: -100, vy: 100 },
+      { ...bomb, id: 3, part: 1, vx: 20, vy: -300, wait: 4, behind: true }
+    ];
+    const blasts: ShotEvent[] = [];
+    let thrown = -1;
+    for (let step = 0; shots.length > 0 && step < 600; step++) {
+      const result = stepShots(field, shots);
+      shots = result.shots;
+      blasts.push(...explosions(result.events));
+      if (thrown < 0 && shots.some((shot) => shot.part === 1 && !shot.wait)) thrown = step;
+    }
+    // It waited its four steps from when the other was gone, and went off where it came down
+    expect(thrown).toBeGreaterThanOrEqual(4);
+    expect(thrown).toBeLessThanOrEqual(6);
+    expect(blasts).toHaveLength(1);
+    expect(blasts[0]).toMatchObject({ part: 1 });
+  });
+
+  it("flies the bombs of a Funky Bomb the same way as any projectile, in a fraction of the time", () => {
+    /** Where and at which step a projectile thrown up from the ground goes off: as a bomb of a Funky Bomb, or not. */
+    const flight = (part?: number) => {
+      const field = flatField(600);
+      let shots: Shot[] = [
+        {
+          id: 5,
+          owner: 0,
+          weapon: "missile",
+          warhead: true,
+          x: 640,
+          y: 590,
+          vx: 37,
+          vy: -410,
+          ...(part === undefined ? {} : { part })
+        }
+      ];
+      for (let step = 1; step < 2000; step++) {
+        const result = stepShots(field, shots);
+        shots = result.shots;
+        const blast = explosions(result.events)[0];
+        if (blast) return { x: blast.x, y: blast.y, step };
+      }
+      throw new Error("It never came down");
+    };
+    const slow = flight();
+    const fast = flight(0);
+    // The same place, to the pixel: only the time differs
+    expect({ x: fast.x, y: fast.y }).toEqual({ x: slow.x, y: slow.y });
+    expect(FUNKY_PACE).toBe(24);
+    expect(fast.step).toBe(Math.ceil(slow.step / FUNKY_PACE));
+    // As long as told for those who show it: over level ground, by how fast it is thrown upwards
+    expect(funkyFlight({}, 410)).toBeCloseTo(slow.step / STEPS_PER_SECOND / FUNKY_PACE, 1);
+    expect(funkyFlight({ gravity: 0.4 }, 410)).toBeCloseTo(funkyFlight({}, 410) / 2);
   });
 
   it("do not set off the bombs of a Funky Bomb at the tank it hit: they fly out of it first", () => {
     const field = flatField(600, [{ x: 100 }, { x: 700 }]);
     const blasts = explosions(play(field, falling("funky-bomb", 700)));
-    expect(blasts).toHaveLength(1 + funkyCount(1, 700));
-    expect(blasts.slice(1).filter((blast) => Math.abs(blast.x - 700) > TANK_WIDTH / 2).length).toBeGreaterThanOrEqual(
-      funkyCount(1, 700) - 2
-    );
+    expect(blasts).toHaveLength(2 + funkyCount(1, 700));
+    expect(
+      blasts.slice(1, -1).filter((blast) => Math.abs(blast.x - 700) > TANK_WIDTH / 2).length
+    ).toBeGreaterThanOrEqual(funkyCount(1, 700) - 2);
   });
 
   it("set off each bomb of a Funky Bomb, also one thrown from inside a slope that it does not come out of", () => {
@@ -1505,7 +1754,7 @@ describe("the weapons of the fourth phase", () => {
     const field = flatField(600);
     field.terrain = field.terrain.map((_, x) => [Math.round(540 + 170 * Math.sin(x * 0.022 + 94)), FIELD_HEIGHT]);
     const blasts = explosions(play(field, { id: 94, owner: 0, weapon: "funky-bomb", x: 338, y: 0, vx: 0, vy: 0 }));
-    expect(blasts).toHaveLength(1 + funkyCount(94, 338));
+    expect(blasts).toHaveLength(2 + funkyCount(94, 338));
   });
 
   it("do nothing with a smoke tracer", () => {
@@ -1647,14 +1896,15 @@ describe("the weapons of the fourth phase", () => {
   it("tell which bomb of a Funky Bomb each explosion is of, and not for the one where it hit", () => {
     const blasts = explosions(play(flatField(600), falling("funky-bomb", 640)));
     expect(blasts[0].part).toBeUndefined();
+    expect(blasts[blasts.length - 1].part).toBeUndefined();
     expect(
       blasts
-        .slice(1)
+        .slice(1, -1)
         .map((blast) => blast.part)
         .sort()
     ).toEqual(Array.from({ length: funkyCount(1, 640) }, (_, part) => part));
     // The bombs are of different sizes, around that of the first explosion
-    const sizes = blasts.slice(1).map((blast) => blast.radius);
+    const sizes = blasts.slice(1, -1).map((blast) => blast.radius);
     expect(new Set(sizes).size).toBeGreaterThan(2);
     for (const size of sizes) {
       expect(size).toBeGreaterThanOrEqual(28);
@@ -2314,11 +2564,13 @@ describe("the explosion of a destroyed tank", () => {
   it("throws the bombs of a Funky Bomb out of the tank", () => {
     const { field, shot } = dying("funky-bomb");
     const blasts = run(field, [shot]).filter((event) => event.event === "explode");
-    expect(blasts).toHaveLength(1 + funkyCount(shot.id, 600));
+    expect(blasts).toHaveLength(2 + funkyCount(shot.id, 600));
     expect(blasts[0]).toMatchObject({ x: 600, weapon: "funky-bomb" });
-    expect(new Set(blasts.slice(1).map((blast) => blast.event === "explode" && blast.x)).size).toBe(
+    expect(new Set(blasts.slice(1, -1).map((blast) => blast.event === "explode" && blast.x)).size).toBe(
       funkyCount(shot.id, 600)
     );
+    // And the last, large ball where the tank was
+    expect(blasts[blasts.length - 1]).toMatchObject({ x: 600, weapon: "funky-bomb", radius: 80 });
   });
 
   it("burns in Napalm that spills from the tank", () => {
@@ -2429,7 +2681,7 @@ describe("the size of the explosions", () => {
     const radii: number[] = [];
     const sizes = (scale: FieldState["scale"], x = 640) =>
       blastAt("funky-bomb", scale, x)
-        .blasts.slice(1)
+        .blasts.slice(1, -1)
         .map((blast) => blast.radius)
         .sort((a, b) => a - b);
     for (let x = 300; x < 1000; x += 50) radii.push(...sizes("normal", x));

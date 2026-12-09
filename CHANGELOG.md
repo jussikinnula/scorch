@@ -12,7 +12,7 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
-## 0.40.0 – 2026-12-09
+## 0.41.0 – 2026-12-09
 
 ### Added
 
@@ -22,6 +22,68 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 - Vicious teams: as Standard until one team is left, and then everyone is against everyone.
 - The team of a tank is a letter after its name, on the field and in the standings.
 - Single player: the teams of you and of each computer opponent are set before the game, and the computers do not aim at their teammates.
+
+## 0.40.0 – 2026-12-09
+
+### Changed
+
+- A Funky Bomb throws its bombs one at a time, each when the ball of the one before has grown, and they fly much faster, as in the original.
+- A Funky Bomb sounds as in the original: each ball is a run of jumping tones, each bomb chirps as it flies, and the last ball roars as a Baby Nuke does.
+- The flight tone follows the original: it starts at the same pitch from every tank and rises with how high the shot is above where it was fired.
+- The bombs of a Funky Bomb come down further apart, as on the default screen of the original: up to about twice as far from the hit as before.
+- The wind no longer pushes the bombs of a Funky Bomb, as in the original: they fly the same arcs in every wind.
+- The bombs of a Funky Bomb rise as high and come down as far in every gravity, as in the original.
+- A Funky Bomb beside a side of the field throws its bombs slower towards it, so none of them flies out, as in the original.
+
+## 0.39.0 – 2026-12-09
+
+### Added
+
+- A Funky Bomb ends as in the original: when its bombs have gone off, a last large ball of red and black plasma goes off where it hit, digs a crater twice as wide as the first and hurts the tanks it reaches.
+
+### Changed
+
+- The Funky Bomb is stronger than before because of its last ball.
+
+## 0.38.0 – 2026-12-09
+
+### Added
+
+- A third way to take turns, Synchronous: everyone sets a shot and presses fire to get ready, and when all are ready the shots go off at the same time.
+- In the Synchronous mode a tick above a tank shows that its player is ready, and the bar tells how many are still waited for and how much time is left.
+- The computer players of single player play the Synchronous mode too.
+- The list of online games can show only the Synchronous games.
+
+## 0.37.0 – 2026-12-09
+
+### Added
+
+- Reassign players in the System Menu of single player: turn your tank over to a computer of any kind in the middle of a game, and take it back.
+- In the same list you can change the kind of any computer tank, and its name follows.
+
+## 0.36.0 – 2026-12-09
+
+### Added
+
+- A guidance system can be aimed at any point of the field: with one chosen, click or tap the field in an online game or in single player, and the shot is steered there and goes off at that point.
+- The point is marked on the field with a cross, and the list of targets takes it back to a tank or to none.
+
+## 0.35.0 – 2026-12-09
+
+### Added
+
+- Free Market, a setting of a game as in the original, off at first: the prices of the shop follow the demand, so what is bought a lot gets more expensive and what nobody buys gets cheaper, with a delay and a little bounce.
+- With Free Market the shop shows the prices of the day, an arrow where a price is above or below its list price, and what each item you have sells for.
+
+### Changed
+
+- With Free Market the computer players of single player pay the prices of the day too.
+
+## 0.34.0 – 2026-12-09
+
+### Added
+
+- Two more pieces of music for the rounds.
 
 ## 0.33.0 – 2026-12-09
 

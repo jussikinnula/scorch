@@ -390,7 +390,8 @@ describe("a hotseat game", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
-          teams: "none"
+          teams: "none",
+          freeMarket: false
         }
       });
       window.location.hash = `#/join/${token}`;
@@ -654,7 +655,8 @@ describe("a hotseat game", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
-          teams: "none"
+          teams: "none",
+          freeMarket: false
         }
       });
       host.send({ type: "start" });
@@ -704,7 +706,8 @@ describe("a hotseat game", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
-          teams: "none"
+          teams: "none",
+          freeMarket: false
         }
       });
       await joinAs("Ann");
@@ -732,6 +735,42 @@ describe("a hotseat game", () => {
         FIND
       );
       expect(screen.getByRole("button", { name: "Wait" })).toBeDisabled();
+    });
+
+    it("makes the player ready with the fire button in the synchronous mode, and tells who is waited for", async () => {
+      host.send({ type: "settings", settings: { ...defaultSettings(), turns: "synchronous", maxWind: 0 } });
+      await joinAs("Ann");
+      const bob = await openController(backend, token, "Bob");
+      clients.push(bob);
+      host.send({ type: "start" });
+      const turn = await screen.findByRole("status", { name: "Turn" }, FIND);
+      // The clock comes with the state of the room, a moment after the lamp
+      await vi.waitFor(() => expect(turn).toHaveTextContent(/^Set your shot and fire · \d+$/), FIND);
+
+      fireEvent.change(screen.getByLabelText("Power"), { target: { value: "60" } });
+      fireEvent.click(screen.getByRole("button", { name: "Fire" }));
+      await vi.waitFor(
+        () => expect(screen.getByRole("status", { name: "Turn" })).toHaveTextContent(/^Ready: waiting for 1 · \d+$/),
+        FIND
+      );
+      expect(screen.getByRole("button", { name: "Ready" })).toBeDisabled();
+      // The shot that is set stays as it is
+      fireEvent.change(screen.getByLabelText("Power"), { target: { value: "700" } });
+      expect(screen.getByLabelText("Power")).toHaveValue("60");
+
+      bob.send({ type: "aim", power: 60 });
+      bob.send({ type: "fire" });
+      await vi.waitFor(
+        () => expect(screen.getByRole("status", { name: "Turn" })).toHaveTextContent("The shots are on their way"),
+        FIND
+      );
+      expect(screen.getByRole("button", { name: "Wait" })).toBeDisabled();
+      // When both shots have landed the next ones are set
+      await vi.waitFor(
+        () => expect(screen.getByRole("status", { name: "Turn" })).toHaveTextContent(/^Set your shot and fire/),
+        ROUND_OVER
+      );
+      expect(screen.getByRole("button", { name: "Fire" })).toBeEnabled();
     });
 
     it("says something in a speech bubble", async () => {
@@ -870,7 +909,8 @@ describe("a hotseat game", () => {
           extraDirt: false,
           talkingTanks: "off",
           talkProbability: 100,
-          teams: "none"
+          teams: "none",
+          freeMarket: false
         }
       });
       window.location.hash = `#/join/${token}`;
