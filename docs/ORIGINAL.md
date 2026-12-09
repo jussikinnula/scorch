@@ -208,6 +208,18 @@ Of the System Menu of the original SCORCH has Clear Screen, which wipes the trac
 
 SCORCH sells the part of a bundle that still fits under 99 for a fifth more per item (`buyOffer` in `shared/economy.ts`), which gives the example of the manual: with 94 of an item sold 10 for $10,000, 5 for $6,000. How the original rounds such a price was not measured: SCORCH rounds it to the nearest dollar, which is our own choice. Its shop shows the rounds left and the interest the player has earned since the start of the game under the money.
 
+**Free Market in SCORCH.** The setting is there, off by default as in the original, and off nothing differs. What the manual tells is all that is from the original: the prices follow the demand, with a delay and a little bounce. How fast and how far the prices of the original move was not measured, so the rules and every number of them are our own (`shared/market.ts`):
+
+- A price is the list price times a level, which is 1 at the start of a game, rounded to the nearest dollar. The level stays between 0.5 and 2 (`MARKET_FLOOR`, `MARKET_CEILING`).
+- The prices move once between two rounds, when the interest is paid, by what was bought and sold in the shop before the round that was played. While a shop is open they stay as they are, so the price of the day is the same for everyone.
+- The demand of an item is the bundles bought less the bundles sold, divided by the number of the players. The level heads for 0.8 with no demand (`MARKET_IDLE`), and 0.6 higher for each bundle a player (`MARKET_DEMAND`): with a third of the players buying a bundle before each round a price heads for its list price.
+- In a move a level goes half of the way to where it is heading (`MARKET_PULL`) and makes half of its last move again (`MARKET_MOMENTUM`), at most 0.15 at a time (`MARKET_STEP`). The first is the delay, the second the bounce: a price goes past where it is heading and comes back. Nothing in it is random.
+- An item is sold back at four fifths of the price of the day, as without the market. The most a price moves at a time is less than that loss at the list price, so what is bought there cannot be sold with a profit one round later; what is bought cheap and sold when it is in demand can.
+- Auto Defense is not on the market: its price goes by the rounds left, as measured. Neither is the Baby Missile, which is not sold.
+- With Greedy scoring the net worth counts the items at the prices of the day.
+- The market lives for one game, from its start to its end, and the next game of the same room starts at the list prices. The original keeps its market between games in `SCORCH.MKT`; SCORCH keeps nothing.
+- The computer players of single player pay the prices of the day, and choose what to buy as before: they do not trade on the market.
+
 ## Equipment
 
 The prices are per bundle. The arms level is the lowest Arms Level setting with which the item can be bought.
@@ -806,6 +818,6 @@ The manual does not give these, and the simulation needs them. They are measured
 
 **Before phase 5**
 
-- How fast and how far the prices of the Free Market move.
+- How fast and how far the prices of the Free Market move. Not measured: SCORCH has the Free Market with rules of its own (see "Buying and selling"), to be put right when the original is measured.
 - How the points are shared in each of the team modes.
 - What each sky does when the environment is hostile.

@@ -12,6 +12,17 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.35.0 – 2026-12-09
+
+### Added
+
+- Free Market, a setting of a game as in the original, off at first: the prices of the shop follow the demand, so what is bought a lot gets more expensive and what nobody buys gets cheaper, with a delay and a little bounce.
+- With Free Market the shop shows the prices of the day, an arrow where a price is above or below its list price, and what each item you have sells for.
+
+### Changed
+
+- With Free Market the computer players of single player pay the prices of the day too.
+
 ## 0.34.0 – 2026-12-09
 
 ### Added

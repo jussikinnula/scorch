@@ -184,7 +184,10 @@ export function createSoloMatch(
         const kind = kindOf(members.indexOf(bot));
         const money = state.players.find((player) => members[player.id] === bot)?.money ?? 0;
         // Without Computers Buy a computer player keeps its money, and fires what it has
-        const wanted = computersBuy ? chooseShopping(kind, money, settings.armsLevel, counts, random) : [];
+        // With Free Market the computers pay the prices of the day, as everyone does
+        const wanted = computersBuy
+          ? chooseShopping(kind, money, settings.armsLevel, counts, random, state.shop?.prices)
+          : [];
         for (const item of wanted) rules.handle(bot, { type: "buy", weapon: item });
         rules.handle(bot, { type: "ready" });
       }
