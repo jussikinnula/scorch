@@ -55,7 +55,7 @@ export default function FullScreenButton() {
       className="button button--small button--icon"
       aria-pressed={full}
       aria-label="Full screen"
-      title={full ? "Leave the full screen" : "Full screen"}
+      data-tip={full ? "Leave the full screen" : "Full screen"}
       onClick={toggle}
     >
       <FullScreenIcon full={full} />

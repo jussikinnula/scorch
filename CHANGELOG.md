@@ -12,6 +12,13 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.28.0 – 2026-12-09
+
+### Added
+
+- The picture buttons of a round tell what they are at once when they are pointed at: leaving, the full screen, the music, the effects and the flight tone, which follows the height of what flies.
+- The buttons of the sound and of leaving that have words have the same pictures before the words.
+
 ## 0.27.0 – 2026-12-09
 
 ### Added

@@ -21,6 +21,35 @@ describe("SoundControls", () => {
     expect(screen.getByRole("button", { name: "Effects on" })).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("as pictures, tells in a tip what each switch is, and what the flight tone does", () => {
+    render(<SoundControls compact />);
+    expect(screen.getByRole("button", { name: "Music off" })).toHaveAttribute("data-tip", "Music off");
+    expect(screen.getByRole("button", { name: "Effects on" })).toHaveAttribute("data-tip", "Effects on");
+    expect(screen.getByRole("button", { name: "Flight tone off" })).toHaveAttribute(
+      "data-tip",
+      "Flight tone off: a tone that follows the height of what flies"
+    );
+    // The tip follows the state, and the browser shows no tip of its own beside it
+    fireEvent.click(screen.getByRole("button", { name: "Music off" }));
+    expect(screen.getByRole("button", { name: "Music on" })).toHaveAttribute("data-tip", "Music on");
+    for (const button of screen.getAllByRole("button")) expect(button).not.toHaveAttribute("title");
+  });
+
+  it("with words, has the same picture before the name of each switch", () => {
+    const { container } = render(<SoundControls />);
+    const buttons = screen.getAllByRole("button");
+    expect(buttons.map((button) => button.textContent)).toEqual(["Music off", "Effects on", "Tone off"]);
+    for (const button of buttons) expect(button.querySelector("svg.icon")).not.toBeNull();
+    // The pictures are the ones of the bar of a round
+    const paths = (from: HTMLElement) => [...from.querySelectorAll("path")].map((path) => path.getAttribute("d"));
+    const drawn = paths(container);
+    cleanup();
+    const compact = render(<SoundControls compact />);
+    expect(paths(compact.container)).toEqual(drawn);
+    // The names say what the music and the effects are; the flight tone has a tip here too
+    expect(compact.getByRole("button", { name: "Flight tone off" })).toHaveAttribute("data-tip");
+  });
+
   it("has the music off and the effects on until the user chooses otherwise", () => {
     render(<SoundControls />);
     expect(screen.getByRole("button", { name: "Music off" })).toHaveAttribute("aria-pressed", "false");
