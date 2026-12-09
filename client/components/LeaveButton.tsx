@@ -36,13 +36,14 @@ export default function LeaveButton({ onLeave, compact = false }: Props) {
           type="button"
           className="button button--icon"
           aria-label="Leave the game"
-          title="Leave the game"
+          data-tip="Leave the game"
           onClick={() => setAsking(true)}
         >
           <LeaveIcon />
         </button>
       ) : (
-        <button type="button" className="button controller__leave" onClick={() => setAsking(true)}>
+        <button type="button" className="button button--pictured controller__leave" onClick={() => setAsking(true)}>
+          <LeaveIcon />
           Leave the game
         </button>
       )}
