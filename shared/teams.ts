@@ -56,7 +56,7 @@ export const TEAM_LIST: readonly Team[] = [
     emblem: [
       // The shield, and its five spikes
       {
-        d: "M12 23C6.5 20 4 15.5 4 6.5L12 3.5L20 6.5C20 15.5 17.5 20 12 23ZM12 0L14 4.5H10ZM0.8 3.5L6 5L4.2 9ZM23.2 3.5L18 5L19.8 9ZM1.5 15L5.6 12.5L6.4 16.6ZM22.5 15L18.4 12.5L17.6 16.6Z",
+        d: "M12 23C6.5 20 4 15.5 4 6.5L12 3.5L20 6.5C20 15.5 17.5 20 12 23ZM12 0L14 4.5H10ZM0.8 3.5L6 5L4.2 9ZM23.2 3.5L19.8 9L18 5ZM1.5 15L5.6 12.5L6.4 16.6ZM22.5 15L17.6 16.6L18.4 12.5Z",
         fill: "main"
       },
       // The plate of the armour, inside the rim
