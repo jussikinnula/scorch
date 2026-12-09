@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.34.0 – 2026-12-09
+
+### Added
+
+- Two more pieces of music for the rounds.
+
 ## 0.33.0 – 2026-12-09
 
 ### Added
