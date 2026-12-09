@@ -12,6 +12,17 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.40.0 – 2026-12-09
+
+### Added
+
+- Teams, as in the original: a game can be set to Standard, Corporate or Vicious teams, and each player chooses a team in the lobby.
+- Standard teams: a round ends when one team is left, the whole team wins it, and hitting a teammate costs points.
+- Corporate teams: as Standard, and a team shares one bank account in the shop.
+- Vicious teams: as Standard until one team is left, and then everyone is against everyone.
+- The team of a tank is a letter after its name, on the field and in the standings.
+- Single player: the teams of you and of each computer opponent are set before the game, and the computers do not aim at their teammates.
+
 ## 0.33.0 – 2026-12-09
 
 ### Added
