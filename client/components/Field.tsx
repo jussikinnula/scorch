@@ -410,7 +410,7 @@ function drawParachute(context: CanvasRenderingContext2D, tank: TankState) {
 /** How large the emblem of a team is over a tank, and how far it is from the name, in pixels. */
 const EMBLEM_SIDE = 22;
 /** How large the emblem is before the name of a tank: about as high as its capital letters, and clear of the bar under the name. */
-const EMBLEM_LABEL = 13;
+const EMBLEM_LABEL = 15;
 const EMBLEM_GAP = 4;
 
 /** The shapes of the emblems as the canvas draws them: made once for each. */
@@ -475,7 +475,7 @@ function drawLabel(
   context.fillText(player.name, middle, y);
   if (team) {
     const left = Math.round(middle - context.measureText(player.name).width / 2 - EMBLEM_GAP - EMBLEM_LABEL);
-    drawEmblem(context, team, left, Math.round(y - EMBLEM_LABEL - 1), EMBLEM_LABEL);
+    drawEmblem(context, team, left, Math.round(y - EMBLEM_LABEL + 2), EMBLEM_LABEL);
   }
   context.globalAlpha = alpha;
 }
