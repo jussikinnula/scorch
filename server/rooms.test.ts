@@ -8,6 +8,7 @@ import {
   MAX_WRONG_CODES,
   RoomState,
   ServerMessage,
+  SHOTS_INTERVAL,
   TankType,
   TURN_TIME,
   WALL_MODES,
@@ -2663,6 +2664,30 @@ describe("Rooms", () => {
       rooms.handle(ann, { type: "use", item: "heavy-shield" });
       expect(last(ann, "energy").shield).toBe(200);
       expect(last(ann, "weapons").counts).toMatchObject({ shield: 2, "heavy-shield": 1 });
+    });
+
+    it("tells those who show the field of a shield that a blast wore, though other blasts are still seen", () => {
+      const { screen, players } = startGame(100000);
+      const [ann, bob] = players;
+      rooms.handle(ann, { type: "buy", weapon: "shield" });
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      rooms.handle(ann, { type: "use", item: "shield" });
+      rooms.handle(bob, { type: "fire" });
+      // In place of the shot of Bob, a blast of his that has just faded and takes 30 from Ann, and
+      // another that is still seen: the dirt does not settle before it is over, so the field does not change
+      const blast = { owner: 1, weapon: "missile", x: 0, y: 0, vx: 0, vy: 0 };
+      const inside = (rooms as unknown as { rooms: Map<string, { shots: unknown[] }> }).rooms;
+      [...inside.values()][0].shots = [
+        { ...blast, id: 1001, settlement: { ops: [], steps: 1, harm: { 0: 30 } } },
+        { ...blast, id: 1002, settlement: { ops: [], steps: 600 } }
+      ];
+      const before = all(screen, "terrain").length;
+      vi.advanceTimersByTime(SHOTS_INTERVAL);
+
+      expect(last(ann, "energy")).toEqual({ type: "energy", energy: 100, shield: 70 });
+      expect(all(screen, "terrain")).toHaveLength(before + 1);
+      expect(last(screen, "terrain")).toMatchObject({ changes: [] });
+      expect(last(screen, "terrain").tanks.find((tank) => tank.id === 0)).toMatchObject({ energy: 100, shield: 70 });
     });
 
     it("opens a parachute of a tank that falls, and takes it from what the player has", () => {

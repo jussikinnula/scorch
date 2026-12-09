@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.26.1 – 2026-12-09
+
+### Fixed
+
+- A shield that a blast wears is shown weaker on the field at once, also while other blasts are still seen.
+
 ## 0.26.0 – 2026-12-08
 
 ### Added
