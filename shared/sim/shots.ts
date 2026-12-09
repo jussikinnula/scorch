@@ -212,6 +212,20 @@ const ROLLER_HEIGHT = 3;
 export const FALL_DAMAGE = 2;
 export const FALL_GRAVITY = 900;
 
+/**
+ * How many times as long a tank takes to come down under a parachute as without one: as measured, a
+ * tank of the original falls at half its speed under a parachute (docs/ORIGINAL.md, "Parachutes").
+ */
+export const PARACHUTE_SLOWER = 2;
+
+/**
+ * How long a tank is shown falling a distance in pixels, in seconds. Without a parachute it speeds up
+ * as it falls (FALL_GRAVITY, our own value); under one it takes PARACHUTE_SLOWER times as long, and
+ * comes down at a steady speed.
+ */
+export const fallSeconds = (fall: number, parachute = false) =>
+  Math.sqrt((2 * Math.max(0, fall)) / FALL_GRAVITY) * (parachute ? PARACHUTE_SLOWER : 1);
+
 /** The fraction of the animation spent growing to full radius. */
 export const EXPLOSION_GROWTH = 0.25;
 
@@ -378,7 +392,7 @@ interface World {
   thresholds: Record<number, number>;
   hangs: () => boolean;
   settleAfterBlast: (at: { x: number; y: number }, settlement: NonNullable<Shot["settlement"]>, shot: Shot) => void;
-  land: (tank: TankState, damage: number, fall: number, by: number) => void;
+  land: (tank: TankState, damage: number, fall: number, by: number, parachute: boolean) => void;
 }
 
 /** The dirt that has nothing under it falls, unless it stays hanging this time. */
@@ -859,12 +873,14 @@ function changeField(
     tank.y += fall;
     let hurt = Math.floor((fall / ORIGINAL_SCALE) * FALL_DAMAGE);
     // A parachute opens when the fall would hurt enough to be worth one, and takes all of its damage
+    let parachute = false;
     if (tank.energy > 0 && hurt > (world.thresholds[tank.id] ?? PARACHUTE_THRESHOLD) && world.parachutes[tank.id] > 0) {
       world.parachutes[tank.id] -= 1;
       hurt = 0;
+      parachute = true;
       events.push({ event: "parachute", id: tank.id });
     }
-    if (delayFalls && tank.energy > 0 && fall > 0) world.land(tank, hurt, fall, by);
+    if (delayFalls && tank.energy > 0 && fall > 0) world.land(tank, hurt, fall, by, parachute);
     else damageTank(tank, amount + hurt, by, events);
   }
   events.push({ event: "terrain", ops });
@@ -1229,7 +1245,7 @@ export function stepShots(
         blastGroup: shot.blastGroup ?? shot.id,
         settlement
       }),
-    land: (tank, damage, fall, by) =>
+    land: (tank, damage, fall, by, parachute) =>
       flying.push({
         id: nextId(),
         owner: by,
@@ -1238,7 +1254,8 @@ export function stepShots(
         y: tank.y,
         vx: 0,
         vy: 0,
-        landing: { tank: tank.id, damage, steps: Math.ceil(Math.sqrt((2 * fall) / FALL_GRAVITY) * STEPS_PER_SECOND) }
+        // The turn stays open for as long as the tank is shown coming down
+        landing: { tank: tank.id, damage, steps: Math.ceil(fallSeconds(fall, parachute) * STEPS_PER_SECOND) }
       })
   };
 

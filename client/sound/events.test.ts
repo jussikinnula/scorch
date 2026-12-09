@@ -138,7 +138,7 @@ describe("the sounds of the field", () => {
   });
 
   it("hear a tank that falls, and one that is destroyed", () => {
-    expect(tankSounds([tank(0)], [tank(0, { y: 460 })], false)).toEqual([{ sound: "fall", drop: 60 }]);
+    expect(tankSounds([tank(0)], [tank(0, { y: 460 })], false)).toEqual([{ sound: "fall", drop: 60, id: 0 }]);
     // A tank that sinks a little with the ground, or stays, or is lifted to a new place, does not fall
     expect(tankSounds([tank(0)], [tank(0, { y: 405 })], true)).toEqual([]);
     expect(tankSounds([tank(0)], [tank(0)], true)).toEqual([]);
@@ -150,7 +150,7 @@ describe("the sounds of the field", () => {
     // Each tank by its own id, and one that is new is not heard
     expect(tankSounds([tank(1)], [tank(0, { y: 500 }), tank(1, { energy: 0, y: 500 })], true)).toEqual([
       { sound: "destroyed" },
-      { sound: "fall", drop: 100 }
+      { sound: "fall", drop: 100, id: 1 }
     ]);
   });
 

@@ -19,6 +19,7 @@ import {
   DEATH_BEAM_TIME,
   EXPLOSION_GROWTH,
   explosionTime,
+  fallSeconds,
   FALL_GRAVITY
 } from "../../shared/sim/shots";
 import { groundAt, groundBelow, isDirt, standBelow, Terrain } from "../../shared/sim/terrain";
@@ -54,6 +55,11 @@ export interface Action {
    * explode, and are taken away when the last of their explosions is over.
    */
   traces: Map<number, Trace>;
+  /**
+   * The tanks whose parachute the server told to have opened, until the field has begun to draw them
+   * coming down under it: by the id of the tank, how low it comes down (its y after the fall).
+   */
+  parachutes: Map<number, number>;
 }
 
 export interface Trace {
@@ -109,7 +115,8 @@ export const noAction = (): Action => ({
   explosions: [],
   burns: [],
   beams: [],
-  traces: new Map()
+  traces: new Map(),
+  parachutes: new Map()
 });
 
 interface Props {
@@ -237,12 +244,52 @@ export function shieldBlocks(
     .filter(([x, y]) => !isDirt(terrain, x + SHIELD_PIXEL / 2, y + SHIELD_PIXEL / 2));
 }
 
+/**
+ * The parachute of the original, pixel by pixel as measured (docs/ORIGINAL.md, "Parachutes"): a white
+ * canopy 17 wide and 10 high with three lines, right above the body of the tank.
+ */
+const PARACHUTE = [
+  "......#####......",
+  "...###########...",
+  ".###############.",
+  "####....#....####",
+  ".#......#......#.",
+  "..#.....#.....#..",
+  "...#....#....#...",
+  "....#...#...#....",
+  "........#..#.....",
+  "........#.#......"
+];
+
+/**
+ * The side of a pixel of the parachute on the field. Our own value: a tank of SCORCH is 28 wide for the
+ * 9 of the original, so in pixels of 3 the parachute is about as wide against the tank as in the original.
+ */
+const PARACHUTE_PIXEL = 3;
+
+/** How high the parachute stands over the body of a tank, in pixels of the field. */
+export const PARACHUTE_HEIGHT = PARACHUTE.length * PARACHUTE_PIXEL;
+
+function drawParachute(context: CanvasRenderingContext2D, tank: TankState) {
+  const left = tank.x - (PARACHUTE[0].length * PARACHUTE_PIXEL) / 2;
+  const top = tank.y - TANK_HEIGHT - PARACHUTE_HEIGHT;
+  context.fillStyle = "#fff";
+  PARACHUTE.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      if (row[x] === "#") {
+        context.fillRect(left + x * PARACHUTE_PIXEL, top + y * PARACHUTE_PIXEL, PARACHUTE_PIXEL, PARACHUTE_PIXEL);
+      }
+    }
+  });
+}
+
 function drawTanks(
   context: CanvasRenderingContext2D,
   field: FieldState,
   players: PlayerInfo[],
   turn: number | null | undefined,
-  now: number
+  now: number,
+  parachutes?: ReadonlySet<number>
 ) {
   for (const tank of field.tanks) {
     const player = players.find((candidate) => candidate.id === tank.id);
@@ -269,6 +316,11 @@ function drawTanks(
     // The tank of a player whose device is not connected is faded
     context.globalAlpha = player?.connected === false ? 0.4 : 1;
 
+    // A tank that comes down under a parachute: the parachute is where its turret would be, as in the
+    // original, and what is shown over the tank is lifted over it
+    const hangs = parachutes?.has(tank.id) ?? false;
+    const over = TANK_HEIGHT + Math.max(TURRET_LENGTH, hangs ? PARACHUTE_HEIGHT : 0);
+
     // The turret turns around the top of the body: 0 degrees points right and 180 left
     const pivot = { x: tank.x, y: tank.y - TANK_HEIGHT };
     const type = player?.tank ?? DEFAULT_TANK;
@@ -277,7 +329,7 @@ function drawTanks(
     context.lineCap = "round";
     context.beginPath();
     // A triple turret has two more, shorter barrels, turned to each side as its other missiles fly
-    const barrels = type === "triple" ? [0, -TRIPLE_SPREAD, TRIPLE_SPREAD] : [0];
+    const barrels = hangs ? [] : type === "triple" ? [0, -TRIPLE_SPREAD, TRIPLE_SPREAD] : [0];
     for (const turn of barrels) {
       const angle = (Math.min(180, Math.max(0, tank.angle + turn)) * Math.PI) / 180;
       const length = turn === 0 ? TURRET_LENGTH : TURRET_LENGTH * 0.75;
@@ -295,6 +347,7 @@ function drawTanks(
     }
 
     drawTankBody(context, type, tank.x, tank.y, color);
+    if (hangs) drawParachute(context, tank);
 
     // The name of the player over the tank: the original has none, but on a shared screen it tells
     // whose tank is whose
@@ -303,13 +356,13 @@ function drawTanks(
       context.textAlign = "center";
       context.lineWidth = 3;
       context.strokeStyle = "rgba(0, 0, 0, 0.6)";
-      context.strokeText(player.name, tank.x, tank.y - TANK_HEIGHT - TURRET_LENGTH - 10);
+      context.strokeText(player.name, tank.x, tank.y - over - 10);
       context.fillStyle = "#fff";
-      context.fillText(player.name, tank.x, tank.y - TANK_HEIGHT - TURRET_LENGTH - 10);
+      context.fillText(player.name, tank.x, tank.y - over - 10);
     }
     if (tank.id === turn) {
       // An arrow that bobs above the tank whose turn it is
-      const top = tank.y - TANK_HEIGHT - TURRET_LENGTH - 44 + Math.sin(now / 200) * 3;
+      const top = tank.y - over - 44 + Math.sin(now / 200) * 3;
       context.fillStyle = "#fff";
       context.beginPath();
       context.moveTo(tank.x - 8, top);
@@ -319,7 +372,7 @@ function drawTanks(
     }
     // The energy of the tank, as a bar under its name. The original has none, but the energy of the
     // others is worth seeing at a glance
-    const bar = { x: tank.x - 16, y: tank.y - TANK_HEIGHT - TURRET_LENGTH - 6, width: 32, height: 3 };
+    const bar = { x: tank.x - 16, y: tank.y - over - 6, width: 32, height: 3 };
     context.fillStyle = "rgba(0, 0, 0, 0.5)";
     context.fillRect(bar.x, bar.y, bar.width, bar.height);
     context.fillStyle = tank.energy > 50 ? "#3ddc84" : tank.energy > 25 ? "#ffd23f" : "#ff5a5a";
@@ -1238,40 +1291,67 @@ export function sinkTanks(tanks: TankState[], ground: Pick<FieldState, "terrain"
 /** How fast a tank that slipped with fuel is shown sliding sideways, in pixels a second. Our own value. */
 export const SLIDE_SPEED = 160;
 
+/** Where a tank was drawn the last time, and how it is on its way down (see fallTanks). */
+export interface Shown {
+  x: number;
+  y: number;
+  speed: number;
+  parachute?: number;
+  open?: boolean;
+}
+
 /**
  * Where the tanks are drawn. The server moves a tank whose ground went straight to where it lands;
  * here it is shown falling there. One that went sideways and down, as a tank that slips with fuel
  * does, is shown sliding there along the ground and falling where the ground drops. Without the
  * terrain, and when it is higher than it was shown, a tank is drawn where it is.
  *
+ * A tank whose parachute opened comes down under it at a steady speed, in the time of fallSeconds:
+ * half as fast as without one, as in the original. The speed is set when the fall begins, from how
+ * far the tank has to come down.
+ *
  * @param shown Where each tank was drawn the last time, by its id. It is brought up to date. It is
- *   emptied for a new round, so that a tank is not shown sliding to its new place.
+ *   emptied for a new round, so that a tank is not shown sliding to its new place. Its parachute is
+ *   the speed of a tank that comes down under one, in pixels a second, and open tells whether the
+ *   parachute is seen: it is while the tank is in the air.
  * @param seconds The time since the last drawing.
  * @param ground The terrain the tanks slide along.
+ * @param parachutes The tanks whose parachute the server told to have opened, with how low each comes
+ *   down. One is taken away when its tank is seen to be that low: the tanks drawn can still be those
+ *   from before the fall was told, and the parachute is for that fall only.
  */
 export function fallTanks(
   tanks: TankState[],
-  shown: Map<number, { x: number; y: number; speed: number }>,
+  shown: Map<number, Shown>,
   seconds: number,
-  ground?: Pick<FieldState, "terrain" | "height">
+  ground?: Pick<FieldState, "terrain" | "height">,
+  parachutes?: Map<number, number>
 ): TankState[] {
   return tanks.map((tank) => {
     const was = shown.get(tank.id);
+    const opened = parachutes?.get(tank.id) === tank.y && parachutes.delete(tank.id);
     if (!was || was.y > tank.y || (was.x !== tank.x && !ground)) {
       shown.set(tank.id, { x: tank.x, y: tank.y, speed: 0 });
       return tank;
     }
+    const parachute = opened && tank.y > was.y ? (tank.y - was.y) / fallSeconds(tank.y - was.y, true) : was.parachute;
     const reach = SLIDE_SPEED * seconds;
     const x = Math.abs(tank.x - was.x) <= reach ? tank.x : was.x + Math.sign(tank.x - was.x) * reach;
     // Down to the ground under the tank where it is now, at most as fast as it falls. Where it ends,
     // the server has already found its ground
     const floor =
       ground && x !== tank.x ? standBelow(ground.terrain, x, widthOf(tank) / 2, was.y, ground.height) : tank.y;
-    const speed = was.speed + FALL_GRAVITY * seconds;
+    const speed = parachute ?? was.speed + FALL_GRAVITY * seconds;
     const y = Math.min(tank.y, floor, was.y + speed * seconds);
     // On the ground it goes no faster than the ground goes down
     const landed = x === tank.x && y === tank.y;
-    shown.set(tank.id, { x, y, speed: landed ? 0 : y === floor ? (y - was.y) / Math.max(seconds, 1e-3) : speed });
+    shown.set(tank.id, {
+      x,
+      y,
+      speed: landed ? 0 : y === floor ? (y - was.y) / Math.max(seconds, 1e-3) : speed,
+      // The parachute is kept until the tank is down, and seen while it has air under it
+      ...(parachute !== undefined && !landed ? { parachute, open: y < floor } : {})
+    });
     return { ...tank, x, y };
   });
 }
@@ -1331,7 +1411,7 @@ export default function Field({
     picture: HTMLCanvasElement;
   } | null>(null);
   const tails = useRef(new Map<number, { x: number; y: number }[]>());
-  const shown = useRef(new Map<number, { x: number; y: number; speed: number }>());
+  const shown = useRef(new Map<number, Shown>());
   // The energy that is shown for each tank, while its bar runs down
   const drained = useRef(new Map<number, number>());
   const drawnAt = useRef(performance.now());
@@ -1382,11 +1462,16 @@ export default function Field({
       const seen = {
         ...field,
         tanks: sinkTanks(
-          drainTanks(fallTanks(field.tanks, shown.current, seconds, field), drained.current, seconds),
+          drainTanks(
+            fallTanks(field.tanks, shown.current, seconds, field, action?.parachutes),
+            drained.current,
+            seconds
+          ),
           field
         )
       };
-      drawTanks(context, seen, players, turn, now);
+      const hanging = new Set([...shown.current].filter(([, tank]) => tank.open).map(([id]) => id));
+      drawTanks(context, seen, players, turn, now, hanging);
       if (action) {
         drawBurns(context, action, field.terrain, field.height, now);
         const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;

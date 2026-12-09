@@ -163,6 +163,22 @@ describe("useFieldView", () => {
     expect(heard.destroyed).toHaveBeenCalledTimes(1);
     expect(heard.fall).toHaveBeenCalledTimes(1);
 
+    // A tank whose parachute opened is heard for twice as long, and the field is told where it comes down
+    act(() =>
+      receive({
+        type: "terrain",
+        changes: [],
+        tanks: [
+          { ...first, y: first.y + 50 },
+          { ...second, energy: 0, y: second.y + 50 }
+        ],
+        parachutes: [0]
+      })
+    );
+    expect(heard.fall).toHaveBeenCalledTimes(2);
+    expect(heard.fall.mock.calls[1][0]).toBeCloseTo(2 * Math.sqrt(100 / 900));
+    expect([...result.current.action.parachutes]).toEqual([[0, first.y + 50]]);
+
     // Dirt that is left in the air is heard to land when it falls, and the field is changed as before
     const x = Math.round(first.x) + 200;
     const top = field.terrain[x][0];
