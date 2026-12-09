@@ -23,6 +23,12 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 - With Free Market the computer players of single player pay the prices of the day too.
 
+## 0.34.0 – 2026-12-09
+
+### Added
+
+- Two more pieces of music for the rounds.
+
 ## 0.33.0 – 2026-12-09
 
 ### Added
