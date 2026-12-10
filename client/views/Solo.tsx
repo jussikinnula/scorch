@@ -45,10 +45,10 @@ function KindOptions() {
  * The settings of the original about the computer players, with its names. They are not settings of
  * a room: only single player has computer players, so they stay in the browser.
  */
-const COMPUTER_OPTIONS: [keyof ComputerOptions, string][] = [
-  ["computersBuy", "Computers buy"],
-  ["fastComputers", "Fast computers"]
-];
+const COMPUTER_OPTION_NAMES: Record<keyof ComputerOptions, string> = {
+  computersBuy: "Computers buy",
+  fastComputers: "Fast computers"
+};
 
 export default function Solo() {
   const [settings, setSettings] = useState<RoomSettings>(() => ({ ...defaultSettings(), maxPlayers: 4, rounds: 3 }));
@@ -101,6 +101,81 @@ export default function Solo() {
       />
     );
 
+  // The computer players, which have their place in the settings of the game
+  const computerPlayers = (
+    <div className="solo__kinds" role="group" aria-label="Computer opponents">
+      <label className="solo__kind solo__kind--all">
+        <span>All computers</span>
+        <select
+          className="weapon__select"
+          value={same ? opponents[0] : MIXED}
+          onChange={(event) => {
+            const kind = event.target.value as ComputerChoice;
+            setKinds((now) => now.map(() => kind));
+          }}
+        >
+          {!same && (
+            <option value={MIXED} disabled>
+              Mixed
+            </option>
+          )}
+          <KindOptions />
+        </select>
+      </label>
+      {opponents.map((kind, index) => (
+        <div key={index} className="solo__kind">
+          <label className="solo__kind">
+            <span>Computer {index + 1}</span>
+            <select
+              className="weapon__select"
+              value={kind}
+              onChange={(event) => {
+                const chosen = event.target.value as ComputerChoice;
+                setKinds((now) => now.map((old, at) => (at === index ? chosen : old)));
+              }}
+            >
+              <KindOptions />
+            </select>
+          </label>
+          {inTeams && (
+            <select
+              className="weapon__select"
+              aria-label={`Team of computer ${index + 1}`}
+              value={teams[index + 1]}
+              onChange={(event) => setTeam(index + 1, Number(event.target.value))}
+            >
+              {TEAM_LIST.map((_, team) => (
+                <option key={team} value={team}>
+                  {teamName(team)}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+  /** A switch of the computer players: Computers Buy and Fast Computers of the original. */
+  const option = (option: keyof ComputerOptions) => {
+    const name = COMPUTER_OPTION_NAMES[option];
+    return (
+      <div key={option} className="stepper" role="group" aria-label={name}>
+        <span>{name}</span>
+        {[false, true].map((on) => (
+          <button
+            key={String(on)}
+            type="button"
+            className={`button button--small${computers[option] === on ? " button--chosen" : ""}`}
+            aria-pressed={computers[option] === on}
+            onClick={() => setComputers((now) => ({ ...now, [option]: on }))}
+          >
+            {on ? "On" : "Off"}
+          </button>
+        ))}
+      </div>
+    );
+  };
+
   return (
     <section className="view lobby">
       <h2>Single player</h2>
@@ -122,78 +197,14 @@ export default function Solo() {
         <TankPicker value={tank} onChange={setTank} />
         <div className="screen__controls">
           {inTeams && <TeamPicker value={teams[0]} onChange={(team) => setTeam(0, team)} />}
-          <div className="solo__kinds" role="group" aria-label="Computer opponents">
-            <label className="solo__kind solo__kind--all">
-              <span>All computers</span>
-              <select
-                className="weapon__select"
-                value={same ? opponents[0] : MIXED}
-                onChange={(event) => {
-                  const kind = event.target.value as ComputerChoice;
-                  setKinds((now) => now.map(() => kind));
-                }}
-              >
-                {!same && (
-                  <option value={MIXED} disabled>
-                    Mixed
-                  </option>
-                )}
-                <KindOptions />
-              </select>
-            </label>
-            {opponents.map((kind, index) => (
-              <div key={index} className="solo__kind">
-                <label className="solo__kind">
-                  <span>Computer {index + 1}</span>
-                  <select
-                    className="weapon__select"
-                    value={kind}
-                    onChange={(event) => {
-                      const chosen = event.target.value as ComputerChoice;
-                      setKinds((now) => now.map((old, at) => (at === index ? chosen : old)));
-                    }}
-                  >
-                    <KindOptions />
-                  </select>
-                </label>
-                {inTeams && (
-                  <select
-                    className="weapon__select"
-                    aria-label={`Team of computer ${index + 1}`}
-                    value={teams[index + 1]}
-                    onChange={(event) => setTeam(index + 1, Number(event.target.value))}
-                  >
-                    {TEAM_LIST.map((_, team) => (
-                      <option key={team} value={team}>
-                        {teamName(team)}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </div>
-            ))}
-          </div>
-          {COMPUTER_OPTIONS.map(([option, name]) => (
-            <div key={option} className="stepper" role="group" aria-label={name}>
-              <span>{name}</span>
-              {[false, true].map((on) => (
-                <button
-                  key={String(on)}
-                  type="button"
-                  className={`button button--small${computers[option] === on ? " button--chosen" : ""}`}
-                  aria-pressed={computers[option] === on}
-                  onClick={() => setComputers((now) => ({ ...now, [option]: on }))}
-                >
-                  {on ? "On" : "Off"}
-                </button>
-              ))}
-            </div>
-          ))}
           <LobbySettings
             settings={settings}
             players={1}
             solo
             current={() => wanted.current}
+            game={computerPlayers}
+            economics={option("computersBuy")}
+            playOptions={option("fastComputers")}
             change={(change) => {
               wanted.current = { ...wanted.current, ...change };
               setSettings(wanted.current);

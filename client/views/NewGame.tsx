@@ -66,32 +66,41 @@ export default function NewGame({ api }: Props) {
           autoCapitalize="words"
         />
         <TankPicker value={tank} onChange={setTank} />
-        <div className="stepper" role="group" aria-label="Who can join">
-          <span>Who can join</span>
-          <button
-            type="button"
-            className={`button button--small${open ? "" : " button--chosen"}`}
-            aria-pressed={!open}
-            onClick={() => setOpen(false)}
-          >
-            Those with the link
-          </button>
-          <button
-            type="button"
-            className={`button button--small${open ? " button--chosen" : ""}`}
-            aria-pressed={open}
-            onClick={() => setOpen(true)}
-          >
-            Anyone
-          </button>
-        </div>
-        <p className="note">
-          {open
-            ? "Anyone can find this game in Online games."
-            : "This game is private and can be joined with its invitation link."}
-        </p>
         <div className="screen__controls">
-          <LobbySettings settings={settings} players={1} current={() => wanted.current} change={change} />
+          <LobbySettings
+            settings={settings}
+            players={1}
+            current={() => wanted.current}
+            change={change}
+            game={
+              <>
+                <div className="stepper" role="group" aria-label="Who can join">
+                  <span>Who can join</span>
+                  <button
+                    type="button"
+                    className={`button button--small${open ? "" : " button--chosen"}`}
+                    aria-pressed={!open}
+                    onClick={() => setOpen(false)}
+                  >
+                    Those with the link
+                  </button>
+                  <button
+                    type="button"
+                    className={`button button--small${open ? " button--chosen" : ""}`}
+                    aria-pressed={open}
+                    onClick={() => setOpen(true)}
+                  >
+                    Anyone
+                  </button>
+                </div>
+                <p className="note">
+                  {open
+                    ? "Anyone can find this game in Online games."
+                    : "This game is private and can be joined with its invitation link."}
+                </p>
+              </>
+            }
+          />
         </div>
         <p className="note">
           The settings cannot be changed after the game has been created: the others choose it by them.
