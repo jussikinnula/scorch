@@ -41,7 +41,7 @@ function MetalLayer({ layer, id }: { layer: Layer; id: string }) {
       stroke={width === undefined ? undefined : colour}
       strokeWidth={width}
       strokeLinecap="round"
-      strokeLinejoin="round"
+      strokeLinejoin={layer.join ?? "round"}
     />
   );
   clips.forEach((_, index) => {

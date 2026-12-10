@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { TEAM_LIST } from "../shared/teams";
-import { CHAMFER, cog, EDGES, SHADOW, faceStops, isRaised, metalLayers, shade } from "./emblemMetal";
+import { CHAMFER, cog, EDGE, SHADOW, faceStops, isRaised, metalLayers, shade } from "./emblemMetal";
 
 const [vanguard, aegis] = TEAM_LIST;
 
@@ -33,12 +33,12 @@ describe("the metal of the fine emblems", () => {
     ]);
   });
 
-  it("starts with the shadow and the dark edge of the whole emblem, both with their corners rounded", () => {
+  it("starts with the shadow and the dark edge of the whole emblem, the edge as sharp at its corners as the shape", () => {
     for (const team of TEAM_LIST) {
-      const [shadow, edge] = metalLayers(team);
-      expect(shadow).toMatchObject({ d: EDGES[team.name], dx: SHADOW, dy: SHADOW });
-      expect(edge).toMatchObject({ d: EDGES[team.name] });
-      expect(edge.width).toBeUndefined();
+      const [shadow, shadowEdge, edge] = metalLayers(team);
+      expect(shadow).toMatchObject({ d: team.emblem[0].d, dx: SHADOW, dy: SHADOW });
+      expect(shadowEdge).toMatchObject({ d: team.emblem[0].d, dx: SHADOW, dy: SHADOW, width: EDGE, join: "miter" });
+      expect(edge).toMatchObject({ d: team.emblem[0].d, width: EDGE, join: "miter" });
     }
   });
 
@@ -52,11 +52,7 @@ describe("the metal of the fine emblems", () => {
       2
     );
     const vanguardLayers = metalLayers(vanguard);
-    const cogs = new Set(
-      vanguardLayers
-        .filter((layer) => layer.d !== EDGES.Vanguard && layer.d.split("L").length > 30)
-        .map((layer) => layer.d)
-    );
+    const cogs = new Set(vanguardLayers.filter((layer) => layer.d.split("L").length > 30).map((layer) => layer.d));
     expect(cogs.size).toBe(3);
     // Each rivet and each hub is a small dome with a rim
     expect(vanguardLayers.filter((layer) => layer.width === 0.18).length).toBe(6 + 3 + 3);

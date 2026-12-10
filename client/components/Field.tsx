@@ -596,6 +596,7 @@ function drawFineEmblem(context: CanvasRenderingContext2D, team: Team, left: num
       context.fill(emblemPath(layer.d));
     } else {
       context.lineWidth = layer.width;
+      context.lineJoin = layer.join ?? "round";
       context.strokeStyle = paint;
       context.stroke(emblemPath(layer.d));
     }
