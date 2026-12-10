@@ -55,19 +55,69 @@ const GREY = "#797979";
 const GREY_DARK = "#3c3c3c";
 
 /**
- * A rolling ball of the rollers, speckled in black and greys as the pixels of the original are: rings of dashes of
- * different colours, so that the ball seems to turn.
+ * A spiral, as the pixels of the rollers draw one: from the middle outwards, a little taller than wide, as a line of
+ * many short steps.
  */
-const ball = (x: number, y: number, r: number): FineShape[] => [
-  { d: circle(x, y, r - 0.5), stroke: BLACK, width: 1, dash: "1 1" },
-  { d: circle(x, y, r - 0.5), stroke: GREY_LIGHT, width: 1, dash: "1 1", offset: 1 },
-  ...(r > 2.5
-    ? [
-        { d: circle(x, y, r - 2), stroke: GREY, width: 1, dash: "1 1.2" },
-        { d: circle(x, y, r - 2), stroke: GREY_DARK, width: 1, dash: "1 1.2", offset: 1.1 }
-      ]
-    : [{ d: circle(x, y, 0.6), fill: GREY_DARK }])
-];
+function spiral(x: number, y: number, rx: number, ry: number, turns: number) {
+  const steps = Math.round(turns * 32);
+  const points = Array.from({ length: steps + 1 }, (_, i) => {
+    const t = i / steps;
+    const angle = t * turns * 2 * Math.PI;
+    return `${round(x + rx * t * Math.cos(angle))} ${round(y + ry * t * Math.sin(angle))}`;
+  });
+  return `M${points.join("L")}`;
+}
+
+/**
+ * A rolling ball of the rollers: a spiral speckled in black and greys, as the pixels of the original are, in dashes of
+ * the four colours one after another along it.
+ */
+const roller = (x: number, y: number, rx: number, ry: number, turns: number): FineShape[] =>
+  [BLACK, GREY_DARK, GREY, GREY_LIGHT].map((color, i) => ({
+    d: spiral(x, y, rx, ry, turns),
+    stroke: color,
+    width: 1,
+    dash: "1 3",
+    offset: -i
+  }));
+
+/**
+ * A spray of the riot weapons: a funnel of particles that opens to the right from where it is set off, more of them
+ * the farther from it.
+ */
+function spray(x: number, y: number, length: number, half: number, rows: number) {
+  const centres: [number, number][] = [];
+  for (let row = 1; row <= rows; row++) {
+    const across = (half * row) / rows;
+    const count = row + 1;
+    for (let i = 0; i < count; i++)
+      centres.push([round(x + (length * row) / rows), round(y - across + (2 * across * i) / (count - 1))]);
+  }
+  return circles(0.62, ...centres);
+}
+
+/**
+ * A ball of particles of the riot bombs: a particle in the middle and rings of them around it, more in each ring
+ * outwards, every other ring turned a little so that they do not line up.
+ */
+function particleBall(x: number, y: number, rings: number, gap: number) {
+  const centres: [number, number][] = [[x, y]];
+  for (let ring = 1; ring <= rings; ring++) {
+    const count = ring * 6;
+    const turn = ring % 2 === 0 ? Math.PI / count : 0;
+    for (let i = 0; i < count; i++) {
+      const angle = turn + (i * 2 * Math.PI) / count;
+      centres.push([round(x + ring * gap * Math.cos(angle)), round(y + ring * gap * Math.sin(angle))]);
+    }
+  }
+  return circles(0.6, ...centres);
+}
+
+/** A tongue of flame, pointed at the top and as wide as twice `half` at its foot, with a little sway. */
+const flame = (x: number, top: number, bottom: number, half: number) => {
+  const middle = round((top + bottom) / 2);
+  return `M${x - half} ${bottom}Q${x - half * 1.1} ${middle} ${x - 0.2} ${round(top + 0.6)}Q${x} ${top} ${x + 0.2} ${round(top + 0.6)}Q${x + half * 1.1} ${middle} ${x + half} ${bottom}Z`;
+};
 
 /** A block of dirt, of the diggers and the sandhogs: its tunnels are cut out of it. */
 const block = (tunnels: string, width = 0.9): FineShape[] => [
@@ -134,52 +184,31 @@ export const FINE_ICONS: Record<string, FineShape[]> = {
     { d: "M7.6 2Q9.3 3.9 8.8 6.2Q8.2 7.2 7 7.1Q5.8 6.6 6 5.3Q6.3 4.2 7.6 2Z", fill: YELLOW },
     { d: circles(0.5, [6.6, 8.3], [8.4, 9], [9.6, 7.6]), fill: SOOT }
   ],
-  // A larger fire: three tongues of flame over a red bed, with soot in it
+  // A larger fire: five tall tongues of flame over a red pool, with soot in it
   "hot-napalm": [
-    {
-      d: "M3 9Q2.8 7 4.4 5.6Q5.8 6.5 6.4 4.8Q7.4 2.8 8 4.6Q8.6 6.2 9.6 4.4Q10.8 6 11.6 5.4Q13.2 7 13 9Q12.8 11 8 11Q3.2 11 3 9Z",
-      fill: RED
-    },
-    { d: "M4 3.6Q5.4 4.8 5.2 6.4Q4.4 6.8 3.8 6.2Q3.4 5 4 3.6Z", fill: YELLOW },
-    { d: "M6.6 1Q8.4 2.6 7.9 4.6Q7.1 5.2 6.4 4.4Q6 2.6 6.6 1Z", fill: YELLOW },
-    { d: "M11.6 3.4Q12.6 4.6 12.4 6.2Q11.6 6.7 10.9 6.1Q10.8 4.8 11.6 3.4Z", fill: YELLOW },
-    { d: circles(0.5, [3.6, 8.2], [12.4, 8.4], [8.4, 7.4]), fill: YELLOW },
-    { d: circles(0.5, [5.3, 8.6], [7, 10], [9.4, 9.2], [10.9, 10.1], [6.6, 6.8]), fill: SOOT }
+    { d: flame(3.9, 3.2, 8.6, 1.3), fill: YELLOW },
+    { d: flame(6, 1.2, 8.4, 1.4), fill: YELLOW },
+    { d: flame(8.1, 0.3, 8.4, 1.5), fill: YELLOW },
+    { d: flame(10.2, 1.4, 8.4, 1.4), fill: YELLOW },
+    { d: flame(12.2, 3, 8.6, 1.3), fill: YELLOW },
+    { d: "M3 9Q3 7.6 4.6 7.6Q8 8.2 11.4 7.6Q13 7.6 13 9Q12.8 11 8 11Q3.2 11 3 9Z", fill: RED },
+    { d: circles(0.5, [5.2, 9.1], [7.2, 10.1], [9.3, 9.3], [10.9, 10.1]), fill: SOOT }
   ],
   // A dot
   tracer: [{ d: circle(7.5, 5.5, 0.7), fill: BLACK }],
   // A little puff: a plus
   "smoke-tracer": [{ d: plus(7.5, 5.5, 1), stroke: BLACK, width: 1 }],
-  // Balls, larger and larger
-  "baby-roller": ball(7, 6, 2.4),
-  roller: ball(8, 5, 3.4),
-  "heavy-roller": ball(7.5, 6, 4.6),
-  // A burst that opens to the right from where it is set off
-  "riot-charge": [
-    { d: "M5.6 5.5L9.6 1.2M5.6 5.5L9.6 4M5.6 5.5L9.6 7M5.6 5.5L9.6 9.8", stroke: RIOT, width: 1 },
-    { d: circle(6.4, 5.5, 1.2), fill: RIOT }
-  ],
-  // A larger burst, with a second wave in it
-  "riot-blast": [
-    {
-      d: "M4.6 5.5L10.6 0.4M4.6 5.5L10.6 2.8M4.6 5.5H10.6M4.6 5.5L10.6 8.2M4.6 5.5L10.6 10.6",
-      stroke: RIOT,
-      width: 1
-    },
-    { d: circle(5.6, 5.5, 1.4), fill: RIOT }
-  ],
-  // A round bomb, mottled with holes
-  "riot-bomb": [
-    { d: circle(8.5, 6.5, 3.5) + circles(0.45, [7.5, 4.6], [9.6, 5.6], [6.6, 6.7], [8.7, 7.6], [7.5, 8.5]), fill: RIOT }
-  ],
-  "heavy-riot-bomb": [
-    {
-      d:
-        circle(8.5, 6.5, 4.5) +
-        circles(0.5, [7.3, 3.6], [9.8, 3.8], [6.3, 5.6], [8.5, 6], [10.7, 6.6], [5.5, 7.6], [7.7, 8.4], [9.6, 9]),
-      fill: RIOT
-    }
-  ],
+  // Spirals, larger and larger, as the pixels of the original make them
+  "baby-roller": roller(7, 6, 2, 3, 1.5),
+  roller: roller(8, 5, 3, 4, 2),
+  "heavy-roller": roller(7.5, 6, 4.5, 5, 2.5),
+  // A spray of particles that opens to the right from where it is set off, as a funnel
+  "riot-charge": [{ d: circle(5.4, 5.5, 0.8) + spray(5.4, 5.5, 4.2, 4.1, 4), fill: RIOT }],
+  // A larger spray
+  "riot-blast": [{ d: circle(4.4, 5.5, 0.9) + spray(4.4, 5.5, 6.1, 5, 5), fill: RIOT }],
+  // Balls of particles
+  "riot-bomb": [{ d: particleBall(8.5, 6.5, 2, 1.45), fill: RIOT }],
+  "heavy-riot-bomb": [{ d: particleBall(8.5, 6.5, 3, 1.35), fill: RIOT }],
   // Blocks of dirt with tunnels dug down into them, more and more
   "baby-digger": block("M4.5 -0.5V2.5L3.4 5M6.6 1.2L7 4.6"),
   digger: block("M4.5 -0.5V2.5L3 5.6L4.6 7.8M6.6 1.2L5.6 4.6L7.6 7.6M9.3 -0.5L8.2 3.4L9.2 6.6"),
