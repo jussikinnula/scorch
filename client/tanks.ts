@@ -1,5 +1,6 @@
 import { TankType } from "../shared/protocol";
-import { TANK_HEIGHT, TANK_WIDTHS } from "../shared/sim/field";
+import { TANK_HEIGHT, TANK_WIDTHS, TURRET_LENGTH } from "../shared/sim/field";
+import { TRIPLE_SPREAD } from "../shared/weapons";
 
 /** The names of the tank types, as the players see them. */
 export const TANK_NAMES: Record<TankType, string> = {
@@ -147,6 +148,64 @@ function wheel(context: CanvasRenderingContext2D, x: number, y: number, at: numb
   disc(context, x, y, at, r, r * 0.18, tones.light);
 }
 
+/** The line of a barrel from its root along a share of its length, as wide as given. */
+function along(
+  context: CanvasRenderingContext2D,
+  from: Point,
+  to: Point,
+  start: number,
+  end: number,
+  width: number,
+  stroke: string,
+  shift: Point = [0, 0]
+) {
+  const [fx, fy] = from;
+  const [dx, dy] = [to[0] - fx, to[1] - fy];
+  context.strokeStyle = stroke;
+  context.lineWidth = width;
+  context.beginPath();
+  context.moveTo(fx + dx * start + shift[0], fy + dy * start + shift[1]);
+  context.lineTo(fx + dx * end + shift[0], fy + dy * end + shift[1]);
+  context.stroke();
+}
+
+/**
+ * Draws the barrels of a tank as tubes: a dark edge, the colour of the player, a gleam along the side the light falls
+ * on, and a thicker muzzle at the end. They turn about the top of the turret, at the middle of the top of the box of
+ * the tank, and are drawn before the body, which covers their roots. A triple turret has two more, shorter, turned
+ * to each side as its other missiles fly (TRIPLE_SPREAD).
+ *
+ * @param angle In degrees: 0 points right and 180 left.
+ */
+export function drawBarrels(
+  context: CanvasRenderingContext2D,
+  type: TankType,
+  x: number,
+  y: number,
+  angle: number,
+  color: string
+) {
+  const t = tankTones(color);
+  const root: Point = [x, y - H];
+  context.save();
+  context.lineCap = "round";
+  // The middle barrel last, over the other two
+  for (const turn of type === "triple" ? [-TRIPLE_SPREAD, TRIPLE_SPREAD, 0] : [0]) {
+    const turned = (Math.min(180, Math.max(0, angle + turn)) * Math.PI) / 180;
+    const length = turn === 0 ? TURRET_LENGTH : TURRET_LENGTH * 0.75;
+    const [cos, sin] = [Math.cos(turned), Math.sin(turned)];
+    const end: Point = [x + cos * length, y - H - sin * length];
+    // The side of the tube that faces up, where the light falls
+    const up: Point = cos >= 0 ? [-sin * 0.55, -cos * 0.55] : [sin * 0.55, cos * 0.55];
+    along(context, root, end, 0, 1, 3.6, t.deep);
+    along(context, root, end, 0, 1, 2.2, t.base);
+    along(context, root, end, 0.8, 1, 4.2, t.deep);
+    along(context, root, end, 0.8, 1, 2.8, t.shade);
+    along(context, root, end, 0.15, 0.74, 0.7, t.light, up);
+  }
+  context.restore();
+}
+
 /**
  * Draws the body of a tank of a type, with its middle bottom at (x, y). It fills the box of its width
  * (TANK_WIDTHS) by TANK_HEIGHT, which is where it is hit, and has the top of its turret at the top of
@@ -203,7 +262,7 @@ export function drawTankBody(context: CanvasRenderingContext2D, type: TankType, 
     }
     case "car": {
       // A wheeled carrier of the BTR kind: a long, low hull shaped like a boat, with a steep nose in front, four big
-      // wheels in two pairs under arches, a door between them, and a small cone of a turret
+      // wheels spread evenly under arches, a door between the middle ones, and a small cone of a turret
       polygon(
         context,
         x,
@@ -231,9 +290,10 @@ export function drawTankBody(context: CanvasRenderingContext2D, type: TankType, 
         ],
         t.light
       );
-      const axles = [L + 4.6, L + 10.6, R - 10.6, R - 4.6];
-      for (const at of axles) dome(context, x, y, at, 2.6, 3.3, t.deep);
-      box(context, x, y, -1.6, 3.6, 3.2, 3.4, t.shade, 0.4);
+      // Spread evenly under the hull, as the four axles a side of the carrier are
+      const axles = [0, 1, 2, 3].map((i) => L + 4.6 + ((W - 9.2) * i) / 3);
+      for (const at of axles) dome(context, x, y, at, 3, 3.7, t.deep);
+      box(context, x, y, -1, 4.4, 2, 3, t.shade, 0.4);
       box(context, x, y, R - 6.5, 6.2, 1.6, 0.9, t.deep);
       polygon(
         context,
@@ -249,7 +309,7 @@ export function drawTankBody(context: CanvasRenderingContext2D, type: TankType, 
       );
       box(context, x, y, -3.4, 8.2, 6.8, 0.9, t.shade);
       box(context, x, y, -2, H - 0.8, 4, 0.8, t.light);
-      for (const at of axles) wheel(context, x, y, at, 2.6, t);
+      for (const at of axles) wheel(context, x, y, at, 3, t);
       break;
     }
     case "halftrack": {
@@ -362,13 +422,13 @@ export function drawTankBody(context: CanvasRenderingContext2D, type: TankType, 
       );
       box(context, x, y, L + 1.6, 2.6, W - 3.2, 0.6, t.dark);
       box(context, x, y, -5, 4.6, 10, 1.4, t.deep);
-      dome(context, x, y, 0, 8, 4, t.base);
-      dome(context, x, y, 0.6, 8.6, 2.4, t.light);
+      dome(context, x, y, 0, 8, 4, t.light);
+      dome(context, x, y, 0.5, 7.5, 4, t.base);
       box(context, x, y, -4, 8, 8, 0.8, t.shade);
       break;
     }
     case "triple": {
-      // A broad hull on tracks with a big round turret, ringed, for its three barrels
+      // A broad hull on tracks with a big round turret, ringed, and a block on it that holds its three barrels
       tracks(context, x, y, L, R, 5, t);
       polygon(
         context,
@@ -384,11 +444,13 @@ export function drawTankBody(context: CanvasRenderingContext2D, type: TankType, 
       );
       box(context, x, y, L, 4, W, 1.2, t.shade);
       box(context, x, y, L + 2, 6.2, W - 4, 0.8, t.light);
-      dome(context, x, y, 0, 6.5, 5.5, t.base);
+      dome(context, x, y, 0, 6.5, 5.5, t.light);
+      dome(context, x, y, 0.6, 6, 5.5, t.base);
       box(context, x, y, -5.5, 6.5, 11, 1.2, t.shade);
-      dome(context, x, y, -1, 8.2, 3.3, t.light);
-      dome(context, x, y, -1, 8.2, 2.2, t.base);
-      for (const at of [-3.2, 0, 3.2]) disc(context, x, y, at, 9.4, 0.5, t.deep);
+      box(context, x, y, -6.5, 6.5, 0.9, 2.2, t.dark);
+      box(context, x, y, -3.6, 9.6, 7.2, 2.4, t.shade, 0.8);
+      box(context, x, y, -3.6, H - 0.7, 7.2, 0.7, t.light);
+      for (const at of [-2.2, 0, 2.2]) disc(context, x, y, at, 10.6, 0.55, t.deep);
       break;
     }
     default: {
@@ -414,11 +476,11 @@ export function drawTankBody(context: CanvasRenderingContext2D, type: TankType, 
       );
       box(context, x, y, L, 5.2, W, 0.9, t.shade);
       box(context, x, y, L + 1, 7, W - 4.5, 0.6, t.light);
-      dome(context, x, y, 0, 7.6, 4.4, t.base);
+      dome(context, x, y, 0, 7.6, 4.4, t.light);
+      dome(context, x, y, 0.5, 7.1, 4.4, t.base);
       box(context, x, y, -4.4, 7.6, 8.8, 0.9, t.shade);
-      dome(context, x, y, -1.2, 9.4, 1.9, t.light);
-      dome(context, x, y, -1.2, 9.4, 1.2, t.base);
-      box(context, x, y, 2, 9.2, 1.6, 0.8, t.deep);
+      box(context, x, y, -3, 10, 2.2, 0.9, t.shade, 0.4);
+      box(context, x, y, 1.8, 9.2, 1.6, 0.8, t.deep);
     }
   }
 }

@@ -4,7 +4,7 @@ import { TANK_TYPES, TankType } from "../../shared/protocol";
 import { TANK_HEIGHT, TANK_WIDTHS, TURRET_LENGTH } from "../../shared/sim/field";
 import { TRIPLE_SPREAD } from "../../shared/weapons";
 import { PLAYER_COLORS } from "../colors";
-import { drawOldTankBody, drawTankBody, TANK_NAMES } from "../tanks";
+import { drawBarrels, drawOldTankBody, drawTankBody, TANK_NAMES } from "../tanks";
 
 /** How large the tanks are shown: as on the field at its full size, as in the picker of a tank, and larger. */
 const SIZES = [
@@ -44,8 +44,13 @@ function TankPicture({ type, color, scale, old }: { type: TankType; color: strin
     context.fillRect(0, ROOM_HEIGHT - GROUND, ROOM_WIDTH, GROUND);
     const x = ROOM_WIDTH / 2;
     const y = ROOM_HEIGHT - GROUND;
-    // The barrel, as the field draws it: a line in the colour of the player from the top of the turret, and two
-    // more, shorter, turned to each side for the triple turret
+    if (!old) {
+      drawBarrels(context, type, x, y, ANGLE, color);
+      drawTankBody(context, type, x, y, color);
+      return;
+    }
+    // The old barrel: a line in the colour of the player from the top of the turret, and two more, shorter, turned to
+    // each side for the triple turret
     context.strokeStyle = color;
     context.lineWidth = 3;
     context.lineCap = "round";
@@ -57,7 +62,7 @@ function TankPicture({ type, color, scale, old }: { type: TankType; color: strin
       context.lineTo(x + Math.cos(angle) * length, y - TANK_HEIGHT - Math.sin(angle) * length);
     }
     context.stroke();
-    (old ? drawOldTankBody : drawTankBody)(context, type, x, y, color);
+    drawOldTankBody(context, type, x, y, color);
   }, [type, color, scale, old]);
   const ratio = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
   return (
@@ -82,7 +87,7 @@ export default function Tanks() {
       <h2>Tanks</h2>
       <p>
         The new pictures of the tanks beside the old ones. They are as wide and as high as before, so where a tank is
-        hit does not change; the barrel is drawn as before.
+        hit does not change. The barrels are tubes now, with a thicker muzzle.
       </p>
       <table className="symbols__table tanks__table">
         <thead>

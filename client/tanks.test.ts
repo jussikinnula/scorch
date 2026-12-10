@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { TANK_TYPES } from "../shared/protocol";
-import { TANK_HEIGHT, TANK_WIDTHS } from "../shared/sim/field";
+import { TANK_HEIGHT, TANK_WIDTHS, TURRET_LENGTH } from "../shared/sim/field";
 import { PLAYER_COLORS } from "./colors";
-import { DARK_PART, darkPart, drawOldTankBody, drawTankBody, tankTones } from "./tanks";
+import { DARK_PART, darkPart, drawBarrels, drawOldTankBody, drawTankBody, tankTones } from "./tanks";
 
 /**
  * A canvas that remembers the colours it was filled with, and the box around every point and shape it was given, so
@@ -127,5 +127,61 @@ describe("drawTankBody", () => {
       drawOldTankBody(canvas.context, type, 100, 100, "#e6194b");
       for (const fill of canvas.fills) expect(["#e6194b", darkPart("#e6194b")]).toContain(fill);
     }
+  });
+});
+
+describe("drawBarrels", () => {
+  /** A canvas that remembers each line it stroked: its colour, its width and its ends. */
+  function lines() {
+    const drawn: { stroke: string; width: number; from: number[]; to: number[] }[] = [];
+    let from: number[] = [];
+    let to: number[] = [];
+    const context = {
+      strokeStyle: "",
+      lineWidth: 1,
+      lineCap: "butt",
+      save() {},
+      restore() {},
+      beginPath() {},
+      moveTo(x: number, y: number) {
+        from = [x, y];
+      },
+      lineTo(x: number, y: number) {
+        to = [x, y];
+      },
+      stroke() {
+        drawn.push({ stroke: String(this.strokeStyle), width: this.lineWidth, from, to });
+      }
+    };
+    return { context: context as unknown as CanvasRenderingContext2D, drawn };
+  }
+
+  it("draws a barrel as a tube in shades of the colour of the tank, from the top of the turret as long as before", () => {
+    const canvas = lines();
+    drawBarrels(canvas.context, "tank", 100, 100, 90, "#4363d8");
+    const tones = Object.values(tankTones("#4363d8"));
+    for (const line of canvas.drawn) expect(tones).toContain(line.stroke);
+    // A dark edge and the colour over it the whole length, straight up from the top of the turret
+    const whole = canvas.drawn.filter((line) => line.from[1] === 100 - TANK_HEIGHT);
+    expect(whole.map((line) => line.stroke)).toEqual([tankTones("#4363d8").deep, "#4363d8"]);
+    for (const line of whole) {
+      expect(line.from[0]).toBeCloseTo(100);
+      expect(line.to[0]).toBeCloseTo(100);
+      expect(line.to[1]).toBeCloseTo(100 - TANK_HEIGHT - TURRET_LENGTH);
+    }
+    expect(whole[0].width).toBeGreaterThan(whole[1].width);
+    // A gleam in the light shade along it
+    expect(canvas.drawn.some((line) => line.stroke === tankTones("#4363d8").light)).toBe(true);
+  });
+
+  it("gives a triple turret three barrels, the middle one at the angle and the others turned to each side", () => {
+    const canvas = lines();
+    drawBarrels(canvas.context, "triple", 100, 100, 90, "#4363d8");
+    const edges = canvas.drawn.filter((line) => line.width === 3.6);
+    expect(edges).toHaveLength(3);
+    const ends = edges.map((line) => line.to[0] - 100);
+    expect(ends[0]).toBeGreaterThan(0);
+    expect(ends[1]).toBeLessThan(0);
+    expect(ends[2]).toBeCloseTo(0);
   });
 });

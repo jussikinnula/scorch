@@ -16,7 +16,7 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 ### Changed
 
-- The tanks have new pictures: shaded in the colour of their player and lit from above, with tracks and road wheels, armour plates, hatches and slits. Each is as wide and as high as before, so where a tank is hit does not change.
+- The tanks have new pictures: shaded in the colour of their player and lit from above, with tracks and road wheels, armour plates, hatches and slits, and barrels that are tubes. Each is as wide and as high as before, so where a tank is hit does not change.
 
 ## 0.52.0 – 2026-12-10
 
