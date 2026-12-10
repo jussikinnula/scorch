@@ -196,8 +196,12 @@ export function extendPartTrace(
 /**
  * Takes away what an explosion covers of the traces: the points inside it, and the line from one
  * point to the next where it goes through it. What is left of a trace goes on after a gap.
+ *
+ * The explosion of a bomb that a weapon threw (thrown) leaves the traces of such bombs whole: they are seen to
+ * where the bombs came down while the balls pulse over them, and go all together when the last is over
+ * (sweepPartTraces), as in the original (docs/ORIGINAL.md, "The Funky Bomb").
  */
-export function eraseTraces(traces: Map<number, Trace>, x: number, y: number, radius: number) {
+export function eraseTraces(traces: Map<number, Trace>, x: number, y: number, radius: number, thrown = false) {
   const inside = (point: { x: number; y: number }) => Math.hypot(point.x - x, point.y - y) < radius;
   // Whether the line between two points passes through the explosion
   const crosses = (a: { x: number; y: number }, b: { x: number; y: number }) => {
@@ -207,6 +211,7 @@ export function eraseTraces(traces: Map<number, Trace>, x: number, y: number, ra
     return inside({ x: a.x + along * dx, y: a.y + along * dy });
   };
   for (const [id, trace] of traces) {
+    if (thrown && trace.part !== undefined) continue;
     if (!trace.points.some(inside) && !trace.points.some((point, i) => i > 0 && crosses(trace.points[i - 1], point))) {
       continue;
     }

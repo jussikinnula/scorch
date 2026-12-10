@@ -337,6 +337,39 @@ describe("eraseTraces", () => {
     eraseTraces(traces, 100, 100, 20);
     expect(traces.has(1)).toBe(false);
   });
+
+  it("leaves the traces of thrown bombs whole under the explosion of a thrown bomb, and not under others", () => {
+    const arc = () => ({
+      owner: 0,
+      part: 1,
+      points: [
+        { x: 60, y: 60 },
+        { x: 80, y: 90 },
+        { x: 100, y: 100 }
+      ]
+    });
+    const shot = () => ({
+      owner: 0,
+      points: [
+        { x: 60, y: 100 },
+        { x: 100, y: 100 }
+      ]
+    });
+    const traces = new Map<number, Trace>([
+      [1, arc()],
+      [2, shot()]
+    ]);
+    // The ball of a bomb where it came down: its own trace is seen to there, that of a shot is blown away
+    eraseTraces(traces, 100, 100, 20, true);
+    expect(traces.get(1)).toEqual(arc());
+    expect(traces.get(2)!.points).toEqual([{ x: 60, y: 100 }]);
+    // Any other explosion blows away what it covers of a trace of a bomb too
+    eraseTraces(traces, 100, 100, 20);
+    expect(traces.get(1)!.points).toEqual([
+      { x: 60, y: 60 },
+      { x: 80, y: 90 }
+    ]);
+  });
 });
 
 describe("traceLines", () => {

@@ -170,7 +170,7 @@ export function useFieldView(api: Api, room: string) {
         if (trace) extendPartTrace(trace, { x, y }, funky ?? undefined);
       }
       // An explosion blows away the traces it covers
-      eraseTraces(action.current.traces, x, y, radius);
+      eraseTraces(action.current.traces, x, y, radius, part !== undefined);
       wentOff.current++;
       blasted.current = true;
       // A rumble for what explodes, by its size; a thud for dirt; a click for what only digs or flashes
