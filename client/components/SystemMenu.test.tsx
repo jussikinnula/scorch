@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -114,20 +114,40 @@ describe("SystemMenu", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("has a picture before the name of each thing in it", () => {
+    render(
+      <SystemMenu
+        onClear={() => {}}
+        onRetreat={() => {}}
+        canRetreat
+        onMassKill={() => {}}
+        reassign={{ tanks: [], onAssign: () => {} }}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+    const dialog = screen.getByRole("dialog", { name: "System menu" });
+    for (const name of [
+      "Clear the traces",
+      "Retreat from the round",
+      "Mass kill",
+      "Reassign players",
+      "Flight sounds off"
+    ])
+      expect(within(dialog).getByRole("button", { name }).querySelector("svg.icon")).not.toBeNull();
+  });
+
   describe("Flight Sounds", () => {
     afterEach(() => setSound({ music: false, effects: true, flightTone: false }));
 
-    it("are a switch in the menu, off until it is pressed, that tells what a press does and is remembered", () => {
+    it("are a switch in the menu with its picture, off until it is pressed, and remembered", () => {
       render(<SystemMenu compact />);
       fireEvent.click(screen.getByRole("button", { name: "System menu" }));
-      const flight = screen.getByRole("button", { name: /^Flight sounds off/ });
+      const flight = screen.getByRole("button", { name: "Flight sounds off" });
       expect(flight).toHaveAttribute("aria-pressed", "false");
-      expect(flight).toHaveTextContent("Press for a tone that follows the height of what flies");
       expect(flight.querySelector("svg.icon")).not.toBeNull();
       fireEvent.click(flight);
-      const on = screen.getByRole("button", { name: /^Flight sounds on/ });
+      const on = screen.getByRole("button", { name: "Flight sounds on" });
       expect(on).toHaveAttribute("aria-pressed", "true");
-      expect(on).toHaveTextContent("Press to silence the tone of what flies");
       expect(JSON.parse(window.localStorage.getItem("scorch.sound") ?? "{}")).toMatchObject({ flightTone: true });
     });
 
@@ -135,9 +155,8 @@ describe("SystemMenu", () => {
       setSound({ effects: false });
       render(<SystemMenu />);
       fireEvent.click(screen.getByRole("button", { name: "Menu" }));
-      const flight = screen.getByRole("button", { name: /^Flight sounds off/ });
+      const flight = screen.getByRole("button", { name: "Flight sounds off" });
       expect(flight).toBeDisabled();
-      expect(flight).toHaveTextContent("Turn the effects on first");
     });
   });
 });

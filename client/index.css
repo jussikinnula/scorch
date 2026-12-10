@@ -3849,14 +3849,15 @@ select option,
   }
 }
 
-/* Flight Sounds in the System menu: a switch, with a line under its name that tells what a press does */
-.gear__list .system__flight {
-  margin-top: 0.5rem;
+/* The things of the System menu, each with its picture before its name, from the left as the names of the
+   other lists are */
+.gear__list .button--pictured {
+  display: flex;
+  justify-content: flex-start;
+  gap: 0.6em;
 }
 
-.system__hint {
-  display: block;
-  margin-top: 0.2rem;
-  font-size: 0.8rem;
-  opacity: 0.75;
+/* Flight Sounds is a switch, not something to do: a little apart from the rest */
+.gear__list .system__flight {
+  margin-top: 0.5rem;
 }

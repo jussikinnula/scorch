@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 
 import { playerColor } from "../colors";
 import { setSound, useSound } from "../sound/sound";
-import { FlightToneIcon, MenuIcon } from "./Icons";
+import { ClearIcon, FlightToneIcon, MassKillIcon, MenuIcon, ReassignIcon, RetreatIcon } from "./Icons";
 
 /** What the menu can be opened at: its list, one of the questions it asks before it does something, or the list of the tanks. */
 export type MenuStep = "menu" | "retreat" | "massKill" | "reassign";
@@ -129,27 +129,36 @@ export default function SystemMenu({
             <h2 id="system-menu-title">System menu</h2>
             <div className="gear__list">
               {onClear && (
-                <button type="button" className="button" onClick={() => act(onClear)}>
+                <button type="button" className="button button--pictured" onClick={() => act(onClear)}>
+                  <ClearIcon />
                   Clear the traces
                 </button>
               )}
               {onRetreat && (
-                <button type="button" className="button" onClick={() => setStep("retreat")} disabled={!canRetreat}>
+                <button
+                  type="button"
+                  className="button button--pictured"
+                  onClick={() => setStep("retreat")}
+                  disabled={!canRetreat}
+                >
+                  <RetreatIcon />
                   Retreat from the round
                 </button>
               )}
               {onMassKill && (
-                <button type="button" className="button" onClick={() => setStep("massKill")}>
+                <button type="button" className="button button--pictured" onClick={() => setStep("massKill")}>
+                  <MassKillIcon />
                   Mass kill
                 </button>
               )}
               {reassign && (
-                <button type="button" className="button" onClick={() => setStep("reassign")}>
+                <button type="button" className="button button--pictured" onClick={() => setStep("reassign")}>
+                  <ReassignIcon />
                   Reassign players
                 </button>
               )}
-              {/* A switch of this device, as those of the music and the effects: it tells whether the flight sounds
-                  are on, and what a press does. They are one of the effects: with them off there is nothing to turn on */}
+              {/* A switch of this device, as those of the music and the effects. The flight sounds are one of the
+                  effects: with them off there is nothing to turn on */}
               <button
                 type="button"
                 className={`button button--pictured system__flight${flightTone ? " button--chosen" : ""}`}
@@ -158,16 +167,7 @@ export default function SystemMenu({
                 onClick={() => setSound({ flightTone: !flightTone })}
               >
                 <FlightToneIcon off={!flightTone} />
-                <span>
-                  Flight sounds {flightTone ? "on" : "off"}
-                  <small className="system__hint">
-                    {!effects
-                      ? "Turn the effects on first"
-                      : flightTone
-                        ? "Press to silence the tone of what flies"
-                        : "Press for a tone that follows the height of what flies"}
-                  </small>
-                </span>
+                Flight sounds {flightTone ? "on" : "off"}
               </button>
             </div>
             <div className="ask__answers">
