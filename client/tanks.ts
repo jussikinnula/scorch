@@ -202,41 +202,54 @@ export function drawTankBody(context: CanvasRenderingContext2D, type: TankType, 
       break;
     }
     case "car": {
-      // An angular armoured body on three big wheels, with a round turret and slits to look out of
+      // A wheeled carrier of the BTR kind: a long, low hull shaped like a boat, with a steep nose in front, four big
+      // wheels in two pairs under arches, a door between them, and a small cone of a turret
       polygon(
         context,
         x,
         y,
         [
-          [L, 3.5],
-          [R, 3.5],
-          [R, 6],
-          [R - 3.5, 8],
-          [L + 3, 8],
-          [L, 6]
+          [L, 5],
+          [L + 2.5, 3],
+          [R - 3, 3],
+          [R, 5.2],
+          [R - 5, 8.2],
+          [L + 2.5, 8.2]
         ],
         t.base
       );
-      box(context, x, y, L, 3.5, W, 1.8, t.shade);
+      box(context, x, y, L + 1.5, 3, W - 4.5, 1.4, t.shade);
       polygon(
         context,
         x,
         y,
         [
-          [L + 3, 8],
-          [R - 3.5, 8],
-          [R - 4.2, 7.2],
-          [L + 3.6, 7.2]
+          [L + 2.5, 8.2],
+          [R - 5, 8.2],
+          [R - 5.6, 7.5],
+          [L + 2.8, 7.5]
         ],
         t.light
       );
-      box(context, x, y, R - 8, 5.6, 3.6, 1.1, t.deep);
-      box(context, x, y, L + 4.5, 5.6, 3.6, 1.1, t.deep);
-      dome(context, x, y, 0, 8, 4, t.base);
-      box(context, x, y, -4, 8, 8, 0.8, t.shade);
-      dome(context, x, y, -0.8, 9.2, 1.8, t.light);
-      dome(context, x, y, -0.8, 9.2, 1.1, t.base);
-      for (const at of [L + 4.5, 0, R - 4.5]) wheel(context, x, y, at, 3.2, t);
+      const axles = [L + 4.6, L + 10.6, R - 10.6, R - 4.6];
+      for (const at of axles) dome(context, x, y, at, 2.6, 3.3, t.deep);
+      box(context, x, y, -1.6, 3.6, 3.2, 3.4, t.shade, 0.4);
+      box(context, x, y, R - 6.5, 6.2, 1.6, 0.9, t.deep);
+      polygon(
+        context,
+        x,
+        y,
+        [
+          [-3.4, 8.2],
+          [3.4, 8.2],
+          [2, H],
+          [-2, H]
+        ],
+        t.base
+      );
+      box(context, x, y, -3.4, 8.2, 6.8, 0.9, t.shade);
+      box(context, x, y, -2, H - 0.8, 4, 0.8, t.light);
+      for (const at of axles) wheel(context, x, y, at, 2.6, t);
       break;
     }
     case "halftrack": {
@@ -379,40 +392,33 @@ export function drawTankBody(context: CanvasRenderingContext2D, type: TankType, 
       break;
     }
     default: {
-      // The tank: a hull with sloped ends on tracks, and a turret with sloped sides, a hatch and a mantlet
-      tracks(context, x, y, L, R, 5, t);
+      // The tank, of the T-55 kind: a low hull with a sloped front over five big road wheels, and a small round turret
+      // with a cupola
+      box(context, x, y, L, 0, W, 5.2, t.deep, 2.6);
+      for (let i = 0; i < 5; i++) {
+        const at = L + 3.2 + ((W - 6.4) * i) / 4;
+        disc(context, x, y, at, 2.5, 2.2, t.dark);
+        disc(context, x, y, at, 2.5, 0.8, t.shade);
+      }
       polygon(
         context,
         x,
         y,
         [
-          [L, 4.5],
-          [R, 4.5],
-          [R - 2, 8],
-          [L + 2, 8]
+          [L, 5.2],
+          [R, 5.2],
+          [R - 3.5, 7.6],
+          [L + 1, 7.6]
         ],
         t.base
       );
-      box(context, x, y, L, 4.5, W, 1.2, t.shade);
-      box(context, x, y, L + 2, 7.2, W - 4, 0.8, t.light);
-      polygon(
-        context,
-        x,
-        y,
-        [
-          [-9, 7.5],
-          [9, 7.5],
-          [7.5, 10.5],
-          [4.5, H],
-          [-5, H],
-          [-8, 10.5]
-        ],
-        t.base
-      );
-      box(context, x, y, -9, 7.5, 18, 1.2, t.shade);
-      box(context, x, y, -5, H - 0.9, 9.5, 0.9, t.light);
-      box(context, x, y, -6, 9.6, 3, 0.9, t.deep);
-      disc(context, x, y, 0, H - 1.2, 1.2, t.shade);
+      box(context, x, y, L, 5.2, W, 0.9, t.shade);
+      box(context, x, y, L + 1, 7, W - 4.5, 0.6, t.light);
+      dome(context, x, y, 0, 7.6, 4.4, t.base);
+      box(context, x, y, -4.4, 7.6, 8.8, 0.9, t.shade);
+      dome(context, x, y, -1.2, 9.4, 1.9, t.light);
+      dome(context, x, y, -1.2, 9.4, 1.2, t.base);
+      box(context, x, y, 2, 9.2, 1.6, 0.8, t.deep);
     }
   }
 }
