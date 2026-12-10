@@ -3849,17 +3849,14 @@ select option,
   }
 }
 
-/* Flight Sounds in the System menu: a choice, not something to do, so it is a row of its own under the buttons */
+/* Flight Sounds in the System menu: a switch, with a line under its name that tells what a press does */
 .gear__list .system__flight {
-  justify-content: space-between;
   margin-top: 0.5rem;
 }
 
-.gear__list .system__flight .button {
-  padding: 0.4rem 0.9rem;
-  text-align: center;
-}
-
-.gear__list .system__flight span {
-  flex: 1;
+.system__hint {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.8rem;
+  opacity: 0.75;
 }

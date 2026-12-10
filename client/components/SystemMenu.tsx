@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 
 import { playerColor } from "../colors";
 import { setSound, useSound } from "../sound/sound";
-import { MenuIcon } from "./Icons";
+import { FlightToneIcon, MenuIcon } from "./Icons";
 
 /** What the menu can be opened at: its list, one of the questions it asks before it does something, or the list of the tanks. */
 export type MenuStep = "menu" | "retreat" | "massKill" | "reassign";
@@ -148,23 +148,27 @@ export default function SystemMenu({
                   Reassign players
                 </button>
               )}
-              {/* A tone of this device that follows the height of what flies. It is one of the effects: with them
-                  off there is nothing to turn on */}
-              <div className="stepper system__flight" role="group" aria-label="Flight sounds">
-                <span>Flight sounds</span>
-                {[false, true].map((on) => (
-                  <button
-                    key={String(on)}
-                    type="button"
-                    className={`button button--small${flightTone === on ? " button--chosen" : ""}`}
-                    aria-pressed={flightTone === on}
-                    disabled={!effects}
-                    onClick={() => setSound({ flightTone: on })}
-                  >
-                    {on ? "On" : "Off"}
-                  </button>
-                ))}
-              </div>
+              {/* A switch of this device, as those of the music and the effects: it tells whether the flight sounds
+                  are on, and what a press does. They are one of the effects: with them off there is nothing to turn on */}
+              <button
+                type="button"
+                className={`button button--pictured system__flight${flightTone ? " button--chosen" : ""}`}
+                aria-pressed={flightTone}
+                disabled={!effects}
+                onClick={() => setSound({ flightTone: !flightTone })}
+              >
+                <FlightToneIcon off={!flightTone} />
+                <span>
+                  Flight sounds {flightTone ? "on" : "off"}
+                  <small className="system__hint">
+                    {!effects
+                      ? "Turn the effects on first"
+                      : flightTone
+                        ? "Press to silence the tone of what flies"
+                        : "Press for a tone that follows the height of what flies"}
+                  </small>
+                </span>
+              </button>
             </div>
             <div className="ask__answers">
               <button type="button" className="button" ref={safe} onClick={close}>

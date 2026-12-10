@@ -46,6 +46,15 @@ export const EffectsIcon = ({ off }: { off: boolean }) => (
   </Icon>
 );
 
+/** The path of a shot with a wave of sound under it, struck through when the flight sounds are off. */
+export const FlightToneIcon = ({ off }: { off: boolean }) => (
+  <Icon>
+    <path d="M1.5 9Q8 -3 14.5 9" stroke="currentColor" strokeWidth="1.6" fill="none" />
+    <path d="M1.5 13q1.6-3 3.2 0t3.3 0 3.2 0 3.3 0" stroke="currentColor" strokeWidth="1.3" fill="none" />
+    {off && <path d="M1 1l14 14" stroke="currentColor" strokeWidth="1.6" />}
+  </Icon>
+);
+
 /** Four corners: the whole screen, or turned inwards to leave it. */
 export const FullScreenIcon = ({ full }: { full: boolean }) => (
   <Icon>
