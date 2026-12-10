@@ -3412,10 +3412,10 @@ select option,
     flex: 1;
   }
 
-  /* The five small buttons share the width of the panel, in one row */
+  /* The six small buttons share the width of the panel: in one row where it is wide enough, in two where not */
   .controller.online .bar__tools {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.35rem;
     margin: 0;
   }
@@ -3431,7 +3431,11 @@ select option,
   }
 
   @container (min-width: 14.5rem) {
-    /* The name and the turn fit one row */
+    .controller.online .bar__tools {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    /* And the name and the turn fit one row */
     .controller.online .bar > .bar__status,
     .controller.online .bar > .bar__turn {
       grid-column: auto;
