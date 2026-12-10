@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.51.0 – 2026-12-10
+
+### Changed
+
+- In the bar that tells how a round of teams stands, the power of each team reaches out from the middle on black, so that it shows how much each has left and which is ahead.
+
 ## 0.50.0 – 2026-12-10
 
 ### Added

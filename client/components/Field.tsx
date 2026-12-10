@@ -26,7 +26,7 @@ import {
   ORIGINAL_SCALE
 } from "../../shared/sim/shots";
 import { groundAt, groundBelow, isDirt, standBelow, Terrain } from "../../shared/sim/terrain";
-import { EMBLEM_SIZE, powerShare, Team, TEAM_LIST, teamPower } from "../../shared/teams";
+import { EMBLEM_SIZE, powerScale, Team, TEAM_LIST, teamPower } from "../../shared/teams";
 import { Layer, metalLayers, Paint } from "../emblemMetal";
 import { findWeapon, TRIPLE_SPREAD, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
@@ -656,12 +656,13 @@ const POWER_FONT = 21;
 
 /**
  * Shows how a round of teams stands, at the bottom of the field: the fine emblem of each team with the number of
- * its tanks that are left, and between them a bar that is shared by the power those tanks have together.
+ * its tanks that are left, and between them a bar in which the power those tanks have together reaches out from
+ * the middle, that of each team to its own side.
  */
 function drawTeamPower(context: CanvasRenderingContext2D, field: FieldState, players: PlayerInfo[]) {
   const teams = Object.fromEntries(players.map((player) => [player.id, player.team]));
   const power = teamPower(field.tanks, teams);
-  const share = powerShare(power);
+  const scale = powerScale(field.tanks, teams, power);
   const [first, second] = TEAM_LIST;
   const count = POWER_COUNT;
   const left = Math.round(field.width / 2 - POWER_BAR / 2 - count - POWER_EMBLEM);
@@ -674,19 +675,22 @@ function drawTeamPower(context: CanvasRenderingContext2D, field: FieldState, pla
   context.textBaseline = "middle";
   context.lineWidth = 3;
   context.strokeStyle = "rgba(0, 0, 0, 0.6)";
-  // The bar: the part of the first team from the left, that of the second from the right
-  context.fillStyle = "rgba(0, 0, 0, 0.6)";
+  // The bar, black as the energy bar of a tank: the power of each team reaches out from the middle, the first to
+  // the left and the second to the right, on the same scale, so that it is seen both how much each has left and
+  // which is ahead
+  const half = POWER_BAR / 2;
+  const centre = bar + half;
+  context.fillStyle = "#000";
   context.fillRect(bar - 2, middle - POWER_HEIGHT / 2 - 2, POWER_BAR + 4, POWER_HEIGHT + 4);
-  const split = Math.round(POWER_BAR * share);
+  const firstReach = Math.round((half * power[0].energy) / scale);
+  const secondReach = Math.round((half * power[1].energy) / scale);
   context.fillStyle = first.colours.main;
-  context.fillRect(bar, middle - POWER_HEIGHT / 2, split, POWER_HEIGHT);
+  context.fillRect(centre - firstReach, middle - POWER_HEIGHT / 2, firstReach, POWER_HEIGHT);
   context.fillStyle = second.colours.main;
-  context.fillRect(bar + split, middle - POWER_HEIGHT / 2, POWER_BAR - split, POWER_HEIGHT);
-  // Where they meet, and the middle of the bar, which tells who is ahead
+  context.fillRect(centre, middle - POWER_HEIGHT / 2, secondReach, POWER_HEIGHT);
+  // The middle, from which both reach
   context.fillStyle = "#fff";
-  context.fillRect(bar + split - 1, middle - POWER_HEIGHT / 2 - 2, 2, POWER_HEIGHT + 4);
-  context.fillStyle = "rgba(0, 0, 0, 0.6)";
-  context.fillRect(bar + POWER_BAR / 2 - 0.5, middle - POWER_HEIGHT / 2, 1, POWER_HEIGHT);
+  context.fillRect(centre - 1, middle - POWER_HEIGHT / 2 - 2, 2, POWER_HEIGHT + 4);
   // The emblems at the ends, and beside each the tanks its team has left
   drawFineEmblem(context, first, left, top, POWER_EMBLEM);
   drawFineEmblem(context, second, bar + POWER_BAR + count, top, POWER_EMBLEM);

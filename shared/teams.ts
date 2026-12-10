@@ -1,4 +1,4 @@
-import type { TeamMode } from "./protocol";
+import { MAX_ENERGY, type TeamMode } from "./protocol";
 
 /**
  * The teams of a game (docs/ORIGINAL.md, "Teams"). The manual of the original tells what each team mode is
@@ -96,12 +96,20 @@ export function teamPower(
 }
 
 /**
- * How much of the power of the two teams together is that of the first, from 0 to 1: its share of the energy
- * and the shields of the tanks that are left. A half when no tank is left.
+ * The power that fills a half of the bar of the power of the teams, the same for both, so that how far each
+ * reaches from the middle can be compared: what the larger team had at full energy, or more when shields take a
+ * team past that.
+ *
+ * @param teams The team of each player, by its id.
+ * @param power The power of each team now (`teamPower`).
  */
-export function powerShare(power: readonly { energy: number }[]) {
-  const all = (power[0]?.energy ?? 0) + (power[1]?.energy ?? 0);
-  return all > 0 ? (power[0]?.energy ?? 0) / all : 0.5;
+export function powerScale(
+  tanks: readonly { id: number }[],
+  teams: Readonly<Record<number, number>>,
+  power: readonly { energy: number }[]
+) {
+  const sizes = TEAM_LIST.map((_, team) => tanks.filter((tank) => teams[tank.id] === team).length);
+  return Math.max(1, MAX_ENERGY * Math.max(...sizes), ...power.map((team) => team.energy));
 }
 
 /** The name of a team. */
