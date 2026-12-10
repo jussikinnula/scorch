@@ -30,10 +30,8 @@ export function describeSettings(settings: RoomSettings): string[] {
     ...(settings.hostile ? [] : ["harmless skies"]),
     ...(settings.bombIcon !== "big" ? [`${settings.bombIcon} shots`] : []),
     ...(settings.uselessItems ? ["useless items sold"] : []),
-    ...(settings.extraDirt ? ["extra dirt"] : []),
-    ...(settings.talkingTanks === "all"
-      ? [`talking tanks${settings.talkProbability < 100 ? `, ${settings.talkProbability} % of the time` : ""}`]
-      : [])
+    ...(settings.extraDirt ? ["extra dirt"] : [])
+    // Talking Tanks is not told: a room that people join has no tanks that talk by themselves
   ];
 }
 

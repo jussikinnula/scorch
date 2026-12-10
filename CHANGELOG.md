@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.47.0 – 2026-12-10
+
+### Changed
+
+- Talking Tanks is a setting of single player only. In an online or a hotseat game people play every tank and talk for themselves, so the tanks there say nothing by themselves.
+
 ## 0.46.0 – 2026-12-10
 
 ### Changed

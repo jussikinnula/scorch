@@ -2557,8 +2557,14 @@ describe("Rooms", () => {
     });
 
     describe("of the Talking Tanks", () => {
-      /** A game of Ann and Bob with tanks that talk as told. Bob is a computer player where the rules are told so. */
-      const talkGame = (more: Partial<RoomState["settings"]>, options: RoomsOptions<Member> = {}) => {
+      /**
+       * A game of Ann and Bob with tanks that talk as told, under the rules of single player, which tell who is a
+       * computer player: Bob is one where told so, and by default nobody is.
+       */
+      const talkGame = (
+        more: Partial<RoomState["settings"]>,
+        options: RoomsOptions<Member> = { isComputer: () => false }
+      ) => {
         rooms.shutdown();
         rooms = createRooms({ kit: true, shopTime: 0, ...options });
         const screen = createRoom();
@@ -2661,12 +2667,16 @@ describe("Rooms", () => {
         expect(said(everyone.screen).map((message) => message.id)).toEqual([0, 1]);
       });
 
-      it("have no computer players where the rules are not told of any: nothing a player sends makes it one", () => {
-        const { screen, ann, bob } = talkGame({ talkingTanks: "computers" });
-        fire(ann, 160);
-        fire(bob, 20);
-        destroySelf(ann);
-        expect(said(screen)).toEqual([]);
+      it("say nothing in a room that people join, whatever the room is set to", () => {
+        // The server is not told of computer players: every tank is played by a person, who talks for itself
+        for (const talkingTanks of ["computers", "all"] as const) {
+          const { screen, ann, bob } = talkGame({ talkingTanks }, {});
+          fire(ann, 160);
+          fire(bob, 20);
+          destroySelf(ann);
+          expect(last(ann, "energy").energy).toBe(0);
+          expect(said(screen)).toEqual([]);
+        }
       });
 
       it("say a line only every five seconds as they fire in the live mode, and at every shot in the classic mode", () => {

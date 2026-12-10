@@ -559,46 +559,51 @@ export default function LobbySettings({
           </div>
         )}
         {playOptions}
-        <div className="stepper" role="group" aria-label="Talking tanks">
-          <span>Talking tanks</span>
-          {/* Only single player has computer players: elsewhere the choice would do nothing */}
-          {TALKING_TANKS.filter((talking) => solo || talking !== "computers").map((talking) => (
-            <button
-              key={talking}
-              type="button"
-              className={`button button--small${settings.talkingTanks === talking ? " button--chosen" : ""}`}
-              aria-pressed={settings.talkingTanks === talking}
-              onClick={() => change({ talkingTanks: talking })}
-            >
-              {TALKING_NAMES[talking]}
-            </button>
-          ))}
-        </div>
-        {settings.talkingTanks !== "off" && (
-          <div className="stepper">
-            <span id="talk-probability">Talk probability</span>
-            <button
-              type="button"
-              className="button button--small"
-              aria-label="Tanks talk less often"
-              onClick={() => change({ talkProbability: Math.max(0, current().talkProbability - TALK_STEP) })}
-              disabled={settings.talkProbability <= 0}
-            >
-              −
-            </button>
-            <output aria-labelledby="talk-probability">{settings.talkProbability} %</output>
-            <button
-              type="button"
-              className="button button--small"
-              aria-label="Tanks talk more often"
-              onClick={() =>
-                change({ talkProbability: Math.min(MAX_TALK_PROBABILITY, current().talkProbability + TALK_STEP) })
-              }
-              disabled={settings.talkProbability >= MAX_TALK_PROBABILITY}
-            >
-              +
-            </button>
-          </div>
+        {/* Only single player has tanks that talk by themselves: elsewhere people play every tank, and talk for
+            themselves */}
+        {solo && (
+          <>
+            <div className="stepper" role="group" aria-label="Talking tanks">
+              <span>Talking tanks</span>
+              {TALKING_TANKS.map((talking) => (
+                <button
+                  key={talking}
+                  type="button"
+                  className={`button button--small${settings.talkingTanks === talking ? " button--chosen" : ""}`}
+                  aria-pressed={settings.talkingTanks === talking}
+                  onClick={() => change({ talkingTanks: talking })}
+                >
+                  {TALKING_NAMES[talking]}
+                </button>
+              ))}
+            </div>
+            {settings.talkingTanks !== "off" && (
+              <div className="stepper">
+                <span id="talk-probability">Talk probability</span>
+                <button
+                  type="button"
+                  className="button button--small"
+                  aria-label="Tanks talk less often"
+                  onClick={() => change({ talkProbability: Math.max(0, current().talkProbability - TALK_STEP) })}
+                  disabled={settings.talkProbability <= 0}
+                >
+                  −
+                </button>
+                <output aria-labelledby="talk-probability">{settings.talkProbability} %</output>
+                <button
+                  type="button"
+                  className="button button--small"
+                  aria-label="Tanks talk more often"
+                  onClick={() =>
+                    change({ talkProbability: Math.min(MAX_TALK_PROBABILITY, current().talkProbability + TALK_STEP) })
+                  }
+                  disabled={settings.talkProbability >= MAX_TALK_PROBABILITY}
+                >
+                  +
+                </button>
+              </div>
+            )}
+          </>
         )}
       </>
     ),
