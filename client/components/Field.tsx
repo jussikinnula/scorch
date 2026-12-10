@@ -24,6 +24,8 @@ import {
   isFunkyLast,
   fallSeconds,
   FALL_GRAVITY,
+  funkyUp,
+  gravityOf,
   ORIGINAL_SCALE
 } from "../../shared/sim/shots";
 import { groundAt, groundBelow, isDirt, standBelow, Terrain } from "../../shared/sim/terrain";
@@ -132,12 +134,63 @@ export function arcOf(told: { x: number; y: number }[]) {
 }
 
 /**
+ * The arc of a bomb that a Funky Bomb threw, from where it was thrown to where it went off, by how it flies: it is
+ * thrown up as fast as funkyUp says, gravity pulls it down, and nothing pushes it sideways. It needs only the two
+ * ends, where arcOf needs more places than the server tells of a bomb that is in the air for a moment, or a span
+ * wider than a bomb thrown nearly straight up has. Null in viscous air, which slows the bomb in a way not followed
+ * here, when it could not have come down there, or when the places it was told at are not on the arc (it went
+ * through dirt or was pushed by a shield).
+ */
+export function funkyArc(
+  told: { x: number; y: number }[],
+  field: Pick<FieldState, "height" | "gravity" | "viscosity">
+) {
+  if (told.length < 2 || (field.viscosity ?? 0) > 0) return null;
+  const from = told[0];
+  const end = told[told.length - 1];
+  const up = funkyUp(field, from.y);
+  const gravity = gravityOf(field);
+  // When it comes down to the height where it went off: y = from.y - up t + gravity t t / 2
+  const under = up * up - 2 * gravity * (from.y - end.y);
+  if (under < 0) return null;
+  const time = (up + Math.sqrt(under)) / gravity;
+  if (time <= 0) return null;
+  const vx = (end.x - from.x) / time;
+  const at = (t: number) => ({ x: from.x + vx * t, y: from.y - up * t + (gravity * t * t) / 2 });
+  // As many pieces as keep each a few pixels long, over the way up and down and across
+  const rise = (up * up) / (2 * gravity);
+  const way = Math.abs(end.x - from.x) + 2 * rise + Math.abs(end.y - from.y);
+  const pieces = Math.max(2, Math.ceil(way / ARC_STEP));
+  const arc = Array.from({ length: pieces + 1 }, (_, i) => at((time * i) / pieces));
+  const near = (point: { x: number; y: number }) =>
+    arc.some((piece) => Math.hypot(piece.x - point.x, piece.y - point.y) <= ARC_FIT + ARC_STEP / 2);
+  return told.every(near) ? arc : null;
+}
+
+/**
  * Adds a place to the trace of a bomb that a weapon threw, and draws the trace anew through all its places: as
  * their arc when they are on one, else from one to the next.
+ *
+ * Where the bomb of a Funky Bomb went off (with the field given) its whole way is known, and is drawn so also when
+ * the places it was told at are too few for arcOf, or so close above one another that the arc through them is not
+ * its arc (funkyArc). One that was slowed by dirt on its way out flew freely from where it was first told: its
+ * trace is a line from where it was thrown to there, and its arc from there on.
+ *
+ * @param field The field, given with the place where a bomb of a Funky Bomb went off.
  */
-export function extendPartTrace(trace: Trace, point: { x: number; y: number }) {
+export function extendPartTrace(
+  trace: Trace,
+  point: { x: number; y: number },
+  field?: Pick<FieldState, "height" | "gravity" | "viscosity">
+) {
   trace.told = [...(trace.told ?? trace.points.map(({ x, y }) => ({ x, y }))), { x: point.x, y: point.y }];
-  trace.points = arcOf(trace.told) ?? trace.told.map(({ x, y }) => ({ x, y }));
+  const [from, ...rest] = trace.told;
+  const freed = field && arcOf(rest);
+  trace.points =
+    (field && funkyArc(trace.told, field)) ??
+    arcOf(trace.told) ??
+    (freed ? [{ x: from.x, y: from.y }, ...freed] : null) ??
+    trace.told.map(({ x, y }) => ({ x, y }));
 }
 
 /**

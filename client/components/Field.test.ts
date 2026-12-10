@@ -1,11 +1,23 @@
 import { describe, expect, it } from "vitest";
 
-import { EXPLOSION_SCALES } from "../../shared/protocol";
-import { BURN_TIME, explosionTime, FALL_GRAVITY, fallSeconds } from "../../shared/sim/shots";
+import { EXPLOSION_SCALES, SHOTS_INTERVAL } from "../../shared/protocol";
+import { createField } from "../../shared/sim/field";
+import {
+  BURN_TIME,
+  DEATH_KINDS,
+  deathShot,
+  explosionTime,
+  FALL_GRAVITY,
+  fallSeconds,
+  Shot,
+  stepShots,
+  STEPS_PER_SECOND
+} from "../../shared/sim/shots";
 
 import {
   arcOf,
   extendPartTrace,
+  funkyArc,
   ballLook,
   showsExplosion,
   shotDot,
@@ -945,5 +957,97 @@ describe("showsExplosion", () => {
     expect(showsExplosion("ton-of-dirt")).toBe(false);
     expect(showsExplosion("dirt-ball")).toBe(false);
     expect(showsExplosion("missile")).toBe(true);
+  });
+});
+
+describe("the arc of a bomb that a Funky Bomb threw", () => {
+  /**
+   * Plays the explosion of destroyed tanks that go off as a Funky Bomb, as the server does, and makes the trace of
+   * each bomb from what it tells: where the Funky Bomb went off, where each bomb is at each telling, and where it
+   * went off. Gives each trace with the highest the bomb really flew.
+   */
+  function thrown() {
+    const kind = DEATH_KINDS.find((candidate) => candidate.death === "funky-bomb")!;
+    const results: { trace: Trace; top: number }[] = [];
+    for (let game = 1; game <= 12; game++) {
+      let seed = game;
+      const field = createField([1, 2], () => (seed = (seed * 16807) % 2147483647) / 2147483647);
+      let next = 100;
+      let shots: Shot[] = [deathShot(field.tanks[game % 2], 2, next++, kind)];
+      let from: { x: number; y: number } | undefined;
+      const traces = new Map<number, Trace>();
+      const tops = new Map<number, number>();
+      const byPart = new Map<number, number>();
+      const steps = (STEPS_PER_SECOND * SHOTS_INTERVAL) / 1000;
+      for (let tick = 0; tick < 600 && shots.length > 0; tick++) {
+        for (let step = 0; step < steps; step++) {
+          const { shots: after, events } = stepShots(field, shots, () => next++);
+          shots = after;
+          for (const shot of shots) {
+            if (shot.part === undefined || shot.wait) continue;
+            byPart.set(shot.part, shot.id);
+            tops.set(shot.id, Math.min(tops.get(shot.id) ?? Infinity, shot.y));
+          }
+          for (const event of events) {
+            if (event.event !== "explode") continue;
+            if (event.part === undefined) from ??= { x: event.x, y: event.y };
+            else {
+              const trace = traces.get(byPart.get(event.part)!);
+              if (trace) extendPartTrace(trace, event, field);
+            }
+          }
+        }
+        for (const shot of shots) {
+          if (shot.part === undefined || shot.wait || shot.last || shot.landing || shot.settlement) continue;
+          const trace = traces.get(shot.id) ?? { owner: 2, part: shot.part, points: [from!] };
+          extendPartTrace(trace, { x: Math.round(shot.x), y: Math.round(shot.y) });
+          traces.set(shot.id, trace);
+        }
+      }
+      for (const [id, trace] of traces) results.push({ trace, top: tops.get(id)! });
+    }
+    return results;
+  }
+
+  it("reaches as high as the bomb flew, also when the server told few places of it", () => {
+    const results = thrown();
+    expect(results.length).toBeGreaterThan(50);
+    for (const { trace, top } of results) {
+      // Within the rounding of the places, and of a bomb that came out of dirt only after its top, which is not told
+      expect(Math.min(...trace.points.map((point) => point.y))).toBeLessThan(top + 4);
+    }
+  });
+
+  it("is not known in viscous air, nor for places that are not on the way of such a bomb", () => {
+    const field = { height: 720 };
+    expect(
+      funkyArc(
+        [
+          { x: 100, y: 400 },
+          { x: 140, y: 400 }
+        ],
+        { ...field, viscosity: 10 }
+      )
+    ).toBeNull();
+    expect(
+      funkyArc(
+        [
+          { x: 100, y: 400 },
+          { x: 120, y: 100 },
+          { x: 140, y: 400 }
+        ],
+        field
+      )
+    ).toBeNull();
+    // Higher than it could have risen
+    expect(
+      funkyArc(
+        [
+          { x: 100, y: 400 },
+          { x: 140, y: -2000 }
+        ],
+        field
+      )
+    ).toBeNull();
   });
 });

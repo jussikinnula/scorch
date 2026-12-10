@@ -165,7 +165,9 @@ export function useFieldView(api: Api, room: string) {
       if (part !== undefined) {
         const flown = action.current.shots.find((shot) => shot.part === part && shot.weapon === weapon);
         const trace = flown && action.current.traces.get(flown.id);
-        if (trace) extendPartTrace(trace, { x, y });
+        // A bomb of a Funky Bomb: its arc is known from where it was thrown to here
+        const funky = findWeapon(weapon)?.kind === "funky" ? fieldNow.current : undefined;
+        if (trace) extendPartTrace(trace, { x, y }, funky ?? undefined);
       }
       // An explosion blows away the traces it covers
       eraseTraces(action.current.traces, x, y, radius);
