@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { TANK_TYPES } from "../shared/protocol";
 import { TANK_HEIGHT, TANK_WIDTHS, TURRET_LENGTH } from "../shared/sim/field";
 import { PLAYER_COLORS } from "./colors";
-import { DARK_PART, darkPart, drawBarrels, drawOldTankBody, drawTankBody, tankTones } from "./tanks";
+import { DARK_PART, darkPart, drawBarrels, drawTankBody, tankTones } from "./tanks";
 
 /**
  * A canvas that remembers the colours it was filled with, and the box around every point and shape it was given, so
@@ -118,14 +118,6 @@ describe("drawTankBody", () => {
       drawTankBody(canvas.context, type, 100, 100, "#3cb44b");
       expect(canvas.fills).toContain(tones.light);
       expect(canvas.fills.some((fill) => fill === tones.dark || fill === tones.deep)).toBe(true);
-    }
-  });
-
-  it("keeps the old pictures for the review page, in the colour and its dark part", () => {
-    for (const type of TANK_TYPES) {
-      const canvas = recorder();
-      drawOldTankBody(canvas.context, type, 100, 100, "#e6194b");
-      for (const fill of canvas.fills) expect(["#e6194b", darkPart("#e6194b")]).toContain(fill);
     }
   });
 });
