@@ -202,7 +202,6 @@ interface Props {
    * whole window: so it is in an online game, where the controls are on the same page.
    */
   boxed?: boolean;
-  solo?: boolean;
   /** Whether the game is played in teams: the mark of its team is written after the name of each tank. */
   teams?: boolean;
   /** The point of the field that the player has chosen as the target of a guidance system: it is marked. */
@@ -1763,8 +1762,11 @@ function useCanvasSize(canvas: React.RefObject<HTMLCanvasElement | null>, boxed:
   return size;
 }
 
-/** The window in which the field of single player is drawn from the left edge: a phone held sideways. */
-const SOLO_LANDSCAPE = "(orientation: landscape) and (max-height: 500px) and (min-width: 520px)";
+/**
+ * The window in which a field that is a part of the page is drawn from the left edge: a phone held sideways, where
+ * the controls are a panel at the right of the field.
+ */
+const PHONE_SIDEWAYS = "(orientation: landscape) and (max-height: 500px) and (min-width: 520px)";
 
 /** The playing field: the terrain, the tanks and what flies, drawn on a canvas that covers the whole window. */
 export default function Field({
@@ -1777,7 +1779,6 @@ export default function Field({
   wind,
   walls,
   boxed = false,
-  solo = false,
   teams = false,
   mark = null,
   onPoint
@@ -1804,7 +1805,7 @@ export default function Field({
     const box = event.currentTarget.getBoundingClientRect();
     if (!onPoint || box.width === 0 || box.height === 0) return;
     // Where the field is on the canvas, as it is drawn
-    const layout = layoutField(field, width, height, solo && window.matchMedia?.(SOLO_LANDSCAPE)?.matches);
+    const layout = layoutField(field, width, height, boxed && window.matchMedia?.(PHONE_SIDEWAYS)?.matches);
     // The canvas has more pixels than the page gives it on a dense screen
     const x = ((event.clientX - box.left) * width) / box.width;
     const y = ((event.clientY - box.top) * height) / box.height;
@@ -1816,12 +1817,12 @@ export default function Field({
     const context = canvas.current?.getContext("2d");
     if (!context) return;
 
-    const landscape = window.matchMedia?.(SOLO_LANDSCAPE);
+    const landscape = window.matchMedia?.(PHONE_SIDEWAYS);
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
       const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams } = scene.current;
-      const layout = layoutField(field, width, height, solo && landscape?.matches);
+      const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
         tails.current.clear();
         shown.current.clear();
@@ -1880,7 +1881,7 @@ export default function Field({
     };
     draw();
     return () => window.cancelAnimationFrame(frame);
-  }, [solo]);
+  }, [boxed]);
 
   return (
     <canvas

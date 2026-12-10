@@ -110,7 +110,6 @@ export default function Play({ api, room, localPlayerKey, onSettings, reassign }
               <div className="play__field">
                 <Field
                   boxed
-                  solo={localPlayerKey !== undefined}
                   field={shown}
                   players={state.players}
                   bubbles={bubbles}

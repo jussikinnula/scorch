@@ -12,6 +12,21 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.44.0 – 2026-12-10
+
+### Changed
+
+- On a phone held upright, the field of an online or a single player round is at the top and the controls are under it over the whole width, with large buttons at the edges and FIRE as the largest.
+- On a phone held sideways, the controls of a round are a panel of rows beside the field, in an online game as in single player, with buttons large enough for a thumb.
+- The shop on a phone held sideways shows the list over the whole height of the screen, with the money, the pages and Ready in a column beside it.
+- The phone of a hotseat game held sideways has the dial at the left and the weapon and FIRE at the right, in sight without scrolling.
+- The list of the weapons on a phone held sideways is in two columns.
+
+### Fixed
+
+- The switches of the sound no longer run out of a narrow screen: there they are only their pictures.
+- The choices of the settings and of the list of online games go on to the next row on a narrow screen instead of out of it.
+
 ## 0.43.0 – 2026-12-10
 
 ### Added

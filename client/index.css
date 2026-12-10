@@ -2370,8 +2370,9 @@ input::placeholder {
 }
 
 /* On a wide window the text of a round grows with the window, so that the bar always has room for
-   everything on one row: with a shield up, the inventory and the fuel too */
-@media (min-width: 900px) {
+   everything on one row: with a shield up, the inventory and the fuel too. Not on a phone held sideways,
+   which can be that wide: its controls are a panel beside the field, with text of the usual size */
+@media (min-width: 900px) and (min-height: 501px) {
   :root:has(.play--playing) {
     font-size: clamp(10px, 100vw / 90, 32px);
   }
@@ -2415,11 +2416,12 @@ input::placeholder {
   }
 }
 
-/* Fit the 16:9 field against the left edge and give the controls the remaining width. */
+/* Fit the 16:9 field against the left edge and give the controls the remaining width: in single player and
+   in an online game alike. */
 @media (orientation: landscape) and (max-height: 500px) and (min-width: 520px) {
   /* The field goes to the edges of the screen: only the controls keep clear of the notch and the
      home bar */
-  .app--solo:has(.play--playing) {
+  .app:has(.play--playing) {
     --solo-top: 0px;
     --solo-bottom: 0px;
     --solo-right: env(safe-area-inset-right, 0px);
@@ -2428,11 +2430,11 @@ input::placeholder {
     padding: 0;
   }
 
-  .online--solo .online__rest {
+  .controller.online .online__rest {
     padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
   }
 
-  .controller.online--solo {
+  .controller.online {
     --solo-field-width: calc((100dvh - var(--solo-top) - var(--solo-bottom)) * 16 / 9);
     display: grid;
     grid-template-columns: min(var(--solo-field-width), 100% - 11rem - var(--solo-right)) minmax(0, 1fr);
@@ -2440,51 +2442,51 @@ input::placeholder {
     grid-template-rows: minmax(0, 1fr) auto;
   }
 
-  .online--solo .bar,
-  .online--solo .online__rest {
+  .controller.online .bar,
+  .controller.online .online__rest {
     grid-column: 2;
     padding-right: calc(0.25rem + var(--solo-right));
   }
 
-  .online--solo .online__field {
+  .controller.online .online__field {
     grid-area: 1 / 1 / 3 / 2;
     min-height: 0;
   }
 
-  .online--solo .bar {
+  .controller.online .bar {
     block-size: auto;
     align-content: start;
     overflow-y: auto;
   }
 
-  .online--solo .bar .bar__energy {
+  .controller.online .bar .bar__energy {
     flex: none;
     width: 3rem;
   }
 
-  .online--solo .bar__group,
-  .online--solo .bar__status,
-  .online--solo .bar .bar__turn {
+  .controller.online .bar__group,
+  .controller.online .bar__status,
+  .controller.online .bar .bar__turn {
     flex-basis: 100%;
   }
 
-  .online--solo .bar .weapon__select {
+  .controller.online .bar .weapon__select {
     max-width: 100%;
   }
 
   /* The column is narrow: the name of a value goes above it, between its buttons, and nothing
      makes the column scroll sideways. A phone held sideways can be wider than 900 pixels, where a
      bar at the top keeps to one row: this one wraps all the same */
-  .controller.online--solo .bar {
+  .controller.online .bar {
     flex-wrap: wrap;
     overflow-x: hidden;
   }
 
-  .controller.online--solo .bar__group {
+  .controller.online .bar__group {
     flex-wrap: nowrap;
   }
 
-  .controller.online--solo .bar .bar__value {
+  .controller.online .bar .bar__value {
     flex: 1;
     flex-direction: column;
     align-items: center;
@@ -2492,12 +2494,12 @@ input::placeholder {
     white-space: nowrap;
   }
 
-  .online--solo .online__rest .sound {
+  .controller.online .online__rest .sound {
     margin-left: 0;
     gap: 0.25rem;
   }
 
-  .online--solo .online__rest .sound .button {
+  .controller.online .online__rest .sound .button {
     padding-inline: 0.3rem;
     font-size: 0.75rem;
   }
@@ -2945,8 +2947,9 @@ select option,
   background: transparent;
 }
 
-/* On a phone the list is a sheet at the bottom of the screen, wherever its button is */
-@media (max-width: 899px) {
+/* On a phone the list is a sheet at the bottom of the screen, wherever its button is: also on one held
+   sideways, which can be wider than that */
+@media (max-width: 899px), (orientation: landscape) and (max-height: 500px) {
   .arms__list {
     position: fixed;
     inset: auto 0 0;
@@ -3243,4 +3246,493 @@ select option,
   background: #0b0c0f;
   color: var(--lamp);
   text-align: center;
+}
+
+/* ───── Phones ─────
+   What a phone needs, held upright or sideways: controls that a thumb finds, lists with room for several rows,
+   and nothing that runs out of the screen. */
+
+@media (max-width: 600px) {
+  /* The switches of the sound are only their pictures beside the name of the game: with their words they do
+     not fit a narrow screen */
+  .app__sound .button {
+    gap: 0;
+    padding: 0.45rem;
+    font-size: 0;
+  }
+
+  .app__sound .button .icon {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  /* A choice of many goes on to the next row instead of out of the screen */
+  .stepper {
+    flex-wrap: wrap;
+    row-gap: 0.4rem;
+  }
+}
+
+/* The controls of a round on a phone are a panel of rows from edge to edge: the name and the turn, the power and
+   the angle with their buttons at the edges, the weapon and FIRE, and after them what is needed less often. So
+   FIRE is in sight also when the panel is too short for everything and scrolls. */
+@media (max-width: 600px) and (orientation: portrait),
+  (orientation: landscape) and (max-height: 500px) and (min-width: 520px) {
+  .controller.online .bar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 0;
+    padding: 0.35rem;
+    overflow: hidden auto;
+    block-size: auto;
+    container-type: inline-size;
+    scrollbar-width: thin;
+  }
+
+  /* A finger has no pointer to hold over a button: no tips, which would also make the panel scroll */
+  .controller.online .bar .button[data-tip]::after {
+    display: none;
+  }
+
+  .controller.online .bar > *,
+  .controller.online .bar__aim > * {
+    grid-column: 1 / -1;
+    order: 6;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .controller.online .bar > .bar__status {
+    order: 0;
+    flex-basis: auto;
+    gap: 0.5rem;
+  }
+
+  .controller.online .bar > .bar__turn {
+    order: 1;
+    flex: none;
+    padding: 0.15rem 0.4rem;
+  }
+
+  .controller.online .bar__aim > .bar__group:not(.move) {
+    order: 2;
+  }
+
+  .controller.online .bar__aim > .arms {
+    order: 3;
+  }
+
+  .controller.online .bar__aim > .fire {
+    order: 4;
+  }
+
+  .controller.online .bar > .bar__tools {
+    order: 7;
+  }
+
+  /* A value between its two buttons, which are at the edges of the panel */
+  .controller.online .bar__group {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 0.35rem;
+  }
+
+  .controller.online .bar .bar__value {
+    flex: 1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4em;
+    white-space: nowrap;
+  }
+
+  .controller.online .bar .bar__step {
+    flex: none;
+    width: var(--touch);
+    min-height: var(--touch);
+    padding: 0;
+    font-size: 1.25rem;
+  }
+
+  .controller.online .bar .arms__button {
+    width: 100%;
+    min-height: 2.25rem;
+    padding: 0.2rem 0.5rem;
+    border: 2px solid;
+    border-color: #dfdfdf #3c3c3c #3c3c3c #dfdfdf;
+  }
+
+  .controller.online .bar .arms__name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .controller.online .bar .fire {
+    width: 100%;
+    min-width: 0;
+    min-height: calc(var(--touch) + 0.5rem);
+    padding: 0.3rem;
+    font-size: 1.25rem;
+  }
+
+  .controller.online .bar .guidance,
+  .controller.online .bar .guidance .weapon,
+  .controller.online .bar .guidance .weapon__select {
+    width: 100%;
+    max-width: none;
+  }
+
+  .controller.online .bar .guidance .weapon__select {
+    padding: 0.2rem 0.5rem;
+    border: 2px solid;
+    border-color: #dfdfdf #3c3c3c #3c3c3c #dfdfdf;
+  }
+
+  .controller.online .bar .button--small,
+  .controller.online .bar .guidance .weapon__select {
+    min-height: 2.25rem;
+  }
+
+  .controller.online .bar .gear {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem;
+  }
+
+  .controller.online .bar .gear > .button {
+    flex: 1;
+  }
+
+  /* The six small buttons share the width of the panel: in one row where it is wide enough, in two where not */
+  .controller.online .bar__tools {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.35rem;
+    margin: 0;
+  }
+
+  .controller.online .bar__tools .sound {
+    display: contents;
+  }
+
+  .controller.online .bar__tools .button {
+    width: auto;
+    min-height: 2.25rem;
+    padding: 0.2rem;
+  }
+
+  @container (min-width: 14.5rem) {
+    .controller.online .bar__tools {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    /* And the name and the turn fit one row */
+    .controller.online .bar > .bar__status,
+    .controller.online .bar > .bar__turn {
+      grid-column: auto;
+    }
+  }
+}
+
+/* What is said in an online game is one low row under the panel. The menu is among the small buttons of the
+   panel already. */
+@media (max-width: 600px) and (orientation: portrait),
+  (orientation: landscape) and (max-height: 500px) and (min-width: 520px) {
+  .controller.online .online__rest {
+    gap: 0.35rem;
+    padding: 0.35rem;
+  }
+
+  .controller.online .online__rest > .button {
+    display: none;
+  }
+
+  .controller.online .online__rest {
+    min-width: 0;
+  }
+
+  .controller.online .online__rest .say {
+    flex: 1;
+    gap: 0.35rem;
+    min-width: 0;
+    max-width: none;
+    margin: 0;
+  }
+
+  .controller.online .online__rest .say input {
+    width: 0;
+  }
+
+  .controller.online .online__rest .say input,
+  .controller.online .online__rest .say .button {
+    min-height: 2.25rem;
+    padding: 0.2rem 0.5rem;
+  }
+}
+
+/* Held upright: the field is at the top, as wide as the screen, and the controls are under it, where the thumbs
+   are. They are as large as the height of the screen lets them be. */
+@media (max-width: 600px) and (orientation: portrait) {
+  .controller.online {
+    --touch: clamp(2.75rem, 6.5dvh, 3.5rem);
+    padding-top: env(safe-area-inset-top);
+    background: #b6b6b6;
+  }
+
+  .controller.online .online__field {
+    flex: none;
+    order: -1;
+    min-height: 0;
+    aspect-ratio: 16 / 9;
+  }
+
+  .controller.online .bar__tools .button {
+    min-height: var(--touch);
+  }
+
+  .controller.online .bar {
+    flex: 1 1 0;
+    gap: 0.45rem;
+    padding: 0.5rem;
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    border-bottom: 0;
+    font-size: 1.125rem;
+  }
+
+  .controller.online:has(.online__rest) .bar {
+    padding-bottom: 0.5rem;
+  }
+
+  /* The name and the turn share the first row, and the two smaller choices the row after FIRE */
+  .controller.online .bar > .bar__status,
+  .controller.online .bar > .bar__turn,
+  .controller.online .bar__aim > .guidance,
+  .controller.online .bar__aim > .guidance + .button {
+    grid-column: auto;
+  }
+
+  /* A guidance system with no Contact Trigger beside it has the row */
+  .controller.online .bar__aim > .guidance:has(+ :not(.button)) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Held sideways: the panel is narrow and as high as the screen. The name of a value is above the value, and the
+   rows are as low as a thumb allows, so that as much as can be is in sight at once. */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 520px) {
+  .controller.online {
+    --touch: 2.75rem;
+  }
+
+  .controller.online .bar {
+    gap: 0.3rem;
+    padding-top: max(0.3rem, env(safe-area-inset-top));
+    padding-right: calc(0.35rem + var(--solo-right));
+    font-size: 0.9375rem;
+  }
+
+  .controller.online .bar .fire {
+    min-height: calc(var(--touch) + 0.125rem);
+  }
+
+  .controller.online .bar .button--small,
+  .controller.online .bar .guidance .weapon__select,
+  .controller.online .bar__tools .button {
+    min-height: 2.125rem;
+  }
+
+  .controller.online .bar .move .bar__step {
+    min-height: 2.25rem;
+  }
+
+  .controller.online .bar .gear .bar__value {
+    flex: none;
+    font-size: 0.8125rem;
+  }
+
+  .controller.online .bar > .bar__status,
+  .controller.online .bar > .bar__turn {
+    line-height: 1.15;
+  }
+
+  .controller.online .bar .bar__value {
+    flex-direction: column;
+    gap: 0;
+    line-height: 1.15;
+  }
+}
+
+/* Held sideways there is little height: the list of the weapons takes nearly all of it, in two columns */
+@media (orientation: landscape) and (max-height: 500px) {
+  .arms__list {
+    max-height: 88dvh;
+    padding-right: env(safe-area-inset-right);
+    padding-left: env(safe-area-inset-left);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+  }
+}
+
+/* The shop on a phone held sideways: the money, the pages and Ready are a column at the left, and the list has
+   the whole height of the screen beside them. So several rows are in sight, and the money and Ready with them. */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 520px) {
+  .view.controller:has(.shop) {
+    display: grid;
+    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(11rem, 14rem) minmax(0, 1fr);
+    gap: 0.25rem 0.5rem;
+    padding: 0.4rem;
+  }
+
+  .view.controller:has(.shop) .shop {
+    display: contents;
+  }
+
+  .view.controller:has(.shop) > .error {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  .view.controller:has(.shop) .controller__status {
+    display: none;
+  }
+
+  .view.controller:has(.shop) .shop__money {
+    grid-row: 2;
+    grid-column: 1;
+    margin: 0;
+  }
+
+  .view.controller:has(.shop) .shop__update {
+    grid-row: 3;
+    grid-column: 1;
+    margin: 0;
+  }
+
+  .view.controller:has(.shop) .shop__tabs {
+    flex-direction: column;
+    grid-row: 4;
+    grid-column: 1;
+    margin: 0;
+    padding: 0;
+  }
+
+  .view.controller:has(.shop) .shop__tab {
+    min-height: 2.25rem;
+    border-bottom: 2px solid #3c3c3c;
+    text-align: left;
+  }
+
+  .view.controller:has(.shop) .shop__tab--chosen {
+    box-shadow: inset 4px 0 0 var(--lamp-amber, #e8b23a);
+  }
+
+  .view.controller:has(.shop) .shop__pages {
+    grid-row: 1 / -1;
+    grid-column: 2;
+    min-height: 0;
+  }
+
+  .view.controller:has(.shop) .controller__leave {
+    position: static;
+    grid-row: 6;
+    grid-column: 1;
+    justify-self: start;
+    padding: 0.25rem 0.5rem;
+  }
+
+  .view.controller:has(.shop) .shop__foot {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    grid-row: 7;
+    grid-column: 1;
+    gap: 0.25rem;
+    margin: 0;
+  }
+
+  .view.controller:has(.shop) .shop__foot .shop__defense {
+    flex: none;
+    flex-wrap: wrap;
+    gap: 0.1rem 0.5rem;
+    font-size: 0.875rem;
+  }
+
+  .view.controller:has(.shop) .shop__foot .shop__ready {
+    flex: none;
+    min-height: 2.75rem;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 520px) {
+  /* A row of the list is high enough for a thumb */
+  .view.controller:has(.shop) .shop__items .button--small {
+    min-height: 2.25rem;
+  }
+
+  /* The phone of a hotseat game held sideways: the dial with the angle and the power at the left, and at the
+     right the turn, the weapon and FIRE, so that everything needed for a shot is in sight without scrolling */
+  .view.controller--playing {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: dense;
+    align-items: center;
+    gap: 0.3rem 0.75rem;
+    max-width: none;
+    padding: 0.4rem 0.6rem;
+  }
+
+  .view.controller--playing > * {
+    grid-column: 2;
+    margin: 0;
+  }
+
+  .view.controller--playing > .error {
+    grid-row: 1;
+    grid-column: 1 / -1;
+  }
+
+  .view.controller--playing > .controller__top {
+    grid-row: 2;
+    grid-column: 1;
+  }
+
+  .view.controller--playing > .aim {
+    grid-row: 3 / span 6;
+    grid-column: 1;
+    align-self: start;
+  }
+
+  .view.controller--playing > .controller__turn {
+    grid-row: 2;
+  }
+
+  .view.controller--playing > .gear,
+  .view.controller--playing > .say,
+  .view.controller--playing > .controller__leave,
+  .view.controller--playing > .controller__result {
+    grid-column: 1 / -1;
+  }
+
+  .view.controller--playing .aim__dial {
+    height: clamp(4rem, 26dvh, 8rem);
+  }
+
+  .view.controller--playing .fire {
+    padding: 0.6rem;
+  }
+
+  .view.controller--playing > .say {
+    margin-top: 0.5rem;
+  }
 }
