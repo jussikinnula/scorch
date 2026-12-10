@@ -12,6 +12,16 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.54.0 – 2026-12-10
+
+### Changed
+
+- A hotseat game is set up first: its settings are chosen on a page of their own, and the QR code for joining is shown when the game is opened.
+
+### Fixed
+
+- The setup and the lobby of a hotseat game have a way back to the front page.
+
 ## 0.52.0 – 2026-12-10
 
 ### Added

@@ -10,6 +10,7 @@ import Controller from "./views/Controller";
 import Home from "./views/Home";
 import Join from "./views/Join";
 import NewGame from "./views/NewGame";
+import HotseatSetup from "./views/HotseatSetup";
 import Changelog from "./views/Changelog";
 import Symbols from "./views/Symbols";
 import Online from "./views/Online";
@@ -43,7 +44,11 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
   // The pages before a game play the title music. A game chooses its own music (Screen and Controller),
   // and a phone that is the controller of a hotseat game is silent: the big screen plays for everyone.
   const outside =
-    route.view === "home" || route.view === "online" || route.view === "new" || route.view === "changelog";
+    route.view === "home" ||
+    route.view === "online" ||
+    route.view === "new" ||
+    route.view === "hotseat" ||
+    route.view === "changelog";
   useMusic(outside ? "title" : null, outside || route.view === "join");
 
   return (
@@ -89,6 +94,7 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         {route.view === "symbols" && <Symbols />}
         {route.view === "online" && <Online api={api} />}
         {route.view === "new" && <NewGame api={api} />}
+        {route.view === "hotseat" && <HotseatSetup api={api} />}
         {route.view === "screen" && (
           <Screen key={route.room} api={api} room={route.room} playerTesting={playerTesting} />
         )}

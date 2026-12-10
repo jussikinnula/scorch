@@ -71,6 +71,7 @@ describe("a hotseat game", () => {
       const button = screen.getByRole("button", { name: "Start a hotseat game" });
       await vi.waitFor(() => expect(button).toBeEnabled(), FIND);
       fireEvent.click(button);
+      fireEvent.click(await screen.findByRole("button", { name: "Open the game" }, FIND));
       await screen.findByRole("heading", { name: "Waiting for players" }, FIND);
     };
 
@@ -133,6 +134,27 @@ describe("a hotseat game", () => {
         () => expect(screen.getByRole("status", { name: "Turn" })).toHaveTextContent(first === 0 ? /^Bob/ : /^Ann/),
         FIND
       );
+    });
+
+    it("sets up the game before its room and QR code are made, and can go back from there", async () => {
+      render(<App apiUrl={backend.url} />);
+      const button = screen.getByRole("button", { name: "Start a hotseat game" });
+      await vi.waitFor(() => expect(button).toBeEnabled(), FIND);
+      fireEvent.click(button);
+      await screen.findByRole("heading", { name: "New hotseat game" }, FIND);
+      expect(parseRoute(window.location.hash)).toEqual({ view: "hotseat" });
+      expect(screen.queryByRole("img", { name: "QR code for joining the game" })).toBeNull();
+      // Back to the front page from here
+      expect(screen.getByRole("link", { name: "Back to the front page" })).toHaveAttribute("href", "#/");
+      fireEvent.click(screen.getByRole("button", { name: "Fewer players" }));
+      fireEvent.click(screen.getByRole("button", { name: "Fewer players" }));
+      // The game is opened with the settings chosen
+      fireEvent.click(screen.getByRole("button", { name: "Open the game" }));
+      await screen.findByRole("heading", { name: "Waiting for players" }, FIND);
+      expect(await screen.findByText("0 of 6 players", {}, FIND)).toBeInTheDocument();
+      expect(await shownToken()).toHaveLength(6);
+      // The lobby has a way back too
+      expect(screen.getByRole("link", { name: "Back to the front page" })).toHaveAttribute("href", "#/");
     });
 
     it("creates a room and shows the QR code of joining it", async () => {
@@ -961,6 +983,7 @@ describe("a hotseat game", () => {
       const button = screen.getByRole("button", { name: "Start a hotseat game" });
       await vi.waitFor(() => expect(button).toBeEnabled(), FIND);
       fireEvent.click(button);
+      fireEvent.click(await screen.findByRole("button", { name: "Open the game" }, FIND));
       await screen.findByRole("heading", { name: "Waiting for players" }, FIND);
       openGroup("Economics");
       expect(screen.getByLabelText("Cash at start")).toHaveTextContent("$0");

@@ -18,7 +18,7 @@ import { useMusic } from "../sound/sound";
 import SoundControls from "../components/SoundControls";
 import SystemMenu from "../components/SystemMenu";
 import { formatCode } from "../code";
-import { toUrl } from "../routes";
+import { toHash, toUrl } from "../routes";
 import { loadHostKey, saveHostKey } from "../session";
 
 interface Props {
@@ -287,6 +287,11 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
           </button>
           <p className="note">The game starts by itself when the room is full.</p>
         </div>
+        <p className="view__back">
+          <a className="button" href={toHash({ view: "home" })}>
+            Back to the front page
+          </a>
+        </p>
       </div>
     </section>
   );
