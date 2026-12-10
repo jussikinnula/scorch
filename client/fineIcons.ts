@@ -88,13 +88,13 @@ export const FINE_ICONS: Record<string, FineShape[]> = {
     { d: "M2 3H4.5L6.8 4H3Z", fill: BLACK },
     { d: "M2 8H4.5L6.8 7H3Z", fill: BLACK }
   ],
-  // A small bomb: a body, a collar, a red tip and two small fins
+  // A smaller Nuke: shorter and thinner, with a smaller red warhead
   "baby-nuke": [
-    { d: "M3.6 4H10V7H3.6Z", fill: BLACK },
-    { d: "M7 3H10V8H7Z", fill: BLACK },
-    { d: "M10 4H10.4Q11.3 4.3 11.3 5.5Q11.3 6.7 10.4 7H10Z", fill: RED },
-    { d: "M3 3H4L4.6 4H3.6Z", fill: BLACK },
-    { d: "M3 8H4L4.6 7H3.6Z", fill: BLACK }
+    { d: "M4 4.4H9.2V6.6H4Z", fill: BLACK },
+    { d: "M7.7 3.7H9.2V7.3H7.7Z", fill: BLACK },
+    { d: "M9.2 3.8H10Q11.4 4.1 11.4 5.5Q11.4 6.9 10 7.2H9.2Z", fill: RED },
+    { d: "M3.2 3.6H5.1L5.7 4.4H4Z", fill: BLACK },
+    { d: "M3.2 7.4H5.1L5.7 6.6H4Z", fill: BLACK }
   ],
   // A thick body, a collar, and a red warhead in front
   nuke: [
@@ -104,10 +104,8 @@ export const FINE_ICONS: Record<string, FineShape[]> = {
     { d: "M2 3H4.6L5.4 4H3Z", fill: BLACK },
     { d: "M2 8H4.6L5.4 7H3Z", fill: BLACK }
   ],
-  // The path of a shot that comes down and leaps up again
-  "leap-frog": [
-    { d: "M2 2.5H3.4L6.4 5.8L7.5 9.8M7.5 7.6L9.6 4.8Q10.6 3.9 11.6 4.6L12.6 5.6", stroke: BLACK, width: 1 }
-  ],
+  // Two arcs: the shot comes down, and leaps up again in a smaller one
+  "leap-frog": [{ d: "M2 2.4Q5.9 2.4 7.5 9.8M7.5 7.8Q9.9 2.4 12.6 5.8", stroke: BLACK, width: 1 }],
   // A red bomb in the middle, and a plus of another colour in each corner
   "funky-bomb": [
     { d: "M7.5 2.7L10.3 5.5L7.5 8.3L4.7 5.5Z", fill: RED },
