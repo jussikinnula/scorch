@@ -131,9 +131,27 @@ describe("SystemMenu", () => {
       "Retreat from the round",
       "Mass kill",
       "Reassign players",
+      "Music off",
+      "Effects on",
       "Flight sounds off"
     ])
       expect(within(dialog).getByRole("button", { name }).querySelector("svg.icon")).not.toBeNull();
+  });
+
+  it("has the switches of the music and the effects too, the same as at the top of the page", () => {
+    render(<SystemMenu compact />);
+    fireEvent.click(screen.getByRole("button", { name: "System menu" }));
+    const music = screen.getByRole("button", { name: "Music off" });
+    expect(music).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(music);
+    expect(screen.getByRole("button", { name: "Music on" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Effects on" }));
+    expect(screen.getByRole("button", { name: "Effects off" })).toHaveAttribute("aria-pressed", "false");
+    expect(JSON.parse(window.localStorage.getItem("scorch.sound") ?? "{}")).toMatchObject({
+      music: true,
+      effects: false
+    });
+    setSound({ music: false, effects: true, flightTone: false });
   });
 
   describe("Flight Sounds", () => {

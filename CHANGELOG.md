@@ -17,6 +17,7 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 ### Changed
 
 - The flight tone is called Flight sounds, as in the original, and is turned on and off in the System menu. Only the music and the effects have switches beside the name of the game and in the bar of a round.
+- The System menu has the music and the effects too, and a picture before each of its choices.
 
 ## 0.47.0 – 2026-12-10
 
