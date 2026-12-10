@@ -1657,6 +1657,14 @@ function stepOnce(
     let bounced: Shot | null = null;
     let wall = false;
     let before = from;
+    // A shield holds the air over its tank, and stops what comes into that air, from outside the ring or up out of
+    // the dirt under it. What is in it already, as a bomb thrown from in there, goes on
+    const inShield = (tank: TankState, point: { x: number; y: number }) =>
+      !tank.deflects &&
+      !tank.repels &&
+      onShield(tank, point.x, point.y, shot.owner) &&
+      !isDirt(field.terrain, point.x, point.y);
+    const inside = new Set(field.tanks.filter((tank) => inShield(tank, from)));
     for (let i = 1; i <= steps && !hit && !bounced && !halt && !absorbed; i++) {
       const x = way ? way[i - 1].x : from.x + ((to.x - from.x) * i) / steps;
       const y = way ? way[i - 1].y : from.y + ((to.y - from.y) * i) / steps;
@@ -1686,17 +1694,11 @@ function stepOnce(
       before = { x, y };
       // A shield that is up stops what flies into it from outside: the projectile does not explode, and the shield
       // loses a little of itself, as in the original. One that deflects or lifts what comes has done that above.
-      // Where the ring is in the dirt there is no shield to meet: the dirt stops the projectile first
-      const shield = leaving
-        ? undefined
-        : field.tanks.find(
-            (candidate) =>
-              !candidate.deflects &&
-              !candidate.repels &&
-              onShield(candidate, x, y, shot.owner) &&
-              !onShield(candidate, last.x, last.y, shot.owner) &&
-              !isDirt(field.terrain, x, y)
-          );
+      // Where the ring is in the dirt there is no shield to meet: the dirt stops the projectile first. Also what was
+      // just thrown from an explosion beside the shield, or comes up out of the dirt inside it, is stopped
+      const shield = field.tanks.find(
+        (candidate) => !inside.has(candidate) && inShield(candidate, { x, y }) && !inShield(candidate, last)
+      );
       if (shield) {
         absorbed = shield;
         break;

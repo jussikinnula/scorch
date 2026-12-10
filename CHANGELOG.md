@@ -22,6 +22,12 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 - The setup and the lobby of a hotseat game have a way back to the front page.
 
+## 0.53.3 – 2026-12-10
+
+### Fixed
+
+- A shield stops the bombs a Funky Bomb throws from beside its tank, and what comes up out of the dirt under it, instead of letting them in.
+
 ## 0.53.2 – 2026-12-10
 
 ### Fixed

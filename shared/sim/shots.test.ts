@@ -1242,6 +1242,25 @@ describe("the accessories of a tank", () => {
     expect(shieldHitCost({ shieldMax: 200 })).toBe(14);
   });
 
+  it("stop a bomb of a Funky Bomb that is thrown into them from beside the tank, or comes up out of the dirt", () => {
+    // Thrown from where the Funky Bomb went off in the ground 25 pixels aside of the tank, inside the ring
+    // that is in the dirt there: its first pixel in the air is under the shield
+    for (const vx of [-60, 0]) {
+      const field = shielded(200);
+      let shots: Shot[] = [
+        { id: 2, owner: 0, weapon: "funky-bomb", x: 725, y: 602, vx, vy: -200, part: 0, warhead: true, leaving: 40 }
+      ];
+      const events = [];
+      for (let step = 0; shots.length > 0 && step < 2000; step++) {
+        const result = stepShots(field, shots);
+        events.push(...result.events);
+        shots = result.shots;
+      }
+      expect(events).toEqual([{ event: "shield", id: 1, amount: 14, by: 0 }]);
+      expect(field.tanks[1].energy).toBe(100);
+    }
+  });
+
   it("are gone when a direct hit takes the last of them, and the next shot hits the tank", () => {
     const field = shielded(100);
     field.tanks[1].shield = 4;
