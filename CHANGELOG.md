@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.49.0 – 2026-12-10
+
+### Changed
+
+- The icons of the weapons and the accessories are drawn without pixels, so that they stay sharp at any size and look as in the original at its size.
+
 ## 0.48.0 – 2026-12-10
 
 ### Changed
