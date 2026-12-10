@@ -385,6 +385,11 @@ class Rooms<Member> {
   private readonly lobbyTime: number;
   private readonly addressOf: (member: Member) => string | undefined;
   private readonly isComputer: (member: Member) => boolean;
+  /**
+   * Whether the rooms can have computer players: only those of single player, which tells who is one. Elsewhere
+   * every tank is played by a person, who talks for itself, and the tanks do not talk by themselves (Talking Tanks).
+   */
+  private readonly computers: boolean;
   /** Moves the projectiles of all the rooms, while there are any in the air. */
   private ticker: ReturnType<typeof setInterval> | null = null;
 
@@ -411,6 +416,7 @@ class Rooms<Member> {
     this.lobbyTime = options.lobbyTime ?? LOBBY_TIME;
     this.addressOf = options.addressOf ?? (() => undefined);
     this.isComputer = options.isComputer ?? (() => false);
+    this.computers = options.isComputer !== undefined;
   }
 
   /** How many rooms there are. */
@@ -1848,13 +1854,14 @@ class Rooms<Member> {
 
   /**
    * Talking Tanks: the tank of a player says a line by itself in a speech bubble, when it fires or is destroyed,
-   * if the room is set so that it talks and as often as Talk Probability says. Everyone gets the same bubble as
+   * if the room is set so that it talks and as often as Talk Probability says. Only in single player: in a room
+   * that people join, the setting does nothing whatever it is. Everyone gets the same bubble as
    * for what a player writes. It does not count as something the player said: the limit of "say" is not touched.
    * What the player wrote a moment ago is left to be read, and in the live mode a tank says a line as it fires
    * only every TALK_INTERVAL: a tank that reloads fast would otherwise talk all the time.
    */
   private talk(room: Room<Member>, player: Player<Member>, lines: readonly string[]) {
-    if (room.settings.talkingTanks === "off") return;
+    if (!this.computers || room.settings.talkingTanks === "off") return;
     const now = Date.now();
     if (now - player.saidAt < TALK_INTERVAL) return;
     const firing = lines === FIRE_LINES && room.settings.turns === "live";
