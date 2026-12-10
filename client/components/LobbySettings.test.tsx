@@ -224,6 +224,18 @@ describe("the sky, the bomb icon and the useless items in the settings", () => {
     expect(describeSettings({ ...settings, freeMarket: true })).toContain("free market");
   });
 
+  it("has the size of the field, which is large at first and told among the settings only when it is not", () => {
+    const settings = defaultSettings();
+    const change = vi.fn();
+    render(<LobbySettings settings={settings} players={1} current={() => settings} change={change} />);
+    const field = screen.getByRole("group", { name: "Field" });
+    expect(within(field).getByRole("button", { name: "Large" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(field).getByRole("button", { name: "Small" }));
+    expect(change).toHaveBeenCalledWith({ fieldSize: "small" });
+    expect(describeSettings(settings).join()).not.toContain("field");
+    expect(describeSettings({ ...settings, fieldSize: "huge" })).toContain("huge field");
+  });
+
   it("tells them among the settings of a game only when they are not as at first", () => {
     const told = describeSettings(defaultSettings()).join();
     for (const word of ["sky", "skies", "shots", "useless"]) expect(told).not.toContain(word);

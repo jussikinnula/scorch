@@ -125,6 +125,7 @@ describe("Rooms", () => {
           sky: "random",
           hostile: true,
           bombIcon: "big",
+          fieldSize: "large",
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
@@ -234,6 +235,7 @@ describe("Rooms", () => {
           sky: "random",
           hostile: true,
           bombIcon: "big",
+          fieldSize: "large",
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
@@ -390,6 +392,7 @@ describe("Rooms", () => {
           sky: "random",
           hostile: true,
           bombIcon: "big",
+          fieldSize: "large",
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
@@ -433,6 +436,7 @@ describe("Rooms", () => {
           sky: "random",
           hostile: true,
           bombIcon: "big",
+          fieldSize: "large",
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
@@ -474,6 +478,7 @@ describe("Rooms", () => {
           sky: "random",
           hostile: true,
           bombIcon: "big",
+          fieldSize: "large",
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
@@ -504,6 +509,7 @@ describe("Rooms", () => {
         sky: "random",
         hostile: true,
         bombIcon: "big",
+        fieldSize: "large",
         uselessItems: false,
         extraDirt: false,
         talkingTanks: "off",
@@ -536,6 +542,7 @@ describe("Rooms", () => {
           sky: "random",
           hostile: true,
           bombIcon: "big",
+          fieldSize: "large",
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
@@ -567,6 +574,7 @@ describe("Rooms", () => {
         sky: "random",
         hostile: true,
         bombIcon: "big",
+        fieldSize: "large",
         uselessItems: false,
         extraDirt: false,
         talkingTanks: "off",
@@ -605,6 +613,7 @@ describe("Rooms", () => {
           sky: "random",
           hostile: true,
           bombIcon: "big",
+          fieldSize: "large",
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
@@ -659,6 +668,7 @@ describe("Rooms", () => {
             sky: "random",
             hostile: true,
             bombIcon: "big",
+            fieldSize: "large",
             uselessItems: false,
             extraDirt: false,
             talkingTanks: "off",
@@ -697,6 +707,7 @@ describe("Rooms", () => {
           sky: "random",
           hostile: true,
           bombIcon: "big",
+          fieldSize: "large",
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
@@ -928,6 +939,7 @@ describe("Rooms", () => {
           sky: "random",
           hostile: true,
           bombIcon: "big",
+          fieldSize: "large",
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
@@ -983,6 +995,7 @@ describe("Rooms", () => {
           sky: "random",
           hostile: true,
           bombIcon: "big",
+          fieldSize: "large",
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
@@ -1123,6 +1136,7 @@ describe("Rooms", () => {
           sky: "random",
           hostile: true,
           bombIcon: "big",
+          fieldSize: "large",
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
@@ -1516,6 +1530,28 @@ describe("Rooms", () => {
       for (const walls of seen) expect(WALL_MODES).toContain(walls);
     });
 
+    it("makes the field of the size the room is set to, with every tank on it", () => {
+      for (const [fieldSize, width, height] of [
+        ["small", 640, 360],
+        ["medium", 960, 540],
+        ["large", 1280, 720],
+        ["huge", 1600, 900]
+      ] as const) {
+        const screen = createRoom();
+        joinRoom(screen, "Ann");
+        joinRoom(screen, "Bob");
+        rooms.handle(screen, { type: "settings", settings: { ...state(screen).settings, fieldSize } });
+        rooms.handle(screen, { type: "start" });
+        const { field } = last(screen, "field");
+        expect([field.width, field.height, field.terrain.length]).toEqual([width, height, width]);
+        for (const tank of field.tanks) {
+          expect(tank.x).toBeGreaterThanOrEqual(40);
+          expect(tank.x).toBeLessThanOrEqual(width - 40);
+          expect(tank.y).toBeLessThan(height);
+        }
+      }
+    });
+
     it("gives the field the size of the explosions the room is set to", () => {
       const screen = createRoom();
       joinRoom(screen, "Ann");
@@ -1567,6 +1603,7 @@ describe("Rooms", () => {
           sky: "random",
           hostile: true,
           bombIcon: "big",
+          fieldSize: "large",
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
@@ -1616,6 +1653,7 @@ describe("Rooms", () => {
           sky: "random",
           hostile: true,
           bombIcon: "big",
+          fieldSize: "large",
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
@@ -1725,6 +1763,7 @@ describe("Rooms", () => {
           sky: "random",
           hostile: true,
           bombIcon: "big",
+          fieldSize: "large",
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
@@ -1864,6 +1903,7 @@ describe("Rooms", () => {
           sky: "random",
           hostile: true,
           bombIcon: "big",
+          fieldSize: "large",
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
@@ -2106,6 +2146,7 @@ describe("Rooms", () => {
           sky: "random",
           hostile: true,
           bombIcon: "big",
+          fieldSize: "large",
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
@@ -2459,6 +2500,7 @@ describe("Rooms", () => {
           sky: "random",
           hostile: true,
           bombIcon: "big",
+          fieldSize: "large",
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
@@ -2712,6 +2754,7 @@ describe("Rooms", () => {
           sky: "random",
           hostile: true,
           bombIcon: "big",
+          fieldSize: "large",
           uselessItems: false,
           extraDirt: false,
           talkingTanks: "off",
@@ -3016,6 +3059,7 @@ describe("Rooms", () => {
         sky: "random",
         hostile: true,
         bombIcon: "big",
+        fieldSize: "large",
         uselessItems: false,
         extraDirt: false,
         talkingTanks: "off",

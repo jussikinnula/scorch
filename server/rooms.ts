@@ -290,6 +290,7 @@ const randomKey = () =>
 function knownSettings(settings: RoomSettings): RoomSettings {
   const {
     maxPlayers,
+    fieldSize,
     rounds,
     turns,
     maxWind,
@@ -319,6 +320,7 @@ function knownSettings(settings: RoomSettings): RoomSettings {
   } = settings;
   return {
     maxPlayers,
+    fieldSize,
     rounds,
     turns,
     maxWind,
@@ -1976,7 +1978,8 @@ class Rooms<Member> {
       random,
       room.settings.maxWind,
       "none",
-      Object.fromEntries(room.players.map((player) => [player.id, TANK_WIDTHS[player.tank]]))
+      Object.fromEntries(room.players.map((player) => [player.id, TANK_WIDTHS[player.tank]])),
+      room.settings.fieldSize
     );
     room.field.scenery = drawScenery(room.weather, room.settings.sky);
     room.field.bombIcon = room.settings.bombIcon;

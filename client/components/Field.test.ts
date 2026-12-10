@@ -140,6 +140,9 @@ describe("atEdge", () => {
     expect(atEdge({ x: 1400, y: 400 })).toEqual({ x: 1278, y: 400 });
     // Past a corner: in the corner
     expect(atEdge({ x: 1400, y: -30 })).toEqual({ x: 1278, y: 2 });
+    // The edge is that of the field in play: a huge one is wider, a small one narrower
+    expect(atEdge({ x: 1400, y: 400 }, 2, 1600)).toBeNull();
+    expect(atEdge({ x: 700, y: 100 }, 2, 640)).toEqual({ x: 638, y: 100 });
   });
 });
 

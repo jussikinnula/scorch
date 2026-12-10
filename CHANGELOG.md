@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.45.0 – 2026-12-10
+
+### Added
+
+- The size of the field is a setting of a game: Small, Medium, Large as before, or Huge. The tanks and the explosions are the same on every field, so a small field is a close fight and a huge one a long-range one.
+
 ## 0.44.0 – 2026-12-10
 
 ### Changed

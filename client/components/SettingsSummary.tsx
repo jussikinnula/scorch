@@ -10,6 +10,7 @@ export function describeSettings(settings: RoomSettings): string[] {
     ...(settings.turns === "classic" && settings.playOrder !== "random" ? [`play order: ${settings.playOrder}`] : []),
     `${settings.rounds} ${settings.rounds === 1 ? "round" : "rounds"}`,
     `up to ${settings.maxPlayers} players`,
+    ...(settings.fieldSize !== "large" ? [`${settings.fieldSize} field`] : []),
     settings.maxWind === 0 ? "no wind" : `wind up to ${settings.maxWind}${settings.changingWind ? ", changing" : ""}`,
     `walls: ${settings.walls}`,
     ...(settings.scale !== "normal" ? [`${settings.scale} explosions`] : []),

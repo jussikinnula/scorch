@@ -4,6 +4,8 @@ import {
   BOMB_ICONS,
   BombIcon,
   EXPLOSION_SCALES,
+  FIELD_SIZES,
+  FieldSize,
   MAX_ARMS_LEVEL,
   MAX_CASH,
   MAX_INTEREST,
@@ -53,6 +55,9 @@ const SKY_NAMES: Record<SkySetting, string> = {
   sunset: "Sunset",
   black: "Black"
 };
+
+/** The names of the sizes of the field. */
+const FIELD_SIZE_NAMES: Record<FieldSize, string> = { small: "Small", medium: "Medium", large: "Large", huge: "Huge" };
 
 /** The names of the looks of a projectile, as in the original. */
 const BOMB_ICON_NAMES: Record<BombIcon, string> = { invisible: "Invisible", small: "Small", big: "Big" };
@@ -119,6 +124,20 @@ export default function LobbySettings({ settings, players, current, change, solo
         >
           +
         </button>
+      </div>
+      <div className="stepper" role="group" aria-label="Field">
+        <span>Field</span>
+        {FIELD_SIZES.map((size) => (
+          <button
+            key={size}
+            type="button"
+            className={`button button--small${settings.fieldSize === size ? " button--chosen" : ""}`}
+            aria-pressed={settings.fieldSize === size}
+            onClick={() => change({ fieldSize: size })}
+          >
+            {FIELD_SIZE_NAMES[size]}
+          </button>
+        ))}
       </div>
       <div className="stepper" role="group" aria-label="Turns">
         <span>Turns</span>

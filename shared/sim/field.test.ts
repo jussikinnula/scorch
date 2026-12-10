@@ -1,7 +1,17 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { addTank, changeWind, createField, drawWind, FIELD_HEIGHT, FIELD_WIDTH, removeTank, TANK_WIDTH } from "./field";
+import {
+  addTank,
+  changeWind,
+  createField,
+  drawWind,
+  FIELD_HEIGHT,
+  FIELD_WIDTH,
+  removeTank,
+  TANK_WIDTH,
+  TANK_WIDTHS
+} from "./field";
 import { createRandom, randomInteger } from "./random";
 import { flatten, generateTerrain, groundAt } from "./terrain";
 
@@ -113,6 +123,33 @@ describe("the field", () => {
       // The ground is level under the whole tank
       for (let x = tank.x - TANK_WIDTH / 2; x <= tank.x + TANK_WIDTH / 2; x++) expect(field.terrain[x][0]).toBe(tank.y);
     }
+  });
+
+  it("is of the size asked for, and has room for ten of the widest tanks also when it is small", () => {
+    expect(createField([0, 1], createRandom(1), 0, "none", {}, "medium")).toMatchObject({ width: 960, height: 540 });
+    expect(createField([0, 1], createRandom(1), 0, "none", {}, "huge")).toMatchObject({ width: 1600, height: 900 });
+    const widest = Math.max(...Object.values(TANK_WIDTHS));
+    const ids = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const widths = Object.fromEntries(ids.map((id) => [id, widest]));
+      const field = createField(ids, createRandom(seed), 0, "none", widths, "small");
+      expect(field).toMatchObject({ width: 640, height: 360 });
+      expect(field.terrain).toHaveLength(640);
+      for (const tank of field.tanks) {
+        expect(tank.x - widest / 2).toBeGreaterThan(0);
+        expect(tank.x + widest / 2).toBeLessThan(640);
+        expect(tank.y).toBeLessThan(360);
+        // The level spot of a neighbour has not changed the ground under the tank
+        for (let x = tank.x - widest / 2; x <= tank.x + widest / 2; x++) expect(field.terrain[x][0]).toBe(tank.y);
+      }
+    }
+  });
+
+  it("puts a tank that joins a small field inside it", () => {
+    const field = createField([0, 1], createRandom(3), 0, "none", {}, "small");
+    const tank = addTank(field, 2);
+    expect(tank.x).toBeGreaterThan(40);
+    expect(tank.x).toBeLessThan(600);
   });
 
   it("keeps the tanks apart from each other", () => {
