@@ -82,16 +82,19 @@ const roller = (x: number, y: number, rx: number, ry: number, turns: number): Fi
   }));
 
 /**
- * A spray of the riot weapons: a funnel of particles that opens to the right from where it is set off, more of them
- * the farther from it.
+ * A spray of particles: a funnel that opens to the right from where it is set off (the riot weapons), or upwards
+ * (Dirt Charge), more particles the farther from it.
  */
-function spray(x: number, y: number, length: number, half: number, rows: number) {
+function spray(x: number, y: number, length: number, half: number, rows: number, up = false) {
   const centres: [number, number][] = [];
   for (let row = 1; row <= rows; row++) {
     const across = (half * row) / rows;
     const count = row + 1;
-    for (let i = 0; i < count; i++)
-      centres.push([round(x + (length * row) / rows), round(y - across + (2 * across * i) / (count - 1))]);
+    for (let i = 0; i < count; i++) {
+      const along = (length * row) / rows;
+      const side = -across + (2 * across * i) / (count - 1);
+      centres.push(up ? [round(x + side), round(y - along)] : [round(x + along), round(y + side)]);
+    }
   }
   return circles(0.62, ...centres);
 }
@@ -229,14 +232,8 @@ export const FINE_ICONS: Record<string, FineShape[]> = {
   "ton-of-dirt": [{ d: circle(7.5, 6.5, 3.5), fill: DIRT }],
   // A drop of dirt
   "liquid-dirt": [{ d: "M7.3 3Q8.8 4.6 9.6 5.8Q10.3 8 8 8Q5.7 8 6.4 5.8Q6.8 4.6 7.3 3Z", fill: DIRT }],
-  // Dirt thrown up from a point, in a fan
-  "dirt-charge": [
-    {
-      d: "M7.5 8.8L2.5 1.2M7.5 8.8L5 1.2M7.5 8.8V1.2M7.5 8.8L10 1.2M7.5 8.8L12.5 1.2",
-      stroke: DIRT,
-      width: 1
-    }
-  ],
+  // Dirt thrown up from a point: a funnel of particles
+  "dirt-charge": [{ d: circle(7.5, 9.2, 0.8) + spray(7.5, 9.2, 7.6, 5.2, 5, true), fill: DIRT }],
   // A black disc with the yellow blades of the sign of radiation
   "plasma-blast": [
     { d: circle(7.5, 5, 5), fill: BLACK },
@@ -314,7 +311,11 @@ export const FINE_ICONS: Record<string, FineShape[]> = {
     { d: "M4 1H11V6H4ZM5 2V5H10V2Z", fill: BLACK },
     { d: "M5 2H10V5H5Z", fill: "#282879" },
     { d: "M3 6H12L13 8V10H2V8Z", fill: BLACK },
-    { d: circles(0.4, [5.5, 6.6], [9.5, 6.6], [3.5, 7.6], [7.5, 7.6], [11.5, 7.6]), fill: WHITE }
+    // The keys of the keyboard: two rows, and the space bar
+    {
+      d: "M3.6 6.5h1.2v0.8h-1.2ZM5.4 6.5h1.2v0.8h-1.2ZM7.2 6.5h1.2v0.8h-1.2ZM9.0 6.5h1.2v0.8h-1.2ZM10.8 6.5h1.2v0.8h-1.2ZM2.8 7.8h1.2v0.8h-1.2ZM4.6 7.8h1.2v0.8h-1.2ZM6.4 7.8h1.2v0.8h-1.2ZM8.2 7.8h1.2v0.8h-1.2ZM10.0 7.8h1.2v0.8h-1.2ZM11.8 7.8h1.2v0.8h-1.2ZM5 9.1h5v0.6h-5Z",
+      fill: WHITE
+    }
   ],
   // A can of fuel with its handle and a cross on it
   fuel: [
