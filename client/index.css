@@ -2834,7 +2834,7 @@ select option,
   }
 }
 
-/* The icon of a weapon or an accessory: the pixels of the original, as high as a line of text and a little more */
+/* The icon of a weapon or an accessory: the picture of the original, as high as a line of text and a little more */
 .icon {
   flex: none;
   width: 1.5em;

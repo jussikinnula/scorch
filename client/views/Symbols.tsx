@@ -60,7 +60,7 @@ export default function Symbols() {
               {SIZES.map((size) =>
                 [false, true].map((fine) => (
                   <td key={`${size.name}${fine}`} style={{ fontSize: size.font }}>
-                    <WeaponIcon id={id} fine={fine} />
+                    <WeaponIcon id={id} pixels={!fine} />
                   </td>
                 ))
               )}

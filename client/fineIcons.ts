@@ -1,8 +1,8 @@
 /**
  * The icons of the weapons and the accessories drawn without pixels (issue 145): the same pictures as those of the
  * original (`ICONS` in `icons.ts`), in the same cell of ICON_WIDTH by ICON_HEIGHT and in the same colours, but as
- * shapes, so that they are sharp at any size. Each is drawn over the pixels of its icon. The page "Symbols" shows
- * them beside the pixels; the game still uses the pixels.
+ * shapes, so that they are sharp at any size. Each is drawn over the pixels of its icon, so that as large as in the
+ * original it looks the same. The game shows these; the page "Symbols" shows them beside the pixels.
  */
 export interface FineShape {
   /** The outline of the shape, in pixels of the original. A filled shape has its holes by the even-odd rule. */

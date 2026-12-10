@@ -6,17 +6,18 @@ import { ICON_HEIGHT, ICON_WIDTH, iconRuns, ICONS } from "../icons";
 interface Props {
   /** The id of the weapon or the accessory. */
   id: string;
-  /** Drawn without pixels where there is such a drawing of it (a trial, issue 145): the pixels otherwise. */
-  fine?: boolean;
+  /** The pixels of the original instead of the drawing, for the page that shows the two side by side. */
+  pixels?: boolean;
 }
 
 /**
- * The icon of a weapon or an accessory, as in the shop and the status bar of the original. What has no
+ * The icon of a weapon or an accessory, as in the shop and the status bar of the original: drawn without its
+ * pixels, so that it is sharp at any size (`fineIcons.ts`), or as the pixels themselves where asked. What has no
  * icon there takes the same room, so that the names in a list still line up.
  */
-export default function WeaponIcon({ id, fine = false }: Props) {
+export default function WeaponIcon({ id, pixels = false }: Props) {
   const icon = ICONS[id];
-  const shapes = fine ? FINE_ICONS[id] : undefined;
+  const shapes = pixels ? undefined : FINE_ICONS[id];
   // The id of the mask that cuts the tunnels out, one for each icon on the page
   const mask = `cut${useId().replace(/:/g, "")}`;
   if (shapes) {
