@@ -1471,7 +1471,20 @@ function stepOnce(
       })
   };
 
+  // Whether a Funky Bomb is not over yet: its bombs, its last ball or what they blow up are still to be seen
+  const funkyGoesOn = shots.some(
+    (other) =>
+      !other.death &&
+      findWeapon(other.weapon)?.kind === "funky" &&
+      (other.part !== undefined || other.last || (other.settlement !== undefined && other.settlement.steps > 0))
+  );
+
   for (const [index, shot] of shots.entries()) {
+    // A tank that a Funky Bomb destroyed waits for all of it before it explodes: its time starts only then
+    if (shot.death && shot.wait && funkyGoesOn) {
+      flying.push(shot);
+      continue;
+    }
     if (shot.settlement) {
       const { steps, crater, harm } = shot.settlement;
       if (crater && crater.at === steps - 1) {
