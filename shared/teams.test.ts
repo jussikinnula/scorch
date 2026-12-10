@@ -119,6 +119,22 @@ describe("the power of the teams in a round", () => {
     expect(powerShare(power)).toBeCloseTo(100 / 160);
   });
 
+  it("counts what the shields of the tanks that are left have, one for one with their energy", () => {
+    const tanks = [
+      { id: 0, energy: 50, shield: 100 },
+      { id: 1, energy: 100, shield: 0 },
+      // A destroyed tank counts for nothing, whatever its shield had
+      { id: 2, energy: 0, shield: 40 },
+      { id: 3, energy: 30 }
+    ];
+    const power = teamPower(tanks, teams);
+    expect(power).toEqual([
+      { tanks: 1, energy: 150 },
+      { tanks: 2, energy: 130 }
+    ]);
+    expect(powerShare(power)).toBeCloseTo(150 / 280);
+  });
+
   it("is shared in halves when no tank is left, and is all of one team when only it has tanks", () => {
     expect(powerShare(teamPower([], teams))).toBe(0.5);
     expect(powerShare(teamPower([{ id: 0, energy: 0 }], teams))).toBe(0.5);

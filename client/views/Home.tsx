@@ -5,6 +5,7 @@ import { Api, useApiMessages } from "../hooks/useApiConnection";
 import { navigate, toHash } from "../routes";
 import { loadLastHost, loadLastPlayer, saveHostKey } from "../session";
 import { VERSION } from "../changelog";
+import { FineEmblem } from "../components/TeamMark";
 
 interface Props {
   api: Api;
@@ -121,6 +122,11 @@ export default function Home({ api }: Props) {
       <p className="home__version">
         <a href={toHash({ view: "changelog" })}>Version {VERSION} · What&apos;s new</a>
       </p>
+      {/* The emblems of the two teams, as pictures only: at the edges of a wide page, at its foot on a phone */}
+      <div className="home__emblems" aria-hidden="true">
+        <FineEmblem team={0} className="home__emblem" />
+        <FineEmblem team={1} className="home__emblem" />
+      </div>
     </section>
   );
 }

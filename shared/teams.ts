@@ -63,9 +63,9 @@ export const TEAM_LIST: readonly Team[] = [
     name: "Aegis",
     colours: { main: "#6fc3ff", light: "#eef8ff", dark: "#0d2a40" },
     emblem: [
-      // The shield, and its five spikes
+      // The shield, and its five spikes: those at its top corners start on its edge, so that no gap is left between
       {
-        d: "M12 23C6.5 20 4 15.5 4 6.5L12 3.5L20 6.5C20 15.5 17.5 20 12 23ZM12 0L14 4.5H10ZM0.8 3.5L6 5L4.2 9ZM23.2 3.5L19.8 9L18 5ZM1.5 15L5.6 12.5L6.4 16.6ZM22.5 15L17.6 16.6L18.4 12.5Z",
+        d: "M12 23C6.5 20 4 15.5 4 6.5L12 3.5L20 6.5C20 15.5 17.5 20 12 23ZM12 0L14 4.5H10ZM0.8 3.5L6.2 5.75L4.2 9ZM23.2 3.5L19.8 9L17.8 5.75ZM1.5 15L5.6 12.5L6.4 16.6ZM22.5 15L17.6 16.6L18.4 12.5Z",
         fill: "main"
       },
       // The plate of the armour, inside the rim
@@ -74,29 +74,30 @@ export const TEAM_LIST: readonly Team[] = [
       { d: "M11 8.2H13L15.4 16.6H13.6L13.2 15H10.8L10.4 16.6H8.6Z", fill: "light" },
       { d: "M12 10.4L12.7 13.3H11.3Z", fill: "dark" }
     ],
-    mono: "M12 23C6.5 20 4 15.5 4 6.5L12 3.5L20 6.5C20 15.5 17.5 20 12 23ZM12 0L14 4.5H10ZM0.8 3.5L6 5L4.2 9ZM23.2 3.5L19.8 9L18 5ZM1.5 15L5.6 12.5L6.4 16.6ZM22.5 15L17.6 16.6L18.4 12.5ZM12 20.6C16 18.3 17.8 14.8 17.8 8L12 5.9L6.2 8C6.2 14.8 8 18.3 12 20.6ZM11 8.2H13L15.4 16.6H13.6L13.2 15H10.8L10.4 16.6H8.6ZM12 10.4L11.3 13.3H12.7Z"
+    mono: "M12 23C6.5 20 4 15.5 4 6.5L12 3.5L20 6.5C20 15.5 17.5 20 12 23ZM12 0L14 4.5H10ZM0.8 3.5L6.2 5.75L4.2 9ZM23.2 3.5L19.8 9L17.8 5.75ZM1.5 15L5.6 12.5L6.4 16.6ZM22.5 15L17.6 16.6L18.4 12.5ZM12 20.6C16 18.3 17.8 14.8 17.8 8L12 5.9L6.2 8C6.2 14.8 8 18.3 12 20.6ZM11 8.2H13L15.4 16.6H13.6L13.2 15H10.8L10.4 16.6H8.6ZM12 10.4L11.3 13.3H12.7Z"
   }
 ];
 
 /**
  * The power of each of the two teams in a round: how many of its tanks are left, and how much energy those
- * have together. It tells how the round stands between the teams.
+ * have together with what their shields have left, one for one, so that a team behind its shields is not shown
+ * weaker than it is. It tells how the round stands between the teams.
  *
  * @param teams The team of each player, by its id.
  */
 export function teamPower(
-  tanks: readonly { id: number; energy: number }[],
+  tanks: readonly { id: number; energy: number; shield?: number }[],
   teams: Readonly<Record<number, number>>
 ): { tanks: number; energy: number }[] {
   return TEAM_LIST.map((_, team) => {
     const left = tanks.filter((tank) => teams[tank.id] === team && tank.energy > 0);
-    return { tanks: left.length, energy: left.reduce((sum, tank) => sum + tank.energy, 0) };
+    return { tanks: left.length, energy: left.reduce((sum, tank) => sum + tank.energy + (tank.shield ?? 0), 0) };
   });
 }
 
 /**
  * How much of the power of the two teams together is that of the first, from 0 to 1: its share of the energy
- * of the tanks that are left. A half when no tank is left.
+ * and the shields of the tanks that are left. A half when no tank is left.
  */
 export function powerShare(power: readonly { energy: number }[]) {
   const all = (power[0]?.energy ?? 0) + (power[1]?.energy ?? 0);

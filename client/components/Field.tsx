@@ -27,6 +27,7 @@ import {
 } from "../../shared/sim/shots";
 import { groundAt, groundBelow, isDirt, standBelow, Terrain } from "../../shared/sim/terrain";
 import { EMBLEM_SIZE, powerShare, Team, TEAM_LIST, teamPower } from "../../shared/teams";
+import { Layer, metalLayers, Paint } from "../emblemMetal";
 import { findWeapon, TRIPLE_SPREAD, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
 import { drawTankBody } from "../tanks";
@@ -513,8 +514,6 @@ function drawParachute(context: CanvasRenderingContext2D, tank: TankState) {
   context.fill();
 }
 
-/** How large the emblem of a team is over a tank, and how far it is from the name, in pixels. */
-const EMBLEM_SIDE = 22;
 /** How large the emblem is before the name of a tank: about as high as its capital letters, and clear of the bar under the name. */
 const EMBLEM_LABEL = 15;
 const EMBLEM_GAP = 4;
@@ -546,6 +545,63 @@ function drawEmblem(context: CanvasRenderingContext2D, team: Team, left: number,
   context.fill(emblemPath(team.emblem[0].d));
   context.fillStyle = team.colours.main;
   context.fill(emblemPath(team.mono));
+  context.restore();
+}
+
+/** The layers of the fine emblem of each team: made once. */
+const metal = new Map<Team, Layer[]>();
+
+/** A paint of a layer as the canvas paints it, in the units of the emblem as they are now. */
+function canvasPaint(context: CanvasRenderingContext2D, paint: Paint) {
+  if (typeof paint === "string") return paint;
+  const gradient =
+    "linear" in paint
+      ? context.createLinearGradient(...paint.linear)
+      : context.createRadialGradient(
+          paint.radial[3],
+          paint.radial[4],
+          0,
+          paint.radial[0],
+          paint.radial[1],
+          paint.radial[2]
+        );
+  for (const [offset, colour] of paint.stops) gradient.addColorStop(offset, colour);
+  return gradient;
+}
+
+/**
+ * Draws the fine emblem of a team, as if made of metal (`metalLayers`), with its top left corner at a point: as
+ * `FineEmblem` draws it on the pages, for the power of the teams at the bottom of the field.
+ */
+function drawFineEmblem(context: CanvasRenderingContext2D, team: Team, left: number, top: number, side: number) {
+  if (typeof Path2D === "undefined") return;
+  let layers = metal.get(team);
+  if (!layers) metal.set(team, (layers = metalLayers(team)));
+  context.save();
+  context.translate(left, top);
+  context.scale(side / EMBLEM_SIZE, side / EMBLEM_SIZE);
+  context.lineJoin = "round";
+  context.lineCap = "round";
+  for (const layer of layers) {
+    context.save();
+    for (const clip of layer.clips ?? []) {
+      context.translate(clip.dx ?? 0, clip.dy ?? 0);
+      context.clip(emblemPath(clip.d));
+      context.translate(-(clip.dx ?? 0), -(clip.dy ?? 0));
+    }
+    context.translate(layer.dx ?? 0, layer.dy ?? 0);
+    const paint = canvasPaint(context, layer.paint);
+    if (layer.width === undefined) {
+      context.fillStyle = paint;
+      context.fill(emblemPath(layer.d));
+    } else {
+      context.lineWidth = layer.width;
+      context.lineJoin = layer.join ?? "round";
+      context.strokeStyle = paint;
+      context.stroke(emblemPath(layer.d));
+    }
+    context.restore();
+  }
   context.restore();
 }
 
@@ -588,16 +644,19 @@ function drawLabel(
 
 /**
  * How large the power of the teams is shown on the field, and how far from its bottom edge, in pixels of the
- * field: at the bottom, in the middle, where nothing else is written.
+ * field: at the bottom, in the middle, where nothing else is written. A third larger than it first was, so that
+ * it is read from across a room.
  */
 const POWER_BOTTOM = 10;
-const POWER_COUNT = 22;
-const POWER_BAR = 200;
-const POWER_HEIGHT = 12;
+const POWER_EMBLEM = 29;
+const POWER_COUNT = 29;
+const POWER_BAR = 260;
+const POWER_HEIGHT = 16;
+const POWER_FONT = 21;
 
 /**
- * Shows how a round of teams stands, at the bottom of the field: the emblem of each team with the number of its
- * tanks that are left, and between them a bar that is shared by the energy those tanks have together.
+ * Shows how a round of teams stands, at the bottom of the field: the fine emblem of each team with the number of
+ * its tanks that are left, and between them a bar that is shared by the power those tanks have together.
  */
 function drawTeamPower(context: CanvasRenderingContext2D, field: FieldState, players: PlayerInfo[]) {
   const teams = Object.fromEntries(players.map((player) => [player.id, player.team]));
@@ -605,12 +664,12 @@ function drawTeamPower(context: CanvasRenderingContext2D, field: FieldState, pla
   const share = powerShare(power);
   const [first, second] = TEAM_LIST;
   const count = POWER_COUNT;
-  const left = Math.round(field.width / 2 - POWER_BAR / 2 - count - EMBLEM_SIDE);
-  const top = field.height - POWER_BOTTOM - EMBLEM_SIDE;
-  const bar = left + EMBLEM_SIDE + count;
-  const middle = top + EMBLEM_SIDE / 2;
+  const left = Math.round(field.width / 2 - POWER_BAR / 2 - count - POWER_EMBLEM);
+  const top = field.height - POWER_BOTTOM - POWER_EMBLEM;
+  const bar = left + POWER_EMBLEM + count;
+  const middle = top + POWER_EMBLEM / 2;
   context.save();
-  context.font = '16px "IBM VGA", ui-monospace, monospace';
+  context.font = `${POWER_FONT}px "IBM VGA", ui-monospace, monospace`;
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.lineWidth = 3;
@@ -629,10 +688,10 @@ function drawTeamPower(context: CanvasRenderingContext2D, field: FieldState, pla
   context.fillStyle = "rgba(0, 0, 0, 0.6)";
   context.fillRect(bar + POWER_BAR / 2 - 0.5, middle - POWER_HEIGHT / 2, 1, POWER_HEIGHT);
   // The emblems at the ends, and beside each the tanks its team has left
-  drawEmblem(context, first, left, top, EMBLEM_SIDE);
-  drawEmblem(context, second, bar + POWER_BAR + count, top, EMBLEM_SIDE);
+  drawFineEmblem(context, first, left, top, POWER_EMBLEM);
+  drawFineEmblem(context, second, bar + POWER_BAR + count, top, POWER_EMBLEM);
   [
-    { team: first, tanks: power[0].tanks, x: left + EMBLEM_SIDE + count / 2 },
+    { team: first, tanks: power[0].tanks, x: left + POWER_EMBLEM + count / 2 },
     { team: second, tanks: power[1].tanks, x: bar + POWER_BAR + count / 2 }
   ].forEach(({ team, tanks, x }) => {
     context.strokeText(String(tanks), x, middle + 1);

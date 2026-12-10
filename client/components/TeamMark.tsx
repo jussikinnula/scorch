@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useId } from "react";
 
 import { EMBLEM_SIZE, TEAM_LIST, teamName } from "../../shared/teams";
+import { Layer, metalLayers, Moved } from "../emblemMetal";
 
 /**
  * The emblem of a team as a picture: its shapes in the colours of the team, with a dark edge around its outline.
@@ -21,6 +22,90 @@ export function Emblem({ team, title }: { team: number; title?: string }) {
       <path d={emblem[0].d} fill="none" stroke="rgba(0, 0, 0, 0.6)" strokeWidth={3} strokeLinejoin="round" />
       {emblem.map((part) => (
         <path key={part.d} d={part.d} fill={colours[part.fill]} />
+      ))}
+    </svg>
+  );
+}
+
+const transform = ({ dx, dy }: Moved) => (dx || dy ? `translate(${dx ?? 0} ${dy ?? 0})` : undefined);
+
+/** A layer of a fine emblem as SVG: its paint as a gradient of its own, and each of its clips around it. */
+function MetalLayer({ layer, id }: { layer: Layer; id: string }) {
+  const { paint, width, clips = [] } = layer;
+  const colour = typeof paint === "string" ? paint : `url(#${id})`;
+  let element = (
+    <path
+      d={layer.d}
+      transform={transform(layer)}
+      fill={width === undefined ? colour : "none"}
+      stroke={width === undefined ? undefined : colour}
+      strokeWidth={width}
+      strokeLinecap="round"
+      strokeLinejoin={layer.join ?? "round"}
+    />
+  );
+  clips.forEach((_, index) => {
+    element = <g clipPath={`url(#${id}-clip${index})`}>{element}</g>;
+  });
+  return (
+    <>
+      {typeof paint !== "string" &&
+        ("linear" in paint ? (
+          <linearGradient
+            id={id}
+            gradientUnits="userSpaceOnUse"
+            x1={paint.linear[0]}
+            y1={paint.linear[1]}
+            x2={paint.linear[2]}
+            y2={paint.linear[3]}
+          >
+            {paint.stops.map(([offset, stop]) => (
+              <stop key={offset} offset={offset} stopColor={stop} />
+            ))}
+          </linearGradient>
+        ) : (
+          <radialGradient
+            id={id}
+            gradientUnits="userSpaceOnUse"
+            cx={paint.radial[0]}
+            cy={paint.radial[1]}
+            r={paint.radial[2]}
+            fx={paint.radial[3]}
+            fy={paint.radial[4]}
+          >
+            {paint.stops.map(([offset, stop]) => (
+              <stop key={offset} offset={offset} stopColor={stop} />
+            ))}
+          </radialGradient>
+        ))}
+      {clips.map((clip, index) => (
+        <clipPath key={index} id={`${id}-clip${index}`}>
+          <path d={clip.d} transform={transform(clip)} />
+        </clipPath>
+      ))}
+      {element}
+    </>
+  );
+}
+
+/**
+ * The emblem of a team as a fine picture, as if made of metal (`metalLayers`): for where it is large, as on the
+ * front page. The field draws the same layers with `drawFineEmblem`.
+ */
+export function FineEmblem({ team, className }: { team: number; className?: string }) {
+  const theTeam = TEAM_LIST[team] ?? TEAM_LIST[0];
+  // The ids of the gradients and the clips, one set for each picture on the page
+  const id = `emblem${useId().replace(/:/g, "")}`;
+  return (
+    <svg
+      className={className}
+      viewBox={`-1.5 -1.5 ${EMBLEM_SIZE + 3} ${EMBLEM_SIZE + 3}`}
+      aria-hidden="true"
+      focusable="false"
+      data-fine-emblem={theTeam.name}
+    >
+      {metalLayers(theTeam).map((layer, index) => (
+        <MetalLayer key={index} layer={layer} id={`${id}-${index}`} />
       ))}
     </svg>
   );
