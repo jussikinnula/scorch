@@ -27,7 +27,7 @@ import {
 } from "../../shared/sim/shots";
 import { groundAt, groundBelow, isDirt, standBelow, Terrain } from "../../shared/sim/terrain";
 import { EMBLEM_SIZE, powerScale, Team, TEAM_LIST, teamPower } from "../../shared/teams";
-import { Layer, metalLayers, Paint } from "../emblemMetal";
+import { Layer, metalLayers, Paint, shade } from "../emblemMetal";
 import { findWeapon, TRIPLE_SPREAD, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
 import { drawTankBody } from "../tanks";
@@ -654,6 +654,73 @@ const POWER_BAR = 260;
 const POWER_HEIGHT = 16;
 const POWER_FONT = 21;
 
+/** Makes the path of a bar with its ends rounded where asked: half circles, as high as the bar. */
+function pill(
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  roundLeft: boolean,
+  roundRight: boolean
+) {
+  const r = Math.min(height / 2, width / 2);
+  context.beginPath();
+  if (roundLeft) {
+    context.arc(x + r, y + r, r, Math.PI / 2, (Math.PI * 3) / 2);
+  } else {
+    context.moveTo(x, y + height);
+    context.lineTo(x, y);
+  }
+  if (roundRight) {
+    context.arc(x + width - r, y + r, r, -Math.PI / 2, Math.PI / 2);
+  } else {
+    context.lineTo(x + width, y);
+    context.lineTo(x + width, y + height);
+  }
+  context.closePath();
+}
+
+/**
+ * Draws the power of a team in the bar of the power of the teams: a fill in the colour of the team, rounded at its
+ * outer end, lit from above as a tube, with a gleam along its top.
+ *
+ * @param end Which end is the outer one: the one away from the middle of the bar.
+ */
+function drawPowerFill(
+  context: CanvasRenderingContext2D,
+  colour: string,
+  x: number,
+  top: number,
+  width: number,
+  end: "left" | "right"
+) {
+  if (width <= 0) return;
+  const fill = context.createLinearGradient(0, top, 0, top + POWER_HEIGHT);
+  fill.addColorStop(0, shade(colour, 0.35));
+  fill.addColorStop(0.5, colour);
+  fill.addColorStop(1, shade(colour, -0.3));
+  pill(context, x, top, width, POWER_HEIGHT, end === "left", end === "right");
+  context.fillStyle = fill;
+  context.fill();
+  // The gleam: a thin light band along the top, clear of the rounded end
+  const inset = Math.min(POWER_HEIGHT / 3, width / 2);
+  const gleam = context.createLinearGradient(0, top + 2, 0, top + POWER_HEIGHT / 2);
+  gleam.addColorStop(0, "rgba(255, 255, 255, 0.55)");
+  gleam.addColorStop(1, "rgba(255, 255, 255, 0)");
+  pill(
+    context,
+    x + (end === "left" ? inset : 0),
+    top + 2,
+    width - inset,
+    POWER_HEIGHT * 0.4,
+    end === "left",
+    end === "right"
+  );
+  context.fillStyle = gleam;
+  context.fill();
+}
+
 /**
  * Shows how a round of teams stands, at the bottom of the field: the fine emblem of each team with the number of
  * its tanks that are left, and between them a bar in which the power those tanks have together reaches out from
@@ -675,22 +742,30 @@ function drawTeamPower(context: CanvasRenderingContext2D, field: FieldState, pla
   context.textBaseline = "middle";
   context.lineWidth = 3;
   context.strokeStyle = "rgba(0, 0, 0, 0.6)";
-  // The bar, black as the energy bar of a tank: the power of each team reaches out from the middle, the first to
-  // the left and the second to the right, on the same scale, so that it is seen both how much each has left and
-  // which is ahead
+  // The bar, a tube of shaded black through which the field is seen: the power of each team reaches out from the
+  // middle, the first to the left and the second to the right, on the same scale, so that it is seen both how much
+  // each has left and which is ahead
   const half = POWER_BAR / 2;
   const centre = bar + half;
-  context.fillStyle = "#000";
-  context.fillRect(bar - 2, middle - POWER_HEIGHT / 2 - 2, POWER_BAR + 4, POWER_HEIGHT + 4);
-  const firstReach = Math.round((half * power[0].energy) / scale);
-  const secondReach = Math.round((half * power[1].energy) / scale);
-  context.fillStyle = first.colours.main;
-  context.fillRect(centre - firstReach, middle - POWER_HEIGHT / 2, firstReach, POWER_HEIGHT);
-  context.fillStyle = second.colours.main;
-  context.fillRect(centre, middle - POWER_HEIGHT / 2, secondReach, POWER_HEIGHT);
+  const tubeTop = middle - POWER_HEIGHT / 2;
+  const tube = context.createLinearGradient(0, tubeTop - 2, 0, tubeTop + POWER_HEIGHT + 2);
+  tube.addColorStop(0, "rgba(0, 0, 0, 0.4)");
+  tube.addColorStop(0.5, "rgba(0, 0, 0, 0.2)");
+  tube.addColorStop(1, "rgba(0, 0, 0, 0.4)");
+  pill(context, bar - 2, tubeTop - 2, POWER_BAR + 4, POWER_HEIGHT + 4, true, true);
+  context.fillStyle = tube;
+  context.fill();
+  context.lineWidth = 1.5;
+  context.strokeStyle = "rgba(0, 0, 0, 0.6)";
+  context.stroke();
+  const reach = [power[0].energy, power[1].energy].map((energy) => Math.round((half * energy) / scale));
+  drawPowerFill(context, first.colours.main, centre - reach[0], tubeTop, reach[0], "left");
+  drawPowerFill(context, second.colours.main, centre, tubeTop, reach[1], "right");
   // The middle, from which both reach
   context.fillStyle = "#fff";
-  context.fillRect(centre - 1, middle - POWER_HEIGHT / 2 - 2, 2, POWER_HEIGHT + 4);
+  context.fillRect(centre - 1, tubeTop - 2, 2, POWER_HEIGHT + 4);
+  context.lineWidth = 3;
+  context.strokeStyle = "rgba(0, 0, 0, 0.6)";
   // The emblems at the ends, and beside each the tanks its team has left
   drawFineEmblem(context, first, left, top, POWER_EMBLEM);
   drawFineEmblem(context, second, bar + POWER_BAR + count, top, POWER_EMBLEM);
