@@ -41,12 +41,11 @@ export const FINE_ICONS: Record<string, FineShape[]> = {
   ],
   // A ring
   shield: [{ d: "M2.5 5.5A5 5 0 1 0 12.5 5.5A5 5 0 1 0 2.5 5.5Z", stroke: "#ffffff", width: 1 }],
-  // A canopy with scalloped edge, and its lines to where the load hangs
+  // The parachute that a falling tank comes down under on the field (drawParachute in Field.tsx), in the
+  // proportions it has there: a dome whose lower edge rises in the middle, and three lines from its tips and its
+  // middle to the top of the tank. The lines are black, as in the icon of the original, to be seen on the grey
   parachute: [
-    {
-      d: "M2 6.2Q2.2 2 7.5 2Q12.8 2 13 6.2Q11.8 5 10.2 5.3Q9 4.3 7.5 4.4Q6 4.3 4.8 5.3Q3.2 5 2 6.2Z",
-      fill: "#ffffff"
-    },
-    { d: "M2.6 6L7.5 9.1L12.4 6M5 5.2L7.5 9.1L10 5.2M7.5 4.4V9.1", stroke: "#000000", width: 0.45 }
+    { d: "M2 4.8C2 1.4 13 1.4 13 4.8Q7.5 3.05 2 4.8Z", fill: "#ffffff" },
+    { d: "M2.5 4.8L7.5 9M7.5 4.1V9M12.5 4.8L7.5 9", stroke: "#000000", width: 0.5 }
   ]
 };
