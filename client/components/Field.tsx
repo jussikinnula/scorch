@@ -958,8 +958,16 @@ function drawTanks(
     // The energy of the tank, as a bar under its name. The original has none, but the energy of the others
     // is worth seeing at a glance. A tube as the bar of the power of the teams is, and what a hit bites off flashes
     // while the bar runs down over it
-    const bar = { x: tank.x - 17, y: tank.y - over - 7, width: 34, height: 5 };
-    drawTube(context, bar.x - 1, bar.y - 1, bar.width + 2, bar.height + 2);
+    // The tube starts 2 pixels under the emblem before the name, with its dark edge (`TANK_BAR_TOP`)
+    const tube = { x: tank.x - 17.6, y: tank.y - over - TANK_BAR_TOP, width: 35.2, height: TANK_BAR_HEIGHT };
+    const inset = 0.6;
+    const bar = {
+      x: tube.x + inset,
+      y: tube.y + inset,
+      width: tube.width - 2 * inset,
+      height: tube.height - 2 * inset
+    };
+    drawTube(context, tube.x, tube.y, tube.width, tube.height);
     const left = Math.min(tank.energy, actual?.get(tank.id) ?? tank.energy);
     const shownWidth = (bar.width * tank.energy) / MAX_ENERGY;
     const leftWidth = (bar.width * left) / MAX_ENERGY;
@@ -1822,6 +1830,13 @@ function drawAction(
     context.globalAlpha = 1;
   }
 }
+
+/**
+ * Where the energy bar of a tank is, in pixels of the field over the line its name stands on (`labelLift`): its
+ * top, 2 pixels under the emblem before the name and its dark edge, and how high it is, as a tube.
+ */
+const TANK_BAR_TOP = 6.4;
+const TANK_BAR_HEIGHT = 4.6;
 
 /** How fast the energy bar of a tank runs down to what the tank has left, in units of energy a second. */
 export const DRAIN_SPEED = 60;
