@@ -1,10 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 
-import { MIN_PLAYERS, RoomState } from "../../shared/protocol";
+import { MIN_PLAYERS } from "../../shared/protocol";
 import { teamsInPlay } from "../../shared/teams";
 import Field from "../components/Field";
 import PlayerList from "../components/PlayerList";
-import LobbySettings from "../components/LobbySettings";
 import QrCode from "../components/QrCode";
 import Wind from "../components/Wind";
 import Standings, { gameOutcome } from "../components/Standings";
@@ -18,7 +17,7 @@ import { useMusic } from "../sound/sound";
 import SoundControls from "../components/SoundControls";
 import SystemMenu from "../components/SystemMenu";
 import { formatCode } from "../code";
-import { toUrl } from "../routes";
+import { toHash, toUrl } from "../routes";
 import { loadHostKey, saveHostKey } from "../session";
 
 interface Props {
@@ -50,9 +49,6 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
   // After a problem the screen does not ask for the room again, e.g. to not fight another tab over it
   const stopped = useRef(false);
 
-  // The settings as they will be once what was just clicked has gone through the server: a click
-  // changes these, so that several quick clicks are not all counted from the same old settings
-  const wanted = useRef<RoomState["settings"] | null>(null);
   // The clock of a turn of the classic mode, or of the time to get ready in the synchronous mode
   const turnTime = useCountdown(state?.turn ? state.turn.time : state?.volley ? state.volley.time : null, state);
   const shopTime = useCountdown(state?.shop ? state.shop.time : null, state);
@@ -72,8 +68,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
   }, [api, room]);
 
   useApiMessages(api, (message) => {
-    if (message.type === "room" && message.state.room === room) wanted.current = message.state.settings;
-    else if (message.type === "token") setToken(message.token);
+    if (message.type === "token") setToken(message.token);
     else if (message.type === "error") {
       if (message.code === "replaced") stop("replaced");
       else if (message.re === "host" && message.code === "no-session") stop("not-host");
@@ -110,10 +105,6 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
   const away = players.filter((player) => !player.connected).length;
   // Whether the game is played in teams: not when everyone is in the same one
   const teams = teamsInPlay(settings.teams, players) !== "none";
-  const change = (changed: Partial<RoomState["settings"]>) => {
-    wanted.current = { ...(wanted.current ?? settings), ...changed };
-    api.send({ type: "settings", settings: wanted.current });
-  };
 
   if (phase === "finished") {
     // A game of teams against each other is won by a team, which is told with its emblem
@@ -271,13 +262,8 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
           onKick={(player) => api.send({ type: "kick", id: player.id })}
         />
 
+        {/* The settings were chosen before the game was opened to the players (HotseatSetup), and stay as they are */}
         <div className="screen__controls">
-          <LobbySettings
-            settings={settings}
-            players={players.length}
-            current={() => wanted.current ?? settings}
-            change={change}
-          />
           <button
             className="button button--primary"
             onClick={() => api.send({ type: "start" })}
@@ -287,6 +273,11 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
           </button>
           <p className="note">The game starts by itself when the room is full.</p>
         </div>
+        <p className="view__back">
+          <a className="button" href={toHash({ view: "home" })}>
+            Back to the front page
+          </a>
+        </p>
       </div>
     </section>
   );

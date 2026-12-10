@@ -406,14 +406,14 @@ The tasks are GitHub issues, not a list in this plan: https://github.com/jussiki
 
 ## 8. Decided
 
-| Question                          | Decision                                                                                            |
-| --------------------------------- | --------------------------------------------------------------------------------------------------- |
-| The name                          | SCORCH                                                                                              |
-| The address                       | `scorch.mobile`                                                                                     |
-| The language of the documentation | English                                                                                             |
-| The economy                       | The settings and the modes of the original; what the manual does not tell is measured from the game |
-| The reload in the live mode       | One timer per tank, its length by the weapon fired; changing the weapon and aiming work meanwhile   |
-| A dead player                     | Writes speech bubbles above the wreck of the tank                                                   |
-| Joining a hotseat game            | With the QR code, no approval; started from the screen or automatically when the room is full       |
-| The number of players             | 2–10, a default maximum of 8                                                                        |
-| The server and the frontend       | Render.com and GitHub Pages, as in sirad-web-app                                                    |
+| Question                          | Decision                                                                                                                                                                                            |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The name                          | SCORCH                                                                                                                                                                                              |
+| The address                       | `scorch.mobile`                                                                                                                                                                                     |
+| The language of the documentation | English                                                                                                                                                                                             |
+| The economy                       | The settings and the modes of the original; what the manual does not tell is measured from the game                                                                                                 |
+| The reload in the live mode       | One timer per tank, its length by the weapon fired; changing the weapon and aiming work meanwhile                                                                                                   |
+| A dead player                     | Writes speech bubbles above the wreck of the tank                                                                                                                                                   |
+| Joining a hotseat game            | Its settings are chosen first (`#/hotseat`), then the room and its QR code are made, and the settings stay as they are; no approval; started from the screen or automatically when the room is full |
+| The number of players             | 2–10, a default maximum of 8                                                                                                                                                                        |
+| The server and the frontend       | Render.com and GitHub Pages, as in sirad-web-app                                                                                                                                                    |

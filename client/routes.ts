@@ -15,6 +15,8 @@ export type Route =
   | { view: "online" }
   /** Setting up a new online game. */
   | { view: "new" }
+  /** Setting up a new hotseat game, before its room and QR code are made. */
+  | { view: "hotseat" }
   /** The big screen of a hotseat game: the playing field and the QR code. */
   | { view: "screen"; room: string }
   /** Joining a game, opened by the QR code, a link or a code typed on the front page. The token is the code of the room. */
@@ -32,6 +34,7 @@ export function parseRoute(hash: string): Route {
   if (view === "solo" && !id && rest.length === 0) return { view: "solo" };
   if (view === "changelog" && !id && rest.length === 0) return { view: "changelog" };
   if (view === "symbols" && !id && rest.length === 0) return { view: "symbols" };
+  if (view === "hotseat" && !id && rest.length === 0) return { view: "hotseat" };
   if (view === "online" && rest.length === 0) {
     if (id === undefined || id === "") return { view: "online" };
     if (id === "new") return { view: "new" };
@@ -52,6 +55,7 @@ export function toHash(route: Route): string {
   if (route.view === "symbols") return "#/symbols";
   if (route.view === "online") return "#/online";
   if (route.view === "new") return "#/online/new";
+  if (route.view === "hotseat") return "#/hotseat";
   return `#/${route.view}/${route.view === "join" ? route.token : route.room}`;
 }
 
