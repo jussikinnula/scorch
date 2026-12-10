@@ -268,8 +268,8 @@ export const FINE_ICONS: Record<string, FineShape[]> = {
   // A little puff: a plus
   "smoke-tracer": [{ d: plus(7.5, 5.5, 1), stroke: BLACK, width: 1 }],
   // Spirals, larger and larger, as the pixels of the original make them
-  "baby-roller": roller(7, 6, 2, 3, 1.5),
-  roller: roller(8, 5, 3, 4, 2),
+  "baby-roller": roller(7, 6, 2.7, 2.9, 1.5),
+  roller: roller(8, 5, 3.7, 3.9, 2),
   "heavy-roller": roller(7.5, 6, 4.5, 5, 2.5),
   // A spray of particles that opens to the right from where it is set off, as a funnel
   "riot-charge": [{ d: grain(5.4, 5.5, 0.9, 1) + spray(5.4, 5.5, 4.2, 4.1, 4), fill: RIOT }],
