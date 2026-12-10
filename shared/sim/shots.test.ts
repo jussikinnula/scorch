@@ -2635,6 +2635,18 @@ describe("the explosion of a destroyed tank", () => {
     expect(blasts[blasts.length - 1]).toMatchObject({ x: 600, weapon: "funky-bomb", radius: 80 });
   });
 
+  it("waits for a Funky Bomb that is still going on, to its last ball, before its time starts", () => {
+    const { field, shot } = dying("nuke");
+    // A Funky Bomb that comes down at the other tank as the tank is destroyed
+    const funky: Shot = { id: 50, owner: 0, weapon: "funky-bomb", x: 300, y: 590, vx: 0, vy: 100 };
+    const blasts = run(field, [shot, funky]).filter((event) => event.event === "explode");
+    const last = blasts.findIndex((blast) => blast.weapon === "funky-bomb" && blast.radius === 80);
+    const death = blasts.findIndex((blast) => blast.weapon === "nuke");
+    // All the bombs and the last ball went off first
+    expect(last).toBe(1 + funkyCount(50, 300));
+    expect(death).toBe(last + 1);
+  });
+
   it("burns in Napalm that spills from the tank", () => {
     const { field, shot } = dying("napalm");
     const burns = run(field, [shot]).filter((event) => event.event === "burn");

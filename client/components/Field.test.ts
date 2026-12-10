@@ -27,6 +27,7 @@ import {
   biteFlash,
   drainTanks,
   energyColour,
+  dropPartTraces,
   eraseTraces,
   fallTanks,
   Shown,
@@ -336,6 +337,16 @@ describe("eraseTraces", () => {
     ]);
     eraseTraces(traces, 100, 100, 20);
     expect(traces.has(1)).toBe(false);
+  });
+
+  it("takes away the traces of all thrown bombs at once, and leaves the others", () => {
+    const traces = new Map<number, Trace>([
+      [1, { owner: 0, part: 0, points: [{ x: 0, y: 0 }] }],
+      [2, { owner: 0, points: [{ x: 0, y: 0 }] }],
+      [3, { owner: 1, part: 4, points: [{ x: 9, y: 9 }] }]
+    ]);
+    dropPartTraces(traces);
+    expect([...traces.keys()]).toEqual([2]);
   });
 
   it("leaves the traces of thrown bombs whole under the explosion of a thrown bomb, and not under others", () => {

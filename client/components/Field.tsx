@@ -193,6 +193,11 @@ export function extendPartTrace(
     trace.told.map(({ x, y }) => ({ x, y }));
 }
 
+/** Takes away the traces of the bombs that weapons threw, all of them at once. */
+export function dropPartTraces(traces: Map<number, Trace>) {
+  for (const [id, trace] of traces) if (trace.part !== undefined) traces.delete(id);
+}
+
 /**
  * Takes away what an explosion covers of the traces: the points inside it, and the line from one
  * point to the next where it goes through it. What is left of a trace goes on after a gap.

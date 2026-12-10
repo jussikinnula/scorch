@@ -4,7 +4,7 @@ import { FieldState, RoomState } from "../../shared/protocol";
 import { EXPLOSION_GROWTH, explosionTime, isFunkyLast } from "../../shared/sim/shots";
 import { TANK_HEIGHT } from "../../shared/sim/field";
 import { findWeapon } from "../../shared/weapons";
-import { eraseTraces, extendPartTrace, noAction } from "../components/Field";
+import { dropPartTraces, eraseTraces, extendPartTrace, noAction } from "../components/Field";
 import { effects, soundSettings } from "../sound/sound";
 import {
   absorbed,
@@ -169,12 +169,15 @@ export function useFieldView(api: Api, room: string) {
         const funky = findWeapon(weapon)?.kind === "funky" ? fieldNow.current : undefined;
         if (trace) extendPartTrace(trace, { x, y }, funky ?? undefined);
       }
+      const last = isFunkyLast({ weapon, radius, part }, fieldNow.current?.scale);
+      // The traces of the bombs of a Funky Bomb go just before its last ball, as in the original: it would blow away
+      // where they start
+      if (last) dropPartTraces(action.current.traces);
       // An explosion blows away the traces it covers
       eraseTraces(action.current.traces, x, y, radius, part !== undefined);
       wentOff.current++;
       blasted.current = true;
       // A rumble for what explodes, by its size; a thud for dirt; a click for what only digs or flashes
-      const last = isFunkyLast({ weapon, radius, part }, fieldNow.current?.scale);
       const sound = explosionSound(weapon, radius, last);
       // The roar lasts as long as the explosion is shown: that of the last ball of a Funky Bomb too
       if (sound === "nuke") effects.nuke(radius, explosionTime(radius, weapon, last) / 1000);

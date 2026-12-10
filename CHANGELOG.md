@@ -18,6 +18,8 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 - The traces of the bombs a Funky Bomb throws reach the top of their arcs, also when they fly only a short way, as from a destroyed tank that goes off as a Funky Bomb.
 - The traces of those bombs reach where the bombs came down: the balls of the bombs no longer blow away their ends.
+- The traces of those bombs all go when the last ball of the Funky Bomb starts, as in the original, instead of losing where they start under it.
+- A tank that a Funky Bomb destroys waits for the whole Funky Bomb to be over before it explodes.
 
 ## 0.53.0 – 2026-12-10
 
