@@ -12,6 +12,13 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.42.0 – 2026-12-10
+
+### Changed
+
+- The shields are drawn as smooth rings, as the tanks are, and not in large pixels. The ring stands a little clear of the turret, and the name and the energy bar of the tank are lifted over it.
+- The bars of a Mag Deflector are smooth too, and a little higher over the tank.
+
 ## 0.41.0 – 2026-12-09
 
 ### Added
