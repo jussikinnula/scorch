@@ -27,7 +27,7 @@ import {
 } from "../../shared/sim/shots";
 import { groundAt, groundBelow, isDirt, standBelow, Terrain } from "../../shared/sim/terrain";
 import { EMBLEM_SIZE, powerShare, Team, TEAM_LIST, teamPower } from "../../shared/teams";
-import { depthStops, EMBLEM_DEPTH, isRaised } from "../emblemDepth";
+import { Layer, metalLayers, Paint } from "../emblemMetal";
 import { findWeapon, TRIPLE_SPREAD, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
 import { drawTankBody } from "../tanks";
@@ -548,42 +548,57 @@ function drawEmblem(context: CanvasRenderingContext2D, team: Team, left: number,
   context.restore();
 }
 
+/** The layers of the fine emblem of each team: made once. */
+const metal = new Map<Team, Layer[]>();
+
+/** A paint of a layer as the canvas paints it, in the units of the emblem as they are now. */
+function canvasPaint(context: CanvasRenderingContext2D, paint: Paint) {
+  if (typeof paint === "string") return paint;
+  const gradient =
+    "linear" in paint
+      ? context.createLinearGradient(...paint.linear)
+      : context.createRadialGradient(
+          paint.radial[3],
+          paint.radial[4],
+          0,
+          paint.radial[0],
+          paint.radial[1],
+          paint.radial[2]
+        );
+  for (const [offset, colour] of paint.stops) gradient.addColorStop(offset, colour);
+  return gradient;
+}
+
 /**
- * Draws the fine emblem of a team, with depth (`EMBLEM_DEPTH`), with its top left corner at a point: as
+ * Draws the fine emblem of a team, as if made of metal (`metalLayers`), with its top left corner at a point: as
  * `FineEmblem` draws it on the pages, for the power of the teams at the bottom of the field.
  */
 function drawFineEmblem(context: CanvasRenderingContext2D, team: Team, left: number, top: number, side: number) {
   if (typeof Path2D === "undefined") return;
-  const { shadow, edge, bevel } = EMBLEM_DEPTH;
-  const outline = emblemPath(team.emblem[0].d);
+  let layers = metal.get(team);
+  if (!layers) metal.set(team, (layers = metalLayers(team)));
   context.save();
   context.translate(left, top);
   context.scale(side / EMBLEM_SIZE, side / EMBLEM_SIZE);
   context.lineJoin = "round";
-  context.translate(shadow.x, shadow.y);
-  context.fillStyle = shadow.colour;
-  context.fill(outline);
-  context.translate(-shadow.x, -shadow.y);
-  context.lineWidth = edge.width;
-  context.strokeStyle = edge.colour;
-  context.stroke(outline);
-  for (const part of team.emblem) {
-    const path = emblemPath(part.d);
-    const gradient = context.createLinearGradient(0, 0, EMBLEM_SIZE, EMBLEM_SIZE);
-    for (const [offset, colour] of depthStops(team.colours[part.fill])) gradient.addColorStop(offset, colour);
-    context.fillStyle = gradient;
-    context.fill(path);
-    // The bevel, inside the shape: the light falls from the top left on what stands out, from the bottom right in a hollow
-    const towards = isRaised(part) ? bevel.offset : -bevel.offset;
+  context.lineCap = "round";
+  for (const layer of layers) {
     context.save();
-    context.clip(path);
-    context.lineWidth = bevel.width;
-    context.translate(towards, towards);
-    context.strokeStyle = bevel.light;
-    context.stroke(path);
-    context.translate(-2 * towards, -2 * towards);
-    context.strokeStyle = bevel.dark;
-    context.stroke(path);
+    for (const clip of layer.clips ?? []) {
+      context.translate(clip.dx ?? 0, clip.dy ?? 0);
+      context.clip(emblemPath(clip.d));
+      context.translate(-(clip.dx ?? 0), -(clip.dy ?? 0));
+    }
+    context.translate(layer.dx ?? 0, layer.dy ?? 0);
+    const paint = canvasPaint(context, layer.paint);
+    if (layer.width === undefined) {
+      context.fillStyle = paint;
+      context.fill(emblemPath(layer.d));
+    } else {
+      context.lineWidth = layer.width;
+      context.strokeStyle = paint;
+      context.stroke(emblemPath(layer.d));
+    }
     context.restore();
   }
   context.restore();

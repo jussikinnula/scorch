@@ -20,7 +20,7 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 ### Changed
 
-- The bar that tells how a round of teams stands is a third larger, and its emblems have depth.
+- The bar that tells how a round of teams stands is a third larger, and its emblems look as if made of metal.
 - The power of a team in that bar counts what the shields of its tanks have left, as well as their energy.
 
 ## 0.49.0 – 2026-12-10

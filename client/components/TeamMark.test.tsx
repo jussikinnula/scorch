@@ -4,20 +4,26 @@ import React from "react";
 import { describe, expect, it } from "vitest";
 
 import { TEAM_LIST } from "../../shared/teams";
+import { metalLayers } from "../emblemMetal";
 import { FineEmblem } from "./TeamMark";
 
 describe("the fine emblem of a team", () => {
-  it("fills each shape with a gradient of its colour and gives it a bevel inside its own outline", () => {
+  it("draws every layer of the metal of the emblem, each paint and clip with an id of its own", () => {
     const { container } = render(<FineEmblem team={1} />);
     const svg = container.querySelector('svg[data-fine-emblem="Aegis"]')!;
     expect(svg.getAttribute("aria-hidden")).toBe("true");
-    const { emblem } = TEAM_LIST[1];
-    expect(svg.querySelectorAll("linearGradient")).toHaveLength(3);
-    expect(svg.querySelectorAll("clipPath")).toHaveLength(emblem.length);
-    const fills = [...svg.querySelectorAll("path[fill^='url(']")].map((path) => path.getAttribute("fill"));
-    expect(fills).toHaveLength(emblem.length);
-    for (const fill of fills) expect(svg.querySelector(`linearGradient[id="${fill!.slice(5, -1)}"]`)).not.toBeNull();
-    expect(svg.querySelectorAll("g[clip-path] > path")).toHaveLength(emblem.length * 2);
+    const layers = metalLayers(TEAM_LIST[1]);
+    expect(svg.querySelectorAll("svg > path, svg > g")).toHaveLength(layers.length);
+    expect(svg.querySelectorAll("linearGradient, radialGradient")).toHaveLength(
+      layers.filter((layer) => typeof layer.paint !== "string").length
+    );
+    expect(svg.querySelectorAll("clipPath")).toHaveLength(
+      layers.reduce((sum, layer) => sum + (layer.clips?.length ?? 0), 0)
+    );
+    for (const element of svg.querySelectorAll("[fill^='url('], [stroke^='url('], [clip-path]")) {
+      const url = element.getAttribute("fill") ?? element.getAttribute("stroke") ?? element.getAttribute("clip-path");
+      expect(svg.querySelector(`[id="${url!.slice(5, -1)}"]`)).not.toBeNull();
+    }
   });
 
   it("gives each picture on a page gradients and clips of its own", () => {
