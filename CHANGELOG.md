@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.53.3 – 2026-12-10
+
+### Fixed
+
+- A shield stops the bombs a Funky Bomb throws from beside its tank, and what comes up out of the dirt under it, instead of letting them in.
+
 ## 0.53.1 – 2026-12-10
 
 ### Fixed
