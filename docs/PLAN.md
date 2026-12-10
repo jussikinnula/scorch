@@ -367,7 +367,7 @@ Borders Extend, as a setting from 0 to 10000 that is 75 by default, as in the or
 
 The computer players of the original in single player: Moron, Shooter, Poolshark, Tosser, Chooser, Spoiler, Cyborg and Unknown, chosen for each opponent, in place of the three levels (easy, normal, hard) there were. How each aims, chooses its targets and shops is our reading of the manual, as nothing of it was measured (docs/ORIGINAL.md, "The computer players"). A new game has a Moron, a Tosser and a Spoiler, which are what the three levels were.
 
-Computers Buy and Fast Computers, as settings of single player only, kept in the browser and not in the settings of a room: with Computers Buy off the computer players keep their money, and with Fast Computers on the rest of a round goes faster once the human is out of it (docs/ORIGINAL.md, "Play options").
+Computers Buy and Fast Computers, as settings of single player only, kept in the browser and not in the settings of a room: with Computers Buy off the computer players keep their money, and with Fast Computers on the rest of a round goes faster once the human is out of it, while two or more computers are left (docs/ORIGINAL.md, "Play options").
 
 Play Order, as a setting of the classic mode: Random as measured from the original (one player is drawn to go first, and the turn passes from tank to tank from the left to the right), and Losers-First, Winners-First and Round-Robin as its manual tells them (docs/ORIGINAL.md, "Play order").
 

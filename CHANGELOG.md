@@ -18,6 +18,12 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 - A shield stops the bombs a Funky Bomb throws from beside its tank, and what comes up out of the dirt under it, instead of letting them in.
 
+## 0.53.2 – 2026-12-10
+
+### Fixed
+
+- With Fast Computers, a round no longer speeds up when the player is destroyed and only one computer is left: its last explosions are seen at their usual pace.
+
 ## 0.53.1 – 2026-12-10
 
 ### Fixed
