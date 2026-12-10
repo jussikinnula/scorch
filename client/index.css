@@ -3887,3 +3887,43 @@ select option,
     margin-top: 0.3rem;
   }
 }
+
+/* The trial of the icons without pixels (issue 145): a row for each icon, the pixels and the drawing side by side
+   at each size, on the grey of the shop */
+.symbols {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-height: calc(100dvh - 9rem);
+  overflow: auto;
+}
+
+.symbols__table {
+  border-collapse: collapse;
+  background: #b6b6b6;
+  color: #000000;
+}
+
+.symbols__table th {
+  padding: 0.4rem 0.6rem;
+  font-size: 0.8rem;
+  font-weight: normal;
+  text-align: center;
+}
+
+.symbols__table th[scope="row"] {
+  text-align: left;
+  white-space: nowrap;
+}
+
+.symbols__table td {
+  padding: 0.3rem 0.5rem;
+  line-height: 0;
+  text-align: center;
+}
+
+/* A line between the sizes, so that each pair is read together */
+.symbols__table td:nth-child(even),
+.symbols__table thead tr:first-child th + th {
+  border-left: 2px solid #8a8a8a;
+}

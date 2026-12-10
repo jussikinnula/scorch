@@ -11,6 +11,7 @@ import Home from "./views/Home";
 import Join from "./views/Join";
 import NewGame from "./views/NewGame";
 import Changelog from "./views/Changelog";
+import Symbols from "./views/Symbols";
 import Online from "./views/Online";
 import Play from "./views/Play";
 import Screen from "./views/Screen";
@@ -85,6 +86,7 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         )}
         {route.view === "home" && <Home api={api} />}
         {route.view === "changelog" && <Changelog />}
+        {route.view === "symbols" && <Symbols />}
         {route.view === "online" && <Online api={api} />}
         {route.view === "new" && <NewGame api={api} />}
         {route.view === "screen" && (

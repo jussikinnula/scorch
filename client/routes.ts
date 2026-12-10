@@ -9,6 +9,8 @@ export type Route =
   | { view: "solo" }
   /** What is new in each version of the game. */
   | { view: "changelog" }
+  /** A trial of the icons of the weapons without pixels, beside the pixels (issue 145). Not linked from anywhere. */
+  | { view: "symbols" }
   /** The lobby of the online games: the public games that wait for players, and the way to a new one. */
   | { view: "online" }
   /** Setting up a new online game. */
@@ -29,6 +31,7 @@ export function parseRoute(hash: string): Route {
   const [view, id, ...rest] = hash.replace(/^#\/?/, "").split("/");
   if (view === "solo" && !id && rest.length === 0) return { view: "solo" };
   if (view === "changelog" && !id && rest.length === 0) return { view: "changelog" };
+  if (view === "symbols" && !id && rest.length === 0) return { view: "symbols" };
   if (view === "online" && rest.length === 0) {
     if (id === undefined || id === "") return { view: "online" };
     if (id === "new") return { view: "new" };
@@ -46,6 +49,7 @@ export function toHash(route: Route): string {
   if (route.view === "home") return "#/";
   if (route.view === "solo") return "#/solo";
   if (route.view === "changelog") return "#/changelog";
+  if (route.view === "symbols") return "#/symbols";
   if (route.view === "online") return "#/online";
   if (route.view === "new") return "#/online/new";
   return `#/${route.view}/${route.view === "join" ? route.token : route.room}`;
