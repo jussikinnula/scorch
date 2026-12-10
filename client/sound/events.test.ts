@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { TankState } from "../../shared/protocol";
 import { funkyFlight, funkyRise, funkyUp, ORIGINAL_SCALE } from "../../shared/sim/shots";
+import { SCORCH_REACH } from "../../shared/sim/terrain";
 import { WEAPONS } from "../../shared/weapons";
 import {
   absorbed,
@@ -237,6 +238,20 @@ describe("the sounds of the field", () => {
     expect(absorbed(coming, near, [], [tank(1, { x: 600, shield: 50, shieldMax: 50, repels: 3 })])).toBe(0);
     // What has landed and digs is not flying into anything
     expect(absorbed(coming, [{ ...near[0], landed: true as const }], [], shielded)).toBe(0);
+  });
+
+  it("burn the marks of Napalm into the dirt with the terrain, and let them fall with it", () => {
+    const terrain = [
+      [60, 100],
+      [60, 100],
+      [60, 100]
+    ];
+    const burnt: number[][] = [[], [], []];
+    settleDirt(terrain, [{ op: "scorch", x: 1, depths: [2] }], 100, burnt);
+    expect(burnt[1]).toEqual([60, 60 + SCORCH_REACH]);
+    // A hole under the marks: they fall with the dirt they are in
+    settleDirt(terrain, [{ op: "carve", x: 1, y: 80, r: 1 }, { op: "settle" }], 100, burnt);
+    expect(burnt[1]).toEqual([63, 63 + SCORCH_REACH]);
   });
 
   it("hear the dirt that falls when the terrain settles", () => {

@@ -229,16 +229,16 @@ export function absorbed(earlier: ShotState[], before: ShotState[], now: ShotSta
 }
 
 /**
- * Makes changes to a terrain, and tells in how many columns dirt fell when it settled: those that
- * had dirt with nothing under it. The terrain is changed.
+ * Makes changes to a terrain, and to the marks of its burnt dirt when it has any, and tells in how many columns
+ * dirt fell when it settled: those that had dirt with nothing under it. The terrain and the marks are changed.
  */
-export function settleDirt(terrain: Terrain, changes: TerrainChange[], height: number) {
+export function settleDirt(terrain: Terrain, changes: TerrainChange[], height: number, burnt?: Terrain) {
   let fell = 0;
   for (const change of changes) {
     if (change.op === "settle") {
       fell += terrain.filter((column) => column.length > 2 || (column.length === 2 && column[1] !== height)).length;
     }
-    applyTerrainOp(terrain, change, height);
+    applyTerrainOp(terrain, change, height, burnt);
   }
   return fell;
 }

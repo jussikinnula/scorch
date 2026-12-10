@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 41;
+export const PROTOCOL_VERSION = 42;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -512,7 +512,12 @@ export type TerrainChange =
   /** All the dirt that has nothing under it falls straight down. */
   | { op: "settle" }
   /** Liquid dirt is poured on the ground at a column: it flows downhill, fills the holes it reaches and sets. The amount is in pixels of dirt. */
-  | { op: "pour"; x: number; amount: number };
+  | { op: "pour"; x: number; amount: number }
+  /**
+   * Napalm burns on the ground and blackens the dirt it lies on: how deep it lies on each column from x to the
+   * right, in pixels, as in the message burn. The dirt is marked in `burnt` of the field.
+   */
+  | { op: "scorch"; x: number; depths: number[] };
 
 /** The skies of a round. Black is only ever chosen: a random sky is any of the others, as in the original. */
 export const SKIES = ["plain", "storm", "stars", "shaded", "sunset", "black"] as const;
@@ -547,6 +552,13 @@ export interface FieldState {
    * A column of plain ground is one pair, e.g. [412, 720].
    */
   terrain: number[][];
+  /**
+   * The dirt that Napalm has blackened, in the form of the terrain: for each column the pairs of y coordinates
+   * from which (inclusive) to which (exclusive) it is burnt, always inside the dirt. None is burnt when it is not
+   * told. It is changed by the changes of the terrain: it goes with the dirt when that falls, and with it when it
+   * is blown away.
+   */
+  burnt?: number[][];
   scenery?: Scenery;
   tanks: TankState[];
   /** The wind of the round, as in the state of the room. */

@@ -22,7 +22,8 @@ import {
   explosionTime,
   isFunkyLast,
   fallSeconds,
-  FALL_GRAVITY
+  FALL_GRAVITY,
+  ORIGINAL_SCALE
 } from "../../shared/sim/shots";
 import { groundAt, groundBelow, isDirt, standBelow, Terrain } from "../../shared/sim/terrain";
 import { EMBLEM_SIZE, powerShare, Team, TEAM_LIST, teamPower } from "../../shared/teams";
@@ -312,7 +313,46 @@ function drawBackground(field: FieldState, width: number, height: number, layout
   };
 
   field.terrain.forEach((column, x) => drawColumn(column, left + x * scale, left + (x + 1) * scale));
+
+  // The dirt that Napalm has blackened: speckled pixels of the dirt in five darker shades of it
+  const shades = Array.from({ length: BURNT_SHADES }, (_, k) => `rgba(0, 0, 0, ${1 - (k + 1) / (BURNT_SHADES + 1)})`);
+  field.burnt?.forEach((marks, x) => {
+    const from = Math.floor(left + x * scale);
+    const columnWidth = Math.ceil(left + (x + 1) * scale) - from;
+    for (let i = 0; i + 1 < marks.length; i += 2) {
+      for (let y = marks[i]; y < marks[i + 1]; y++) {
+        const shade = burntShade(x, y);
+        if (shade === 0) continue;
+        context.fillStyle = shades[shade - 1];
+        const at = Math.round(top + y * scale);
+        context.fillRect(from, at, columnWidth, Math.round(top + (y + 1) * scale) - at);
+      }
+    }
+  });
   return canvas;
+}
+
+/**
+ * How many shades of blackened dirt there are: the original darkens the colour of its dirt to five sixths of it,
+ * four sixths and so on down to a sixth (docs/ORIGINAL.md, "Napalm").
+ */
+const BURNT_SHADES = 5;
+/** How many of the pixels of burnt dirt are darkened, the others being left as they were: our own value. */
+const BURNT_SPECKLE = 0.75;
+
+/**
+ * The shade of a pixel of burnt dirt, from 1, the darkest, to 5, the lightest, or 0 when it is left as it was. It
+ * is the same for the same pixel every time it is drawn, and on every device, but looks random, as the speckles
+ * of the original do. The speckles are as large as the pixels of the original.
+ */
+export function burntShade(x: number, y: number) {
+  const [column, row] = [Math.floor(x / ORIGINAL_SCALE), Math.floor(y / ORIGINAL_SCALE)];
+  let hash = Math.imul(column, 0x27d4eb2d) ^ Math.imul(row, 0x165667b1);
+  hash = Math.imul(hash ^ (hash >>> 15), 0x85ebca6b);
+  hash ^= hash >>> 13;
+  const value = (hash >>> 0) / 0x100000000;
+  if (value >= BURNT_SPECKLE) return 0;
+  return 1 + Math.floor((value / BURNT_SPECKLE) * BURNT_SHADES);
 }
 
 /**

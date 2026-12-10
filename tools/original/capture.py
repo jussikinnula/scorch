@@ -37,6 +37,8 @@ CLOCK = ["date 03-15-1995", "time 12:00:00"]
 # The Baby Roller is the 13th of the weapons and the Shield the 9th of the accessories
 ROLLERS = "home " + " ".join(["down"] * 12) + " space"
 SHIELD = "tab " + " ".join(["down"] * 8) + " space"
+# Napalm is the 9th of the weapons, and Hot Napalm the 10th: the burnt dirt was measured with them
+NAPALMS = "home " + " ".join(["down"] * 8) + " space down space"
 # A turn that puts the Shield up (s chooses it, e engages it) and fires what the tank has, as it is aimed
 def shield_up(at): return [(at, "s", 0), (at + 600, "e", 0), (at + 1200, "space", 0)]
 

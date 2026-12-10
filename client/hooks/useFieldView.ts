@@ -188,7 +188,10 @@ export function useFieldView(api: Api, room: string) {
       if (current) {
         // The same changes as on the server, to a copy: the old terrain is still being drawn
         const terrain = [...current.terrain];
-        const fell = settleDirt(terrain, changes, current.height);
+        // The marks of the burnt dirt too, which come with the first Napalm that burns
+        const scorched = changes.some((change) => change.op === "scorch");
+        const burnt = current.burnt ? [...current.burnt] : scorched ? current.terrain.map(() => []) : undefined;
+        const fell = settleDirt(terrain, changes, current.height, burnt);
         // The dirt that was left in the air lands
         if (fell > 0) effects.dirt(fell / DIRT_MOST);
         // What happened to the tanks is told only by how they are now
@@ -204,8 +207,8 @@ export function useFieldView(api: Api, room: string) {
         // Tanks that fall together are heard as the one that is the longest on its way down
         if (fall > 0) effects.fall(fall);
         // Kept here too: the next message can come before the view is drawn again
-        fieldNow.current = { ...current, terrain, tanks };
-        setField((shown) => shown && { ...shown, terrain, tanks });
+        fieldNow.current = { ...current, terrain, burnt, tanks };
+        setField((shown) => shown && { ...shown, terrain, burnt, tanks });
       }
       blasted.current = false;
     } else if (message.type === "aim") {

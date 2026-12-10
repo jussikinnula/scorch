@@ -61,7 +61,7 @@ import {
   LEAP_FROG_RADII,
   MIRV_WARHEADS
 } from "../weapons";
-import { applyTerrainOp, carve, fill, flow, isDirt, settle, Terrain } from "./terrain";
+import { applyTerrainOp, carve, fill, flow, isDirt, SCORCH_REACH, settle, Terrain } from "./terrain";
 
 /** A field of level ground at the given y, with the given tanks on it. */
 const flatField = (ground: number, tanks: Partial<TankState>[] = []): FieldState => ({
@@ -143,6 +143,52 @@ describe("the terrain", () => {
     const terrain: Terrain = [[0, 45, 56, 100], [20, 100], [10, 20], [], [90, 95, 97, 100]];
     settle(terrain, 100);
     expect(terrain).toEqual([[11, 100], [20, 100], [90, 100], [], [92, 100]]);
+  });
+
+  it("is blackened under burning Napalm and around it, a few pixels into the dirt", () => {
+    const terrain: Terrain = Array.from({ length: 40 }, () => [50, 100]);
+    const burnt: Terrain = terrain.map(() => []);
+    // A pool two deep on columns 10 to 14
+    applyTerrainOp(terrain, { op: "scorch", x: 10, depths: [2, 2, 2, 2, 2] }, 100, burnt);
+    expect(burnt[12]).toEqual([50, 50 + SCORCH_REACH]);
+    // Beside it too, as far as the reach, and no further
+    expect(burnt[10 - SCORCH_REACH]).toEqual([50, 50 + SCORCH_REACH]);
+    expect(burnt[10 - SCORCH_REACH - 1]).toEqual([]);
+    expect(burnt[14 + SCORCH_REACH + 1]).toEqual([]);
+    // The terrain is not changed
+    expect(terrain.every((column) => column[0] === 50 && column[1] === 100)).toBe(true);
+  });
+
+  it("is blackened down the whole side of a steep slope, and only on the dirt", () => {
+    // A cliff: high on the left, and a film of Napalm on the low ground at its foot
+    const terrain: Terrain = [
+      ...Array.from({ length: 10 }, () => [20, 100]),
+      ...Array.from({ length: 10 }, () => [60, 100])
+    ];
+    const burnt: Terrain = terrain.map(() => []);
+    applyTerrainOp(terrain, { op: "scorch", x: 10, depths: [3] }, 100, burnt);
+    // The side of the cliff beside it is burnt from its top, which is all in the dirt, down to the reach under it
+    expect(burnt[9]).toEqual([60 - 3 - SCORCH_REACH, 60 + SCORCH_REACH]);
+    expect(burnt[10]).toEqual([60, 60 + SCORCH_REACH]);
+  });
+
+  it("loses its burnt marks with the dirt that is blown away, and they fall with the dirt", () => {
+    const terrain: Terrain = Array.from({ length: 21 }, () => [0, 100]);
+    const burnt: Terrain = terrain.map(() => []);
+    for (let x = 0; x < 21; x++) burnt[x] = [30, 40];
+    // A hole carved through the marks of column 10, and under those of column 15
+    applyTerrainOp(terrain, { op: "carve", x: 10, y: 35, r: 2 }, 100, burnt);
+    expect(burnt[10]).toEqual([30, 33, 38, 40]);
+    applyTerrainOp(terrain, { op: "carve", x: 15, y: 60, r: 3 }, 100, burnt);
+    expect(terrain[15]).toEqual([0, 57, 64, 100]);
+    applyTerrainOp(terrain, { op: "settle" }, 100, burnt);
+    // The dirt over the hole has fallen 7 pixels, and the marks in it with it
+    expect(terrain[15]).toEqual([7, 100]);
+    expect(burnt[15]).toEqual([37, 47]);
+    // Marks that were split by a hole are together again once the dirt over it has fallen
+    expect(burnt[10]).toEqual([35, 40]);
+    // Where nothing fell, nothing moved
+    expect(burnt[0]).toEqual([30, 40]);
   });
 
   it("applies the changes it is told", () => {
@@ -2215,6 +2261,22 @@ describe("the weapons of the fourth phase", () => {
       expect(burnt("napalm", 80).lost).toBeGreaterThan(0);
       expect(burnt("napalm", 300).lost).toBe(0);
       expect(burnt("hot-napalm", 80).lost).toBeGreaterThan(burnt("napalm", 80).lost);
+    });
+
+    it("blacken the dirt the napalm lay on, as in the original, and tell it with the terrain", () => {
+      const field = flatField(400, [{ x: 100 }]);
+      const events = play(field, falling("napalm", 640));
+      const burn = events.flatMap((event) => (event.event === "burn" ? [event] : []))[0];
+      const scorch = events
+        .flatMap((event) => (event.event === "terrain" ? event.ops : []))
+        .find((op) => op.op === "scorch");
+      expect(scorch).toEqual({ op: "scorch", x: burn.x, depths: burn.depths });
+      // A band of the ground under it, a few pixels deep, and nothing far from it
+      expect(field.burnt![640]).toEqual([400, 400 + SCORCH_REACH]);
+      expect(field.burnt![burn.x - SCORCH_REACH - 1]).toEqual([]);
+      expect(field.burnt![300]).toEqual([]);
+      // The dirt itself is not burnt away
+      expect(field.terrain.every((column) => column[0] === 400)).toBe(true);
     });
 
     it("burn a tank on a ledge over a pool of napalm: the flames reach it from beside", () => {
