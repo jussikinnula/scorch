@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 
 import { playerColor } from "../colors";
-import { setSound, useSound } from "../sound/sound";
+import { flightSoundsName, nextFlightSounds, setSound, useSound } from "../sound/sound";
 import {
   ClearIcon,
   EffectsIcon,
@@ -69,7 +69,7 @@ export default function SystemMenu({
   opener
 }: Props) {
   const [step, setStep] = useState<MenuStep | null>(null);
-  const { music, effects, flightTone } = useSound();
+  const { music, effects, flightSounds } = useSound();
   const safe = useRef<HTMLButtonElement>(null);
   const close = () => setStep(null);
 
@@ -189,13 +189,13 @@ export default function SystemMenu({
               </button>
               <button
                 type="button"
-                className={`button button--pictured${flightTone ? " button--chosen" : ""}`}
-                aria-pressed={flightTone}
+                className={`button button--pictured${flightSounds !== "off" ? " button--chosen" : ""}`}
+                aria-pressed={flightSounds !== "off"}
                 disabled={!effects}
-                onClick={() => setSound({ flightTone: !flightTone })}
+                onClick={() => setSound({ flightSounds: nextFlightSounds(flightSounds) })}
               >
-                <FlightToneIcon off={!flightTone} />
-                Flight sounds {flightTone ? "on" : "off"}
+                <FlightToneIcon off={flightSounds === "off"} />
+                {flightSoundsName(flightSounds)}
               </button>
             </div>
             <div className="ask__answers">

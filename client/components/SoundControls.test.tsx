@@ -8,7 +8,7 @@ import SoundControls from "./SoundControls";
 describe("SoundControls", () => {
   afterEach(() => {
     cleanup();
-    setSound({ music: false, effects: true, flightTone: false });
+    setSound({ music: false, effects: true, flightSounds: "off" });
   });
 
   it("as pictures, keeps the names and the states of the switches", () => {
@@ -64,7 +64,7 @@ describe("SoundControls", () => {
     expect(JSON.parse(window.localStorage.getItem("scorch.sound") ?? "{}")).toEqual({
       music: true,
       effects: false,
-      flightTone: false
+      flightSounds: "off"
     });
   });
 
@@ -73,13 +73,25 @@ describe("SoundControls", () => {
     const named = screen.getByRole("button", { name: "Flight sounds off" });
     expect(named).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(named);
-    expect(screen.getByRole("button", { name: "Flight sounds on" })).toHaveTextContent("Flight sounds on");
+    expect(screen.getByRole("button", { name: "Flight sounds: height" })).toHaveTextContent("Flight sounds: height");
     unmount();
     render(<SoundControls compact />);
-    const pictured = screen.getByRole("button", { name: "Flight sounds on" });
+    const pictured = screen.getByRole("button", { name: "Flight sounds: height" });
     expect(pictured).toHaveAttribute("aria-pressed", "true");
-    expect(pictured).toHaveAttribute("data-tip", "Flight sounds on");
+    expect(pictured).toHaveAttribute("data-tip", "Flight sounds: height");
     fireEvent.click(screen.getByRole("button", { name: "Effects on" }));
-    expect(screen.getByRole("button", { name: "Flight sounds on" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Flight sounds: height" })).toBeDisabled();
+  });
+
+  it("steps the flight sounds from off to by the height, by the speed and off again, and remembers the choice", () => {
+    render(<SoundControls />);
+    const names = [];
+    for (let i = 0; i < 4; i++) {
+      const button = screen.getByRole("button", { name: /^Flight sounds/ });
+      names.push(button.textContent);
+      fireEvent.click(button);
+    }
+    expect(names).toEqual(["Flight sounds off", "Flight sounds: height", "Flight sounds: speed", "Flight sounds off"]);
+    expect(JSON.parse(window.localStorage.getItem("scorch.sound") ?? "{}").flightSounds).toBe("height");
   });
 });

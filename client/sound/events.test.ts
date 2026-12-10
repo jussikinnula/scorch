@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { TankState } from "../../shared/protocol";
-import { funkyFlight, funkyRise, funkyUp, ORIGINAL_SCALE } from "../../shared/sim/shots";
+import { SHOTS_INTERVAL, TankState } from "../../shared/protocol";
+import { funkyFlight, funkyRise, funkyUp, ORIGINAL_SCALE, SPEED_PER_POWER } from "../../shared/sim/shots";
 import { SCORCH_REACH } from "../../shared/sim/terrain";
 import { WEAPONS } from "../../shared/weapons";
 import {
@@ -14,12 +14,14 @@ import {
   FLIGHT_MOST,
   FLIGHT_PER_PIXEL,
   FLIGHT_START,
+  FLIGHT_PER_SPEED,
   flightPitch,
   landed,
   launched,
   launchSound,
   leftFrom,
   settleDirt,
+  speedPitch,
   tankSounds,
   thrown
 } from "./events";
@@ -297,5 +299,30 @@ describe("the sounds of the field", () => {
     expect(flightPitch([shot(1, 100, 5000)], from)).toBe(FLIGHT_LEAST);
     // What digs or rolls after it has landed has no tone, nor do the bombs a weapon threw
     expect(flightPitch([{ ...shot(1, 100, 300), landed: true as const }, shot(2, 100, 300, 0)], from)).toBeNull();
+  });
+
+  it("follows the speed of what flies with Flight Sounds at Vel, as measured", () => {
+    // A move in a telling of 50 ms at the speed of a power: 0.02 pixels of the original a step for each unit of it
+    const at = (power: number) => (SPEED_PER_POWER * power * SHOTS_INTERVAL) / 1000;
+    const pixels = (power: number) => power * 0.02;
+    // 1,010 Hz standing still, as at the top of a shot fired straight up, and 74 Hz more for each pixel a step
+    expect(FLIGHT_PER_SPEED).toBe(74);
+    expect(speedPitch([shot(1, 100, 300)], [shot(1, 100, 300)])).toBeCloseTo(1010);
+    expect(speedPitch([shot(1, 100, 300)], [shot(1, 100, 300 - at(300))])).toBeCloseTo(1010 + 74 * pixels(300));
+    // By its whole speed: sideways counts as much as up or down
+    const side = at(500) * Math.cos(Math.PI / 3);
+    const up = at(500) * Math.sin(Math.PI / 3);
+    expect(speedPitch([shot(1, 100, 300)], [shot(1, 100 + side, 300 - up)])).toBeCloseTo(1010 + 74 * pixels(500));
+    expect(speedPitch([shot(1, 100, 300)], [shot(1, 100 + side, 300)])).toBeCloseTo(1010 + 74 * pixels(250));
+    // Of several the fastest is heard
+    expect(speedPitch([shot(1, 0, 0), shot(2, 0, 0)], [shot(1, at(200), 0), shot(2, at(700), 0)])).toBeCloseTo(
+      1010 + 74 * pixels(700)
+    );
+    // Nothing flies: no tone; a shot just fired has no speed yet; a jump through a wall is not a speed
+    expect(speedPitch([shot(1, 0, 0)], [])).toBeNull();
+    expect(speedPitch([], [shot(1, 100, 300)])).toBeUndefined();
+    expect(speedPitch([shot(1, 0, 300)], [shot(1, 1200, 300)])).toBeUndefined();
+    // What has landed and the bombs a weapon threw have no tone
+    expect(speedPitch([shot(1, 0, 0)], [{ ...shot(1, 5, 0), landed: true as const }, shot(2, 5, 0, 0)])).toBeNull();
   });
 });
