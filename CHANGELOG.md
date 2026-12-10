@@ -12,6 +12,15 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.51.0 – 2026-12-10
+
+### Changed
+
+- In the bar that tells how a round of teams stands, the power of each team reaches out from the middle, so that it shows how much each has left and which is ahead.
+- That bar and the energy bars of the tanks are rounded tubes through which the field is seen, and what fills them is rounded and gleams.
+- The power of the teams is in the colours of energy, green, yellow and red, as the bars of the tanks are.
+- What a hit bites off an energy bar flashes for half a second before the bar runs down over it.
+
 ## 0.50.0 – 2026-12-10
 
 ### Added

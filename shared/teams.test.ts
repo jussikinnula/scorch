@@ -6,7 +6,7 @@ import {
   EMBLEM_SIZE,
   isRoundOver,
   mayChangeTeam,
-  powerShare,
+  powerScale,
   teamPower,
   movedToEven,
   smallerTeam,
@@ -116,7 +116,6 @@ describe("the power of the teams in a round", () => {
       { tanks: 1, energy: 100 },
       { tanks: 2, energy: 60 }
     ]);
-    expect(powerShare(power)).toBeCloseTo(100 / 160);
   });
 
   it("counts what the shields of the tanks that are left have, one for one with their energy", () => {
@@ -132,14 +131,32 @@ describe("the power of the teams in a round", () => {
       { tanks: 1, energy: 150 },
       { tanks: 2, energy: 130 }
     ]);
-    expect(powerShare(power)).toBeCloseTo(150 / 280);
   });
 
-  it("is shared in halves when no tank is left, and is all of one team when only it has tanks", () => {
-    expect(powerShare(teamPower([], teams))).toBe(0.5);
-    expect(powerShare(teamPower([{ id: 0, energy: 0 }], teams))).toBe(0.5);
-    expect(powerShare(teamPower([{ id: 1, energy: 5 }], teams))).toBe(0);
-    expect(powerShare(teamPower([{ id: 2, energy: 5 }], teams))).toBe(1);
+  it("fills its bar on the same scale for both teams: the larger team at full energy, or more with shields", () => {
+    // Players 0 and 2 are of the first team, 1 and 3 of the second: two tanks each, one of them destroyed
+    const tanks = [
+      { id: 0, energy: 100 },
+      { id: 1, energy: 40 },
+      { id: 2, energy: 0 },
+      { id: 3, energy: 20 }
+    ];
+    expect(powerScale(tanks, teams, teamPower(tanks, teams))).toBe(200);
+    // Three tanks against one: the one fills a third of its half at full energy
+    const uneven = [
+      { id: 0, energy: 100 },
+      { id: 2, energy: 100 },
+      { id: 4, energy: 100 },
+      { id: 1, energy: 100 }
+    ];
+    expect(powerScale(uneven, { ...teams, 4: 0 }, teamPower(uneven, { ...teams, 4: 0 }))).toBe(300);
+    // A team past full energy with its shields sets the scale
+    const shielded = [
+      { id: 0, energy: 100, shield: 150 },
+      { id: 1, energy: 100 }
+    ];
+    expect(powerScale(shielded, teams, teamPower(shielded, teams))).toBe(250);
+    expect(powerScale([], teams, teamPower([], teams))).toBe(1);
   });
 });
 
