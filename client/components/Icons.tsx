@@ -18,6 +18,41 @@ export const MenuIcon = () => (
   </Icon>
 );
 
+/** An eraser on its edge, over the line it wipes: Clear the traces. */
+export const ClearIcon = () => (
+  <Icon>
+    <path d="M9.5 1.5l5 5-6.5 6.5H5L2 10z" fill="currentColor" />
+    <path d="M1 14.5h14" stroke="currentColor" strokeWidth="1.3" />
+  </Icon>
+);
+
+/** A white flag on its pole: retreating from the round. */
+export const RetreatIcon = () => (
+  <Icon>
+    <path d="M2.5 1h1.5v14H2.5z" fill="currentColor" />
+    <path d="M4.5 2.5h9l-2 3 2 3h-9" stroke="currentColor" strokeWidth="1.3" fill="none" />
+  </Icon>
+);
+
+/** A skull: every tank that is left is destroyed. */
+export const MassKillIcon = () => (
+  <Icon>
+    <path
+      d="M8 1a6 6 0 0 0-6 6c0 2 .9 3.2 2 3.8V14h8v-3.2c1.1-.6 2-1.8 2-3.8a6 6 0 0 0-6-6zM4.5 6h2.5v2.5H4.5zM9 6h2.5v2.5H9zM7 12h.8v2H7zM8.2 12h.8v2h-.8z"
+      fill="currentColor"
+      fillRule="evenodd"
+    />
+  </Icon>
+);
+
+/** Two arrows that pass each other: who plays a tank is swapped. */
+export const ReassignIcon = () => (
+  <Icon>
+    <path d="M2 4.5h8.5V2l3.5 3.5-3.5 3.5V6.5H2z" fill="currentColor" />
+    <path d="M14 11.5H5.5V14L2 10.5 5.5 7v2.5H14z" fill="currentColor" />
+  </Icon>
+);
+
 /** A door with an arrow out of it. */
 export const LeaveIcon = () => (
   <Icon>
@@ -46,7 +81,7 @@ export const EffectsIcon = ({ off }: { off: boolean }) => (
   </Icon>
 );
 
-/** The path of a shot with a wave of sound under it, struck through when the flight tone is off. */
+/** The path of a shot with a wave of sound under it, struck through when the flight sounds are off. */
 export const FlightToneIcon = ({ off }: { off: boolean }) => (
   <Icon>
     <path d="M1.5 9Q8 -3 14.5 9" stroke="currentColor" strokeWidth="1.6" fill="none" />

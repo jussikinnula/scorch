@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { setSound } from "../sound/sound";
 import SystemMenu, { MenuStep } from "./SystemMenu";
 
 describe("SystemMenu", () => {
@@ -111,5 +112,69 @@ describe("SystemMenu", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     act(() => opener.current?.("reassign"));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("has a picture before the name of each thing in it", () => {
+    render(
+      <SystemMenu
+        onClear={() => {}}
+        onRetreat={() => {}}
+        canRetreat
+        onMassKill={() => {}}
+        reassign={{ tanks: [], onAssign: () => {} }}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+    const dialog = screen.getByRole("dialog", { name: "System menu" });
+    for (const name of [
+      "Clear the traces",
+      "Retreat from the round",
+      "Mass kill",
+      "Reassign players",
+      "Music off",
+      "Effects on",
+      "Flight sounds off"
+    ])
+      expect(within(dialog).getByRole("button", { name }).querySelector("svg.icon")).not.toBeNull();
+  });
+
+  it("has the switches of the music and the effects too, the same as at the top of the page", () => {
+    render(<SystemMenu compact />);
+    fireEvent.click(screen.getByRole("button", { name: "System menu" }));
+    const music = screen.getByRole("button", { name: "Music off" });
+    expect(music).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(music);
+    expect(screen.getByRole("button", { name: "Music on" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Effects on" }));
+    expect(screen.getByRole("button", { name: "Effects off" })).toHaveAttribute("aria-pressed", "false");
+    expect(JSON.parse(window.localStorage.getItem("scorch.sound") ?? "{}")).toMatchObject({
+      music: true,
+      effects: false
+    });
+    setSound({ music: false, effects: true, flightTone: false });
+  });
+
+  describe("Flight Sounds", () => {
+    afterEach(() => setSound({ music: false, effects: true, flightTone: false }));
+
+    it("are a switch in the menu with its picture, off until it is pressed, and remembered", () => {
+      render(<SystemMenu compact />);
+      fireEvent.click(screen.getByRole("button", { name: "System menu" }));
+      const flight = screen.getByRole("button", { name: "Flight sounds off" });
+      expect(flight).toHaveAttribute("aria-pressed", "false");
+      expect(flight.querySelector("svg.icon")).not.toBeNull();
+      fireEvent.click(flight);
+      const on = screen.getByRole("button", { name: "Flight sounds on" });
+      expect(on).toHaveAttribute("aria-pressed", "true");
+      expect(JSON.parse(window.localStorage.getItem("scorch.sound") ?? "{}")).toMatchObject({ flightTone: true });
+    });
+
+    it("cannot be turned on while the effects are off: they are one of them", () => {
+      setSound({ effects: false });
+      render(<SystemMenu />);
+      fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+      const flight = screen.getByRole("button", { name: "Flight sounds off" });
+      expect(flight).toBeDisabled();
+    });
   });
 });

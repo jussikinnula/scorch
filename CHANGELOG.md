@@ -12,6 +12,13 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.48.0 – 2026-12-10
+
+### Changed
+
+- The flight tone is called Flight sounds, as in the original, and can be turned on and off in the System menu too.
+- The System menu has the music and the effects too, and a picture before each of its choices.
+
 ## 0.47.0 – 2026-12-10
 
 ### Changed

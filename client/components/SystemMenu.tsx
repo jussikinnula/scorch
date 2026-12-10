@@ -1,7 +1,17 @@
 import React, { useEffect, useRef, useState } from "react";
 
 import { playerColor } from "../colors";
-import { MenuIcon } from "./Icons";
+import { setSound, useSound } from "../sound/sound";
+import {
+  ClearIcon,
+  EffectsIcon,
+  FlightToneIcon,
+  MassKillIcon,
+  MenuIcon,
+  MusicIcon,
+  ReassignIcon,
+  RetreatIcon
+} from "./Icons";
 
 /** What the menu can be opened at: its list, one of the questions it asks before it does something, or the list of the tanks. */
 export type MenuStep = "menu" | "retreat" | "massKill" | "reassign";
@@ -45,7 +55,8 @@ const QUESTIONS: Record<Exclude<MenuStep, "menu" | "reassign">, { title: string;
 /**
  * The System Menu of the original, as far as SCORCH has it: Clear Screen, which wipes the traces off the field,
  * retreating from the round, for the host Mass Kill, and in single player Reassign Players. What cannot be undone
- * is asked first.
+ * is asked first. The Sound menu of the original is here too: the music, the effects and Flight Sounds, the last
+ * of which is not among the switches at the top of the page, as it is changed seldom.
  */
 export default function SystemMenu({
   onClear,
@@ -58,6 +69,7 @@ export default function SystemMenu({
   opener
 }: Props) {
   const [step, setStep] = useState<MenuStep | null>(null);
+  const { music, effects, flightTone } = useSound();
   const safe = useRef<HTMLButtonElement>(null);
   const close = () => setStep(null);
 
@@ -124,27 +136,67 @@ export default function SystemMenu({
             onClick={(event) => event.stopPropagation()}
           >
             <h2 id="system-menu-title">System menu</h2>
-            <div className="gear__list">
+            <div className="gear__list system__list">
               {onClear && (
-                <button type="button" className="button" onClick={() => act(onClear)}>
+                <button type="button" className="button button--pictured" onClick={() => act(onClear)}>
+                  <ClearIcon />
                   Clear the traces
                 </button>
               )}
               {onRetreat && (
-                <button type="button" className="button" onClick={() => setStep("retreat")} disabled={!canRetreat}>
+                <button
+                  type="button"
+                  className="button button--pictured"
+                  onClick={() => setStep("retreat")}
+                  disabled={!canRetreat}
+                >
+                  <RetreatIcon />
                   Retreat from the round
                 </button>
               )}
               {onMassKill && (
-                <button type="button" className="button" onClick={() => setStep("massKill")}>
+                <button type="button" className="button button--pictured" onClick={() => setStep("massKill")}>
+                  <MassKillIcon />
                   Mass kill
                 </button>
               )}
               {reassign && (
-                <button type="button" className="button" onClick={() => setStep("reassign")}>
+                <button type="button" className="button button--pictured" onClick={() => setStep("reassign")}>
+                  <ReassignIcon />
                   Reassign players
                 </button>
               )}
+              {/* The sound of this device, as in the Sound menu of the original: the music and the effects have
+                  switches at the top of the page too, Flight sounds only here. The flight sounds are one of the
+                  effects: with them off there is nothing to turn on */}
+              <button
+                type="button"
+                className={`button button--pictured system__sound${music ? " button--chosen" : ""}`}
+                aria-pressed={music}
+                onClick={() => setSound({ music: !music })}
+              >
+                <MusicIcon off={!music} />
+                Music {music ? "on" : "off"}
+              </button>
+              <button
+                type="button"
+                className={`button button--pictured${effects ? " button--chosen" : ""}`}
+                aria-pressed={effects}
+                onClick={() => setSound({ effects: !effects })}
+              >
+                <EffectsIcon off={!effects} />
+                Effects {effects ? "on" : "off"}
+              </button>
+              <button
+                type="button"
+                className={`button button--pictured${flightTone ? " button--chosen" : ""}`}
+                aria-pressed={flightTone}
+                disabled={!effects}
+                onClick={() => setSound({ flightTone: !flightTone })}
+              >
+                <FlightToneIcon off={!flightTone} />
+                Flight sounds {flightTone ? "on" : "off"}
+              </button>
             </div>
             <div className="ask__answers">
               <button type="button" className="button" ref={safe} onClick={close}>

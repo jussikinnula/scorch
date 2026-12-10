@@ -3852,3 +3852,38 @@ select option,
     margin-top: -0.6rem;
   }
 }
+
+/* The things of the System menu, each with its picture before its name, from the left as the names of the
+   other lists are */
+.gear__list .button--pictured {
+  display: flex;
+  justify-content: flex-start;
+  gap: 0.6em;
+}
+
+/* The switches of the sound are not things to do: a little apart from the rest */
+.gear__list .system__sound {
+  margin-top: 0.5rem;
+}
+
+/* On a low screen, such as a phone held sideways, the System menu is tighter, so that it fits without scrolling */
+@media (max-height: 480px) {
+  .gear__list.system__list {
+    gap: 0.3rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .gear__list.system__list .button {
+    padding: 0.3rem 1rem;
+  }
+
+  /* The buttons keep the height that a finger needs: the room comes from the plate around them */
+  .ask__plate:has(.system__list) {
+    padding-top: 0.9rem;
+    padding-bottom: 0.9rem;
+  }
+
+  .gear__list.system__list .system__sound {
+    margin-top: 0.3rem;
+  }
+}
