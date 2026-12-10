@@ -49,6 +49,16 @@ export const DEFAULT_KINDS: readonly ComputerChoice[] = [
 
 const humanIsOut = (field: FieldState) => field.tanks.some((tank) => tank.id === 0 && tank.energy <= 0);
 
+/**
+ * Whether the flights run faster and the computers think for a shorter time (Fast Computers): when the round is
+ * the computers' own, as the player is out or has turned its tank over to a computer, and two or more tanks are
+ * still in it. With one left the round is over, and its last explosions are seen at their own pace.
+ *
+ * @param played Whether a computer plays the tank of the player.
+ */
+export const hurries = (fastComputers: boolean, played: boolean, field: FieldState) =>
+  fastComputers && (played || humanIsOut(field)) && field.tanks.filter((tank) => tank.energy > 0).length >= 2;
+
 /** What plays a tank: the player, or a computer of a kind. */
 export type Control = "human" | ComputerChoice;
 
@@ -104,7 +114,7 @@ export function createSoloMatch(
   } = options ?? {};
   // The rules run the flights faster and the computers think for a shorter time, but in the same order
   // and so does a round that the player has turned over to a computer
-  const hurried = (current: FieldState) => fastComputers && (controls.has(0) || humanIsOut(current));
+  const hurried = (current: FieldState) => hurries(Boolean(fastComputers), controls.has(0), current);
   const listeners = new Set<(message: ServerMessage) => void>();
   const random = createRandom(options?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0]);
   const chosen = Array.from({ length: settings.maxPlayers - 1 }, (_, index) =>
