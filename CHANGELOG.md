@@ -18,6 +18,12 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 - The flight tone is called Flight sounds, as in the original, and is turned on and off in the System menu. Only the music and the effects have switches beside the name of the game and in the bar of a round.
 
+## 0.47.0 – 2026-12-10
+
+### Changed
+
+- Talking Tanks is a setting of single player only. In an online or a hotseat game people play every tank and talk for themselves, so the tanks there say nothing by themselves.
+
 ## 0.46.0 – 2026-12-10
 
 ### Changed

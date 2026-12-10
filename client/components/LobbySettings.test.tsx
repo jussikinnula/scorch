@@ -290,16 +290,12 @@ describe("the Talking Tanks in the settings", () => {
       .getAllByRole("button")
       .map((button) => button.textContent);
 
-  it("are off at first, and Off or All where there are no computer players", () => {
-    const settings = defaultSettings();
-    const change = vi.fn();
-    render(<LobbySettings settings={settings} players={1} current={() => settings} change={change} />);
+  it("are not among the settings where there are no computer players, not even once set", () => {
+    const settings = { ...defaultSettings(), talkingTanks: "all" as const };
+    render(<LobbySettings settings={settings} players={1} current={() => settings} change={vi.fn()} />);
     openGroup("Play options");
-    const group = screen.getByRole("group", { name: "Talking tanks" });
-    expect(names()).toEqual(["Off", "All"]);
-    expect(within(group).getByRole("button", { name: "Off" })).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(within(group).getByRole("button", { name: "All" }));
-    expect(change).toHaveBeenCalledWith({ talkingTanks: "all" });
+    expect(screen.queryByRole("group", { name: "Talking tanks" })).toBeNull();
+    expect(screen.queryByText("Talk probability")).toBeNull();
   });
 
   it("are Off, Computers or All in single player, as in the original, and off at first there too", () => {
@@ -318,32 +314,27 @@ describe("the Talking Tanks in the settings", () => {
     const settings = defaultSettings();
     const change = vi.fn();
     const { rerender } = render(
-      <LobbySettings settings={settings} players={1} current={() => settings} change={change} />
+      <LobbySettings settings={settings} players={1} current={() => settings} change={change} solo />
     );
     openGroup("Play options");
     // Nothing to set while no tank talks
     expect(screen.queryByRole("button", { name: "Tanks talk less often" })).not.toBeInTheDocument();
     const talking = { ...settings, talkingTanks: "all" as const };
-    rerender(<LobbySettings settings={talking} players={1} current={() => talking} change={change} />);
+    rerender(<LobbySettings settings={talking} players={1} current={() => talking} change={change} solo />);
     expect(screen.getByText("100 %")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Tanks talk more often" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Tanks talk less often" }));
     expect(change).toHaveBeenCalledWith({ talkProbability: 90 });
     const silent = { ...talking, talkProbability: 0 };
-    rerender(<LobbySettings settings={silent} players={1} current={() => silent} change={change} />);
+    rerender(<LobbySettings settings={silent} players={1} current={() => silent} change={change} solo />);
     expect(screen.getByRole("button", { name: "Tanks talk less often" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Tanks talk more often" }));
     expect(change).toHaveBeenCalledWith({ talkProbability: 10 });
   });
 
-  it("are told among the settings of a game when all the tanks talk, with how often if not always", () => {
-    expect(describeSettings(defaultSettings()).join()).not.toContain("talking");
-    expect(describeSettings({ ...defaultSettings(), talkingTanks: "all" })).toContain("talking tanks");
-    expect(describeSettings({ ...defaultSettings(), talkingTanks: "all", talkProbability: 40 })).toContain(
-      "talking tanks, 40 % of the time"
-    );
-    // A room that is joined has no computer players
-    expect(describeSettings({ ...defaultSettings(), talkingTanks: "computers" }).join()).not.toContain("talking");
+  it("are never told among the settings of a game that people join, where they do nothing", () => {
+    for (const talkingTanks of ["off", "computers", "all"] as const)
+      expect(describeSettings({ ...defaultSettings(), talkingTanks }).join()).not.toContain("talking");
   });
 });
 
@@ -409,7 +400,8 @@ describe("the groups of the settings", () => {
     openGroup("Landscape");
     expect(shown()).toEqual(["Field", "Sky", "Wind at most", "Changing wind", "Hostile environment"]);
     openGroup("Play options");
-    expect(shown()).toEqual(["Turns", "Teams", "Play order", "Talking tanks", "Talk probability"]);
+    // Talking Tanks is of single player only
+    expect(shown()).toEqual(["Turns", "Teams", "Play order"]);
     openGroup("Weapons");
     expect(shown()).toEqual([
       "Arms level",
