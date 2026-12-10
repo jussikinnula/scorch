@@ -31,9 +31,9 @@ import {
 import { groundAt, groundBelow, isDirt, standBelow, Terrain } from "../../shared/sim/terrain";
 import { EMBLEM_SIZE, powerScale, Team, TEAM_LIST, teamPower } from "../../shared/teams";
 import { Layer, metalLayers, Paint, shade } from "../emblemMetal";
-import { findWeapon, TRIPLE_SPREAD, WeaponKind } from "../../shared/weapons";
+import { findWeapon, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
-import { drawTankBody } from "../tanks";
+import { drawBarrels, drawTankBody } from "../tanks";
 import { drawScenery } from "./Scenery";
 import { windText } from "./Wind";
 import { Bubbles } from "../hooks/useBubbles";
@@ -932,22 +932,9 @@ function drawTanks(
     const hangs = parachutes?.has(tank.id) ?? false;
     const over = labelLift(tank, hangs);
 
-    // The turret turns around the top of the body: 0 degrees points right and 180 left
-    const pivot = { x: tank.x, y: tank.y - TANK_HEIGHT };
     const type = player?.tank ?? DEFAULT_TANK;
-    context.strokeStyle = color;
-    context.lineWidth = 3;
-    context.lineCap = "round";
-    context.beginPath();
-    // A triple turret has two more, shorter barrels, turned to each side as its other missiles fly
-    const barrels = hangs ? [] : type === "triple" ? [0, -TRIPLE_SPREAD, TRIPLE_SPREAD] : [0];
-    for (const turn of barrels) {
-      const angle = (Math.min(180, Math.max(0, tank.angle + turn)) * Math.PI) / 180;
-      const length = turn === 0 ? TURRET_LENGTH : TURRET_LENGTH * 0.75;
-      context.moveTo(pivot.x, pivot.y);
-      context.lineTo(pivot.x + Math.cos(angle) * length, pivot.y - Math.sin(angle) * length);
-    }
-    context.stroke();
+    // The barrels, as tubes: a tank that hangs under its parachute has them stowed
+    if (!hangs) drawBarrels(context, type, tank.x, tank.y, tank.angle, color);
 
     if (tank.shield > 0) {
       // White when whole, and the darker the less of it is left, as in the original
