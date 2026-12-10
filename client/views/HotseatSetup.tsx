@@ -12,7 +12,8 @@ interface Props {
 
 /**
  * Setting up a new hotseat game, before there is a room: its settings are chosen first, and the room with its QR
- * code is made only when the game is opened to the players. Going back from here leaves no room behind.
+ * code is made only when the game is opened to the players, and the settings stay as they are from then on: those who
+ * join see the game they join. Going back from here leaves no room behind.
  */
 export default function HotseatSetup({ api }: Props) {
   const [creating, setCreating] = useState(false);
@@ -69,7 +70,7 @@ export default function HotseatSetup({ api }: Props) {
           <LobbySettings settings={settings} players={0} current={() => wanted.current} change={change} />
         </div>
         <p className="note">
-          The QR code for joining is shown when the game is opened. The settings can still be changed in the lobby.
+          The QR code for joining is shown when the game is opened. The settings stay as they are chosen here.
         </p>
         <button className="button button--primary" disabled={!api.connected || creating}>
           Open the game

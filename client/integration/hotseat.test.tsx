@@ -66,40 +66,55 @@ describe("a hotseat game", () => {
   });
 
   describe("on the screen", () => {
-    const start = async (playerTesting = false) => {
+    /**
+     * Starts a hotseat game from the front page: what setup does is done on the page of its settings, before the
+     * game is opened to the players.
+     */
+    const start = async (playerTesting = false, setup: () => void = () => {}) => {
       render(<App apiUrl={backend.url} playerTesting={playerTesting} />);
       const button = screen.getByRole("button", { name: "Start a hotseat game" });
       await vi.waitFor(() => expect(button).toBeEnabled(), FIND);
       fireEvent.click(button);
-      fireEvent.click(await screen.findByRole("button", { name: "Open the game" }, FIND));
+      const open = await screen.findByRole("button", { name: "Open the game" }, FIND);
+      setup();
+      fireEvent.click(open);
       await screen.findByRole("heading", { name: "Waiting for players" }, FIND);
     };
 
-    /** Chooses the live mode in the lobby, for a test that fires without waiting for a turn. */
-    const chooseLive = async () => {
+    /** Chooses the live mode, for a test that fires without waiting for a turn. */
+    const chooseLive = () => {
       openGroup("Play options");
       fireEvent.click(screen.getByRole("button", { name: "Live" }));
-      await vi.waitFor(
-        () => expect(screen.getByRole("button", { name: "Live" })).toHaveAttribute("aria-pressed", "true"),
-        FIND
-      );
+      expect(screen.getByRole("button", { name: "Live" })).toHaveAttribute("aria-pressed", "true");
     };
 
-    it("counts quick clicks on a setting one by one", async () => {
+    it("counts quick clicks on a setting one by one, and opens the game with them", async () => {
+      await start(false, () => {
+        for (let clicks = 0; clicks < 5; clicks++)
+          fireEvent.click(screen.getByRole("button", { name: "Fewer rounds" }));
+        expect(screen.getByLabelText("Rounds")).toHaveTextContent("5");
+      });
+      const ann = await join("Ann");
+      let room = (await ann.next("room")).state;
+      while (room.players.length === 0) room = (await ann.next("room")).state;
+      expect(room.settings.rounds).toBe(5);
+    });
+
+    it("has no settings in the lobby: they were chosen before the game was opened", async () => {
       await start();
       await shownToken();
-      for (let clicks = 0; clicks < 5; clicks++) fireEvent.click(screen.getByRole("button", { name: "Fewer rounds" }));
-      await vi.waitFor(() => expect(screen.getByLabelText("Rounds")).toHaveTextContent("5"), FIND);
+      expect(screen.queryByRole("tab", { name: "Play options" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Fewer rounds" })).toBeNull();
     });
 
     it("sets the strongest wind, and shows the wind of a round on the screen and on a phone", async () => {
-      await start();
+      await start(false, () => {
+        openGroup("Landscape");
+        for (let clicks = 0; clicks < 10; clicks++) fireEvent.click(screen.getByRole("button", { name: "More wind" }));
+        expect(screen.getByLabelText("Wind at most")).toHaveTextContent("500");
+        expect(screen.getByRole("button", { name: "More wind" })).toBeDisabled();
+      });
       const token = await shownToken();
-      openGroup("Landscape");
-      expect(screen.getByLabelText("Wind at most")).toHaveTextContent("None");
-      for (let clicks = 0; clicks < 10; clicks++) fireEvent.click(screen.getByRole("button", { name: "More wind" }));
-      await vi.waitFor(() => expect(screen.getByLabelText("Wind at most")).toHaveTextContent("500"), FIND);
-      expect(screen.getByRole("button", { name: "More wind" })).toBeDisabled();
 
       const ann = await openController(backend, token, "Ann");
       clients.push(ann, await openController(backend, token, "Bob"));
@@ -113,11 +128,12 @@ describe("a hotseat game", () => {
     });
 
     it("shows whose turn it is in the classic mode, and passes the turn after a shot", async () => {
-      await start();
+      await start(false, () => {
+        openGroup("Play options");
+        expect(screen.getByRole("button", { name: "Classic" })).toHaveAttribute("aria-pressed", "true");
+      });
       const controllers = [await join("Ann"), await join("Bob")];
       await screen.findByText("2 of 8 players", {}, FIND);
-      openGroup("Play options");
-      expect(screen.getByRole("button", { name: "Classic" })).toHaveAttribute("aria-pressed", "true");
       fireEvent.click(screen.getByRole("button", { name: "Start the game" }));
 
       const turn = await screen.findByRole("status", { name: "Turn" }, FIND);
@@ -192,20 +208,19 @@ describe("a hotseat game", () => {
     });
 
     it("sets the teams, marks the team of each player, and tells which team won a round", async () => {
-      await start();
+      await start(false, () => {
+        openGroup("Play options");
+        const teams = screen.getByRole("group", { name: "Teams" });
+        fireEvent.click(within(teams).getByRole("button", { name: "Standard" }));
+        chooseLive();
+      });
       await join("Ann");
       const bob = await join("Bob");
       await screen.findByText("2 of 8 players", {}, FIND);
-      // Without teams nothing tells of them
-      expect(screen.queryByTitle("Team Vanguard")).toBeNull();
-      openGroup("Play options");
-      const teams = screen.getByRole("group", { name: "Teams" });
-      fireEvent.click(within(teams).getByRole("button", { name: "Standard" }));
       // Those who join are put in the two teams by turns
       const row = (await screen.findByTitle("Team Vanguard", {}, FIND)).closest("li")!;
       expect(row).toHaveTextContent("Ann");
       expect(screen.getByTitle("Team Aegis").closest("li")).toHaveTextContent("Bob");
-      await chooseLive();
       fireEvent.click(screen.getByRole("button", { name: "Start the game" }));
       await screen.findByRole("img", { name: "The playing field" }, FIND);
 
@@ -219,11 +234,10 @@ describe("a hotseat game", () => {
     });
 
     it("shows the playing field and the aims of the tanks, also after the page is opened again", async () => {
-      await start();
+      await start(false, chooseLive);
       await join("Ann");
       const bob = await join("Bob");
       await screen.findByText("2 of 8 players", {}, FIND);
-      await chooseLive();
       fireEvent.click(screen.getByRole("button", { name: "Start the game" }));
 
       expect(await screen.findByRole("img", { name: "The playing field" }, FIND)).toBeInTheDocument();
@@ -274,36 +288,30 @@ describe("a hotseat game", () => {
       expect(await ann.next("error")).toEqual({ type: "error", code: "no-session" });
     });
 
-    it("changes the maximum number of players, and the game starts when the room is full", async () => {
-      await start();
+    it("opens the game for as many players as were chosen, and starts it when the room is full", async () => {
+      await start(false, () => {
+        fireEvent.click(screen.getByRole("button", { name: "More players" }));
+        for (let clicks = 0; clicks < 6; clicks++)
+          fireEvent.click(screen.getByRole("button", { name: "Fewer players" }));
+      });
+      expect(await screen.findByText("0 of 3 players", {}, FIND)).toBeInTheDocument();
       await join("Ann");
       await join("Bob");
-      await screen.findByText("2 of 8 players", {}, FIND);
-
-      fireEvent.click(screen.getByRole("button", { name: "More players" }));
-      expect(await screen.findByText("2 of 9 players", {}, FIND)).toBeInTheDocument();
-
-      fireEvent.click(screen.getByRole("button", { name: "Fewer rounds" }));
-      await vi.waitFor(() => expect(screen.getByLabelText("Rounds")).toHaveTextContent("9"), FIND);
-
-      for (let maximum = 9; maximum > 3; maximum--) {
-        fireEvent.click(screen.getByRole("button", { name: "Fewer players" }));
-        await screen.findByText(`2 of ${maximum - 1} players`, {}, FIND);
-      }
+      await screen.findByText("2 of 3 players", {}, FIND);
       await join("Cat");
       expect(await screen.findByRole("img", { name: "The playing field" }, FIND)).toBeInTheDocument();
     });
 
     it("shows who won a round and the game, and goes back to the lobby for a new game", async () => {
-      await start();
+      await start(false, () => {
+        for (let rounds = 10; rounds > 1; rounds--)
+          fireEvent.click(screen.getByRole("button", { name: "Fewer rounds" }));
+        expect(screen.getByLabelText("Rounds")).toHaveTextContent("1");
+        chooseLive();
+      });
       await join("Ann");
       const bob = await join("Bob");
       await screen.findByText("2 of 8 players", {}, FIND);
-      for (let rounds = 10; rounds > 1; rounds--) {
-        fireEvent.click(screen.getByRole("button", { name: "Fewer rounds" }));
-        await vi.waitFor(() => expect(screen.getByLabelText("Rounds")).toHaveTextContent(String(rounds - 1)), FIND);
-      }
-      await chooseLive();
       fireEvent.click(screen.getByRole("button", { name: "Start the game" }));
       await screen.findByRole("img", { name: "The playing field" }, FIND);
 
@@ -983,13 +991,14 @@ describe("a hotseat game", () => {
       const button = screen.getByRole("button", { name: "Start a hotseat game" });
       await vi.waitFor(() => expect(button).toBeEnabled(), FIND);
       fireEvent.click(button);
-      fireEvent.click(await screen.findByRole("button", { name: "Open the game" }, FIND));
-      await screen.findByRole("heading", { name: "Waiting for players" }, FIND);
+      const open = await screen.findByRole("button", { name: "Open the game" }, FIND);
       openGroup("Economics");
       expect(screen.getByLabelText("Cash at start")).toHaveTextContent("$0");
       fireEvent.click(screen.getByRole("button", { name: "More cash" }));
       fireEvent.click(screen.getByRole("button", { name: "More cash" }));
-      await vi.waitFor(() => expect(screen.getByLabelText("Cash at start")).toHaveTextContent("$10,000"), FIND);
+      expect(screen.getByLabelText("Cash at start")).toHaveTextContent("$10,000");
+      fireEvent.click(open);
+      await screen.findByRole("heading", { name: "Waiting for players" }, FIND);
 
       const ann = await join("Ann");
       const bob = await join("Bob");

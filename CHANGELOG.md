@@ -16,7 +16,7 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 ### Changed
 
-- A hotseat game is set up first: its settings are chosen on a page of their own, and the QR code for joining is shown when the game is opened.
+- A hotseat game is set up first: its settings are chosen on a page of their own, and the QR code for joining is shown when the game is opened. The lobby no longer has the settings, so those who join see the game they join.
 
 ### Fixed
 
