@@ -81,6 +81,41 @@ const roller = (x: number, y: number, rx: number, ry: number, turns: number): Fi
     offset: -i
   }));
 
+/** A number from 0 to 1 that only depends on the seed: the same drawing every time, but no two grains alike. */
+const chance = (seed: number) => {
+  const value = Math.sin(seed * 12.9898) * 43758.5453;
+  return value - Math.floor(value);
+};
+
+/** A grain of sand or a chip of stone: a rough shape of five to seven corners around a centre, turned any way. */
+function grain(x: number, y: number, r: number, seed: number) {
+  const corners = 5 + Math.floor(chance(seed) * 3);
+  const turn = chance(seed + 1) * 2 * Math.PI;
+  const points = Array.from({ length: corners }, (_, i) => {
+    const angle = turn + (i * 2 * Math.PI) / corners;
+    const reach = r * (0.65 + 0.55 * chance(seed + 2 + i));
+    return `${round(x + reach * Math.cos(angle))} ${round(y + reach * Math.sin(angle))}`;
+  });
+  return `M${points.join("L")}Z`;
+}
+
+/**
+ * Grit: a grain at each of the centres, of sizes from small sand to a chip of stone, a little off its place, so
+ * that the particles are rough as the pixels of the original and not round beads in rows.
+ */
+const grit = (centres: [number, number][], r: number, seed: number) =>
+  centres
+    .map(([x, y], i) => {
+      const s = seed + i * 17;
+      return grain(
+        x + (chance(s + 3) - 0.5) * 0.5,
+        y + (chance(s + 4) - 0.5) * 0.5,
+        r * (0.6 + 0.8 * chance(s + 5)),
+        s
+      );
+    })
+    .join("");
+
 /**
  * A spray of particles: a funnel that opens to the right from where it is set off (the riot weapons), or upwards
  * (Dirt Charge), more particles the farther from it.
@@ -96,7 +131,7 @@ function spray(x: number, y: number, length: number, half: number, rows: number,
       centres.push(up ? [round(x + side), round(y - along)] : [round(x + along), round(y + side)]);
     }
   }
-  return circles(0.62, ...centres);
+  return grit(centres, 0.72, x * 31 + y * 7 + rows);
 }
 
 /**
@@ -113,7 +148,7 @@ function particleBall(x: number, y: number, rings: number, gap: number) {
       centres.push([round(x + ring * gap * Math.cos(angle)), round(y + ring * gap * Math.sin(angle))]);
     }
   }
-  return circles(0.6, ...centres);
+  return grit(centres, 0.7, x * 13 + y * 3 + rings);
 }
 
 /** A tongue of flame, pointed at the top and as wide as twice `half` at its foot, with a little sway. */
@@ -183,19 +218,50 @@ export const FINE_ICONS: Record<string, FineShape[]> = {
   ],
   // A flame: yellow at the top, red below, with soot in it
   napalm: [
-    { d: "M8.6 4.6Q11.2 6.4 11 8.3Q10.6 10 8 10Q5.2 10 5 8.2Q5 6.6 6.4 5.8Q7.6 5.6 8.6 4.6Z", fill: RED },
-    { d: "M7.6 2Q9.3 3.9 8.8 6.2Q8.2 7.2 7 7.1Q5.8 6.6 6 5.3Q6.3 4.2 7.6 2Z", fill: YELLOW },
-    { d: circles(0.5, [6.6, 8.3], [8.4, 9], [9.6, 7.6]), fill: SOOT }
+    // Two long, thin flames behind: one curving high, one lower on the left
+    { d: "M8 6.8Q8 4.4 8.2 3.6Q8 2.7 7.2 2.2Q8.6 2.6 8.9 3.6Q9.1 4.6 9 6.8Z", fill: YELLOW },
+    { d: flame(6.5, 4, 6.8, 0.5), fill: YELLOW },
+    // The red fire
+    {
+      d: "M5 6.6Q5.2 6 6 6.2Q7 5.6 8 5.8Q8.4 5 9 5.3Q10.4 5.6 11 6.4V8.3Q10.8 9 9.6 9Q9.4 10 8 10H6.6Q5.8 10 5.8 9Q5 8.8 5 8.2Z",
+      fill: RED
+    },
+    // A very thin flame in front
+    { d: flame(9.5, 5, 7.8, 0.4), fill: YELLOW },
+    { d: circles(0.42, [6.5, 7.5], [7.5, 8.5], [8.5, 8.5]), fill: SOOT }
   ],
-  // A larger fire: five tall tongues of flame over a red pool, with soot in it
   "hot-napalm": [
-    { d: flame(3.9, 3.2, 8.6, 1.3), fill: YELLOW },
-    { d: flame(6, 1.2, 8.4, 1.4), fill: YELLOW },
-    { d: flame(8.1, 0.3, 8.4, 1.5), fill: YELLOW },
-    { d: flame(10.2, 1.4, 8.4, 1.4), fill: YELLOW },
-    { d: flame(12.2, 3, 8.6, 1.3), fill: YELLOW },
-    { d: "M3 9Q3 7.6 4.6 7.6Q8 8.2 11.4 7.6Q13 7.6 13 9Q12.8 11 8 11Q3.2 11 3 9Z", fill: RED },
-    { d: circles(0.5, [5.2, 9.1], [7.2, 10.1], [9.3, 9.3], [10.9, 10.1]), fill: SOOT }
+    // Thin flames behind: on the left, at the top, on the right, and low at both edges
+    { d: "M4 7.4Q3.9 5 5.6 3.2Q5 4.8 5.1 7.4Z", fill: YELLOW },
+    { d: "M6.8 6.6Q6.8 3.6 6.8 2.6Q6.6 1.6 6.2 1Q7.8 1.8 7.8 3.4V6.6Z", fill: YELLOW },
+    { d: "M10.3 7.4Q10.2 5 11.7 3.2Q11.4 5.2 11.4 7.4Z", fill: YELLOW },
+    { d: flame(3.6, 6.8, 9.4, 0.5) + flame(12.4, 6.8, 9.4, 0.5), fill: YELLOW },
+    // The red fire: wide at the foot, with a red tongue up the middle
+    {
+      d: "M3 11Q2.9 9.6 3.8 8.8Q4 7.4 4.8 6.4Q5.6 5.8 6.2 6.4Q7 6.8 7.8 6.2Q9 6.6 9.8 5.6Q10.8 6.2 11.4 7.2Q12.4 8.2 12.4 8.8Q13.1 9.8 12.9 11Z",
+      fill: RED
+    },
+    { d: "M8 7Q8 4 8.1 3Q8 2.4 7.4 2Q8.9 2.4 9 3.4V7Z", fill: RED },
+    {
+      d: circles(
+        0.42,
+        [8.5, 2.6],
+        [8.5, 4.5],
+        [4.5, 6.6],
+        [5.5, 7.5],
+        [6.5, 7.6],
+        [9.5, 7.5],
+        [10.5, 7.6],
+        [5.5, 8.5],
+        [8.5, 8.5],
+        [4.5, 9.5],
+        [6.5, 9.5],
+        [11.5, 9.5],
+        [7.5, 10.4],
+        [10.5, 10.4]
+      ),
+      fill: SOOT
+    }
   ],
   // A dot
   tracer: [{ d: circle(7.5, 5.5, 0.7), fill: BLACK }],
@@ -206,9 +272,9 @@ export const FINE_ICONS: Record<string, FineShape[]> = {
   roller: roller(8, 5, 3, 4, 2),
   "heavy-roller": roller(7.5, 6, 4.5, 5, 2.5),
   // A spray of particles that opens to the right from where it is set off, as a funnel
-  "riot-charge": [{ d: circle(5.4, 5.5, 0.8) + spray(5.4, 5.5, 4.2, 4.1, 4), fill: RIOT }],
+  "riot-charge": [{ d: grain(5.4, 5.5, 0.9, 1) + spray(5.4, 5.5, 4.2, 4.1, 4), fill: RIOT }],
   // A larger spray
-  "riot-blast": [{ d: circle(4.4, 5.5, 0.9) + spray(4.4, 5.5, 6.1, 5, 5), fill: RIOT }],
+  "riot-blast": [{ d: grain(4.4, 5.5, 1, 2) + spray(4.4, 5.5, 6.1, 5, 5), fill: RIOT }],
   // Balls of particles
   "riot-bomb": [{ d: particleBall(8.5, 6.5, 2, 1.45), fill: RIOT }],
   "heavy-riot-bomb": [{ d: particleBall(8.5, 6.5, 3, 1.35), fill: RIOT }],
@@ -233,7 +299,7 @@ export const FINE_ICONS: Record<string, FineShape[]> = {
   // A drop of dirt
   "liquid-dirt": [{ d: "M7.3 3Q8.8 4.6 9.6 5.8Q10.3 8 8 8Q5.7 8 6.4 5.8Q6.8 4.6 7.3 3Z", fill: DIRT }],
   // Dirt thrown up from a point: a funnel of particles
-  "dirt-charge": [{ d: circle(7.5, 9.2, 0.8) + spray(7.5, 9.2, 7.6, 5.2, 5, true), fill: DIRT }],
+  "dirt-charge": [{ d: grain(7.5, 9.2, 0.9, 3) + spray(7.5, 9.2, 7.6, 5.2, 5, true), fill: DIRT }],
   // A black disc with the yellow blades of the sign of radiation
   "plasma-blast": [
     { d: circle(7.5, 5, 5), fill: BLACK },
@@ -311,9 +377,9 @@ export const FINE_ICONS: Record<string, FineShape[]> = {
     { d: "M4 1H11V6H4ZM5 2V5H10V2Z", fill: BLACK },
     { d: "M5 2H10V5H5Z", fill: "#282879" },
     { d: "M3 6H12L13 8V10H2V8Z", fill: BLACK },
-    // The keys of the keyboard: two rows, and the space bar
+    // The keys of the keyboard: two rows and the space bar, clear of its edges
     {
-      d: "M3.6 6.5h1.2v0.8h-1.2ZM5.4 6.5h1.2v0.8h-1.2ZM7.2 6.5h1.2v0.8h-1.2ZM9.0 6.5h1.2v0.8h-1.2ZM10.8 6.5h1.2v0.8h-1.2ZM2.8 7.8h1.2v0.8h-1.2ZM4.6 7.8h1.2v0.8h-1.2ZM6.4 7.8h1.2v0.8h-1.2ZM8.2 7.8h1.2v0.8h-1.2ZM10.0 7.8h1.2v0.8h-1.2ZM11.8 7.8h1.2v0.8h-1.2ZM5 9.1h5v0.6h-5Z",
+      d: "M4.55 6.5h1.1v0.7h-1.1ZM6.15 6.5h1.1v0.7h-1.1ZM7.75 6.5h1.1v0.7h-1.1ZM9.35 6.5h1.1v0.7h-1.1ZM3.9 7.75h1v0.7h-1ZM5.45 7.75h1v0.7h-1ZM7.0 7.75h1v0.7h-1ZM8.55 7.75h1v0.7h-1ZM10.1 7.75h1v0.7h-1ZM5.5 9h4v0.55h-4Z",
       fill: WHITE
     }
   ],
