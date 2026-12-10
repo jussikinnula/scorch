@@ -97,7 +97,7 @@ Gravity, wind (a maximum and "changing wind" as settings), air viscosity and the
 
 ### 3.3 Tanks
 
-A tank has an energy of 0–100. As in the original, the maximum firing power is ten times the energy, so a damaged tank shoots shorter. The player chooses the type of the tank, which is its looks and its width. A tank moves along the ground with fuel, as in the original (ORIGINAL.md, "Moving with fuel"): in the classic mode on its own turn before the shot, in the live mode at any time but no faster than 20 pixels of the original a second. The Bunker is a fixed emplacement, which cannot buy or use fuel. **Done.**
+A tank has an energy of 0–100. As in the original, the maximum firing power is ten times the energy, so a damaged tank shoots shorter. The player chooses the type of the tank, which is its looks and its width. Each type is drawn in shades of the colour of its player, lit from above, with its tracks or wheels, plates and hatches. A tank moves along the ground with fuel, as in the original (ORIGINAL.md, "Moving with fuel"): in the classic mode on its own turn before the shot, in the live mode at any time but no faster than 20 pixels of the original a second. The Bunker is a fixed emplacement, which cannot buy or use fuel. **Done.**
 
 ### 3.4 Weapons and reload times
 

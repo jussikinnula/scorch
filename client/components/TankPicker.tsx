@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from "react";
 
 import { PLAYER_TANK_TYPES, TankType } from "../../shared/protocol";
 import { TANK_HEIGHT, TANK_WIDTHS, TURRET_LENGTH } from "../../shared/sim/field";
-import { drawTankBody, TANK_NAMES } from "../tanks";
+import { drawBarrels, drawTankBody, TANK_NAMES } from "../tanks";
 
 /** How much bigger a tank is drawn in the picker than on the field. */
 const SCALE = 2;
@@ -21,14 +21,7 @@ export function TankIcon({ type, color = "#d8d8e6" }: { type: TankType; color?: 
     context.scale(SCALE, SCALE);
     const x = WIDTH / SCALE / 2;
     const y = HEIGHT / SCALE - 1;
-    const angle = (60 * Math.PI) / 180;
-    context.strokeStyle = color;
-    context.lineWidth = 3;
-    context.lineCap = "round";
-    context.beginPath();
-    context.moveTo(x, y - TANK_HEIGHT);
-    context.lineTo(x + Math.cos(angle) * TURRET_LENGTH, y - TANK_HEIGHT - Math.sin(angle) * TURRET_LENGTH);
-    context.stroke();
+    drawBarrels(context, type, x, y, 60, color);
     drawTankBody(context, type, x, y, color);
     context.restore();
   }, [type, color]);
