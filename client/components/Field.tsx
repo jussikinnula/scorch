@@ -13,7 +13,7 @@ import {
   WallMode
 } from "../../shared/protocol";
 import { findAccessory } from "../../shared/accessories";
-import { FIELD_WIDTH, SHIELD_RADIUS, shieldMiddle, TANK_HEIGHT, TURRET_LENGTH, widthOf } from "../../shared/sim/field";
+import { FIELD_WIDTH, TANK_HEIGHT, TURRET_LENGTH, widthOf } from "../../shared/sim/field";
 import {
   BURN_TIME,
   DEATH_BEAM,
@@ -346,25 +346,92 @@ function drawEdge(context: CanvasRenderingContext2D, field: FieldState, layout: 
 }
 
 /**
- * The blocks a shield is drawn as, by their top left corners in pixels of the field. A ring is around the middle of
- * the bottom of the tank, and only what of it is in the sky is there: the original does not show it over the dirt.
+ * Where the ring of a shield is drawn: its middle, the radius of the middle of its line and how thick the line is,
+ * all in pixels of the field, and the arcs of it that are in the sky, from one angle to another (clockwise, from
+ * the right). The ring is around a point a little over the middle of the body of the tank (`RING_MIDDLE`), and a thick ring grows outwards, as the
+ * original grows it. Only what of it is in the sky is there: the original does not show it over the dirt.
  */
-export function shieldBlocks(
-  tank: Pick<TankState, "x" | "y" | "width">,
-  look: ReturnType<typeof shieldLook>,
-  terrain: Terrain
-) {
-  const at = (x: number, y: number) => [Math.round(x) - SHIELD_PIXEL / 2, Math.round(y) - SHIELD_PIXEL / 2];
-  if (look.shape === "bars") {
-    return barPixels(Math.round(widthOf(tank as TankState) / SHIELD_PIXEL)).map(([x, y]) =>
-      at(tank.x + x * SHIELD_PIXEL, tank.y - TANK_HEIGHT + y * SHIELD_PIXEL)
-    );
+export function shieldRing(tank: Pick<TankState, "x" | "y">, look: ReturnType<typeof shieldLook>, terrain: Terrain) {
+  const middle = { x: tank.x, y: tank.y - RING_MIDDLE };
+  const width = look.thick * SHIELD_PIXEL;
+  const radius = RING_INSIDE + width / 2;
+  const sky = Array.from({ length: RING_STEPS }, (_, step) => {
+    const angle = ((step + 0.5) / RING_STEPS) * 2 * Math.PI;
+    return !isDirt(terrain, middle.x + Math.cos(angle) * radius, middle.y + Math.sin(angle) * radius);
+  });
+  const arcs: { from: number; to: number }[] = [];
+  const angle = (step: number) => (step / RING_STEPS) * 2 * Math.PI;
+  for (let step = 0; step < RING_STEPS; step++) {
+    if (!sky[step]) continue;
+    const last = arcs[arcs.length - 1];
+    if (last && last.to === angle(step)) last.to = angle(step + 1);
+    else arcs.push({ from: angle(step), to: angle(step + 1) });
   }
-  // The middle row of the ring is the bottom row of the tank
-  const middle = shieldMiddle(tank);
-  return ringPixels(SHIELD_RADIUS / SHIELD_PIXEL, look.thick)
-    .map(([x, y]) => at(middle.x + x * SHIELD_PIXEL, middle.y - SHIELD_PIXEL / 2 + y * SHIELD_PIXEL))
-    .filter(([x, y]) => !isDirt(terrain, x + SHIELD_PIXEL / 2, y + SHIELD_PIXEL / 2));
+  // An arc that runs over the right goes on from the last steps into the first
+  if (arcs.length > 1 && arcs[0].from === 0 && arcs[arcs.length - 1].to === 2 * Math.PI) {
+    const last = arcs.pop()!;
+    arcs[0].from = last.from - 2 * Math.PI;
+  }
+  return { middle, radius, width, arcs };
+}
+
+/**
+ * How high over the bottom of a tank the middle of the ring of its shield is drawn: a little over the middle of
+ * its body, so that the tank sits low in the ring and the ring is no larger than it needs to be to clear the turret. In the simulation, and in the original, the shield is around the
+ * middle of the bottom of the tank (`shieldMiddle`, `SHIELD_RADIUS`); the turret of a tank of SCORCH is longer
+ * against the shield than in the original and reached through a ring drawn there, and a ring large enough to clear
+ * it looked too large. So the ring is drawn smaller and higher than the shield of the simulation: our own, and
+ * only a look. What the shield stops is not changed.
+ */
+export const RING_MIDDLE = TANK_HEIGHT / 2 + 3;
+
+/** How far from its middle the inside of the ring is drawn: two pixels clear of the tip of the turret, whose line is 3 thick. */
+export const RING_INSIDE = TANK_HEIGHT - RING_MIDDLE + TURRET_LENGTH + 1.5 + 2;
+
+/**
+ * How high over the bottom of a tank what is shown over it stands (its name, its energy bar and the arrow of the
+ * turn), in pixels of the field: over the turret, as clear of it as the energy bar is. A tank that comes down under
+ * a parachute has the parachute where its turret would be, as in the original, and it is lifted over that; a tank
+ * with the ring of a shield up is lifted over the ring.
+ */
+export function labelLift(
+  tank: Pick<TankState, "shield" | "shieldMax" | "deflects" | "repels" | "laserproof">,
+  hangs: boolean
+) {
+  const over = TANK_HEIGHT + Math.max(TURRET_LENGTH, hangs ? PARACHUTE_HEIGHT : 0);
+  if (tank.shield <= 0) return over;
+  const look = shieldLook(tank);
+  if (look.shape !== "ring") return over;
+  // The bar is 3 high and stands on the lift: its bottom is as far over the top of the ring as it is over the
+  // tip of a turret standing up
+  const clear = over + 3 - (TANK_HEIGHT + TURRET_LENGTH + 1.5);
+  return Math.max(over, RING_MIDDLE + RING_INSIDE + look.thick * SHIELD_PIXEL - 3 + clear);
+}
+
+/** How much higher the bars of a Mag Deflector are drawn than the pixels of the original would put them. */
+const BARS_LIFT = 3;
+
+/** How many pieces the ring of a shield is looked at in for the dirt: about one for each pixel of its line. */
+const RING_STEPS = 192;
+
+/**
+ * The two bars of a Mag Deflector over a tank, as lines through points in pixels of the field: each straight over
+ * the tank with its ends a pixel of the original lower, as measured. They are as wide as the tank, a pixel of the
+ * original short of it at each end. In the original the lower one is a pixel clear of the tank; a smooth line is
+ * thicker to the eye, so here they are a little higher, to stand as clear of it (`BARS_LIFT`): our own.
+ */
+export function deflectorBars(tank: Pick<TankState, "x" | "y" | "width">) {
+  const half = widthOf(tank as TankState) / 2 - SHIELD_PIXEL / 2;
+  const top = tank.y - TANK_HEIGHT - BARS_LIFT;
+  return [-5, -2].map((row) => {
+    const y = top + row * SHIELD_PIXEL;
+    return [
+      [tank.x - half, y + SHIELD_PIXEL],
+      [tank.x - half + SHIELD_PIXEL, y],
+      [tank.x + half - SHIELD_PIXEL, y],
+      [tank.x + half, y + SHIELD_PIXEL]
+    ] as [number, number][];
+  });
 }
 
 /**
@@ -566,10 +633,8 @@ function drawTanks(
     // The tank of a player whose device is not connected is faded
     context.globalAlpha = player?.connected === false ? 0.4 : 1;
 
-    // A tank that comes down under a parachute: the parachute is where its turret would be, as in the
-    // original, and what is shown over the tank is lifted over it
     const hangs = parachutes?.has(tank.id) ?? false;
-    const over = TANK_HEIGHT + Math.max(TURRET_LENGTH, hangs ? PARACHUTE_HEIGHT : 0);
+    const over = labelLift(tank, hangs);
 
     // The turret turns around the top of the body: 0 degrees points right and 180 left
     const pivot = { x: tank.x, y: tank.y - TANK_HEIGHT };
@@ -592,8 +657,28 @@ function drawTanks(
       // White when whole, and the darker the less of it is left, as in the original
       const look = shieldLook(tank);
       const shade = shieldShade(tank.shield, tank.shieldMax) / 255;
-      context.fillStyle = `rgb(${look.color.map((part) => Math.round(part * shade)).join(", ")})`;
-      for (const [x, y] of shieldBlocks(tank, look, field.terrain)) context.fillRect(x, y, SHIELD_PIXEL, SHIELD_PIXEL);
+      // A smooth line, as the tanks are drawn, and not in the pixels of the original
+      context.save();
+      context.strokeStyle = `rgb(${look.color.map((part) => Math.round(part * shade)).join(", ")})`;
+      context.lineCap = "round";
+      context.lineJoin = "round";
+      context.beginPath();
+      if (look.shape === "bars") {
+        context.lineWidth = SHIELD_PIXEL;
+        for (const bar of deflectorBars(tank)) {
+          bar.forEach(([x, y], at) => (at === 0 ? context.moveTo(x, y) : context.lineTo(x, y)));
+        }
+      } else {
+        const ring = shieldRing(tank, look, field.terrain);
+        context.lineWidth = ring.width;
+        context.lineCap = "butt";
+        for (const { from, to } of ring.arcs) {
+          context.moveTo(ring.middle.x + Math.cos(from) * ring.radius, ring.middle.y + Math.sin(from) * ring.radius);
+          context.arc(ring.middle.x, ring.middle.y, ring.radius, from, to);
+        }
+      }
+      context.stroke();
+      context.restore();
     }
 
     drawTankBody(context, type, tank.x, tank.y, color);
@@ -726,7 +811,7 @@ function drawBubbles(context: CanvasRenderingContext2D, field: FieldState, bubbl
   context.textBaseline = "alphabetic";
 }
 
-/** The side of a pixel of the original on the field: a shield is drawn in them, as sharp as in the original. */
+/** The side of a pixel of the original on the field: the line of a shield is as thick as one, or two for a thick one. */
 const SHIELD_PIXEL = 2;
 /** A shield as strong as a Heavy Shield is drawn as one. */
 const HEAVY_SHIELD = findAccessory("heavy-shield")?.strength ?? Infinity;
@@ -746,36 +831,6 @@ export function shieldLook(tank: Pick<TankState, "shieldMax" | "deflects" | "rep
   if (tank.repels) return { shape: "bars", thick: 1, color: [255, 255, 93] };
   if (tank.deflects) return { shape: "ring", thick: 1, color: [255, 93, 255] };
   return { shape: "ring", thick: tank.shieldMax >= HEAVY_SHIELD ? 2 : 1, color: [255, 255, 255] };
-}
-
-/**
- * The pixels of a ring around the pixel in its middle, counted from that pixel: those that are as far from it as
- * the radius, to half a pixel, and with a thicker ring those outside them too, as the original grows it outwards.
- */
-export function ringPixels(radius: number, thick: number): [number, number][] {
-  const pixels: [number, number][] = [];
-  const reach = Math.ceil(radius + thick);
-  for (let y = -reach; y <= reach; y++) {
-    for (let x = -reach; x <= reach; x++) {
-      const distance = Math.hypot(x, y);
-      if (distance >= radius - 0.5 && distance < radius - 0.5 + thick) pixels.push([x, y]);
-    }
-  }
-  return pixels;
-}
-
-/**
- * The pixels of the two bars of a Mag Deflector over a tank of a width, from the middle of the top of the tank:
- * each a line with its ends a pixel lower, the lower one a pixel clear of the tank, as measured.
- */
-export function barPixels(width: number): [number, number][] {
-  const pixels: [number, number][] = [];
-  const left = -Math.floor(width / 2);
-  for (const top of [-5, -2]) {
-    for (let x = left + 1; x < left + width - 1; x++) pixels.push([x, top]);
-    pixels.push([left, top + 1], [left + width - 1, top + 1]);
-  }
-  return pixels;
 }
 
 /**

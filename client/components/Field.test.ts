@@ -31,9 +31,11 @@ import {
   pulseBands,
   placeShots,
   pointOnField,
-  barPixels,
-  ringPixels,
-  shieldBlocks,
+  deflectorBars,
+  labelLift,
+  RING_INSIDE,
+  RING_MIDDLE,
+  shieldRing,
   shieldLook,
   SHADED_BANDS,
   SHADED_COLORS,
@@ -50,7 +52,7 @@ import {
   tracePoints,
   wrapText
 } from "./Field";
-import { TANK_WIDTH } from "../../shared/sim/field";
+import { SHIELD_RADIUS, TANK_HEIGHT, TANK_WIDTH, TURRET_LENGTH } from "../../shared/sim/field";
 
 describe("layoutField", () => {
   const field = { width: 1280, height: 720 };
@@ -479,49 +481,94 @@ describe("the look of a shield", () => {
     expect(shieldLook({ shieldMax: 50, repels: 1.6 })).toEqual({ shape: "bars", thick: 1, color: [255, 255, 93] });
   });
 
-  it("is a ring a pixel thick with nothing inside it, as in the original", () => {
-    const ring = ringPixels(15, 1);
-    const has = (x: number, y: number) => ring.some(([px, py]) => px === x && py === y);
-    // The top row is seven pixels long, and the sides are a pixel wide
-    expect(ring.filter(([, y]) => y === -15).map(([x]) => x)).toEqual([-3, -2, -1, 0, 1, 2, 3]);
-    // The second row of the measured ring: three pixels on each side
-    expect(ring.filter(([, y]) => y === -14).map(([x]) => x)).toEqual([-6, -5, -4, 4, 5, 6]);
-    expect(ring.filter(([, y]) => y === 0).map(([x]) => x)).toEqual([-15, 15]);
-    expect(has(0, 0)).toBe(false);
-    expect(has(-5, -5)).toBe(false);
-    // The same on each side
-    for (const [x, y] of ring) expect(has(-x, y) && has(x, -y)).toBe(true);
-    // A thick ring is the thin one and the pixels just outside it
-    const thick = ringPixels(15, 2);
-    expect(thick.length).toBeGreaterThan(ring.length * 1.8);
-    expect(thick.filter(([, y]) => y === 0).map(([x]) => x)).toEqual([-16, -15, 15, 16]);
-  });
-
-  it("is around the middle of the bottom of the tank, and only in the sky", () => {
+  it("is a smooth ring around a point a little over the middle of the body of the tank, and only in the sky", () => {
     const look = shieldLook({ shieldMax: 100 });
     // Flat ground at 600, and a cliff from 715 to the right that reaches up to 580
     const terrain = Array.from({ length: 1280 }, (_, x) => [x >= 715 ? 580 : 600, 720]);
-    const blocks = shieldBlocks({ x: 700, y: 600 }, look, terrain);
-    // The top of the ring is 15 pixels of the original over the bottom row of the tank, which is 598 to 600
-    expect(Math.min(...blocks.map(([, y]) => y))).toBe(598 - 30);
-    expect(Math.min(...blocks.map(([x]) => x))).toBe(699 - 30);
-    // Nothing of it is in the ground or in the cliff
-    expect(Math.max(...blocks.map(([, y]) => y))).toBe(598);
-    expect(blocks.some(([x, y]) => x >= 715 && y >= 580)).toBe(false);
-    expect(blocks.some(([x]) => x >= 715)).toBe(true);
-    // With no dirt around it is whole
+    const ring = shieldRing({ x: 700, y: 600 }, look, terrain);
+    // A line a pixel of the original thick, with the tank low in it, smaller than the shield of the simulation
+    expect(ring.middle).toEqual({ x: 700, y: 600 - RING_MIDDLE });
+    expect(RING_MIDDLE).toBeGreaterThan(TANK_HEIGHT / 2);
+    expect(ring.width).toBe(2);
+    expect(ring.radius - ring.width / 2).toBe(RING_INSIDE);
+    expect(ring.radius).toBeLessThan(SHIELD_RADIUS);
+    // The corners of the body are well inside it
+    expect(Math.hypot(TANK_WIDTH / 2, RING_MIDDLE)).toBeLessThan(RING_INSIDE - 5);
+    const points = ring.arcs.flatMap(({ from, to }) =>
+      Array.from({ length: 20 }, (_, i) => from + ((to - from) * i) / 19).map((angle) => [
+        ring.middle.x + Math.cos(angle) * ring.radius,
+        ring.middle.y + Math.sin(angle) * ring.radius
+      ])
+    );
+    // The top of the ring is there, and nothing of it is in the ground or in the cliff
+    const top = (3 * Math.PI) / 2;
+    expect(
+      ring.arcs.some(({ from, to }) => [top, top - 2 * Math.PI].some((angle) => from <= angle && angle <= to))
+    ).toBe(true);
+    expect(points.every(([, y]) => y <= 601)).toBe(true);
+    expect(points.some(([x, y]) => x >= 716 && y >= 582)).toBe(false);
+    expect(points.some(([x]) => x >= 716)).toBe(true);
+    // With no dirt around it is one whole circle
     const sky = Array.from({ length: 1280 }, () => [719, 720]);
-    expect(shieldBlocks({ x: 700, y: 600 }, look, sky)).toHaveLength(ringPixels(15, 1).length);
+    const whole = shieldRing({ x: 700, y: 600 }, look, sky).arcs;
+    expect(whole).toHaveLength(1);
+    expect(whole[0].to - whole[0].from).toBeCloseTo(2 * Math.PI);
   });
 
-  it("is two bars over the tank for a Mag Deflector, each with its ends a pixel lower", () => {
-    // As measured over a tank nine pixels wide: seven pixels in a row and one under each end, twice
-    const bars = barPixels(9);
-    expect(bars).toHaveLength(18);
-    expect(bars.filter(([, y]) => y === -5).map(([x]) => x)).toEqual([-3, -2, -1, 0, 1, 2, 3]);
-    expect(bars.filter(([, y]) => y === -4).map(([x]) => x)).toEqual([-4, 4]);
-    expect(bars.filter(([, y]) => y === -2)).toHaveLength(7);
-    expect(Math.max(...bars.map(([, y]) => y))).toBe(-1);
+  it("over the ground is one arc, also where it runs over the right of the ring", () => {
+    const terrain = Array.from({ length: 1280 }, () => [600, 720]);
+    const arcs = shieldRing({ x: 700, y: 600 }, shieldLook({ shieldMax: 100 }), terrain).arcs;
+    expect(arcs).toHaveLength(1);
+    // From the ground on the right, over the top, to the ground on the left: more than half of the circle, as its
+    // middle is over the ground, up to a piece of it
+    const radius = RING_INSIDE + 1;
+    const half = Math.PI + 2 * Math.asin(RING_MIDDLE / radius);
+    expect(arcs[0].to - arcs[0].from).toBeGreaterThan(half - 0.1);
+    expect(arcs[0].to - arcs[0].from).toBeLessThan(half + 0.1);
+    expect(Math.sin((arcs[0].from + arcs[0].to) / 2)).toBeCloseTo(-1);
+  });
+
+  it("is drawn two pixels clear of the tip of the turret, standing straight up", () => {
+    // The turret turns around the top of the body, over the middle of the ring; it is 3 thick, with a round end
+    expect(RING_INSIDE - (TANK_HEIGHT - RING_MIDDLE + TURRET_LENGTH + 1.5)).toBe(2);
+  });
+
+  it("lifts the name and the energy bar over the ring, as clear of it as of the turret", () => {
+    const none = labelLift({ shield: 0, shieldMax: 0 }, false);
+    expect(none).toBe(TANK_HEIGHT + TURRET_LENGTH);
+    // The bar is 3 high: its bottom is as far over the top of the ring as it is over the tip of the turret
+    const clear = none + 3 - (TANK_HEIGHT + TURRET_LENGTH + 1.5);
+    const thin = labelLift({ shield: 100, shieldMax: 100 }, false);
+    expect(thin + 3 - (RING_MIDDLE + RING_INSIDE + 2)).toBe(clear);
+    expect(labelLift({ shield: 200, shieldMax: 200 }, false)).toBe(thin + 2);
+    // The bars of a Mag Deflector are under the turret, and lift nothing
+    expect(labelLift({ shield: 50, shieldMax: 50, repels: 1.6 }, false)).toBe(none);
+    expect(labelLift({ shield: 100, shieldMax: 100 }, true)).toBeGreaterThanOrEqual(
+      labelLift({ shield: 0, shieldMax: 0 }, true)
+    );
+  });
+
+  it("is thicker for a Heavy Shield, and grows outwards", () => {
+    const sky = Array.from({ length: 1280 }, () => [719, 720]);
+    const thin = shieldRing({ x: 700, y: 600 }, shieldLook({ shieldMax: 100 }), sky);
+    const thick = shieldRing({ x: 700, y: 600 }, shieldLook({ shieldMax: 200 }), sky);
+    expect(thick.width).toBe(4);
+    expect(thick.radius - thick.width / 2).toBe(thin.radius - thin.width / 2);
+  });
+
+  it("is two bars over the tank for a Mag Deflector, each with its ends a pixel of the original lower", () => {
+    const bars = deflectorBars({ x: 700, y: 600, width: 28 });
+    expect(bars).toHaveLength(2);
+    for (const bar of bars) {
+      const [left, , , right] = bar;
+      // As wide as the tank, a pixel short at each end, and the same on each side
+      expect(right[0] - 700).toBe(700 - left[0]);
+      expect(right[0] - left[0]).toBe(26);
+      expect(left[1] - bar[1][1]).toBe(2);
+      expect(right[1]).toBe(left[1]);
+    }
+    // The lower bar stands clear of the top of the tank: its ends are 5 pixels over it
+    expect(Math.max(...bars.flat().map(([, y]) => y))).toBe(600 - TANK_HEIGHT - 5);
   });
 });
 
