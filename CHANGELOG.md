@@ -12,6 +12,14 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.46.0 – 2026-12-10
+
+### Changed
+
+- The settings of a game are in the groups and the order of the menus of the original: Game, Economics, Physics, Landscape, Play options and Weapons, each under its own tab.
+- The names of the settings are in a column, and every value starts at the same place beside it. On a narrow screen the name is above its value.
+- Computers Buy and Fast Computers of single player, and who can join an online game, are among the other settings where the original has their kind.
+
 ## 0.45.0 – 2026-12-10
 
 ### Added

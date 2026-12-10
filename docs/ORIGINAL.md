@@ -24,6 +24,10 @@ Useful keys **(seen)**: in the main menu the highlighted letter of an entry open
 
 The settings are stored in `SCORCH.CFG` under the names in the last column.
 
+**The menus, as measured** (issue 142; screenshots of the original in 640x480, each menu opened from the main menu). The main menu has, from the top: Start, Players, Rounds, Sound..., Hardware..., Economics..., Physics..., Landscape..., Play Options..., Weapons... and Save Changes. Each menu opens as a box of its own over the picture, and the tables below have the settings of each in the order of its box. In a box the value follows its name after a colon, and only the boxes of on and off are in a column at the right edge: the values are not lined up in a column of their own. Sound has Sound and Flight Sounds. Hardware has Graphics Mode, Bios Keyboard, Small Memory, Pointer, Mouse Rate, Firing Delay and Falling Delay, none of which is a setting of a game in SCORCH.
+
+SCORCH shows the settings of a game in the same groups and the same order (`client/components/LobbySettings.tsx`): a tab for each menu, Game (the main menu: the players and the rounds), Economics, Physics, Landscape, Play Options and Weapons, of which one is shown at a time, as one box of the original is open at a time. The names are a column aligned to the right and the values start beside it, which is our own. The settings of our own are where the original has their kind: who can join an online game and the computer players of single player after the players, the size of the field first in Landscape. A setting of the original that SCORCH does not have is left out of its place.
+
 ### Main menu
 
 | Setting | Range  | Default | Key          |
@@ -84,8 +88,8 @@ SCORCH has Sky and Hostile Environment as settings of a game (`settings.sky`, `s
 | ---------------- | ------------------------------------------------ | ---------- | ------------------ |
 | Mode             | Sequential, Synchronous, Simultaneous            | Sequential | `PLAY_MODE`        |
 | Teams            | None, Standard, Corporate, Vicious               | None       | `TEAM_MODE`        |
-| Play Order       | Random, Losers-First, Winners-First, Round-Robin | Random     | `PLAY_ORDER`       |
 | Status Bar       | on/off                                           | off        | `STATUS_BAR`       |
+| Play Order       | Random, Losers-First, Winners-First, Round-Robin | Random     | `PLAY_ORDER`       |
 | Fast Computers   | on/off                                           | off        | `FAST_COMPUTERS`   |
 | Talking Tanks    | Off, Computers, All                              | Off        | `TALKING_TANKS`    |
 | Talk Probability | 0–100                                            | 100        | `TALK_PROBABILITY` |

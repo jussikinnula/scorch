@@ -20,6 +20,9 @@ import { loadHostKey, loadPlayerKey, loadTank } from "../session";
 // of the WebSocket API are the others.
 vi.setConfig({ testTimeout: 15000 });
 const FIND = { timeout: 5000 };
+
+/** Opens a group of the settings: one group is shown at a time, under its tab. */
+const openGroup = (name: string) => fireEvent.click(screen.getByRole("tab", { name }));
 /** A destroyed tank explodes a while later, and only then is the round over. */
 const ROUND_OVER = { timeout: 12000 };
 
@@ -73,6 +76,7 @@ describe("a hotseat game", () => {
 
     /** Chooses the live mode in the lobby, for a test that fires without waiting for a turn. */
     const chooseLive = async () => {
+      openGroup("Play options");
       fireEvent.click(screen.getByRole("button", { name: "Live" }));
       await vi.waitFor(
         () => expect(screen.getByRole("button", { name: "Live" })).toHaveAttribute("aria-pressed", "true"),
@@ -90,6 +94,7 @@ describe("a hotseat game", () => {
     it("sets the strongest wind, and shows the wind of a round on the screen and on a phone", async () => {
       await start();
       const token = await shownToken();
+      openGroup("Landscape");
       expect(screen.getByLabelText("Wind at most")).toHaveTextContent("None");
       for (let clicks = 0; clicks < 10; clicks++) fireEvent.click(screen.getByRole("button", { name: "More wind" }));
       await vi.waitFor(() => expect(screen.getByLabelText("Wind at most")).toHaveTextContent("500"), FIND);
@@ -110,6 +115,7 @@ describe("a hotseat game", () => {
       await start();
       const controllers = [await join("Ann"), await join("Bob")];
       await screen.findByText("2 of 8 players", {}, FIND);
+      openGroup("Play options");
       expect(screen.getByRole("button", { name: "Classic" })).toHaveAttribute("aria-pressed", "true");
       fireEvent.click(screen.getByRole("button", { name: "Start the game" }));
 
@@ -170,6 +176,7 @@ describe("a hotseat game", () => {
       await screen.findByText("2 of 8 players", {}, FIND);
       // Without teams nothing tells of them
       expect(screen.queryByTitle("Team Vanguard")).toBeNull();
+      openGroup("Play options");
       const teams = screen.getByRole("group", { name: "Teams" });
       fireEvent.click(within(teams).getByRole("button", { name: "Standard" }));
       // Those who join are put in the two teams by turns
@@ -955,6 +962,7 @@ describe("a hotseat game", () => {
       await vi.waitFor(() => expect(button).toBeEnabled(), FIND);
       fireEvent.click(button);
       await screen.findByRole("heading", { name: "Waiting for players" }, FIND);
+      openGroup("Economics");
       expect(screen.getByLabelText("Cash at start")).toHaveTextContent("$0");
       fireEvent.click(screen.getByRole("button", { name: "More cash" }));
       fireEvent.click(screen.getByRole("button", { name: "More cash" }));
@@ -995,8 +1003,11 @@ describe("a hotseat game", () => {
       fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Ann" } });
       fireEvent.click(screen.getByRole("button", { name: visibility }));
       // The settings are chosen before the game is created.
+      openGroup("Play options");
       fireEvent.click(screen.getByRole("button", { name: "Live" }));
+      openGroup("Landscape");
       for (let clicks = 0; clicks < 4; clicks++) fireEvent.click(screen.getByRole("button", { name: "Less wind" }));
+      openGroup("Game");
       for (let clicks = 0; clicks < 10 - rounds; clicks++)
         fireEvent.click(screen.getByRole("button", { name: "Fewer rounds" }));
       expect(screen.getByLabelText("Rounds")).toHaveTextContent(String(rounds));

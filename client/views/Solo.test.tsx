@@ -13,10 +13,12 @@ describe("the teams of single player", () => {
     expect(screen.queryByRole("group", { name: "Your team" })).toBeNull();
     expect(screen.queryByLabelText("Team of computer 1")).toBeNull();
 
+    fireEvent.click(screen.getByRole("tab", { name: "Play options" }));
     fireEvent.click(within(screen.getByRole("group", { name: "Teams" })).getByRole("button", { name: "Standard" }));
     const own = screen.getByRole("group", { name: "Your team" });
     expect(within(own).getByRole("button", { name: "Team Vanguard" })).toHaveAttribute("aria-pressed", "true");
     // The computer players are in the two teams by turns, so that a new game has two even sides
+    fireEvent.click(screen.getByRole("tab", { name: "Game" }));
     const teams = [1, 2, 3].map((number) => screen.getByLabelText<HTMLSelectElement>(`Team of computer ${number}`));
     expect(teams.map((select) => select.selectedOptions[0].textContent)).toEqual([
       "Team Aegis",

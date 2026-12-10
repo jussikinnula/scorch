@@ -6,6 +6,9 @@ import { defaultSettings } from "../../shared/protocol";
 import LobbySettings from "./LobbySettings";
 import { describeSettings } from "./SettingsSummary";
 
+/** Opens a group of the settings: one group is shown at a time, under its tab. */
+const openGroup = (name: string) => fireEvent.click(screen.getByRole("tab", { name }));
+
 describe("the size of the explosions in the settings", () => {
   afterEach(cleanup);
 
@@ -13,6 +16,7 @@ describe("the size of the explosions in the settings", () => {
     const settings = defaultSettings();
     const change = vi.fn();
     render(<LobbySettings settings={settings} players={1} current={() => settings} change={change} />);
+    openGroup("Weapons");
     const group = screen.getByRole("group", { name: "Explosions" });
     expect(within(group).getByRole("button", { name: "Normal" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(within(group).getByRole("button", { name: "Large" }));
@@ -32,6 +36,7 @@ describe("the walls in the settings", () => {
     const settings = defaultSettings();
     const change = vi.fn();
     render(<LobbySettings settings={settings} players={1} current={() => settings} change={change} />);
+    openGroup("Physics");
     const group = screen.getByRole("group", { name: "Walls" });
     expect(
       within(group)
@@ -52,6 +57,7 @@ describe("the air viscosity in the settings", () => {
     const { rerender } = render(
       <LobbySettings settings={settings} players={1} current={() => settings} change={change} />
     );
+    openGroup("Physics");
     expect(screen.getByRole("button", { name: "Thinner air" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Thicker air" }));
     expect(change).toHaveBeenCalledWith({ viscosity: 1 });
@@ -72,6 +78,7 @@ describe("the gravity in the settings", () => {
     const { rerender } = render(
       <LobbySettings settings={settings} players={1} current={() => settings} change={change} />
     );
+    openGroup("Physics");
     expect(screen.getByLabelText("Gravity")).toHaveTextContent("0.2");
     fireEvent.click(screen.getByRole("button", { name: "More gravity" }));
     expect(change).toHaveBeenLastCalledWith({ gravity: 0.3 });
@@ -95,6 +102,7 @@ describe("tunneling in the settings", () => {
     const settings = { ...defaultSettings(), viscosity: 5 };
     const change = vi.fn();
     render(<LobbySettings settings={settings} players={1} current={() => settings} change={change} />);
+    openGroup("Weapons");
     fireEvent.click(within(screen.getByRole("group", { name: "Tunneling" })).getByRole("button", { name: "Off" }));
     expect(change).toHaveBeenCalledWith({ tunnelling: false });
   });
@@ -109,6 +117,7 @@ describe("how far the borders extend in the settings", () => {
     const { rerender } = render(
       <LobbySettings settings={settings} players={1} current={() => settings} change={change} />
     );
+    openGroup("Physics");
     expect(screen.getByLabelText("Borders extend")).toHaveTextContent("75");
     fireEvent.click(screen.getByRole("button", { name: "Borders extend more" }));
     expect(change).toHaveBeenLastCalledWith({ borders: 150 });
@@ -134,6 +143,7 @@ describe("the play order in the settings", () => {
     const { rerender } = render(
       <LobbySettings settings={settings} players={1} current={() => settings} change={change} />
     );
+    openGroup("Play options");
     const group = screen.getByRole("group", { name: "Play order" });
     expect(
       within(group)
@@ -157,6 +167,7 @@ describe("the play order in the settings", () => {
     const { rerender } = render(
       <LobbySettings settings={settings} players={1} current={() => settings} change={change} />
     );
+    openGroup("Play options");
     const group = screen.getByRole("group", { name: "Turns" });
     expect(
       within(group)
@@ -183,6 +194,7 @@ describe("the sky, the bomb icon and the useless items in the settings", () => {
     const settings = defaultSettings();
     const change = vi.fn();
     render(<LobbySettings settings={settings} players={1} current={() => settings} change={change} />);
+    openGroup("Landscape");
     const group = screen.getByRole("group", { name: "Sky" });
     expect(
       within(group)
@@ -198,10 +210,12 @@ describe("the sky, the bomb icon and the useless items in the settings", () => {
     const settings = defaultSettings();
     const change = vi.fn();
     render(<LobbySettings settings={settings} players={1} current={() => settings} change={change} />);
+    openGroup("Landscape");
     const hostile = screen.getByRole("group", { name: "Hostile environment" });
     expect(within(hostile).getByRole("button", { name: "On" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(within(hostile).getByRole("button", { name: "Off" }));
     expect(change).toHaveBeenCalledWith({ hostile: false });
+    openGroup("Weapons");
     const icon = screen.getByRole("group", { name: "Bomb icon" });
     expect(within(icon).getByRole("button", { name: "Big" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(within(icon).getByRole("button", { name: "Invisible" }));
@@ -216,6 +230,7 @@ describe("the sky, the bomb icon and the useless items in the settings", () => {
     const settings = defaultSettings();
     const change = vi.fn();
     render(<LobbySettings settings={settings} players={1} current={() => settings} change={change} />);
+    openGroup("Economics");
     const market = screen.getByRole("group", { name: "Free market" });
     expect(within(market).getByRole("button", { name: "Off" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(within(market).getByRole("button", { name: "On" }));
@@ -228,6 +243,7 @@ describe("the sky, the bomb icon and the useless items in the settings", () => {
     const settings = defaultSettings();
     const change = vi.fn();
     render(<LobbySettings settings={settings} players={1} current={() => settings} change={change} />);
+    openGroup("Landscape");
     const field = screen.getByRole("group", { name: "Field" });
     expect(within(field).getByRole("button", { name: "Large" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(within(field).getByRole("button", { name: "Small" }));
@@ -253,6 +269,7 @@ describe("Extra Dirt in the settings", () => {
     const settings = defaultSettings();
     const change = vi.fn();
     render(<LobbySettings settings={settings} players={1} current={() => settings} change={change} />);
+    openGroup("Weapons");
     const group = screen.getByRole("group", { name: "Extra dirt" });
     expect(within(group).getByRole("button", { name: "Off" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(within(group).getByRole("button", { name: "On" }));
@@ -277,6 +294,7 @@ describe("the Talking Tanks in the settings", () => {
     const settings = defaultSettings();
     const change = vi.fn();
     render(<LobbySettings settings={settings} players={1} current={() => settings} change={change} />);
+    openGroup("Play options");
     const group = screen.getByRole("group", { name: "Talking tanks" });
     expect(names()).toEqual(["Off", "All"]);
     expect(within(group).getByRole("button", { name: "Off" })).toHaveAttribute("aria-pressed", "true");
@@ -288,6 +306,7 @@ describe("the Talking Tanks in the settings", () => {
     const settings = defaultSettings();
     const change = vi.fn();
     render(<LobbySettings settings={settings} players={1} current={() => settings} change={change} solo />);
+    openGroup("Play options");
     const group = screen.getByRole("group", { name: "Talking tanks" });
     expect(names()).toEqual(["Off", "Computers", "All"]);
     expect(within(group).getByRole("button", { name: "Off" })).toHaveAttribute("aria-pressed", "true");
@@ -301,6 +320,7 @@ describe("the Talking Tanks in the settings", () => {
     const { rerender } = render(
       <LobbySettings settings={settings} players={1} current={() => settings} change={change} />
     );
+    openGroup("Play options");
     // Nothing to set while no tank talks
     expect(screen.queryByRole("button", { name: "Tanks talk less often" })).not.toBeInTheDocument();
     const talking = { ...settings, talkingTanks: "all" as const };
@@ -336,6 +356,7 @@ describe("the teams in the settings", () => {
     const { rerender } = render(
       <LobbySettings settings={settings} players={1} current={() => settings} change={change} />
     );
+    openGroup("Play options");
     const group = screen.getByRole("group", { name: "Teams" });
     expect(
       within(group)
@@ -354,5 +375,83 @@ describe("the teams in the settings", () => {
   it("are told among the settings of a game only when there are teams", () => {
     expect(describeSettings(defaultSettings()).join()).not.toContain("teams");
     expect(describeSettings({ ...defaultSettings(), teams: "vicious" })).toContain("vicious teams");
+  });
+});
+
+describe("the groups of the settings", () => {
+  afterEach(cleanup);
+
+  const shown = () =>
+    [...screen.getByRole("tabpanel").querySelectorAll(":scope > .stepper > span:first-child")].map(
+      (label) => label.textContent
+    );
+
+  it("are the menus of the original, in its order, with the settings in the order of each menu", () => {
+    const settings = { ...defaultSettings(), talkingTanks: "all" as const };
+    render(<LobbySettings settings={settings} players={1} current={() => settings} change={vi.fn()} />);
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "Game",
+      "Economics",
+      "Physics",
+      "Landscape",
+      "Play options",
+      "Weapons"
+    ]);
+    // The main menu of the original is first
+    expect(screen.getByRole("tab", { name: "Game" })).toHaveAttribute("aria-selected", "true");
+    expect(shown()).toEqual(["Players at most", "Rounds"]);
+    openGroup("Economics");
+    expect(screen.getByRole("tab", { name: "Economics" })).toHaveAttribute("aria-selected", "true");
+    expect(shown()).toEqual(["Interest", "Cash at start", "Free market", "Scoring"]);
+    openGroup("Physics");
+    expect(shown()).toEqual(["Air viscosity", "Gravity", "Suspend dirt", "Borders extend", "Walls"]);
+    // The size of the field is our own, first of the land
+    openGroup("Landscape");
+    expect(shown()).toEqual(["Field", "Sky", "Wind at most", "Changing wind", "Hostile environment"]);
+    openGroup("Play options");
+    expect(shown()).toEqual(["Turns", "Teams", "Play order", "Talking tanks", "Talk probability"]);
+    openGroup("Weapons");
+    expect(shown()).toEqual([
+      "Arms level",
+      "Bomb icon",
+      "Tunneling",
+      "Explosions",
+      "Trace paths",
+      "Extra dirt",
+      "Useless items"
+    ]);
+  });
+
+  it("have the settings of the page where the original has their kind", () => {
+    const settings = defaultSettings();
+    render(
+      <LobbySettings
+        settings={settings}
+        players={1}
+        current={() => settings}
+        change={vi.fn()}
+        solo
+        game={
+          <div className="stepper">
+            <span>Computer players</span>
+          </div>
+        }
+        economics={
+          <div className="stepper">
+            <span>Computers buy</span>
+          </div>
+        }
+        playOptions={
+          <div className="stepper">
+            <span>Fast computers</span>
+          </div>
+        }
+      />
+    );
+    expect(shown()).toEqual(["Computer opponents", "Computer players", "Rounds"]);
+    openGroup("Economics");
+    expect(shown()).toEqual(["Interest", "Cash at start", "Computers buy", "Free market", "Scoring"]);
+    openGroup("Play options");
+    expect(shown()).toEqual(["Turns", "Teams", "Play order", "Fast computers", "Talking tanks"]);
   });
 });

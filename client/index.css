@@ -3736,3 +3736,119 @@ select option,
     margin-top: 0.5rem;
   }
 }
+
+/* The settings of a game: the menus of the original are tabs over a page of settings, as each of its menus opens
+   by itself. On the page the names of the settings are a column aligned to the right, and every value starts at
+   the same place beside it; a choice of many that goes on to the next row starts there too. */
+.settings {
+  width: 100%;
+  max-width: 52rem;
+  container-type: inline-size;
+}
+
+/* The settings have the width of their page, not of what is in them: the page they are on and its column stretch
+   to hold them */
+.home__online:has(.settings) {
+  max-width: 52rem;
+}
+
+.screen__controls:has(.settings) {
+  align-self: stretch;
+}
+
+.settings__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0 0.25rem;
+}
+
+.settings__tab {
+  padding: 0.4rem 0.9rem;
+  border: 2px solid;
+  border-color: var(--metal-light) var(--metal-dark) var(--metal-dark) var(--metal-light);
+  border-bottom: 0;
+  border-radius: 0;
+  background: #9a9a9a;
+  color: #000;
+  font: inherit;
+  cursor: pointer;
+}
+
+.settings__tab--chosen {
+  background: transparent;
+  box-shadow: inset 0 3px 0 var(--lamp-amber, #e8b23a);
+}
+
+.settings__page {
+  --label: 20ch;
+  --label-gap: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.9rem;
+  /* As high as the page with the most settings, so that what is under the settings stays where it is when another
+     tab is chosen */
+  min-height: 25rem;
+  padding: 1rem 1rem 1.25rem 0.75rem;
+  border: 2px solid;
+  border-color: var(--metal-light) var(--metal-dark) var(--metal-dark) var(--metal-light);
+}
+
+.settings__page > .stepper {
+  flex-wrap: wrap;
+  row-gap: 0.4rem;
+  padding-left: calc(var(--label) + var(--label-gap));
+}
+
+.settings__page > .stepper > span:first-child {
+  flex: none;
+  width: var(--label);
+  margin-left: calc(-1 * (var(--label) + var(--label-gap)));
+  text-align: right;
+}
+
+.settings__page > .note {
+  margin: -0.4rem 0 0;
+  padding-left: calc(var(--label) + var(--label-gap));
+}
+
+/* The computer players of single player: each its own row, with its name in the column of the names */
+.settings__page .solo__kinds {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.settings__page .solo__kind {
+  flex-wrap: wrap;
+  gap: 0.4rem var(--label-gap);
+}
+
+.settings__page .solo__kind > span {
+  flex: none;
+  width: var(--label);
+  text-align: right;
+}
+
+/* Where the two columns do not fit, as on a phone held upright, the name of a setting is above its value */
+@container (max-width: 34rem) {
+  .settings__page > .stepper,
+  .settings__page > .note {
+    padding-left: 0;
+  }
+
+  .settings__page > .stepper > span:first-child,
+  .settings__page .solo__kind > span {
+    width: 100%;
+    margin-left: 0;
+    text-align: left;
+  }
+
+  .settings__page {
+    min-height: 0;
+  }
+
+  .settings__page > .note {
+    margin-top: -0.6rem;
+  }
+}
