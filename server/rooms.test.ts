@@ -1048,6 +1048,22 @@ describe("Rooms", () => {
       expect(last(again, "field").field.terrain).toEqual(last(screen, "field").field.terrain);
     });
 
+    it("gives a screen that returns the dirt that Napalm blackened while it was away", () => {
+      const { screen, ann } = startGame();
+      const { room, hostKey } = last(screen, "created");
+      rooms.disconnect(screen);
+      rooms.handle(ann, { type: "weapon", weapon: "napalm" });
+      rooms.handle(ann, { type: "aim", angle: 85, power: 300 });
+      rooms.handle(ann, { type: "fire" });
+      vi.advanceTimersByTime(15000);
+
+      const again = member("screen again");
+      rooms.handle(again, { type: "host", room, hostKey });
+      const burnt = last(again, "field").field.burnt;
+      expect(burnt).toBeDefined();
+      expect(burnt!.some((marks: number[]) => marks.length > 0)).toBe(true);
+    });
+
     it("gives a controller that returns the aim of its tank", () => {
       const { ann } = startGame();
       rooms.handle(ann, { type: "aim", angle: 33, power: 720 });
@@ -1385,11 +1401,11 @@ describe("Rooms", () => {
       vi.advanceTimersByTime(15000);
       // All of it spills at once, as in the original
       expect(all(screen, "burn")).toHaveLength(1);
-      // The tanks are told again when it has burned, though the dirt did not change: their energy is shown from that
+      // The tanks are told again when it has burned, with the dirt it blackened: their energy is shown from that
       const after = last(screen, "terrain");
-      expect(after.changes).toEqual([]);
-      expect(after.tanks).toHaveLength(2);
       const burn = last(screen, "burn");
+      expect(after.changes).toEqual([{ op: "scorch", x: burn.x, depths: burn.depths }]);
+      expect(after.tanks).toHaveLength(2);
       expect(burn.weapon).toBe("napalm");
       expect(burn.depths.reduce((sum, depth) => sum + depth, 0)).toBeGreaterThan(0);
       expect(burn.depths[0]).toBeGreaterThan(0);

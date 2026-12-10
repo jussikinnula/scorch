@@ -32,7 +32,7 @@ import {
   WeaponKind,
   WEAPONS
 } from "../weapons";
-import { flow, groundAt, isDirt, standBelow, TerrainOp, applyTerrainOp } from "./terrain";
+import { changeTerrain, flow, groundAt, isDirt, standBelow, TerrainOp } from "./terrain";
 
 /**
  * The flight of the projectiles.
@@ -756,7 +756,7 @@ function laser(field: FieldState, weapon: Weapon, shot: Shot, events: ShotEvent[
  * Spills Napalm that has landed: all of it at once, as in the original (docs/ORIGINAL.md, "Napalm"),
  * flowing over the ground like a liquid, downhill and into the holes, and burning where it lies. It
  * takes energy from the tanks by how deep it lies on them, so a tank in a hollow is hurt the most.
- * The dirt does not burn.
+ * The dirt does not burn away, but it is blackened where the Napalm lies, as in the original.
  *
  * @returns Null: nothing of it is left to spill.
  */
@@ -768,8 +768,10 @@ function spillShot(field: FieldState, shot: Shot, weapon: Weapon, events: ShotEv
   const from = depths.findIndex((depth) => depth > 0);
   let to = depths.length - 1;
   while (to > from && depths[to] === 0) to--;
+  const burns: TerrainOp[] = [];
   if (from >= 0) {
     events.push({ event: "burn", id: shot.id, x: from, depths: depths.slice(from, to + 1), weapon: weapon.id });
+    burns.push({ op: "scorch", x: from, depths: depths.slice(from, to + 1) });
     // The turn goes on while it burns
     seenFor(world, shot, BURN_TIME);
   }
@@ -783,7 +785,7 @@ function spillShot(field: FieldState, shot: Shot, weapon: Weapon, events: ShotEv
     }
     return Math.min(weapon.damage, Math.round((weapon.damage * deepest) / NAPALM_DEEP));
   };
-  changeField(field, [], { to: taken }, shot.owner, events, world);
+  changeField(field, burns, { to: taken }, shot.owner, events, world);
   return null;
 }
 
@@ -977,7 +979,7 @@ function changeField(
   world: World,
   delayFalls = false
 ) {
-  ops.forEach((op) => applyTerrainOp(field.terrain, op, field.height));
+  ops.forEach((op) => changeTerrain(field, op));
   for (const tank of field.tanks) {
     const amount = harm ? blastDamage(tank, harm, by, events) : 0;
     // A tank falls with the ground under it, and the fall hurts it. Dirt that lands on it does not lift it.
@@ -1473,7 +1475,7 @@ function stepOnce(
     if (shot.settlement) {
       const { steps, crater, harm } = shot.settlement;
       if (crater && crater.at === steps - 1) {
-        applyTerrainOp(field.terrain, crater.op, field.height);
+        changeTerrain(field, crater.op);
         events.push({ event: "terrain", ops: [crater.op] });
       }
       if (harm && steps === 1) {

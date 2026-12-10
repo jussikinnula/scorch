@@ -31,6 +31,7 @@ import {
   pulseBands,
   placeShots,
   pointOnField,
+  burntShade,
   deflectorBars,
   labelLift,
   RING_INSIDE,
@@ -569,6 +570,21 @@ describe("the look of a shield", () => {
     }
     // The lower bar stands clear of the top of the tank: its ends are 5 pixels over it
     expect(Math.max(...bars.flat().map(([, y]) => y))).toBe(600 - TANK_HEIGHT - 5);
+  });
+});
+
+describe("the burnt dirt", () => {
+  it("is speckled in five darker shades, the same on every drawing, with some of it left as it was", () => {
+    const shades = Array.from({ length: 4000 }, (_, i) => burntShade(2 * (i % 40), 2 * Math.floor(i / 40)));
+    const count = (shade: number) => shades.filter((value) => value === shade).length;
+    // About three of four are darkened, in shades from 1, the darkest, to 5
+    expect(count(0) / shades.length).toBeGreaterThan(0.2);
+    expect(count(0) / shades.length).toBeLessThan(0.3);
+    for (let shade = 1; shade <= 5; shade++) expect(count(shade)).toBeGreaterThan(400);
+    expect(shades.every((shade) => Number.isInteger(shade) && shade >= 0 && shade <= 5)).toBe(true);
+    expect(burntShade(611, 333)).toBe(burntShade(611, 333));
+    // A speckle is a pixel of the original, two of the field each way
+    expect(burntShade(610, 332)).toBe(burntShade(611, 333));
   });
 });
 

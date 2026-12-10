@@ -239,6 +239,71 @@ export function pour(terrain: Terrain, x: number, amount: number, height: number
   });
 }
 
+/** What of a range of y, from (inclusive) to (exclusive), is in the dirt of a column: as pairs, from the top down. */
+function inDirt(column: number[], from: number, to: number) {
+  const inside: number[] = [];
+  for (let i = 0; i + 1 < column.length; i += 2) {
+    const [top, bottom] = [Math.max(from, column[i]), Math.min(to, column[i + 1])];
+    if (top < bottom) inside.push(top, bottom);
+  }
+  return inside;
+}
+
+/**
+ * How far from Napalm the dirt is blackened, in pixels: 3 pixels of the original. The original leaves a speckled
+ * band a few of its pixels deep along the ground it burned on, the whole side of a steep slope and a thin line at
+ * the bottom of a pool (docs/ORIGINAL.md, "Napalm"). Our own value, from what was seen.
+ */
+export const SCORCH_REACH = 6;
+
+/**
+ * Blackens the dirt that burning Napalm lies on: every pixel of dirt within the reach of a pixel of it, also
+ * beside and under it. The marks are kept in burnt, in the form of the terrain, and are only ever in the dirt.
+ *
+ * @param depths How deep the Napalm lies on each column from x to the right, on the ground of the terrain.
+ */
+export function scorch(terrain: Terrain, burnt: Terrain, x: number, depths: number[]) {
+  const top = (column: number) => terrain[column]?.[0];
+  for (let column = x - SCORCH_REACH; column < x + depths.length + SCORCH_REACH; column++) {
+    if (!terrain[column] || terrain[column].length === 0) continue;
+    let marked = burnt[column] ?? [];
+    for (let lies = column - SCORCH_REACH; lies <= column + SCORCH_REACH; lies++) {
+      const depth = depths[lies - x] ?? 0;
+      const ground = top(lies);
+      if (depth <= 0 || ground === undefined) continue;
+      const inside = inDirt(terrain[column], ground - depth - SCORCH_REACH, ground + SCORCH_REACH);
+      for (let i = 0; i + 1 < inside.length; i += 2) marked = fillColumn(marked, inside[i], inside[i + 1]);
+    }
+    burnt[column] = marked;
+  }
+}
+
+/**
+ * Moves the marks of the burnt dirt of each column down with the dirt they are in, as the terrain is settled:
+ * to be called with the terrain before it is settled.
+ */
+function settleBurnt(terrain: Terrain, burnt: Terrain, height: number) {
+  burnt.forEach((marks, x) => {
+    const column = terrain[x] ?? [];
+    if (!marks || marks.length === 0) return;
+    // A pixel of dirt lands as high over the bottom as there is dirt at it and under it
+    const under = (y: number) => {
+      let dirt = 0;
+      for (let i = 0; i + 1 < column.length; i += 2) dirt += Math.max(0, column[i + 1] - Math.max(y, column[i]));
+      return dirt;
+    };
+    let moved: number[] = [];
+    for (let i = 0; i + 1 < marks.length; i += 2) {
+      const inside = inDirt(column, marks[i], marks[i + 1]);
+      for (let k = 0; k + 1 < inside.length; k += 2) {
+        const from = height - under(inside[k]);
+        moved = fillColumn(moved, from, from + inside[k + 1] - inside[k]);
+      }
+    }
+    burnt[x] = moved;
+  });
+}
+
 /** Lets the dirt fall: after it each column is one pile on the bottom of the field, of all its dirt. */
 export function settle(terrain: Terrain, height: number) {
   terrain.forEach((column, x) => {
@@ -249,10 +314,29 @@ export function settle(terrain: Terrain, height: number) {
   });
 }
 
-/** Makes a change to the terrain. */
-export function applyTerrainOp(terrain: Terrain, op: TerrainOp, height: number) {
-  if (op.op === "carve") carve(terrain, op.x, op.y, op.r);
-  else if (op.op === "fill") fill(terrain, op.x, op.y, op.r, height);
+/**
+ * Makes a change to the terrain, and to the marks of the dirt that Napalm has burnt, which go with the dirt: they
+ * are blown away with it and fall with it. Without the marks a change that would make some leaves them out.
+ */
+export function applyTerrainOp(terrain: Terrain, op: TerrainOp, height: number, burnt?: Terrain) {
+  if (op.op === "carve") {
+    carve(terrain, op.x, op.y, op.r);
+    if (burnt) carve(burnt, op.x, op.y, op.r);
+  } else if (op.op === "fill") fill(terrain, op.x, op.y, op.r, height);
   else if (op.op === "pour") pour(terrain, op.x, op.amount, height);
-  else settle(terrain, height);
+  else if (op.op === "scorch") {
+    if (burnt) scorch(terrain, burnt, op.x, op.depths);
+  } else {
+    if (burnt) settleBurnt(terrain, burnt, height);
+    settle(terrain, height);
+  }
+}
+
+/**
+ * Makes a change to the dirt of a field: to its terrain, and to the marks of its burnt dirt, which it gets with
+ * the first of them.
+ */
+export function changeTerrain(field: { terrain: Terrain; height: number; burnt?: Terrain }, op: TerrainOp) {
+  if (op.op === "scorch" && !field.burnt) field.burnt = field.terrain.map(() => []);
+  applyTerrainOp(field.terrain, op, field.height, field.burnt);
 }
