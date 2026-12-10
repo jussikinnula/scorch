@@ -260,6 +260,10 @@ Designed for portrait and one thumb:
 - A fire button, which in the live mode shows how the reload proceeds. The other controls work during the reload.
 - With fuel: two buttons that move the tank to the left and to the right while they are held, with the fuel left between them.
 - One's own energy, money and the wind are visible; in the classic mode a clear "your turn" state and a vibration.
+- Held sideways, the dial with the angle and the power is at the left and the turn, the weapon and FIRE at the right, so that a shot needs no scrolling.
+
+A phone that shows the field too (an online game or single player) has the controls as a panel of rows (`client/index.css`, "Phones"): the name and the turn, the power and the angle with their buttons at the edges of the panel, the weapon, FIRE, and after them what is needed less often. Held upright, the field is at the top and the panel under it over the whole width; held sideways, the field is at the left and the panel beside it. The buttons that are held or pressed often are at least 44 pixels, and the panel scrolls when the screen is too short for all of it. The shop of a phone held sideways has the money, the pages and Ready as a column at the left and the list over the whole height beside them.
+
 - When dead: a text field for the speech bubbles.
 - Later (phase 5): the controller shows the damage of one's own tank. The picture of the tank gets holes, scratches and wreckage as the energy goes down, and a DANGER light blinks on the gauges when the damage is critical.
 - The screen is kept awake (Wake Lock), because the player looks at the TV for long stretches.
