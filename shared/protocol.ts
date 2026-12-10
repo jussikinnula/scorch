@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 42;
+export const PROTOCOL_VERSION = 43;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -215,6 +215,11 @@ export const DEFAULT_TALK_PROBABILITY = 100;
 export interface RoomSettings {
   /** The room is full, and in the lobby the game starts by itself, when this many have joined. */
   maxPlayers: number;
+  /**
+   * How large the playing field is (FIELD_SIZES; the size itself is in shared/sim/field.ts). Only the room there
+   * is changes: the tanks, the explosions and the speeds are the same on every field.
+   */
+  fieldSize: FieldSize;
   /** How many rounds the game has. */
   rounds: number;
   turns: TurnMode;
@@ -339,6 +344,7 @@ export interface PlayerInfo {
 /** The settings of a new room: those of the original where it has them. */
 export const defaultSettings = (): RoomSettings => ({
   maxPlayers: DEFAULT_MAX_PLAYERS,
+  fieldSize: "large",
   rounds: DEFAULT_ROUNDS,
   turns: "classic",
   maxWind: DEFAULT_MAX_WIND,
@@ -533,6 +539,10 @@ export type SkySetting = (typeof SKY_SETTINGS)[number];
  */
 export const BOMB_ICONS = ["invisible", "small", "big"] as const;
 export type BombIcon = (typeof BOMB_ICONS)[number];
+
+/** The sizes of the playing field, from the smallest. Large is the field the game always had. */
+export const FIELD_SIZES = ["small", "medium", "large", "huge"] as const;
+export type FieldSize = (typeof FIELD_SIZES)[number];
 export const GROUND_PALETTES = ["earth", "sand", "grass", "snow", "rock"] as const;
 
 export interface Scenery {
@@ -840,6 +850,7 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
   if (typeof value !== "object" || value === null) return false;
   const {
     maxPlayers,
+    fieldSize,
     rounds,
     turns,
     maxWind,
@@ -869,6 +880,7 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
   } = value as RoomSettings;
   return (
     isInteger(maxPlayers, MIN_PLAYERS, MAX_PLAYERS) &&
+    FIELD_SIZES.includes(fieldSize) &&
     isInteger(rounds, MIN_ROUNDS, MAX_ROUNDS) &&
     isInteger(maxWind, 0, MAX_WIND) &&
     isInteger(cash, 0, MAX_CASH) &&

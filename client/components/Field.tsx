@@ -1071,11 +1071,12 @@ const TAIL_LENGTH = 14;
 
 /**
  * Where on the edge of the field a projectile that is outside it is shown: straight below one that
- * is above the field, and level with one that is past a side. Null for one that is on the field.
+ * is above the field, and level with one that is past a side. Null for one that is on the field, which is as wide
+ * as told.
  */
-export function atEdge(shot: { x: number; y: number }, margin = 2) {
-  if (shot.x >= 0 && shot.x <= FIELD_WIDTH && shot.y >= 0) return null;
-  return { x: Math.min(FIELD_WIDTH - margin, Math.max(margin, shot.x)), y: Math.max(margin, shot.y) };
+export function atEdge(shot: { x: number; y: number }, margin = 2, width = FIELD_WIDTH) {
+  if (shot.x >= 0 && shot.x <= width && shot.y >= 0) return null;
+  return { x: Math.min(width - margin, Math.max(margin, shot.x)), y: Math.max(margin, shot.y) };
 }
 
 /**
@@ -1278,7 +1279,13 @@ export function lightningShown(age: number): [number, number] {
   return [Math.min(1, Math.max(0, (part - 0.7) / 0.3)), Math.min(1, part / 0.15)];
 }
 
-function drawBeams(context: CanvasRenderingContext2D, action: Action, now: number, minDot: number) {
+function drawBeams(
+  context: CanvasRenderingContext2D,
+  action: Action,
+  now: number,
+  minDot: number,
+  fieldWidth = FIELD_WIDTH
+) {
   action.beams = action.beams.filter(
     (beam) => now - beam.at < (beam.death ? DEATH_BEAM_TIME : beam.lightning ? LIGHTNING_TIME : BEAM_TIME)
   );
@@ -1295,7 +1302,7 @@ function drawBeams(context: CanvasRenderingContext2D, action: Action, now: numbe
       const height = beam.y2 - beam.y1;
       context.save();
       context.beginPath();
-      context.rect(0, beam.y1 + height * from, FIELD_WIDTH, height * (to - from) + width / 2);
+      context.rect(0, beam.y1 + height * from, fieldWidth, height * (to - from) + width / 2);
       context.clip();
       context.strokeStyle = LIGHTNING_COLOR;
       context.lineWidth = width;
@@ -1500,7 +1507,8 @@ function drawAction(
   now: number,
   minDot: number,
   bombIcon: BombIcon = "big",
-  scale?: ExplosionScale
+  scale?: ExplosionScale,
+  fieldWidth = FIELD_WIDTH
 ) {
   const shots = placeShots(action, now);
   sweepPartTraces(action, shots, now);
@@ -1535,7 +1543,7 @@ function drawAction(
       continue;
     }
     const radius = Math.max(2, minDot);
-    const edge = atEdge(shot, radius);
+    const edge = atEdge(shot, radius, fieldWidth);
     if (edge) {
       // Outside the field, above it or past a side: a white dot on the edge shows where it is going, as in the original
       tails.delete(shot.id);
@@ -1869,8 +1877,8 @@ export default function Field({
       const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;
       if (action) {
         drawBurns(context, action, field.terrain, field.height, now);
-        drawBeams(context, action, now, minDot);
-        drawAction(context, action, tails.current, now, minDot, field.bombIcon, field.scale);
+        drawBeams(context, action, now, minDot, field.width);
+        drawAction(context, action, tails.current, now, minDot, field.bombIcon, field.scale, field.width);
       }
       if (mark) drawMark(context, mark, now, minDot);
       if (bubbles) drawBubbles(context, seen, bubbles);

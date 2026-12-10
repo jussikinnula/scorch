@@ -76,6 +76,8 @@ Some skies attack by themselves (lightning in Stormy) when Hostile Environment i
 
 SCORCH has Sky and Hostile Environment as settings of a game (`settings.sky`, `settings.hostile`). The sky is Random or one of Plain, Stormy, Stars, Shaded, Sunset and Black; a random sky is never Black, as the manual says and as was seen. The Cavern is not there yet. With Hostile Environment off the lightning of a storm strikes as before and takes no energy.
 
+**The size of the field is a setting of our own** (`settings.fieldSize`, issue 31). The original has no such setting: its field is as large as the screen of the graphics mode it runs in (`GRAPHICS_MODE`), and what else a mode changes was measured only where this document says so. The large field (1280 × 720) is the one that follows 640x480 of the original, two pixels of ours to one of its; small, medium and huge are 0.5, 0.75 and 1.25 times that in both directions, and these numbers were not measured from anything. No size has a limit of players of its own: ten tanks fit the small field, with the room between them made narrower so that the level spot of one is not under another (`TANK_GAP` in `shared/sim/field.ts`).
+
 ### Play options
 
 | Setting          | Range                                            | Default    | Key                |

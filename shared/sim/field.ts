@@ -1,10 +1,32 @@
-import { FieldState, MAX_ENERGY, MAX_POWER, TankState, TankType, WALL_MODES, WallMode, WallSetting } from "../protocol";
+import {
+  FieldSize,
+  FieldState,
+  MAX_ENERGY,
+  MAX_POWER,
+  TankState,
+  TankType,
+  WALL_MODES,
+  WallMode,
+  WallSetting
+} from "../protocol";
 import { Random } from "./random";
 import { flatten, generateTerrain, groundAt } from "./terrain";
 
-/** The size of the playing field in pixels. The screens scale it to their size. */
+/** The size of the large playing field in pixels: the one a game has by default. The screens scale it to their size. */
 export const FIELD_WIDTH = 1280;
 export const FIELD_HEIGHT = 720;
+
+/**
+ * How large the field of each size is, against the large one, in both directions. Values of our own: the
+ * original has one field, as large as the screen.
+ */
+export const FIELD_SCALES: Record<FieldSize, number> = { small: 0.5, medium: 0.75, large: 1, huge: 1.25 };
+
+/** The width and the height of the field of a size, in pixels. */
+export const fieldSize = (size: FieldSize) => ({
+  width: Math.round(FIELD_WIDTH * FIELD_SCALES[size]),
+  height: Math.round(FIELD_HEIGHT * FIELD_SCALES[size])
+});
 
 /** The size of a tank in pixels of the playing field. */
 export const TANK_WIDTH = 28;
@@ -32,6 +54,11 @@ export const widthOf = (tank: TankState) => tank.width ?? TANK_WIDTH;
 
 /** How far from the edges of the field the tanks are at least, in pixels. */
 const EDGE = 40;
+/**
+ * How far from each other the middles of two tanks are at least when a field is made, in pixels: so that the
+ * level spot of one is not under the other, also with ten tanks on a small field.
+ */
+const TANK_GAP = 40;
 /**
  * How far from its middle a shield is, in pixels: the ring it is drawn as, where a projectile meets it and where one
  * that deflects throws it back. The ring of the original has a radius of 15 of its pixels, which are two of ours
@@ -113,12 +140,14 @@ export function createField(
   maxWind = 0,
   walls: WallMode = "none",
   /** How wide the tank of each player is, by its id. Those not here are TANK_WIDTH. */
-  widths: Record<number, number> = {}
+  widths: Record<number, number> = {},
+  size: FieldSize = "large"
 ): FieldState {
+  const { width, height } = fieldSize(size);
   const field: FieldState = {
-    width: FIELD_WIDTH,
-    height: FIELD_HEIGHT,
-    terrain: generateTerrain(FIELD_WIDTH, FIELD_HEIGHT, random),
+    width,
+    height,
+    terrain: generateTerrain(width, height, random),
     tanks: [],
     wind: 0,
     walls
@@ -132,9 +161,11 @@ export function createField(
   }
 
   // Each tank is somewhere around the middle of its own slice of the field
-  const slot = (FIELD_WIDTH - 2 * EDGE) / Math.max(1, order.length);
+  const slot = (width - 2 * EDGE) / Math.max(1, order.length);
+  // How far a tank may be from the middle of its slice: less where the slices are narrow
+  const play = Math.max(0, Math.min(0.4, (slot - TANK_GAP) / slot));
   order.forEach((id, index) => {
-    const x = EDGE + slot * (index + 0.5) + (random() - 0.5) * slot * 0.4;
+    const x = EDGE + slot * (index + 0.5) + (random() - 0.5) * slot * play;
     placeTank(field, id, Math.round(x), widths[id]);
   });
   // Drawn last, so that the wind does not change what the same seed gives for the rest
@@ -144,8 +175,8 @@ export function createField(
 
 /** Adds a tank for a player who joined in the middle of a game: in the widest gap between the others. */
 export function addTank(field: FieldState, id: number, width = TANK_WIDTH): TankState {
-  const taken = [EDGE, ...field.tanks.map((tank) => tank.x).sort((a, b) => a - b), FIELD_WIDTH - EDGE];
-  let x = FIELD_WIDTH / 2;
+  const taken = [EDGE, ...field.tanks.map((tank) => tank.x).sort((a, b) => a - b), field.width - EDGE];
+  let x = field.width / 2;
   let widest = -1;
   for (let i = 1; i < taken.length; i++) {
     if (taken[i] - taken[i - 1] > widest) {
