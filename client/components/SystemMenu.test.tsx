@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { setSound } from "../sound/sound";
 import SystemMenu, { MenuStep } from "./SystemMenu";
 
 describe("SystemMenu", () => {
@@ -111,5 +112,27 @@ describe("SystemMenu", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     act(() => opener.current?.("reassign"));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  describe("Flight Sounds", () => {
+    afterEach(() => setSound({ music: false, effects: true, flightTone: false }));
+
+    it("are in the menu, off until they are turned on, and remembered", () => {
+      render(<SystemMenu compact />);
+      fireEvent.click(screen.getByRole("button", { name: "System menu" }));
+      const flight = screen.getByRole("group", { name: "Flight sounds" });
+      expect(within(flight).getByRole("button", { name: "Off" })).toHaveAttribute("aria-pressed", "true");
+      fireEvent.click(within(flight).getByRole("button", { name: "On" }));
+      expect(within(flight).getByRole("button", { name: "On" })).toHaveAttribute("aria-pressed", "true");
+      expect(JSON.parse(window.localStorage.getItem("scorch.sound") ?? "{}")).toMatchObject({ flightTone: true });
+    });
+
+    it("cannot be turned on while the effects are off: they are one of them", () => {
+      setSound({ effects: false });
+      render(<SystemMenu />);
+      fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+      const flight = screen.getByRole("group", { name: "Flight sounds" });
+      expect(within(flight).getByRole("button", { name: "On" })).toBeDisabled();
+    });
   });
 });

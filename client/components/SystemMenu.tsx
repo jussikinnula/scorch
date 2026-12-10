@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 
 import { playerColor } from "../colors";
+import { setSound, useSound } from "../sound/sound";
 import { MenuIcon } from "./Icons";
 
 /** What the menu can be opened at: its list, one of the questions it asks before it does something, or the list of the tanks. */
@@ -45,7 +46,8 @@ const QUESTIONS: Record<Exclude<MenuStep, "menu" | "reassign">, { title: string;
 /**
  * The System Menu of the original, as far as SCORCH has it: Clear Screen, which wipes the traces off the field,
  * retreating from the round, for the host Mass Kill, and in single player Reassign Players. What cannot be undone
- * is asked first.
+ * is asked first. Flight Sounds of the Sound menu of the original is here too, as the one choice of the sound that
+ * is not beside the music and the effects: it is changed seldom, and only a round has something that flies.
  */
 export default function SystemMenu({
   onClear,
@@ -58,6 +60,7 @@ export default function SystemMenu({
   opener
 }: Props) {
   const [step, setStep] = useState<MenuStep | null>(null);
+  const { effects, flightTone } = useSound();
   const safe = useRef<HTMLButtonElement>(null);
   const close = () => setStep(null);
 
@@ -145,6 +148,23 @@ export default function SystemMenu({
                   Reassign players
                 </button>
               )}
+              {/* A tone of this device that follows the height of what flies. It is one of the effects: with them
+                  off there is nothing to turn on */}
+              <div className="stepper system__flight" role="group" aria-label="Flight sounds">
+                <span>Flight sounds</span>
+                {[false, true].map((on) => (
+                  <button
+                    key={String(on)}
+                    type="button"
+                    className={`button button--small${flightTone === on ? " button--chosen" : ""}`}
+                    aria-pressed={flightTone === on}
+                    disabled={!effects}
+                    onClick={() => setSound({ flightTone: on })}
+                  >
+                    {on ? "On" : "Off"}
+                  </button>
+                ))}
+              </div>
             </div>
             <div className="ask__answers">
               <button type="button" className="button" ref={safe} onClick={close}>
