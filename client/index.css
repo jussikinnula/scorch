@@ -172,6 +172,7 @@ a.button {
 }
 
 .home {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -253,6 +254,37 @@ a.button {
   margin: 0;
   color: var(--text);
   text-shadow: 0 1px 3px #000;
+}
+
+/* The emblems of the teams on the front page: at its foot, small, where the page is narrow */
+.home__emblems {
+  display: flex;
+  justify-content: center;
+  gap: 3rem;
+  margin-top: auto;
+}
+
+.home__emblem {
+  width: 4.5rem;
+  height: 4.5rem;
+}
+
+/* Where there is room beside the ways to play (51rem wide), large at the left and the right edge, in the middle of the height */
+@media (min-width: 1360px) {
+  .home__emblems {
+    position: absolute;
+    inset: 0;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0;
+    padding: 0 1.5rem;
+    pointer-events: none;
+  }
+
+  .home__emblem {
+    width: min(18rem, calc((100vw - 51rem) / 2 - 5rem));
+    height: auto;
+  }
 }
 
 .home__return {

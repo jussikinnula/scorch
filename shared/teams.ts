@@ -80,23 +80,24 @@ export const TEAM_LIST: readonly Team[] = [
 
 /**
  * The power of each of the two teams in a round: how many of its tanks are left, and how much energy those
- * have together. It tells how the round stands between the teams.
+ * have together with what their shields have left, one for one, so that a team behind its shields is not shown
+ * weaker than it is. It tells how the round stands between the teams.
  *
  * @param teams The team of each player, by its id.
  */
 export function teamPower(
-  tanks: readonly { id: number; energy: number }[],
+  tanks: readonly { id: number; energy: number; shield?: number }[],
   teams: Readonly<Record<number, number>>
 ): { tanks: number; energy: number }[] {
   return TEAM_LIST.map((_, team) => {
     const left = tanks.filter((tank) => teams[tank.id] === team && tank.energy > 0);
-    return { tanks: left.length, energy: left.reduce((sum, tank) => sum + tank.energy, 0) };
+    return { tanks: left.length, energy: left.reduce((sum, tank) => sum + tank.energy + (tank.shield ?? 0), 0) };
   });
 }
 
 /**
  * How much of the power of the two teams together is that of the first, from 0 to 1: its share of the energy
- * of the tanks that are left. A half when no tank is left.
+ * and the shields of the tanks that are left. A half when no tank is left.
  */
 export function powerShare(power: readonly { energy: number }[]) {
   const all = (power[0]?.energy ?? 0) + (power[1]?.energy ?? 0);

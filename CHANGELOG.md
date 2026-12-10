@@ -12,6 +12,17 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.50.0 – 2026-12-10
+
+### Added
+
+- The emblems of the two teams are on the front page, large at its edges, or small at its foot on a phone.
+
+### Changed
+
+- The bar that tells how a round of teams stands is a third larger, and its emblems have depth.
+- The power of a team in that bar counts what the shields of its tanks have left, as well as their energy.
+
 ## 0.49.0 – 2026-12-10
 
 ### Changed
