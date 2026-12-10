@@ -1,11 +1,23 @@
 import { describe, expect, it } from "vitest";
 
-import { EXPLOSION_SCALES } from "../../shared/protocol";
-import { BURN_TIME, explosionTime, FALL_GRAVITY, fallSeconds } from "../../shared/sim/shots";
+import { EXPLOSION_SCALES, SHOTS_INTERVAL } from "../../shared/protocol";
+import { createField } from "../../shared/sim/field";
+import {
+  BURN_TIME,
+  DEATH_KINDS,
+  deathShot,
+  explosionTime,
+  FALL_GRAVITY,
+  fallSeconds,
+  Shot,
+  stepShots,
+  STEPS_PER_SECOND
+} from "../../shared/sim/shots";
 
 import {
   arcOf,
   extendPartTrace,
+  funkyArc,
   ballLook,
   showsExplosion,
   shotDot,
@@ -15,6 +27,7 @@ import {
   biteFlash,
   drainTanks,
   energyColour,
+  dropPartTraces,
   eraseTraces,
   fallTanks,
   Shown,
@@ -324,6 +337,49 @@ describe("eraseTraces", () => {
     ]);
     eraseTraces(traces, 100, 100, 20);
     expect(traces.has(1)).toBe(false);
+  });
+
+  it("takes away the traces of all thrown bombs at once, and leaves the others", () => {
+    const traces = new Map<number, Trace>([
+      [1, { owner: 0, part: 0, points: [{ x: 0, y: 0 }] }],
+      [2, { owner: 0, points: [{ x: 0, y: 0 }] }],
+      [3, { owner: 1, part: 4, points: [{ x: 9, y: 9 }] }]
+    ]);
+    dropPartTraces(traces);
+    expect([...traces.keys()]).toEqual([2]);
+  });
+
+  it("leaves the traces of thrown bombs whole under the explosion of a thrown bomb, and not under others", () => {
+    const arc = () => ({
+      owner: 0,
+      part: 1,
+      points: [
+        { x: 60, y: 60 },
+        { x: 80, y: 90 },
+        { x: 100, y: 100 }
+      ]
+    });
+    const shot = () => ({
+      owner: 0,
+      points: [
+        { x: 60, y: 100 },
+        { x: 100, y: 100 }
+      ]
+    });
+    const traces = new Map<number, Trace>([
+      [1, arc()],
+      [2, shot()]
+    ]);
+    // The ball of a bomb where it came down: its own trace is seen to there, that of a shot is blown away
+    eraseTraces(traces, 100, 100, 20, true);
+    expect(traces.get(1)).toEqual(arc());
+    expect(traces.get(2)!.points).toEqual([{ x: 60, y: 100 }]);
+    // Any other explosion blows away what it covers of a trace of a bomb too
+    eraseTraces(traces, 100, 100, 20);
+    expect(traces.get(1)!.points).toEqual([
+      { x: 60, y: 60 },
+      { x: 80, y: 90 }
+    ]);
   });
 });
 
@@ -945,5 +1001,97 @@ describe("showsExplosion", () => {
     expect(showsExplosion("ton-of-dirt")).toBe(false);
     expect(showsExplosion("dirt-ball")).toBe(false);
     expect(showsExplosion("missile")).toBe(true);
+  });
+});
+
+describe("the arc of a bomb that a Funky Bomb threw", () => {
+  /**
+   * Plays the explosion of destroyed tanks that go off as a Funky Bomb, as the server does, and makes the trace of
+   * each bomb from what it tells: where the Funky Bomb went off, where each bomb is at each telling, and where it
+   * went off. Gives each trace with the highest the bomb really flew.
+   */
+  function thrown() {
+    const kind = DEATH_KINDS.find((candidate) => candidate.death === "funky-bomb")!;
+    const results: { trace: Trace; top: number }[] = [];
+    for (let game = 1; game <= 12; game++) {
+      let seed = game;
+      const field = createField([1, 2], () => (seed = (seed * 16807) % 2147483647) / 2147483647);
+      let next = 100;
+      let shots: Shot[] = [deathShot(field.tanks[game % 2], 2, next++, kind)];
+      let from: { x: number; y: number } | undefined;
+      const traces = new Map<number, Trace>();
+      const tops = new Map<number, number>();
+      const byPart = new Map<number, number>();
+      const steps = (STEPS_PER_SECOND * SHOTS_INTERVAL) / 1000;
+      for (let tick = 0; tick < 600 && shots.length > 0; tick++) {
+        for (let step = 0; step < steps; step++) {
+          const { shots: after, events } = stepShots(field, shots, () => next++);
+          shots = after;
+          for (const shot of shots) {
+            if (shot.part === undefined || shot.wait) continue;
+            byPart.set(shot.part, shot.id);
+            tops.set(shot.id, Math.min(tops.get(shot.id) ?? Infinity, shot.y));
+          }
+          for (const event of events) {
+            if (event.event !== "explode") continue;
+            if (event.part === undefined) from ??= { x: event.x, y: event.y };
+            else {
+              const trace = traces.get(byPart.get(event.part)!);
+              if (trace) extendPartTrace(trace, event, field);
+            }
+          }
+        }
+        for (const shot of shots) {
+          if (shot.part === undefined || shot.wait || shot.last || shot.landing || shot.settlement) continue;
+          const trace = traces.get(shot.id) ?? { owner: 2, part: shot.part, points: [from!] };
+          extendPartTrace(trace, { x: Math.round(shot.x), y: Math.round(shot.y) });
+          traces.set(shot.id, trace);
+        }
+      }
+      for (const [id, trace] of traces) results.push({ trace, top: tops.get(id)! });
+    }
+    return results;
+  }
+
+  it("reaches as high as the bomb flew, also when the server told few places of it", () => {
+    const results = thrown();
+    expect(results.length).toBeGreaterThan(50);
+    for (const { trace, top } of results) {
+      // Within the rounding of the places, and of a bomb that came out of dirt only after its top, which is not told
+      expect(Math.min(...trace.points.map((point) => point.y))).toBeLessThan(top + 4);
+    }
+  });
+
+  it("is not known in viscous air, nor for places that are not on the way of such a bomb", () => {
+    const field = { height: 720 };
+    expect(
+      funkyArc(
+        [
+          { x: 100, y: 400 },
+          { x: 140, y: 400 }
+        ],
+        { ...field, viscosity: 10 }
+      )
+    ).toBeNull();
+    expect(
+      funkyArc(
+        [
+          { x: 100, y: 400 },
+          { x: 120, y: 100 },
+          { x: 140, y: 400 }
+        ],
+        field
+      )
+    ).toBeNull();
+    // Higher than it could have risen
+    expect(
+      funkyArc(
+        [
+          { x: 100, y: 400 },
+          { x: 140, y: -2000 }
+        ],
+        field
+      )
+    ).toBeNull();
   });
 });

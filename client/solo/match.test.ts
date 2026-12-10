@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { defaultSettings, ServerMessage, TURN_TIME } from "../../shared/protocol";
+import { defaultSettings, FieldState, ServerMessage, TURN_TIME } from "../../shared/protocol";
 import { DEATH_LINES, FIRE_LINES } from "../../shared/talk";
-import { BOT_DELAY, createSoloMatch, FAST_BOT_DELAY } from "./match";
+import { BOT_DELAY, createSoloMatch, FAST_BOT_DELAY, hurries } from "./match";
 
 /** A seed of a game of three where the first computer player stands between the human and the second. */
 const SEED_BETWEEN = 8;
@@ -559,5 +559,26 @@ describe("single player match", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("Fast Computers", () => {
+  const field = (...energies: number[]) =>
+    ({ tanks: energies.map((energy, id) => ({ id, energy })) }) as unknown as FieldState;
+
+  it("hurries a round the computers play among themselves", () => {
+    // The player is out and two computers are left
+    expect(hurries(true, false, field(0, 50, 30))).toBe(true);
+    // A computer plays the tank of the player
+    expect(hurries(true, true, field(80, 50))).toBe(true);
+  });
+
+  it("does not hurry while the player plays, without Fast Computers, or when one tank is left", () => {
+    expect(hurries(true, false, field(80, 50, 30))).toBe(false);
+    expect(hurries(false, false, field(0, 50, 30))).toBe(false);
+    // The player was destroyed by the last computer: the round is over, and is seen at its own pace
+    expect(hurries(true, false, field(0, 50))).toBe(false);
+    expect(hurries(true, false, field(0, 50, 0))).toBe(false);
+    expect(hurries(true, true, field(80, 0))).toBe(false);
   });
 });
