@@ -34,15 +34,14 @@ describe("SoundControls", () => {
   it("with words, has the same picture before the name of each switch", () => {
     const { container } = render(<SoundControls />);
     const buttons = screen.getAllByRole("button");
-    // The flight sounds are not among them: with words they are in the System menu
-    expect(buttons.map((button) => button.textContent)).toEqual(["Music off", "Effects on"]);
+    expect(buttons.map((button) => button.textContent)).toEqual(["Music off", "Effects on", "Flight sounds off"]);
     for (const button of buttons) expect(button.querySelector("svg.icon")).not.toBeNull();
-    // The pictures are the ones of the bar of a round, which has Flight sounds after them
+    // The pictures are the ones of the bar of a round
     const paths = (from: HTMLElement) => [...from.querySelectorAll("path")].map((path) => path.getAttribute("d"));
     const drawn = paths(container);
     cleanup();
     const compact = render(<SoundControls compact />);
-    expect(paths(compact.container).slice(0, drawn.length)).toEqual(drawn);
+    expect(paths(compact.container)).toEqual(drawn);
   });
 
   it("has the music off and the effects on until the user chooses otherwise", () => {
@@ -69,16 +68,17 @@ describe("SoundControls", () => {
     });
   });
 
-  it("has Flight sounds as a picture in the bar of a round only, off at first, and not while the effects are off", () => {
+  it("has Flight sounds off at first, with its name or as a picture, and not while the effects are off", () => {
     const { unmount } = render(<SoundControls />);
-    expect(screen.queryByRole("button", { name: /Flight sounds/ })).toBeNull();
+    const named = screen.getByRole("button", { name: "Flight sounds off" });
+    expect(named).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(named);
+    expect(screen.getByRole("button", { name: "Flight sounds on" })).toHaveTextContent("Flight sounds on");
     unmount();
     render(<SoundControls compact />);
-    const flight = screen.getByRole("button", { name: "Flight sounds off" });
-    expect(flight).toHaveAttribute("aria-pressed", "false");
-    expect(flight).toHaveAttribute("data-tip", "Flight sounds off");
-    fireEvent.click(flight);
-    expect(screen.getByRole("button", { name: "Flight sounds on" })).toHaveAttribute("aria-pressed", "true");
+    const pictured = screen.getByRole("button", { name: "Flight sounds on" });
+    expect(pictured).toHaveAttribute("aria-pressed", "true");
+    expect(pictured).toHaveAttribute("data-tip", "Flight sounds on");
     fireEvent.click(screen.getByRole("button", { name: "Effects on" }));
     expect(screen.getByRole("button", { name: "Flight sounds on" })).toBeDisabled();
   });

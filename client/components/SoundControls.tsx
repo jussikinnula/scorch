@@ -10,10 +10,8 @@ interface Props {
 }
 
 /**
- * The switches of the music and of the sound effects of this device. Each has its picture, with its name beside
- * it or, in the bar of a round, in a tip that is shown when the switch is pointed at. The bar of a round, where
- * things fly, has a picture of Flight sounds too; elsewhere they are only in the System menu, as they are in a
- * menu of the original.
+ * The switches of the music, of the sound effects and of the flight sounds of this device. Each has its picture,
+ * with its name beside it or, in the bar of a round, in a tip that is shown when the switch is pointed at.
  */
 export default function SoundControls({ className, compact = false }: Props) {
   const { music, effects, flightTone } = useSound();
@@ -44,19 +42,18 @@ export default function SoundControls({ className, compact = false }: Props) {
         {!compact && `Effects ${effects ? "on" : "off"}`}
       </button>
       {/* The flight sounds are one of the effects: with them off there is nothing to turn on */}
-      {compact && (
-        <button
-          type="button"
-          className={look(flightTone)}
-          aria-pressed={flightTone}
-          aria-label={`Flight sounds ${flightTone ? "on" : "off"}`}
-          data-tip={`Flight sounds ${flightTone ? "on" : "off"}`}
-          disabled={!effects}
-          onClick={() => setSound({ flightTone: !flightTone })}
-        >
-          <FlightToneIcon off={!flightTone} />
-        </button>
-      )}
+      <button
+        type="button"
+        className={look(flightTone)}
+        aria-pressed={flightTone}
+        aria-label={compact ? `Flight sounds ${flightTone ? "on" : "off"}` : undefined}
+        data-tip={compact ? `Flight sounds ${flightTone ? "on" : "off"}` : undefined}
+        disabled={!effects}
+        onClick={() => setSound({ flightTone: !flightTone })}
+      >
+        <FlightToneIcon off={!flightTone} />
+        {!compact && `Flight sounds ${flightTone ? "on" : "off"}`}
+      </button>
     </div>
   );
 }
