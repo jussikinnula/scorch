@@ -883,13 +883,13 @@ describe("the energy bars", () => {
     expect(energyColour(0)).toBe("#ff5a5a");
   });
 
-  it("flash what a hit bites off a few times a second, between dark and bright", () => {
-    const flashes = Array.from({ length: 100 }, (_, ms) => biteFlash(ms * 10));
-    expect(Math.min(...flashes)).toBeCloseTo(0, 2);
-    expect(Math.max(...flashes)).toBeCloseTo(1, 2);
-    // Six times a second: bright, and dark a twelfth of a second later
+  it("flash what a hit bites off: bright at once, and dark an eighth of a second later, four times a second", () => {
     expect(biteFlash(0)).toBe(1);
-    expect(biteFlash(1000 / 12)).toBeCloseTo(0);
+    expect(biteFlash(1 / 8)).toBeCloseTo(0);
+    expect(biteFlash(1 / 4)).toBeCloseTo(1);
+    const flashes = Array.from({ length: 100 }, (_, step) => biteFlash(step / 100));
+    expect(Math.min(...flashes)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...flashes)).toBeLessThanOrEqual(1);
   });
 });
 
@@ -916,6 +916,22 @@ describe("drainTanks", () => {
     let energy = 1;
     for (let frame = 0; frame < 20; frame++) energy = drainTanks([wreck], shown, 0.1)[0].energy;
     expect(energy).toBe(0);
+  });
+
+  it("holds what a hit bites off for a moment before running down over it, when it keeps the bites", () => {
+    const shown = new Map<number, number>([[1, 100]]);
+    const bites = new Map<number, number>();
+    const hurt = { ...tank, energy: 40 };
+    expect(drainTanks([hurt], shown, 0.1, bites)[0].energy).toBe(100);
+    expect(bites.get(1)).toBe(0);
+    // Held for half a second: the frames at 0.1 to 0.4 seconds still show the bar where it was
+    for (let frame = 0; frame < 4; frame++) expect(drainTanks([hurt], shown, 0.1, bites)[0].energy).toBe(100);
+    expect(drainTanks([hurt], shown, 0.1, bites)[0].energy).toBeLessThan(100);
+    let energy = 100;
+    for (let frame = 0; frame < 20; frame++) energy = drainTanks([hurt], shown, 0.1, bites)[0].energy;
+    expect(energy).toBe(40);
+    expect(drainTanks([hurt], shown, 0.1, bites)[0].energy).toBe(40);
+    expect(bites.has(1)).toBe(false);
   });
 
   it("shows energy that a tank gains at once", () => {

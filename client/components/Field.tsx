@@ -688,10 +688,11 @@ export function energyColour(fraction: number) {
 }
 
 /**
- * How bright the part of a bar that is being lost flashes now, from 0 to 1: a few times a second, so that what a
- * hit bites off is seen before the bar runs down over it.
+ * How bright the part of a bar that is being lost flashes, from 0 to 1, by how long ago it was bitten off, in
+ * seconds: bright at once, then four times a second, so that what a hit bites off is seen before the bar runs
+ * down over it.
  */
-export const biteFlash = (now: number) => 0.5 + 0.5 * Math.cos((now / 1000) * 2 * Math.PI * 6);
+export const biteFlash = (age: number) => 0.5 + 0.5 * Math.cos(age * 2 * Math.PI * 4);
 
 /**
  * Draws a gauge as a tube of shaded black through which the field is seen, rounded at both ends, as the energy
@@ -745,20 +746,25 @@ function drawGauge(
   context.fill();
 }
 
-/** Draws the part of a gauge that is being lost: flashing white over where the gauge was a moment ago. */
+/**
+ * Draws where a gauge was a moment ago, flashing white: drawn under what is left of it, so that what shows of it
+ * is the part being lost, in one shape with the rest.
+ *
+ * @param age How long ago the part was bitten off, in seconds.
+ */
 function drawBite(
   context: CanvasRenderingContext2D,
   x: number,
   top: number,
   width: number,
   height: number,
-  now: number,
+  age: number,
   roundLeft: boolean,
   roundRight: boolean
 ) {
   if (width <= 0) return;
   pill(context, x, top, width, height, roundLeft, roundRight);
-  context.fillStyle = `rgba(255, 255, 255, ${(0.35 + 0.6 * biteFlash(now)).toFixed(2)})`;
+  context.fillStyle = `rgba(255, 255, 255, ${(0.45 + 0.5 * biteFlash(age)).toFixed(2)})`;
   context.fill();
 }
 
@@ -772,7 +778,7 @@ function drawTeamPower(
   field: FieldState,
   players: PlayerInfo[],
   actual: ReadonlyMap<number, number>,
-  now: number
+  bites: ReadonlyMap<number, number>
 ) {
   const teams = Object.fromEntries(players.map((player) => [player.id, player.team]));
   // The power as the bars of the tanks show it, running down after a hit, and as it is: between them is the bite
@@ -806,18 +812,13 @@ function drawTeamPower(
     const shown = Math.round((half * power[team].energy) / scale);
     const kept = Math.min(shown, Math.round((half * truth[team].energy) / scale));
     const leftSide = team === 0;
+    // The bite of the team flashes from the newest bite of its tanks
+    const ages = field.tanks.filter((tank) => teams[tank.id] === team && bites.has(tank.id));
+    const age = Math.min(...ages.map((tank) => bites.get(tank.id)!));
+    const from = (reach: number) => (leftSide ? centre - reach : centre);
+    if (shown > kept) drawBite(context, from(shown), tubeTop, shown, POWER_HEIGHT, age, leftSide, !leftSide);
     const colour = energyColour(power[team].energy / scale);
-    drawGauge(context, colour, leftSide ? centre - kept : centre, tubeTop, kept, POWER_HEIGHT, leftSide, !leftSide);
-    drawBite(
-      context,
-      leftSide ? centre - shown : centre + kept,
-      tubeTop,
-      shown - kept,
-      POWER_HEIGHT,
-      now,
-      leftSide,
-      !leftSide
-    );
+    drawGauge(context, colour, from(kept), tubeTop, kept, POWER_HEIGHT, leftSide, !leftSide);
   });
   // The middle, from which both reach
   context.fillStyle = "#fff";
@@ -847,7 +848,8 @@ function drawTanks(
   parachutes?: ReadonlySet<number>,
   ready?: readonly number[],
   teams = false,
-  actual?: ReadonlyMap<number, number>
+  actual?: ReadonlyMap<number, number>,
+  bites?: ReadonlyMap<number, number>
 ) {
   for (const tank of field.tanks) {
     const player = players.find((candidate) => candidate.id === tank.id);
@@ -971,8 +973,10 @@ function drawTanks(
     const left = Math.min(tank.energy, actual?.get(tank.id) ?? tank.energy);
     const shownWidth = (bar.width * tank.energy) / MAX_ENERGY;
     const leftWidth = (bar.width * left) / MAX_ENERGY;
+    if (shownWidth > leftWidth) {
+      drawBite(context, bar.x, bar.y, shownWidth, bar.height, bites?.get(tank.id) ?? 0, true, true);
+    }
     drawGauge(context, energyColour(tank.energy / MAX_ENERGY), bar.x, bar.y, leftWidth, bar.height, true, true);
-    drawBite(context, bar.x + leftWidth, bar.y, shownWidth - leftWidth, bar.height, now, leftWidth <= 0, true);
     context.globalAlpha = 1;
   }
 }
@@ -1841,18 +1845,33 @@ const TANK_BAR_HEIGHT = 4.6;
 /** How fast the energy bar of a tank runs down to what the tank has left, in units of energy a second. */
 export const DRAIN_SPEED = 60;
 
+/** How long what a hit bites off an energy bar is held, flashing, before the bar runs down over it, in seconds. */
+export const BITE_HOLD = 0.5;
+
 /**
  * The tanks with the energy that is shown for each: when a tank loses energy, its bar runs down to
  * what is left and does not jump there. A tank that was destroyed is a wreck only when its bar is
  * empty. Energy that a tank gains, at the start of a round or from a battery, is shown at once.
+ *
+ * @param bites Where the bars that are being bitten keep how long ago they were, in seconds: a bar is held for
+ *   `BITE_HOLD` before it runs down, so that what was bitten off is seen. Without it the bars run down at once.
  */
-export function drainTanks(tanks: TankState[], shown: Map<number, number>, seconds: number): TankState[] {
+export function drainTanks(
+  tanks: TankState[],
+  shown: Map<number, number>,
+  seconds: number,
+  bites?: Map<number, number>
+): TankState[] {
   return tanks.map((tank) => {
     const was = shown.get(tank.id);
     if (was === undefined || was <= tank.energy) {
       shown.set(tank.id, tank.energy);
+      bites?.delete(tank.id);
       return tank;
     }
+    const age = (bites?.get(tank.id) ?? -seconds) + seconds;
+    bites?.set(tank.id, age);
+    if (bites && age < BITE_HOLD) return { ...tank, energy: was };
     const energy = Math.max(tank.energy, was - DRAIN_SPEED * seconds);
     shown.set(tank.id, energy);
     return { ...tank, energy };
@@ -2017,6 +2036,8 @@ export default function Field({
   const shown = useRef(new Map<number, Shown>());
   // The energy that is shown for each tank, while its bar runs down
   const drained = useRef(new Map<number, number>());
+  // How long ago each bar that is being bitten was bitten, in seconds
+  const bites = useRef(new Map<number, number>());
   const drawnAt = useRef(performance.now());
   const { width, height } = useCanvasSize(canvas, boxed);
   // What to draw is kept where the drawing of each frame finds the latest of it
@@ -2081,7 +2102,8 @@ export default function Field({
           drainTanks(
             fallTanks(field.tanks, shown.current, seconds, field, action?.parachutes),
             drained.current,
-            seconds
+            seconds,
+            bites.current
           ),
           field
         )
@@ -2089,8 +2111,8 @@ export default function Field({
       const hanging = new Set([...shown.current].filter(([, tank]) => tank.open).map(([id]) => id));
       // The energy each tank has, which its bar runs down to: what is between is what a hit bites off
       const actual = new Map(field.tanks.map((tank) => [tank.id, tank.energy]));
-      drawTanks(context, seen, players, turn, now, hanging, ready, teams, actual);
-      if (teams) drawTeamPower(context, seen, players, actual, now);
+      drawTanks(context, seen, players, turn, now, hanging, ready, teams, actual, bites.current);
+      if (teams) drawTeamPower(context, seen, players, actual, bites.current);
       const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;
       if (action) {
         drawBurns(context, action, field.terrain, field.height, now);
