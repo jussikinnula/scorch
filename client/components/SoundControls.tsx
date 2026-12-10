@@ -1,6 +1,6 @@
 import React from "react";
 
-import { setSound, useSound } from "../sound/sound";
+import { flightSoundsName, nextFlightSounds, setSound, useSound } from "../sound/sound";
 import { EffectsIcon, FlightToneIcon, MusicIcon } from "./Icons";
 
 interface Props {
@@ -11,10 +11,12 @@ interface Props {
 
 /**
  * The switches of the music, of the sound effects and of the flight sounds of this device. Each has its picture,
- * with its name beside it or, in the bar of a round, in a tip that is shown when the switch is pointed at.
+ * with its name beside it or, in the bar of a round, in a tip that is shown when the switch is pointed at. The
+ * switch of the flight sounds steps through its three ways: off, by the height and by the speed.
  */
 export default function SoundControls({ className, compact = false }: Props) {
-  const { music, effects, flightTone } = useSound();
+  const { music, effects, flightSounds } = useSound();
+  const flight = flightSoundsName(flightSounds);
   const look = (chosen: boolean) =>
     `button button--small ${compact ? "button--icon" : "button--pictured"}${chosen ? " button--chosen" : ""}`;
   return (
@@ -44,15 +46,15 @@ export default function SoundControls({ className, compact = false }: Props) {
       {/* The flight sounds are one of the effects: with them off there is nothing to turn on */}
       <button
         type="button"
-        className={look(flightTone)}
-        aria-pressed={flightTone}
-        aria-label={compact ? `Flight sounds ${flightTone ? "on" : "off"}` : undefined}
-        data-tip={compact ? `Flight sounds ${flightTone ? "on" : "off"}` : undefined}
+        className={look(flightSounds !== "off")}
+        aria-pressed={flightSounds !== "off"}
+        aria-label={compact ? flight : undefined}
+        data-tip={compact ? flight : undefined}
         disabled={!effects}
-        onClick={() => setSound({ flightTone: !flightTone })}
+        onClick={() => setSound({ flightSounds: nextFlightSounds(flightSounds) })}
       >
-        <FlightToneIcon off={!flightTone} />
-        {!compact && `Flight sounds ${flightTone ? "on" : "off"}`}
+        <FlightToneIcon off={flightSounds === "off"} />
+        {!compact && flight}
       </button>
     </div>
   );

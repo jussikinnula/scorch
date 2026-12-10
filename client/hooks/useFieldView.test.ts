@@ -1,9 +1,9 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { defaultSettings, RoomState, ServerMessage } from "../../shared/protocol";
+import { defaultSettings, RoomState, ServerMessage, SHOTS_INTERVAL } from "../../shared/protocol";
 import { createField } from "../../shared/sim/field";
-import { EXPLOSION_GROWTH, explosionTime, funkyFlight, funkyUp } from "../../shared/sim/shots";
+import { EXPLOSION_GROWTH, explosionTime, funkyFlight, funkyUp, SPEED_PER_POWER } from "../../shared/sim/shots";
 import { noAction } from "../components/Field";
 import { Api } from "./useApiConnection";
 import { useFieldView } from "./useFieldView";
@@ -34,7 +34,9 @@ const heard = vi.hoisted(() => {
     ReturnType<typeof vi.fn>
   >;
 });
-vi.mock("../sound/sound", () => ({ effects: heard }));
+// The flight sounds the user has chosen, as the hook reads them when the shots are told
+const chosen = vi.hoisted(() => ({ flightSounds: "height" as "off" | "height" | "speed" }));
+vi.mock("../sound/sound", () => ({ effects: heard, soundSettings: () => chosen }));
 
 describe("useFieldView", () => {
   it("clears the previous match even when both matches have the same round number", () => {
@@ -115,6 +117,45 @@ describe("useFieldView", () => {
     ]);
     // The heads are still shown as they dig
     expect(result.current.flying).toBe(1);
+  });
+
+  it("has the flight tone follow the speed of a shot when the flight sounds are by the speed", () => {
+    let receive: (message: ServerMessage) => void = () => {};
+    const api: Api = {
+      connected: true,
+      mismatch: null,
+      send: () => true,
+      subscribe: (listener) => {
+        receive = listener;
+        return () => {};
+      }
+    };
+    const field = createField([0, 1], () => 0.5, 0, "none");
+    const [first] = field.tanks;
+    renderHook(() => useFieldView(api, "test"));
+    chosen.flightSounds = "speed";
+    try {
+      act(() => {
+        receive({ type: "field", field });
+        heard.flight.mockClear();
+        // Just fired: its speed is not known yet, so the tone is not told
+        receive({ type: "shots", shots: [{ id: 1, owner: 0, weapon: "baby-missile", x: first.x, y: first.y - 20 }] });
+      });
+      expect(heard.flight).not.toHaveBeenCalled();
+      // Then it is told by how far the shot went in a telling, however high it is
+      const move = (SPEED_PER_POWER * 500 * SHOTS_INTERVAL) / 1000;
+      act(() =>
+        receive({
+          type: "shots",
+          shots: [{ id: 1, owner: 0, weapon: "baby-missile", x: first.x, y: first.y - 20 - move }]
+        })
+      );
+      expect(heard.flight.mock.calls[heard.flight.mock.calls.length - 1][0]).toBeCloseTo(1010 + 74 * 10);
+      act(() => receive({ type: "shots", shots: [] }));
+      expect(heard.flight).toHaveBeenLastCalledWith(null);
+    } finally {
+      chosen.flightSounds = "height";
+    }
   });
 
   it("makes the sounds of a round from what the server tells", () => {

@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.52.0 – 2026-12-10
+
+### Added
+
+- Flight sounds can follow the speed of a shot, as Vel of the original does: the faster the shot, the higher the tone. The switch of the flight sounds steps through off, by the height and by the speed.
+
 ## 0.51.0 – 2026-12-10
 
 ### Changed

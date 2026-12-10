@@ -5,27 +5,53 @@ import { Music, Track, tracksOf } from "./music";
 
 /**
  * The sound of this device: the music and the effects, each on or off as the user has chosen, and
- * the flight tone of the original, which is one of the effects. The choices are remembered on the
- * device. The music and the flight tone are off until they are turned on; the effects are on.
+ * the flight sounds of the original, which are one of the effects. The choices are remembered on the
+ * device. The music and the flight sounds are off until they are turned on; the effects are on.
  */
+
+/**
+ * The flight sounds of the original (Flight Sounds in its Sound menu): off, or a tone whose pitch follows the
+ * height of what flies (Pos in the original) or its speed (Vel).
+ */
+export type FlightSounds = "off" | "height" | "speed";
+
+/** The flight sounds in the order the switch steps through them. */
+export const FLIGHT_SOUNDS: readonly FlightSounds[] = ["off", "height", "speed"];
+
+/** The flight sounds that the switch goes to next. */
+export function nextFlightSounds(now: FlightSounds): FlightSounds {
+  return FLIGHT_SOUNDS[(FLIGHT_SOUNDS.indexOf(now) + 1) % FLIGHT_SOUNDS.length];
+}
+
+/** The name of the switch of the flight sounds, which tells how they are now. */
+export function flightSoundsName(now: FlightSounds) {
+  return now === "off" ? "Flight sounds off" : `Flight sounds: ${now}`;
+}
 
 export interface SoundSettings {
   music: boolean;
   effects: boolean;
-  /** The flight tone of the original: a tone that follows the height of what flies. It is one of the effects. */
-  flightTone: boolean;
+  /** The flight sounds of the original. They are one of the effects. */
+  flightSounds: FlightSounds;
 }
 
 const KEY = "scorch.sound";
-const DEFAULTS: SoundSettings = { music: false, effects: true, flightTone: false };
+const DEFAULTS: SoundSettings = { music: false, effects: true, flightSounds: "off" };
 
 function load(): SoundSettings {
   try {
-    const saved = JSON.parse(window.localStorage.getItem(KEY) ?? "{}") as Partial<SoundSettings>;
+    const saved = JSON.parse(window.localStorage.getItem(KEY) ?? "{}") as Partial<SoundSettings> & {
+      flightTone?: unknown;
+    };
+    // Before there was a choice of how, the flight sounds were only on or off, and on was by the height
+    const older: FlightSounds | undefined =
+      typeof saved.flightTone === "boolean" ? (saved.flightTone ? "height" : "off") : undefined;
     return {
       music: typeof saved.music === "boolean" ? saved.music : DEFAULTS.music,
       effects: typeof saved.effects === "boolean" ? saved.effects : DEFAULTS.effects,
-      flightTone: typeof saved.flightTone === "boolean" ? saved.flightTone : DEFAULTS.flightTone
+      flightSounds: FLIGHT_SOUNDS.includes(saved.flightSounds as FlightSounds)
+        ? (saved.flightSounds as FlightSounds)
+        : (older ?? DEFAULTS.flightSounds)
     };
   } catch {
     return DEFAULTS;
@@ -42,7 +68,7 @@ export const music = new Music(tracksOf(files), (url) => new Audio(url));
 export const effects = new Effects();
 music.setEnabled(settings.music);
 effects.setEnabled(settings.effects);
-effects.setFlightTone(settings.flightTone);
+effects.setFlightTone(settings.flightSounds !== "off");
 
 // A browser lets a page make sound only after the user has touched it. Which event counts as a touch
 // differs: the press of a mouse does, but of a finger only its lifting, and some browsers want the
@@ -65,8 +91,13 @@ export function setSound(changed: Partial<SoundSettings>) {
   }
   music.setEnabled(settings.music);
   effects.setEnabled(settings.effects);
-  effects.setFlightTone(settings.flightTone);
+  effects.setFlightTone(settings.flightSounds !== "off");
   listeners.forEach((listener) => listener());
+}
+
+/** The choices of the user as they are now, for what plays the sounds. */
+export function soundSettings(): SoundSettings {
+  return settings;
 }
 
 /** The choices of the user, for a view that shows them. */

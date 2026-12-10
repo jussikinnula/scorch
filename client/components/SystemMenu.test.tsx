@@ -151,11 +151,11 @@ describe("SystemMenu", () => {
       music: true,
       effects: false
     });
-    setSound({ music: false, effects: true, flightTone: false });
+    setSound({ music: false, effects: true, flightSounds: "off" });
   });
 
   describe("Flight Sounds", () => {
-    afterEach(() => setSound({ music: false, effects: true, flightTone: false }));
+    afterEach(() => setSound({ music: false, effects: true, flightSounds: "off" }));
 
     it("are a switch in the menu with its picture, off until it is pressed, and remembered", () => {
       render(<SystemMenu compact />);
@@ -164,9 +164,9 @@ describe("SystemMenu", () => {
       expect(flight).toHaveAttribute("aria-pressed", "false");
       expect(flight.querySelector("svg.icon")).not.toBeNull();
       fireEvent.click(flight);
-      const on = screen.getByRole("button", { name: "Flight sounds on" });
+      const on = screen.getByRole("button", { name: "Flight sounds: height" });
       expect(on).toHaveAttribute("aria-pressed", "true");
-      expect(JSON.parse(window.localStorage.getItem("scorch.sound") ?? "{}")).toMatchObject({ flightTone: true });
+      expect(JSON.parse(window.localStorage.getItem("scorch.sound") ?? "{}")).toMatchObject({ flightSounds: "height" });
     });
 
     it("cannot be turned on while the effects are off: they are one of them", () => {

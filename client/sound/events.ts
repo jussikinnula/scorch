@@ -1,6 +1,6 @@
-import { FieldState, ShotState, TankState, TerrainChange } from "../../shared/protocol";
+import { FieldState, SHOTS_INTERVAL, ShotState, TankState, TerrainChange } from "../../shared/protocol";
 import { SHIELD_RADIUS, shieldMiddle } from "../../shared/sim/field";
-import { fallSeconds, funkyFlight, funkyRise, funkyUp, ORIGINAL_SCALE } from "../../shared/sim/shots";
+import { fallSeconds, funkyFlight, funkyRise, funkyUp, ORIGINAL_SCALE, SPEED_PER_POWER } from "../../shared/sim/shots";
 import { applyTerrainOp, Terrain } from "../../shared/sim/terrain";
 import { findWeapon, WeaponKind } from "../../shared/weapons";
 
@@ -269,5 +269,42 @@ export function flightPitch(shots: ShotState[], from: number): number | null {
   if (flying.length === 0) return null;
   const top = Math.min(...flying.map((shot) => shot.y));
   const pitch = FLIGHT_START + (FLIGHT_PER_PIXEL * (from - top)) / ORIGINAL_SCALE;
+  return Math.min(FLIGHT_MOST, Math.max(FLIGHT_LEAST, pitch));
+}
+
+/**
+ * How much higher the flight tone of the original is with Flight Sounds at Vel for each pixel of the original that
+ * the shot moves in a step of the original, in hertz. Measured (docs/ORIGINAL.md, "Sounds"): from 1,010 Hz when it
+ * stands still, at the top of a shot fired straight up, and by its whole speed, not only how fast it rises or falls.
+ */
+export const FLIGHT_PER_SPEED = 74;
+/**
+ * The fastest a shot is taken to move between two tellings, in pixels of the original a step: twice what full
+ * power gives. More than that is a shot that went through a wall to the other side, or was carried by a Mag
+ * Deflector, and not a speed to be heard.
+ */
+const FASTEST = 2 * 1000 * 0.02;
+
+/**
+ * The pitch of the flight tone, in hertz, as in the original with Flight Sounds at Vel: it follows how fast the
+ * shot moves, by where it was told before and where it is now. Null when nothing flies, and undefined when nothing
+ * that flies was told before, as just after a shot is fired: then its speed is not known yet. With several in the
+ * air it follows the fastest: it has one voice. What has landed and the bombs a weapon threw have no tone, as with
+ * the height.
+ *
+ * @param seconds How long it was between the two tellings, in the time of the game.
+ */
+export function speedPitch(before: ShotState[], now: ShotState[], seconds = SHOTS_INTERVAL / 1000) {
+  const flying = now.filter((shot) => !shot.landed && shot.part === undefined);
+  if (flying.length === 0) return null;
+  const speeds = flying.flatMap((shot) => {
+    const was = before.find((earlier) => earlier.id === shot.id && !earlier.landed);
+    if (!was) return [];
+    // In pixels of the original a step: the speed of the original is 0.02 of them for each unit of power
+    const speed = (Math.hypot(shot.x - was.x, shot.y - was.y) / seconds / SPEED_PER_POWER) * 0.02;
+    return speed <= FASTEST ? [speed] : [];
+  });
+  if (speeds.length === 0) return undefined;
+  const pitch = FLIGHT_START + FLIGHT_PER_SPEED * Math.max(...speeds);
   return Math.min(FLIGHT_MOST, Math.max(FLIGHT_LEAST, pitch));
 }

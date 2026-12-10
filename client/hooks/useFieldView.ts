@@ -5,7 +5,7 @@ import { EXPLOSION_GROWTH, explosionTime, isFunkyLast } from "../../shared/sim/s
 import { TANK_HEIGHT } from "../../shared/sim/field";
 import { findWeapon } from "../../shared/weapons";
 import { eraseTraces, extendPartTrace, noAction } from "../components/Field";
-import { effects } from "../sound/sound";
+import { effects, soundSettings } from "../sound/sound";
 import {
   absorbed,
   chirp,
@@ -17,6 +17,7 @@ import {
   launchSound,
   leftFrom,
   settleDirt,
+  speedPitch,
   tankSounds,
   thrown
 } from "../sound/events";
@@ -109,11 +110,15 @@ export function useFieldView(api: Api, room: string) {
         if (stopped > 0) effects.shieldHit();
         else effects.click();
       }
-      // The flight tone, when it is on: its pitch follows how high the highest of what flies is above where it left
+      // The flight tone, when it is on: its pitch follows how high the highest of what flies is above where it left,
+      // or how fast the fastest of them moves. Until the speed of a shot that was just fired is known, it is not heard
       leftAt.current = leftFrom(before, message.shots, tanks) ?? leftAt.current;
       if (message.shots.length === 0) leftAt.current = null;
       else leftAt.current ??= Math.max(...message.shots.map((shot) => shot.y));
-      effects.flight(leftAt.current === null ? null : flightPitch(message.shots, leftAt.current));
+      if (soundSettings().flightSounds === "speed") {
+        const pitch = speedPitch(before, message.shots);
+        if (pitch !== undefined) effects.flight(pitch);
+      } else effects.flight(leftAt.current === null ? null : flightPitch(message.shots, leftAt.current));
       // Each bomb that a Funky Bomb throws chirps as it flies, the longer the higher it is thrown: by how high the
       // Funky Bomb went off. It is a sound of the effects and not of the flight tone, as in the original
       for (const bomb of thrown(before, message.shots)) {
