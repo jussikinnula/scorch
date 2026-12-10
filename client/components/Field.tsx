@@ -6,6 +6,7 @@ import {
   ExplosionScale,
   FieldPoint,
   FieldState,
+  MAX_ENERGY,
   PlayerInfo,
   ShotState,
   SHOTS_INTERVAL,
@@ -681,43 +682,83 @@ function pill(
   context.closePath();
 }
 
+/** The colours of energy, as the bar of a tank has always had them: green, yellow under a half, red under a quarter. */
+export function energyColour(fraction: number) {
+  return fraction > 0.5 ? "#3ddc84" : fraction > 0.25 ? "#ffd23f" : "#ff5a5a";
+}
+
 /**
- * Draws the power of a team in the bar of the power of the teams: a fill in the colour of the team, rounded at its
- * outer end, lit from above as a tube, with a gleam along its top.
- *
- * @param end Which end is the outer one: the one away from the middle of the bar.
+ * How bright the part of a bar that is being lost flashes now, from 0 to 1: a few times a second, so that what a
+ * hit bites off is seen before the bar runs down over it.
  */
-function drawPowerFill(
+export const biteFlash = (now: number) => 0.5 + 0.5 * Math.cos((now / 1000) * 2 * Math.PI * 6);
+
+/**
+ * Draws a gauge as a tube of shaded black through which the field is seen, rounded at both ends, as the energy
+ * bars of the tanks and the bar of the power of the teams are.
+ */
+function drawTube(context: CanvasRenderingContext2D, x: number, y: number, width: number, height: number) {
+  const tube = context.createLinearGradient(0, y, 0, y + height);
+  tube.addColorStop(0, "rgba(0, 0, 0, 0.4)");
+  tube.addColorStop(0.5, "rgba(0, 0, 0, 0.2)");
+  tube.addColorStop(1, "rgba(0, 0, 0, 0.4)");
+  pill(context, x, y, width, height, true, true);
+  context.fillStyle = tube;
+  context.fill();
+  context.lineWidth = Math.max(1, height / 12);
+  context.strokeStyle = "rgba(0, 0, 0, 0.6)";
+  context.stroke();
+}
+
+/**
+ * Draws what fills a gauge: in its colour, rounded at the ends asked for, lit from above as a tube, with a gleam
+ * along its top.
+ */
+function drawGauge(
   context: CanvasRenderingContext2D,
   colour: string,
   x: number,
   top: number,
   width: number,
-  end: "left" | "right"
+  height: number,
+  roundLeft: boolean,
+  roundRight: boolean
 ) {
   if (width <= 0) return;
-  const fill = context.createLinearGradient(0, top, 0, top + POWER_HEIGHT);
+  const fill = context.createLinearGradient(0, top, 0, top + height);
   fill.addColorStop(0, shade(colour, 0.35));
   fill.addColorStop(0.5, colour);
   fill.addColorStop(1, shade(colour, -0.3));
-  pill(context, x, top, width, POWER_HEIGHT, end === "left", end === "right");
+  pill(context, x, top, width, height, roundLeft, roundRight);
   context.fillStyle = fill;
   context.fill();
-  // The gleam: a thin light band along the top, clear of the rounded end
-  const inset = Math.min(POWER_HEIGHT / 3, width / 2);
-  const gleam = context.createLinearGradient(0, top + 2, 0, top + POWER_HEIGHT / 2);
+  // The gleam: a thin light band along the top, clear of the rounded ends
+  const inset = Math.min(height / 3, width / 2);
+  const left = x + (roundLeft ? inset : 0);
+  const gleamWidth = width - (roundLeft ? inset : 0) - (roundRight ? inset : 0);
+  if (gleamWidth <= 0) return;
+  const gleam = context.createLinearGradient(0, top + height * 0.12, 0, top + height / 2);
   gleam.addColorStop(0, "rgba(255, 255, 255, 0.55)");
   gleam.addColorStop(1, "rgba(255, 255, 255, 0)");
-  pill(
-    context,
-    x + (end === "left" ? inset : 0),
-    top + 2,
-    width - inset,
-    POWER_HEIGHT * 0.4,
-    end === "left",
-    end === "right"
-  );
+  pill(context, left, top + height * 0.12, gleamWidth, height * 0.4, roundLeft, roundRight);
   context.fillStyle = gleam;
+  context.fill();
+}
+
+/** Draws the part of a gauge that is being lost: flashing white over where the gauge was a moment ago. */
+function drawBite(
+  context: CanvasRenderingContext2D,
+  x: number,
+  top: number,
+  width: number,
+  height: number,
+  now: number,
+  roundLeft: boolean,
+  roundRight: boolean
+) {
+  if (width <= 0) return;
+  pill(context, x, top, width, height, roundLeft, roundRight);
+  context.fillStyle = `rgba(255, 255, 255, ${(0.35 + 0.6 * biteFlash(now)).toFixed(2)})`;
   context.fill();
 }
 
@@ -726,9 +767,20 @@ function drawPowerFill(
  * its tanks that are left, and between them a bar in which the power those tanks have together reaches out from
  * the middle, that of each team to its own side.
  */
-function drawTeamPower(context: CanvasRenderingContext2D, field: FieldState, players: PlayerInfo[]) {
+function drawTeamPower(
+  context: CanvasRenderingContext2D,
+  field: FieldState,
+  players: PlayerInfo[],
+  actual: ReadonlyMap<number, number>,
+  now: number
+) {
   const teams = Object.fromEntries(players.map((player) => [player.id, player.team]));
+  // The power as the bars of the tanks show it, running down after a hit, and as it is: between them is the bite
   const power = teamPower(field.tanks, teams);
+  const truth = teamPower(
+    field.tanks.map((tank) => ({ ...tank, energy: actual.get(tank.id) ?? tank.energy })),
+    teams
+  );
   const scale = powerScale(field.tanks, teams, power);
   const [first, second] = TEAM_LIST;
   const count = POWER_COUNT;
@@ -748,19 +800,25 @@ function drawTeamPower(context: CanvasRenderingContext2D, field: FieldState, pla
   const half = POWER_BAR / 2;
   const centre = bar + half;
   const tubeTop = middle - POWER_HEIGHT / 2;
-  const tube = context.createLinearGradient(0, tubeTop - 2, 0, tubeTop + POWER_HEIGHT + 2);
-  tube.addColorStop(0, "rgba(0, 0, 0, 0.4)");
-  tube.addColorStop(0.5, "rgba(0, 0, 0, 0.2)");
-  tube.addColorStop(1, "rgba(0, 0, 0, 0.4)");
-  pill(context, bar - 2, tubeTop - 2, POWER_BAR + 4, POWER_HEIGHT + 4, true, true);
-  context.fillStyle = tube;
-  context.fill();
-  context.lineWidth = 1.5;
-  context.strokeStyle = "rgba(0, 0, 0, 0.6)";
-  context.stroke();
-  const reach = [power[0].energy, power[1].energy].map((energy) => Math.round((half * energy) / scale));
-  drawPowerFill(context, first.colours.main, centre - reach[0], tubeTop, reach[0], "left");
-  drawPowerFill(context, second.colours.main, centre, tubeTop, reach[1], "right");
+  drawTube(context, bar - 2, tubeTop - 2, POWER_BAR + 4, POWER_HEIGHT + 4);
+  // Each side in the colours of energy, by how full it is, as the bars of the tanks
+  [0, 1].forEach((team) => {
+    const shown = Math.round((half * power[team].energy) / scale);
+    const kept = Math.min(shown, Math.round((half * truth[team].energy) / scale));
+    const leftSide = team === 0;
+    const colour = energyColour(power[team].energy / scale);
+    drawGauge(context, colour, leftSide ? centre - kept : centre, tubeTop, kept, POWER_HEIGHT, leftSide, !leftSide);
+    drawBite(
+      context,
+      leftSide ? centre - shown : centre + kept,
+      tubeTop,
+      shown - kept,
+      POWER_HEIGHT,
+      now,
+      leftSide,
+      !leftSide
+    );
+  });
   // The middle, from which both reach
   context.fillStyle = "#fff";
   context.fillRect(centre - 1, tubeTop - 2, 2, POWER_HEIGHT + 4);
@@ -788,7 +846,8 @@ function drawTanks(
   now: number,
   parachutes?: ReadonlySet<number>,
   ready?: readonly number[],
-  teams = false
+  teams = false,
+  actual?: ReadonlyMap<number, number>
 ) {
   for (const tank of field.tanks) {
     const player = players.find((candidate) => candidate.id === tank.id);
@@ -896,13 +955,16 @@ function drawTanks(
       context.lineCap = "butt";
       context.lineJoin = "miter";
     }
-    // The energy of the tank, as a bar under its name. The original has none, but the energy of the
-    // others is worth seeing at a glance
-    const bar = { x: tank.x - 16, y: tank.y - over - 6, width: 32, height: 3 };
-    context.fillStyle = "rgba(0, 0, 0, 0.5)";
-    context.fillRect(bar.x, bar.y, bar.width, bar.height);
-    context.fillStyle = tank.energy > 50 ? "#3ddc84" : tank.energy > 25 ? "#ffd23f" : "#ff5a5a";
-    context.fillRect(bar.x, bar.y, (bar.width * tank.energy) / 100, bar.height);
+    // The energy of the tank, as a bar under its name. The original has none, but the energy of the others
+    // is worth seeing at a glance. A tube as the bar of the power of the teams is, and what a hit bites off flashes
+    // while the bar runs down over it
+    const bar = { x: tank.x - 17, y: tank.y - over - 7, width: 34, height: 5 };
+    drawTube(context, bar.x - 1, bar.y - 1, bar.width + 2, bar.height + 2);
+    const left = Math.min(tank.energy, actual?.get(tank.id) ?? tank.energy);
+    const shownWidth = (bar.width * tank.energy) / MAX_ENERGY;
+    const leftWidth = (bar.width * left) / MAX_ENERGY;
+    drawGauge(context, energyColour(tank.energy / MAX_ENERGY), bar.x, bar.y, leftWidth, bar.height, true, true);
+    drawBite(context, bar.x + leftWidth, bar.y, shownWidth - leftWidth, bar.height, now, leftWidth <= 0, true);
     context.globalAlpha = 1;
   }
 }
@@ -2010,8 +2072,10 @@ export default function Field({
         )
       };
       const hanging = new Set([...shown.current].filter(([, tank]) => tank.open).map(([id]) => id));
-      drawTanks(context, seen, players, turn, now, hanging, ready, teams);
-      if (teams) drawTeamPower(context, seen, players);
+      // The energy each tank has, which its bar runs down to: what is between is what a hit bites off
+      const actual = new Map(field.tanks.map((tank) => [tank.id, tank.energy]));
+      drawTanks(context, seen, players, turn, now, hanging, ready, teams, actual);
+      if (teams) drawTeamPower(context, seen, players, actual, now);
       const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;
       if (action) {
         drawBurns(context, action, field.terrain, field.height, now);

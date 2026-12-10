@@ -12,7 +12,9 @@ import {
   FUNKY_COLORS,
   atEdge,
   FLAME_GROWTH,
+  biteFlash,
   drainTanks,
+  energyColour,
   eraseTraces,
   fallTanks,
   Shown,
@@ -868,6 +870,26 @@ describe("FUNKY_COLORS", () => {
       "rgb(0, 0, 0)"
     ]);
     expect(FUNKY_COLORS[5]).toBe("rgb(255, 0, 121)");
+  });
+});
+
+describe("the energy bars", () => {
+  it("are green, yellow under a half and red under a quarter, for the tanks and the power of the teams", () => {
+    expect(energyColour(1)).toBe("#3ddc84");
+    expect(energyColour(0.51)).toBe("#3ddc84");
+    expect(energyColour(0.5)).toBe("#ffd23f");
+    expect(energyColour(0.26)).toBe("#ffd23f");
+    expect(energyColour(0.25)).toBe("#ff5a5a");
+    expect(energyColour(0)).toBe("#ff5a5a");
+  });
+
+  it("flash what a hit bites off a few times a second, between dark and bright", () => {
+    const flashes = Array.from({ length: 100 }, (_, ms) => biteFlash(ms * 10));
+    expect(Math.min(...flashes)).toBeCloseTo(0, 2);
+    expect(Math.max(...flashes)).toBeCloseTo(1, 2);
+    // Six times a second: bright, and dark a twelfth of a second later
+    expect(biteFlash(0)).toBe(1);
+    expect(biteFlash(1000 / 12)).toBeCloseTo(0);
   });
 });
 
