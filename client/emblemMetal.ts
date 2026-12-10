@@ -9,7 +9,10 @@ import type { EmblemPart, Team } from "../shared/teams";
  */
 
 /** How wide the edges turned off at 45 degrees are. */
-export const CHAMFER = 1;
+export const CHAMFER = 0.55;
+
+/** How far the shadow of an emblem falls, down and to the right. */
+export const SHADOW = 0.6;
 
 /** A gradient: along a line, or out from a centre (with its light at a focus of its own). */
 export type Paint =
@@ -45,11 +48,11 @@ export function shade(hex: string, amount: number) {
 
 /** The polished face of a shape: lit from the top left, with a band of sheen across it. */
 export const faceStops = (colour: string): [number, string][] => [
-  [0, shade(colour, 0.5)],
+  [0, shade(colour, 0.3)],
   [0.35, colour],
-  [0.5, shade(colour, 0.3)],
+  [0.5, shade(colour, 0.15)],
   [0.62, colour],
-  [1, shade(colour, -0.4)]
+  [1, shade(colour, -0.22)]
 ];
 
 /**
@@ -98,7 +101,7 @@ function dome(d: string, x: number, y: number, r: number, colour: string): Layer
 /** A shape with its edges turned off at 45 degrees: the edges that face the light, those that do not, and the face between them. */
 function chamfered(part: EmblemPart, colour: string): Layer[] {
   const raised = isRaised(part);
-  const [lit, unlit] = raised ? [shade(colour, 0.55), shade(colour, -0.5)] : [shade(colour, -0.6), shade(colour, 0.35)];
+  const [lit, unlit] = raised ? [shade(colour, 0.35), shade(colour, -0.3)] : [shade(colour, -0.4), shade(colour, 0.2)];
   const c = CHAMFER;
   return [
     // All of it in the colour of the edges away from the light; then where the shape goes on towards the bottom
@@ -151,7 +154,7 @@ const SCRATCHES =
 export function metalLayers(team: Team): Layer[] {
   const outline = team.emblem[0].d;
   const layers: Layer[] = [
-    { d: outline, dx: 0.9, dy: 1.3, paint: "rgba(0, 0, 0, 0.45)" },
+    { d: outline, dx: SHADOW, dy: SHADOW, paint: "rgba(0, 0, 0, 0.35)" },
     { d: outline, paint: "rgba(0, 0, 0, 0.7)", width: 2 }
   ];
   team.emblem.forEach((part, index) => {
@@ -164,9 +167,9 @@ export function metalLayers(team: Team): Layer[] {
           paint: {
             radial: [11, 11, 10, 9.5, 9],
             stops: [
-              [0, shade(colour, 0.6)],
-              [0.45, shade(colour, 0.2)],
-              [1, shade(colour, -0.45)]
+              [0, shade(colour, 0.4)],
+              [0.45, shade(colour, 0.12)],
+              [1, shade(colour, -0.3)]
             ]
           }
         },

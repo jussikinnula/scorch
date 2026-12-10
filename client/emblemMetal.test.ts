@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { TEAM_LIST } from "../shared/teams";
-import { CHAMFER, cog, faceStops, isRaised, metalLayers, shade } from "./emblemMetal";
+import { CHAMFER, cog, SHADOW, faceStops, isRaised, metalLayers, shade } from "./emblemMetal";
 
 const [vanguard, aegis] = TEAM_LIST;
 
@@ -15,8 +15,8 @@ describe("the metal of the fine emblems", () => {
 
   it("polishes a face lighter at the top left and darker at the bottom right, with the colour itself between", () => {
     const stops = faceStops("#6fc3ff");
-    expect(stops[0]).toEqual([0, shade("#6fc3ff", 0.5)]);
-    expect(stops.at(-1)).toEqual([1, shade("#6fc3ff", -0.4)]);
+    expect(stops[0]).toEqual([0, shade("#6fc3ff", 0.3)]);
+    expect(stops.at(-1)).toEqual([1, shade("#6fc3ff", -0.22)]);
     expect(stops.map(([, colour]) => colour)).toContain("#6fc3ff");
   });
 
@@ -36,7 +36,7 @@ describe("the metal of the fine emblems", () => {
   it("starts with the shadow and the dark edge of the whole emblem", () => {
     for (const team of TEAM_LIST) {
       const [shadow, edge] = metalLayers(team);
-      expect(shadow).toMatchObject({ d: team.emblem[0].d, dx: 0.9, dy: 1.3 });
+      expect(shadow).toMatchObject({ d: team.emblem[0].d, dx: SHADOW, dy: SHADOW });
       expect(edge).toMatchObject({ d: team.emblem[0].d, width: 2 });
     }
   });
