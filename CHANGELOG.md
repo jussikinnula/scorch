@@ -16,7 +16,7 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 ### Changed
 
-- The shields are drawn as smooth rings, as the tanks are, and not in large pixels. The ring stands a little clear of the turret, and the name and the energy bar of the tank are lifted over it.
+- The shields are drawn as smooth rings, as the tanks are, and not in large pixels. The ring is centred on the tank and stands clear of the turret, and the name and the energy bar of the tank are lifted over it.
 - The bars of a Mag Deflector are smooth too, and a little higher over the tank.
 
 ## 0.41.0 – 2026-12-09
