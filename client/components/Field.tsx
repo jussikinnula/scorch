@@ -348,7 +348,7 @@ function drawEdge(context: CanvasRenderingContext2D, field: FieldState, layout: 
 /**
  * Where the ring of a shield is drawn: its middle, the radius of the middle of its line and how thick the line is,
  * all in pixels of the field, and the arcs of it that are in the sky, from one angle to another (clockwise, from
- * the right). The ring is around the middle of the body of the tank, and a thick ring grows outwards, as the
+ * the right). The ring is around a point a little over the middle of the body of the tank (`RING_MIDDLE`), and a thick ring grows outwards, as the
  * original grows it. Only what of it is in the sky is there: the original does not show it over the dirt.
  */
 export function shieldRing(tank: Pick<TankState, "x" | "y">, look: ReturnType<typeof shieldLook>, terrain: Terrain) {
@@ -376,14 +376,14 @@ export function shieldRing(tank: Pick<TankState, "x" | "y">, look: ReturnType<ty
 }
 
 /**
- * How high over the bottom of a tank the middle of the ring of its shield is drawn: the middle of its body, so
- * that the ring sits evenly around the tank. In the simulation, and in the original, the shield is around the
+ * How high over the bottom of a tank the middle of the ring of its shield is drawn: a little over the middle of
+ * its body, so that the tank sits low in the ring and the ring is no larger than it needs to be to clear the turret. In the simulation, and in the original, the shield is around the
  * middle of the bottom of the tank (`shieldMiddle`, `SHIELD_RADIUS`); the turret of a tank of SCORCH is longer
  * against the shield than in the original and reached through a ring drawn there, and a ring large enough to clear
  * it looked too large. So the ring is drawn smaller and higher than the shield of the simulation: our own, and
  * only a look. What the shield stops is not changed.
  */
-export const RING_MIDDLE = TANK_HEIGHT / 2;
+export const RING_MIDDLE = TANK_HEIGHT / 2 + 3;
 
 /** How far from its middle the inside of the ring is drawn: two pixels clear of the tip of the turret, whose line is 3 thick. */
 export const RING_INSIDE = TANK_HEIGHT - RING_MIDDLE + TURRET_LENGTH + 1.5 + 2;

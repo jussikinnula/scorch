@@ -34,6 +34,7 @@ import {
   deflectorBars,
   labelLift,
   RING_INSIDE,
+  RING_MIDDLE,
   shieldRing,
   shieldLook,
   SHADED_BANDS,
@@ -480,19 +481,19 @@ describe("the look of a shield", () => {
     expect(shieldLook({ shieldMax: 50, repels: 1.6 })).toEqual({ shape: "bars", thick: 1, color: [255, 255, 93] });
   });
 
-  it("is a smooth ring around the middle of the body of the tank, and only in the sky", () => {
+  it("is a smooth ring around a point a little over the middle of the body of the tank, and only in the sky", () => {
     const look = shieldLook({ shieldMax: 100 });
     // Flat ground at 600, and a cliff from 715 to the right that reaches up to 580
     const terrain = Array.from({ length: 1280 }, (_, x) => [x >= 715 ? 580 : 600, 720]);
     const ring = shieldRing({ x: 700, y: 600 }, look, terrain);
-    // A line a pixel of the original thick around the middle of the body, a little smaller than the shield of
-    // the simulation
-    expect(ring.middle).toEqual({ x: 700, y: 600 - TANK_HEIGHT / 2 });
+    // A line a pixel of the original thick, with the tank low in it, smaller than the shield of the simulation
+    expect(ring.middle).toEqual({ x: 700, y: 600 - RING_MIDDLE });
+    expect(RING_MIDDLE).toBeGreaterThan(TANK_HEIGHT / 2);
     expect(ring.width).toBe(2);
     expect(ring.radius - ring.width / 2).toBe(RING_INSIDE);
     expect(ring.radius).toBeLessThan(SHIELD_RADIUS);
     // The corners of the body are well inside it
-    expect(Math.hypot(TANK_WIDTH / 2, TANK_HEIGHT / 2)).toBeLessThan(RING_INSIDE - 5);
+    expect(Math.hypot(TANK_WIDTH / 2, RING_MIDDLE)).toBeLessThan(RING_INSIDE - 5);
     const points = ring.arcs.flatMap(({ from, to }) =>
       Array.from({ length: 20 }, (_, i) => from + ((to - from) * i) / 19).map((angle) => [
         ring.middle.x + Math.cos(angle) * ring.radius,
@@ -521,16 +522,15 @@ describe("the look of a shield", () => {
     // From the ground on the right, over the top, to the ground on the left: more than half of the circle, as its
     // middle is over the ground, up to a piece of it
     const radius = RING_INSIDE + 1;
-    const half = Math.PI + 2 * Math.asin(TANK_HEIGHT / 2 / radius);
+    const half = Math.PI + 2 * Math.asin(RING_MIDDLE / radius);
     expect(arcs[0].to - arcs[0].from).toBeGreaterThan(half - 0.1);
     expect(arcs[0].to - arcs[0].from).toBeLessThan(half + 0.1);
     expect(Math.sin((arcs[0].from + arcs[0].to) / 2)).toBeCloseTo(-1);
   });
 
   it("is drawn two pixels clear of the tip of the turret, standing straight up", () => {
-    // The turret turns around the top of the body, which is half of the body over the middle of the ring; it is
-    // 3 thick, with a round end
-    expect(RING_INSIDE - (TANK_HEIGHT / 2 + TURRET_LENGTH + 1.5)).toBe(2);
+    // The turret turns around the top of the body, over the middle of the ring; it is 3 thick, with a round end
+    expect(RING_INSIDE - (TANK_HEIGHT - RING_MIDDLE + TURRET_LENGTH + 1.5)).toBe(2);
   });
 
   it("lifts the name and the energy bar over the ring, as clear of it as of the turret", () => {
@@ -539,7 +539,7 @@ describe("the look of a shield", () => {
     // The bar is 3 high: its bottom is as far over the top of the ring as it is over the tip of the turret
     const clear = none + 3 - (TANK_HEIGHT + TURRET_LENGTH + 1.5);
     const thin = labelLift({ shield: 100, shieldMax: 100 }, false);
-    expect(thin + 3 - (TANK_HEIGHT / 2 + RING_INSIDE + 2)).toBe(clear);
+    expect(thin + 3 - (RING_MIDDLE + RING_INSIDE + 2)).toBe(clear);
     expect(labelLift({ shield: 200, shieldMax: 200 }, false)).toBe(thin + 2);
     // The bars of a Mag Deflector are under the turret, and lift nothing
     expect(labelLift({ shield: 50, shieldMax: 50, repels: 1.6 }, false)).toBe(none);
