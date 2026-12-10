@@ -16,7 +16,7 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 ### Changed
 
-- Work under the hood: a page for trying icons of the weapons drawn without pixels, not yet used in the game.
+- Work under the hood: a page that shows the icons of the weapons and the accessories drawn without pixels, not yet used in the game.
 
 ## 0.48.0 – 2026-12-10
 

@@ -18,28 +18,45 @@ describe("WeaponIcon", () => {
     expect(svg.querySelector("path")).toBeNull();
   });
 
-  it("draws the trial icons as shapes, in the same cell, when asked", () => {
-    for (const id of ["baby-missile", "nuke", "funky-bomb", "shield", "parachute"]) {
+  it("draws every icon as shapes, in the same cell, when asked", () => {
+    for (const id of Object.keys(FINE_ICONS)) {
       cleanup();
       const { container } = render(<WeaponIcon id={id} fine />);
       const svg = container.querySelector("svg")!;
       expect(svg).not.toHaveAttribute("shape-rendering");
       expect(svg).toHaveAttribute("viewBox", "0 0 15 13");
-      expect(svg.querySelectorAll("path")).toHaveLength(FINE_ICONS[id].length);
-      expect(svg.querySelector("rect")).toBeNull();
+      expect(svg.querySelectorAll("g > path")).toHaveLength(FINE_ICONS[id].filter((shape) => !shape.cut).length);
     }
   });
 
-  it("falls back to the pixels for what has no drawing without pixels yet", () => {
-    expect(FINE_ICONS["leap-frog"]).toBeUndefined();
-    const { container } = render(<WeaponIcon id="leap-frog" fine />);
-    expect(container.querySelectorAll("rect").length).toBeGreaterThan(0);
+  it("cuts the tunnels out of a block of dirt with a mask of its own", () => {
+    const { container } = render(
+      <>
+        <WeaponIcon id="digger" fine />
+        <WeaponIcon id="sandhog" fine />
+      </>
+    );
+    const masks = [...container.querySelectorAll("mask")].map((mask) => mask.id);
+    expect(masks).toHaveLength(2);
+    expect(new Set(masks).size).toBe(2);
+    for (const id of masks) expect(container.querySelector(`g[mask="url(#${id})"]`)).not.toBeNull();
+  });
+
+  it("has a drawing without pixels of every icon of the original", () => {
+    expect(Object.keys(FINE_ICONS).sort()).toEqual(Object.keys(ICONS).sort());
+  });
+
+  it("keeps the room of an icon for what has none, with or without pixels", () => {
+    const { container } = render(<WeaponIcon id="no-such-thing" fine />);
+    const svg = container.querySelector("svg")!;
+    expect(svg).toHaveAttribute("viewBox", "0 0 15 13");
+    expect(svg.children).toHaveLength(0);
   });
 
   it("has only drawings of icons that exist, in their colours", () => {
     for (const [id, shapes] of Object.entries(FINE_ICONS)) {
       expect(ICONS[id]).toBeDefined();
-      for (const shape of shapes) expect(ICONS[id].colors).toContain(shape.fill ?? shape.stroke);
+      for (const shape of shapes) if (!shape.cut) expect(ICONS[id].colors).toContain(shape.fill ?? shape.stroke);
     }
   });
 });

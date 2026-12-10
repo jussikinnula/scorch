@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useId } from "react";
 
 import { FINE_ICONS } from "../fineIcons";
 import { ICON_HEIGHT, ICON_WIDTH, iconRuns, ICONS } from "../icons";
@@ -17,7 +17,11 @@ interface Props {
 export default function WeaponIcon({ id, fine = false }: Props) {
   const icon = ICONS[id];
   const shapes = fine ? FINE_ICONS[id] : undefined;
+  // The id of the mask that cuts the tunnels out, one for each icon on the page
+  const mask = `cut${useId().replace(/:/g, "")}`;
   if (shapes) {
+    const drawn = shapes.filter((shape) => !shape.cut);
+    const cuts = shapes.filter((shape) => shape.cut);
     return (
       <svg
         className="icon"
@@ -27,17 +31,39 @@ export default function WeaponIcon({ id, fine = false }: Props) {
         data-icon={id}
         data-fine=""
       >
-        {shapes.map((shape, index) => (
-          <path
-            key={index}
-            d={shape.d}
-            fill={shape.fill ?? "none"}
-            stroke={shape.stroke}
-            strokeWidth={shape.width}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        ))}
+        {/* What is cut out shows what is behind the icon: a mask, as the shapes are drawn on any background */}
+        {cuts.length > 0 && (
+          <mask id={mask} maskUnits="userSpaceOnUse" x={0} y={0} width={ICON_WIDTH} height={ICON_HEIGHT}>
+            <rect width={ICON_WIDTH} height={ICON_HEIGHT} fill="#fff" />
+            {cuts.map((shape, index) => (
+              <path
+                key={index}
+                d={shape.d}
+                fill="none"
+                stroke="#000"
+                strokeWidth={shape.width}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            ))}
+          </mask>
+        )}
+        <g mask={cuts.length > 0 ? `url(#${mask})` : undefined}>
+          {drawn.map((shape, index) => (
+            <path
+              key={index}
+              d={shape.d}
+              fill={shape.fill ?? "none"}
+              fillRule="evenodd"
+              stroke={shape.stroke}
+              strokeWidth={shape.width}
+              strokeDasharray={shape.dash}
+              strokeDashoffset={shape.offset}
+              strokeLinecap={shape.dash ? "butt" : "round"}
+              strokeLinejoin="round"
+            />
+          ))}
+        </g>
       </svg>
     );
   }
