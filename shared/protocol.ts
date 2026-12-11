@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 45;
+export const PROTOCOL_VERSION = 46;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -39,9 +39,15 @@ export const DEFAULT_MAX_PLAYERS = 8;
 export const MIN_ROUNDS = 1;
 export const MAX_ROUNDS = 1000;
 export const DEFAULT_ROUNDS = 10;
-/** The strongest wind a room can be set to, and that of a new room: as in the original. 0 is no wind. */
+/** The strongest wind a room can be set to, as in the original. 0 is no wind. */
 export const MAX_WIND = 500;
-export const DEFAULT_MAX_WIND = 200;
+/**
+ * The strongest wind of a new room. The original has 200, but its push is the same in every graphics mode, so in
+ * its default mode a wind bends a shot 1.8 times as much as here, and a wind near 200 made a round hard to play
+ * (issue 48). 100 is our own value: the push and the draw stay as measured, and the host can still set up to 500
+ * (docs/ORIGINAL.md, "Wind").
+ */
+export const DEFAULT_MAX_WIND = 100;
 /** The most money a room can give its players at the start of a game. A new room gives none, as the original. */
 export const MAX_CASH = 1000000;
 /** The interest that unspent money earns between two rounds, in per cent: the range and the default of the original. */

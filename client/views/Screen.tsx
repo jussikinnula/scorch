@@ -115,7 +115,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
         outcome.winner.name
       ) : null;
     return (
-      <section className="view results">
+      <section className="view results big-screen">
         <h2>{winner ? <>{winner} wins the game</> : "It's a draw!"}</h2>
         <p className="note">
           {state.round} {state.round === 1 ? "round" : "rounds"} played
@@ -131,7 +131,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
   if (phase === "shop" && state.shop) {
     const ready = new Set(state.shop.ready);
     return (
-      <section className="view results">
+      <section className="view results big-screen">
         <h2>The shop is open</h2>
         <p className="note" role="status">
           Round {state.round + 1} of {settings.rounds} starts when everyone is ready
@@ -144,7 +144,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
 
   if (phase === "playing") {
     return (
-      <section className="game">
+      <section className="game big-screen">
         {field ? (
           <Field
             field={field}
@@ -232,7 +232,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
   }
 
   return (
-    <section className="view screen">
+    <section className="view screen big-screen">
       <div className="screen__join">
         {joinUrl && !full ? (
           <>

@@ -1718,7 +1718,7 @@ describe("Rooms", () => {
       expect(last(screen, "field").field.wind).toBe(wind);
     });
 
-    it("has a wind of at most 200 in a new room, as the original, unless told otherwise", () => {
+    it("has a wind of at most 100 in a new room, half of the original, unless told otherwise", () => {
       const sent: ServerMessage[] = [];
       const other = new Rooms<string>(
         (_, message) => sent.push(message),
@@ -1726,7 +1726,7 @@ describe("Rooms", () => {
       );
       other.handle("screen", { type: "create", mode: "hotseat" });
       const room = sent.find((message) => message.type === "room") as Extract<ServerMessage, { type: "room" }>;
-      expect(room.state.settings.maxWind).toBe(200);
+      expect(room.state.settings.maxWind).toBe(100);
       other.handle("screen", {
         type: "settings",
         settings: {
