@@ -19,6 +19,12 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 - The whole game can be on the full screen: the switch at the top of every page keeps the front page, the lobby, the shop and the field on the whole screen, and the game remembers it and goes back to the full screen on the first click or tap.
 - Added to the home screen of a phone, an iPhone too, the game opens on the whole screen with its own name and icon.
 
+## 0.59.1 – 2026-12-11
+
+### Fixed
+
+- With Fast Computers, the round the computers play after your tank is destroyed now goes just as it would have at the usual pace, also when their shots dig or fly off the field, only sooner.
+
 ## 0.59.0 – 2026-12-11
 
 ### Added

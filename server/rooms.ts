@@ -1677,105 +1677,24 @@ class Rooms<Member> {
     return field && this.fastForward?.(field) ? 4 : 1;
   }
 
-  /** Moves the projectiles of all the rooms forward by the time of a tick, and tells the screens what happened. */
+  /**
+   * Moves the projectiles of all the rooms forward by the time of a tick, and tells the screens what happened.
+   * A round that is hurried plays the ticks of the usual pace one after another, each told as it would be at that
+   * pace: what the computers learn from a shot, and when a turn passes, fall on the same steps, so that the round
+   * goes as it would have, only sooner.
+   */
   private tick() {
     let flying = false;
     for (const room of this.rooms.values()) {
       if (!room.field || room.shots.length === 0) continue;
 
       const speed = this.speed(room.field);
-      let paid = false;
-      // The changes to the dirt during a tick are told together: what digs changes it at every step
-      const changes: TerrainChange[] = [];
-      // The tanks are told with the dirt, also when only they changed: what burns them does not change the dirt
-      let told = false;
-      // The tanks whose parachute opened during the tick: they are shown coming down under it
-      const opened: number[] = [];
-      const stepsPerTick = (STEPS_PER_SECOND * SHOTS_INTERVAL) / 1000;
-      const mode = this.teams(room);
-      const teams = this.teamsOf(room);
-      for (let step = 0; step < speed * stepsPerTick; step++) {
-        // Keep a blast animation at normal speed even while an unattended round is accelerated.
-        if (step >= stepsPerTick && room.shots.some((shot) => shot.settlement && shot.settlement.steps > 0)) break;
-        // The parachutes of the players are among what they have: one that opens is used up
-        const parachutes = Object.fromEntries(room.players.map((player) => [player.id, this.parachutesOf(player)]));
-        const thresholds = Object.fromEntries(room.players.map((player) => [player.id, player.parachutes.threshold]));
-        // With Suspend Dirt the dirt an explosion leaves in the air stays there, as often as the room is set to
-        const { settings, random } = room;
-        const hangs = () => random() * 100 < settings.suspendDirt;
-        // The tanks that were left before the step: in a Vicious game they tell whether teammates are still allies
-        const alive = room.field.tanks.filter((tank) => tank.energy > 0).map((tank) => tank.id);
-        const { shots, events } = stepShots(
-          room.field,
-          room.shots,
-          () => room.nextShot++,
-          parachutes,
-          hangs,
-          thresholds
-        );
-        room.shots = shots;
-        for (const event of events) {
-          if (event.event === "damage") {
-            told = true;
-            // The one who fired is paid for the damage to others, and pays for the damage to itself and,
-            // in a team game, to a teammate, which costs what damage to itself does
-            const shooter = room.players.find((player) => player.id === event.by);
-            if (shooter) {
-              const own = event.by === event.id || areAllies(mode, teams, alive, event.by, event.id);
-              this.pay(shooter, damageReward(settings.scoring, own, event.amount, event.energy === 0));
-            }
-            paid = true;
-            // The player is told the energy of its own tank; the screen gets it with the tanks below
-            const hit = room.players.find((player) => player.id === event.id);
-            const shield = room.field.tanks.find((tank) => tank.id === event.id)?.shield ?? 0;
-            if (hit?.member) this.send(hit.member, { type: "energy", energy: event.energy, shield });
-            if (hit && event.energy === 0) this.talk(room, hit, DEATH_LINES);
-          } else if (event.event === "shield") {
-            // Damage to a shield pays as damage to the tank would have, and costs as much when it is a teammate's
-            const shooter = room.players.find((player) => player.id === event.by);
-            if (shooter) {
-              const own = areAllies(mode, teams, alive, event.by, event.id);
-              this.pay(shooter, damageReward(settings.scoring, own, event.amount, false));
-            }
-            paid = true;
-            const owner = room.players.find((player) => player.id === event.id);
-            const tank = room.field.tanks.find((candidate) => candidate.id === event.id);
-            if (owner?.member && tank) {
-              this.send(owner.member, { type: "energy", energy: tank.energy, shield: tank.shield });
-            }
-            // Those who show the field are told at once too: the dirt may settle only when other blasts are over
-            told = true;
-          } else if (event.event === "deflect") {
-            // The shield lost some of itself: its owner is told, and so are those who show the field
-            const owner = room.players.find((player) => player.id === event.id);
-            const tank = room.field.tanks.find((candidate) => candidate.id === event.id);
-            if (owner?.member && tank) {
-              this.send(owner.member, { type: "energy", energy: tank.energy, shield: tank.shield });
-            }
-            told = true;
-          } else if (event.event === "parachute") {
-            opened.push(event.id);
-            told = true;
-            const owner = room.players.find((player) => player.id === event.id);
-            if (owner) {
-              owner.weapons.parachute = (owner.weapons.parachute ?? 1) - 1;
-              if (owner.weapons.parachute <= 0) delete owner.weapons.parachute;
-              this.sendWeapons(owner);
-            }
-          } else if (event.event === "beam") {
-            const { x1, y1, x2, y2, weapon } = event;
-            this.show(room, { type: "beam", x1, y1, x2, y2, weapon });
-          } else if (event.event === "burn") {
-            const { id, x, depths, weapon } = event;
-            this.show(room, { type: "burn", id, x, depths, weapon });
-          } else if (event.event === "explode") {
-            const { x, y, radius, weapon, part } = event;
-            this.show(room, { type: "explode", x, y, radius, weapon, ...(part === undefined ? {} : { part }) });
-          } else {
-            changes.push(...event.ops);
-            told = true;
-          }
-        }
+      for (let part = 0; part < speed; part++) {
+        // Once the air is clear the turn has passed, and the next shot is fired in its own time. A blast that
+        // settles is kept at the usual pace even while an unattended round is hurried.
+        const settling = room.shots.some((shot) => shot.settlement && shot.settlement.steps > 0);
+        if (part > 0 && (!room.field || room.shots.length === 0 || settling || this.speed(room.field) === 1)) break;
+        this.advance(room);
       }
       // When fast-forward starts, shorten live reloads that were already running.
       const nextSpeed = this.speed(room.field);
@@ -1789,59 +1708,148 @@ class Rooms<Member> {
           if (player.member) this.send(player.member, { type: "reload", time });
         }
       }
-      if (told) {
-        this.show(room, {
-          type: "terrain",
-          changes,
-          tanks: room.field.tanks,
-          ...(opened.length > 0 ? { parachutes: opened } : {})
-        });
-      }
-      // The money of the players is in the state of the room
-      if (paid) this.announce(room);
-      // Also when the last one has gone: an empty list tells that nothing is in the air any more
-      if (this.viewers(room).length > 0) {
-        const shots = room.shots
-          // What waits to land, to settle, to be thrown or to go off is not in the air
-          .filter((shot) => !shot.landing && !shot.settlement && !shot.wait && !shot.last)
-          .map(({ id, owner, weapon, x, y, part, walk, spill, pour, roll }) => ({
-            id,
-            owner,
-            weapon,
-            x: Math.round(x),
-            y: Math.round(y),
-            ...(part === undefined ? {} : { part }),
-            // What digs, rolls, spills or pours has landed: its path is not traced from there on
-            ...(walk || roll || spill || pour ? { landed: true as const } : {})
-          }));
-        this.show(room, { type: "shots", shots });
-      }
       flying ||= room.shots.length > 0;
-      this.endRoundIfOver(room);
-      // With Changing Wind the wind moves a little whenever the air has cleared after a shot
-      if (room.settings.changingWind && room.shots.length === 0 && !room.nextRoundTimer) {
-        room.field.wind = changeWind(room.field.wind, room.settings.maxWind, room.random);
-        this.announce(room);
-      }
-      // With Erratic walls other walls are drawn for the next shot, as in the original before each shot
-      if (room.settings.walls === "erratic" && room.shots.length === 0 && !room.nextRoundTimer) {
-        room.field.walls = drawWalls("erratic", room.random);
-        this.announce(room);
-      }
-      // In the classic mode the turn passes when the shot of the turn is over
-      if (room.turnFired && room.shots.length === 0 && !room.nextRoundTimer) this.passTurn(room);
-      // In the synchronous mode the shots are set again when everything of the volley has landed
-      if (
-        room.settings.turns === "synchronous" &&
-        room.phase === "playing" &&
-        !room.volley &&
-        room.shots.length === 0 &&
-        !room.nextRoundTimer
-      ) {
-        this.openVolley(room);
-      }
     }
     if (!flying) this.stopTicker();
+  }
+
+  /** Moves the projectiles of a room forward by the time of a tick at the usual pace, and tells what happened. */
+  private advance(room: Room<Member>) {
+    if (!room.field) return;
+    let paid = false;
+    // The changes to the dirt during a tick are told together: what digs changes it at every step
+    const changes: TerrainChange[] = [];
+    // The tanks are told with the dirt, also when only they changed: what burns them does not change the dirt
+    let told = false;
+    // The tanks whose parachute opened during the tick: they are shown coming down under it
+    const opened: number[] = [];
+    const stepsPerTick = (STEPS_PER_SECOND * SHOTS_INTERVAL) / 1000;
+    const mode = this.teams(room);
+    const teams = this.teamsOf(room);
+    for (let step = 0; step < stepsPerTick; step++) {
+      // The parachutes of the players are among what they have: one that opens is used up
+      const parachutes = Object.fromEntries(room.players.map((player) => [player.id, this.parachutesOf(player)]));
+      const thresholds = Object.fromEntries(room.players.map((player) => [player.id, player.parachutes.threshold]));
+      // With Suspend Dirt the dirt an explosion leaves in the air stays there, as often as the room is set to
+      const { settings, random } = room;
+      const hangs = () => random() * 100 < settings.suspendDirt;
+      // The tanks that were left before the step: in a Vicious game they tell whether teammates are still allies
+      const alive = room.field.tanks.filter((tank) => tank.energy > 0).map((tank) => tank.id);
+      const { shots, events } = stepShots(room.field, room.shots, () => room.nextShot++, parachutes, hangs, thresholds);
+      room.shots = shots;
+      for (const event of events) {
+        if (event.event === "damage") {
+          told = true;
+          // The one who fired is paid for the damage to others, and pays for the damage to itself and,
+          // in a team game, to a teammate, which costs what damage to itself does
+          const shooter = room.players.find((player) => player.id === event.by);
+          if (shooter) {
+            const own = event.by === event.id || areAllies(mode, teams, alive, event.by, event.id);
+            this.pay(shooter, damageReward(settings.scoring, own, event.amount, event.energy === 0));
+          }
+          paid = true;
+          // The player is told the energy of its own tank; the screen gets it with the tanks below
+          const hit = room.players.find((player) => player.id === event.id);
+          const shield = room.field.tanks.find((tank) => tank.id === event.id)?.shield ?? 0;
+          if (hit?.member) this.send(hit.member, { type: "energy", energy: event.energy, shield });
+          if (hit && event.energy === 0) this.talk(room, hit, DEATH_LINES);
+        } else if (event.event === "shield") {
+          // Damage to a shield pays as damage to the tank would have, and costs as much when it is a teammate's
+          const shooter = room.players.find((player) => player.id === event.by);
+          if (shooter) {
+            const own = areAllies(mode, teams, alive, event.by, event.id);
+            this.pay(shooter, damageReward(settings.scoring, own, event.amount, false));
+          }
+          paid = true;
+          const owner = room.players.find((player) => player.id === event.id);
+          const tank = room.field.tanks.find((candidate) => candidate.id === event.id);
+          if (owner?.member && tank) {
+            this.send(owner.member, { type: "energy", energy: tank.energy, shield: tank.shield });
+          }
+          // Those who show the field are told at once too: the dirt may settle only when other blasts are over
+          told = true;
+        } else if (event.event === "deflect") {
+          // The shield lost some of itself: its owner is told, and so are those who show the field
+          const owner = room.players.find((player) => player.id === event.id);
+          const tank = room.field.tanks.find((candidate) => candidate.id === event.id);
+          if (owner?.member && tank) {
+            this.send(owner.member, { type: "energy", energy: tank.energy, shield: tank.shield });
+          }
+          told = true;
+        } else if (event.event === "parachute") {
+          opened.push(event.id);
+          told = true;
+          const owner = room.players.find((player) => player.id === event.id);
+          if (owner) {
+            owner.weapons.parachute = (owner.weapons.parachute ?? 1) - 1;
+            if (owner.weapons.parachute <= 0) delete owner.weapons.parachute;
+            this.sendWeapons(owner);
+          }
+        } else if (event.event === "beam") {
+          const { x1, y1, x2, y2, weapon } = event;
+          this.show(room, { type: "beam", x1, y1, x2, y2, weapon });
+        } else if (event.event === "burn") {
+          const { id, x, depths, weapon } = event;
+          this.show(room, { type: "burn", id, x, depths, weapon });
+        } else if (event.event === "explode") {
+          const { x, y, radius, weapon, part } = event;
+          this.show(room, { type: "explode", x, y, radius, weapon, ...(part === undefined ? {} : { part }) });
+        } else {
+          changes.push(...event.ops);
+          told = true;
+        }
+      }
+    }
+    if (told) {
+      this.show(room, {
+        type: "terrain",
+        changes,
+        tanks: room.field.tanks,
+        ...(opened.length > 0 ? { parachutes: opened } : {})
+      });
+    }
+    // The money of the players is in the state of the room
+    if (paid) this.announce(room);
+    // Also when the last one has gone: an empty list tells that nothing is in the air any more
+    if (this.viewers(room).length > 0) {
+      const shots = room.shots
+        // What waits to land, to settle, to be thrown or to go off is not in the air
+        .filter((shot) => !shot.landing && !shot.settlement && !shot.wait && !shot.last)
+        .map(({ id, owner, weapon, x, y, part, walk, spill, pour, roll }) => ({
+          id,
+          owner,
+          weapon,
+          x: Math.round(x),
+          y: Math.round(y),
+          ...(part === undefined ? {} : { part }),
+          // What digs, rolls, spills or pours has landed: its path is not traced from there on
+          ...(walk || roll || spill || pour ? { landed: true as const } : {})
+        }));
+      this.show(room, { type: "shots", shots });
+    }
+    this.endRoundIfOver(room);
+    // With Changing Wind the wind moves a little whenever the air has cleared after a shot
+    if (room.settings.changingWind && room.shots.length === 0 && !room.nextRoundTimer) {
+      room.field.wind = changeWind(room.field.wind, room.settings.maxWind, room.random);
+      this.announce(room);
+    }
+    // With Erratic walls other walls are drawn for the next shot, as in the original before each shot
+    if (room.settings.walls === "erratic" && room.shots.length === 0 && !room.nextRoundTimer) {
+      room.field.walls = drawWalls("erratic", room.random);
+      this.announce(room);
+    }
+    // In the classic mode the turn passes when the shot of the turn is over
+    if (room.turnFired && room.shots.length === 0 && !room.nextRoundTimer) this.passTurn(room);
+    // In the synchronous mode the shots are set again when everything of the volley has landed
+    if (
+      room.settings.turns === "synchronous" &&
+      room.phase === "playing" &&
+      !room.volley &&
+      room.shots.length === 0 &&
+      !room.nextRoundTimer
+    ) {
+      this.openVolley(room);
+    }
   }
 
   private say(member: Member, text: string) {
