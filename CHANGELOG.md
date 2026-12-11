@@ -16,7 +16,7 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 ### Added
 
-- Scanned mountains, as in the original: in a part of the rounds the land is a craggy mountain of rock, ice or snow, painted with a picture of its own that shows wherever there is dirt. How often is set in the Landscape settings (Scanned mountains, 20 % of the rounds by default).
+- Scanned mountains, as in the original: in a part of the rounds the land is a craggy mountain face of rock, ice or snow, lit from one side, in 16 colours with the grain of a photograph, and the picture shows wherever there is dirt. How often is set in the Landscape settings (Scanned mountains, 20 % of the rounds by default).
 
 ## 0.58.0 – 2026-12-11
 

@@ -21,9 +21,9 @@ describe("a scanned mountain", () => {
       }
       const values = terrain.map((column) => column[0]);
       expect(Math.min(...values)).toBeGreaterThanOrEqual(0.45 * FIELD_HEIGHT - 1);
-      expect(Math.min(...values)).toBeLessThanOrEqual(0.55 * FIELD_HEIGHT + 1);
-      expect(Math.max(...values)).toBeGreaterThanOrEqual(0.82 * FIELD_HEIGHT - 1);
-      expect(Math.max(...values)).toBeLessThanOrEqual(0.95 * FIELD_HEIGHT + 1);
+      expect(Math.min(...values)).toBeLessThanOrEqual(0.6 * FIELD_HEIGHT + 1);
+      expect(Math.max(...values)).toBeGreaterThanOrEqual(0.88 * FIELD_HEIGHT - 1);
+      expect(Math.max(...values)).toBeLessThanOrEqual(0.96 * FIELD_HEIGHT + 1);
     }
   });
 

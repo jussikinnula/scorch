@@ -173,11 +173,11 @@ export function generateCavern(width: number, height: number, random: Random, la
 
 /**
  * The outline of a scanned mountain: its highest point and its lowest are somewhere between these, as parts of the
- * height of the field from the top. In the pictures of the original the mountains rise from near the bottom of the
- * field to about its middle (docs/ORIGINAL.md, "Scanned mountains").
+ * height of the field from the top: as in three pictures of the original, whose highest points were at 0.47 to 0.6
+ * and lowest at 0.91 to 0.95 (docs/ORIGINAL.md, "Scanned mountains").
  */
-const MOUNTAIN_TOP = [0.45, 0.55];
-const MOUNTAIN_BOTTOM = [0.82, 0.95];
+const MOUNTAIN_TOP = [0.45, 0.6];
+const MOUNTAIN_BOTTOM = [0.88, 0.96];
 /** How much smaller the crags are at each halving of their width: the more, the more craggy. Our own value. */
 const MOUNTAIN_ROUGHNESS = 0.55;
 /** How many cliffs a mountain has, at the least and at the most, and how high they are against the whole mountain. Our own values. */
