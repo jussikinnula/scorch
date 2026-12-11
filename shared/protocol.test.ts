@@ -757,9 +757,9 @@ describe("the messages of online rooms", () => {
     }
   });
 
-  it("have the settings of the original as the settings of a new room", () => {
+  it("have the settings of the original as the settings of a new room, with a milder wind of our own", () => {
     expect(isRoomSettings(settings)).toBe(true);
-    expect(settings).toMatchObject({ maxPlayers: 8, rounds: 10, turns: "classic", maxWind: 200, cash: 0, interest: 5 });
+    expect(settings).toMatchObject({ maxPlayers: 8, rounds: 10, turns: "classic", maxWind: 100, cash: 0, interest: 5 });
   });
 });
 
@@ -823,7 +823,8 @@ describe("the version of the protocol", () => {
     40: "df6e137b88ad74fc",
     41: "4a906b6375985570",
     42: "791757b5a01324bb",
-    43: "26cf5432fe316411"
+    43: "26cf5432fe316411",
+    44: "840ff33690e6f0ac"
   };
 
   it("is raised when the protocol changes", () => {
