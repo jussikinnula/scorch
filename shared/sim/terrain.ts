@@ -1,5 +1,5 @@
 import { DEFAULT_BUMPINESS, DEFAULT_SLOPE, MAX_LAND, TerrainChange } from "../protocol";
-import { Random } from "./random";
+import { Random, randomInteger } from "./random";
 
 /**
  * The dirt of the playing field, column by column from the left. A column is a list of pairs of
@@ -168,6 +168,59 @@ export function generateCavern(width: number, height: number, random: Random, la
   return ground.map(([top], x) => {
     const edge = Math.max(1, Math.min(height - ceiling[x][0], top - 1));
     return [0, edge, top, height];
+  });
+}
+
+/**
+ * The outline of a scanned mountain: its highest point and its lowest are somewhere between these, as parts of the
+ * height of the field from the top: as in three pictures of the original, whose highest points were at 0.47 to 0.6
+ * and lowest at 0.91 to 0.95 (docs/ORIGINAL.md, "Scanned mountains").
+ */
+const MOUNTAIN_TOP = [0.45, 0.6];
+const MOUNTAIN_BOTTOM = [0.88, 0.96];
+/** How much smaller the crags are at each halving of their width: the more, the more craggy. Our own value. */
+const MOUNTAIN_ROUGHNESS = 0.55;
+/** How many cliffs a mountain has, at the least and at the most, and how high they are against the whole mountain. Our own values. */
+const MOUNTAIN_CLIFFS = [1, 3];
+const CLIFF_HEIGHT = [0.25, 0.6];
+/** How wide a step of the outline is, in pixels: a pixel of the original, as the pictures are its pixels. */
+const MOUNTAIN_STEP = 2;
+
+/**
+ * The land of a round with a scanned mountain. The original takes the outline of a photograph; ours is a craggy
+ * ridge drawn from the random generator, with a few sheer cliffs, as in its pictures. The land settings do not
+ * change it, as they do not change a picture.
+ */
+export function generateMountain(width: number, height: number, random: Random): Terrain {
+  // The ridge is made by halving: each point between two is their mean, moved up or down by less at each halving
+  const cells = Math.ceil(width / MOUNTAIN_STEP);
+  let span = 1;
+  while (span < cells) span *= 2;
+  const ridge = new Array<number>(span + 1).fill(0);
+  ridge[0] = random() * 2 - 1;
+  ridge[span] = random() * 2 - 1;
+  let size = 1;
+  for (let step = span; step > 1; step /= 2) {
+    for (let i = step / 2; i < span; i += step)
+      ridge[i] = (ridge[i - step / 2] + ridge[i + step / 2]) / 2 + (random() * 2 - 1) * size;
+    size *= MOUNTAIN_ROUGHNESS;
+  }
+  // The cliffs: the ridge drops at a place, and goes on lower from there
+  const range = Math.max(...ridge) - Math.min(...ridge);
+  const cliffs = randomInteger(random, MOUNTAIN_CLIFFS[0], MOUNTAIN_CLIFFS[1]);
+  for (let i = 0; i < cliffs; i++) {
+    const at = Math.floor(random() * cells);
+    const drop = (CLIFF_HEIGHT[0] + (CLIFF_HEIGHT[1] - CLIFF_HEIGHT[0]) * random()) * range * (random() < 0.5 ? -1 : 1);
+    for (let k = at; k <= span; k++) ridge[k] += drop;
+  }
+  const shape = ridge.slice(0, cells);
+  const [high, low] = [Math.max(...shape), Math.min(...shape)];
+  const top = (MOUNTAIN_TOP[0] + (MOUNTAIN_TOP[1] - MOUNTAIN_TOP[0]) * random()) * height;
+  const bottom = (MOUNTAIN_BOTTOM[0] + (MOUNTAIN_BOTTOM[1] - MOUNTAIN_BOTTOM[0]) * random()) * height;
+  return Array.from({ length: width }, (_, x) => {
+    // The highest point of the ridge is the top of the mountain
+    const value = shape[Math.floor(x / MOUNTAIN_STEP)];
+    return [Math.round(top + ((high - value) / Math.max(high - low, 1e-9)) * (bottom - top)), height];
   });
 }
 

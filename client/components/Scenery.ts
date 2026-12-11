@@ -1,5 +1,6 @@
 import { Scenery } from "../../shared/protocol";
 import { createRandom } from "../../shared/sim/random";
+import { MOUNTAIN_PALETTES, mountainShades } from "./mountainPicture";
 
 /** The height of the playing area of the original in 640x480, to which its skies were measured. */
 const ORIGINAL_HEIGHT = 440;
@@ -205,4 +206,35 @@ export function drawScenery(
     }
   }
   return dirtColor(scenery);
+}
+
+/** The pictures of the mountains that were made, by their kind, seed and size: a picture is made once for a round. */
+const pictures = new Map<string, HTMLCanvasElement>();
+
+/**
+ * The picture of the dirt of a round with a scanned mountain, a pixel of the original to two of the field, or null
+ * where it cannot be drawn. It is drawn where there is dirt.
+ */
+export function mountainPicture(scenery: Pick<Scenery, "mountain" | "seed">, width: number, height: number) {
+  if (!scenery.mountain || typeof document === "undefined") return null;
+  const [columns, rows] = [Math.ceil(width / 2), Math.ceil(height / 2)];
+  const key = `${scenery.mountain} ${scenery.seed} ${columns} ${rows}`;
+  const made = pictures.get(key);
+  if (made) return made;
+  const canvas = document.createElement("canvas");
+  canvas.width = columns;
+  canvas.height = rows;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  const palette = MOUNTAIN_PALETTES[scenery.mountain].map((color) =>
+    [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16))
+  );
+  const image = context.createImageData(columns, rows);
+  const shades = mountainShades(scenery.mountain, scenery.seed, columns, rows);
+  for (let at = 0; at < shades.length; at++) image.data.set([...palette[shades[at]], 255], at * 4);
+  context.putImageData(image, 0, 0);
+  // Only the picture of the latest rounds is kept
+  if (pictures.size > 4) pictures.delete(pictures.keys().next().value!);
+  pictures.set(key, canvas);
+  return canvas;
 }

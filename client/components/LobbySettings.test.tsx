@@ -81,6 +81,24 @@ describe("the land in the settings", () => {
   });
 });
 
+describe("the scanned mountains in the settings", () => {
+  afterEach(cleanup);
+
+  it("are there 20 % of the time at first, as in the original, from 0 to 100 %, and told when not so", () => {
+    const settings = defaultSettings();
+    const change = vi.fn();
+    render(<LobbySettings settings={settings} players={1} current={() => settings} change={change} />);
+    openGroup("Landscape");
+    expect(screen.getByLabelText("Scanned mountains", { selector: "output" })).toHaveTextContent("20 %");
+    fireEvent.click(screen.getByRole("button", { name: "More scanned mountains" }));
+    expect(change).toHaveBeenCalledWith({ scannedMountains: 30 });
+    fireEvent.click(screen.getByRole("button", { name: "Fewer scanned mountains" }));
+    expect(change).toHaveBeenCalledWith({ scannedMountains: 10 });
+    expect(describeSettings(settings).join()).not.toContain("mountains");
+    expect(describeSettings({ ...settings, scannedMountains: 0 })).toContain("scanned mountains 0 % of the time");
+  });
+});
+
 describe("the walls in the settings", () => {
   afterEach(cleanup);
 
@@ -459,7 +477,8 @@ describe("the groups of the settings", () => {
       "Bumpiness",
       "Slope",
       "Flatten peaks",
-      "Random land"
+      "Random land",
+      "Scanned mountains"
     ]);
     openGroup("Play options");
     // Talking Tanks is of single player only

@@ -1,22 +1,31 @@
-import { FieldState, GROUND_PALETTES, RANDOM_SKIES, Scenery, SkySetting } from "../protocol";
+import { FieldState, GROUND_PALETTES, MOUNTAINS, RANDOM_SKIES, Scenery, SkySetting } from "../protocol";
 import { TANK_HEIGHT, widthOf } from "./field";
-import { Random, randomInteger } from "./random";
+import { createRandom, Random, randomInteger } from "./random";
 import { groundAt } from "./terrain";
 
 export const LIGHTNING_CHANCE = 0.18;
 export const LIGHTNING_DAMAGE = 8;
 
 /**
- * The scenery of a round. A sky is drawn also when the room is set to one sky, and then not used, so
- * that the rest of what is random in a round does not depend on the setting.
+ * The scenery of a round: its sky, the seed of its details and whether its land is a scanned mountain. A sky is
+ * drawn also when the room is set to one sky, and then not used, so that the rest of what is random in a round does
+ * not depend on the setting.
  */
-export function drawScenery(random: Random, setting: SkySetting = "random"): Scenery {
+export function drawScenery(random: Random, setting: SkySetting = "random", scannedMountains = 0): Scenery {
   const drawn = RANDOM_SKIES[randomInteger(random, 0, RANDOM_SKIES.length - 1)];
-  return {
-    sky: setting === "random" ? drawn : setting,
+  const sky = setting === "random" ? drawn : setting;
+  const scenery: Scenery = {
+    sky,
     ground: GROUND_PALETTES[randomInteger(random, 0, GROUND_PALETTES.length - 1)],
     seed: Math.floor(random() * 2 ** 32)
   };
+  // A scanned mountain now and then in place of the random land, as often as the room is set to. A cavern has a
+  // land of its own: our own rule, as the original was not seen with both. From a generator of its own, so that the
+  // weather of the round is the same with any setting
+  const pick = createRandom(scenery.seed ^ 0x3a7e3a7e);
+  const scanned = pick() * 100 < scannedMountains;
+  const mountain = MOUNTAINS[randomInteger(pick, 0, MOUNTAINS.length - 1)];
+  return scanned && sky !== "cavern" ? { ...scenery, mountain } : scenery;
 }
 
 /**

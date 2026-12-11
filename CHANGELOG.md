@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.59.0 – 2026-12-11
+
+### Added
+
+- Scanned mountains, as in the original: in a part of the rounds the land is a craggy mountain face of rock, ice or snow, lit from one side, in 16 colours with the grain of a photograph, and the picture shows wherever there is dirt. How often is set in the Landscape settings (Scanned mountains, 20 % of the rounds by default).
+
 ## 0.58.0 – 2026-12-11
 
 ### Added

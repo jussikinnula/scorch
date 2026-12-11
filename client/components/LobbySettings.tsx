@@ -43,6 +43,9 @@ const SUSPEND_STEP = 10;
 /** How much a press changes the bumpiness or the slope of the land. Our own step: the original steps by one. */
 const LAND_STEP = 10;
 
+/** How much a press changes how often a round has a scanned mountain, in per cent. Our own step. */
+const MOUNTAIN_STEP = 10;
+
 /** How much a press changes how often the tanks talk, in per cent. */
 const TALK_STEP = 10;
 
@@ -560,6 +563,28 @@ export default function LobbySettings({
             onClick={() => change({ randomLand: true })}
           >
             On
+          </button>
+        </div>
+        <div className="stepper">
+          <span id="scanned-mountains">Scanned mountains</span>
+          <button
+            type="button"
+            className="button button--small"
+            aria-label="Fewer scanned mountains"
+            onClick={() => change({ scannedMountains: Math.max(0, current().scannedMountains - MOUNTAIN_STEP) })}
+            disabled={settings.scannedMountains <= 0}
+          >
+            −
+          </button>
+          <output aria-labelledby="scanned-mountains">{settings.scannedMountains} %</output>
+          <button
+            type="button"
+            className="button button--small"
+            aria-label="More scanned mountains"
+            onClick={() => change({ scannedMountains: Math.min(100, current().scannedMountains + MOUNTAIN_STEP) })}
+            disabled={settings.scannedMountains >= 100}
+          >
+            +
           </button>
         </div>
       </>
