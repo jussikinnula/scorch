@@ -383,11 +383,17 @@ Online is phase 3 on purpose: with hotseat the core of the game can be played an
 
 ### Versions, and what is left for 1.0.0
 
-The versions are counted from 0.1.0, which is everything made before 4 December 2026 (see `CHANGELOG.md`, and `AGENTS.md` for how a version is chosen). Version 1.0.0 is the game with the core of the original done. What is left of that core are the issues with the label `1.0.0`: none are open now.
+The versions are counted from 0.1.0, which is everything made before 4 December 2026 (see `CHANGELOG.md`, and `AGENTS.md` for how a version is chosen). Version 1.0.0 is the first release for everyone: the game with the core of the original done, and what a public release needs around it. The core of the original is done. What is left for 1.0.0 are the issues with the label `1.0.0`:
+
+- **Analytics** (#173): how many play, and how, counted without personal data, with a tool chosen after comparing the options.
+- **Ads** (#174): to pay for a backend that is always on, as the free plan of Render sleeps; shown only in the pauses of the game.
+- **Full screen for the whole game** (#175), not only the field, so that the game looks like a game from the front page on.
+
+After 1.0.0, soon: whether to have a freemium model, with credits and a subscription (#176), and mobile apps, Steam and other platforms (#177).
 
 ### What to do next
 
-The tasks are GitHub issues, not a list in this plan: https://github.com/jussikinnula/scorch/issues. An issue tells what the original does, what has to be decided and whether the protocol changes. Those with the label `1.0.0` are what is left of the core of the original.
+The tasks are GitHub issues, not a list in this plan: https://github.com/jussikinnula/scorch/issues. An issue tells what the original does, what has to be decided and whether the protocol changes. Those with the label `1.0.0` are what is left for 1.0.0.
 
 ## 6. Testing
 

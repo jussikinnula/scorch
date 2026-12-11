@@ -18,6 +18,12 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 - A new game has a strongest wind of 100 instead of 200, so that a wind that blows shots far off course comes more rarely; the host can still set it up to 500.
 
+## 0.54.1 – 2026-12-11
+
+### Changed
+
+- Work under the hood: the plan tells what is left for version 1.0.0. Nothing new to see.
+
 ## 0.54.0 – 2026-12-10
 
 ### Changed
