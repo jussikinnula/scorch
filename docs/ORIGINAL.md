@@ -70,8 +70,8 @@ Points are money: what a player scores in a round is what there is to spend afte
 | Max. Wind                 | 0–500                                                       | 200     | `MAX_WIND`            |
 | Changing Wind             | on/off                                                      | off     | `CHANGING_WIND`       |
 | Hostile Environment       | on/off                                                      | on      | `HOSTILE_ENVIRONMENT` |
-| Bumpiness                 | 0–100                                                       | 20      |                       |
-| Slope                     | 0–100                                                       | 20      |                       |
+| Bumpiness                 | 0–100                                                       | 20      | `LAND1`               |
+| Slope                     | 0–100                                                       | 20      | `LAND2`               |
 | Flatten Peaks             | on/off                                                      | off     | `FLATLAND`            |
 | Random Land               | on/off                                                      | off     | `RANDOM_LAND`         |
 | Percent Scanned Mountains | 0–100                                                       | 20      | `MTN_PERCENT`         |
@@ -79,6 +79,8 @@ Points are money: what a player scores in a round is what there is to spend afte
 Some skies attack by themselves (lightning in Stormy) when Hostile Environment is on. Cavern has a ceiling. Changing Wind changes the wind a little between each shot. A new room of SCORCH has a Max. Wind of 100, not 200: see "Wind".
 
 SCORCH has Sky and Hostile Environment as settings of a game (`settings.sky`, `settings.hostile`). The sky is Random or one of Plain, Stormy, Stars, Shaded, Sunset and Black; a random sky is never Black, as the manual says and as was seen. The Cavern is not there yet. With Hostile Environment off the lightning of a storm strikes as before and takes no energy.
+
+SCORCH has Bumpiness, Slope, Flatten Peaks and Random Land as settings of a game (`settings.bumpiness`, `settings.slope`, `settings.flattenPeaks`, `settings.randomLand`), with the ranges and the defaults of the original. What they do to the land is our own: in the original only Random Land was seen to change the land (see "The land" under "Measured").
 
 **The size of the field is a setting of our own** (`settings.fieldSize`, issue 31). The original has no such setting: its field is as large as the screen of the graphics mode it runs in (`GRAPHICS_MODE`), and what else a mode changes was measured only where this document says so. The large field (1280 × 720) is the one that follows 640x480 of the original, two pixels of ours to one of its; small, medium and huge are 0.5, 0.75 and 1.25 times that in both directions, and these numbers were not measured from anything. No size has a limit of players of its own: ten tanks fit the small field, with the room between them made narrower so that the level spot of one is not under another (`TANK_GAP` in `shared/sim/field.ts`).
 
@@ -331,6 +333,16 @@ Guidance does not work with MIRV, Death's Head, Riot Charge, Riot Blast or Plasm
 In the game, Up and Down change the power by 1 and Page Up and Page Down by 15, Left and Right turn the turret by a degree, and Space fires. The turret turns through 180 degrees: Left turns it anticlockwise, from pointing right (0) over straight up (90) to pointing left, and the status bar shows the angle from the horizon on the side the turret is on. A new tank has a power of 200. With `FIRE_DELAY=0` a shot is over at once, and its trace is drawn as dots.
 
 The scripts of the measurements are in `tools/original`.
+
+### The land
+
+Measured from the first round of games of two players in 640x480 with the clock of DOS set before the game (`CLOCK` in `tools/original/capture.py`), so that every run with the same clock is the same game, and `SKY=Plain` and `MTN_PERCENT=0`: the top of the land was read from each column of a frame before the first shot. Bumpiness and Slope are `LAND1` and `LAND2` in `SCORCH.CFG`: the Landscape menu shows the values written there.
+
+- **Bumpiness, Slope and Flatten Peaks did not change the land.** With one clock the land was the same to the pixel with Bumpiness and Slope at 0 and 0, 20 and 20, 100 and 0, 0 and 100 and 100 and 100, and with Flatten Peaks on; with another clock at 0 and 0, 50 and 50 and 100 and 100, and with Flatten Peaks on. This fits what was seen before: neither Flatten Peaks nor Bumpiness and Slope at 0 gave a level ground (see "Damage").
+- **Random Land did change it**, from the left edge on: with the first clock the land was another in most of the field, higher on the left and the same as without it only in places on the right, and with the other clock it was another in the first 84 of the 632 columns and the same in the rest.
+- The land of the original is made of straight stretches: from a column to the next it goes up or down by the same number of pixels for a while (often 7 to 26 columns), and then by one more or one less. There are long level stretches and, now and then, a cliff of tens of pixels. Its hills reach from near the bottom of the field to near its top.
+
+So in version 1.5 the three settings seem to do nothing that shows, though the manual tells what they are for, and Random Land draws something that does. SCORCH follows the manual instead (`generateTerrain` in `shared/sim/terrain.ts`). At the defaults (20, 20, off) the land is the one SCORCH has always had: a sum of smooth waves, stretched over most of the height of the field. Our own: Bumpiness makes the narrower waves and the small bumps higher against the widest wave, in proportion, so that at 0 there are only smooth hills; Slope makes the land steeper in proportion, first by making it higher, up to a tenth of the height of the field from its top and as near its bottom as the deepest valleys at the default, and then by making the hills narrower, so that at 0 the land is level; Flatten Peaks cuts the hills down where they rise or fall more than a pixel from a column to the next (`FLAT_STEEPNESS`); and Random Land draws the bumpiness and the slope from 0 to 100 for each round, every value as often, and flattens the peaks of half of the rounds (`drawLand`). The straight stretches of the original's land are not copied.
 
 ### Ballistics
 
@@ -913,7 +925,7 @@ The manual does not give these, and the simulation needs them. They are measured
 - How interest is paid (on what amount, at which moment, how it is rounded).
 - The selling price of an item by quantity. The shop of the original could not be driven from a script: it has the buttons Update, Inventory and Done, the Inventory button opens a list of what the player has, but buying and selling take the mouse, which did not reach the game under Xvfb. SCORCH buys items back at four fifths of their price (`SELL_RATE`), as its own value.
 - Whether the Baby Missile should run out. The shop of the original shows a new player with 99 Baby Missiles and sells more at $400 for 10; in SCORCH there is no end of them.
-- The shape of the terrain at different values of Bumpiness and Slope, and how fast dirt falls.
+- How fast dirt falls. (The shape of the terrain at different values of Bumpiness and Slope is measured since: see "The land".)
 - How exactly the MIRV behaves. SCORCH has it and the riot bombs by the descriptions of the manual, with values of our own where the manual has none: how far the warheads of a MIRV spread (`MIRV_SPREAD`), how much a buried tank is hurt when it fires, and whether a riot bomb really does no damage at all.
 
 **Before phase 4**

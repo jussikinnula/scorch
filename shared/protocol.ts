@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 44;
+export const PROTOCOL_VERSION = 45;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -79,6 +79,13 @@ export const MAX_BORDERS = 10000;
 export const DEFAULT_BORDERS = 75;
 /** The values the screen steps through when it changes how far the borders extend. Our own choice. */
 export const BORDERS_STEPS = [0, 25, 75, 150, 300, 1000, 10000];
+/**
+ * How bumpy the land is and how steep its hills are (Bumpiness and Slope of the Landscape menu): the range and the
+ * defaults of the original. What they do to the land is in shared/sim/terrain.ts.
+ */
+export const MAX_LAND = 100;
+export const DEFAULT_BUMPINESS = 20;
+export const DEFAULT_SLOPE = 20;
 /** The steps in which the screen changes the strongest wind. */
 export const WIND_STEP = 50;
 export const MAX_NAME_LENGTH = 16;
@@ -276,6 +283,14 @@ export interface RoomSettings {
   playOrder: PlayOrder;
   /** The sky of the rounds (Sky): one of the skies for every round, or random, a sky drawn for each round. */
   sky: SkySetting;
+  /** How bumpy the land is, from 0 to MAX_LAND (Bumpiness). */
+  bumpiness: number;
+  /** How steep the hills and the valleys are, from 0 to MAX_LAND (Slope). */
+  slope: number;
+  /** Whether the hills are kept from getting too steep (Flatten Peaks). */
+  flattenPeaks: boolean;
+  /** Whether the bumpiness, the slope and the flattening are drawn by chance for each round instead (Random Land). */
+  randomLand: boolean;
   /**
    * Whether the sky can hurt (Hostile Environment). Off, the skies act the same but do no damage: the
    * lightning of a storm strikes and takes no energy.
@@ -369,6 +384,10 @@ export const defaultSettings = (): RoomSettings => ({
   borders: DEFAULT_BORDERS,
   playOrder: "random",
   sky: "random",
+  bumpiness: DEFAULT_BUMPINESS,
+  slope: DEFAULT_SLOPE,
+  flattenPeaks: false,
+  randomLand: false,
   hostile: true,
   bombIcon: "big",
   uselessItems: false,
@@ -875,6 +894,10 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
     borders,
     playOrder,
     sky,
+    bumpiness,
+    slope,
+    flattenPeaks,
+    randomLand,
     hostile,
     bombIcon,
     uselessItems,
@@ -904,6 +927,10 @@ export function isRoomSettings(value: unknown): value is RoomSettings {
     isInteger(borders, 0, MAX_BORDERS) &&
     PLAY_ORDERS.includes(playOrder) &&
     SKY_SETTINGS.includes(sky) &&
+    isInteger(bumpiness, 0, MAX_LAND) &&
+    isInteger(slope, 0, MAX_LAND) &&
+    typeof flattenPeaks === "boolean" &&
+    typeof randomLand === "boolean" &&
     typeof hostile === "boolean" &&
     BOMB_ICONS.includes(bombIcon) &&
     typeof uselessItems === "boolean" &&

@@ -13,7 +13,7 @@ import {
   TANK_WIDTHS
 } from "./field";
 import { createRandom, randomInteger } from "./random";
-import { flatten, generateTerrain, groundAt } from "./terrain";
+import { DEFAULT_LAND, drawLand, FLAT_STEEPNESS, flatten, generateTerrain, groundAt, Land } from "./terrain";
 
 describe("createRandom", () => {
   it("gives the same numbers for the same seed, and others for another", () => {
@@ -84,6 +84,93 @@ describe("generateTerrain", () => {
     const terrain = (seed: number) => generateTerrain(FIELD_WIDTH, FIELD_HEIGHT, createRandom(seed));
     expect(terrain(42)).toEqual(terrain(42));
     expect(terrain(42)).not.toEqual(terrain(43));
+  });
+});
+
+describe("the land settings", () => {
+  const tops = (seed: number, land: Partial<Land>) =>
+    generateTerrain(FIELD_WIDTH, FIELD_HEIGHT, createRandom(seed), { ...DEFAULT_LAND, ...land }).map(
+      (column) => column[0]
+    );
+  // How much the ground goes up and down along the field, column by column
+  const roughness = (values: number[]) =>
+    values.slice(1).reduce((sum, value, x) => sum + Math.abs(value - values[x]), 0) / (values.length - 1);
+  // How much the ground goes up and down within a few columns, after the wide hills are taken out
+  const bumps = (values: number[]) =>
+    values.slice(4, -4).reduce((sum, value, i) => {
+      const x = i + 4;
+      const around = (values[x - 4] + values[x + 4]) / 2;
+      return sum + Math.abs(value - around);
+    }, 0);
+
+  it("make the land the same as before at the defaults of the original", () => {
+    for (const seed of [1, 2, 3])
+      expect(generateTerrain(FIELD_WIDTH, FIELD_HEIGHT, createRandom(seed), DEFAULT_LAND)).toEqual(
+        generateTerrain(FIELD_WIDTH, FIELD_HEIGHT, createRandom(seed))
+      );
+  });
+
+  it("make a flat field with no bumpiness and no slope", () => {
+    for (const seed of [1, 2, 3]) {
+      const values = tops(seed, { bumpiness: 0, slope: 0 });
+      expect(Math.max(...values) - Math.min(...values)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("make the land bumpier the more bumpiness there is", () => {
+    for (const seed of [1, 2, 3]) {
+      const amounts = [0, 20, 60, 100].map((bumpiness) => bumps(tops(seed, { bumpiness })));
+      for (let i = 1; i < amounts.length; i++) expect(amounts[i]).toBeGreaterThan(amounts[i - 1]);
+    }
+  });
+
+  it("make the hills steeper the more slope there is, and keep the land inside the field", () => {
+    for (const seed of [1, 2, 3]) {
+      const values = [0, 20, 60, 100].map((slope) => tops(seed, { slope }));
+      for (let i = 1; i < values.length; i++) expect(roughness(values[i])).toBeGreaterThan(roughness(values[i - 1]));
+      for (const land of values) {
+        expect(Math.min(...land)).toBeGreaterThanOrEqual(0.05 * FIELD_HEIGHT);
+        expect(Math.max(...land)).toBeLessThan(FIELD_HEIGHT);
+      }
+    }
+  });
+
+  it("keep the land from getting steeper than a pixel a column with Flatten Peaks, by taking dirt off the tops", () => {
+    for (const seed of [1, 2, 3]) {
+      const steep = tops(seed, { slope: 100, bumpiness: 100 });
+      const flattened = tops(seed, { slope: 100, bumpiness: 100, flattenPeaks: true });
+      for (let x = 1; x < flattened.length; x++) {
+        expect(Math.abs(flattened[x] - flattened[x - 1])).toBeLessThanOrEqual(FLAT_STEEPNESS);
+        expect(flattened[x]).toBeGreaterThanOrEqual(steep[x]);
+      }
+      expect(flattened).not.toEqual(steep);
+    }
+  });
+
+  it("are drawn for a round with Random Land: anything in the range, the peaks flattened some of the time", () => {
+    const random = createRandom(4);
+    const lands = Array.from({ length: 200 }, () => drawLand(random));
+    for (const land of lands) {
+      for (const value of [land.bumpiness, land.slope]) {
+        expect(Number.isInteger(value)).toBe(true);
+        expect(value).toBeGreaterThanOrEqual(0);
+        expect(value).toBeLessThanOrEqual(100);
+      }
+    }
+    expect(Math.min(...lands.map((land) => land.slope))).toBeLessThan(10);
+    expect(Math.max(...lands.map((land) => land.bumpiness))).toBeGreaterThan(90);
+    expect(lands.some((land) => land.flattenPeaks)).toBe(true);
+    expect(lands.some((land) => !land.flattenPeaks)).toBe(true);
+  });
+
+  it("reach createField", () => {
+    const flat = createField([0, 1], createRandom(1), 0, "none", {}, "large", {
+      bumpiness: 0,
+      slope: 0,
+      flattenPeaks: false
+    });
+    const values = flat.terrain.map((column) => column[0]);
+    expect(Math.max(...values) - Math.min(...values)).toBeLessThanOrEqual(1);
   });
 });
 

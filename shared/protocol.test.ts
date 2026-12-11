@@ -47,6 +47,10 @@ describe("isClientMessage", () => {
           borders: 75,
           playOrder: "random",
           sky: "random",
+          bumpiness: 20,
+          slope: 20,
+          flattenPeaks: false,
+          randomLand: false,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -165,6 +169,10 @@ describe("isClientMessage", () => {
           borders: 75,
           playOrder: "random",
           sky: "random",
+          bumpiness: 20,
+          slope: 20,
+          flattenPeaks: false,
+          randomLand: false,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -198,6 +206,10 @@ describe("isClientMessage", () => {
           borders: 75,
           playOrder: "random",
           sky: "random",
+          bumpiness: 20,
+          slope: 20,
+          flattenPeaks: false,
+          randomLand: false,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -254,6 +266,10 @@ describe("isClientMessage", () => {
           borders: 75,
           playOrder: "random",
           sky: "random",
+          bumpiness: 20,
+          slope: 20,
+          flattenPeaks: false,
+          randomLand: false,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -287,6 +303,10 @@ describe("isClientMessage", () => {
           borders: 75,
           playOrder: "random",
           sky: "random",
+          bumpiness: 20,
+          slope: 20,
+          flattenPeaks: false,
+          randomLand: false,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -320,6 +340,10 @@ describe("isClientMessage", () => {
           borders: 75,
           playOrder: "random",
           sky: "random",
+          bumpiness: 20,
+          slope: 20,
+          flattenPeaks: false,
+          randomLand: false,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -385,6 +409,10 @@ describe("isRoomSettings", () => {
         borders: 75,
         playOrder: "random",
         sky: "random",
+        bumpiness: 20,
+        slope: 20,
+        flattenPeaks: false,
+        randomLand: false,
         hostile: true,
         bombIcon: "big",
         fieldSize: "large",
@@ -417,6 +445,10 @@ describe("isRoomSettings", () => {
         borders: 75,
         playOrder: "random",
         sky: "random",
+        bumpiness: 20,
+        slope: 20,
+        flattenPeaks: false,
+        randomLand: false,
         hostile: true,
         bombIcon: "big",
         fieldSize: "large",
@@ -450,6 +482,10 @@ describe("isRoomSettings", () => {
         borders: 75,
         playOrder: "random",
         sky: "random",
+        bumpiness: 20,
+        slope: 20,
+        flattenPeaks: false,
+        randomLand: false,
         hostile: true,
         bombIcon: "big",
         fieldSize: "large",
@@ -482,6 +518,10 @@ describe("isRoomSettings", () => {
         borders: 75,
         playOrder: "random",
         sky: "random",
+        bumpiness: 20,
+        slope: 20,
+        flattenPeaks: false,
+        randomLand: false,
         hostile: true,
         bombIcon: "big",
         fieldSize: "large",
@@ -520,6 +560,10 @@ describe("isRoomSettings", () => {
         borders: 75,
         playOrder: "random",
         sky: "random",
+        bumpiness: 20,
+        slope: 20,
+        flattenPeaks: false,
+        randomLand: false,
         hostile: true,
         bombIcon: "big",
         fieldSize: "large",
@@ -552,6 +596,10 @@ describe("isRoomSettings", () => {
         borders: 75,
         playOrder: "random",
         sky: "random",
+        bumpiness: 20,
+        slope: 20,
+        flattenPeaks: false,
+        randomLand: false,
         hostile: true,
         bombIcon: "big",
         fieldSize: "large",
@@ -590,6 +638,10 @@ describe("the settings of the economy", () => {
     borders: 75,
     playOrder: "random",
     sky: "random",
+    bumpiness: 20,
+    slope: 20,
+    flattenPeaks: false,
+    randomLand: false,
     hostile: true,
     bombIcon: "big",
     fieldSize: "large",
@@ -600,6 +652,22 @@ describe("the settings of the economy", () => {
     teams: "none",
     freeMarket: false
   };
+
+  it("have a bumpiness and a slope of 0 to 100, and Flatten Peaks and Random Land on or off", () => {
+    for (const value of [0, 20, 100]) {
+      expect(isRoomSettings({ ...settings, bumpiness: value })).toBe(true);
+      expect(isRoomSettings({ ...settings, slope: value })).toBe(true);
+    }
+    for (const value of [undefined, -1, 101, 2.5, "20"]) {
+      expect(isRoomSettings({ ...settings, bumpiness: value })).toBe(false);
+      expect(isRoomSettings({ ...settings, slope: value })).toBe(false);
+    }
+    for (const value of [undefined, "on", 1]) {
+      expect(isRoomSettings({ ...settings, flattenPeaks: value })).toBe(false);
+      expect(isRoomSettings({ ...settings, randomLand: value })).toBe(false);
+    }
+    expect(isRoomSettings({ ...settings, flattenPeaks: true, randomLand: true })).toBe(true);
+  });
 
   it("have a chance of 0 to 100 per cent that dirt stays in the air", () => {
     for (const suspendDirt of [0, 50, 100]) expect(isRoomSettings({ ...settings, suspendDirt })).toBe(true);
@@ -626,6 +694,10 @@ describe("the settings of the economy", () => {
         borders: 75,
         playOrder: "random",
         sky: "random",
+        bumpiness: 20,
+        slope: 20,
+        flattenPeaks: false,
+        randomLand: false,
         hostile: true,
         bombIcon: "big",
         fieldSize: "large",
@@ -686,6 +758,10 @@ describe("the walls of a room", () => {
     borders: 75,
     playOrder: "random",
     sky: "random",
+    bumpiness: 20,
+    slope: 20,
+    flattenPeaks: false,
+    randomLand: false,
     hostile: true,
     bombIcon: "big",
     fieldSize: "large",
@@ -824,7 +900,8 @@ describe("the version of the protocol", () => {
     41: "4a906b6375985570",
     42: "791757b5a01324bb",
     43: "26cf5432fe316411",
-    44: "840ff33690e6f0ac"
+    44: "840ff33690e6f0ac",
+    45: "54b4622bf18cd3f3"
   };
 
   it("is raised when the protocol changes", () => {

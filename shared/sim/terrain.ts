@@ -1,4 +1,4 @@
-import { TerrainChange } from "../protocol";
+import { DEFAULT_BUMPINESS, DEFAULT_SLOPE, MAX_LAND, TerrainChange } from "../protocol";
 import { Random } from "./random";
 
 /**
@@ -14,7 +14,7 @@ export type Terrain = number[][];
 /**
  * The shape of the ground is a sum of waves: wide ones for the hills and the valleys, narrower ones
  * on top of them for the knolls and the dips. The distance between the points each wave is drawn
- * through, in pixels, and how high the wave is compared to the widest.
+ * through, in pixels, and how high the wave is compared to the widest, at the default bumpiness.
  */
 const WAVES: [number, number][] = [
   [320, 1],
@@ -23,13 +23,47 @@ const WAVES: [number, number][] = [
 ];
 /**
  * The highest hill and the deepest valley of a terrain are somewhere between these, as parts of the
- * height of the field from the top: every terrain uses most of the height of the screen.
+ * height of the field from the top, at the default slope: every terrain uses most of the height of the screen.
  */
 const HIGHEST = [0.2, 0.34];
 const LOWEST = [0.8, 0.93];
-/** The size of the small bumps on top of the hills, in pixels. */
+/**
+ * How far from the top of the field the land stays at least, and how far down it goes at the most, as parts of its
+ * height, however steep it is: room over the highest hill for a tank and its name, and valleys no deeper than at the
+ * default slope.
+ */
+const TOP_MARGIN = 0.1;
+const LOWEST_EVER = LOWEST[1];
+/** The size of the small bumps on top of the hills, in pixels, at the default bumpiness. */
 const BUMP_STEP = 12;
 const BUMP_HEIGHT = 5;
+/**
+ * How steep the land is at the most with Flatten Peaks on: how many pixels it rises or falls from a column to the
+ * next. Our own value: the original's Flatten Peaks did not change its land when it was measured (docs/ORIGINAL.md,
+ * "The land").
+ */
+export const FLAT_STEEPNESS = 1;
+
+/**
+ * What the land of a round is made from (Bumpiness, Slope and Flatten Peaks of the original): the bumpiness and the
+ * slope from 0 to MAX_LAND.
+ */
+export interface Land {
+  bumpiness: number;
+  slope: number;
+  flattenPeaks: boolean;
+}
+export const DEFAULT_LAND: Land = { bumpiness: DEFAULT_BUMPINESS, slope: DEFAULT_SLOPE, flattenPeaks: false };
+
+/**
+ * The land of a round with Random Land: the bumpiness and the slope anything from 0 to MAX_LAND, and the peaks
+ * flattened half of the time.
+ */
+export function drawLand(random: Random): Land {
+  const bumpiness = Math.floor(random() * (MAX_LAND + 1));
+  const slope = Math.floor(random() * (MAX_LAND + 1));
+  return { bumpiness, slope, flattenPeaks: random() < 0.5 };
+}
 
 /** A value between a and b, with a smooth start and end as t goes from 0 to 1. */
 const smooth = (a: number, b: number, t: number) => a + (b - a) * t * t * (3 - 2 * t);
@@ -48,22 +82,52 @@ function curve(width: number, step: number, next: (previous: number | null) => n
 }
 
 /**
+ * Keeps the land from rising or falling more than a number of pixels from a column to the next, by taking dirt
+ * off the tops: a hill that is too steep is cut down to the steepest slope allowed.
+ */
+function limitSteepness(tops: number[], steepness: number) {
+  for (let x = 1; x < tops.length; x++) tops[x] = Math.max(tops[x], tops[x - 1] - steepness);
+  for (let x = tops.length - 2; x >= 0; x--) tops[x] = Math.max(tops[x], tops[x + 1] - steepness);
+}
+
+/**
  * A terrain of hills and valleys. The shape is drawn first and then stretched from its highest point
  * to its lowest over the part of the height that this terrain uses: so there are always both high
  * hills and deep valleys, and no plateau where the shape would have gone past a limit.
+ *
+ * The bumpiness makes the narrow waves and the bumps higher against the wide ones, and the slope makes the hills
+ * steeper: first higher, up to the height of the field, and then narrower. At the defaults the land is the one
+ * SCORCH has always had; at 0 the land is smooth or flat. How much each does is our own (docs/ORIGINAL.md, "The land").
  */
-export function generateTerrain(width: number, height: number, random: Random): Terrain {
-  const waves = WAVES.map(([step, size]) => curve(width, step, () => (random() * 2 - 1) * size));
+export function generateTerrain(width: number, height: number, random: Random, land: Land = DEFAULT_LAND): Terrain {
+  const bumpy = land.bumpiness / DEFAULT_BUMPINESS;
+  const steep = land.slope / DEFAULT_SLOPE;
+  // A steeper land is first stretched up to the margins of the field, and then made narrower for the rest
+  const highest = (HIGHEST[0] + HIGHEST[1]) / 2;
+  const lowest = (LOWEST[0] + LOWEST[1]) / 2;
+  const taller = Math.min(steep, (LOWEST_EVER - TOP_MARGIN) / (lowest - highest));
+  const narrower = taller > 0 ? Math.max(1, steep / taller) : 1;
+
+  const waves = WAVES.map(([step, size], i) =>
+    curve(width, Math.max(1, Math.round(step / narrower)), () => (random() * 2 - 1) * size * (i === 0 ? 1 : bumpy))
+  );
   const shape = Array.from({ length: width }, (_, x) => waves.reduce((sum, wave) => sum + wave[x], 0));
   const [high, low] = [Math.min(...shape), Math.max(...shape)];
-  const top = (HIGHEST[0] + (HIGHEST[1] - HIGHEST[0]) * random()) * height;
-  const bottom = (LOWEST[0] + (LOWEST[1] - LOWEST[0]) * random()) * height;
-  const bumps = curve(width, BUMP_STEP, () => (random() * 2 - 1) * BUMP_HEIGHT);
+  const drawnTop = HIGHEST[0] + (HIGHEST[1] - HIGHEST[0]) * random();
+  const drawnBottom = LOWEST[0] + (LOWEST[1] - LOWEST[0]) * random();
+  // The middle of the land stays where it was drawn, and its height grows or shrinks around it (written so that at
+  // the default slope the top and the bottom are exactly those drawn)
+  const middle = (drawnTop + drawnBottom) / 2;
+  const top = Math.max(TOP_MARGIN, drawnTop + (middle - drawnTop) * (1 - taller)) * height;
+  const bottom = Math.min(LOWEST_EVER, drawnBottom - (drawnBottom - middle) * (1 - taller)) * height;
+  const bumps = curve(width, BUMP_STEP, () => (random() * 2 - 1) * BUMP_HEIGHT * bumpy);
 
-  return shape.map((value, x) => {
+  const tops = shape.map((value, x) => {
     const y = top + ((value - high) / Math.max(low - high, 1e-9)) * (bottom - top);
-    return [Math.round(y + bumps[x]), height];
+    return Math.min(height - 1, Math.max(0, Math.round(y + bumps[x])));
   });
+  if (land.flattenPeaks) limitSteepness(tops, FLAT_STEEPNESS);
+  return tops.map((y) => [y, height]);
 }
 
 /** The y coordinate of the top of the highest dirt of a column: where something that falls from the sky lands. */

@@ -9,6 +9,7 @@ import {
   MAX_ARMS_LEVEL,
   MAX_CASH,
   MAX_INTEREST,
+  MAX_LAND,
   MAX_PLAYERS,
   MAX_ROUNDS,
   MAX_TALK_PROBABILITY,
@@ -38,6 +39,9 @@ const CASH_STEPS = [0, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 100000
 
 /** How much a press changes the chance that dirt stays in the air, in per cent. */
 const SUSPEND_STEP = 10;
+
+/** How much a press changes the bumpiness or the slope of the land. Our own step: the original steps by one. */
+const LAND_STEP = 10;
 
 /** How much a press changes how often the tanks talk, in per cent. */
 const TALK_STEP = 10;
@@ -468,6 +472,91 @@ export default function LobbySettings({
             className={`button button--small${settings.hostile ? " button--chosen" : ""}`}
             aria-pressed={settings.hostile}
             onClick={() => change({ hostile: true })}
+          >
+            On
+          </button>
+        </div>
+        {/* With Random Land the other three are drawn for each round, and what they are set to is not used */}
+        <div className="stepper">
+          <span id="bumpiness">Bumpiness</span>
+          <button
+            type="button"
+            className="button button--small"
+            aria-label="Less bumpy"
+            onClick={() => change({ bumpiness: Math.max(0, current().bumpiness - LAND_STEP) })}
+            disabled={settings.randomLand || settings.bumpiness <= 0}
+          >
+            −
+          </button>
+          <output aria-labelledby="bumpiness">{settings.randomLand ? "Random" : settings.bumpiness}</output>
+          <button
+            type="button"
+            className="button button--small"
+            aria-label="More bumpy"
+            onClick={() => change({ bumpiness: Math.min(MAX_LAND, current().bumpiness + LAND_STEP) })}
+            disabled={settings.randomLand || settings.bumpiness >= MAX_LAND}
+          >
+            +
+          </button>
+        </div>
+        <div className="stepper">
+          <span id="slope">Slope</span>
+          <button
+            type="button"
+            className="button button--small"
+            aria-label="Less slope"
+            onClick={() => change({ slope: Math.max(0, current().slope - LAND_STEP) })}
+            disabled={settings.randomLand || settings.slope <= 0}
+          >
+            −
+          </button>
+          <output aria-labelledby="slope">{settings.randomLand ? "Random" : settings.slope}</output>
+          <button
+            type="button"
+            className="button button--small"
+            aria-label="More slope"
+            onClick={() => change({ slope: Math.min(MAX_LAND, current().slope + LAND_STEP) })}
+            disabled={settings.randomLand || settings.slope >= MAX_LAND}
+          >
+            +
+          </button>
+        </div>
+        <div className="stepper" role="group" aria-label="Flatten peaks">
+          <span>Flatten peaks</span>
+          <button
+            type="button"
+            className={`button button--small${settings.flattenPeaks ? "" : " button--chosen"}`}
+            aria-pressed={!settings.flattenPeaks}
+            onClick={() => change({ flattenPeaks: false })}
+            disabled={settings.randomLand}
+          >
+            Off
+          </button>
+          <button
+            type="button"
+            className={`button button--small${settings.flattenPeaks ? " button--chosen" : ""}`}
+            aria-pressed={settings.flattenPeaks}
+            onClick={() => change({ flattenPeaks: true })}
+            disabled={settings.randomLand}
+          >
+            On
+          </button>
+        </div>
+        <div className="stepper" role="group" aria-label="Random land">
+          <span>Random land</span>
+          <button
+            type="button"
+            className={`button button--small${settings.randomLand ? "" : " button--chosen"}`}
+            aria-pressed={!settings.randomLand}
+            onClick={() => change({ randomLand: false })}
+          >
+            Off
+          </button>
+          <button
+            type="button"
+            className={`button button--small${settings.randomLand ? " button--chosen" : ""}`}
+            aria-pressed={settings.randomLand}
+            onClick={() => change({ randomLand: true })}
           >
             On
           </button>

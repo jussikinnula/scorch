@@ -1,6 +1,12 @@
 import React from "react";
 
-import { DEFAULT_BORDERS, DEFAULT_GRAVITY, RoomSettings } from "../../shared/protocol";
+import {
+  DEFAULT_BORDERS,
+  DEFAULT_BUMPINESS,
+  DEFAULT_GRAVITY,
+  DEFAULT_SLOPE,
+  RoomSettings
+} from "../../shared/protocol";
 import { formatMoney } from "../money";
 
 /** The settings of a game in a few words each, for someone who is choosing a game or is about to play one. */
@@ -28,6 +34,13 @@ export function describeSettings(settings: RoomSettings): string[] {
     ...(settings.traces ? ["every shot leaves a trace"] : []),
     ...(settings.sky !== "random" ? [`${settings.sky} sky`] : []),
     ...(settings.hostile ? [] : ["harmless skies"]),
+    ...(settings.randomLand
+      ? ["random land"]
+      : [
+          ...(settings.bumpiness !== DEFAULT_BUMPINESS ? [`bumpiness ${settings.bumpiness}`] : []),
+          ...(settings.slope !== DEFAULT_SLOPE ? [`slope ${settings.slope}`] : []),
+          ...(settings.flattenPeaks ? ["flattened peaks"] : [])
+        ]),
     ...(settings.bombIcon !== "big" ? [`${settings.bombIcon} shots`] : []),
     ...(settings.uselessItems ? ["useless items sold"] : []),
     ...(settings.extraDirt ? ["extra dirt"] : [])

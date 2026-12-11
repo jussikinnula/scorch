@@ -29,6 +29,58 @@ describe("the size of the explosions in the settings", () => {
   });
 });
 
+describe("the land in the settings", () => {
+  afterEach(cleanup);
+
+  it("has Bumpiness and Slope at 20 and Flatten Peaks and Random Land off at first, as the original", () => {
+    const settings = defaultSettings();
+    const change = vi.fn();
+    render(<LobbySettings settings={settings} players={1} current={() => settings} change={change} />);
+    openGroup("Landscape");
+    expect(screen.getByLabelText("Bumpiness", { selector: "output" })).toHaveTextContent("20");
+    expect(screen.getByLabelText("Slope", { selector: "output" })).toHaveTextContent("20");
+    fireEvent.click(screen.getByRole("button", { name: "More bumpy" }));
+    expect(change).toHaveBeenCalledWith({ bumpiness: 30 });
+    fireEvent.click(screen.getByRole("button", { name: "Less slope" }));
+    expect(change).toHaveBeenCalledWith({ slope: 10 });
+    const flatten = screen.getByRole("group", { name: "Flatten peaks" });
+    expect(within(flatten).getByRole("button", { name: "Off" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(flatten).getByRole("button", { name: "On" }));
+    expect(change).toHaveBeenCalledWith({ flattenPeaks: true });
+    fireEvent.click(within(screen.getByRole("group", { name: "Random land" })).getByRole("button", { name: "On" }));
+    expect(change).toHaveBeenCalledWith({ randomLand: true });
+  });
+
+  it("goes from 0 to 100", () => {
+    const settings = { ...defaultSettings(), bumpiness: 0, slope: 100 };
+    render(<LobbySettings settings={settings} players={1} current={() => settings} change={vi.fn()} />);
+    openGroup("Landscape");
+    expect(screen.getByRole("button", { name: "Less bumpy" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "More slope" })).toBeDisabled();
+  });
+
+  it("is drawn for each round with Random Land, and the other three cannot be changed then", () => {
+    const settings = { ...defaultSettings(), randomLand: true };
+    render(<LobbySettings settings={settings} players={1} current={() => settings} change={vi.fn()} />);
+    openGroup("Landscape");
+    expect(screen.getByLabelText("Bumpiness", { selector: "output" })).toHaveTextContent("Random");
+    for (const name of ["Less bumpy", "More bumpy", "Less slope", "More slope"])
+      expect(screen.getByRole("button", { name })).toBeDisabled();
+    const flatten = screen.getByRole("group", { name: "Flatten peaks" });
+    expect(within(flatten).getByRole("button", { name: "On" })).toBeDisabled();
+  });
+
+  it("is told among the settings of a game only when it is not as at first", () => {
+    expect(describeSettings(defaultSettings()).join()).not.toMatch(/bumpiness|slope|peaks|land/);
+    expect(describeSettings({ ...defaultSettings(), bumpiness: 50, slope: 0, flattenPeaks: true })).toEqual(
+      expect.arrayContaining(["bumpiness 50", "slope 0", "flattened peaks"])
+    );
+    const random = describeSettings({ ...defaultSettings(), randomLand: true, bumpiness: 50 });
+    expect(random).toContain("random land");
+    expect(random.join()).not.toContain("bumpiness");
+  });
+});
+
 describe("the walls in the settings", () => {
   afterEach(cleanup);
 
@@ -398,7 +450,17 @@ describe("the groups of the settings", () => {
     expect(shown()).toEqual(["Air viscosity", "Gravity", "Suspend dirt", "Borders extend", "Walls"]);
     // The size of the field is our own, first of the land
     openGroup("Landscape");
-    expect(shown()).toEqual(["Field", "Sky", "Wind at most", "Changing wind", "Hostile environment"]);
+    expect(shown()).toEqual([
+      "Field",
+      "Sky",
+      "Wind at most",
+      "Changing wind",
+      "Hostile environment",
+      "Bumpiness",
+      "Slope",
+      "Flatten peaks",
+      "Random land"
+    ]);
     openGroup("Play options");
     // Talking Tanks is of single player only
     expect(shown()).toEqual(["Turns", "Teams", "Play order"]);
