@@ -39,12 +39,29 @@ textarea {
   user-select: text;
 }
 
+/* The app is as high as the window and no higher, in full screen or not: the page itself never scrolls. What
+   does not fit scrolls inside main, under the top bar, which stays in sight */
 .app {
   display: flex;
   flex-direction: column;
-  min-height: 100%;
+  height: 100%;
+  height: 100dvh;
+  min-height: 0;
   padding: 1.5rem;
   gap: 1.5rem;
+}
+
+.app > :not(main) {
+  flex: none;
+}
+
+.app > main {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--metal-dark) transparent;
+  scrollbar-width: thin;
 }
 
 .app__header {
@@ -171,13 +188,15 @@ a.button {
   flex: 1;
 }
 
+/* The front page is in the middle of the window, or as high as it needs where the window is lower than that:
+   then it scrolls inside main from its top */
 .home {
   position: relative;
   display: flex;
-  flex: 1;
+  flex: 1 0 auto;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   gap: 1.5rem;
   text-align: center;
 }
@@ -188,7 +207,7 @@ a.button {
   /* The space after the last letter is taken back, so that the name is in the middle */
   padding-left: 0.18em;
   color: #fff;
-  font-size: clamp(3rem, 14vw, 9rem);
+  font-size: clamp(2.5rem, min(14vw, 15vh), 9rem);
   font-weight: 800;
   line-height: 1;
   letter-spacing: 0.18em;
@@ -254,6 +273,62 @@ a.button {
   margin: 0;
   color: var(--text);
   text-shadow: 0 1px 3px #000;
+}
+
+/* In a low window (a phone held sideways) the pages are tight, and so is the front page, so that the ways to play
+   are in sight */
+@media (max-height: 500px) {
+  .app {
+    padding: 0.75rem 1rem;
+    gap: 0.75rem;
+  }
+
+  .home {
+    gap: 0.75rem;
+  }
+
+  .home__code {
+    margin-top: 0;
+  }
+
+  .home__way {
+    width: min(16rem, (100vw - 7rem) / 3);
+  }
+
+  .home__way .button {
+    padding: 0.6rem;
+  }
+
+  .view .home__way p {
+    font-size: 0.85rem;
+  }
+
+  .view .home__title {
+    font-size: 15vh;
+  }
+
+  .home .home__emblems {
+    display: none;
+  }
+
+  /* The tanks to choose from are one low row */
+  .app .view.join,
+  .view.join form {
+    max-width: 46rem;
+  }
+
+  .view.join form {
+    gap: 0.5rem;
+  }
+
+  .view.join h2 {
+    margin-bottom: 0.5rem;
+  }
+
+  .tank-picker .tank-picker__type canvas {
+    width: auto;
+    height: 2.25rem;
+  }
 }
 
 /* The emblems of the teams on the front page: at its foot, small, where the page is narrow */
@@ -395,6 +470,9 @@ a.button {
 .qr {
   display: block;
   width: 100%;
+  /* In a low window the code is smaller, so that the lobby has room beside it */
+  max-width: max(10rem, 50dvh);
+  margin-inline: auto;
   border-radius: 0.75rem;
 }
 
@@ -1953,7 +2031,11 @@ input::placeholder {
   gap: 0.4rem;
 }
 
-.app__sound {
+/* The switches of this device at the top of the pages: the sound and the whole screen */
+.app__tools {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
   margin-left: auto;
   margin-right: 1rem;
 }
@@ -2346,12 +2428,16 @@ input::placeholder {
     font-size: 1.4rem;
   }
 
-  .app__sound {
-    flex-wrap: nowrap;
+  .app__tools {
     margin-right: 0.5rem;
   }
 
-  .app__sound .button {
+  .app__sound {
+    flex-wrap: nowrap;
+  }
+
+  .app__sound .button,
+  .app__full {
     padding: 0.25rem 0.4rem;
     font-size: 0.75rem;
     white-space: nowrap;
@@ -3321,13 +3407,15 @@ select option,
 @media (max-width: 600px) {
   /* The switches of the sound are only their pictures beside the name of the game: with their words they do
      not fit a narrow screen */
-  .app__sound .button {
+  .app__sound .button,
+  .app__full {
     gap: 0;
     padding: 0.45rem;
     font-size: 0;
   }
 
-  .app__sound .button .icon {
+  .app__sound .button .icon,
+  .app__full .icon {
     width: 1.25rem;
     height: 1.25rem;
   }
@@ -3791,7 +3879,13 @@ select option,
   }
 
   .view.controller--playing .aim__dial {
-    height: clamp(4rem, 26dvh, 8rem);
+    height: clamp(3.5rem, 18dvh, 8rem);
+  }
+
+  /* The top bar gives its room to the controls, as in a round of an online game: the whole screen that was
+     chosen before stays on */
+  .app:has(.controller--playing) .app__header {
+    display: none;
   }
 
   .view.controller--playing .fire {
@@ -3992,4 +4086,206 @@ select option,
 .symbols__table td:nth-child(even),
 .symbols__table thead tr:first-child th + th {
   border-left: 2px solid #8a8a8a;
+}
+
+/* ───── Pages that fit the window ─────
+   A page of settings (single player, a new online or hotseat game) fills the window when the window is high
+   enough: the page of settings takes the height that is left and scrolls inside itself, so that the name, the
+   tanks and the button that starts the game stay in sight. Where even that does not fit (a phone held sideways)
+   the whole page scrolls inside main instead. */
+.setup__choices,
+.setup__start {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: stretch;
+  gap: 0.75rem;
+}
+
+/* Where the page scrolls, the button that starts the game stays in sight at the foot of main, on a strip of the
+   same metal */
+@media (max-height: calc(34rem - 1px)) {
+  .setup__start,
+  .play__lobby .screen__controls {
+    position: sticky;
+    z-index: 1;
+    bottom: 0;
+    margin: 0 -1.5rem;
+    padding: 0.5rem 1.5rem;
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: flex-end;
+    background: var(--brushed);
+    box-shadow: 0 -1px 0 var(--metal-dark);
+  }
+
+  .setup__start .note,
+  .play__lobby .screen__controls .note {
+    margin: 0;
+    font-size: 0.75rem;
+  }
+
+  .setup__start .button--primary,
+  .play__lobby .screen__controls .button--primary {
+    flex: none;
+  }
+
+  /* Its column is narrow: the note goes under the button */
+  .play__lobby .screen__controls {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+  }
+
+  .play__lobby .screen__controls .button--primary {
+    padding: 0.6rem 1.5rem;
+  }
+}
+
+@media (min-height: 34rem) {
+  .app > main:has(.settings__page),
+  .view:has(.settings__page),
+  .view :is(form, .home__online, .screen__controls, .settings):has(.settings__page) {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+  }
+
+  :is(main, .view, form, .home__online, .screen__controls, .settings):has(.settings__page)
+    > :not(:has(.settings__page), .settings__page) {
+    flex: none;
+  }
+
+  /* What is above and under the settings is kept tight, so that the settings have room */
+  .home__online > .screen__controls:has(.settings__page) {
+    margin-top: 0.25rem;
+  }
+
+  .home__online:has(.settings__page),
+  .setup__choices,
+  .setup__start {
+    gap: 0.5rem;
+  }
+
+  .setup__start .note {
+    margin: 0;
+    font-size: 0.85rem;
+  }
+
+  .home__online .tank-picker__type canvas {
+    width: auto;
+    height: 2.5rem;
+  }
+
+  /* Its height comes from the room that is left, not from what is on it: that scrolls */
+  .settings__page {
+    flex: 1 1 0;
+    min-height: 6rem;
+    overflow-y: auto;
+    scrollbar-color: var(--metal-dark) transparent;
+    scrollbar-width: thin;
+  }
+}
+
+/* On a wide window the name, the tank and the button that starts the game are a column beside the settings,
+   which have the whole height there: under each other they do not fit a window of 16:9 */
+@media (min-width: 1200px) and (min-height: 34rem) {
+  /* The way back is beside the name of the page, not under the settings */
+  .view:not(.home):has(.setup__choices) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 1rem;
+    max-width: 90rem;
+  }
+
+  .view:has(.setup__choices) > :not(h2, .view__back) {
+    grid-column: 1 / -1;
+    align-self: stretch;
+  }
+
+  .view:has(.setup__choices) > .view__back {
+    grid-row: 1;
+    grid-column: 2;
+    margin: 0;
+  }
+
+  .view:has(.setup__choices) > .view__back .button {
+    padding: 0.4rem 0.9rem;
+    font-size: 0.85rem;
+  }
+
+  .view .home__online:has(.setup__choices) {
+    display: grid;
+    grid-template-areas:
+      "choices settings"
+      "start settings";
+    grid-template-columns: minmax(0, 30rem) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0.75rem 2.5rem;
+    max-width: none;
+  }
+
+  .home__online > .setup__choices {
+    grid-area: choices;
+  }
+
+  .home__online > .setup__start {
+    grid-area: start;
+    align-self: end;
+  }
+
+  .home__online > .screen__controls:has(.settings__page) {
+    grid-area: settings;
+    min-height: 0;
+    margin-top: 0;
+  }
+}
+
+/* The lobby of an online game on a wide window, or a phone held sideways: the players and the invitation side by
+   side, so that the button that starts the game is in sight without scrolling */
+@media (min-width: 1200px) and (min-height: 34rem), (min-width: 700px) and (max-height: calc(34rem - 1px)) {
+  .play__side:has(> .play__lobby) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 1.5rem;
+    max-width: 90rem;
+    margin: 0 auto;
+  }
+
+  .play__side:has(> .play__lobby) > .view {
+    align-self: start;
+    max-width: none;
+    margin: 0;
+  }
+
+  .play__lobby .play__link {
+    margin-bottom: 1rem;
+  }
+
+  .play__lobby .screen__controls {
+    margin-top: 1rem;
+  }
+}
+
+/* The phone of a hotseat game in a wide window (a laptop as the phone): its text follows the height of the window
+   too, so that the controls of a shot fit in it as on a phone */
+@media (min-width: 900px) {
+  :root:has(.view.controller--playing) {
+    font-size: min(20px, 1.9vh);
+  }
+}
+
+@media (min-width: 1600px) {
+  :root:has(.view.controller--playing) {
+    font-size: min(24px, 1.9vh);
+  }
+}
+
+@media (min-width: 2400px) {
+  :root:has(.view.controller--playing) {
+    font-size: min(32px, 1.9vh);
+  }
 }

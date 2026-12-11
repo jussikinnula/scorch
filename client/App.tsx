@@ -4,7 +4,9 @@ import { trackPage } from "./analytics";
 import { VERSION } from "./changelog";
 import { useButtonTouch } from "./hooks/useButtonTouch";
 import { useApiConnection } from "./hooks/useApiConnection";
+import FullScreenButton from "./components/FullScreenButton";
 import SoundControls from "./components/SoundControls";
+import { useFullScreenChoice } from "./fullScreen";
 import { useRoute } from "./hooks/useRoute";
 import { privacyUrl } from "./routes";
 import { useMusic } from "./sound/sound";
@@ -40,6 +42,7 @@ function defaultApiUrl() {
 export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER_TESTING_MODE__ }: Props) {
   const root = useRef<HTMLDivElement>(null);
   useButtonTouch(root);
+  useFullScreenChoice();
   const route = useRoute();
   // The privacy policy is a page of its own (client/privacy): an old link to it in the hash leads there
   useEffect(() => {
@@ -65,7 +68,10 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         <h1 className="app__title">
           <a href="#/">Scorch</a>
         </h1>
-        {route.view !== "join" && route.view !== "controller" && <SoundControls className="app__sound" />}
+        <div className="app__tools">
+          {route.view !== "join" && route.view !== "controller" && <SoundControls className="app__sound" />}
+          <FullScreenButton className="app__full" />
+        </div>
         {!solo && (
           <div
             className="connection"

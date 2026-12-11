@@ -69,12 +69,14 @@ export default function HotseatSetup({ api }: Props) {
         <div className="screen__controls">
           <LobbySettings settings={settings} players={0} current={() => wanted.current} change={change} />
         </div>
-        <p className="note">
-          The QR code for joining is shown when the game is opened. The settings stay as they are chosen here.
-        </p>
-        <button className="button button--primary" disabled={!api.connected || creating}>
-          Open the game
-        </button>
+        <div className="setup__start">
+          <p className="note">
+            The QR code for joining is shown when the game is opened. The settings stay as they are chosen here.
+          </p>
+          <button className="button button--primary" disabled={!api.connected || creating}>
+            Open the game
+          </button>
+        </div>
       </form>
       <p className="view__back">
         <a className="button" href={toHash({ view: "home" })}>
