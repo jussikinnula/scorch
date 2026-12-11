@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { TANK_TYPES } from "../shared/protocol";
+import { TANK_TYPES, TankState } from "../shared/protocol";
 import { TANK_HEIGHT, TANK_WIDTHS, TURRET_LENGTH } from "../shared/sim/field";
+import { MIDDLE_BARREL, SIDE_BARRELS, turretTip } from "../shared/sim/shots";
 import { PLAYER_COLORS } from "./colors";
 import { DARK_PART, darkPart, drawBarrels, drawTankBody, tankTones } from "./tanks";
 
@@ -166,14 +167,22 @@ describe("drawBarrels", () => {
     expect(canvas.drawn.some((line) => line.stroke === tankTones("#4363d8").light)).toBe(true);
   });
 
-  it("gives a triple turret three barrels, the middle one at the angle and the others turned to each side", () => {
+  it("gives a triple turret three barrels on turrets of their own, each ending where its missile leaves", () => {
     const canvas = lines();
-    drawBarrels(canvas.context, "triple", 100, 100, 90, "#4363d8");
+    const tank: TankState = { id: 0, x: 100, y: 100, angle: 70, power: 500, energy: 100, shield: 0, shieldMax: 0 };
+    drawBarrels(canvas.context, "triple", tank.x, tank.y, tank.angle, "#4363d8");
     const edges = canvas.drawn.filter((line) => line.width === 3.6);
     expect(edges).toHaveLength(3);
-    const ends = edges.map((line) => line.to[0] - 100);
-    expect(ends[0]).toBeGreaterThan(0);
-    expect(ends[1]).toBeLessThan(0);
-    expect(ends[2]).toBeCloseTo(0);
+    // The two at the sides first, then the middle one over them
+    const barrels = [...SIDE_BARRELS, MIDDLE_BARREL];
+    edges.forEach((edge, at) => {
+      expect(edge.from[0]).toBeCloseTo(100 + barrels[at].dx);
+      expect(edge.from[1]).toBeCloseTo(100 - TANK_HEIGHT);
+      const tip = turretTip(tank, barrels[at]);
+      expect(edge.to[0]).toBeCloseTo(tip.x);
+      expect(edge.to[1]).toBeCloseTo(tip.y);
+    });
+    expect(edges[0].from[0]).toBeLessThan(100);
+    expect(edges[1].from[0]).toBeGreaterThan(100);
   });
 });

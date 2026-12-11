@@ -1,6 +1,6 @@
 import { TankType } from "../shared/protocol";
-import { TANK_HEIGHT, TANK_WIDTHS, TURRET_LENGTH } from "../shared/sim/field";
-import { TRIPLE_SPREAD } from "../shared/weapons";
+import { TANK_HEIGHT, TANK_WIDTHS } from "../shared/sim/field";
+import { barrelAngle, MIDDLE_BARREL, SIDE_BARRELS } from "../shared/sim/shots";
 
 /** The names of the tank types, as the players see them. */
 export const TANK_NAMES: Record<TankType, string> = {
@@ -171,9 +171,9 @@ function along(
 
 /**
  * Draws the barrels of a tank as tubes: a dark edge, the colour of the player, a gleam along the side the light falls
- * on, and a thicker muzzle at the end. They turn about the top of the turret, at the middle of the top of the box of
- * the tank, and are drawn before the body, which covers their roots. A triple turret has two more, shorter, turned
- * to each side as its other missiles fly (TRIPLE_SPREAD).
+ * on, and a thicker muzzle at the end. They turn about the tops of their turrets, at the top of the box of the tank,
+ * and are drawn before the body, which covers their roots. A triple turret has two more on turrets of their own to
+ * each side, turned outwards as their missiles fly (SIDE_BARRELS): each missile leaves from the tip of its own.
  *
  * @param angle In degrees: 0 points right and 180 left.
  */
@@ -186,15 +186,14 @@ export function drawBarrels(
   color: string
 ) {
   const t = tankTones(color);
-  const root: Point = [x, y - H];
   context.save();
   context.lineCap = "round";
   // The middle barrel last, over the other two
-  for (const turn of type === "triple" ? [-TRIPLE_SPREAD, TRIPLE_SPREAD, 0] : [0]) {
-    const turned = (Math.min(180, Math.max(0, angle + turn)) * Math.PI) / 180;
-    const length = turn === 0 ? TURRET_LENGTH : TURRET_LENGTH * 0.75;
+  for (const barrel of type === "triple" ? [...SIDE_BARRELS, MIDDLE_BARREL] : [MIDDLE_BARREL]) {
+    const turned = (barrelAngle(angle, barrel) * Math.PI) / 180;
     const [cos, sin] = [Math.cos(turned), Math.sin(turned)];
-    const end: Point = [x + cos * length, y - H - sin * length];
+    const root: Point = [x + barrel.dx, y - H];
+    const end: Point = [root[0] + cos * barrel.length, root[1] - sin * barrel.length];
     // The side of the tube that faces up, where the light falls
     const up: Point = cos >= 0 ? [-sin * 0.55, -cos * 0.55] : [sin * 0.55, cos * 0.55];
     along(context, root, end, 0, 1, 3.6, t.deep);
@@ -428,7 +427,8 @@ export function drawTankBody(context: CanvasRenderingContext2D, type: TankType, 
       break;
     }
     case "triple": {
-      // A broad hull on tracks with a big round turret, ringed, and a block on it that holds its three barrels
+      // A broad hull on tracks with three round turrets side by side on its deck, a big one in the middle and a
+      // smaller one to each side, each with its barrel (SIDE_BARRELS)
       tracks(context, x, y, L, R, 5, t);
       polygon(
         context,
@@ -437,20 +437,24 @@ export function drawTankBody(context: CanvasRenderingContext2D, type: TankType, 
         [
           [L, 4],
           [R, 4],
-          [R - 1.5, 7],
-          [L + 1.5, 7]
+          [R - 1.5, 8],
+          [L + 1.5, 8]
         ],
         t.base
       );
       box(context, x, y, L, 4, W, 1.2, t.shade);
-      box(context, x, y, L + 2, 6.2, W - 4, 0.8, t.light);
-      dome(context, x, y, 0, 6.5, 5.5, t.light);
-      dome(context, x, y, 0.6, 6, 5.5, t.base);
-      box(context, x, y, -5.5, 6.5, 11, 1.2, t.shade);
-      box(context, x, y, -6.5, 6.5, 0.9, 2.2, t.dark);
-      box(context, x, y, -3.6, 9.6, 7.2, 2.4, t.shade, 0.8);
-      box(context, x, y, -3.6, H - 0.7, 7.2, 0.7, t.light);
-      for (const at of [-2.2, 0, 2.2]) disc(context, x, y, at, 10.6, 0.55, t.deep);
+      box(context, x, y, L + 2, 7.2, W - 4, 0.8, t.light);
+      for (const { dx } of SIDE_BARRELS) {
+        dome(context, x, y, dx, 8, 3.8, t.light);
+        dome(context, x, y, dx + 0.4, 7.7, 3.6, t.base);
+        box(context, x, y, dx - 3.4, 8, 6.8, 0.8, t.shade);
+        disc(context, x, y, dx, 10.4, 0.5, t.deep);
+      }
+      dome(context, x, y, 0, 7.6, 4.4, t.light);
+      dome(context, x, y, 0.5, 7.2, 4.4, t.base);
+      box(context, x, y, -4, 7.6, 8, 0.9, t.shade);
+      box(context, x, y, -2.4, H - 0.7, 4.8, 0.7, t.light);
+      disc(context, x, y, 0, 10, 0.6, t.deep);
       break;
     }
     default: {
