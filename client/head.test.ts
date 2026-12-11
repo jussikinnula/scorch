@@ -79,4 +79,11 @@ describe("the head of the page", () => {
     }
     expect(manifest.icons.map((icon) => icon.sizes)).toEqual(expect.arrayContaining(["192x192", "512x512"]));
   });
+
+  it("tells AdSense whose the site is, as ads.txt does", () => {
+    const account = meta("google-adsense-account");
+    expect(account).toMatch(/^ca-pub-\d+$/);
+    const adsTxt = readFileSync(resolve(CLIENT, "public", "ads.txt"), "utf8");
+    expect(adsTxt).toContain(`google.com, ${account?.replace("ca-", "")}, DIRECT, f08c47fec0942fa0`);
+  });
 });

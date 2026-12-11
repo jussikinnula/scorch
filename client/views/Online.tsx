@@ -5,6 +5,7 @@ import { describeSettings } from "../components/SettingsSummary";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
 import { takeNotice } from "../notice";
 import { toHash } from "../routes";
+import AdBanner from "../components/AdBanner";
 
 interface Props {
   api: Api;
@@ -108,6 +109,7 @@ export default function Online({ api }: Props) {
           Connecting to the server… If it has been asleep, waking it up can take a minute.
         </p>
       )}
+      <AdBanner />
       <p className="view__back">
         <a className="button" href={toHash({ view: "home" })}>
           Back to the front page

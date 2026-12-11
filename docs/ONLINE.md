@@ -115,4 +115,4 @@ These need a decision before the step they belong to.
 1. **Is the shop time the same online?** Sixty seconds is short among friends in one room and long among strangers.
 2. **Can a public room be watched** without playing? A spectator mode is in phase 5; the list could show games in progress then. (Step 5.)
 3. **Which words does the filter refuse**, and in which languages? (Step 6.)
-4. **The free plan of Render sleeps** when nobody is connected, and waking takes tens of seconds. For hotseat that is a wait once at the start; for a list of public games it means the list is always empty after a quiet time. Is a paid plan in the picture when online opens? (Step 5.)
+4. ~~**The free plan of Render sleeps**~~ **Decided:** the backend is on the Starter plan of Render, which is always on, so the list of public games is not emptied by a sleeping server. The ads pay for it (#174, README.md "Ads").

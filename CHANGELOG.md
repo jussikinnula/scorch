@@ -12,12 +12,19 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
-## 0.60.0 – 2026-12-11
+## 0.61.0 – 2026-12-11
 
 ### Added
 
 - The whole game can be on the full screen: the switch at the top of every page keeps the front page, the lobby, the shop and the field on the whole screen, and the game remembers it and goes back to the full screen on the first click or tap.
 - Added to the home screen of a phone, an iPhone too, the game opens on the whole screen with its own name and icon.
+
+## 0.60.0 – 2026-12-11
+
+### Added
+
+- Ads pay for a game server that is always on: a banner on the front page, in the lobbies and in the shop of the big screen, and at most every third shop a full-screen ad when you are done buying. Never during a round, and never on a hotseat phone.
+- Privacy choices on the front page, to change what you allowed the ads to do.
 
 ## 0.59.1 – 2026-12-11
 

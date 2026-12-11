@@ -3,6 +3,8 @@ import React, { FormEvent, useState } from "react";
 import { JOIN_CODE_LENGTH, parseJoinCode } from "../../shared/protocol";
 import { Api } from "../hooks/useApiConnection";
 import { navigate, toHash } from "../routes";
+import AdBanner from "../components/AdBanner";
+import { hasPrivacyChoices, showPrivacyChoices } from "../ads/ads";
 import { loadLastHost, loadLastPlayer } from "../session";
 import { VERSION } from "../changelog";
 import { FineEmblem } from "../components/TeamMark";
@@ -93,6 +95,7 @@ export default function Home({ api }: Props) {
           </p>
         )}
       </form>
+      <AdBanner />
       {!api.connected && (
         <p className="note" role="status">
           Connecting to the server… If it has been asleep, waking it up can take a minute.
@@ -100,6 +103,15 @@ export default function Home({ api }: Props) {
       )}
       <p className="home__version">
         <a href={toHash({ view: "changelog" })}>Version {VERSION} · What&apos;s new</a>
+        {hasPrivacyChoices() && (
+          <>
+            {" · "}
+            {/* The consent message of the ads, to change what was chosen in it */}
+            <button type="button" className="link" onClick={showPrivacyChoices}>
+              Privacy choices
+            </button>
+          </>
+        )}
       </p>
       {/* The emblems of the two teams, as pictures only: at the edges of a wide page, at its foot on a phone */}
       <div className="home__emblems" aria-hidden="true">

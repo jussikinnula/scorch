@@ -2562,6 +2562,33 @@ input::placeholder {
   color: var(--text);
 }
 
+/* The link that opens the consent message of the ads again, written like the link beside it */
+.home__version .link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* A banner of the ads in a pause of the game, below what the view is for, never over the field */
+.ad {
+  width: 100%;
+  max-width: 728px;
+  margin: 1rem auto 0;
+  text-align: center;
+}
+
+.ad__label {
+  margin: 0 0 0.25rem;
+  color: var(--dim);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
 .changelog {
   display: flex;
   flex-direction: column;

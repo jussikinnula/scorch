@@ -7,6 +7,7 @@ import TankPicker from "../components/TankPicker";
 import { TeamPicker } from "../components/TeamMark";
 import { loadTank, saveTank } from "../session";
 import { toHash } from "../routes";
+import AdBanner from "../components/AdBanner";
 import { useMusic } from "../sound/sound";
 import { COMPUTER_KINDS, ComputerChoice, KIND_NAMES } from "../solo/aim";
 import {
@@ -220,6 +221,7 @@ export default function Solo() {
           Start single player
         </button>
       </form>
+      <AdBanner />
       <p className="view__back">
         <a className="button" href={toHash({ view: "home" })}>
           Back to the front page
