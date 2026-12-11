@@ -4,6 +4,8 @@ import {
   ExplosionScale,
   FieldPoint,
   FieldState,
+  MAX_ANGLE,
+  MIN_ANGLE,
   SHOTS_INTERVAL,
   TankState,
   WallMode
@@ -28,6 +30,7 @@ import {
   FUNKY_BOMBS_MOST,
   LEAP_FROG_RADII,
   MIRV_WARHEADS,
+  TRIPLE_SPREAD,
   Weapon,
   WeaponKind,
   WEAPONS
@@ -509,12 +512,42 @@ interface World {
 /** The dirt that has nothing under it falls, unless it stays hanging this time. */
 const settling = (world: World): TerrainOp[] => (world.hangs() ? [] : [{ op: "settle" }]);
 
-/** The tip of the turret of a tank: where its projectiles start. */
-export function turretTip(tank: TankState) {
-  const angle = (tank.angle * Math.PI) / 180;
+/**
+ * A barrel of a tank: how far right of the middle of the tank its turret turns, how many degrees it is turned from
+ * the aim of the tank, and how long it is. The barrels all turn about the top of the box of the tank.
+ */
+export interface Barrel {
+  dx: number;
+  turn: number;
+  length: number;
+}
+
+/** The one barrel of a tank: at the middle, as long as TURRET_LENGTH, where the tank aims. */
+export const MIDDLE_BARREL: Barrel = { dx: 0, turn: 0, length: TURRET_LENGTH };
+
+/**
+ * The two other barrels of a triple turret (issue 165), side by side with the middle one in one wide turret, 2 pixels
+ * to each side of it. They turn with it, each turned TRIPLE_SPREAD away from it, outwards, so that they splay and do
+ * not cross. Our own values, chosen by the look of it: in the original the three missiles leave from one point, as far
+ * as is known. The barrels are as long as the middle one, so that each missile starts only those 2 pixels further out
+ * than from one point, and lands about as much further out. The tips of the barrels are always out of the box of the
+ * tank, so that a missile does not start in its own tank.
+ */
+export const SIDE_BARRELS: readonly Barrel[] = [
+  { dx: -2, turn: TRIPLE_SPREAD, length: TURRET_LENGTH },
+  { dx: 2, turn: -TRIPLE_SPREAD, length: TURRET_LENGTH }
+];
+
+/** The angle a barrel points at, in degrees: the aim of the tank turned as the barrel is, never below the ground. */
+export const barrelAngle = (angle: number, barrel: Barrel) =>
+  Math.min(MAX_ANGLE, Math.max(MIN_ANGLE, angle + barrel.turn));
+
+/** The tip of a barrel of a tank: where its projectile starts. The middle one, unless told otherwise. */
+export function turretTip(tank: TankState, barrel: Barrel = MIDDLE_BARREL) {
+  const angle = (barrelAngle(tank.angle, barrel) * Math.PI) / 180;
   return {
-    x: tank.x + Math.cos(angle) * TURRET_LENGTH,
-    y: tank.y - TANK_HEIGHT - Math.sin(angle) * TURRET_LENGTH
+    x: tank.x + barrel.dx + Math.cos(angle) * barrel.length,
+    y: tank.y - TANK_HEIGHT - Math.sin(angle) * barrel.length
   };
 }
 
@@ -529,18 +562,25 @@ const NOT_THROWN: WeaponKind[] = ["charge", "plasma", "laser"];
 export const canGuide = (weapon: Weapon) => !NOT_THROWN.includes(weapon.kind) && weapon.kind !== "mirv";
 
 /**
- * A projectile that a tank fires with its aim.
+ * A projectile that a tank fires with its aim, from the tip of one of its barrels and the way that barrel points.
  *
  * @param batteries How many batteries the shot uses, for an energy weapon.
+ * @param barrel The barrel it leaves from: the middle one, unless it is one of the others of a triple turret.
  */
-export function launch(tank: TankState, id: number, weapon: string = DEFAULT_WEAPON, batteries = 0): Shot {
-  const angle = (tank.angle * Math.PI) / 180;
+export function launch(
+  tank: TankState,
+  id: number,
+  weapon: string = DEFAULT_WEAPON,
+  batteries = 0,
+  barrel: Barrel = MIDDLE_BARREL
+): Shot {
+  const angle = (barrelAngle(tank.angle, barrel) * Math.PI) / 180;
   // What is not thrown goes nowhere: its speed only tells which way the turret points
   const kind = findWeapon(weapon)?.kind;
   const still = kind !== undefined && NOT_THROWN.includes(kind);
   const speed = still ? 1 : tank.power * SPEED_PER_POWER;
   const velocity = { vx: Math.cos(angle) * speed, vy: -Math.sin(angle) * speed };
-  const shot: Shot = { id, owner: tank.id, weapon, ...turretTip(tank), ...velocity };
+  const shot: Shot = { id, owner: tank.id, weapon, ...turretTip(tank, barrel), ...velocity };
   return kind === "plasma" || kind === "laser" ? { ...shot, batteries } : shot;
 }
 
