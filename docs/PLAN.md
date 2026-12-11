@@ -87,7 +87,7 @@ To be tested: the live mode may need a lower maximum than the classic mode, beca
 The terrain is a bitmap (each pixel is dirt or air), not a height curve as in tank-duel. The reason: tunnels, Diggers, Sandhogs, dirt that stays in the air and projectiles that tunnel are not possible with a height curve. Inside, it is stored as runs of dirt per column, which makes the falling of the dirt and sending it over the network light.
 
 - A logical playing field of 1280 × 720, scaled to the screen. The host can choose another size (`fieldSize`): small (640 × 360), medium (960 × 540) or huge (1600 × 900). The terrain is made for the size and the tanks are spread over it; the tanks, the explosions and the speeds stay as they are, so a small field is a close fight where everything looks twice as large, and a huge one a long-range one where everything looks smaller.
-- Generated from a seed, with the Bumpiness, Slope and Flatten Peaks of the original as parameters.
+- Generated from a seed, with the Bumpiness, Slope and Flatten Peaks of the original as parameters, which are settings of a game; with Random Land they are drawn for each round (`generateTerrain` and `drawLand` in `shared/sim/terrain.ts`, docs/ORIGINAL.md, "The land").
 - An explosion carves a circle, the dirt weapons add dirt, and loose dirt falls column by column.
 - A tank falls if the dirt under it goes, and takes damage from the fall.
 

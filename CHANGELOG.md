@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.55.0 – 2026-12-11
+
+### Added
+
+- The land can be set in the Landscape settings, as in the original: Bumpiness for more or fewer small hills and bumps, Slope for gentler or steeper hills, Flatten Peaks to keep the hills from getting too steep, and Random Land to have all three drawn by chance for each round.
+
 ## 0.54.0 – 2026-12-10
 
 ### Changed

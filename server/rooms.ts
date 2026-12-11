@@ -49,6 +49,7 @@ import { changeWind, createField, drawWalls, removeTank, TANK_WIDTHS } from "../
 import { applyMove, MOVE_INTERVAL, planMove } from "../shared/sim/move";
 import { isOnMarket, Market, marketPrice, marketPrices, moveMarket, newMarket, trade } from "../shared/market";
 import { createRandom, Random } from "../shared/sim/random";
+import { drawLand } from "../shared/sim/terrain";
 import { drawScenery, strikeLightning } from "../shared/sim/weather";
 import { Accessory, findAccessory, isTargeted, PARACHUTE_THRESHOLD } from "../shared/accessories";
 import {
@@ -309,6 +310,10 @@ function knownSettings(settings: RoomSettings): RoomSettings {
     borders,
     playOrder,
     sky,
+    bumpiness,
+    slope,
+    flattenPeaks,
+    randomLand,
     hostile,
     bombIcon,
     uselessItems,
@@ -339,6 +344,10 @@ function knownSettings(settings: RoomSettings): RoomSettings {
     borders,
     playOrder,
     sky,
+    bumpiness,
+    slope,
+    flattenPeaks,
+    randomLand,
     hostile,
     bombIcon,
     uselessItems,
@@ -1986,7 +1995,9 @@ class Rooms<Member> {
       room.settings.maxWind,
       "none",
       Object.fromEntries(room.players.map((player) => [player.id, TANK_WIDTHS[player.tank]])),
-      room.settings.fieldSize
+      room.settings.fieldSize,
+      // With Random Land the land is drawn for the round; only then, so that a fixed land draws the rest the same
+      room.settings.randomLand ? drawLand(random) : room.settings
     );
     room.field.scenery = drawScenery(room.weather, room.settings.sky);
     room.field.bombIcon = room.settings.bombIcon;

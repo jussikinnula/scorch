@@ -10,7 +10,7 @@ import {
   WallSetting
 } from "../protocol";
 import { Random } from "./random";
-import { flatten, generateTerrain, groundAt } from "./terrain";
+import { DEFAULT_LAND, flatten, generateTerrain, groundAt, Land } from "./terrain";
 
 /** The size of the large playing field in pixels: the one a game has by default. The screens scale it to their size. */
 export const FIELD_WIDTH = 1280;
@@ -141,13 +141,15 @@ export function createField(
   walls: WallMode = "none",
   /** How wide the tank of each player is, by its id. Those not here are TANK_WIDTH. */
   widths: Record<number, number> = {},
-  size: FieldSize = "large"
+  size: FieldSize = "large",
+  /** What the land is made from: its bumpiness, its slope and whether its peaks are flattened. */
+  land: Land = DEFAULT_LAND
 ): FieldState {
   const { width, height } = fieldSize(size);
   const field: FieldState = {
     width,
     height,
-    terrain: generateTerrain(width, height, random),
+    terrain: generateTerrain(width, height, random, land),
     tanks: [],
     wind: 0,
     walls
