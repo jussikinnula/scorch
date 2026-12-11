@@ -1173,7 +1173,7 @@ describe("a hotseat game", () => {
       const join = await screen.findByRole("link", { name: "Join the game of Ann" }, FIND);
       expect(screen.getByText("1 of 8 players")).toBeInTheDocument();
       // Its settings are there to choose it by
-      expect(screen.getByText(/Classic turns · 10 rounds · up to 8 players · wind up to 200/)).toBeInTheDocument();
+      expect(screen.getByText(/Classic turns · 10 rounds · up to 8 players · wind up to 100/)).toBeInTheDocument();
       expect(screen.queryByRole("link", { name: "Join the game of Bea" })).toBeNull();
 
       // The list can be narrowed to the games of one way of taking turns

@@ -236,7 +236,7 @@ controller                          server                          screen
 
 ### Wind
 
-- The host sets the strongest wind of the room in the lobby: `settings.maxWind`, 0–500, 200 by default as in the original. 0 is no wind.
+- The host sets the strongest wind of the room in the lobby: `settings.maxWind`, 0–500, 100 by default (the original has 200; see `ORIGINAL.md`, "Wind"), which a server uses when a new room is created without settings. 0 is no wind. The default was 200 until version 44 of the protocol.
 - Each round has a wind of its own, to either side, at most the strongest allowed and mostly much less, as in the original: on average 0.15 times the strongest. It is a whole number with a sign: positive blows to the right.
 - The wind is in the state of the room (`wind`), because everyone aims by it: the screen shows it in a corner and a phone above the energy of the tank. It is also in the `field`. Outside a round it is 0.
 - With `settings.changingWind` on (Changing Wind of the original, off by default), the wind moves by -5 to 5 whenever the air has cleared after a shot: after every turn in the classic mode, after every volley in the synchronous mode, and in the live mode whenever nothing is flying. The new wind comes in the state of the room.
