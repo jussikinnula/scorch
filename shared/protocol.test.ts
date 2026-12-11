@@ -51,6 +51,7 @@ describe("isClientMessage", () => {
           slope: 20,
           flattenPeaks: false,
           randomLand: false,
+          scannedMountains: 20,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -173,6 +174,7 @@ describe("isClientMessage", () => {
           slope: 20,
           flattenPeaks: false,
           randomLand: false,
+          scannedMountains: 20,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -210,6 +212,7 @@ describe("isClientMessage", () => {
           slope: 20,
           flattenPeaks: false,
           randomLand: false,
+          scannedMountains: 20,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -270,6 +273,7 @@ describe("isClientMessage", () => {
           slope: 20,
           flattenPeaks: false,
           randomLand: false,
+          scannedMountains: 20,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -307,6 +311,7 @@ describe("isClientMessage", () => {
           slope: 20,
           flattenPeaks: false,
           randomLand: false,
+          scannedMountains: 20,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -344,6 +349,7 @@ describe("isClientMessage", () => {
           slope: 20,
           flattenPeaks: false,
           randomLand: false,
+          scannedMountains: 20,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -413,6 +419,7 @@ describe("isRoomSettings", () => {
         slope: 20,
         flattenPeaks: false,
         randomLand: false,
+        scannedMountains: 20,
         hostile: true,
         bombIcon: "big",
         fieldSize: "large",
@@ -449,6 +456,7 @@ describe("isRoomSettings", () => {
         slope: 20,
         flattenPeaks: false,
         randomLand: false,
+        scannedMountains: 20,
         hostile: true,
         bombIcon: "big",
         fieldSize: "large",
@@ -486,6 +494,7 @@ describe("isRoomSettings", () => {
         slope: 20,
         flattenPeaks: false,
         randomLand: false,
+        scannedMountains: 20,
         hostile: true,
         bombIcon: "big",
         fieldSize: "large",
@@ -522,6 +531,7 @@ describe("isRoomSettings", () => {
         slope: 20,
         flattenPeaks: false,
         randomLand: false,
+        scannedMountains: 20,
         hostile: true,
         bombIcon: "big",
         fieldSize: "large",
@@ -564,6 +574,7 @@ describe("isRoomSettings", () => {
         slope: 20,
         flattenPeaks: false,
         randomLand: false,
+        scannedMountains: 20,
         hostile: true,
         bombIcon: "big",
         fieldSize: "large",
@@ -600,6 +611,7 @@ describe("isRoomSettings", () => {
         slope: 20,
         flattenPeaks: false,
         randomLand: false,
+        scannedMountains: 20,
         hostile: true,
         bombIcon: "big",
         fieldSize: "large",
@@ -642,6 +654,7 @@ describe("the settings of the economy", () => {
     slope: 20,
     flattenPeaks: false,
     randomLand: false,
+    scannedMountains: 20,
     hostile: true,
     bombIcon: "big",
     fieldSize: "large",
@@ -667,6 +680,12 @@ describe("the settings of the economy", () => {
       expect(isRoomSettings({ ...settings, randomLand: value })).toBe(false);
     }
     expect(isRoomSettings({ ...settings, flattenPeaks: true, randomLand: true })).toBe(true);
+  });
+
+  it("have scanned mountains 0 to 100 per cent of the time", () => {
+    for (const scannedMountains of [0, 20, 100]) expect(isRoomSettings({ ...settings, scannedMountains })).toBe(true);
+    for (const scannedMountains of [undefined, -1, 101, 2.5, "20"])
+      expect(isRoomSettings({ ...settings, scannedMountains })).toBe(false);
   });
 
   it("have a chance of 0 to 100 per cent that dirt stays in the air", () => {
@@ -698,6 +717,7 @@ describe("the settings of the economy", () => {
         slope: 20,
         flattenPeaks: false,
         randomLand: false,
+        scannedMountains: 20,
         hostile: true,
         bombIcon: "big",
         fieldSize: "large",
@@ -762,6 +782,7 @@ describe("the walls of a room", () => {
     slope: 20,
     flattenPeaks: false,
     randomLand: false,
+    scannedMountains: 20,
     hostile: true,
     bombIcon: "big",
     fieldSize: "large",
@@ -901,7 +922,8 @@ describe("the version of the protocol", () => {
     42: "791757b5a01324bb",
     43: "26cf5432fe316411",
     44: "4614fb0e1f442140",
-    45: "d1194f141b9c80bf"
+    45: "d1194f141b9c80bf",
+    46: "bbd854c3b6ad24b3"
   };
 
   it("is raised when the protocol changes", () => {

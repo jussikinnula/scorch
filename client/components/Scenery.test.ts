@@ -2,7 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import { Scenery, SKIES } from "../../shared/protocol";
 import { createRandom } from "../../shared/sim/random";
-import { CAVE_DARKEST, caveBands, DIRT_COLORS, dirtColor, drawScenery, stormEdge } from "./Scenery";
+import {
+  CAVE_DARKEST,
+  caveBands,
+  DIRT_COLORS,
+  dirtColor,
+  drawScenery,
+  MOUNTAIN_PALETTES,
+  mountainShade,
+  stormEdge
+} from "./Scenery";
 import { windText } from "./Wind";
 
 /** A canvas that only remembers what was filled, and with what. */
@@ -136,5 +145,38 @@ describe("the cave of the Cavern sky", () => {
     const [red, green, blue] = color.match(/\d+/g)!.map(Number);
     expect(red / 0xdb).toBeCloseTo(green / 0x92, 1);
     expect(red / 0xdb).toBeCloseTo(blue / 0x71, 1);
+  });
+});
+
+describe("the picture of a scanned mountain", () => {
+  const picture = (kind: "rock" | "ice" | "snow", seed: number) =>
+    Array.from({ length: 180 }, (_, y) => Array.from({ length: 320 }, (_, x) => mountainShade(kind, seed, x, y, 360)));
+
+  it("is of the shades of its palette, many of them, and the same on every screen", () => {
+    for (const kind of ["rock", "ice", "snow"] as const) {
+      const shades = new Set(picture(kind, 4).flat());
+      for (const shade of shades) {
+        expect(Number.isInteger(shade)).toBe(true);
+        expect(shade).toBeGreaterThanOrEqual(0);
+        expect(shade).toBeLessThan(MOUNTAIN_PALETTES[kind].length);
+      }
+      expect(shades.size).toBeGreaterThanOrEqual(5);
+      expect(picture(kind, 4)).toEqual(picture(kind, 4));
+      expect(picture(kind, 4)).not.toEqual(picture(kind, 5));
+    }
+  });
+
+  it("of snow is whiter higher up", () => {
+    const white = (from: number) => {
+      let count = 0;
+      for (let y = from; y < from + 60; y++)
+        for (let x = 0; x < 320; x++) if (mountainShade("snow", 9, x, y, 360) >= 5) count++;
+      return count;
+    };
+    expect(white(150)).toBeGreaterThan(white(290));
+  });
+
+  it("has at most sixteen colours for a kind, as the pictures of the original", () => {
+    for (const palette of Object.values(MOUNTAIN_PALETTES)) expect(palette.length).toBeLessThanOrEqual(16);
   });
 });

@@ -1,4 +1,4 @@
-import { Scenery } from "../../shared/protocol";
+import { Mountain, Scenery } from "../../shared/protocol";
 import { createRandom } from "../../shared/sim/random";
 
 /** The height of the playing area of the original in 640x480, to which its skies were measured. */
@@ -205,4 +205,100 @@ export function drawScenery(
     }
   }
   return dirtColor(scenery);
+}
+
+/**
+ * The shades of the pictures of the scanned mountains, from the darkest: eight for each kind, as the pictures of the
+ * original have sixteen colours. Our own colours, after its rock (browns and greys in layers), its ice (pale blues)
+ * and its rock under snow (greys and white).
+ */
+export const MOUNTAIN_PALETTES: Record<Mountain, string[]> = {
+  rock: ["#2e2620", "#4a3d33", "#5f5044", "#75655a", "#8a7a6c", "#a39383", "#bdae9d", "#d6cab8"],
+  ice: ["#2f4f5a", "#4a6e78", "#658b93", "#82a6ab", "#9fbfc2", "#bcd6d6", "#d6e8e6", "#eef8f6"],
+  snow: ["#2c2c30", "#45454a", "#5e5e63", "#78787c", "#939397", "#c8ccd4", "#e2e6ec", "#ffffff"]
+};
+
+/** A number from 0 to 1 for a point of a grid, the same for the same point and seed. */
+function hash(x: number, y: number, seed: number) {
+  let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(seed, 1274126177);
+  h = Math.imul(h ^ (h >>> 13), 1103515245);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/** Smooth noise from 0 to 1: values at the points of a grid, joined smoothly. */
+function noise(x: number, y: number, seed: number) {
+  const [ix, iy] = [Math.floor(x), Math.floor(y)];
+  const [fx, fy] = [x - ix, y - iy];
+  const [sx, sy] = [fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)];
+  const top = hash(ix, iy, seed) + (hash(ix + 1, iy, seed) - hash(ix, iy, seed)) * sx;
+  const bottom = hash(ix, iy + 1, seed) + (hash(ix + 1, iy + 1, seed) - hash(ix, iy + 1, seed)) * sx;
+  return top + (bottom - top) * sy;
+}
+
+/** Noise with detail: three layers, each half as wide and half as strong as the one before. */
+function detailed(x: number, y: number, seed: number) {
+  return (noise(x, y, seed) * 4 + noise(x * 2, y * 2, seed + 1) * 2 + noise(x * 4, y * 4, seed + 2)) / 7;
+}
+
+/**
+ * The shade of a pixel of the original (two of the field each way) of the picture of a scanned mountain: an index
+ * of its palette. The picture is fixed to the field, as in the original, where dirt that falls takes the colour of
+ * the picture where it lands (docs/ORIGINAL.md, "Scanned mountains"). It is the same on every screen.
+ *
+ * @param rows How many pixels of the original the field is high: the snow lies thicker higher up.
+ */
+export function mountainShade(kind: Mountain, seed: number, x: number, y: number, rows: number) {
+  const base = detailed(x / 40, y / 40, seed);
+  // Streaks down the faces of the rock, which are narrow and tall
+  const streaks = noise(x / 3, y / 50, seed + 7) - 0.5;
+  let value: number;
+  if (kind === "rock") {
+    // Layers of rock, bent a little
+    const layers = Math.sin((y + 40 * noise(x / 90, 0.5, seed + 11)) / 4.5) * 0.18;
+    value = base + layers + streaks * 0.35;
+  } else if (kind === "ice") {
+    value = 0.2 + detailed(x / 70, y / 70, seed + 3) * 0.9 + streaks * 0.3;
+  } else {
+    // Grey rock, under snow that lies thicker higher up
+    const snow = detailed(x / 25, y / 25, seed + 5) + 0.9 * (1 - y / rows) - 0.75;
+    value = snow > 0 ? 0.72 + snow * 1.2 : base * 0.75 + streaks * 0.4;
+  }
+  const shades = MOUNTAIN_PALETTES[kind].length;
+  return Math.min(shades - 1, Math.max(0, Math.floor(value * shades)));
+}
+
+/** The pictures of the mountains that were made, by their kind, seed and size: a picture is made once for a round. */
+const pictures = new Map<string, HTMLCanvasElement>();
+
+/**
+ * The picture of the dirt of a round with a scanned mountain, a pixel of the original to two of the field, or null
+ * where it cannot be drawn. It is drawn where there is dirt.
+ */
+export function mountainPicture(scenery: Pick<Scenery, "mountain" | "seed">, width: number, height: number) {
+  if (!scenery.mountain || typeof document === "undefined") return null;
+  const [columns, rows] = [Math.ceil(width / 2), Math.ceil(height / 2)];
+  const key = `${scenery.mountain} ${scenery.seed} ${columns} ${rows}`;
+  const made = pictures.get(key);
+  if (made) return made;
+  const canvas = document.createElement("canvas");
+  canvas.width = columns;
+  canvas.height = rows;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  const palette = MOUNTAIN_PALETTES[scenery.mountain].map((color) =>
+    [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16))
+  );
+  const image = context.createImageData(columns, rows);
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < columns; x++) {
+      const [red, green, blue] = palette[mountainShade(scenery.mountain, scenery.seed, x, y, rows)];
+      const at = (y * columns + x) * 4;
+      image.data.set([red, green, blue, 255], at);
+    }
+  }
+  context.putImageData(image, 0, 0);
+  // Only the picture of the latest rounds is kept
+  if (pictures.size > 4) pictures.delete(pictures.keys().next().value!);
+  pictures.set(key, canvas);
+  return canvas;
 }

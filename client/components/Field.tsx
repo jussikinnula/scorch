@@ -34,7 +34,7 @@ import { Layer, metalLayers, Paint, shade } from "../emblemMetal";
 import { findWeapon, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
 import { drawBarrels, drawTankBody } from "../tanks";
-import { drawScenery } from "./Scenery";
+import { drawScenery, mountainPicture } from "./Scenery";
 import { windText } from "./Wind";
 import { Bubbles } from "../hooks/useBubbles";
 
@@ -376,7 +376,24 @@ function drawBackground(field: FieldState, width: number, height: number, layout
     }
   };
 
-  field.terrain.forEach((column, x) => drawColumn(column, left + x * scale, left + (x + 1) * scale));
+  // The dirt of a scanned mountain is its picture, where there is dirt; other dirt is of one colour
+  const picture = field.scenery ? mountainPicture(field.scenery, field.width, field.height) : null;
+  if (picture) {
+    context.save();
+    context.beginPath();
+    field.terrain.forEach((column, x) => {
+      const from = Math.floor(left + x * scale);
+      const columnWidth = Math.ceil(left + (x + 1) * scale) - from;
+      for (let i = 0; i + 1 < column.length; i += 2) {
+        const y = Math.round(top + column[i] * scale);
+        context.rect(from, y, columnWidth, Math.round(top + column[i + 1] * scale) - y);
+      }
+    });
+    context.clip();
+    context.imageSmoothingEnabled = false;
+    context.drawImage(picture, left, top, picture.width * 2 * scale, picture.height * 2 * scale);
+    context.restore();
+  } else field.terrain.forEach((column, x) => drawColumn(column, left + x * scale, left + (x + 1) * scale));
 
   // The dirt that Napalm has blackened: speckled pixels of the dirt in five darker shades of it
   const shades = Array.from({ length: BURNT_SHADES }, (_, k) => `rgba(0, 0, 0, ${1 - (k + 1) / (BURNT_SHADES + 1)})`);

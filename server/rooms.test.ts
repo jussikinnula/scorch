@@ -127,6 +127,7 @@ describe("Rooms", () => {
           slope: 20,
           flattenPeaks: false,
           randomLand: false,
+          scannedMountains: 20,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -241,6 +242,7 @@ describe("Rooms", () => {
           slope: 20,
           flattenPeaks: false,
           randomLand: false,
+          scannedMountains: 20,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -402,6 +404,7 @@ describe("Rooms", () => {
           slope: 20,
           flattenPeaks: false,
           randomLand: false,
+          scannedMountains: 20,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -450,6 +453,7 @@ describe("Rooms", () => {
           slope: 20,
           flattenPeaks: false,
           randomLand: false,
+          scannedMountains: 20,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -496,6 +500,7 @@ describe("Rooms", () => {
           slope: 20,
           flattenPeaks: false,
           randomLand: false,
+          scannedMountains: 20,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -531,6 +536,7 @@ describe("Rooms", () => {
         slope: 20,
         flattenPeaks: false,
         randomLand: false,
+        scannedMountains: 20,
         hostile: true,
         bombIcon: "big",
         fieldSize: "large",
@@ -568,6 +574,7 @@ describe("Rooms", () => {
           slope: 20,
           flattenPeaks: false,
           randomLand: false,
+          scannedMountains: 20,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -604,6 +611,7 @@ describe("Rooms", () => {
         slope: 20,
         flattenPeaks: false,
         randomLand: false,
+        scannedMountains: 20,
         hostile: true,
         bombIcon: "big",
         fieldSize: "large",
@@ -647,6 +655,7 @@ describe("Rooms", () => {
           slope: 20,
           flattenPeaks: false,
           randomLand: false,
+          scannedMountains: 20,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -706,6 +715,7 @@ describe("Rooms", () => {
             slope: 20,
             flattenPeaks: false,
             randomLand: false,
+            scannedMountains: 20,
             hostile: true,
             bombIcon: "big",
             fieldSize: "large",
@@ -749,6 +759,7 @@ describe("Rooms", () => {
           slope: 20,
           flattenPeaks: false,
           randomLand: false,
+          scannedMountains: 20,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -985,6 +996,7 @@ describe("Rooms", () => {
           slope: 20,
           flattenPeaks: false,
           randomLand: false,
+          scannedMountains: 20,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -1045,6 +1057,7 @@ describe("Rooms", () => {
           slope: 20,
           flattenPeaks: false,
           randomLand: false,
+          scannedMountains: 20,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -1190,6 +1203,7 @@ describe("Rooms", () => {
           slope: 20,
           flattenPeaks: false,
           randomLand: false,
+          scannedMountains: 20,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -1644,6 +1658,26 @@ describe("Rooms", () => {
       for (const tank of field.tanks) expect(tank.y).toBe(field.terrain[tank.x][2]);
     });
 
+    it("makes a scanned mountain of the land as often as the room is set to", () => {
+      const sceneryOf = (scannedMountains: number) => {
+        const screen = createRoom();
+        joinRoom(screen, "Ann");
+        joinRoom(screen, "Bob");
+        rooms.handle(screen, {
+          type: "settings",
+          settings: { ...state(screen).settings, sky: "plain", scannedMountains }
+        });
+        rooms.handle(screen, { type: "start" });
+        return last(screen, "field").field;
+      };
+      const always = sceneryOf(100);
+      expect(always.scenery?.mountain).toBeDefined();
+      // The steps of a pixel of the original that the outline of a mountain has
+      const tops = always.terrain.map((column) => column[0]);
+      expect(tops.filter((top, x) => x % 2 === 1 && top !== tops[x - 1]).length).toBeLessThan(10);
+      expect(sceneryOf(0).scenery?.mountain).toBeUndefined();
+    });
+
     it("gives the field the size of the explosions the room is set to", () => {
       const screen = createRoom();
       joinRoom(screen, "Ann");
@@ -1697,6 +1731,7 @@ describe("Rooms", () => {
           slope: 20,
           flattenPeaks: false,
           randomLand: false,
+          scannedMountains: 20,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -1751,6 +1786,7 @@ describe("Rooms", () => {
           slope: 20,
           flattenPeaks: false,
           randomLand: false,
+          scannedMountains: 20,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -1865,6 +1901,7 @@ describe("Rooms", () => {
           slope: 20,
           flattenPeaks: false,
           randomLand: false,
+          scannedMountains: 20,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -2009,6 +2046,7 @@ describe("Rooms", () => {
           slope: 20,
           flattenPeaks: false,
           randomLand: false,
+          scannedMountains: 20,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -2256,6 +2294,7 @@ describe("Rooms", () => {
           slope: 20,
           flattenPeaks: false,
           randomLand: false,
+          scannedMountains: 20,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -2614,6 +2653,7 @@ describe("Rooms", () => {
           slope: 20,
           flattenPeaks: false,
           randomLand: false,
+          scannedMountains: 20,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -2882,6 +2922,7 @@ describe("Rooms", () => {
           slope: 20,
           flattenPeaks: false,
           randomLand: false,
+          scannedMountains: 20,
           hostile: true,
           bombIcon: "big",
           fieldSize: "large",
@@ -3191,6 +3232,7 @@ describe("Rooms", () => {
         slope: 20,
         flattenPeaks: false,
         randomLand: false,
+        scannedMountains: 20,
         hostile: true,
         bombIcon: "big",
         fieldSize: "large",

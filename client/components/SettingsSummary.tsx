@@ -3,6 +3,7 @@ import React from "react";
 import {
   DEFAULT_BORDERS,
   DEFAULT_BUMPINESS,
+  DEFAULT_SCANNED_MOUNTAINS,
   DEFAULT_GRAVITY,
   DEFAULT_SLOPE,
   RoomSettings
@@ -41,6 +42,9 @@ export function describeSettings(settings: RoomSettings): string[] {
           ...(settings.slope !== DEFAULT_SLOPE ? [`slope ${settings.slope}`] : []),
           ...(settings.flattenPeaks ? ["flattened peaks"] : [])
         ]),
+    ...(settings.scannedMountains !== DEFAULT_SCANNED_MOUNTAINS
+      ? [`scanned mountains ${settings.scannedMountains} % of the time`]
+      : []),
     ...(settings.bombIcon !== "big" ? [`${settings.bombIcon} shots`] : []),
     ...(settings.uselessItems ? ["useless items sold"] : []),
     ...(settings.extraDirt ? ["extra dirt"] : [])

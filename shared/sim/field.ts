@@ -11,7 +11,16 @@ import {
   WallSetting
 } from "../protocol";
 import { Random } from "./random";
-import { DEFAULT_LAND, flatten, generateCavern, generateTerrain, groundAt, hasCeiling, Land } from "./terrain";
+import {
+  DEFAULT_LAND,
+  flatten,
+  generateCavern,
+  generateMountain,
+  generateTerrain,
+  groundAt,
+  hasCeiling,
+  Land
+} from "./terrain";
 
 /** The size of the large playing field in pixels: the one a game has by default. The screens scale it to their size. */
 export const FIELD_WIDTH = 1280;
@@ -154,7 +163,9 @@ export function createField(
   const field: FieldState = {
     width,
     height,
-    terrain: (cavern ? generateCavern : generateTerrain)(width, height, random, land),
+    terrain: scenery?.mountain
+      ? generateMountain(width, height, random)
+      : (cavern ? generateCavern : generateTerrain)(width, height, random, land),
     tanks: [],
     wind: 0,
     walls,

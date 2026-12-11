@@ -314,6 +314,7 @@ function knownSettings(settings: RoomSettings): RoomSettings {
     slope,
     flattenPeaks,
     randomLand,
+    scannedMountains,
     hostile,
     bombIcon,
     uselessItems,
@@ -348,6 +349,7 @@ function knownSettings(settings: RoomSettings): RoomSettings {
     slope,
     flattenPeaks,
     randomLand,
+    scannedMountains,
     hostile,
     bombIcon,
     uselessItems,
@@ -1999,7 +2001,7 @@ class Rooms<Member> {
       // With Random Land the land is drawn for the round; only then, so that a fixed land draws the rest the same
       room.settings.randomLand ? drawLand(random) : room.settings,
       // The scenery comes from a generator of its own, and is drawn first: the land of a cavern has a ceiling
-      drawScenery(room.weather, room.settings.sky)
+      drawScenery(room.weather, room.settings.sky, room.settings.scannedMountains)
     );
     room.field.bombIcon = room.settings.bombIcon;
     room.field.scale = room.settings.scale;
