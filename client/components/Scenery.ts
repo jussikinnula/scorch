@@ -77,6 +77,29 @@ function drawBands(
   });
 }
 
+/**
+ * The cave of the Cavern sky, as measured from the original: bands of the colour of the dirt, darkest in the middle of
+ * the field, where they are 0.16 of it, and lighter by as much in each band towards the top and the bottom, where they
+ * are about 0.82 of it. A band is about 7.7 rows of the original high.
+ */
+export const CAVE_BAND = ORIGINAL_HEIGHT / 57;
+export const CAVE_DARKEST = 0.16;
+export const CAVE_LIGHTEST = 0.82;
+
+/** The bands of the cave for the colour of the dirt (#rrggbb): where each starts (in the 440 rows of the original) and its colour. */
+export function caveBands(dirt: string): [number, string][] {
+  const [red, green, blue] = [1, 3, 5].map((at) => parseInt(dirt.slice(at, at + 2), 16));
+  const middle = ORIGINAL_HEIGHT / 2;
+  const bands: [number, string][] = [];
+  for (let band = 0; band < Math.round(ORIGINAL_HEIGHT / CAVE_BAND); band++) {
+    const row = band * CAVE_BAND;
+    const away = Math.min(middle, Math.abs(row + CAVE_BAND / 2 - middle));
+    const shade = CAVE_DARKEST + ((CAVE_LIGHTEST - CAVE_DARKEST) * away) / middle;
+    bands.push([row, hex(red * shade, green * shade, blue * shade)]);
+  }
+  return bands;
+}
+
 /** How wide the field of the original is, in its pixels. */
 const ORIGINAL_WIDTH = 635;
 /** How far apart the crests and the hollows of the edge of the storm cloud are, in pixels of the original: 35 to 50 there. */
@@ -149,6 +172,9 @@ export function drawScenery(
       context.arc(left + width / 2, top + height, 215 * unit, Math.PI, 2 * Math.PI);
       context.fill();
     }
+  } else if (sky === "cavern") {
+    // The cave between the ceiling and the ground, in the colour of the dirt
+    drawBands(context, left, top, width, height, caveBands(dirtColor(scenery)));
   } else {
     // Storm: from #20209a, 4 darker every 49 rows, to #000079
     const bands: [number, string][] = [];

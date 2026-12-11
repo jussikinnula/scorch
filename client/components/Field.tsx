@@ -28,7 +28,7 @@ import {
   gravityOf,
   ORIGINAL_SCALE
 } from "../../shared/sim/shots";
-import { groundAt, groundBelow, isDirt, standBelow, Terrain } from "../../shared/sim/terrain";
+import { groundAt, groundBelow, hasCeiling, isDirt, standBelow, Terrain } from "../../shared/sim/terrain";
 import { EMBLEM_SIZE, powerScale, Team, TEAM_LIST, teamPower } from "../../shared/teams";
 import { Layer, metalLayers, Paint, shade } from "../emblemMetal";
 import { findWeapon, WeaponKind } from "../../shared/weapons";
@@ -1702,7 +1702,14 @@ const fireOf = (weapon: string) => (weapon === "hot-napalm" ? HOT_FIRE : FIRE);
 /** Over how many columns to each side the depth of what burns is evened out, so that the fire has no steps. */
 const FLAME_SMOOTH = 4;
 
-function drawBurns(context: CanvasRenderingContext2D, action: Action, terrain: Terrain, height: number, now: number) {
+function drawBurns(
+  context: CanvasRenderingContext2D,
+  action: Action,
+  terrain: Terrain,
+  height: number,
+  now: number,
+  ceiling: boolean
+) {
   action.burns = action.burns.filter((burn) => now - burn.at < BURN_TIME);
   for (const burn of action.burns) {
     const age = (now - burn.at) / BURN_TIME;
@@ -1711,7 +1718,11 @@ function drawBurns(context: CanvasRenderingContext2D, action: Action, terrain: T
       let sum = 0;
       for (let k = -FLAME_SMOOTH; k <= FLAME_SMOOTH; k++) sum += burn.depths[index + k] ?? 0;
       const x = burn.x + index;
-      return { x, ground: groundAt(terrain, x, height), flame: flameHeight(sum / (2 * FLAME_SMOOTH + 1), x, now, age) };
+      return {
+        x,
+        ground: groundAt(terrain, x, height, ceiling),
+        flame: flameHeight(sum / (2 * FLAME_SMOOTH + 1), x, now, age)
+      };
     });
     if (flames.length === 0) continue;
     const fire = fireOf(burn.weapon);
@@ -2165,7 +2176,7 @@ export default function Field({
       if (teams) drawTeamPower(context, seen, players, actual, bites.current);
       const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;
       if (action) {
-        drawBurns(context, action, field.terrain, field.height, now);
+        drawBurns(context, action, field.terrain, field.height, now, hasCeiling(field));
         drawBeams(context, action, now, minDot, field.width);
         drawAction(context, action, tails.current, now, minDot, field.bombIcon, field.scale, field.width);
       }

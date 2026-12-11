@@ -1632,6 +1632,18 @@ describe("Rooms", () => {
       expect(Math.max(...random) - Math.min(...random)).toBeGreaterThan(1);
     });
 
+    it("makes a field with a ceiling under the Cavern sky, with the tanks on the ground under it", () => {
+      const screen = createRoom();
+      joinRoom(screen, "Ann");
+      joinRoom(screen, "Bob");
+      rooms.handle(screen, { type: "settings", settings: { ...state(screen).settings, sky: "cavern" } });
+      rooms.handle(screen, { type: "start" });
+      const { field } = last(screen, "field");
+      expect(field.scenery?.sky).toBe("cavern");
+      expect(field.terrain.every((column) => column[0] === 0 && column.length === 4)).toBe(true);
+      for (const tank of field.tanks) expect(tank.y).toBe(field.terrain[tank.x][2]);
+    });
+
     it("gives the field the size of the explosions the room is set to", () => {
       const screen = createRoom();
       joinRoom(screen, "Ann");
