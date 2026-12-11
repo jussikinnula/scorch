@@ -59,6 +59,44 @@ const humanIsOut = (field: FieldState) => field.tanks.some((tank) => tank.id ===
 export const hurries = (fastComputers: boolean, played: boolean, field: FieldState) =>
   fastComputers && (played || humanIsOut(field)) && field.tanks.filter((tank) => tank.energy > 0).length >= 2;
 
+/**
+ * What the page is told of the messages of one task. A hurried round plays several ticks of the usual pace in the
+ * time of one, each told as at the usual pace, as the computers learn from them. The page draws a shot moving
+ * from where it was last told to where it is now over the time of a tick: told of every tick at once, it would
+ * draw the shots at the usual pace with a jump after each, and redraw the field for each. So it is told where
+ * the shots are once, and what happened to the dirt and the tanks once, after the explosions, as a single tick
+ * at four times the pace would tell them. A new field begins anew: nothing of an old round is put with it.
+ */
+export function gather(messages: readonly ServerMessage[]): ServerMessage[] {
+  const gathered: ServerMessage[] = [];
+  let part: ServerMessage[] = [];
+  const close = () => {
+    const shots = part.findLastIndex((message) => message.type === "shots");
+    const terrain = part.findLastIndex((message) => message.type === "terrain");
+    const terrains = part.filter((message) => message.type === "terrain");
+    part.forEach((message, index) => {
+      if (message.type === "shots" && index !== shots) return;
+      if (message.type !== "terrain") gathered.push(message);
+      else if (index === terrain) {
+        const parachutes = terrains.flatMap((told) => told.parachutes ?? []);
+        gathered.push({
+          type: "terrain",
+          changes: terrains.flatMap((told) => told.changes),
+          tanks: message.tanks,
+          ...(parachutes.length > 0 ? { parachutes: [...new Set(parachutes)] } : {})
+        });
+      }
+    });
+    part = [];
+  };
+  for (const message of messages) {
+    if (message.type === "field") close();
+    part.push(message);
+  }
+  close();
+  return gathered;
+}
+
 /** What plays a tank: the player, or a computer of a kind. */
 export type Control = "human" | ComputerChoice;
 
@@ -153,12 +191,17 @@ export function createSoloMatch(
   const reloadUntil = new Map<string, number>();
   const pending = new Map<number, { timer: ReturnType<typeof setTimeout>; worker?: Worker }>();
 
+  /** What the rules told the page during the task that runs now: it is told all of it at once when the task is over. */
+  let told: ServerMessage[] = [];
   const deliver = (message: ServerMessage) => {
     const snapshot = structuredClone(message);
     if (snapshot.type === "room")
       for (const player of snapshot.state.players) player.name = names.get(player.id) ?? player.name;
+    if (told.push(snapshot) > 1) return;
     queueMicrotask(() => {
-      if (!closed) listeners.forEach((listener) => listener(snapshot));
+      const messages = gather(told);
+      told = [];
+      if (!closed) for (const message of messages) listeners.forEach((listener) => listener(message));
     });
   };
 
