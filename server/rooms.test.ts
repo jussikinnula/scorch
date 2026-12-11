@@ -1259,7 +1259,7 @@ describe("Rooms", () => {
       vi.advanceTimersByTime(50);
       const shots = of(screen, "shots")[0].shots;
       expect(shots.map((shot) => shot.weapon)).toEqual(["missile", "missile", "missile"]);
-      // The other two leave from the turrets to each side of the middle one, each from its own barrel (issue 165)
+      // The other two leave from the barrels to each side of the middle one, each from its own (issue 165)
       const [aimed, left, right] = shots;
       expect(left.x).toBeLessThan(aimed.x);
       expect(right.x).toBeGreaterThan(aimed.x);

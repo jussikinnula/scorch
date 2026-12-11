@@ -526,16 +526,16 @@ export interface Barrel {
 export const MIDDLE_BARREL: Barrel = { dx: 0, turn: 0, length: TURRET_LENGTH };
 
 /**
- * The two other barrels of a triple turret (issue 165), on turrets of their own to each side of the middle one. They
- * turn with it, each turned TRIPLE_SPREAD away from it, outwards, so that they splay and do not cross. Our own values:
- * in the original the three missiles leave from one point, as far as is known. The barrels are as long as the middle
- * one, so that each missile starts only the 8 pixels its turret is to the side further out than from one point, and
- * lands about as much further out. The turrets are inside the box of the tank, and the tips of the barrels are always
- * out of it, so that a missile does not start in its own tank.
+ * The two other barrels of a triple turret (issue 165), side by side with the middle one in one wide turret, 2 pixels
+ * to each side of it. They turn with it, each turned TRIPLE_SPREAD away from it, outwards, so that they splay and do
+ * not cross. Our own values, chosen by the look of it: in the original the three missiles leave from one point, as far
+ * as is known. The barrels are as long as the middle one, so that each missile starts only those 2 pixels further out
+ * than from one point, and lands about as much further out. The tips of the barrels are always out of the box of the
+ * tank, so that a missile does not start in its own tank.
  */
 export const SIDE_BARRELS: readonly Barrel[] = [
-  { dx: -8, turn: TRIPLE_SPREAD, length: TURRET_LENGTH },
-  { dx: 8, turn: -TRIPLE_SPREAD, length: TURRET_LENGTH }
+  { dx: -2, turn: TRIPLE_SPREAD, length: TURRET_LENGTH },
+  { dx: 2, turn: -TRIPLE_SPREAD, length: TURRET_LENGTH }
 ];
 
 /** The angle a barrel points at, in degrees: the aim of the tank turned as the barrel is, never below the ground. */

@@ -67,7 +67,10 @@ function polygon(context: CanvasRenderingContext2D, x: number, y: number, points
   context.fill();
 }
 
-/** A box from its left and bottom, as wide and as high as given, with corners rounded as much as asked. */
+/**
+ * A box from its left and bottom, as wide and as high as given, with corners rounded as much as asked: all four, or
+ * as roundRect takes them, from the top left on.
+ */
 function box(
   context: CanvasRenderingContext2D,
   x: number,
@@ -77,11 +80,11 @@ function box(
   width: number,
   height: number,
   fill: string,
-  round = 0
+  round: number | number[] = 0
 ) {
   context.fillStyle = fill;
   context.beginPath();
-  if (round > 0) context.roundRect(x + left, y - bottom - height, width, height, round);
+  if (round !== 0) context.roundRect(x + left, y - bottom - height, width, height, round);
   else context.rect(x + left, y - bottom - height, width, height);
   context.fill();
 }
@@ -171,9 +174,9 @@ function along(
 
 /**
  * Draws the barrels of a tank as tubes: a dark edge, the colour of the player, a gleam along the side the light falls
- * on, and a thicker muzzle at the end. They turn about the tops of their turrets, at the top of the box of the tank,
- * and are drawn before the body, which covers their roots. A triple turret has two more on turrets of their own to
- * each side, turned outwards as their missiles fly (SIDE_BARRELS): each missile leaves from the tip of its own.
+ * on, and a thicker muzzle at the end. They turn about the top of the turret, at the top of the box of the tank, and
+ * are drawn before the body, which covers their roots. A triple turret has two more side by side with the middle one
+ * in its wide turret, turned outwards as their missiles fly (SIDE_BARRELS): each missile leaves from the tip of its own.
  *
  * @param angle In degrees: 0 points right and 180 left.
  */
@@ -427,8 +430,9 @@ export function drawTankBody(context: CanvasRenderingContext2D, type: TankType, 
       break;
     }
     case "triple": {
-      // A broad hull on tracks with three round turrets side by side on its deck, a big one in the middle and a
-      // smaller one to each side, each with its barrel (SIDE_BARRELS)
+      // A broad hull on tracks with one wide turret, round at its ends, that holds the three barrels side by side
+      // (SIDE_BARRELS)
+      const half = Math.max(...SIDE_BARRELS.map((barrel) => Math.abs(barrel.dx))) + 4.4;
       tracks(context, x, y, L, R, 5, t);
       polygon(
         context,
@@ -444,16 +448,10 @@ export function drawTankBody(context: CanvasRenderingContext2D, type: TankType, 
       );
       box(context, x, y, L, 4, W, 1.2, t.shade);
       box(context, x, y, L + 2, 7.2, W - 4, 0.8, t.light);
-      for (const { dx } of SIDE_BARRELS) {
-        dome(context, x, y, dx, 8, 3.8, t.light);
-        dome(context, x, y, dx + 0.4, 7.7, 3.6, t.base);
-        box(context, x, y, dx - 3.4, 8, 6.8, 0.8, t.shade);
-        disc(context, x, y, dx, 10.4, 0.5, t.deep);
-      }
-      dome(context, x, y, 0, 7.6, 4.4, t.light);
-      dome(context, x, y, 0.5, 7.2, 4.4, t.base);
-      box(context, x, y, -4, 7.6, 8, 0.9, t.shade);
-      box(context, x, y, -2.4, H - 0.7, 4.8, 0.7, t.light);
+      box(context, x, y, -half, 7.6, 2 * half, H - 7.6, t.light, [4.4, 4.4, 0, 0]);
+      box(context, x, y, -half + 0.5, 7.2, 2 * half - 0.4, H - 7.6, t.base, [4.4, 4.4, 0, 0]);
+      box(context, x, y, -half + 0.4, 7.6, 2 * half - 0.8, 0.9, t.shade);
+      box(context, x, y, -half + 3, H - 0.7, 2 * half - 6, 0.7, t.light);
       disc(context, x, y, 0, 10, 0.6, t.deep);
       break;
     }

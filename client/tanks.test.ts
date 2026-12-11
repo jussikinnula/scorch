@@ -167,7 +167,7 @@ describe("drawBarrels", () => {
     expect(canvas.drawn.some((line) => line.stroke === tankTones("#4363d8").light)).toBe(true);
   });
 
-  it("gives a triple turret three barrels on turrets of their own, each ending where its missile leaves", () => {
+  it("gives a triple turret three barrels side by side, each ending where its missile leaves", () => {
     const canvas = lines();
     const tank: TankState = { id: 0, x: 100, y: 100, angle: 70, power: 500, energy: 100, shield: 0, shieldMax: 0 };
     drawBarrels(canvas.context, "triple", tank.x, tank.y, tank.angle, "#4363d8");

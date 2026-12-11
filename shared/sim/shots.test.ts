@@ -217,13 +217,13 @@ describe("a projectile", () => {
     expect(left.vy).toBeCloseTo(0);
   });
 
-  it("of a side turret of a triple turret starts at the tip of its own barrel, turned outwards", () => {
+  it("of a side barrel of a triple turret starts at the tip of that barrel, turned outwards", () => {
     const tank: TankState = { id: 3, x: 100, y: 500, angle: 90, power: 400, energy: 100, shield: 0, shieldMax: 0 };
     const [left, right] = SIDE_BARRELS.map((barrel, at) => launch(tank, at, "missile", 0, barrel));
     const middle = launch(tank, 2, "missile");
     // Apart from the middle one from the start, one to each side, and flying outwards
-    expect(left.x).toBeLessThan(middle.x - 5);
-    expect(right.x).toBeGreaterThan(middle.x + 5);
+    expect(left.x).toBeLessThan(middle.x - 2);
+    expect(right.x).toBeGreaterThan(middle.x + 2);
     expect(left.vx).toBeLessThan(0);
     expect(right.vx).toBeGreaterThan(0);
     for (const [shot, barrel] of [
@@ -246,7 +246,7 @@ describe("a projectile", () => {
         expect(inside).toBe(false);
       }
     }
-    // And the turrets are inside the box where the tank is hit
+    // And the barrels are inside the box where the tank is hit
     for (const barrel of SIDE_BARRELS) expect(Math.abs(barrel.dx)).toBeLessThan(TANK_WIDTHS.triple / 2);
   });
 

@@ -16,7 +16,7 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 ### Changed
 
-- The triple turret has three turrets side by side, and each of its three missiles leaves from the barrel of its own turret, a little apart from the others.
+- The triple turret has a wide turret with three barrels side by side, and each of its three missiles leaves from its own barrel, a little apart from the others.
 
 ## 0.55.2 – 2026-12-11
 
