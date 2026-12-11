@@ -9,7 +9,7 @@ export type Route =
   | { view: "solo" }
   /** What is new in each version of the game. */
   | { view: "changelog" }
-  /** What the game counts of its players (client/analytics.ts), and what it keeps on the device. */
+  /** Leads to the privacy policy, which is a page of its own (privacyUrl). */
   | { view: "privacy" }
   /** A trial of the icons of the weapons without pixels, beside the pixels (issue 145). Not linked from anywhere. */
   | { view: "symbols" }
@@ -69,6 +69,11 @@ export function toUrl(route: Route): string {
   url.search = "";
   url.hash = toHash(route);
   return url.toString();
+}
+
+/** The address of the privacy policy, a page of its own beside the game (client/privacy/index.html). */
+export function privacyUrl(): string {
+  return new URL("privacy/", document.baseURI).toString();
 }
 
 /** Goes to a route. With replace, the new address takes the place of the current one in the history of the browser. */

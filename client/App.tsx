@@ -6,6 +6,7 @@ import { useButtonTouch } from "./hooks/useButtonTouch";
 import { useApiConnection } from "./hooks/useApiConnection";
 import SoundControls from "./components/SoundControls";
 import { useRoute } from "./hooks/useRoute";
+import { privacyUrl } from "./routes";
 import { useMusic } from "./sound/sound";
 import Controller from "./views/Controller";
 import Home from "./views/Home";
@@ -13,7 +14,6 @@ import Join from "./views/Join";
 import NewGame from "./views/NewGame";
 import HotseatSetup from "./views/HotseatSetup";
 import Changelog from "./views/Changelog";
-import Privacy from "./views/Privacy";
 import Symbols from "./views/Symbols";
 import Online from "./views/Online";
 import Play from "./views/Play";
@@ -41,6 +41,10 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
   const root = useRef<HTMLDivElement>(null);
   useButtonTouch(root);
   const route = useRoute();
+  // The privacy policy is a page of its own (client/privacy): an old link to it in the hash leads there
+  useEffect(() => {
+    if (route.view === "privacy") window.location.replace(privacyUrl());
+  }, [route.view]);
   // A page view for each view, without the code of a room (client/analytics.ts)
   useEffect(() => trackPage(route), [route.view]);
   const solo = route.view === "solo";
@@ -52,8 +56,7 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
     route.view === "online" ||
     route.view === "new" ||
     route.view === "hotseat" ||
-    route.view === "changelog" ||
-    route.view === "privacy";
+    route.view === "changelog";
   useMusic(outside ? "title" : null, outside || route.view === "join");
 
   return (
@@ -96,7 +99,6 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         )}
         {route.view === "home" && <Home api={api} />}
         {route.view === "changelog" && <Changelog />}
-        {route.view === "privacy" && <Privacy />}
         {route.view === "symbols" && <Symbols />}
         {route.view === "online" && <Online api={api} />}
         {route.view === "new" && <NewGame api={api} />}

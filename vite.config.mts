@@ -47,7 +47,14 @@ export default ({ mode }: { mode: string }) =>
     },
     build: {
       outDir: "../dist",
-      emptyOutDir: true
+      emptyOutDir: true,
+      rollupOptions: {
+        // The privacy policy is a page of its own, /privacy/, as the consent message of the ads needs its address
+        input: {
+          main: fileURLToPath(new URL("./client/index.html", import.meta.url)),
+          privacy: fileURLToPath(new URL("./client/privacy/index.html", import.meta.url))
+        }
+      }
     },
     server: {
       // The phones that are used as controllers must reach the development server
