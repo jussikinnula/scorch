@@ -30,7 +30,7 @@ Last, when the branch is ready to be merged. While a branch is worked on, leave 
 | **Minor** 1.x.0 | The protocol grows, so the game needs an updated client; or small new features and changes.               |
 | **Patch** 1.0.x | Small fixes, and the protocol does not change.                                                            |
 
-- **Before 1.0.0 the first number stays 0.** Version 1.0.0 is the game with the core of the original Scorched Earth done (see "Versions, and what is left for 1.0.0" in `docs/PLAN.md`), and only Jussi decides when that is. Until then what would be a major change is a minor one. Never propose 1.0.0 unasked; when the list in the plan looks done, say so and ask.
+- **Before 1.0.0 the first number stays 0.** Version 1.0.0 is the first release for everyone: the core of the original Scorched Earth done, and what a public release needs around it (see "Versions, and what is left for 1.0.0" in `docs/PLAN.md`), and only Jussi decides when that is. Until then what would be a major change is a minor one. Never propose 1.0.0 unasked; when no issue with the label `1.0.0` is open, say so and ask.
 - Any change of `PROTOCOL_VERSION` is at least a minor.
 - One pull request is one release: several changes merged together share it, and the biggest decides the number.
 - Nothing a player can notice: still a release, as a patch, with one entry under `Changed` that says so in plain words, e.g. "Work under the hood: nothing new to see."
