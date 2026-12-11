@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.56.0 – 2026-12-11
+
+### Changed
+
+- The triple turret has a wide turret with three barrels side by side, and each of its three missiles leaves from its own barrel, a little apart from the others.
+
 ## 0.55.2 – 2026-12-11
 
 ### Changed
