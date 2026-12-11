@@ -19,6 +19,10 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 - The whole game can be on the full screen: the switch at the top of every page keeps the front page, the lobby, the shop and the field on the whole screen, and the game remembers it and goes back to the full screen on the first click or tap.
 - Added to the home screen of a phone, an iPhone too, the game opens on the whole screen with its own name and icon.
 
+### Changed
+
+- The pages fit the screen without scrolling the page: the settings, the lists and the changelog scroll inside their own box, the top bar stays in sight, and the button that starts the game is always on the screen, also on a phone held sideways.
+
 ## 0.60.0 – 2026-12-11
 
 ### Added

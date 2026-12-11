@@ -195,7 +195,9 @@ export default function Solo() {
           setMatch(current.current);
         }}
       >
-        <TankPicker value={tank} onChange={setTank} />
+        <div className="setup__choices">
+          <TankPicker value={tank} onChange={setTank} />
+        </div>
         <div className="screen__controls">
           {inTeams && <TeamPicker value={teams[0]} onChange={(team) => setTeam(0, team)} />}
           <LobbySettings
@@ -212,14 +214,16 @@ export default function Solo() {
             }}
           />
         </div>
-        {uneven && (
-          <p className="note" role="alert">
-            The teams must be even: {teamName(0)} has {sizes[0]} and {teamName(1)} has {sizes[1]}.
-          </p>
-        )}
-        <button className="button button--primary" disabled={uneven}>
-          Start single player
-        </button>
+        <div className="setup__start">
+          {uneven && (
+            <p className="note" role="alert">
+              The teams must be even: {teamName(0)} has {sizes[0]} and {teamName(1)} has {sizes[1]}.
+            </p>
+          )}
+          <button className="button button--primary" disabled={uneven}>
+            Start single player
+          </button>
+        </div>
       </form>
       <AdBanner />
       <p className="view__back">

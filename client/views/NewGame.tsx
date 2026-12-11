@@ -56,16 +56,18 @@ export default function NewGame({ api }: Props) {
         </p>
       )}
       <form className="home__online" onSubmit={create}>
-        <label htmlFor="online-name">Your name</label>
-        <input
-          id="online-name"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          maxLength={MAX_NAME_LENGTH}
-          autoComplete="nickname"
-          autoCapitalize="words"
-        />
-        <TankPicker value={tank} onChange={setTank} />
+        <div className="setup__choices">
+          <label htmlFor="online-name">Your name</label>
+          <input
+            id="online-name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            maxLength={MAX_NAME_LENGTH}
+            autoComplete="nickname"
+            autoCapitalize="words"
+          />
+          <TankPicker value={tank} onChange={setTank} />
+        </div>
         <div className="screen__controls">
           <LobbySettings
             settings={settings}
@@ -102,12 +104,14 @@ export default function NewGame({ api }: Props) {
             }
           />
         </div>
-        <p className="note">
-          The settings cannot be changed after the game has been created: the others choose it by them.
-        </p>
-        <button className="button button--primary" disabled={!api.connected || creating || name.trim() === ""}>
-          Start an online game
-        </button>
+        <div className="setup__start">
+          <p className="note">
+            The settings cannot be changed after the game has been created: the others choose it by them.
+          </p>
+          <button className="button button--primary" disabled={!api.connected || creating || name.trim() === ""}>
+            Start an online game
+          </button>
+        </div>
       </form>
       <p className="view__back">
         <a className="button" href={toHash({ view: "online" })}>
