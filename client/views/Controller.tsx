@@ -65,6 +65,8 @@ interface Props {
   onClear?: () => void;
   /** In single player: Reassign Players of the System Menu, which turns a tank over to a computer or back. */
   reassign?: Reassign;
+  /** In single player with Fast Computers: the rest of a round goes faster once the tank of the player is destroyed. */
+  fastForward?: boolean;
   /** Whether the round has a storm sky: it has music of its own. */
   storm?: boolean;
   /** What can be done when the game is finished, e.g. play again: shown in a row with the button that leaves. */
@@ -106,6 +108,7 @@ export default function Controller({
   reassign,
   storm,
   localPlayerKey,
+  fastForward = false,
   endActions
 }: Props) {
   const [state, setState] = useState<RoomState | null>(null);
@@ -669,7 +672,7 @@ export default function Controller({
           )}
           {!result && energy <= 0 && (
             <p className="online__eliminated" role="status">
-              Your tank was destroyed.{localPlayerKey && " Fast-forwarding the rest of the round."}
+              Your tank was destroyed.{fastForward && " Fast-forwarding the rest of the round."}
             </p>
           )}
           {result && (

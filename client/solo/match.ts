@@ -442,6 +442,8 @@ export function createSoloMatch(
     api,
     room,
     playerKey,
+    /** Whether the rest of a round goes faster once only computers are left in it (Fast Computers). */
+    fastComputers: Boolean(fastComputers),
     /** The tanks of the game for Reassign Players, in the order of the players. */
     assignments(): Assignment[] {
       return members.map((member, id) => ({

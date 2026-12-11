@@ -95,3 +95,64 @@ describe("the ads of a player who is done in the shop", () => {
     expect(sent.filter((message) => message.type === "ready")).toHaveLength(1);
   });
 });
+
+describe("the page of a player whose tank was destroyed", () => {
+  afterEach(cleanup);
+
+  /** Ann's tank is destroyed while Bob and Cid play on: what the page tells her. */
+  const destroyed = (fastForward?: boolean) => {
+    const listeners = new Set<(message: ServerMessage) => void>();
+    const api: Api = {
+      connected: true,
+      mismatch: null,
+      send: () => true,
+      subscribe: (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      }
+    };
+    const player = (id: number, name: string): PlayerInfo => ({
+      id,
+      name,
+      connected: true,
+      wins: 0,
+      money: 5000,
+      score: 0,
+      interest: 0,
+      tank: "tank",
+      team: 0
+    });
+    const state: RoomState = {
+      room: "test",
+      mode: "online",
+      phase: "playing",
+      settings: defaultSettings(),
+      players: [player(0, "Ann"), player(1, "Bob"), player(2, "Cid")],
+      screen: false,
+      round: 1,
+      turn: { player: 1, time: 30000 },
+      volley: null,
+      wind: 0,
+      walls: "none",
+      alive: [1, 2],
+      shop: null,
+      host: 0,
+      public: false,
+      startsIn: null
+    };
+    render(<Controller api={api} room="test" online localPlayerKey="key" fastForward={fastForward} />);
+    act(() => {
+      listeners.forEach((listener) => listener({ type: "joined", room: "test", id: 0, playerKey: "key" }));
+      listeners.forEach((listener) => listener({ type: "room", state }));
+      listeners.forEach((listener) => listener({ type: "energy", energy: 0, shield: 0 }));
+    });
+    return screen.getByText(/Your tank was destroyed/).textContent;
+  };
+
+  it("tells that the rest of the round is fast-forwarded only when it is, with Fast Computers", () => {
+    expect(destroyed(true)).toBe("Your tank was destroyed. Fast-forwarding the rest of the round.");
+    cleanup();
+    // Fast Computers is off at first, as in the original: the round goes on at its usual pace
+    expect(destroyed()).toBe("Your tank was destroyed.");
+  });
+});
