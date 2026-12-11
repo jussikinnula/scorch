@@ -105,5 +105,5 @@ The ads are in a production build at the root of the site only: never in develop
 To set them up:
 
 1. In AdSense, add the site `scorch.mobile`, and once it is approved create a display ad unit for the banners and a European regulations message under Privacy & messaging.
-2. Add the variables `ADSENSE_CLIENT` and `ADSENSE_SLOT` in GitHub, and give them to the build of production only in `deploy-frontend.yml`.
+2. Add the variables `ADSENSE_CLIENT` and `ADSENSE_SLOT` in GitHub. `deploy-frontend.yml` gives them to the build of production only.
 3. When H5 Games Ads has been approved for the account, add `ADS_INTERSTITIALS` = `true`.
