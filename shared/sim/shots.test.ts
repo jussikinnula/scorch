@@ -39,6 +39,7 @@ import {
   ROLLER_TIME,
   launch,
   SANDHOG_HOLD,
+  SIDE_BARRELS,
   WALL_BOUNCE,
   SCALE_FACTORS,
   Shot,
@@ -59,7 +60,8 @@ import {
   FUNKY_BOMBS_LEAST,
   FUNKY_BOMBS_MOST,
   LEAP_FROG_RADII,
-  MIRV_WARHEADS
+  MIRV_WARHEADS,
+  TRIPLE_SPREAD
 } from "../weapons";
 import { applyTerrainOp, carve, fill, flow, isDirt, SCORCH_REACH, settle, Terrain } from "./terrain";
 
@@ -213,6 +215,39 @@ describe("a projectile", () => {
     expect(left.x).toBeCloseTo(100 - TURRET_LENGTH);
     expect(left.vx).toBeCloseTo(-400 * SPEED_PER_POWER);
     expect(left.vy).toBeCloseTo(0);
+  });
+
+  it("of a side barrel of a triple turret starts at the tip of that barrel, turned outwards", () => {
+    const tank: TankState = { id: 3, x: 100, y: 500, angle: 90, power: 400, energy: 100, shield: 0, shieldMax: 0 };
+    const [left, right] = SIDE_BARRELS.map((barrel, at) => launch(tank, at, "missile", 0, barrel));
+    const middle = launch(tank, 2, "missile");
+    // Apart from the middle one from the start, one to each side, and flying outwards
+    expect(left.x).toBeLessThan(middle.x - 2);
+    expect(right.x).toBeGreaterThan(middle.x + 2);
+    expect(left.vx).toBeLessThan(0);
+    expect(right.vx).toBeGreaterThan(0);
+    for (const [shot, barrel] of [
+      [left, SIDE_BARRELS[0]],
+      [right, SIDE_BARRELS[1]]
+    ] as const) {
+      // At the tip of a barrel that turns about the top of the box of the tank, TRIPLE_SPREAD from the aim
+      expect(Math.hypot(shot.x - (100 + barrel.dx), shot.y - (500 - TANK_HEIGHT))).toBeCloseTo(barrel.length);
+      expect(Math.abs(Math.atan2(-shot.vy, shot.vx) * (180 / Math.PI) - 90)).toBeCloseTo(TRIPLE_SPREAD);
+      expect(Math.hypot(shot.vx, shot.vy)).toBeCloseTo(400 * SPEED_PER_POWER);
+    }
+  });
+
+  it("of a triple turret never starts in its own tank, whichever way it aims", () => {
+    for (let angle = 0; angle <= 180; angle++) {
+      const tank: TankState = { id: 3, x: 100, y: 500, angle, power: 400, energy: 100, shield: 0, shieldMax: 0 };
+      for (const barrel of SIDE_BARRELS) {
+        const { x, y } = launch(tank, 1, "missile", 0, barrel);
+        const inside = Math.abs(x - 100) < TANK_WIDTHS.triple / 2 && y > 500 - TANK_HEIGHT;
+        expect(inside).toBe(false);
+      }
+    }
+    // And the barrels are inside the box where the tank is hit
+    for (const barrel of SIDE_BARRELS) expect(Math.abs(barrel.dx)).toBeLessThan(TANK_WIDTHS.triple / 2);
   });
 
   it("flies as far as in the original: at full power and 45 degrees, 3.125 widths of the field", () => {
