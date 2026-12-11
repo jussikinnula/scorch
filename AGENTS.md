@@ -39,7 +39,7 @@ npm test
 
 ## Tasks
 
-What is to be done is in the GitHub issues of the repository, not in a list in the docs. The issues with the label `1.0.0` are what is left of the core of the original (see "Versions, and what is left for 1.0.0" in `docs/PLAN.md`).
+What is to be done is in the GitHub issues of the repository, not in a list in the docs. The issues with the label `1.0.0` are what is left for 1.0.0 (see "Versions, and what is left for 1.0.0" in `docs/PLAN.md`).
 
 - A pull request that finishes an issue says so in its description, e.g. `Closes #23`, so that the merge closes the issue.
 - Something new to do becomes an issue, with what the original does, what has to be decided and whether the protocol changes. `docs/PLAN.md` is for what the game is and how it is built, and is changed when that changes.
@@ -54,7 +54,7 @@ Every pull request that is merged to `main` raises the version and adds a releas
 - **Minor** (1.x.0): the protocol grows, so that the game needs an updated client, or small new features and changes.
 - **Patch** (1.0.x): small fixes, with no change to the protocol.
 
-Version 1.0.0 is the game with the core of the original done (see "Versions, and what is left for 1.0.0" in `docs/PLAN.md`), and the owner of the project decides when that is. Until then the first number stays 0: what would be a major change is a minor one.
+Version 1.0.0 is the first release for everyone: the core of the original done, and what a public release needs around it (see "Versions, and what is left for 1.0.0" in `docs/PLAN.md`), and the owner of the project decides when that is. Until then the first number stays 0: what would be a major change is a minor one.
 
 The form of a release, the newest at the top:
 
