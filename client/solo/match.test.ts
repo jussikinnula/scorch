@@ -1,11 +1,56 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { defaultSettings, FieldState, ServerMessage, TURN_TIME } from "../../shared/protocol";
+import { defaultSettings, FieldState, RoomSettings, ServerMessage, TURN_TIME } from "../../shared/protocol";
 import { DEATH_LINES, FIRE_LINES } from "../../shared/talk";
 import { BOT_DELAY, createSoloMatch, FAST_BOT_DELAY, hurries } from "./match";
 
 /** A seed of a game of three where the first computer player stands between the human and the second. */
 const SEED_BETWEEN = 8;
+
+/**
+ * Plays a game of three against Tossers in which the human destroys itself with its first shot, and tells what the
+ * computers did after it and how long it took.
+ */
+const playAfterHuman = async (settings: RoomSettings, seed: number, fastComputers?: boolean) => {
+  const STEP = 50;
+  const match = createSoloMatch(settings, "tosser", { seed, fastComputers });
+  const messages: ServerMessage[] = [];
+  const state = () => messages.filter((message) => message.type === "room").at(-1)?.state;
+  let fired = false;
+  let out: number | null = null;
+  let time = 0;
+  try {
+    match.api.subscribe((message) => {
+      messages.push(message);
+      if (message.type === "energy" && message.energy === 0) out ??= time;
+    });
+    match.api.send({ type: "resume", room: match.room, playerKey: match.playerKey });
+    await vi.advanceTimersByTimeAsync(0);
+    match.api.send({ type: "buy", weapon: "baby-nuke" });
+    match.api.send({ type: "ready" });
+    while (state()?.phase !== "finished" && time < 3600000) {
+      if (!fired && state()?.turn?.player === 0) {
+        fired = true;
+        match.api.send({ type: "weapon", weapon: "baby-nuke" });
+        match.api.send({ type: "aim", angle: 90, power: 100 });
+        match.api.send({ type: "fire" });
+      }
+      await vi.advanceTimersByTimeAsync(STEP);
+      time += STEP;
+    }
+    expect(out).not.toBeNull();
+    const after = messages.slice(messages.findIndex((message) => message.type === "energy" && message.energy === 0));
+    return {
+      took: time - out!,
+      // Every shot of the computers, where it went off and what it left of the tanks and the money
+      explosions: after.filter((message) => message.type === "explode"),
+      tanks: messages.filter((message) => message.type === "terrain").at(-1)?.tanks,
+      players: state()?.players
+    };
+  } finally {
+    match.close();
+  }
+};
 
 describe("single player match", () => {
   it("runs computer turns, finishes and rematches in memory with no guests or network room", async () => {
@@ -207,52 +252,9 @@ describe("single player match", () => {
 
   it("plays the same round in less time with Fast Computers, and at the usual pace without it", async () => {
     vi.useFakeTimers();
-    // A sky of its own: under a random sky this round would now be a cavern, where the shots of the computers meet
-    // the race between Fast Computers and digging that is not fixed yet (it shows under a plain sky with seed 1 too)
+    // A sky of its own: under a random sky this round is a cavern, whose many shots are measured in the test below
     const settings = { ...defaultSettings(), maxPlayers: 3, rounds: 1, maxWind: 0, cash: 50000, sky: "plain" as const };
-    const STEP = 50;
-    /** Plays a game in which the human destroys itself with its first shot, and tells what the computers did after it. */
-    const play = async (fastComputers?: boolean) => {
-      const match = createSoloMatch(settings, "tosser", { seed: 3, fastComputers });
-      const messages: ServerMessage[] = [];
-      const state = () => messages.filter((message) => message.type === "room").at(-1)?.state;
-      let fired = false;
-      let out: number | null = null;
-      let time = 0;
-      try {
-        match.api.subscribe((message) => {
-          messages.push(message);
-          if (message.type === "energy" && message.energy === 0) out ??= time;
-        });
-        match.api.send({ type: "resume", room: match.room, playerKey: match.playerKey });
-        await vi.advanceTimersByTimeAsync(0);
-        match.api.send({ type: "buy", weapon: "baby-nuke" });
-        match.api.send({ type: "ready" });
-        while (state()?.phase !== "finished" && time < 600000) {
-          if (!fired && state()?.turn?.player === 0) {
-            fired = true;
-            match.api.send({ type: "weapon", weapon: "baby-nuke" });
-            match.api.send({ type: "aim", angle: 90, power: 100 });
-            match.api.send({ type: "fire" });
-          }
-          await vi.advanceTimersByTimeAsync(STEP);
-          time += STEP;
-        }
-        expect(out).not.toBeNull();
-        const after = messages.slice(
-          messages.findIndex((message) => message.type === "energy" && message.energy === 0)
-        );
-        return {
-          took: time - out!,
-          // Every shot of the computers, where it went off and what it left of the tanks and the money
-          explosions: after.filter((message) => message.type === "explode"),
-          tanks: messages.filter((message) => message.type === "terrain").at(-1)?.tanks,
-          players: state()?.players
-        };
-      } finally {
-        match.close();
-      }
-    };
+    const play = (fastComputers?: boolean) => playAfterHuman(settings, 3, fastComputers);
     try {
       const normal = await play();
       const fast = await play(true);
@@ -265,6 +267,27 @@ describe("single player match", () => {
       // Off is the default, as in the original: the round takes as long as it does when the setting is off
       expect((await play(false)).took).toBe(normal.took);
       expect(FAST_BOT_DELAY).toBeLessThan(BOT_DELAY);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // The computers learn from where their last shot was seen, and the turn passes when the air is clear: at four
+  // times the pace both fell on other steps, and the round went otherwise where shots dug or flew off the field
+  it("plays the same round with Fast Computers under other seeds and skies", async () => {
+    vi.useFakeTimers();
+    try {
+      for (const sky of ["plain", "cavern"] as const) {
+        const settings = { ...defaultSettings(), maxPlayers: 3, rounds: 1, maxWind: 0, cash: 50000, sky };
+        for (const seed of [1, 2, 4]) {
+          const normal = await playAfterHuman(settings, seed);
+          const fast = await playAfterHuman(settings, seed, true);
+          expect(normal.explosions.length).toBeGreaterThan(1);
+          expect(fast.explosions).toEqual(normal.explosions);
+          expect(fast.tanks).toEqual(normal.tanks);
+          expect(fast.players).toEqual(normal.players);
+        }
+      }
     } finally {
       vi.useRealTimers();
     }
