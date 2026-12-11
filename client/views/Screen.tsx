@@ -19,6 +19,7 @@ import SoundControls from "../components/SoundControls";
 import SystemMenu from "../components/SystemMenu";
 import { formatCode } from "../code";
 import { toHash, toUrl } from "../routes";
+import AdBanner from "../components/AdBanner";
 import { loadHostKey, saveHostKey } from "../session";
 
 interface Props {
@@ -141,6 +142,8 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
           {shopTime !== null && shopTime > 0 && `, or in ${shopTime} s`}. {ready.size} of {players.length} ready.
         </p>
         <Standings players={players} scoring={settings.scoring} money teams={teams} />
+        {/* The shop is a pause on the big screen: the players buy on their phones, which never show ads */}
+        <AdBanner />
       </section>
     );
   }
@@ -276,6 +279,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
           </button>
           <p className="note">The game starts by itself when the room is full.</p>
         </div>
+        <AdBanner />
         <p className="view__back">
           <a className="button" href={toHash({ view: "home" })}>
             Back to the front page

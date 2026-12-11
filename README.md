@@ -63,6 +63,9 @@ The frontend and the backend are deployed separately: the frontend is a static s
 | `PLAYER_TESTING_MODE` | frontend | `true` puts the button "Open a test phone" under the QR code of a hotseat game, `false` leaves it out. It is given when the frontend is built. Without it the button is there in development and not in a build.                                            |
 | `BASE_HREF`           | frontend | The path the site is served at, `/` by default. The previews of pull requests set it.                                                                                                                                                                       |
 | `COMMIT_SHA`          | frontend | The hash of the commit of the build, shown beside the light of the connection, after the version of the game. It is given in the previews of pull requests.                                                                                                 |
+| `ADSENSE_CLIENT`      | frontend | The publisher id of AdSense, `ca-pub-…`. With it a production build at the root of the site shows ads (see "Ads"); without it, and always in development and in the previews of pull requests, there are none.                                              |
+| `ADSENSE_SLOT`        | frontend | The id of the ad unit of the banners. Without it there are no banners.                                                                                                                                                                                      |
+| `ADS_INTERSTITIALS`   | frontend | `true` switches on the full-screen ads after the shop (H5 Games Ads of AdSense, which need an approval of their own).                                                                                                                                       |
 | `UMAMI_WEBSITE_ID`    | frontend | The website id of [Umami Cloud](https://cloud.umami.is) that the game is counted in (`client/analytics.ts`). Only a production build at the root of the site counts: not development, and not the previews of pull requests. Without it nothing is counted. |
 | `PORT`                | backend  | The port of the server, `4101` by default. Render.com sets it.                                                                                                                                                                                              |
 | `ALLOWED_ORIGINS`     | backend  | The addresses that are allowed to use the API, separated with commas. Everything is allowed if it is not set.                                                                                                                                               |
@@ -83,7 +86,24 @@ To set them up:
    - the variable `API_URL`: the address of the service, e.g. `https://scorch-api.onrender.com`
    - the variable `PLAYER_TESTING_MODE`: `true` to have the test phones in production
    - the variable `UMAMI_WEBSITE_ID`: the website id of the site in Umami Cloud, to count how the game is played
+   - the variables `ADSENSE_CLIENT`, `ADSENSE_SLOT` and `ADS_INTERSTITIALS` for the ads (see "Ads")
 3. In the settings of the GitHub repository (Pages), choose the branch `gh-pages` as the source, after the first deploy has created it.
 4. Run the Deploy frontend workflow from the Actions tab (or push to `main`).
 
 The frontend is deployed with the domain `scorch.mobile` (the `CNAME` file is written by the workflow). The same address is in `ALLOWED_ORIGINS` in `render.yaml`.
+
+### Ads
+
+The ads of AdSense pay for the backend, which is on the paid Starter plan of Render so that it never sleeps. They are only in the pauses of the game:
+
+- a banner on the front page, on the pages where single player and online games are chosen, in the lobby of an online game and on the big screen of a hotseat game in its lobby and in the shop;
+- a full-screen ad (H5 Games Ads) when a player with a device of their own, online or in single player, is done in the shop, at most after every third shop, and only before the player is told to be ready, so that it takes none of the time of the shop;
+- never on a hotseat phone, never during a round and never over the field.
+
+The ads are in a production build at the root of the site only: never in development or in the previews of pull requests (`client/ads/config.ts`). `client/public/ads.txt` and the `google-adsense-account` line of `client/index.html` tell AdSense whose the site is, and are in every build. The script of AdSense also brings the consent message of Google to those in the EU, the UK and Switzerland, as it is set up in the account (Privacy & messaging); "Privacy choices" on the front page opens it again. Everything the page does with ads goes through `client/ads/ads.ts` and the `AdBanner` component, so a later version without ads for those who pay (#176) has one place to switch them off.
+
+To set them up:
+
+1. In AdSense, add the site `scorch.mobile`, and once it is approved create a display ad unit for the banners and a European regulations message under Privacy & messaging.
+2. Add the variables `ADSENSE_CLIENT` and `ADSENSE_SLOT` in GitHub, and give them to the build of production only in `deploy-frontend.yml`.
+3. When H5 Games Ads has been approved for the account, add `ADS_INTERSTITIALS` = `true`.

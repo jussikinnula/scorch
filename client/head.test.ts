@@ -56,4 +56,11 @@ describe("the head of the page", () => {
     expect(sizeOf("apple-touch-icon.png")).toEqual({ width: 180, height: 180 });
     expect(meta("theme-color")).toMatch(/^#[0-9a-f]{6}$/);
   });
+
+  it("tells AdSense whose the site is, as ads.txt does", () => {
+    const account = meta("google-adsense-account");
+    expect(account).toMatch(/^ca-pub-\d+$/);
+    const adsTxt = readFileSync(resolve(CLIENT, "public", "ads.txt"), "utf8");
+    expect(adsTxt).toContain(`google.com, ${account?.replace("ca-", "")}, DIRECT, f08c47fec0942fa0`);
+  });
 });

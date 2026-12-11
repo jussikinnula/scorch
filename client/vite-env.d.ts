@@ -11,3 +11,6 @@ declare const __COMMIT__: string;
 
 /** The website id of Umami that the game is counted in (UMAMI_WEBSITE_ID in the build), empty when nothing is counted. */
 declare const __UMAMI_WEBSITE_ID__: string;
+
+/** The ads of the build (ADSENSE_CLIENT, ADSENSE_SLOT and ADS_INTERSTITIALS), with no publisher when it shows none. */
+declare const __ADS__: import("./ads/config").AdsConfig;

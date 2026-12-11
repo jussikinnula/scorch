@@ -3,7 +3,12 @@ import { createRoot } from "react-dom/client";
 
 import { startAnalytics } from "./analytics";
 import App from "./App";
+import { loadAds } from "./ads/ads";
 
+// The ads, and with them the consent message of Google, when the build has them
+loadAds();
+
+// The counting of how the game is played: it sets no cookies, so it does not wait for the consent of the ads
 startAnalytics();
 
 const container = document.getElementById("root");

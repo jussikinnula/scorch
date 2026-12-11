@@ -1,5 +1,6 @@
 import React from "react";
 
+import { hasPrivacyChoices, showPrivacyChoices } from "../ads/ads";
 import { toHash } from "../routes";
 
 /** What the game counts of its players, and what it does not. */
@@ -18,6 +19,25 @@ export default function Privacy() {
         linked here. Your address on the network is used for the country and not stored. Nothing else is counted: not
         your name, not the code of a game, not what you write. What is counted cannot be tied to you.
       </p>
+      <h3>Ads</h3>
+      <p>
+        The ads pay for the server of the game. They come from Google AdSense, and are shown only in the pauses of the
+        game: never during a round, and never on a hotseat phone. Google may use cookies and what it knows of your
+        browser to choose the ads.
+      </p>
+      <p>
+        In the EU, the UK and Switzerland Google asks first, in a message of its own, what it may do, and sets no
+        cookies for the ads until you have chosen. You can change what you chose at any time with Privacy choices on the
+        front page{hasPrivacyChoices() ? " or here" : ""}. The counting of the game above is not part of it: it sets no
+        cookies, whatever you choose.
+      </p>
+      {hasPrivacyChoices() && (
+        <p>
+          <button type="button" className="button" onClick={showPrivacyChoices}>
+            Privacy choices
+          </button>
+        </p>
+      )}
       <h3>On this device</h3>
       <p>
         The game remembers your name, your tank and your sound settings in the storage of this browser, so that you need

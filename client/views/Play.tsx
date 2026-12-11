@@ -10,6 +10,7 @@ import { useFieldView } from "../hooks/useFieldView";
 import { useGameAnalytics } from "../hooks/useGameAnalytics";
 import { formatCode } from "../code";
 import { toUrl } from "../routes";
+import AdBanner from "../components/AdBanner";
 import { Reassign } from "../components/SystemMenu";
 import Controller from "./Controller";
 
@@ -180,6 +181,7 @@ export default function Play({ api, room, localPlayerKey, onSettings, reassign }
                 {state.players.find((player) => player.id === state.host)?.name ?? "The host"} starts the game.
               </p>
             )}
+            <AdBanner />
           </section>
         )}
       </div>

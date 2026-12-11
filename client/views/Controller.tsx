@@ -43,6 +43,7 @@ import { useMusic } from "../sound/sound";
 import SoundControls from "../components/SoundControls";
 import SystemMenu, { MenuStep, Reassign } from "../components/SystemMenu";
 import { loadPlayerKey, savePlayerKey } from "../session";
+import { adBreaks } from "../ads/ads";
 
 interface Props {
   api: Api;
@@ -135,6 +136,19 @@ export default function Controller({
   const acting = myTurn || setting;
   const turnTime = useCountdown(turn ? turn.time : volley ? volley.time : null, state);
   const shopTime = useCountdown(state?.shop ? state.shop.time : null, state);
+  // Ready in the shop, once an ad that may come before it is over: told only if the shop is still open then
+  const phase = useRef(state?.phase);
+  phase.current = state?.phase;
+  const readying = useRef(false);
+  const sendReady = () => {
+    readying.current = false;
+    if (phase.current === "shop") api.send({ type: "ready" });
+  };
+  const ready = () => {
+    if (readying.current) return;
+    readying.current = true;
+    adBreaks.afterShop(sendReady);
+  };
   useEffect(() => {
     // The phone tells that the turn has come, also to one who is looking at the big screen
     if (acting) window.navigator.vibrate?.(200);
@@ -819,7 +833,8 @@ export default function Controller({
               trackShop(room, state.round, gameMode(state.mode));
               api.send({ type: "sell", weapon });
             }}
-            onReady={() => api.send({ type: "ready" })}
+            // A player with a device of their own may see an ad when done in the shop; a hotseat phone never
+            onReady={online ? ready : sendReady}
           />
         </>
       )}

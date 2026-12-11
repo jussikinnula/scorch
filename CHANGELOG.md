@@ -12,12 +12,19 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
-## 0.60.0 – 2026-12-11
+## 0.62.0 – 2026-12-11
 
 ### Added
 
 - The game counts how it is played, without cookies and without anything personal: which pages are opened, and when a game is started, a round played, a game finished, the shop used or a phone joined.
-- A Privacy page, linked from the front page, tells what is counted and what the game keeps on your device.
+- A Privacy page, linked from the front page, tells what is counted, how the ads use cookies and what the game keeps on your device.
+
+## 0.60.0 – 2026-12-11
+
+### Added
+
+- Ads pay for a game server that is always on: a banner on the front page, in the lobbies and in the shop of the big screen, and at most every third shop a full-screen ad when you are done buying. Never during a round, and never on a hotseat phone.
+- Privacy choices on the front page, to change what you allowed the ads to do.
 
 ## 0.59.1 – 2026-12-11
 

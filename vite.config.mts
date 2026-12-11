@@ -4,6 +4,7 @@ import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 
 import { analyticsWebsiteId } from "./client/analyticsConfig.mjs";
+import { adsConfig } from "./client/ads/config";
 
 process.env.BASE_HREF ??= "/";
 if (!process.env.BASE_HREF.endsWith("/")) {
@@ -31,6 +32,17 @@ export default ({ mode }: { mode: string }) =>
       // counts: not development, and not the previews of pull requests (client/analyticsConfig.ts).
       __UMAMI_WEBSITE_ID__: JSON.stringify(
         analyticsWebsiteId({ websiteId: process.env.UMAMI_WEBSITE_ID, mode, base: process.env.BASE_HREF! })
+      ),
+      // The ads of AdSense: only in a production build at the root of the site, never in development or in
+      // the previews of pull requests (see client/ads/config.ts)
+      __ADS__: JSON.stringify(
+        adsConfig({
+          client: process.env.ADSENSE_CLIENT,
+          slot: process.env.ADSENSE_SLOT,
+          interstitials: process.env.ADS_INTERSTITIALS,
+          mode,
+          base: process.env.BASE_HREF ?? "/"
+        })
       )
     },
     build: {
