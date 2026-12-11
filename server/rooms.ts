@@ -1994,9 +1994,10 @@ class Rooms<Member> {
       Object.fromEntries(room.players.map((player) => [player.id, TANK_WIDTHS[player.tank]])),
       room.settings.fieldSize,
       // With Random Land the land is drawn for the round; only then, so that a fixed land draws the rest the same
-      room.settings.randomLand ? drawLand(random) : room.settings
+      room.settings.randomLand ? drawLand(random) : room.settings,
+      // The scenery comes from a generator of its own, and is drawn first: the land of a cavern has a ceiling
+      drawScenery(room.weather, room.settings.sky)
     );
-    room.field.scenery = drawScenery(room.weather, room.settings.sky);
     room.field.bombIcon = room.settings.bombIcon;
     room.field.scale = room.settings.scale;
     room.field.tunnelling = room.settings.tunnelling;

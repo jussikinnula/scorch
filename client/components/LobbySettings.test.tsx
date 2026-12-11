@@ -252,7 +252,7 @@ describe("the sky, the bomb icon and the useless items in the settings", () => {
       within(group)
         .getAllByRole("button")
         .map((button) => button.textContent)
-    ).toEqual(["Random", "Plain", "Stormy", "Stars", "Shaded", "Sunset", "Black"]);
+    ).toEqual(["Random", "Plain", "Stormy", "Stars", "Shaded", "Sunset", "Cavern", "Black"]);
     expect(within(group).getByRole("button", { name: "Random" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(within(group).getByRole("button", { name: "Black" }));
     expect(change).toHaveBeenCalledWith({ sky: "black" });

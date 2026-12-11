@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { FieldState, RoomState } from "../../shared/protocol";
 import { EXPLOSION_GROWTH, explosionTime, isFunkyLast } from "../../shared/sim/shots";
 import { TANK_HEIGHT } from "../../shared/sim/field";
+import { hasCeiling } from "../../shared/sim/terrain";
 import { findWeapon } from "../../shared/weapons";
 import { dropPartTraces, eraseTraces, extendPartTrace, noAction } from "../components/Field";
 import { effects, soundSettings } from "../sound/sound";
@@ -201,7 +202,7 @@ export function useFieldView(api: Api, room: string) {
         // The marks of the burnt dirt too, which come with the first Napalm that burns
         const scorched = changes.some((change) => change.op === "scorch");
         const burnt = current.burnt ? [...current.burnt] : scorched ? current.terrain.map(() => []) : undefined;
-        const fell = settleDirt(terrain, changes, current.height, burnt);
+        const fell = settleDirt(terrain, changes, current.height, burnt, hasCeiling(current));
         // The dirt that was left in the air lands
         if (fell > 0) effects.dirt(fell / DIRT_MOST);
         // What happened to the tanks is told only by how they are now

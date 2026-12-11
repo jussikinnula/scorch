@@ -57,6 +57,7 @@ const SKY_NAMES: Record<SkySetting, string> = {
   stars: "Stars",
   shaded: "Shaded",
   sunset: "Sunset",
+  cavern: "Cavern",
   black: "Black"
 };
 

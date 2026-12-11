@@ -231,7 +231,7 @@ describe("isClientMessage", () => {
       { type: "settings", settings: { ...defaultSettings(), borders: 7.5 } },
       { type: "settings", settings: { ...defaultSettings(), playOrder: "clockwise" } },
       { type: "settings", settings: { ...defaultSettings(), playOrder: undefined } },
-      { type: "settings", settings: { ...defaultSettings(), sky: "cavern" } },
+      { type: "settings", settings: { ...defaultSettings(), sky: "volcano" } },
       { type: "settings", settings: { ...defaultSettings(), hostile: undefined } },
       { type: "settings", settings: { ...defaultSettings(), bombIcon: "huge" } },
       { type: "settings", settings: { ...defaultSettings(), fieldSize: "tiny" } },
@@ -901,7 +901,8 @@ describe("the version of the protocol", () => {
     42: "791757b5a01324bb",
     43: "26cf5432fe316411",
     44: "840ff33690e6f0ac",
-    45: "54b4622bf18cd3f3"
+    45: "54b4622bf18cd3f3",
+    46: "934a68bda2d359e4"
   };
 
   it("is raised when the protocol changes", () => {

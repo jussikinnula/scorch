@@ -2,6 +2,7 @@ import {
   FieldSize,
   FieldState,
   MAX_ENERGY,
+  Scenery,
   MAX_POWER,
   TankState,
   TankType,
@@ -10,7 +11,7 @@ import {
   WallSetting
 } from "../protocol";
 import { Random } from "./random";
-import { DEFAULT_LAND, flatten, generateTerrain, groundAt, Land } from "./terrain";
+import { DEFAULT_LAND, flatten, generateCavern, generateTerrain, groundAt, hasCeiling, Land } from "./terrain";
 
 /** The size of the large playing field in pixels: the one a game has by default. The screens scale it to their size. */
 export const FIELD_WIDTH = 1280;
@@ -73,11 +74,12 @@ const START_POWER = MAX_POWER / 2;
 
 /** Puts a tank on the ground at x, on a level spot made for it. */
 function placeTank(field: FieldState, id: number, x: number, width = TANK_WIDTH): TankState {
-  flatten(field.terrain, x, width / 2 + 2, field.height);
+  const ceiling = hasCeiling(field);
+  flatten(field.terrain, x, width / 2 + 2, field.height, ceiling);
   const tank: TankState = {
     id,
     x,
-    y: groundAt(field.terrain, x, field.height),
+    y: groundAt(field.terrain, x, field.height, ceiling),
     angle: x < field.width / 2 ? START_ANGLE : 180 - START_ANGLE,
     power: START_POWER,
     energy: MAX_ENERGY,
@@ -143,16 +145,20 @@ export function createField(
   widths: Record<number, number> = {},
   size: FieldSize = "large",
   /** What the land is made from: its bumpiness, its slope and whether its peaks are flattened. */
-  land: Land = DEFAULT_LAND
+  land: Land = DEFAULT_LAND,
+  /** The sky and the dirt of the round: under the Cavern sky the field has a ceiling. */
+  scenery?: Scenery
 ): FieldState {
   const { width, height } = fieldSize(size);
+  const cavern = scenery?.sky === "cavern";
   const field: FieldState = {
     width,
     height,
-    terrain: generateTerrain(width, height, random, land),
+    terrain: (cavern ? generateCavern : generateTerrain)(width, height, random, land),
     tanks: [],
     wind: 0,
-    walls
+    walls,
+    ...(scenery ? { scenery } : {})
   };
 
   // The order of the tanks from the left is shuffled

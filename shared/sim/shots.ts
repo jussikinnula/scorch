@@ -35,7 +35,7 @@ import {
   WeaponKind,
   WEAPONS
 } from "../weapons";
-import { changeTerrain, flow, groundAt, isDirt, standBelow, TerrainOp } from "./terrain";
+import { changeTerrain, flow, groundAt, hasCeiling, isDirt, standBelow, TerrainOp } from "./terrain";
 
 /**
  * The flight of the projectiles.
@@ -930,7 +930,9 @@ function walkShot(field: FieldState, shot: Shot, weapon: Weapon, alone: boolean,
     }
     walk.left -= 1;
     const column = field.terrain[next.x];
-    if (hog && (column.length === 0 || next.y < column[0])) {
+    // Over the ground is the air, and under a ceiling only the cave between the two
+    const hangs = hasCeiling(field) && column[0] === 0 ? column[1] : 0;
+    if (hog && next.y < groundAt(field.terrain, next.x, field.height, hasCeiling(field)) && next.y >= hangs) {
       // Out of the ground the head of a sandhog does not go: it turns back down into it. Through
       // tunnels and caves it goes on
       walk.way = 1 + Math.floor(scatter(shot.id * 7.7, walk.left, 3.91) * 3);
@@ -1068,7 +1070,7 @@ function scatter(a: number, b: number, c: number) {
  * what comes are not measured, and a roller does not roll on them.
  */
 function rollerGround(field: FieldState, x: number, by: number) {
-  let y = groundAt(field.terrain, Math.min(field.width - 1, Math.max(0, x)), field.height);
+  let y = groundAt(field.terrain, Math.min(field.width - 1, Math.max(0, x)), field.height, hasCeiling(field));
   for (const tank of field.tanks) {
     if (tank.energy <= 0 || tank.shield <= 0 || tank.deflects || tank.repels || tank.id === by) continue;
     const middle = shieldMiddle(tank);
@@ -1302,7 +1304,7 @@ function deathBlast(
       return;
     case "napalm": {
       const x = Math.min(field.width - 1, Math.max(0, at.x));
-      const ground = field.terrain.map((_, column) => groundAt(field.terrain, column, field.height));
+      const ground = field.terrain.map((_, column) => groundAt(field.terrain, column, field.height, hasCeiling(field)));
       flying.push({ ...shot, death: undefined, x, y: at.y, vx: 0, vy: 0, spill: { left: weapon.amount ?? 0, ground } });
       return;
     }
@@ -1808,7 +1810,7 @@ function stepOnce(
       flying.push({ ...shot, ...at, vx: 0, vy: 0, pour: { left: weapon.amount ?? 0 } });
     } else if (hit && weapon.kind === "napalm") {
       const at = { x: Math.min(field.width - 1, Math.max(0, Math.round(hit.x))), y: Math.round(hit.y) };
-      const ground = field.terrain.map((_, x) => groundAt(field.terrain, x, field.height));
+      const ground = field.terrain.map((_, x) => groundAt(field.terrain, x, field.height, hasCeiling(field)));
       const spill = { left: weapon.amount ?? 0, ground };
       flying.push({ ...shot, ...at, vx: 0, vy: 0, spill });
     } else if (hit && weapon.kind === "leapfrog") {
@@ -1860,8 +1862,15 @@ function stepOnce(
           });
         }
       }
-    } else if (to.x < -borderOf(field) || to.x > field.width + borderOf(field) || to.y >= field.height) {
-      // Past the sides a projectile is gone. Above the field it flies on: it comes back down.
+    } else if (
+      to.x < -borderOf(field) ||
+      to.x > field.width + borderOf(field) ||
+      to.y >= field.height ||
+      (to.y < 0 && hasCeiling(field))
+    ) {
+      // Past the sides a projectile is gone. Above the field it flies on: it comes back down. Over a cavern there is
+      // rock above the top of the field, and what goes up there is gone: it went through the ceiling, or out of a hole
+      // blown in it (docs/ORIGINAL.md, "The Cavern")
     } else if (weapon.kind === "mirv" && !shot.warhead && shot.vy < 0 && vy >= 0) {
       // At the top of its flight a MIRV splits into warheads that spread sideways
       const warheads = weapon.warheads ?? MIRV_WARHEADS;

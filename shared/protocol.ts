@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 45;
+export const PROTOCOL_VERSION = 46;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -550,8 +550,11 @@ export type TerrainChange =
    */
   | { op: "scorch"; x: number; depths: number[] };
 
-/** The skies of a round. Black is only ever chosen: a random sky is any of the others, as in the original. */
-export const SKIES = ["plain", "storm", "stars", "shaded", "sunset", "black"] as const;
+/**
+ * The skies of a round. Black is only ever chosen: a random sky is any of the others, as in the original. Under the
+ * Cavern a ceiling of dirt hangs over the field.
+ */
+export const SKIES = ["plain", "storm", "stars", "shaded", "sunset", "cavern", "black"] as const;
 export type Sky = (typeof SKIES)[number];
 export const RANDOM_SKIES: readonly Sky[] = SKIES.filter((sky) => sky !== "black");
 /** The sky a room is set to: one of the skies for every round, or random, a sky drawn for each round. */

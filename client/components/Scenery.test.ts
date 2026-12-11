@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { Scenery, SKIES } from "../../shared/protocol";
 import { createRandom } from "../../shared/sim/random";
-import { DIRT_COLORS, dirtColor, drawScenery, stormEdge } from "./Scenery";
+import { CAVE_DARKEST, caveBands, DIRT_COLORS, dirtColor, drawScenery, stormEdge } from "./Scenery";
 import { windText } from "./Wind";
 
 /** A canvas that only remembers what was filled, and with what. */
@@ -109,5 +109,32 @@ describe("stormEdge", () => {
 
   it("is the same for the same round", () => {
     expect(stormEdge(createRandom(7))).toEqual(stormEdge(createRandom(7)));
+  });
+});
+
+describe("the cave of the Cavern sky", () => {
+  const shadeOf = (color: string) => Number(color.match(/\d+/)![0]) / 0x51;
+
+  it("is bands of the colour of the dirt, darkest in the middle and lighter towards the top and the bottom", () => {
+    const bands = caveBands("#51fb51");
+    // About 7.7 rows of the original each
+    expect(bands).toHaveLength(57);
+    expect(bands[1][0] - bands[0][0]).toBeCloseTo(7.72, 1);
+    const shades = bands.map(([, color]) => shadeOf(color));
+    const middle = shades.indexOf(Math.min(...shades));
+    expect(Math.abs(middle - 28)).toBeLessThanOrEqual(1);
+    for (let i = 1; i <= middle; i++) expect(shades[i]).toBeLessThanOrEqual(shades[i - 1]);
+    for (let i = middle + 1; i < shades.length; i++) expect(shades[i]).toBeGreaterThanOrEqual(shades[i - 1]);
+    // As measured: about a sixth of the dirt in the middle and four fifths at the edges
+    expect(Math.min(...shades)).toBeCloseTo(CAVE_DARKEST, 1);
+    expect(shades[0]).toBeCloseTo(0.8, 1);
+    expect(shades[56]).toBeCloseTo(0.8, 1);
+  });
+
+  it("is in the hue of the dirt", () => {
+    const [, color] = caveBands("#db9271")[0];
+    const [red, green, blue] = color.match(/\d+/g)!.map(Number);
+    expect(red / 0xdb).toBeCloseTo(green / 0x92, 1);
+    expect(red / 0xdb).toBeCloseTo(blue / 0x71, 1);
   });
 });
