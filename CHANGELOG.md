@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.55.0 – 2026-12-11
+
+### Changed
+
+- A new game has a strongest wind of 100 instead of 200, so that a wind that blows shots far off course comes more rarely; the host can still set it up to 500.
+
 ## 0.54.0 – 2026-12-10
 
 ### Changed
