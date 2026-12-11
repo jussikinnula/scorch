@@ -31,6 +31,12 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       PAGES_REPO: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
+      # The analytics and the ads, from the variables of the repository. The build leaves both out of the
+      # previews by itself (their BASE_HREF is not /), and the ads are not even given to them.
+      UMAMI_WEBSITE_ID: ${{ vars.UMAMI_WEBSITE_ID }}
+      ADSENSE_CLIENT: ${{ github.event_name != 'pull_request' && vars.ADSENSE_CLIENT || '' }}
+      ADSENSE_SLOT: ${{ github.event_name != 'pull_request' && vars.ADSENSE_SLOT || '' }}
+      ADS_INTERSTITIALS: ${{ github.event_name != 'pull_request' && vars.ADS_INTERSTITIALS || '' }}
 
     steps:
       - uses: actions/checkout@v4
