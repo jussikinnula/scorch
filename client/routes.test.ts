@@ -12,6 +12,7 @@ describe("the routes", () => {
     expect(parseRoute("#/hotseat")).toEqual({ view: "hotseat" });
     expect(parseRoute("#/solo")).toEqual({ view: "solo" });
     expect(parseRoute("#/changelog")).toEqual({ view: "changelog" });
+    expect(parseRoute("#/privacy")).toEqual({ view: "privacy" });
     expect(parseRoute("#/symbols")).toEqual({ view: "symbols" });
     expect(parseRoute("#/screen/abc")).toEqual({ view: "screen", room: "abc" });
     expect(parseRoute("#/play/abc")).toEqual({ view: "play", room: "abc" });
@@ -37,6 +38,7 @@ describe("the routes", () => {
       { view: "hotseat" },
       { view: "solo" },
       { view: "changelog" },
+      { view: "privacy" },
       { view: "screen", room: "abc" },
       { view: "play", room: "abc" },
       { view: "controller", room: "abc" },

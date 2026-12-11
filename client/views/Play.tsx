@@ -7,6 +7,7 @@ import SettingsSummary from "../components/SettingsSummary";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
 import { useCountdown } from "../hooks/useCountdown";
 import { useFieldView } from "../hooks/useFieldView";
+import { useGameAnalytics } from "../hooks/useGameAnalytics";
 import { formatCode } from "../code";
 import { toUrl } from "../routes";
 import AdBanner from "../components/AdBanner";
@@ -31,6 +32,8 @@ interface Props {
 export default function Play({ api, room, localPlayerKey, onSettings, reassign }: Props) {
   const { state, field, bubbles, action, flying, clearTraces } = useFieldView(api, room);
   const [self, setSelf] = useState<number | null>(null);
+  // The host counts the game for everyone in it
+  useGameAnalytics(state, self !== null && state?.host === self);
   const [token, setToken] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const playAgain = useRef(false);

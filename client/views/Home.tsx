@@ -2,7 +2,7 @@ import React, { FormEvent, useState } from "react";
 
 import { JOIN_CODE_LENGTH, parseJoinCode } from "../../shared/protocol";
 import { Api } from "../hooks/useApiConnection";
-import { navigate, toHash } from "../routes";
+import { navigate, privacyUrl, toHash } from "../routes";
 import AdBanner from "../components/AdBanner";
 import { hasPrivacyChoices, showPrivacyChoices } from "../ads/ads";
 import { loadLastHost, loadLastPlayer } from "../session";
@@ -103,6 +103,8 @@ export default function Home({ api }: Props) {
       )}
       <p className="home__version">
         <a href={toHash({ view: "changelog" })}>Version {VERSION} · What&apos;s new</a>
+        {" · "}
+        <a href={privacyUrl()}>Privacy</a>
         {hasPrivacyChoices() && (
           <>
             {" · "}
