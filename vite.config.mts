@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 
+import { analyticsWebsiteId } from "./client/analyticsConfig.mjs";
 import { adsConfig } from "./client/ads/config";
 
 process.env.BASE_HREF ??= "/";
@@ -27,6 +28,11 @@ export default ({ mode }: { mode: string }) =>
       ),
       // The start of the hash of the commit the build was made of. It is given in the previews of pull requests.
       __COMMIT__: JSON.stringify((process.env.COMMIT_SHA ?? "").slice(0, 6)),
+      // The website of Umami that the game is counted in. Only a production build at the root of the site
+      // counts: not development, and not the previews of pull requests (client/analyticsConfig.ts).
+      __UMAMI_WEBSITE_ID__: JSON.stringify(
+        analyticsWebsiteId({ websiteId: process.env.UMAMI_WEBSITE_ID, mode, base: process.env.BASE_HREF! })
+      ),
       // The ads of AdSense: only in a production build at the root of the site, never in development or in
       // the previews of pull requests (see client/ads/config.ts)
       __ADS__: JSON.stringify(
@@ -41,7 +47,14 @@ export default ({ mode }: { mode: string }) =>
     },
     build: {
       outDir: "../dist",
-      emptyOutDir: true
+      emptyOutDir: true,
+      rollupOptions: {
+        // The privacy policy is a page of its own, /privacy/, as the consent message of the ads needs its address
+        input: {
+          main: fileURLToPath(new URL("./client/index.html", import.meta.url)),
+          privacy: fileURLToPath(new URL("./client/privacy/index.html", import.meta.url))
+        }
+      }
     },
     server: {
       // The phones that are used as controllers must reach the development server

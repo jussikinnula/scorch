@@ -12,6 +12,7 @@ import TestPhoneButton from "../components/TestPhoneButton";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
 import { useCountdown } from "../hooks/useCountdown";
 import { useFieldView } from "../hooks/useFieldView";
+import { useGameAnalytics } from "../hooks/useGameAnalytics";
 import { trackOf } from "../sound/music";
 import { useMusic } from "../sound/sound";
 import SoundControls from "../components/SoundControls";
@@ -40,6 +41,8 @@ const PROBLEMS: Record<Problem, string> = {
 /** The big screen of a hotseat game: the lobby with the QR code, and later the playing field. */
 export default function Screen({ api, room, playerTesting = false }: Props) {
   const { state, field, bubbles, action, flying, result, clearTraces } = useFieldView(api, room);
+  // The big screen counts the game for everyone in it
+  useGameAnalytics(state, true);
   // The big screen plays the music of the game for everyone in the room
   // At the end of a game the big screen celebrates the winner, or plays the music of a draw when there is none
   const outcome = state ? gameOutcome(state.players, state.settings) : null;

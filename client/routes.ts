@@ -9,6 +9,8 @@ export type Route =
   | { view: "solo" }
   /** What is new in each version of the game. */
   | { view: "changelog" }
+  /** Leads to the privacy policy, which is a page of its own (privacyUrl). */
+  | { view: "privacy" }
   /** A trial of the icons of the weapons without pixels, beside the pixels (issue 145). Not linked from anywhere. */
   | { view: "symbols" }
   /** The lobby of the online games: the public games that wait for players, and the way to a new one. */
@@ -33,6 +35,7 @@ export function parseRoute(hash: string): Route {
   const [view, id, ...rest] = hash.replace(/^#\/?/, "").split("/");
   if (view === "solo" && !id && rest.length === 0) return { view: "solo" };
   if (view === "changelog" && !id && rest.length === 0) return { view: "changelog" };
+  if (view === "privacy" && !id && rest.length === 0) return { view: "privacy" };
   if (view === "symbols" && !id && rest.length === 0) return { view: "symbols" };
   if (view === "hotseat" && !id && rest.length === 0) return { view: "hotseat" };
   if (view === "online" && rest.length === 0) {
@@ -52,6 +55,7 @@ export function toHash(route: Route): string {
   if (route.view === "home") return "#/";
   if (route.view === "solo") return "#/solo";
   if (route.view === "changelog") return "#/changelog";
+  if (route.view === "privacy") return "#/privacy";
   if (route.view === "symbols") return "#/symbols";
   if (route.view === "online") return "#/online";
   if (route.view === "new") return "#/online/new";
@@ -65,6 +69,11 @@ export function toUrl(route: Route): string {
   url.search = "";
   url.hash = toHash(route);
   return url.toString();
+}
+
+/** The address of the privacy policy, a page of its own beside the game (client/privacy/index.html). */
+export function privacyUrl(): string {
+  return new URL("privacy/", document.baseURI).toString();
 }
 
 /** Goes to a route. With replace, the new address takes the place of the current one in the history of the browser. */

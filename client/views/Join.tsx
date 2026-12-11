@@ -2,6 +2,7 @@ import React, { FormEvent, useEffect, useRef, useState } from "react";
 
 import { ErrorCode, MAX_NAME_LENGTH } from "../../shared/protocol";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
+import { track } from "../analytics";
 import { formatCode } from "../code";
 import { navigate } from "../routes";
 import TankPicker from "../components/TankPicker";
@@ -48,6 +49,7 @@ export default function Join({ api, token }: Props) {
       if (joining) {
         saveName(name.trim());
         saveTank(tank);
+        track({ name: "phone-joined" });
       }
       // The address of the controller replaces this one, so that going back does not join again
       navigate({ view: "controller", room: message.room }, true);

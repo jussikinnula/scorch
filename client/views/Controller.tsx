@@ -13,6 +13,7 @@ import {
 import { ACCESSORIES, findAccessory, GUIDANCE, isTargeted } from "../../shared/accessories";
 import { mayChangeTeam, teamsInPlay } from "../../shared/teams";
 import { WEAPONS } from "../../shared/weapons";
+import { gameMode, trackShop } from "../analytics";
 import { gameKey } from "../keys";
 import { playerColor } from "../colors";
 import AimBar from "../components/AimBar";
@@ -824,8 +825,14 @@ export default function Controller({
             prices={state.shop.prices}
             defense={weapons?.defense ?? null}
             onDefense={(shield) => api.send({ type: "defense", shield })}
-            onBuy={(weapon) => api.send({ type: "buy", weapon })}
-            onSell={(weapon) => api.send({ type: "sell", weapon })}
+            onBuy={(weapon) => {
+              trackShop(room, state.round, gameMode(state.mode));
+              api.send({ type: "buy", weapon });
+            }}
+            onSell={(weapon) => {
+              trackShop(room, state.round, gameMode(state.mode));
+              api.send({ type: "sell", weapon });
+            }}
             // A player with a device of their own may see an ad when done in the shop; a hotseat phone never
             onReady={online ? ready : sendReady}
           />

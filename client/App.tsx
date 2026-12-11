@@ -1,5 +1,6 @@
-import React, { lazy, Suspense, useRef } from "react";
+import React, { lazy, Suspense, useEffect, useRef } from "react";
 
+import { trackPage } from "./analytics";
 import { VERSION } from "./changelog";
 import { useButtonTouch } from "./hooks/useButtonTouch";
 import { useApiConnection } from "./hooks/useApiConnection";
@@ -7,6 +8,7 @@ import FullScreenButton from "./components/FullScreenButton";
 import SoundControls from "./components/SoundControls";
 import { useFullScreenChoice } from "./fullScreen";
 import { useRoute } from "./hooks/useRoute";
+import { privacyUrl } from "./routes";
 import { useMusic } from "./sound/sound";
 import Controller from "./views/Controller";
 import Home from "./views/Home";
@@ -42,6 +44,12 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
   useButtonTouch(root);
   useFullScreenChoice();
   const route = useRoute();
+  // The privacy policy is a page of its own (client/privacy): an old link to it in the hash leads there
+  useEffect(() => {
+    if (route.view === "privacy") window.location.replace(privacyUrl());
+  }, [route.view]);
+  // A page view for each view, without the code of a room (client/analytics.ts)
+  useEffect(() => trackPage(route), [route.view]);
   const solo = route.view === "solo";
   const api = useApiConnection(solo ? "" : apiUrl);
   // The pages before a game play the title music. A game chooses its own music (Screen and Controller),
