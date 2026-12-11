@@ -264,8 +264,9 @@ describe("single player match", () => {
       expect(fast.explosions).toEqual(normal.explosions);
       expect(fast.tanks).toEqual(normal.tanks);
       expect(fast.players).toEqual(normal.players);
-      // The blasts are shown at their usual pace: the flights and the thinking of the computers are what is shorter
-      expect(fast.took).toBeLessThan(normal.took * 0.75);
+      // Everything of the rest of the round goes faster: the thinking of the computers, the flights, and the time
+      // the explosions, the beams of destroyed tanks and the falling dirt keep the turn
+      expect(fast.took).toBeLessThan(normal.took * 0.5);
       // The page sees the shots fly faster: it is told where they are as often as at the usual pace, and they
       // have gone further each time
       expect(fast.tellings).toBeLessThan(normal.tellings * 0.6);
