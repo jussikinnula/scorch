@@ -3,6 +3,8 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 
+import { adsConfig } from "./client/ads/config";
+
 process.env.BASE_HREF ??= "/";
 if (!process.env.BASE_HREF.endsWith("/")) {
   process.env.BASE_HREF += "/";
@@ -24,7 +26,18 @@ export default ({ mode }: { mode: string }) =>
         process.env.PLAYER_TESTING_MODE ? process.env.PLAYER_TESTING_MODE === "true" : mode === "development"
       ),
       // The start of the hash of the commit the build was made of. It is given in the previews of pull requests.
-      __COMMIT__: JSON.stringify((process.env.COMMIT_SHA ?? "").slice(0, 6))
+      __COMMIT__: JSON.stringify((process.env.COMMIT_SHA ?? "").slice(0, 6)),
+      // The ads of AdSense: only in a production build at the root of the site, never in development or in
+      // the previews of pull requests (see client/ads/config.ts)
+      __ADS__: JSON.stringify(
+        adsConfig({
+          client: process.env.ADSENSE_CLIENT,
+          slot: process.env.ADSENSE_SLOT,
+          interstitials: process.env.ADS_INTERSTITIALS,
+          mode,
+          base: process.env.BASE_HREF ?? "/"
+        })
+      )
     },
     build: {
       outDir: "../dist",

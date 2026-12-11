@@ -6,7 +6,8 @@ services:
   - type: web
     name: scorch-api
     runtime: node
-    plan: free
+    # The paid plan is always on: the free one sleeps when nobody is connected, and waking takes tens of seconds
+    plan: starter
     region: frankfurt
     branch: main
     autoDeploy: false
