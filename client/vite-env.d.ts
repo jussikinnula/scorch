@@ -8,3 +8,6 @@ declare const __PLAYER_TESTING_MODE__: boolean;
 
 /** The start of the hash of the commit the build was made of (COMMIT_SHA in the build), empty if not given. It is shown after the version of the game. */
 declare const __COMMIT__: string;
+
+/** The ads of the build (ADSENSE_CLIENT, ADSENSE_SLOT and ADS_INTERSTITIALS), with no publisher when it shows none. */
+declare const __ADS__: import("./ads/config").AdsConfig;

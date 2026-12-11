@@ -314,7 +314,7 @@ The same model as sirad-web-app:
 Both are behind HTTPS, which the phones require (Wake Lock, vibration). Three things follow from this model:
 
 1. **The rooms are in the memory of the server.** A deploy or a restart of the server ends the games in progress. This is accepted at first: the deploys are timed, and the state is not stored on disk.
-2. **The free plan of Render sleeps.** The service stops when there has been no traffic for a while, and waking up typically takes tens of seconds. The front page must show "the server is starting", not an error. The free plan also has little processing power, so a 60 Hz simulation of several live rooms at once must be measured before the public online phase; a paid plan is likely by phase 3 at the latest.
+2. **The server is always on.** Production is on the Starter plan of Render (`render.yaml`), paid for by the ads (see README.md, "Ads"). The free plan sleeps when nobody is connected and waking takes tens of seconds, so the front page still shows "the server is starting", not an error, for a server that has been asleep, e.g. one of a fork on the free plan.
 3. **The previews use the production server, and the frontend and the server are deployed separately.** So a frontend and a server of different versions of the protocol do meet. They do not try to talk then: the versions must match (see PROTOCOL.md, "The version of the protocol"), the page tells what is going on, and the version is raised whenever the protocol changes.
 
 In development the phones reach the Vite server of the computer over the local network or with ngrok.
@@ -387,7 +387,7 @@ Online is phase 3 on purpose: with hotseat the core of the game can be played an
 The versions are counted from 0.1.0, which is everything made before 4 December 2026 (see `CHANGELOG.md`, and `AGENTS.md` for how a version is chosen). Version 1.0.0 is the first release for everyone: the game with the core of the original done, and what a public release needs around it. The core of the original is done. What is left for 1.0.0 are the issues with the label `1.0.0`:
 
 - **Analytics** (#173): how many play, and how, counted without personal data, with a tool chosen after comparing the options.
-- **Ads** (#174): to pay for a backend that is always on, as the free plan of Render sleeps; shown only in the pauses of the game.
+- **Ads** (#174, **done**): AdSense pays for a backend that is always on. Banners only in the pauses of the game (the front page, the lobbies and the shop of the big screen), a full-screen ad at most after every third shop of a player with a device of their own, never on a hotseat phone, never during a round; off in development and in the previews of pull requests.
 - **Full screen for the whole game** (#175), not only the field, so that the game looks like a game from the front page on.
 
 After 1.0.0, soon: whether to have a freemium model, with credits and a subscription (#176), and mobile apps, Steam and other platforms (#177).
