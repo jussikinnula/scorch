@@ -1,8 +1,6 @@
 import {
   ClientMessage,
   DEFAULT_TANK,
-  MAX_ANGLE,
-  MIN_ANGLE,
   canMove,
   TankType,
   DEFAULT_MAX_WIND,
@@ -39,6 +37,7 @@ import {
   dropShield,
   Guide,
   launch,
+  SIDE_BARRELS,
   Shot,
   stepShots,
   STEPS_PER_SECOND
@@ -69,7 +68,7 @@ import {
 } from "../shared/economy";
 import { DEATH_LINES, FIRE_LINES, pickLine, TALK_INTERVAL, talks } from "../shared/talk";
 import { areAllies, isRoundOver, mayChangeTeam, movedToEven, smallerTeam, teamsInPlay } from "../shared/teams";
-import { batteriesFor, DEFAULT_WEAPON, findWeapon, starterKit, TRIPLE_SPREAD, TRIPLE_WEAPONS } from "../shared/weapons";
+import { batteriesFor, DEFAULT_WEAPON, findWeapon, starterKit, TRIPLE_WEAPONS } from "../shared/weapons";
 
 /** How long a room is kept when its screen is away, in milliseconds. */
 export const ROOM_TIMEOUT = 5 * 60 * 1000;
@@ -1066,12 +1065,10 @@ class Rooms<Member> {
       ...(triggered ? { contact: true } : {})
     });
     room.shots.push(fired(shot));
-    // A triple turret fires two more of a missile, from turrets turned a little to each side, for the one it uses up
+    // A triple turret fires two more of a missile, each from the tip of its own turret, turned a little to each side,
+    // for the one it uses up
     if (player.tank === "triple" && TRIPLE_WEAPONS.includes(weapon.id)) {
-      for (const turn of [-TRIPLE_SPREAD, TRIPLE_SPREAD]) {
-        const angle = Math.min(MAX_ANGLE, Math.max(MIN_ANGLE, tank.angle + turn));
-        room.shots.push(fired(launch({ ...tank, angle }, room.nextShot++, weapon.id)));
-      }
+      for (const barrel of SIDE_BARRELS) room.shots.push(fired(launch(tank, room.nextShot++, weapon.id, 0, barrel)));
     }
     return weapon;
   }
