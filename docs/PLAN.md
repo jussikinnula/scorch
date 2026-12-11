@@ -37,6 +37,7 @@ There are two independent choices: how the game is joined and how the turns go. 
 - The QR code is shown in the lobby. During the game the playing field has the whole screen, with no QR code, title or list of players, and nobody new can join. That holds for the whole game, the shop between the rounds included: new players come in only in the lobby, before a game.
 - A device is one player. The server knows the device and keeps what the player chose before the game (the name, the tank, the equipment), so a device that scans the code again, or whose connection was lost, returns to the player it is and cannot join under another name.
 - A player can be removed from the screen in the lobby.
+- The screen is made for displays from Full HD to 8K. The field is drawn with as many pixels as the display has, and the text, the bars and the QR code of the screen grow with the window without a limit, in the same proportion to the field (1.25 % of the width of the window, or 2 % of its height when that is less, at least 14 pixels): the lobby, a round, its result, the shop and the final standings look the same at every size, and the lobby fits in the window without scrolling also in a window that is not in full screen. The screen was measured at 1280×720 to 7680×4320 CSS pixels and at device pixel ratios 1 and 2.
 
 **Online.** Everyone plays on their own device, which shows both the playing field and the controls. The one who creates the room chooses its visibility:
 
@@ -383,11 +384,17 @@ Online is phase 3 on purpose: with hotseat the core of the game can be played an
 
 ### Versions, and what is left for 1.0.0
 
-The versions are counted from 0.1.0, which is everything made before 4 December 2026 (see `CHANGELOG.md`, and `AGENTS.md` for how a version is chosen). Version 1.0.0 is the game with the core of the original done. What is left of that core are the issues with the label `1.0.0`: none are open now.
+The versions are counted from 0.1.0, which is everything made before 4 December 2026 (see `CHANGELOG.md`, and `AGENTS.md` for how a version is chosen). Version 1.0.0 is the first release for everyone: the game with the core of the original done, and what a public release needs around it. The core of the original is done. What is left for 1.0.0 are the issues with the label `1.0.0`:
+
+- **Analytics** (#173): how many play, and how, counted without personal data, with a tool chosen after comparing the options.
+- **Ads** (#174): to pay for a backend that is always on, as the free plan of Render sleeps; shown only in the pauses of the game.
+- **Full screen for the whole game** (#175), not only the field, so that the game looks like a game from the front page on.
+
+After 1.0.0, soon: whether to have a freemium model, with credits and a subscription (#176), and mobile apps, Steam and other platforms (#177).
 
 ### What to do next
 
-The tasks are GitHub issues, not a list in this plan: https://github.com/jussikinnula/scorch/issues. An issue tells what the original does, what has to be decided and whether the protocol changes. Those with the label `1.0.0` are what is left of the core of the original.
+The tasks are GitHub issues, not a list in this plan: https://github.com/jussikinnula/scorch/issues. An issue tells what the original does, what has to be decided and whether the protocol changes. Those with the label `1.0.0` are what is left for 1.0.0.
 
 ## 6. Testing
 

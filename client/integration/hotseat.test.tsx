@@ -312,8 +312,11 @@ describe("a hotseat game", () => {
       await join("Ann");
       const bob = await join("Bob");
       await screen.findByText("2 of 8 players", {}, FIND);
+      // Each page of the big screen is sized for a display that is looked at from across the room
+      expect(screen.getByRole("heading", { name: "Waiting for players" }).closest(".big-screen")).not.toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Start the game" }));
-      await screen.findByRole("img", { name: "The playing field" }, FIND);
+      const field = await screen.findByRole("img", { name: "The playing field" }, FIND);
+      expect(field.closest(".big-screen")).not.toBeNull();
 
       // Bob fires straight up, and the shot comes down on his own tank
       bob.send({ type: "weapon", weapon: "baby-nuke" });
@@ -328,6 +331,7 @@ describe("a hotseat game", () => {
       // It was the only round: after a while the final results are shown
       expect(await screen.findByRole("heading", { name: "Ann wins the game" }, { timeout: 8000 })).toBeInTheDocument();
       expect(screen.getByText("1 round played")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Ann wins the game" }).closest(".big-screen")).not.toBeNull();
       expect(screen.getByLabelText("Rounds won by Bob")).toHaveTextContent("0");
 
       fireEvent.click(screen.getByRole("button", { name: "New game" }));

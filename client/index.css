@@ -1887,6 +1887,13 @@ input::placeholder {
   }
 }
 
+/* The big screen of a hotseat game is looked at from across the room, on displays up to 8K: its text grows with
+   the window without a limit, as the field does, so that it stays in the same proportion to the field. 1.25vw is
+   24px on a window of 1920 CSS pixels, and 2vh lets the lobby, about 49rem tall, fit in the height of the window */
+:root:has(.big-screen) {
+  font-size: max(14px, min(1.25vw, 2vh));
+}
+
 /* The button that starts the game is the one that matters on its page */
 .screen .button--primary,
 .play__lobby .button--primary,
