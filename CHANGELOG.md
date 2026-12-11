@@ -12,6 +12,18 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.54.1 – 2026-12-11
+
+### Changed
+
+- The big screen of a hotseat game scales to large displays, from Full HD to 8K: the text, the turn, the result of a round, the shop, the standings and the QR code grow with the screen in the same proportion as the playing field.
+- The lobby of the big screen fits on the screen without scrolling, also in a browser window that is not in full screen.
+- The edge of the playing field, in the colour of the walls, is thicker on a 4K or 8K display, so that it is as easy to see there.
+
+### Fixed
+
+- The playing field is drawn sharp again after its window is moved to a display of another pixel density.
+
 ## 0.54.0 – 2026-12-10
 
 ### Changed
