@@ -100,6 +100,8 @@ export default function Home({ api }: Props) {
       )}
       <p className="home__version">
         <a href={toHash({ view: "changelog" })}>Version {VERSION} · What&apos;s new</a>
+        {" · "}
+        <a href={toHash({ view: "privacy" })}>Privacy</a>
       </p>
       {/* The emblems of the two teams, as pictures only: at the edges of a wide page, at its foot on a phone */}
       <div className="home__emblems" aria-hidden="true">

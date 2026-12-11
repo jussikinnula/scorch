@@ -1,5 +1,6 @@
-import React, { lazy, Suspense, useRef } from "react";
+import React, { lazy, Suspense, useEffect, useRef } from "react";
 
+import { trackPage } from "./analytics";
 import { VERSION } from "./changelog";
 import { useButtonTouch } from "./hooks/useButtonTouch";
 import { useApiConnection } from "./hooks/useApiConnection";
@@ -12,6 +13,7 @@ import Join from "./views/Join";
 import NewGame from "./views/NewGame";
 import HotseatSetup from "./views/HotseatSetup";
 import Changelog from "./views/Changelog";
+import Privacy from "./views/Privacy";
 import Symbols from "./views/Symbols";
 import Online from "./views/Online";
 import Play from "./views/Play";
@@ -39,6 +41,8 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
   const root = useRef<HTMLDivElement>(null);
   useButtonTouch(root);
   const route = useRoute();
+  // A page view for each view, without the code of a room (client/analytics.ts)
+  useEffect(() => trackPage(route), [route.view]);
   const solo = route.view === "solo";
   const api = useApiConnection(solo ? "" : apiUrl);
   // The pages before a game play the title music. A game chooses its own music (Screen and Controller),
@@ -48,7 +52,8 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
     route.view === "online" ||
     route.view === "new" ||
     route.view === "hotseat" ||
-    route.view === "changelog";
+    route.view === "changelog" ||
+    route.view === "privacy";
   useMusic(outside ? "title" : null, outside || route.view === "join");
 
   return (
@@ -91,6 +96,7 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         )}
         {route.view === "home" && <Home api={api} />}
         {route.view === "changelog" && <Changelog />}
+        {route.view === "privacy" && <Privacy />}
         {route.view === "symbols" && <Symbols />}
         {route.view === "online" && <Online api={api} />}
         {route.view === "new" && <NewGame api={api} />}

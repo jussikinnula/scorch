@@ -3,6 +3,8 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 
+import { analyticsWebsiteId } from "./client/analyticsConfig.mjs";
+
 process.env.BASE_HREF ??= "/";
 if (!process.env.BASE_HREF.endsWith("/")) {
   process.env.BASE_HREF += "/";
@@ -24,7 +26,12 @@ export default ({ mode }: { mode: string }) =>
         process.env.PLAYER_TESTING_MODE ? process.env.PLAYER_TESTING_MODE === "true" : mode === "development"
       ),
       // The start of the hash of the commit the build was made of. It is given in the previews of pull requests.
-      __COMMIT__: JSON.stringify((process.env.COMMIT_SHA ?? "").slice(0, 6))
+      __COMMIT__: JSON.stringify((process.env.COMMIT_SHA ?? "").slice(0, 6)),
+      // The website of Umami that the game is counted in. Only a production build at the root of the site
+      // counts: not development, and not the previews of pull requests (client/analyticsConfig.ts).
+      __UMAMI_WEBSITE_ID__: JSON.stringify(
+        analyticsWebsiteId({ websiteId: process.env.UMAMI_WEBSITE_ID, mode, base: process.env.BASE_HREF! })
+      )
     },
     build: {
       outDir: "../dist",

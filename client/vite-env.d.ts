@@ -8,3 +8,6 @@ declare const __PLAYER_TESTING_MODE__: boolean;
 
 /** The start of the hash of the commit the build was made of (COMMIT_SHA in the build), empty if not given. It is shown after the version of the game. */
 declare const __COMMIT__: string;
+
+/** The website id of Umami that the game is counted in (UMAMI_WEBSITE_ID in the build), empty when nothing is counted. */
+declare const __UMAMI_WEBSITE_ID__: string;

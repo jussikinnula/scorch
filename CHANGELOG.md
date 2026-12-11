@@ -12,6 +12,13 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.60.0 – 2026-12-11
+
+### Added
+
+- The game counts how it is played, without cookies and without anything personal: which pages are opened, and when a game is started, a round played, a game finished, the shop used or a phone joined.
+- A Privacy page, linked from the front page, tells what is counted and what the game keeps on your device.
+
 ## 0.59.1 – 2026-12-11
 
 ### Fixed

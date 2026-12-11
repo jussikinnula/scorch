@@ -2611,6 +2611,15 @@ input::placeholder {
   max-width: 70ch;
 }
 
+.privacy h3 {
+  color: inherit;
+  margin: 1rem 0 0;
+}
+
+.privacy p {
+  max-width: 70ch;
+}
+
 /* The way back from a page is a button like the others, at the end of the page */
 .view .view__back {
   max-width: none;
