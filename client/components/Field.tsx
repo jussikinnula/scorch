@@ -450,6 +450,14 @@ export const WALL_COLOURS: Record<WallMode, string> = {
   wraparound: "#ffff5d"
 };
 
+/**
+ * How thick the line of the edge of the field is on a canvas of a height, in its pixels: 2 up to the height of Full
+ * HD, and grown in whole steps with the canvas beyond that, so that it keeps its share of the screen (our own value).
+ */
+export function edgeWidth(height: number) {
+  return 2 * Math.max(1, Math.round(height / 1080));
+}
+
 /** Draws the edge of the field in the colour of the walls in effect, so that a player sees which they are. */
 function drawEdge(context: CanvasRenderingContext2D, field: FieldState, layout: Layout, walls: WallMode) {
   const { scale, left, top } = layout;
@@ -459,8 +467,9 @@ function drawEdge(context: CanvasRenderingContext2D, field: FieldState, layout: 
   context.beginPath();
   context.rect(left, top, width, height);
   context.clip();
-  // Half of the line is outside the field, where it is cut off: a whole pixel is left inside
-  context.lineWidth = 2;
+  // Half of the line is outside the field, where it is cut off: a whole pixel is left inside, and more on a canvas
+  // larger than Full HD, so that the line is as easy to see on a display of 4K or 8K
+  context.lineWidth = edgeWidth(context.canvas.height);
   context.strokeStyle = WALL_COLOURS[walls];
   context.strokeRect(left, top, width, height);
   context.restore();
@@ -2068,13 +2077,23 @@ function useCanvasSize(canvas: React.RefObject<HTMLCanvasElement | null>, boxed:
         const next = measure();
         return next.width === current.width && next.height === current.height ? current : next;
       });
-    onResize();
+    // The density of the display can change without the size of the window changing, e.g. when the window is
+    // moved from a laptop to a large display: the canvas then gets as many pixels as the new display has
+    let density: MediaQueryList | undefined;
+    const onDensity = () => {
+      density?.removeEventListener?.("change", onDensity);
+      density = window.matchMedia?.(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+      density?.addEventListener?.("change", onDensity);
+      onResize();
+    };
+    onDensity();
     window.addEventListener("resize", onResize);
     // The place of the canvas can change without the window changing, e.g. when the phone is turned
     const observer = boxed && typeof ResizeObserver !== "undefined" ? new ResizeObserver(onResize) : null;
     if (observer && canvas.current) observer.observe(canvas.current);
     return () => {
       window.removeEventListener("resize", onResize);
+      density?.removeEventListener?.("change", onDensity);
       observer?.disconnect();
     };
   }, [boxed]);

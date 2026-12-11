@@ -76,7 +76,7 @@ Points are money: what a player scores in a round is what there is to spend afte
 | Random Land               | on/off                                                      | off     | `RANDOM_LAND`         |
 | Percent Scanned Mountains | 0–100                                                       | 20      | `MTN_PERCENT`         |
 
-Some skies attack by themselves (lightning in Stormy) when Hostile Environment is on. Cavern has a ceiling. Changing Wind changes the wind a little between each shot.
+Some skies attack by themselves (lightning in Stormy) when Hostile Environment is on. Cavern has a ceiling. Changing Wind changes the wind a little between each shot. A new room of SCORCH has a Max. Wind of 100, not 200: see "Wind".
 
 SCORCH has Sky and Hostile Environment as settings of a game (`settings.sky`, `settings.hostile`). The sky is Random or one of Plain, Stormy, Stars, Shaded, Sunset, Cavern and Black; a random sky is never Black, as the manual says and as was seen, and can be the Cavern, which was seen in rounds of Random (see "The Cavern"). With Hostile Environment off the lightning of a storm strikes as before and takes no energy.
 
@@ -394,6 +394,18 @@ Measured with shots straight up (angle 90) at powers of 250–500, Trace Paths o
 
 **Strong winds in SCORCH (issue 48).** SCORCH takes the wind of 640x480: its field is that screen twice as large, and the push is scaled with it as the gravity is (`WIND_PER_UNIT` in `shared/sim/shots.ts`). So the wind of SCORCH is the weakest the original has in the modes that were measured, and a little over half of what the default mode has. Its draw gives a wind of 50 or more in 19 rounds of a hundred, of 90 or more in 5, of 120 or more in 2 and of 190 or more in one round of 580 at a Max. Wind of 200 (reckoned from 200,000 rounds drawn as a room draws them). The original had fewer winds from 50 to 89 than that (2 of 54) and more of 120 and over (4 of 54), and none over 140: with 54 winds that says that strong winds are not rarer in the original than in SCORCH, and no more than that. With Changing Wind the wind of SCORCH moves once after a shot, when the air has cleared, and not otherwise (`server/rooms.ts`); a round of a hundred shots reaches 90 at some time in 14 rounds of a hundred and 190 in one of 200. Nothing was found that makes SCORCH draw a strong wind more often than it means to: a wind of 90 is one round in twenty, and one of 190 is rare enough that the game that had it more likely had a higher Max. Wind, which goes up to 500. Nothing in the simulation was changed for the issue: the original is not weaker than SCORCH in its push, in its draw or in how its wind changes, so a milder wind would be a choice of our own.
 
+**How far the wind takes a shot (reckoned, issue 48).** With the measured gravity, speed and push, on level ground, a shot that would come down half the width of the field away with no wind is taken sideways by this part of the width of the field (640x480, and so SCORCH; at 360x480 1.8 times as far):
+
+| Angle | Wind 30 | Wind 90 | Wind 150 | Wind 190 |
+| ----- | ------- | ------- | -------- | -------- |
+| 45    | 4 %     | 11 %    | 19 %     | 24 %     |
+| 60    | 6 %     | 19 %    | 32 %     | 41 %     |
+| 75    | 14 %    | 42 %    | 70 %     | 89 %     |
+
+Against a wind of 190 a shot at full power still reaches about two widths of the field (at 32 degrees), so a tank can always be reached; a strong wind makes the high shots of little use and asks for low, hard ones.
+
+**The Max. Wind of a new room is 100 (our own value).** The original has 200, and a round near that strength was found hard to play (issue 48). Since the original is not milder in its push or its draw, SCORCH keeps both as measured and halves only what a new room starts with (`DEFAULT_MAX_WIND` in `shared/protocol.ts`): the winds of a round are then 15 on average and 45 or more in about one round in twenty. The host can still set it from 0 to 500, and 200 plays as the original at 640x480.
+
 ### Gravity
 
 Measured with Baby Missiles at an angle of 60 degrees, Trace Paths on and no wind, at Gravities of 0.05, 0.1, 0.5, 1, 2, 5 and 10 (a game at each, with a shot by each player at a power of 150 to 1000; `grav.py` and `gfit.py` in the scratch of the measurement). The pull of a step was fitted to the trace of each shot, with the speed measured before ("Ballistics").
@@ -684,7 +696,7 @@ Measured with Trace Paths on and no wind, a shot at power 900–1000 for each wa
 - **Spring throws it back faster**: across the wall a third faster (14 pixels a step sideways before a side and 18.5 after), but along the wall the shot was slower after it (12 up before, 8 after); at the top too it came down faster than it went up, and slower along. The rule could not be told from the few shots that reached a wall cleanly.
 - Random and Erratic were not measured: the manual says that Random picks one of the walls at the start of each round and Erratic before each shot.
 
-SCORCH has all the walls (`walls` in the settings). Concrete makes a projectile go off where it reaches a side or the top; what rolls or tunnels goes off there as it is, and a roller goes off at the edge. Rubber, Padded and Spring turn back the speed across the wall, times 1, 0.5 and 1.3 (`WALL_BOUNCE` in `shared/sim/shots.ts`), and leave the speed along it as it is: that Spring slows a shot along the wall is not done. A roller turns back at the edge of each of them. Random and Erratic draw any of the six walls, as often each, from the random generator of the round: Random at the start of each round, Erratic also whenever the air has cleared after a shot. The edge of the field is drawn in the measured colours.
+SCORCH has all the walls (`walls` in the settings). Concrete makes a projectile go off where it reaches a side or the top; what rolls or tunnels goes off there as it is, and a roller goes off at the edge. Rubber, Padded and Spring turn back the speed across the wall, times 1, 0.5 and 1.3 (`WALL_BOUNCE` in `shared/sim/shots.ts`), and leave the speed along it as it is: that Spring slows a shot along the wall is not done. A roller turns back at the edge of each of them. Random and Erratic draw any of the six walls, as often each, from the random generator of the round: Random at the start of each round, Erratic also whenever the air has cleared after a shot. The edge of the field is drawn in the measured colours. Its line is 2 pixels of the canvas, half of it outside the field, up to the height of Full HD; on a larger canvas it grows in whole steps with the height, 4 pixels at 4K and 8 at 8K, so that it is as easy to see there (our own value).
 
 ### Guidance
 
