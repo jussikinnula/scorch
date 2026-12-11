@@ -3,7 +3,9 @@ import React, { lazy, Suspense, useRef } from "react";
 import { VERSION } from "./changelog";
 import { useButtonTouch } from "./hooks/useButtonTouch";
 import { useApiConnection } from "./hooks/useApiConnection";
+import FullScreenButton from "./components/FullScreenButton";
 import SoundControls from "./components/SoundControls";
+import { useFullScreenChoice } from "./fullScreen";
 import { useRoute } from "./hooks/useRoute";
 import { useMusic } from "./sound/sound";
 import Controller from "./views/Controller";
@@ -38,6 +40,7 @@ function defaultApiUrl() {
 export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER_TESTING_MODE__ }: Props) {
   const root = useRef<HTMLDivElement>(null);
   useButtonTouch(root);
+  useFullScreenChoice();
   const route = useRoute();
   const solo = route.view === "solo";
   const api = useApiConnection(solo ? "" : apiUrl);
@@ -57,7 +60,10 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         <h1 className="app__title">
           <a href="#/">Scorch</a>
         </h1>
-        {route.view !== "join" && route.view !== "controller" && <SoundControls className="app__sound" />}
+        <div className="app__tools">
+          {route.view !== "join" && route.view !== "controller" && <SoundControls className="app__sound" />}
+          <FullScreenButton className="app__full" />
+        </div>
         {!solo && (
           <div
             className="connection"

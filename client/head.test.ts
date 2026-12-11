@@ -56,4 +56,27 @@ describe("the head of the page", () => {
     expect(sizeOf("apple-touch-icon.png")).toEqual({ width: 180, height: 180 });
     expect(meta("theme-color")).toMatch(/^#[0-9a-f]{6}$/);
   });
+
+  it("has a web app manifest, so that the game added to the home screen of a phone opens on the whole screen", () => {
+    expect(page.querySelector('link[rel="manifest"]')?.getAttribute("href")).toBe("./manifest.webmanifest");
+    const manifest = JSON.parse(readFileSync(resolve(CLIENT, "public", "manifest.webmanifest"), "utf8")) as {
+      name: string;
+      display: string;
+      start_url: string;
+      scope: string;
+      theme_color: string;
+      icons: { src: string; sizes: string; type: string }[];
+    };
+    expect(manifest.name).toBe(meta("og:site_name"));
+    expect(manifest.display).toBe("fullscreen");
+    // Relative, so that a preview of a pull request opens itself and not production
+    expect(manifest.start_url).toBe("./");
+    expect(manifest.scope).toBe("./");
+    expect(manifest.theme_color).toBe(meta("theme-color"));
+    for (const icon of manifest.icons.filter((icon) => icon.type === "image/png")) {
+      const [width, height] = icon.sizes.split("x").map(Number);
+      expect(sizeOf(icon.src.replace("./", ""))).toEqual({ width, height });
+    }
+    expect(manifest.icons.map((icon) => icon.sizes)).toEqual(expect.arrayContaining(["192x192", "512x512"]));
+  });
 });

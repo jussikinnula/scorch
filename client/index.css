@@ -1953,7 +1953,11 @@ input::placeholder {
   gap: 0.4rem;
 }
 
-.app__sound {
+/* The switches of this device at the top of the pages: the sound and the whole screen */
+.app__tools {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
   margin-left: auto;
   margin-right: 1rem;
 }
@@ -2346,12 +2350,16 @@ input::placeholder {
     font-size: 1.4rem;
   }
 
-  .app__sound {
-    flex-wrap: nowrap;
+  .app__tools {
     margin-right: 0.5rem;
   }
 
-  .app__sound .button {
+  .app__sound {
+    flex-wrap: nowrap;
+  }
+
+  .app__sound .button,
+  .app__full {
     padding: 0.25rem 0.4rem;
     font-size: 0.75rem;
     white-space: nowrap;
@@ -3294,13 +3302,15 @@ select option,
 @media (max-width: 600px) {
   /* The switches of the sound are only their pictures beside the name of the game: with their words they do
      not fit a narrow screen */
-  .app__sound .button {
+  .app__sound .button,
+  .app__full {
     gap: 0;
     padding: 0.45rem;
     font-size: 0;
   }
 
-  .app__sound .button .icon {
+  .app__sound .button .icon,
+  .app__full .icon {
     width: 1.25rem;
     height: 1.25rem;
   }

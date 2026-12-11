@@ -2,7 +2,7 @@
 <!--
   The icon of the game: a tank on the land, with its barrel up and a shot in the air, on the dark of the page.
   It is drawn on 16 by 16 pixels, so that it is sharp in the tab of a browser. The PNGs beside it
-  (favicon.png and apple-touch-icon.png) are made of this file with tools/pictures/make.sh.
+  (favicon.png, apple-touch-icon.png, icon-192.png and icon-512.png) are made of this file with tools/pictures/make.sh.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges">
   <rect x="0" y="0" width="16" height="16" fill="#101018"/>
