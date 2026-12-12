@@ -1690,10 +1690,10 @@ class Rooms<Member> {
 
       const speed = this.speed(room.field);
       for (let part = 0; part < speed; part++) {
-        // Once the air is clear the turn has passed, and the next shot is fired in its own time. A blast that
-        // settles is kept at the usual pace even while an unattended round is hurried.
-        const settling = room.shots.some((shot) => shot.settlement && shot.settlement.steps > 0);
-        if (part > 0 && (!room.field || room.shots.length === 0 || settling || this.speed(room.field) === 1)) break;
+        // Once the air is clear the turn has passed, and the next shot is fired in its own time. What an explosion,
+        // the beam of a destroyed tank or falling dirt keeps of the turn is hurried with the rest: it is counted in
+        // steps, as the flights are, so the round goes as it would have.
+        if (part > 0 && (!room.field || room.shots.length === 0 || this.speed(room.field) === 1)) break;
         this.advance(room);
       }
       // When fast-forward starts, shorten live reloads that were already running.

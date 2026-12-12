@@ -86,6 +86,7 @@ export default function Solo() {
         api={match.api}
         room={match.room}
         localPlayerKey={match.playerKey}
+        fastForward={match.fastComputers}
         onSettings={changeSettings}
         reassign={{
           tanks: assignments.map(({ id, name, own, control }) => ({

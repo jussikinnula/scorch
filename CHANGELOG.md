@@ -12,6 +12,13 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.63.2 – 2026-12-11
+
+### Fixed
+
+- With Fast Computers, the rest of a round after your tank is destroyed goes about three times as fast: the shots of the computers fly fast again, and their explosions and the falling dirt no longer hold each turn at the usual pace. The round still goes just as it would have at the usual pace.
+- In single player, the note that your tank was destroyed says the rest of the round is fast-forwarded only when Fast Computers is on.
+
 ## 0.63.1 – 2026-12-11
 
 ### Fixed

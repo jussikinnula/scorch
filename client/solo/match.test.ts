@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { defaultSettings, FieldState, RoomSettings, ServerMessage, TURN_TIME } from "../../shared/protocol";
+import { defaultSettings, FieldState, RoomSettings, ServerMessage, TankState, TURN_TIME } from "../../shared/protocol";
 import { DEATH_LINES, FIRE_LINES } from "../../shared/talk";
-import { BOT_DELAY, createSoloMatch, FAST_BOT_DELAY, hurries } from "./match";
+import { BOT_DELAY, createSoloMatch, FAST_BOT_DELAY, gather, hurries } from "./match";
 
 /** A seed of a game of three where the first computer player stands between the human and the second. */
 const SEED_BETWEEN = 8;
@@ -42,6 +42,8 @@ const playAfterHuman = async (settings: RoomSettings, seed: number, fastComputer
     const after = messages.slice(messages.findIndex((message) => message.type === "energy" && message.energy === 0));
     return {
       took: time - out!,
+      // How often the page was told where the shots are: at four times the pace it is told of four ticks at once
+      tellings: after.filter((message) => message.type === "shots").length,
       // Every shot of the computers, where it went off and what it left of the tanks and the money
       explosions: after.filter((message) => message.type === "explode"),
       tanks: messages.filter((message) => message.type === "terrain").at(-1)?.tanks,
@@ -262,8 +264,12 @@ describe("single player match", () => {
       expect(fast.explosions).toEqual(normal.explosions);
       expect(fast.tanks).toEqual(normal.tanks);
       expect(fast.players).toEqual(normal.players);
-      // The blasts are shown at their usual pace: the flights and the thinking of the computers are what is shorter
-      expect(fast.took).toBeLessThan(normal.took * 0.75);
+      // Everything of the rest of the round goes faster: the thinking of the computers, the flights, and the time
+      // the explosions, the beams of destroyed tanks and the falling dirt keep the turn
+      expect(fast.took).toBeLessThan(normal.took * 0.5);
+      // The page sees the shots fly faster: it is told where they are as often as at the usual pace, and they
+      // have gone further each time
+      expect(fast.tellings).toBeLessThan(normal.tellings * 0.6);
       // Off is the default, as in the original: the round takes as long as it does when the setting is off
       expect((await play(false)).took).toBe(normal.took);
       expect(FAST_BOT_DELAY).toBeLessThan(BOT_DELAY);
@@ -590,6 +596,39 @@ describe("single player match", () => {
 describe("Fast Computers", () => {
   const field = (...energies: number[]) =>
     ({ tanks: energies.map((energy, id) => ({ id, energy })) }) as unknown as FieldState;
+
+  it("tells the page of the ticks of one task as of one tick, and of a new field apart", () => {
+    const tanks = (y: number) => [{ id: 1, y }] as unknown as TankState[];
+    const shots = (x: number): ServerMessage => ({
+      type: "shots",
+      shots: [{ id: 1, owner: 1, weapon: "sandhog", x, y: 0 }]
+    });
+    const told = gather([
+      { type: "explode", x: 1, y: 2, radius: 20, weapon: "sandhog" },
+      { type: "terrain", changes: [{ op: "carve", x: 1, y: 2, r: 20 }], tanks: tanks(5), parachutes: [1] },
+      shots(10),
+      { type: "explode", x: 3, y: 4, radius: 20, weapon: "sandhog" },
+      { type: "terrain", changes: [{ op: "settle" }], tanks: tanks(6) },
+      shots(14),
+      { type: "field", field: {} as FieldState },
+      { type: "terrain", changes: [], tanks: tanks(7) },
+      shots(1)
+    ]);
+    expect(told).toEqual([
+      { type: "explode", x: 1, y: 2, radius: 20, weapon: "sandhog" },
+      { type: "explode", x: 3, y: 4, radius: 20, weapon: "sandhog" },
+      {
+        type: "terrain",
+        changes: [{ op: "carve", x: 1, y: 2, r: 20 }, { op: "settle" }],
+        tanks: tanks(6),
+        parachutes: [1]
+      },
+      shots(14),
+      { type: "field", field: {} },
+      { type: "terrain", changes: [], tanks: tanks(7) },
+      shots(1)
+    ]);
+  });
 
   it("hurries a round the computers play among themselves", () => {
     // The player is out and two computers are left
