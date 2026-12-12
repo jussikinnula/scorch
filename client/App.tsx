@@ -5,6 +5,7 @@ import { VERSION, versionLabel } from "./changelog";
 import { useButtonTouch } from "./hooks/useButtonTouch";
 import { useApiConnection } from "./hooks/useApiConnection";
 import FullScreenButton from "./components/FullScreenButton";
+import LogoArt from "./components/LogoArt";
 import SoundControls from "./components/SoundControls";
 import { useFullScreenChoice } from "./fullScreen";
 import { useRoute } from "./hooks/useRoute";
@@ -16,7 +17,6 @@ import Join from "./views/Join";
 import NewGame from "./views/NewGame";
 import HotseatSetup from "./views/HotseatSetup";
 import Changelog from "./views/Changelog";
-import Logo from "./views/Logo";
 import Symbols from "./views/Symbols";
 import Online from "./views/Online";
 import Play from "./views/Play";
@@ -67,7 +67,10 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
     <div ref={root} className={`app app--${route.view}`}>
       <header className="app__header">
         <h1 className="app__title">
-          <a href="#/">Scorch</a>
+          {/* The name is a drawing: its text is the name of the drawing, which is also the name of the link */}
+          <a href="#/">
+            <LogoArt small className="app__logo" />
+          </a>
         </h1>
         <div className="app__tools">
           {route.view !== "join" && route.view !== "controller" && <SoundControls className="app__sound" />}
@@ -107,7 +110,6 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         {route.view === "home" && <Home api={api} />}
         {route.view === "changelog" && <Changelog />}
         {route.view === "symbols" && <Symbols />}
-        {route.view === "logo" && <Logo />}
         {route.view === "online" && <Online api={api} />}
         {route.view === "new" && <NewGame api={api} />}
         {route.view === "hotseat" && <HotseatSetup api={api} />}

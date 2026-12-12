@@ -1,92 +1,46 @@
 import React, { useId } from "react";
 
 /**
- * The trial of a fiercer logo (issue 217): the name of the game drawn as SVG in a few ways, to choose from on the
- * hidden page #/logo. The letters are real text in Black Ops One, the font of the name, and everything else is
- * gradients, filters, masks and a few hand-placed shapes: there is no picture file behind any of it.
+ * The logo of the game (issue 217): its name as forged steel that is still hot. The upper half is bevelled steel
+ * with the marks of battle, the lower edge glows from orange to white-hot and drips, and the letters have a
+ * thickness that the fire lights from below, as in the picture of the front page.
  *
- * Everything is drawn in the units of one layout: the letters are 220 units high as a font, their caps reach from
- * y 62 to the baseline at y 200, and the word runs from x 84 to x 1102. The places of the drips, the rivets and
- * the holes below are read off that layout.
+ * It is drawn as SVG in the page: gradients, filters, masks and a few hand-placed shapes, with no picture file
+ * behind it, so it is sharp at every size. The letters are those of Black Ops One (client/assets/fonts), turned
+ * into paths, so that the logo looks the same before the fonts of the page have loaded and in a file of its own
+ * (client/public/favicon.svg has the same "S").
+ *
+ * Everything is in the units of one layout: the letters are set 220 units high, their caps reach from y 57.5 to
+ * the baseline at y 200, and the word runs from x 84 to x 1102. The places of the drips, the holes and the gouges
+ * below are read off that layout.
  */
 
 /** What is drawn: the whole name, or the mark of the icons, its first letter on a plate. */
 export type LogoKind = "word" | "mark";
 
-export interface LogoVariant {
-  id: string;
-  name: string;
-  description: string;
-  /** What of it SVG does not reach, and what would be needed for that. */
-  limits?: string;
-}
-
-export const LOGO_VARIANTS: LogoVariant[] = [
-  {
-    id: "A",
-    name: "The logo of today",
-    description: "White stencil letters with an orange glow, and orange in the header. Here for comparison."
-  },
-  {
-    id: "B",
-    name: "Polished steel",
-    description:
-      "Shining bevelled steel: the grey sky in its upper half, the fire of the picture in its lower half and along its lower edges."
-  },
-  {
-    id: "C",
-    name: "Battle-scarred steel",
-    description:
-      "Dull gunmetal that has been through it: shrapnel holes one sees through, bitten edges, gouges and soot.",
-    limits:
-      "Real dents, where the plate is pushed in and the reflection bends, need a painted or rendered picture: here the damage is holes, cuts and stains on a flat face."
-  },
-  {
-    id: "D",
-    name: "Half molten",
-    description:
-      "Letters that are melting: a dark cooling crust above, orange to white-hot below, with soft edges and drips."
-  },
-  {
-    id: "E",
-    name: "Heavy plate",
-    description: "Thick riveted plate seen from below, its underside lit by the fire."
-  },
-  {
-    id: "F",
-    name: "Forged in fire",
-    description:
-      "The others together: bevelled steel with depth and the marks of battle, its lower edge still glowing and dripping."
-  }
-];
-
 interface ArtProps {
   kind: LogoKind;
-  /** Drawn small, as in the header or an icon: what would turn to mud at that size is left out. */
   small: boolean;
+  /** Without the marks of battle and the wavy melting: for a large icon, where they would hide the letter. */
+  plain: boolean;
   /** The name of a part in the address space of the page: each drawing has ids of its own. */
   id: (name: string) => string;
   /** The same as a reference to it, e.g. for fill or filter. */
   url: (name: string) => string;
 }
 
-const FONT = '"Black Ops One", "IBM VGA", sans-serif';
+/**
+ * The outlines of the letters: "SCORCH" with 14 units between the letters, set around x 607, and "S" alone around
+ * x 128. They are the glyphs of Black Ops One as the font file has them, scaled to 220 units.
+ */
+const OUTLINE: Record<LogoKind, string> = {
+  word: "M191.6 200L191.6 146.6L129.9 146.6L101.4 118L101.4 85.9L129.9 57.5L146.1 57.5L146.1 108L211.6 108L239.2 136.6L239.2 171.5L210.7 200ZM191.6 97.4L191.6 83.1L153.6 83.1L153.6 57.5L210.6 57.5L235.3 82.3L235.3 97.4ZM125.3 200L101.4 171.5L101.4 157.2L148.8 157.2L148.8 174.2L184.1 174.2L184.1 200ZM302.1 200L273.5 171.5L273.5 85.9L302.1 57.5L321 57.5L321 200ZM360.1 114.6L360.1 85.9L328.5 85.9L328.5 57.5L379.1 57.5L407.6 85.9L407.6 114.6ZM328.5 200L328.5 171.5L360.1 171.5L360.1 150.7L407.6 150.7L407.6 171.5L379.1 200ZM515.1 200L515.1 171L533.3 171L533.3 86.3L515.1 86.3L515.1 57.5L552 57.5L580.8 85.9L580.8 171.5L552 200ZM471.1 200L442.2 171.5L442.2 85.9L471.1 57.5L507.6 57.5L507.6 86.3L489.8 86.3L489.8 171L507.6 171L507.6 200ZM671.7 157.2L671.7 129.6L707.3 129.6L707.3 85.9L671.7 85.9L671.7 57.5L725.9 57.5L754.5 85.9L754.5 128.7L732.4 150.8L759.3 200L708.6 200L688.4 157.2ZM616.7 200L616.7 57.5L664.1 57.5L664.1 200ZM817.2 200L788.6 171.5L788.6 85.9L817.2 57.5L836.1 57.5L836.1 200ZM875.2 114.6L875.2 85.9L843.6 85.9L843.6 57.5L894.2 57.5L922.6 85.9L922.6 114.6ZM843.6 200L843.6 171.5L875.2 171.5L875.2 150.7L922.6 150.7L922.6 171.5L894.2 200ZM1049 200L1049 142.1L1013.8 142.1L1013.8 113.5L1048.7 113.5L1048.7 57.5L1096.6 57.5L1096.6 200ZM958.8 200L958.8 57.5L1006.3 57.5L1006.3 200Z",
+  mark: "M149.3 200L149.3 146.6L87.7 146.6L59.1 118L59.1 85.9L87.7 57.5L103.8 57.5L103.8 108L169.3 108L196.9 136.6L196.9 171.5L168.4 200ZM149.3 97.4L149.3 83.1L111.3 83.1L111.3 57.5L168.3 57.5L193 82.3L193 97.4ZM83 200L59.1 171.5L59.1 157.2L106.6 157.2L106.6 174.2L141.8 174.2L141.8 200Z"
+};
 
 /** The letters themselves: the name, or its first letter for the mark. */
-function Glyph({ kind, ...rest }: { kind: LogoKind } & React.SVGProps<SVGTextElement>) {
-  return (
-    <text
-      x={kind === "word" ? 607 : 128}
-      y={200}
-      fontSize={220}
-      letterSpacing={kind === "word" ? 14 : 0}
-      textAnchor="middle"
-      fontFamily={FONT}
-      {...rest}
-    >
-      {kind === "word" ? "SCORCH" : "S"}
-    </text>
-  );
+function Glyph({ kind, ...rest }: { kind: LogoKind } & React.SVGProps<SVGPathElement>) {
+  return <path d={OUTLINE[kind]} {...rest} />;
 }
 
 /** The area the filters and masks work in: the letters with room for a glow and the drips. */
@@ -163,66 +117,6 @@ function Bevel({
   );
 }
 
-/** A soft copy of the letters behind them: the heat that glows around the name, and the shadow under it. */
-function Halo({ kind, url, id, glow = 0.7 }: ArtProps & { glow?: number }) {
-  return (
-    <>
-      <filter id={id("halo")} filterUnits="userSpaceOnUse" {...AREA}>
-        <feGaussianBlur stdDeviation={22} />
-      </filter>
-      <filter id={id("drop")} filterUnits="userSpaceOnUse" {...AREA}>
-        <feGaussianBlur stdDeviation={5} />
-      </filter>
-      <Glyph kind={kind} fill="#ff781e" opacity={glow} filter={url("halo")} aria-hidden />
-      <Glyph kind={kind} fill="#000" opacity={0.85} transform="translate(0 9)" filter={url("drop")} aria-hidden />
-    </>
-  );
-}
-
-/** Steel that mirrors what is around it: the grey sky down to the horizon, and under that the fire. */
-function SteelGradient({ id, dull = false }: { id: string; dull?: boolean }) {
-  const stops = dull
-    ? [
-        [0, "#a4a9b1"],
-        [0.3, "#747a84"],
-        [0.6, "#444951"],
-        [0.85, "#4a3d36"],
-        [1, "#6d482e"]
-      ]
-    : [
-        [0, "#ffffff"],
-        [0.22, "#c4cbd6"],
-        [0.47, "#69717e"],
-        [0.5, "#23262d"],
-        [0.56, "#54433b"],
-        [0.8, "#c9772f"],
-        [1, "#ffc477"]
-      ];
-  return (
-    <linearGradient id={id} gradientUnits="userSpaceOnUse" x1={0} y1={62} x2={0} y2={200}>
-      {stops.map(([offset, color]) => (
-        <stop key={offset} offset={offset} stopColor={color as string} />
-      ))}
-    </linearGradient>
-  );
-}
-
-/** B: polished steel with a bevel. */
-function Polished(props: ArtProps) {
-  const { kind, small, id, url } = props;
-  return (
-    <>
-      <defs>
-        <SteelGradient id={id("steel")} />
-        <Bevel id={id("bevel")} round={small ? 5 : 3.2} height={small ? 5 : 7} sky={1.25} fire={0.9} />
-      </defs>
-      <Halo {...props} glow={0.6} />
-      <Glyph kind={kind} fill="none" stroke="#0c0d10" strokeWidth={small ? 12 : 7} strokeLinejoin="round" aria-hidden />
-      <Glyph kind={kind} fill={url("steel")} filter={url("bevel")} />
-    </>
-  );
-}
-
 /** Shrapnel holes, as x, y and radius, the large ones first. */
 const HOLES: Record<LogoKind, [number, number, number][]> = {
   word: [
@@ -240,7 +134,7 @@ const HOLES: Record<LogoKind, [number, number, number][]> = {
     [206, 96, 3.5]
   ],
   mark: [
-    [150, 128, 11],
+    [150, 128, 7.5],
     [96, 92, 7],
     [176, 172, 4],
     [120, 176, 3.5]
@@ -283,8 +177,8 @@ const GOUGES: Record<LogoKind, [number, number, number, number, number][]> = {
 };
 
 /** The mask of the holes and the bites, with their edges torn. */
-function DamageMask({ kind, small, id, url, above = 999 }: ArtProps & { above?: number }) {
-  const holes = HOLES[kind].filter(([, y, r]) => y < above && (!small || r >= 8));
+function DamageMask({ kind, small, plain, id, url, above = 999 }: ArtProps & { above?: number }) {
+  const holes = plain ? [] : HOLES[kind].filter(([, y, r]) => y < above && (!small || r >= 8));
   return (
     <>
       <filter id={id("torn")} filterUnits="userSpaceOnUse" {...AREA}>
@@ -297,7 +191,7 @@ function DamageMask({ kind, small, id, url, above = 999 }: ArtProps & { above?: 
           {holes.map(([x, y, r]) => (
             <circle key={`${x}-${y}`} cx={x} cy={y} r={small ? r * 1.2 : r} />
           ))}
-          {BITES[kind].map((d) => (
+          {(plain ? [] : BITES[kind]).map((d) => (
             <path key={d} d={d} transform={small ? undefined : "translate(3 3)"} />
           ))}
         </g>
@@ -307,8 +201,15 @@ function DamageMask({ kind, small, id, url, above = 999 }: ArtProps & { above?: 
 }
 
 /** Soot around each hole, and the gouges, on the face of the letters. */
-function DamageMarks({ kind, small, url, soot = 0.9, above = 999 }: ArtProps & { soot?: number; above?: number }) {
-  if (small) return null;
+function DamageMarks({
+  kind,
+  small,
+  plain,
+  url,
+  soot = 0.9,
+  above = 999
+}: ArtProps & { soot?: number; above?: number }) {
+  if (small || plain) return null;
   return (
     <g clipPath={url("face")} aria-hidden>
       <rect {...AREA} filter={url("grime")} opacity={soot} />
@@ -364,37 +265,6 @@ function DamageDefs({ kind, id }: ArtProps) {
   );
 }
 
-/** C: steel with the marks of battle. */
-function Scarred(props: ArtProps) {
-  const { kind, small, id, url } = props;
-  return (
-    <>
-      <defs>
-        <SteelGradient id={id("steel")} dull />
-        <Bevel id={id("bevel")} round={small ? 4 : 2.4} height={small ? 4 : 5} sky={1.1} fire={0.9} shine={60} />
-        <DamageDefs {...props} />
-        <DamageMask {...props} />
-        {/* Burnt from below: the lower edge is black with soot */}
-        <linearGradient id={id("burnt")} gradientUnits="userSpaceOnUse" x1={0} y1={62} x2={0} y2={200}>
-          <stop offset={0.55} stopColor="#0a0706" stopOpacity={0} />
-          <stop offset={1} stopColor="#0a0706" stopOpacity={0.7} />
-        </linearGradient>
-      </defs>
-      <Halo {...props} glow={0.45} />
-      <g mask={url("damage")} aria-hidden>
-        <Glyph kind={kind} fill="none" stroke="#0a0b0d" strokeWidth={small ? 12 : 7} strokeLinejoin="round" />
-      </g>
-      <g filter={url("bevel")}>
-        <g mask={url("damage")}>
-          <Glyph kind={kind} fill={url("steel")} />
-          {!small && <Glyph kind={kind} fill={url("burnt")} aria-hidden />}
-          <DamageMarks {...props} />
-        </g>
-      </g>
-    </>
-  );
-}
-
 /** Drips under the letters, as x, width and length, the long ones first. */
 const DRIPS: Record<LogoKind, [number, number, number][]> = {
   word: [
@@ -443,7 +313,15 @@ function Drips({ kind, small, few = false }: { kind: LogoKind; small: boolean; f
  * The outline of melting letters, as a mask: the letters with their lower half gone soft and wavy, and the drips,
  * all run together as drops of a liquid do.
  */
-function MeltMask({ kind, small, id, url, from = 120, few = false }: ArtProps & { from?: number; few?: boolean }) {
+function MeltMask({
+  kind,
+  small,
+  plain,
+  id,
+  url,
+  from = 120,
+  few = false
+}: ArtProps & { from?: number; few?: boolean }) {
   return (
     <>
       <filter id={id("wobble")} filterUnits="userSpaceOnUse" {...AREA}>
@@ -468,78 +346,12 @@ function MeltMask({ kind, small, id, url, from = 120, few = false }: ArtProps & 
           </g>
           <g filter={url("goo")}>
             <g clipPath={url("lower")}>
-              <Glyph kind={kind} filter={small ? undefined : url("wobble")} transform="translate(3 4)" />
+              <Glyph kind={kind} filter={small || plain ? undefined : url("wobble")} transform="translate(3 4)" />
             </g>
             <Drips kind={kind} small={small} few={few} />
           </g>
         </g>
       </mask>
-    </>
-  );
-}
-
-/** D: half molten letters. */
-function Molten(props: ArtProps) {
-  const { small, id, url } = props;
-  return (
-    <>
-      <defs>
-        <MeltMask {...props} from={104} />
-        <linearGradient id={id("heat")} gradientUnits="userSpaceOnUse" x1={0} y1={62} x2={0} y2={200}>
-          <stop offset={0} stopColor="#8a1d04" />
-          <stop offset={0.3} stopColor="#d23c05" />
-          <stop offset={0.55} stopColor="#ff7d12" />
-          <stop offset={0.8} stopColor="#ffc543" />
-          <stop offset={1} stopColor="#fff3c4" />
-        </linearGradient>
-        {/* The crust: islands of dark slag, with the glow in the cracks between them */}
-        <filter id={id("crust")} filterUnits="userSpaceOnUse" {...AREA} colorInterpolationFilters="sRGB">
-          <feTurbulence type="fractalNoise" baseFrequency="0.04 0.05" numOctaves={3} seed={21} />
-          <feColorMatrix type="matrix" values="0 0 0 0 0.11  0 0 0 0 0.06  0 0 0 0 0.05  11 0 0 0 -4.6" />
-        </filter>
-        <linearGradient id={id("cooling")} gradientUnits="userSpaceOnUse" x1={0} y1={62} x2={0} y2={200}>
-          <stop offset={0} stopColor="#fff" />
-          <stop offset={0.35} stopColor="#fff" stopOpacity={0.9} />
-          <stop offset={0.72} stopColor="#fff" stopOpacity={0} />
-        </linearGradient>
-        <mask id={id("cool")} maskUnits="userSpaceOnUse" {...AREA}>
-          <rect {...AREA} fill={url("cooling")} />
-        </mask>
-        <linearGradient id={id("dusk")} gradientUnits="userSpaceOnUse" x1={0} y1={62} x2={0} y2={200}>
-          <stop offset={0} stopColor="#160b08" stopOpacity={0.75} />
-          <stop offset={0.6} stopColor="#160b08" stopOpacity={0} />
-        </linearGradient>
-        <Bevel id={id("gloss")} round={small ? 4 : 3.4} height={small ? 4 : 6} sky={0.75} fire={0.05} shine={30} />
-        <filter id={id("halo")} filterUnits="userSpaceOnUse" {...AREA}>
-          <feGaussianBlur stdDeviation={20} />
-        </filter>
-        <filter id={id("near")} filterUnits="userSpaceOnUse" {...AREA}>
-          <feGaussianBlur stdDeviation={5} />
-        </filter>
-      </defs>
-      <g mask={url("melt")} aria-hidden>
-        <rect {...AREA} fill="#000" />
-      </g>
-      <g filter={url("halo")} opacity={0.85} aria-hidden>
-        <rect {...AREA} fill="#ff5a0a" mask={url("melt")} />
-      </g>
-      <g filter={url("near")} opacity={0.9} aria-hidden>
-        <rect {...AREA} fill="#ff9a2a" mask={url("melt")} />
-      </g>
-      <g filter={url("gloss")}>
-        <g mask={url("melt")}>
-          <rect {...AREA} fill={url("heat")} />
-          {small ? (
-            <rect {...AREA} fill={url("dusk")} />
-          ) : (
-            <g mask={url("cool")}>
-              <rect {...AREA} filter={url("crust")} />
-            </g>
-          )}
-        </g>
-      </g>
-      {/* The name itself, for a reader of the screen: the picture above is made of masks */}
-      <Glyph kind={props.kind} fill="none" />
     </>
   );
 }
@@ -589,100 +401,7 @@ function Depth({
   );
 }
 
-/** Rivets on the stems of the letters. */
-const RIVETS: Record<LogoKind, [number, number][]> = {
-  word: [
-    [112, 88],
-    [216, 174],
-    [283, 88],
-    [283, 174],
-    [453, 88],
-    [453, 174],
-    [556, 88],
-    [556, 174],
-    [624, 88],
-    [624, 174],
-    [730, 174],
-    [798, 88],
-    [798, 174],
-    [966, 88],
-    [966, 174],
-    [1075, 88],
-    [1075, 174]
-  ],
-  mark: [
-    [78, 88],
-    [178, 174]
-  ]
-};
-
-function Rivets({ kind, small, url }: ArtProps) {
-  if (small) return null;
-  return (
-    <g aria-hidden>
-      {RIVETS[kind].map(([x, y]) => (
-        <g key={`${x}-${y}`}>
-          <circle cx={x + 1.2} cy={y + 1.8} r={7.4} fill="#000" opacity={0.55} />
-          <circle cx={x} cy={y} r={6.4} fill={url("rivet")} />
-        </g>
-      ))}
-    </g>
-  );
-}
-
-/** E: thick riveted plate, seen from below. */
-function Plate(props: ArtProps) {
-  const { kind, small, id, url } = props;
-  return (
-    <>
-      <defs>
-        <linearGradient id={id("plate")} gradientUnits="userSpaceOnUse" x1={0} y1={62} x2={0} y2={200}>
-          <stop offset={0} stopColor="#b9bfc8" />
-          <stop offset={0.4} stopColor="#737984" />
-          <stop offset={0.85} stopColor="#454a53" />
-          <stop offset={1} stopColor="#5f4a3c" />
-        </linearGradient>
-        {/* Brushed along the plate, as the plates of the pages are */}
-        <pattern id={id("brushed")} patternUnits="userSpaceOnUse" width={8} height={3}>
-          <rect width={8} height={0.8} fill="#fff" opacity={0.1} />
-          <rect y={1.5} width={8} height={0.8} fill="#000" opacity={0.1} />
-        </pattern>
-        <radialGradient id={id("rivet")} cx={0.36} cy={0.3} r={0.8}>
-          <stop offset={0} stopColor="#ffffff" />
-          <stop offset={0.35} stopColor="#b9bec6" />
-          <stop offset={0.8} stopColor="#4a4e57" />
-          <stop offset={1} stopColor="#22242a" />
-        </radialGradient>
-        <Bevel id={id("bevel")} round={small ? 4 : 2.2} height={small ? 4 : 5} sky={1.3} fire={0.7} shine={55} />
-        <filter id={id("drop")} filterUnits="userSpaceOnUse" {...AREA}>
-          <feGaussianBlur stdDeviation={9} />
-        </filter>
-        <filter id={id("halo")} filterUnits="userSpaceOnUse" {...AREA}>
-          <feGaussianBlur stdDeviation={24} />
-        </filter>
-      </defs>
-      <Glyph kind={kind} fill="#ff6a14" opacity={0.5} transform="translate(-8 30)" filter={url("halo")} aria-hidden />
-      <Glyph kind={kind} fill="#000" opacity={0.8} transform="translate(-10 44)" filter={url("drop")} aria-hidden />
-      {/* Small, less of the depth is shown: all of it would fill the gaps between the letters */}
-      <Depth kind={kind} small={small} depth={small ? 18 : 30} dx={-0.3} dy={1.1} near="#ffb24e" far="#3d0f03" />
-      <Glyph
-        kind={kind}
-        fill="none"
-        stroke="#1b1410"
-        strokeWidth={small ? 5 : 2.5}
-        strokeLinejoin="round"
-        aria-hidden
-      />
-      <g filter={url("bevel")}>
-        <Glyph kind={kind} fill={url("plate")} />
-        {!small && <Glyph kind={kind} fill={url("brushed")} aria-hidden />}
-      </g>
-      <Rivets {...props} />
-    </>
-  );
-}
-
-/** F: the others together. */
+/** The whole drawing, from the back to the front. */
 function Forged(props: ArtProps) {
   const { kind, small, id, url } = props;
   return (
@@ -742,41 +461,35 @@ function Forged(props: ArtProps) {
           </g>
         </g>
       </g>
-      <Glyph kind={kind} fill="none" />
     </>
   );
 }
 
-const ART: Record<string, (props: ArtProps) => React.ReactElement> = {
-  B: Polished,
-  C: Scarred,
-  D: Molten,
-  E: Plate,
-  F: Forged
-};
-
 /**
- * A variant of the logo, drawn. The word is as wide as it needs and as high as its capital letters: its glow, depth
- * and drips reach outside that box, so that it sits on a line of text as the letters themselves would. The mark is
- * a square.
+ * The logo, drawn. The word is as wide as it needs and as high as its capital letters: its glow, depth and drips
+ * reach outside that box, so that it sits on a line of text as letters would. The mark is a square plate with the
+ * first letter, for the icons; with bleed it fills the square to its corners, for an icon that the device cuts to
+ * its own shape.
  */
 export default function LogoArt({
-  variant,
   kind = "word",
   small = false,
+  plain = false,
+  bleed = false,
   className
 }: {
-  variant: string;
   kind?: LogoKind;
+  /** Drawn small, as in the header or a small icon: what would turn to mud at that size is left out. */
   small?: boolean;
+  plain?: boolean;
+  bleed?: boolean;
   className?: string;
 }) {
   const prefix = `logo${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const id = (name: string) => `${prefix}-${name}`;
   const url = (name: string) => `url(#${id(name)})`;
-  const Art = ART[variant];
-  if (!Art) return null;
   if (kind === "mark") {
+    const corner = bleed ? 0 : 44;
     return (
       <svg className={className} viewBox="0 0 256 256" role="img" aria-label="Scorch">
         <defs>
@@ -785,23 +498,23 @@ export default function LogoArt({
             <stop offset={1} stopColor="#0c0d11" />
           </linearGradient>
           <clipPath id={id("square")}>
-            <rect width={256} height={256} rx={44} />
+            <rect width={256} height={256} rx={corner} />
           </clipPath>
         </defs>
-        <rect width={256} height={256} rx={44} fill={url("ground")} />
+        <rect width={256} height={256} rx={corner} fill={url("ground")} />
         <g clipPath={url("square")}>
           {/* The letter is in the middle of the plate, and as large as fits with its depth and its glow */}
-          <g transform="translate(128 124) scale(1.22) translate(-128 -131)">
-            <Art kind={kind} small={small} id={id} url={url} />
+          <g transform="translate(128 122) scale(1.2) translate(-128 -129)">
+            <Forged kind={kind} small={small} plain={plain} id={id} url={url} />
           </g>
         </g>
-        <rect x={3} y={3} width={250} height={250} rx={41} fill="none" stroke="#5b606a" strokeWidth={6} />
+        {!bleed && <rect x={3} y={3} width={250} height={250} rx={41} fill="none" stroke="#5b606a" strokeWidth={6} />}
       </svg>
     );
   }
   return (
-    <svg className={className} viewBox="76 58 1034 146" overflow="visible" role="img" aria-label="Scorch">
-      <Art kind={kind} small={small} id={id} url={url} />
+    <svg className={className} viewBox="76 56 1034 146" overflow="visible" role="img" aria-label="Scorch">
+      <Forged kind={kind} small={small} plain={plain} id={id} url={url} />
     </svg>
   );
 }
