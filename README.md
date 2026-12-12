@@ -38,9 +38,10 @@ The single player game (`#/solo`) needs no backend: it runs the rules of the bac
 
 The icon of the tab and the picture that a shared link shows are in `client/public`, which Vite copies to the site as it is, and `client/index.html` points to them.
 
-- `client/public/favicon.svg` is the icon, a tank on 16 by 16 pixels. `favicon.png` (32x32) and `apple-touch-icon.png` (180x180) are made of it.
-- `tools/pictures/preview.svg` is the picture, and `client/public/preview.png` (1200x630) is made of it. Its texts are the pixels of the fonts of the game as paths: `tools/pictures/text.py` writes such a path (it needs Python with Pillow).
-- After a change to either SVG, make the PNGs again with `bash tools/pictures/make.sh` (it needs ImageMagick 7) and commit them.
+- The logo of the game is drawn in the page as SVG (`client/components/LogoArt.tsx`), from the letters of Black Ops One as paths.
+- `client/public/favicon.svg` is the icon of the tab: the "S" of the logo made simple, with no filters, so that it reads at 16 pixels. `favicon.png` (32x32) is made of it.
+- `apple-touch-icon.png` (180x180), `icon-192.png` and `icon-512.png` are the "S" of the logo itself, and `preview.jpg` (1200x630) is the logo over the front page picture.
+- After a change to the logo, the favicon or `client/assets/front.jpg`, make the pictures again with `tools/pictures/make.tsx` (how to run it is at its top: it takes screenshots in a headless Chromium, because only a browser draws the filters of the logo) and commit them.
 
 The picture and the address of a shared link (`og:image`, `og:url`) are always those of production, also in the preview of a pull request, and every link to the game shows the same: the view is in the hash of the address, which a server never sees.
 

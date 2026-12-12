@@ -16,6 +16,28 @@ function rule(selector: string) {
 }
 
 describe("the layout of the pages", () => {
+  it("writes the pages in Oxanium, with the font of the original behind it for the arrows it lacks", () => {
+    const root = /:root \{[^}]*font-family: ([^;]*);/g;
+    const families = [...css.matchAll(root)].map((match) => match[1]);
+    // The rule of the look is the last one that sets the font of the root
+    expect(families.at(-1)).toBe('"Oxanium", "IBM VGA", system-ui, sans-serif');
+    // A line is as high as its letters, as with the font the layouts were measured with
+    expect(css).toMatch(/:root \{[^}]*font-family: "Oxanium"[^}]*line-height: 1;/);
+    // The medium weight is the regular one, and every file that is named is there
+    const faces = [
+      ...css.matchAll(
+        /font-family: "Oxanium";\s*src: url\("\.\/(assets\/fonts\/[^"]+)"\)[^;]*;\s*font-weight: ([^;]+);/g
+      )
+    ];
+    expect(faces.map((face) => `${face[1]} ${face[2]}`)).toEqual([
+      "assets/fonts/oxanium-500.woff2 400 500",
+      "assets/fonts/oxanium-500-ext.woff2 400 500",
+      "assets/fonts/oxanium-700.woff2 600 700",
+      "assets/fonts/oxanium-700-ext.woff2 600 700"
+    ]);
+    for (const face of faces) expect(() => readFileSync(resolve(process.cwd(), "client", face[1]))).not.toThrow();
+  });
+
   it("keeps the app as high as the window, so that the page itself never scrolls", () => {
     const app = rule(".app");
     expect(app).toMatch(/height: 100dvh;/);

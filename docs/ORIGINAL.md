@@ -324,6 +324,14 @@ All of these prices were checked on the buying screen **(seen)**, and they match
 
 Guidance does not work with MIRV, Death's Head, Riot Charge, Riot Blast or Plasma Blast. A shield never protects from one's own shot.
 
+## The text font
+
+The original writes everything in the text font of the display card, 8 by 16 pixels a letter in 640x480. SCORCH had it for all of its texts at first, as IBM VGA 8x16 (`client/assets/fonts/ibm-vga-8x16.woff`).
+
+**The font of the pages is a choice of our own** (issue 218): Oxanium, a squared font of our own time, in its medium weight for the text and its bold for what is bold (`client/assets/fonts/oxanium-*.woff2`, the `@font-face` rules of `client/index.css`). It was chosen from eight candidates because its figures are as wide as each other, so that money, angle, power and the timers do not jump as they change, and because it is as wide as IBM VGA (97 % over the texts of the game), so that the layouts measured with the old font hold. A line of text is as high as its letters, as it was with the old font.
+
+**What stays in the font of the original:** what is written on the playing field (the names over the tanks, the wind, the power of a shot, what the tanks say), which is the picture of the original's screen (`client/components/Field.tsx`), and the arrows and triangles of the pages (← → ▲ ▼), which Oxanium does not have.
+
 ## Measured
 
 ### The settings file
