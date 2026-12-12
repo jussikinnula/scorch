@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.65.4 – 2026-12-12
+
+### Fixed
+
+- On a phone, a long player name in the bar of a round is shortened with an ellipsis, so that the turn no longer covers Max and Max is never cut off.
+
 ## 0.65.2 – 2026-12-12
 
 ### Fixed
