@@ -39,6 +39,14 @@ describe("the layout of the pages", () => {
     expect(rule(".settings__page .solo__kind--all")).toMatch(/flex-basis: auto;/);
   });
 
+  it("fits the settings to the window only from 900 px up: on a phone they scroll with the page (#196)", () => {
+    // The rule that makes the page of settings a box of the height that is left, scrolling inside itself
+    const fit = /@media ([^{]*) \{\s*\.app > main:has\(\.settings__page\),/.exec(css);
+    expect(fit).not.toBeNull();
+    expect(fit![1]).toBe("(min-width: 900px) and (min-height: 34rem)");
+    expect(rule(".settings__page")).not.toMatch(/overflow/);
+  });
+
   it("centres the front page only where it fits, so that its top can always be scrolled to", () => {
     expect(rule(".home")).toMatch(/justify-content: safe center;/);
   });

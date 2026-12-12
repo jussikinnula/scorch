@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.65.3 – 2026-12-12
+
+### Fixed
+
+- On a phone held upright, the settings of single player and of a new online game are shown whole and scroll with the page, instead of in a small box that scrolls by itself.
+
 ## 0.65.1 – 2026-12-12
 
 ### Fixed

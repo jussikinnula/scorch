@@ -4128,7 +4128,8 @@ select option,
    A page of settings (single player, a new online or hotseat game) fills the window when the window is high
    enough: the page of settings takes the height that is left and scrolls inside itself, so that the name, the
    tanks and the button that starts the game stay in sight. Where even that does not fit (a phone held sideways)
-   the whole page scrolls inside main instead. */
+   the whole page scrolls inside main instead. So it does on a phone held upright (#196): what is left there for
+   the settings is a box of a few lines, and a scroll inside a scroll is awkward to touch. */
 .setup__choices,
 .setup__start {
   display: flex;
@@ -4178,7 +4179,7 @@ select option,
   }
 }
 
-@media (min-height: 34rem) {
+@media (min-width: 900px) and (min-height: 34rem) {
   .app > main:has(.settings__page),
   .view:has(.settings__page),
   .view :is(form, .home__online, .screen__controls, .settings):has(.settings__page) {
