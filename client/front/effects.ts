@@ -468,15 +468,24 @@ function drawAfterSmoke(context: CanvasRenderingContext2D, sprites: Sprites, sho
 }
 
 /**
+ * How much the flash of a nuke whitens the scene at an age, in milliseconds: at once to the most, then fading
+ * in about two seconds. Not quite white even then: the text of the page over it, which is light, must stay
+ * readable at its brightest.
+ */
+export function nukeWhitening(age: number) {
+  if (age < 0 || age >= NUKE_TIME) return 0;
+  return 0.5 * (age < 90 ? age / 90 : Math.exp(-(age - 90) / 750));
+}
+
+/**
  * A nuke behind the far hills: a flash that whitens the whole scene and fades, and a ball of fire that glows on
  * for a while. The flash is light added to the picture: under the dark gradient of the page it stays dim enough
  * for the page to be read.
  */
 function drawNuke(context: CanvasRenderingContext2D, age: number, sight: Sight) {
   if (age < 0 || age >= NUKE_TIME) return;
-  const flash = age < 90 ? age / 90 : Math.exp(-(age - 90) / 750);
   const glowing = Math.min(1, age / 90) * (1 - age / NUKE_TIME) ** 1.5;
-  context.globalAlpha = 0.8 * flash;
+  context.globalAlpha = nukeWhitening(age);
   context.fillStyle = "#fff6e1";
   context.fillRect(sight.left, sight.top, sight.right - sight.left, sight.bottom - sight.top);
   context.globalAlpha = 1;
