@@ -28,6 +28,7 @@ import MoveControl from "../components/MoveControl";
 import PlayerList from "../components/PlayerList";
 import SayControl from "../components/SayControl";
 import Shop from "../components/Shop";
+import DefenseNotice from "../components/DefenseNotice";
 import Standings, { gameOutcome, rankOf } from "../components/Standings";
 import { TeamName, TeamPicker } from "../components/TeamMark";
 import WeaponControl from "../components/WeaponControl";
@@ -141,7 +142,10 @@ export default function Controller({
   /** Whether the player sets a shot now: what the classic mode has on one's own turn is done then. */
   const setting = volley !== null && !amReady && energy > 0;
   const acting = myTurn || setting;
-  const turnTime = useCountdown(turn ? turn.time : volley ? volley.time : null, state);
+  // The Auto Defense turn at the start of a round: its owners put up their shields, all at once, before the first shot
+  const defense = state?.defense ?? null;
+  const defending = defense !== null && self !== null && defense.owners.includes(self) && !defense.done.includes(self);
+  const turnTime = useCountdown(defense ? defense.time : turn ? turn.time : volley ? volley.time : null, state);
   const shopTime = useCountdown(state?.shop ? state.shop.time : null, state);
   // Ready in the shop, once an ad that may come before it is over: told only if the shop is still open then
   const phase = useRef(state?.phase);
@@ -158,15 +162,14 @@ export default function Controller({
   };
   useEffect(() => {
     // The phone tells that the turn has come, also to one who is looking at the big screen
-    if (acting) window.navigator.vibrate?.(200);
-  }, [acting]);
+    if (acting || defending) window.navigator.vibrate?.(200);
+  }, [acting, defending]);
   // The reload of the tank that is going on, as the server told it
   const [reload, setReload] = useState({ until: 0, time: 0 });
   /** The weapons of the player and the one the tank fires next, once the server has told them. */
   const [weapons, setWeapons] = useState<{
     selected: string;
     counts: Record<string, number>;
-    defense?: string;
     parachutes: { deployed: boolean; threshold: number };
   } | null>(null);
   // What the player last said, as the server showed it, for as long as the bubble is on the screen
@@ -261,7 +264,6 @@ export default function Controller({
       setWeapons({
         selected: message.selected,
         counts: message.counts,
-        defense: message.defense,
         parachutes: message.parachutes
       });
     } else if (message.type === "say" && message.id === selfNow.current) {
@@ -295,8 +297,11 @@ export default function Controller({
     needsTarget && (typeof target === "object" || targets.some((tank) => tank.id === target)) ? target : null;
   const markedAt = typeof aimedAt === "object" ? aimedAt : null;
   /** Why the fire button cannot be pressed now, if it cannot. */
-  const waiting =
-    turn && !myTurn
+  const waiting = defense
+    ? defending
+      ? undefined
+      : "Wait"
+    : turn && !myTurn
       ? "Wait"
       : synchronous && !setting
         ? amReady
@@ -313,6 +318,36 @@ export default function Controller({
     : setting
       ? `Set your shot and fire${clock}`
       : `${amReady ? "Ready: waiting" : "Waiting"} for ${waitedFor}${clock}`;
+  // In the Auto Defense turn: those who are still putting up their defences
+  const nameOf = (id: number) => state?.players.find((player) => player.id === id)?.name ?? "?";
+  const defenders = defense
+    ? defense.owners.filter((id) => !defense.done.includes(id) && state?.alive.includes(id))
+    : [];
+  // As short as the text of a turn: the bar of an online game has little room for it
+  const defenseText = defending
+    ? `Auto Defense${clock}`
+    : `${defenders.length === 1 ? `${nameOf(defenders[0])} defends` : `${defenders.length} players defend`}${clock}`;
+  /**
+   * The prompt of the Auto Defense turn, which is not to be missed: on the phone of a hotseat game, over the field of an
+   * online game, and in the inventory that opens for an owner.
+   */
+  const defenseNotice = (place: "phone" | "field" | "inventory", children?: React.ReactNode) =>
+    defense && (
+      <DefenseNotice
+        mine={defending}
+        waiting={
+          defenders.length === 1
+            ? `${nameOf(defenders[0])} is raising shields.`
+            : `${defenders.length} players are raising shields.`
+        }
+        time={turnTime}
+        place={place}
+      >
+        {children}
+      </DefenseNotice>
+    );
+  /** Ends the Auto Defense turn of the player: the fire button says Done in it. */
+  const done = () => api.send({ type: "done" });
 
   /** Fires the tank. The aim that was just set goes before the shot, not after it. */
   const fire = () => {
@@ -341,12 +376,13 @@ export default function Controller({
   /** Sets the parachutes deployed or passive, or their safety threshold. The server answers with how they are set. */
   const setParachutes = (change: { deployed?: boolean; threshold?: number }) =>
     api.send({ type: "parachutes", ...change });
-  // In the classic mode a shield or a battery is used only on the player's own turn, before the shot, as in the original
-  const canUseNow = energy > 0 && result === null && (state?.settings.turns === "live" || acting);
+  // In the classic mode a shield or a battery is used only on the player's own turn, before the shot, as in the
+  // original; and by the owners of Auto Defense in its turn at the start of a round, when nobody else acts
+  const canUseNow = energy > 0 && result === null && (defense ? defending : state?.settings.turns === "live" || acting);
 
   /** Retreats from the round: in the classic mode on the player's own turn before the shot, as everything else. */
   const retreat = () => api.send({ type: "retreat" });
-  const canRetreat = canUseNow && state?.phase === "playing";
+  const canRetreat = canUseNow && !defense && state?.phase === "playing";
   // The host of an online game, and the player of single player, can end the round with a Mass Kill
   const massKill =
     online && state?.host === self && state.phase === "playing" && result === null
@@ -379,7 +415,7 @@ export default function Controller({
   const fuel = weapons?.counts.fuel ?? 0;
   const mobile = state?.players.some((player) => player.id === self && canMove(player.tank)) ?? false;
   const canMoveNow =
-    mobile && fuel > 0 && energy > 0 && result === null && (state?.settings.turns === "live" || acting);
+    mobile && fuel > 0 && energy > 0 && result === null && !defense && (state?.settings.turns === "live" || acting);
 
   // In an online game, and in single player, the keys work as in the original (client/keys.ts)
   const canAim = online && state?.phase === "playing" && aim !== null && energy > 0 && result === null;
@@ -392,6 +428,23 @@ export default function Controller({
     if (!canMoveNow) setMoving(false);
   }, [canMoveNow]);
   const openInventory = useRef<(() => void) | null>(null);
+  const [inventoryOpen, setInventoryOpen] = useState(false);
+  const closeInventory = useRef<(() => void) | null>(null);
+  // The inventory opens by itself when the Auto Defense turn of the player starts, so that it is plain that the shields
+  // are put up now, and closes when the player is done or the turn is over. Once the shields are known: they may be
+  // told after the state of the room.
+  const autoOpened = useRef(false);
+  const hasShields = SHIELDS.some((item) => (weapons?.counts[item.id] ?? 0) > 0);
+  useEffect(() => {
+    if (defending && hasShields && !autoOpened.current && openInventory.current) {
+      autoOpened.current = true;
+      openInventory.current();
+    } else if (!defending && autoOpened.current) {
+      autoOpened.current = false;
+      closeInventory.current?.();
+    }
+    // The list is there once the aim is: the bar of an online game shows the controls with it
+  }, [defending, hasShields, aim !== null]);
   const keys = useRef<(event: KeyboardEvent) => void>(() => {});
   keys.current = (event) => {
     // The System Menu opens also for a player whose tank is gone: the host may still want its Mass Kill
@@ -414,7 +467,13 @@ export default function Controller({
       case "power":
         return changeAim({ power: Math.min(energy * 10, Math.max(MIN_POWER, aim.power + action.by)) });
       case "fire":
-        if (!event.repeat && (!turn || myTurn) && (!synchronous || setting) && reload.until <= performance.now()) {
+        if (
+          !event.repeat &&
+          !defense &&
+          (!turn || myTurn) &&
+          (!synchronous || setting) &&
+          reload.until <= performance.now()
+        ) {
           fire();
         }
         return;
@@ -535,6 +594,20 @@ export default function Controller({
         : "lost";
   useMusic(online ? trackOf(state?.phase, ending, storm) : null);
 
+  // The accessories on the phone of a hotseat game, which are buttons of their own and not behind an Inventory button
+  const gear = weapons && (
+    <GearControl
+      counts={weapons.counts}
+      energy={energy}
+      shield={shield}
+      onUse={useItem}
+      onLower={lowerShield}
+      parachutes={weapons.parachutes}
+      onParachutes={setParachutes}
+      disabled={!canUseNow}
+    />
+  );
+
   if (problem) {
     return (
       <section className="view">
@@ -617,38 +690,59 @@ export default function Controller({
                   onParachutes={setParachutes}
                   disabled={!canUseNow}
                   opener={openInventory}
+                  closer={closeInventory}
+                  notice={defending ? defenseNotice("inventory") : undefined}
+                  onOpenChange={setInventoryOpen}
                 />
               )}
               {mobile && fuel > 0 && (
                 <MoveControl fuel={fuel} disabled={!canMoveNow} active={isMoving} onMove={moveTank} />
               )}
-              <FireControl reloadedAt={reload.until} reloadTime={reload.time} waiting={waiting} onFire={fire} />
+              <FireControl
+                reloadedAt={reload.until}
+                reloadTime={reload.time}
+                waiting={waiting}
+                {...(defending ? { label: "Done", onFire: done } : { onFire: fire })}
+              />
             </div>
           )}
           {state.settings.turns === "classic" && (
             <p
-              className={`bar__turn${myTurn ? " bar__turn--mine" : ""}`}
+              className={`bar__turn${myTurn || defending ? " bar__turn--mine" : ""}`}
               role="status"
               aria-label="Turn"
-              hidden={!turn || result !== null}
+              hidden={(!turn && !defense) || result !== null}
             >
-              {turn
-                ? myTurn
-                  ? `Your turn${turnTime ? ` · ${turnTime}` : ""}`
-                  : turn.player === me.id
-                    ? "Your shot is on its way"
-                    : `${name(turn.player)} is aiming`
-                : "\u00a0"}
+              {defense
+                ? defenseText
+                : turn
+                  ? myTurn
+                    ? `Your turn${turnTime ? ` · ${turnTime}` : ""}`
+                    : turn.player === me.id
+                      ? "Your shot is on its way"
+                      : `${name(turn.player)} is aiming`
+                  : "\u00a0"}
             </p>
           )}
           {synchronous && (
             <p
-              className={`bar__turn${setting ? " bar__turn--mine" : ""}`}
+              className={`bar__turn${setting || defending ? " bar__turn--mine" : ""}`}
               role="status"
               aria-label="Turn"
               hidden={state.phase !== "playing" || result !== null}
             >
-              {volleyText}
+              {defense ? defenseText : volleyText}
+            </p>
+          )}
+          {/* The live mode has no turns: only the Auto Defense turn is told */}
+          {state.settings.turns === "live" && defense && (
+            <p
+              className={`bar__turn${defending ? " bar__turn--mine" : ""}`}
+              role="status"
+              aria-label="Turn"
+              hidden={result !== null}
+            >
+              {defenseText}
             </p>
           )}
           {/* Leaving, the whole screen and the sound: small pictures at the end of the bar, so that no
@@ -671,6 +765,8 @@ export default function Controller({
         {/* The standings of a round that is over are laid over the field: nothing under it moves */}
         <div className="online__field">
           {field?.(targeting)}
+          {/* The open inventory of an owner has the prompt of the Auto Defense turn itself */}
+          {!result && energy > 0 && !(defending && inventoryOpen) && defenseNotice("field")}
           {notice !== null && (
             <p className="online__notice" role="status">
               {notice}
@@ -746,6 +842,8 @@ export default function Controller({
       {/* When a round is over the tank has nothing to do: its controls come back with the next round */}
       {state.phase === "playing" && aim && energy > 0 && !result && (
         <>
+          {/* In the Auto Defense turn the shields of an owner are in the prompt, first on the phone: they are what is done now */}
+          {defenseNotice("phone", defending && gear)}
           {turn && (
             <p className={`controller__turn${myTurn ? " controller__turn--mine" : ""}`} role="status" aria-label="Turn">
               {myTurn
@@ -755,7 +853,7 @@ export default function Controller({
                   : `${state.players.find((player) => player.id === turn.player)?.name ?? "?"} is aiming`}
             </p>
           )}
-          {synchronous && (
+          {synchronous && !defense && (
             <p
               className={`controller__turn${setting ? " controller__turn--mine" : ""}`}
               role="status"
@@ -794,19 +892,13 @@ export default function Controller({
           )}
           <ContactControl count={triggers} armed={triggered} onArm={setContact} />
           {mobile && fuel > 0 && <MoveControl fuel={fuel} disabled={!canMoveNow} onMove={moveTank} />}
-          <FireControl reloadedAt={reload.until} reloadTime={reload.time} waiting={waiting} onFire={fire} />
-          {weapons && (
-            <GearControl
-              counts={weapons.counts}
-              energy={energy}
-              shield={shield}
-              onUse={useItem}
-              onLower={lowerShield}
-              parachutes={weapons.parachutes}
-              onParachutes={setParachutes}
-              disabled={!canUseNow}
-            />
-          )}
+          <FireControl
+            reloadedAt={reload.until}
+            reloadTime={reload.time}
+            waiting={waiting}
+            {...(defending ? { label: "Done", onFire: done } : { onFire: fire })}
+          />
+          {!defending && gear}
           <SayControl onSay={(text) => api.send({ type: "say", text })} />
           {said !== undefined && (
             <p className="note" role="status">
@@ -832,8 +924,6 @@ export default function Controller({
             interest={state.settings.interest}
             earned={me.interest}
             prices={state.shop.prices}
-            defense={weapons?.defense ?? null}
-            onDefense={(shield) => api.send({ type: "defense", shield })}
             onBuy={(weapon) => {
               trackShop(room, state.round, gameMode(state.mode));
               api.send({ type: "buy", weapon });

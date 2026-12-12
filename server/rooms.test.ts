@@ -12,6 +12,7 @@ import {
   SHOTS_INTERVAL,
   TankType,
   TURN_TIME,
+  DEFENSE_TIME,
   WALL_MODES,
   WRONG_CODES_PERIOD,
   defaultSettings
@@ -143,6 +144,7 @@ describe("Rooms", () => {
         round: 0,
         turn: null,
         volley: null,
+        defense: null,
         wind: 0,
         walls: "none",
         alive: [],
@@ -3181,36 +3183,154 @@ describe("Rooms", () => {
       expect(last(cid, "weapons").counts).toEqual({ "contact-trigger": 25 });
     });
 
-    it("sells Auto Defense by the rounds left, and puts up the chosen shield by itself at the start of each round", () => {
+    it("sells Auto Defense by the rounds left, and gives its owners a turn of their own before the first shot", () => {
       const { screen, players } = startGame(100000);
-      const [ann, bob] = players;
-      // Nobody can choose a shield without it
-      rooms.handle(ann, { type: "defense", shield: "shield" });
-      expect(errors(ann)).toEqual([{ type: "error", code: "no-weapon", re: "defense" }]);
-      ann.messages.length = 0;
-
+      const [ann, bob, cid] = players;
       // Three rounds left at 5 %: 1,500 + 1,428.57 + 1,360.54, as the original counts it
       rooms.handle(ann, { type: "buy", weapon: "auto-defense" });
       expect(money(screen, 0)).toBe(100000 - 4289);
       rooms.handle(ann, { type: "buy", weapon: "auto-defense" });
       expect(errors(ann)).toEqual([{ type: "error", code: "too-many", re: "buy" }]);
       ann.messages.length = 0;
-      rooms.handle(ann, { type: "defense", shield: "battery" });
-      expect(errors(ann)).toEqual([{ type: "error", code: "no-weapon", re: "defense" }]);
-      rooms.handle(ann, { type: "defense", shield: "heavy-shield" });
-      expect(last(ann, "weapons").defense).toBe("heavy-shield");
       rooms.handle(ann, { type: "buy", weapon: "heavy-shield" });
+      rooms.handle(bob, { type: "buy", weapon: "auto-defense" });
+      rooms.handle(bob, { type: "buy", weapon: "shield" });
+      rooms.handle(cid, { type: "buy", weapon: "shield" });
+      // There is nothing to say in the shop: the turn is not there yet
+      rooms.handle(ann, { type: "done" });
+      expect(errors(ann)).toEqual([{ type: "error", code: "wrong-phase", re: "done" }]);
+      ann.messages.length = 0;
       for (const player of players) rooms.handle(player, { type: "ready" });
       expect(state(screen).phase).toBe("playing");
 
-      // The Heavy Shield is up when the round starts, and one of the two is used
+      // No shield goes up by itself: the owners have the turn, with the field shown
+      expect(last(ann, "energy")).toEqual({ type: "energy", energy: 100, shield: 0 });
+      expect(last(screen, "field").field.tanks.every((tank) => tank.shield === 0)).toBe(true);
+      expect(state(screen).defense).toEqual({ time: DEFENSE_TIME, owners: [0, 1], done: [] });
+      expect(state(screen).turn).toBeNull();
+
+      // Nobody fires in it, not even in the live mode, and the others do not use their accessories
+      for (const who of [ann, cid]) rooms.handle(who, { type: "fire" });
+      rooms.handle(cid, { type: "use", item: "shield" });
+      rooms.handle(cid, { type: "done" });
+      rooms.handle(ann, { type: "move", direction: 1 });
+      rooms.handle(ann, { type: "retreat" });
+      expect(errors(ann)).toEqual([
+        { type: "error", code: "not-your-turn", re: "fire" },
+        { type: "error", code: "not-your-turn", re: "move" },
+        { type: "error", code: "not-your-turn", re: "retreat" }
+      ]);
+      expect(errors(cid)).toEqual([
+        { type: "error", code: "not-your-turn", re: "fire" },
+        { type: "error", code: "not-your-turn", re: "use" },
+        { type: "error", code: "not-allowed", re: "done" }
+      ]);
+      expect(all(screen, "shots")).toEqual([]);
+      ann.messages.length = 0;
+
+      // A shield that an owner puts up shows on the field at once, for the others to answer
+      rooms.handle(ann, { type: "use", item: "heavy-shield" });
+      expect(errors(ann)).toEqual([]);
       expect(last(ann, "energy")).toEqual({ type: "energy", energy: 100, shield: 200 });
-      expect(last(screen, "field").field.tanks.find((tank) => tank.id === 0)).toMatchObject({ shield: 200 });
+      expect(last(screen, "terrain").tanks.find((tank) => tank.id === 0)).toMatchObject({ shield: 200 });
       expect(last(ann, "weapons").counts).toEqual({ "auto-defense": 1, "heavy-shield": 1 });
-      expect(last(bob, "energy")).toEqual({ type: "energy", energy: 100, shield: 0 });
       // It is not an accessory that is used in a round
       rooms.handle(ann, { type: "use", item: "auto-defense" });
-      expect(errors(ann)).toContainEqual({ type: "error", code: "no-weapon", re: "use" });
+      expect(errors(ann)).toEqual([{ type: "error", code: "no-weapon", re: "use" }]);
+      ann.messages.length = 0;
+
+      // Once done, an owner does no more in the turn; it goes on for those who are not done
+      rooms.handle(ann, { type: "done" });
+      expect(state(screen).defense).toMatchObject({ owners: [0, 1], done: [0] });
+      rooms.handle(ann, { type: "lower" });
+      expect(errors(ann)).toEqual([{ type: "error", code: "not-your-turn", re: "lower" }]);
+      rooms.handle(bob, { type: "use", item: "shield" });
+      expect(last(screen, "terrain").tanks.find((tank) => tank.id === 1)).toMatchObject({ shield: 100 });
+
+      // When every owner is done the turns of shooting begin, before the time is out
+      rooms.handle(bob, { type: "done" });
+      expect(state(screen).defense).toBeNull();
+      rooms.handle(cid, { type: "fire" });
+      expect(errors(cid)).toHaveLength(3);
+      vi.advanceTimersByTime(SHOTS_INTERVAL);
+      expect(all(screen, "shots").length).toBeGreaterThan(0);
+    });
+
+    it("begins the turns of the classic mode when the time of the Auto Defense turn is out", () => {
+      const { screen, players } = startGame(100000, { turns: "classic" });
+      const [ann] = players;
+      rooms.handle(ann, { type: "buy", weapon: "auto-defense" });
+      rooms.handle(ann, { type: "buy", weapon: "shield" });
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      expect(state(screen).defense).toEqual({ time: DEFENSE_TIME, owners: [0], done: [] });
+      expect(state(screen).turn).toBeNull();
+
+      vi.advanceTimersByTime(DEFENSE_TIME - 1);
+      expect(state(screen).defense).not.toBeNull();
+      vi.advanceTimersByTime(1);
+      expect(state(screen).defense).toBeNull();
+      // The first turn has all of its time: the clock did not run in the Auto Defense turn
+      expect(state(screen).turn).toMatchObject({ time: TURN_TIME });
+    });
+
+    it("does not wait in the Auto Defense turn for an owner who is away, and then opens the volley", () => {
+      const { screen, players } = startGame(100000, { turns: "synchronous" });
+      const [ann, bob] = players;
+      for (const who of [ann, bob]) {
+        rooms.handle(who, { type: "buy", weapon: "auto-defense" });
+        rooms.handle(who, { type: "buy", weapon: "shield" });
+      }
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      expect(state(screen).defense).toMatchObject({ owners: [0, 1] });
+      expect(state(screen).volley).toBeNull();
+
+      rooms.disconnect(bob);
+      expect(state(screen).defense).not.toBeNull();
+      rooms.handle(ann, { type: "done" });
+      expect(state(screen).defense).toBeNull();
+      expect(state(screen).volley).toEqual({ time: TURN_TIME, ready: [] });
+    });
+
+    it("has no Auto Defense turn for an owner with no shield, and ends it when an owner has put up its last one", () => {
+      const { screen, players } = startGame(100000, { turns: "classic" });
+      const [ann, bob] = players;
+      // Ann has no shield, so nothing to decide; Bob has a bundle of Shields
+      rooms.handle(ann, { type: "buy", weapon: "auto-defense" });
+      rooms.handle(bob, { type: "buy", weapon: "auto-defense" });
+      rooms.handle(bob, { type: "buy", weapon: "shield" });
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      expect(state(screen).defense).toEqual({ time: DEFENSE_TIME, owners: [1], done: [] });
+
+      // Putting up the last shield is all there is to do: the turn ends at once, without Done
+      const counts = last(bob, "weapons").counts;
+      for (let left = counts.shield; left > 0; left--) rooms.handle(bob, { type: "use", item: "shield" });
+      expect(state(screen).defense).toBeNull();
+      expect(state(screen).turn).toMatchObject({ time: TURN_TIME });
+
+      // With no owner who has a shield there is no Auto Defense turn at all
+      const next = startGame(100000, { turns: "classic" });
+      rooms.handle(next.players[0], { type: "buy", weapon: "auto-defense" });
+      for (const player of next.players) rooms.handle(player, { type: "ready" });
+      expect(state(next.screen).defense).toBeNull();
+      expect(state(next.screen).turn).toMatchObject({ time: TURN_TIME });
+    });
+
+    it("ends the Auto Defense turn with the round, when the others leave in it", () => {
+      const { screen, players } = startGame(100000, { turns: "classic" });
+      const [ann, bob, cid] = players;
+      rooms.handle(ann, { type: "buy", weapon: "auto-defense" });
+      rooms.handle(ann, { type: "buy", weapon: "shield" });
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      expect(state(screen).defense).not.toBeNull();
+
+      rooms.handle(bob, { type: "leave" });
+      rooms.handle(cid, { type: "leave" });
+      untilStill();
+      expect(last(screen, "roundOver").winner).toBe(0);
+      expect(state(screen).defense).toBeNull();
+      // Its timer does not start a turn in the pause after the round
+      vi.advanceTimersByTime(DEFENSE_TIME);
+      expect(state(screen).turn).toBeNull();
     });
 
     it("sells only the weapons of the arms level of the room", () => {
