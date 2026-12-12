@@ -13,6 +13,11 @@ export type Route =
   | { view: "privacy" }
   /** A trial of the icons of the weapons without pixels, beside the pixels (issue 145). Not linked from anywhere. */
   | { view: "symbols" }
+  /**
+   * A trial of the look of the user interface (issue 220): every part as it is now, beside alternatives. Not linked
+   * from anywhere. With a frame it is one panel alone in one look, for showing it as wide as a phone.
+   */
+  | { view: "ui"; frame?: UiFrame }
   /** The lobby of the online games: the public games that wait for players, and the way to a new one. */
   | { view: "online" }
   /** Setting up a new online game. */
@@ -28,6 +33,10 @@ export type Route =
   /** An online player: the playing field and the controls on the same device. */
   | { view: "play"; room: string };
 
+/** The panels the trial of the look shows alone, each in one look: "bar-b" is the bar of a round in look B. */
+export const UI_FRAMES = ["bar-current", "bar-b", "bar-c"] as const;
+export type UiFrame = (typeof UI_FRAMES)[number];
+
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** The route of a hash, e.g. "#/screen/abc". An unknown one is the front page. */
@@ -37,6 +46,11 @@ export function parseRoute(hash: string): Route {
   if (view === "changelog" && !id && rest.length === 0) return { view: "changelog" };
   if (view === "privacy" && !id && rest.length === 0) return { view: "privacy" };
   if (view === "symbols" && !id && rest.length === 0) return { view: "symbols" };
+  if (view === "ui" && rest.length === 0) {
+    if (id === undefined || id === "") return { view: "ui" };
+    const frame = UI_FRAMES.find((each) => each === id);
+    return frame ? { view: "ui", frame } : { view: "home" };
+  }
   if (view === "hotseat" && !id && rest.length === 0) return { view: "hotseat" };
   if (view === "online" && rest.length === 0) {
     if (id === undefined || id === "") return { view: "online" };
@@ -57,6 +71,7 @@ export function toHash(route: Route): string {
   if (route.view === "changelog") return "#/changelog";
   if (route.view === "privacy") return "#/privacy";
   if (route.view === "symbols") return "#/symbols";
+  if (route.view === "ui") return route.frame ? `#/ui/${route.frame}` : "#/ui";
   if (route.view === "online") return "#/online";
   if (route.view === "new") return "#/online/new";
   if (route.view === "hotseat") return "#/hotseat";
