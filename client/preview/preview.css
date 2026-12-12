@@ -1,0 +1,772 @@
+/* The trial of the look of the user interface (issue 220, the page #/ui). Three things are here:
+   1. the layout of the trial page itself;
+   2. the states of the current look held still (ui-hover, ui-focus, ui-pressed), under .ui-current;
+   3. the two alternatives, under .ui-b and .ui-c;
+   4. the torn corner of a plate, which goes with any look.
+   This file is loaded only with the trial page, and every rule in it is under a class that only that page has:
+   the game does not change. */
+
+/* ───── 1. The page ───── */
+
+.ui {
+  /* The underside of the plate, on the teeth that are bent back, and the bare metal of the cut edge */
+  --torn-under-light: #8d929b;
+  --torn-under: #5b6069;
+  --torn-under-dark: #3d4149;
+  --torn-edge: #f4f5f7;
+  align-self: center;
+  width: 100%;
+  max-width: 110rem;
+  margin: 0 auto;
+  padding: 0 0.5rem 4rem;
+}
+
+.ui > h2,
+.ui__part > h3 {
+  margin: 0 0 0.5rem;
+  color: #e8a020;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ui__part {
+  margin-top: 2.5rem;
+}
+
+.ui__note,
+.ui__about {
+  max-width: 60rem;
+  margin: 0 0 0.75rem;
+  color: var(--dim);
+  line-height: 1.5;
+}
+
+.ui__about {
+  padding-left: 1.2rem;
+}
+
+.ui__about strong {
+  color: var(--text);
+  font-weight: 400;
+}
+
+.ui__switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+/* The looks side by side, and under each other where there is no room */
+.ui__looks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .ui__looks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ui__look > h4 {
+  margin: 0 0 0.4rem;
+  color: var(--text);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+
+.ui .ui__cell {
+  position: relative;
+  max-width: none;
+  margin: 0;
+  padding: 1.25rem;
+}
+
+/* The dark of a field, for what is laid over a game */
+.ui__cell--field {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  border: 1px solid #2a2c33;
+  background: linear-gradient(180deg, #0b1030, #241a3a 70%, #3a2416);
+}
+
+.ui__cell h5 {
+  margin: 1.1rem 0 0.4rem;
+  color: var(--ink-dim);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.ui__cell h5:first-child {
+  margin-top: 0;
+}
+
+.ui__samples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.9rem 1rem;
+}
+
+.ui__sample {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin: 0;
+}
+
+.ui__sample figcaption {
+  color: var(--ink-dim);
+  font-size: 0.7rem;
+}
+
+.ui__cell > .stepper,
+.ui__cell > .controller__turn {
+  margin: 0 0 0.6rem;
+}
+
+.ui__rows {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.ui__page {
+  padding: 0.75rem;
+}
+
+.ui__torn {
+  min-height: 9rem;
+  padding-right: 4rem;
+}
+
+/* What the game lays over its field stays in its place on this page */
+.ui .game__turn,
+.ui .game__notice,
+.ui .game__result,
+.ui .online__notice,
+.ui .online__eliminated {
+  position: static;
+  margin: 0;
+  transform: none;
+  animation: none;
+}
+
+.ui .app__mismatch {
+  align-self: stretch;
+}
+
+.ui__panels {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.ui__panels > .view {
+  position: relative;
+}
+
+/* A picture behind the panels, as the front page has one: the picture of the front page stands in for pictures of
+   the pages themselves. The panels of the alternatives let a little of it through */
+.ui__panels--picture {
+  padding: 2rem 1.5rem;
+  background:
+    linear-gradient(180deg, rgba(8, 8, 14, 0.35), rgba(8, 8, 14, 0.75)),
+    url("../assets/front.jpg") center / cover no-repeat;
+}
+
+.ui__panels--picture:is(.ui-b, .ui-c) > .view {
+  background: var(--ui-face-glass);
+  backdrop-filter: blur(14px) saturate(1.2);
+}
+
+/* Room for the torn corner under the settings */
+.ui__panels > .lobby {
+  padding-bottom: 4.5rem;
+}
+
+/* On its own page the settings fill the height of the window and scroll inside it: here they are shown whole */
+.ui__panels :is(.home__online, .screen__controls, .settings, .settings__page) {
+  flex: none;
+  height: auto;
+  max-height: none;
+  overflow: visible;
+}
+
+.ui__frames {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+}
+
+.ui__frame {
+  margin: 0;
+}
+
+.ui__frame figcaption {
+  margin-bottom: 0.4rem;
+  color: var(--text);
+}
+
+/* A frame is as wide as a phone in the pixels of the page, whatever the size of the text */
+.ui__frame iframe {
+  display: block;
+  width: 390px;
+  max-width: 100%;
+  height: 300px;
+  border: 1px solid #3a3d45;
+  background: #121318;
+}
+
+/* A frame shows its panel alone: not the top of the page */
+.app:has(.ui--frame) .app__header {
+  display: none;
+}
+
+.ui--frame {
+  padding: 0;
+}
+
+.ui__sky {
+  min-height: 8rem;
+  background: linear-gradient(180deg, #0b1030, #241a3a 70%, #3a2416);
+}
+
+/* ───── 2. The states of the current look, held still ───── */
+
+.ui-current .button.ui-pressed:not(.button--primary) {
+  border-color: var(--metal-dark) var(--metal-light) var(--metal-light) var(--metal-dark);
+  background: linear-gradient(180deg, #7d828b, #9a9fa8);
+}
+
+.ui-current .button--primary.ui-pressed {
+  border-color: #6b4a08 #ffe9a8 #ffe9a8 #6b4a08;
+  background: linear-gradient(180deg, #b8821a, #d9a233);
+}
+
+/* The ring the browser draws by itself: the current look has no ring of its own */
+.ui-current .ui-focus {
+  outline: 1px auto Highlight;
+  outline: 1px auto -webkit-focus-ring-color;
+}
+
+/* ───── 3. The alternatives ─────
+   Both start from the original game and not from the metal of now: its grey face with a light and a dark edge,
+   black text, sunken boxes for the rows and the values, and an arrow that points at what is chosen. They are that
+   made in 2026: smooth letters, soft corners, soft shadows. The fire and the steel of the new logo (issue 217) are
+   the accents. What both share comes first, with the values that differ as variables; then B and C set them. */
+
+.ui-b,
+.ui-c {
+  --ui-ring: 0 0 0 0 transparent;
+  /* The colours the game's own rules read, so that what is not named below follows the look too */
+  --ink: var(--ui-text);
+  --ink-dim: var(--ui-dim);
+  --metal-light: var(--ui-line);
+  --metal-dark: var(--ui-line);
+  --metal-shade: var(--ui-line);
+  --lamp: var(--ui-well-text);
+  --lamp-amber: var(--ui-accent);
+  /* The font chosen in issue 218. Until it is in the game, the font of the system stands in for it */
+  font-family:
+    "Oxanium",
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Plates: one soft face. The border of now stays, unseen, so that nothing changes its size: the line is a shadow */
+:is(.ui-b, .ui-c) :is(.view, .ask__plate, .game__result, .bar, .game__notice, .online__rest, .online .bar) {
+  --text: var(--ui-text);
+  --dim: var(--ui-dim);
+  --error: var(--ui-error);
+  border: 2px solid transparent;
+  border-radius: var(--ui-radius);
+  background: var(--ui-face);
+  background-origin: border-box;
+  box-shadow: var(--ui-face-shadow);
+  color: var(--ui-text);
+}
+
+:is(.ui-b, .ui-c) :is(.bar, .game__notice, .online__rest, .online .bar) {
+  border-radius: var(--ui-radius-small);
+}
+
+/* The bar of a round is across the whole window, as the status bar of the original: it has no corners to round */
+:is(.ui-b, .ui-c) .online .bar {
+  border-radius: 0;
+  box-shadow: var(--ui-bar-shadow);
+}
+
+:is(.ui-b, .ui-c) .view a:not(.button) {
+  color: var(--ui-link);
+}
+
+:is(.ui-b, .ui-c) .view :is(h2, h3) {
+  font-weight: 700;
+}
+
+:is(.ui-b, .ui-c) :is(.standings li, .players__player, .home__games li) {
+  border-bottom-color: var(--ui-line);
+  box-shadow: none;
+}
+
+/* Keys: raised a little from the face, as the buttons of the original, with a soft edge */
+:is(.ui-b, .ui-c) :is(.button, .online .bar .button) {
+  position: relative;
+  border: 2px solid transparent;
+  border-radius: var(--ui-radius-small);
+  background: var(--ui-key);
+  background-origin: border-box;
+  box-shadow: var(--ui-key-shadow), var(--ui-ring);
+  color: var(--ui-key-text);
+  font-weight: 700;
+  text-shadow: none;
+  transition:
+    transform 70ms ease-out,
+    box-shadow 70ms ease-out,
+    background-color 70ms ease-out;
+}
+
+@media (hover: hover) {
+  :is(.ui-b, .ui-c) :is(.button, .online .bar .button):hover:not(:disabled) {
+    filter: brightness(var(--ui-hover));
+  }
+}
+
+:is(.ui-b, .ui-c) :is(.button, .online .bar .button).ui-hover {
+  filter: brightness(var(--ui-hover));
+}
+
+:is(.ui-b, .ui-c) :is(.button, .online .bar .button):is(:active, .ui-pressed):not(:disabled) {
+  border-color: transparent;
+  background: var(--ui-key-down);
+  background-origin: border-box;
+  box-shadow: var(--ui-key-shadow-down), var(--ui-ring);
+  transform: translateY(1px);
+}
+
+/* What starts things has the fire of the logo */
+:is(.ui-b, .ui-c) :is(.button, .online .bar .button).button--primary {
+  background: linear-gradient(180deg, #ffdc6e 0%, #ffab2e 55%, #f58a12 100%);
+  background-origin: border-box;
+  box-shadow:
+    inset 0 0 0 1px rgba(120, 50, 0, 0.55),
+    inset 0 1px 0 1px rgba(255, 255, 255, 0.55),
+    var(--ui-key-drop),
+    var(--ui-ring);
+  color: #1a0f08;
+}
+
+:is(.ui-b, .ui-c) :is(.button, .online .bar .button).button--primary:is(:active, .ui-pressed):not(:disabled) {
+  background: linear-gradient(180deg, #e98a14, #f7a52c);
+  background-origin: border-box;
+  box-shadow:
+    inset 0 0 0 1px rgba(120, 50, 0, 0.6),
+    inset 0 2px 4px rgba(120, 50, 0, 0.5),
+    var(--ui-ring);
+}
+
+/* Chosen: the key is down and filled, and the arrow of the original points at it */
+:is(.ui-b, .ui-c) :is(.button, .online .bar .button).button--chosen {
+  border-color: transparent;
+  background: var(--ui-chosen);
+  background-origin: border-box;
+  box-shadow: var(--ui-chosen-shadow), var(--ui-ring);
+  color: var(--ui-chosen-text);
+}
+
+/* A key that cannot be pressed is flat on the face. Its text keeps a contrast one can read, where the look of now
+   fades the whole key */
+:is(.ui-b, .ui-c) :is(.button, .online .bar .button):disabled {
+  background: var(--ui-key-off);
+  box-shadow: inset 0 0 0 1px var(--ui-line-soft);
+  color: var(--ui-key-off-text);
+  opacity: 1;
+}
+
+/* The arrow that points at what is chosen, as in the lists of the original: a choice is not told by colour alone.
+   Its room is there on what is not chosen too, so that nothing moves when the choice changes */
+:is(.ui-b, .ui-c) :is(.button[aria-pressed], .settings__tab, .shop__tab)::before {
+  content: "";
+  display: inline-block;
+  flex: none;
+  width: 0.5em;
+  height: 0.7em;
+  margin-right: 0.35em;
+  margin-left: -0.15em;
+  background: var(--ui-accent);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  opacity: 0;
+}
+
+:is(.ui-b, .ui-c) :is(.button[aria-pressed="true"], .settings__tab--chosen, .shop__tab--chosen)::before {
+  opacity: 1;
+}
+
+/* A key that is only a picture has a mark in its corner instead */
+:is(.ui-b, .ui-c) .button--icon[aria-pressed]::before {
+  position: absolute;
+  top: 0.14rem;
+  right: 0.14rem;
+  width: 0.34rem;
+  height: 0.34rem;
+  margin: 0;
+  border-radius: 50%;
+  clip-path: none;
+}
+
+/* The focus of the keyboard: a ring with another around it, so that it shows on any face */
+:is(.ui-b, .ui-c) :is(.button, input, select, .settings__tab, .shop__tab, .arms__button):is(:focus-visible, .ui-focus) {
+  --ui-ring: 0 0 0 7px var(--ui-focus-halo);
+  outline: 3px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+/* Sunken boxes, as the rows and the values of the original: the fields to write in and the values to read */
+:is(.ui-b, .ui-c)
+  :is(
+    input,
+    select,
+    .bar__value,
+    .aim__value,
+    .shop__money,
+    .weapon__select,
+    .controller__turn,
+    .game__turn,
+    .online__notice,
+    .online__eliminated
+  ),
+:is(.ui-b, .ui-c) :is(.stepper, .settings-summary) :is(output, li) {
+  border: 2px solid transparent;
+  border-radius: var(--ui-radius-small);
+  background: var(--ui-well);
+  background-origin: border-box;
+  box-shadow: var(--ui-well-shadow), var(--ui-ring);
+  color: var(--ui-well-text);
+  text-shadow: none;
+}
+
+:is(.ui-b, .ui-c) :is(.stepper output, .aim__value, .shop__money, .bar__value output) {
+  font-weight: 700;
+}
+
+:is(.ui-b, .ui-c) :is(.bar__value small, .aim__label, .shop__money span, .game__turn span, .controller__turn) {
+  color: var(--ui-well-dim);
+}
+
+:is(.ui-b, .ui-c) input::placeholder {
+  color: var(--ui-well-dim);
+}
+
+:is(.ui-b, .ui-c) :is(input, select):disabled {
+  color: var(--ui-well-dim);
+}
+
+/* The status bar of the original has no boxes: its values are plain text on its face */
+:is(.ui-b, .ui-c) .online .bar :is(.bar__value, .weapon__select, .bar__turn) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ui-text);
+}
+
+:is(.ui-b, .ui-c) .online .bar .bar__value small {
+  color: var(--ui-dim);
+}
+
+/* The weapon of the bar: its name is plain text too, and it opens the list of the weapons */
+:is(.ui-b, .ui-c) :is(.arms__button, .online .bar .arms__button, .bar__max) {
+  border-color: transparent;
+  color: var(--ui-text);
+}
+
+/* The icons of the weapons are drawn in black, as in the original: on a dark face each has a chip of the grey of
+   the original under it */
+.ui-c :is(.shop__items li > .icon, .arms__button .icon) {
+  border-radius: 0.2rem;
+  background: #c6c8cd;
+  box-shadow: 0 0 0 0.12rem #c6c8cd;
+}
+
+/* One's own turn: lit, with a ring that breathes while the game waits for the player */
+:is(.ui-b, .ui-c) :is(.bar__turn--mine, .controller__turn--mine, .online .bar .bar__turn--mine) {
+  position: relative;
+  border-radius: var(--ui-radius-small);
+  background: var(--ui-turn);
+  box-shadow: none;
+  color: var(--ui-turn-text);
+  font-weight: 700;
+}
+
+:is(.ui-b, .ui-c) :is(.bar__turn--mine, .controller__turn--mine, .button.ui-waiting)::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  box-shadow: 0 0 0 3px var(--ui-pulse);
+  pointer-events: none;
+}
+
+.ui--life :is(.ui-b, .ui-c) :is(.bar__turn--mine, .controller__turn--mine, .button.ui-waiting)::after,
+.ui--life:is(.ui-b, .ui-c) :is(.bar__turn--mine, .controller__turn--mine)::after {
+  animation: ui-breathe 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes ui-breathe {
+  from {
+    opacity: 0.1;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* The lamp of the connection: a full green one, or an empty red ring. Not told by the colour alone */
+:is(.ui-b, .ui-c) .connection__light {
+  background: transparent;
+  box-shadow: inset 0 0 0 0.18rem var(--ui-error);
+}
+
+:is(.ui-b, .ui-c) .connection__light--on {
+  background: var(--ui-ok);
+  box-shadow: 0 0 0 0.15rem color-mix(in srgb, var(--ui-ok) 30%, transparent);
+}
+
+.ui--life :is(.ui-b, .ui-c) .connection__light:not(.connection__light--on) {
+  animation: ui-blink 1.6s steps(1, end) infinite;
+}
+
+@keyframes ui-blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* Tabs: names on the face, and the chosen one is one with the page under it, under a strip of the accent */
+:is(.ui-b, .ui-c) :is(.settings__tab, .shop__tab) {
+  border: 2px solid transparent;
+  border-bottom: 0;
+  border-radius: var(--ui-radius-small) var(--ui-radius-small) 0 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ui-dim);
+  font-weight: 700;
+}
+
+:is(.ui-b, .ui-c) :is(.settings__tab, .shop__tab).ui-hover {
+  color: var(--ui-text);
+}
+
+@media (hover: hover) {
+  :is(.ui-b, .ui-c) :is(.settings__tab, .shop__tab):hover {
+    color: var(--ui-text);
+  }
+}
+
+:is(.ui-b, .ui-c) :is(.settings__tab--chosen, .shop__tab--chosen) {
+  background: var(--ui-page);
+  box-shadow:
+    inset 0 3px 0 var(--ui-accent),
+    inset 1px 0 0 var(--ui-line-soft),
+    inset -1px 0 0 var(--ui-line-soft);
+  color: var(--ui-text);
+}
+
+:is(.ui-b, .ui-c) :is(.settings__page, .shop__pages) {
+  border-color: transparent;
+  border-radius: 0 var(--ui-radius-small) var(--ui-radius-small) var(--ui-radius-small);
+  background: var(--ui-page);
+  box-shadow: inset 0 0 0 1px var(--ui-line-soft);
+}
+
+/* The rows of the shop are sunken boxes, as in the original */
+:is(.ui-b, .ui-c) .shop__items li {
+  border-color: transparent;
+  border-radius: var(--ui-radius-small);
+  background: var(--ui-row);
+  box-shadow: inset 0 0 0 1px var(--ui-line-soft);
+  color: var(--ui-text);
+}
+
+:is(.ui-b, .ui-c) .shop__items .shop__name {
+  color: var(--ui-text);
+}
+
+/* A warning has the stripes of a hazard at its left edge: the note of a server that is being updated, and the note
+   of a destroyed tank */
+:is(.ui-b, .ui-c) :is(.app__mismatch, .online__eliminated) {
+  border: 2px solid transparent;
+  border-radius: var(--ui-radius-small);
+  background:
+    repeating-linear-gradient(135deg, #ffb52e 0 0.5rem, #17140c 0.5rem 1rem) 0 0 / 0.6rem 100% no-repeat,
+    #17140c;
+  background-origin: border-box;
+  box-shadow: inset 0 0 0 1px rgba(255, 181, 46, 0.45);
+  padding-left: 1.4rem;
+  color: #ffd24a;
+  text-align: left;
+}
+
+/* ───── B · Daylight ─────
+   The grey face of the original (#b6b6b6 with #dfdfdf above and #3c3c3c below, as measured), a little lighter, with
+   black text and white boxes. */
+
+.ui-b {
+  --ui-radius: 0.6rem;
+  --ui-radius-small: 0.35rem;
+  --ui-text: #101216;
+  --ui-dim: #3e424a;
+  --ui-link: #0b2c8f;
+  --ui-error: #b3160f;
+  --ui-ok: #12873a;
+  --ui-accent: #f07a10;
+  --ui-line: rgba(0, 0, 0, 0.3);
+  --ui-line-soft: rgba(0, 0, 0, 0.18);
+  --ui-face: linear-gradient(180deg, #d3d5d9 0%, #c2c4c9 100%);
+  --ui-face-glass: linear-gradient(180deg, rgba(211, 213, 217, 0.9) 0%, rgba(194, 196, 201, 0.84) 100%);
+  --ui-face-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.35), inset 0 2px 0 rgba(255, 255, 255, 0.75), 0 0.6rem 1.8rem rgba(0, 0, 0, 0.5);
+  --ui-bar-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.75), inset 0 -2px 0 rgba(0, 0, 0, 0.35);
+  --ui-page: #dcdee1;
+  --ui-row: #cdcfd3;
+  --ui-key: linear-gradient(180deg, #fcfcfd 0%, #e6e8eb 100%);
+  --ui-key-down: #cfd1d5;
+  --ui-key-text: #101216;
+  --ui-key-drop: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --ui-key-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.38), inset 0 1px 0 1px #fff, var(--ui-key-drop);
+  --ui-key-shadow-down: inset 0 0 0 1px rgba(0, 0, 0, 0.45), inset 0 2px 4px rgba(0, 0, 0, 0.3);
+  --ui-key-off: #c6c8cc;
+  --ui-key-off-text: #585c65;
+  --ui-hover: 1.04;
+  --ui-chosen: #24272e;
+  --ui-chosen-text: #fff;
+  --ui-chosen-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
+  --ui-well: #f7f8f9;
+  --ui-well-text: #101216;
+  --ui-well-dim: #575b64;
+  --ui-well-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.42), inset 0 2px 3px rgba(0, 0, 0, 0.14);
+  --ui-turn: #101216;
+  --ui-turn-text: #fff;
+  --ui-pulse: #f07a10;
+  --ui-focus: #1746d1;
+  --ui-focus-halo: #fff;
+}
+
+/* ───── C · Night ─────
+   The same shapes on the dark plate of the logo, with a little of the blue of the original's starry sky (#141428),
+   light text, and the green of the original (93, 255, 93) for the values. */
+
+.ui-c {
+  --ui-radius: 0.6rem;
+  --ui-radius-small: 0.35rem;
+  --ui-text: #f1f2f6;
+  --ui-dim: #b3b7c6;
+  --ui-link: #8fd0ff;
+  --ui-error: #ff6b61;
+  --ui-ok: #5dff5d;
+  --ui-accent: #ffb52e;
+  --ui-line: rgba(255, 255, 255, 0.22);
+  --ui-line-soft: rgba(255, 255, 255, 0.13);
+  --ui-face: linear-gradient(180deg, #2a2d3a 0%, #1c1e29 100%);
+  --ui-face-glass: linear-gradient(180deg, rgba(42, 45, 58, 0.82) 0%, rgba(28, 30, 41, 0.78) 100%);
+  --ui-face-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 2px 0 rgba(255, 255, 255, 0.07),
+    0 0.6rem 1.8rem rgba(0, 0, 0, 0.65);
+  --ui-bar-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(0, 0, 0, 0.6);
+  --ui-page: #232632;
+  --ui-row: #171922;
+  --ui-key: linear-gradient(180deg, #4a4e61 0%, #383b4c 100%);
+  --ui-key-down: #2b2e3c;
+  --ui-key-text: #fff;
+  --ui-key-drop: 0 1px 2px rgba(0, 0, 0, 0.6);
+  --ui-key-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.22), inset 0 1px 0 1px rgba(255, 255, 255, 0.16), var(--ui-key-drop);
+  --ui-key-shadow-down: inset 0 0 0 1px rgba(255, 255, 255, 0.18), inset 0 2px 4px rgba(0, 0, 0, 0.6);
+  --ui-key-off: #262935;
+  --ui-key-off-text: #8f93a6;
+  --ui-hover: 1.15;
+  --ui-chosen: #14151c;
+  --ui-chosen-text: #ffd35a;
+  --ui-chosen-shadow: inset 0 0 0 2px #ffb52e, inset 0 2px 4px rgba(0, 0, 0, 0.6);
+  --ui-well: #0d0e14;
+  --ui-well-text: #7dff8a;
+  --ui-well-dim: #58a866;
+  --ui-well-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2), inset 0 2px 3px rgba(0, 0, 0, 0.7);
+  --ui-turn: linear-gradient(180deg, #ffdc6e, #ffab2e);
+  --ui-turn-text: #1a0f08;
+  --ui-pulse: #ffd35a;
+  --ui-focus: #5dffff;
+  --ui-focus-halo: #07080c;
+  /* The torn corner of a dark plate: its teeth are dark steel too */
+  --torn-under-light: #4a4e5c;
+  --torn-under: #2c2f3a;
+  --torn-under-dark: #15161c;
+  --torn-edge: #9aa0b4;
+}
+
+/* ───── Torn corners ───── */
+
+.torn {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 5rem;
+  height: 5rem;
+  pointer-events: none;
+}
+
+.torn--bottom-left {
+  right: auto;
+  left: -2px;
+  transform: scaleX(-1);
+}
+
+.torn--top-right {
+  top: -2px;
+  bottom: auto;
+  transform: scaleY(-1);
+}
+
+.torn svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The sparks fly out over the plate and past its edge */
+.torn__sparks {
+  position: absolute;
+  top: -60%;
+  left: -60%;
+  width: 200%;
+  height: 200%;
+}
+
+/* ───── Less motion ─────
+   A player who has asked for less motion gets no pulses, no blinking and no sparks (the sparks check it themselves),
+   and the keys do not slide. Without the life switch of the page it is the same. */
+
+@media (prefers-reduced-motion: reduce) {
+  .ui *,
+  .ui *::before,
+  .ui *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.ui:not(.ui--life) .torn__sparks {
+  display: none;
+}
