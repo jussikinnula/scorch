@@ -12,6 +12,16 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.69.0 – 2026-12-12
+
+### Added
+
+- The dirt of the flat colours has a few pixels of the original's own colours: blades of grass in the green and the dark green, a fine dither in the others, still mostly in the colour of the round.
+
+### Changed
+
+- The top of the dirt is smoothed a little from a column to the next, instead of a hard staircase, also after craters and falling dirt.
+
 ## 0.68.1 – 2026-12-12
 
 ### Changed

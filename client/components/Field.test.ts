@@ -47,6 +47,7 @@ import {
   placeShots,
   pointOnField,
   burntShade,
+  dirtOutline,
   deflectorBars,
   labelLift,
   RING_INSIDE,
@@ -61,6 +62,8 @@ import {
   sinkTanks,
   SLIDE_SPEED,
   smokeWisps,
+  smoothedTop,
+  SURFACE_SMOOTHING,
   sweepPartTraces,
   traceLines,
   Trace,
@@ -1093,5 +1096,60 @@ describe("the arc of a bomb that a Funky Bomb threw", () => {
         field
       )
     ).toBeNull();
+  });
+});
+
+describe("the surface of the dirt", () => {
+  it("slopes from a column to the next, meeting the next column at the same height", () => {
+    const terrain = [
+      [100, 720],
+      [101, 720],
+      [110, 720]
+    ];
+    const tops = terrain.map((column, x) => smoothedTop(terrain, x, column[0], column[1]));
+    // Where they are not moved at the edges of the field
+    expect(tops[0][0]).toBe(100);
+    expect(tops[2][1]).toBe(110);
+    // A step of a pixel becomes a slope that both columns meet in the middle of
+    expect(tops[0][1]).toBe(100.5);
+    expect(tops[1][0]).toBe(100.5);
+    // A higher step is smoothed by as much on each side, and the rest of it is left a step
+    expect(tops[1][1]).toBe(101 + SURFACE_SMOOTHING);
+    expect(tops[2][0]).toBe(110 - SURFACE_SMOOTHING);
+  });
+
+  it("is not moved towards dirt that is not beside it", () => {
+    // A piece hanging in the air next to the ground far below it, and the piece under an overhang
+    const terrain = [
+      [200, 205],
+      [400, 720],
+      [150, 160, 401, 720]
+    ];
+    expect(smoothedTop(terrain, 0, 200, 205)).toEqual([200, 200]);
+    expect(smoothedTop(terrain, 1, 400, 720)).toEqual([400, 400.5]);
+    expect(smoothedTop(terrain, 2, 401, 720)).toEqual([400.5, 401]);
+    expect(smoothedTop(terrain, 2, 150, 160)).toEqual([150, 150]);
+  });
+
+  it("is outlined with the sides and the bottom of each column at whole pixels", () => {
+    const xs: number[] = [];
+    const ys: number[] = [];
+    const point = (x: number, y: number) => {
+      xs.push(x);
+      ys.push(y);
+    };
+    const context = { moveTo: point, lineTo: point, closePath() {} } as unknown as CanvasRenderingContext2D;
+    const terrain = [
+      [100, 720],
+      [101, 720],
+      [110, 720]
+    ];
+    dirtOutline(context, terrain, { scale: 2.5, left: 0.3, top: 0.7 });
+    expect(xs.every(Number.isInteger)).toBe(true);
+    // Four corners for each column: the bottom two at whole pixels, and the top of the edge of the field too
+    expect(ys.filter((_, i) => i % 4 >= 2).every(Number.isInteger)).toBe(true);
+    expect(Number.isInteger(ys[0])).toBe(true);
+    // The two columns of a slope meet at the same height
+    expect(ys[1]).toBe(ys[4]);
   });
 });
