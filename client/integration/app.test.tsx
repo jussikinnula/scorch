@@ -48,6 +48,9 @@ describe("the app with the backend", () => {
     render(<App apiUrl="" />);
     // The front page: the two ways to play, and nothing else
     expect(screen.getByRole("link", { name: "Play online" })).toBeInTheDocument();
+    // The switch of the look is beside the switches of the sound, and the page is in the look it says
+    expect(screen.getByRole("button", { name: "Look: Day or night as the device" })).toBeInTheDocument();
+    expect(document.documentElement.dataset.theme).toBe("day");
     expect(screen.getByRole("button", { name: "Start a hotseat game" })).toBeDisabled();
     expect(screen.queryByLabelText("Your name")).toBeNull();
     // The version of the game is told in the corner and under the ways to play, with a link to what is new
