@@ -31,7 +31,8 @@ export default ({ mode }: { mode: string }) => {
           project: "scorch-frontend",
           authToken: process.env.SENTRY_AUTH_TOKEN,
           release: { name: `scorch@${packageJson.version}` },
-          sourcemaps: { filesToDeleteAfterUpload: ["./dist/**/*.map"] },
+          // Every source map is left out of the build after the upload
+          sourcemaps: { delete: true },
           telemetry: false
         })
     ],
