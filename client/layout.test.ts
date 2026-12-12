@@ -34,6 +34,11 @@ describe("the layout of the pages", () => {
     expect(rule(".app--home main")).toMatch(/flex-direction: column;/);
   });
 
+  it("keeps the computers of single player in one column under the menu of all of them", () => {
+    expect(rule(".settings__page .solo__kinds")).toMatch(/flex-wrap: nowrap;/);
+    expect(rule(".settings__page .solo__kind--all")).toMatch(/flex-basis: auto;/);
+  });
+
   it("centres the front page only where it fits, so that its top can always be scrolled to", () => {
     expect(rule(".home")).toMatch(/justify-content: safe center;/);
   });

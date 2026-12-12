@@ -14,9 +14,16 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 ## 0.64.3 – 2026-12-12
 
+### Changed
+
+- The full screen switch at the top of the pages has its name beside its picture on a wide screen.
+- The column of your tank is narrower on a laptop screen, so that the settings of a new game have more room.
+- A test version of a change shows its version as v0.64.3-6583f0.
+
 ### Fixed
 
 - The front page fits the screen of a phone or a tablet again, instead of being cut off at the side.
+- The computer opponents of single player are listed in one column under the menu that sets them all.
 
 ## 0.64.2 – 2026-12-12
 
