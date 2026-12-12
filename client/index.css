@@ -94,11 +94,12 @@ textarea {
   display: block;
 }
 
-/* As high as its capital letters: the glow and the drips reach outside the box */
+/* About as high as its capital letters, so that it is as wide as the name was as text: the glow and the drips
+   reach outside the box */
 .app__logo {
   display: block;
   width: auto;
-  height: 0.72em;
+  height: 0.7em;
 }
 
 .connection {
@@ -1616,6 +1617,51 @@ a.button {
    buttons of metal. This is laid over what is above: the rules above say where things are and how
    large, these say what they are made of. */
 
+/* The text font: Oxanium, a font of our own time in place of the DOS font of the original (issue 218). Its
+   medium weight is the regular one here, as it is sturdier on the metal, and its bold is the bold. The second
+   file of each weight has the letters of the names of Central Europe, and is fetched only when one is written. */
+@font-face {
+  font-family: "Oxanium";
+  src: url("./assets/fonts/oxanium-500.woff2") format("woff2");
+  font-weight: 400 500;
+  font-display: swap;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Oxanium";
+  src: url("./assets/fonts/oxanium-500-ext.woff2") format("woff2");
+  font-weight: 400 500;
+  font-display: swap;
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Oxanium";
+  src: url("./assets/fonts/oxanium-700.woff2") format("woff2");
+  font-weight: 600 700;
+  font-display: swap;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Oxanium";
+  src: url("./assets/fonts/oxanium-700-ext.woff2") format("woff2");
+  font-weight: 600 700;
+  font-display: swap;
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* The text font of the original: for what is written on the playing field, and for the arrows and the triangles
+   (← → ▲ ▼), which Oxanium does not have */
 @font-face {
   font-family: "IBM VGA";
   src: url("./assets/fonts/ibm-vga-8x16.woff") format("woff");
@@ -1647,10 +1693,10 @@ a.button {
     linear-gradient(180deg, #c6c9cf 0%, #a9adb5 45%, #969ba4 100%);
   /* A rivet: a dark ring around a light head */
   --rivet: radial-gradient(circle, #f4f5f7 0 1.5px, #6b7079 2px 3.5px, rgba(0, 0, 0, 0.35) 4px 4.5px, transparent 5px);
-  font-family: "IBM VGA", ui-monospace, "Courier New", monospace;
-  /* The font is made of whole pixels: it is not smoothed */
-  -webkit-font-smoothing: none;
-  font-smooth: never;
+  font-family: "Oxanium", "IBM VGA", system-ui, sans-serif;
+  /* A line is as high as its text, as the lines of the font of the original were: what was measured with that
+     font keeps its height. Running text sets its own line height. */
+  line-height: 1;
 }
 
 body {
@@ -1967,13 +2013,9 @@ input::placeholder {
   padding: 0.6rem 0.9rem;
 }
 
-/* The font has one weight. A browser would make its own bold of it by smearing the letters: what is
-   bold elsewhere is of the same weight here */
+/* The font has two weights. A browser never makes its own bold or slanted letters of them */
 :root {
   font-synthesis: none;
-  /* The letters are larger than whole pixels of the font on most screens: they are smoothed after all */
-  -webkit-font-smoothing: auto;
-  font-smooth: auto;
 }
 
 /* Everything is sized by the size of the text: on a larger screen all of it is larger */
@@ -2012,9 +2054,10 @@ input::placeholder {
 .play__lobby .button--primary,
 .home__online .button--primary {
   min-width: 18rem;
-  padding: 1rem 2.5rem;
+  /* The capitals of the font are wide: less room at the sides keeps the text of the button on one line */
+  padding: 1rem 1.25rem;
   font-size: 1.4rem;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
 }
 
@@ -3964,7 +4007,7 @@ select option,
 }
 
 .settings__tab {
-  padding: 0.4rem 0.9rem;
+  padding: 0.4rem 0.7rem;
   border: 2px solid;
   border-color: var(--metal-light) var(--metal-dark) var(--metal-dark) var(--metal-light);
   border-bottom: 0;

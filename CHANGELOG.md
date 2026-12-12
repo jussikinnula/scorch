@@ -12,12 +12,18 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
-## 0.70.0 – 2026-12-12
+## 0.71.0 – 2026-12-12
 
 ### Changed
 
 - A fiercer logo: the name of the game is forged steel, scarred by battle above and glowing and dripping below, on the front page and in the corner of every page.
 - New icons for the tab of the browser and the home screen, and a new picture for a shared link, all from the new logo.
+
+## 0.70.0 – 2026-12-12
+
+### Changed
+
+- The texts of the game are in a new font, Oxanium, in place of the DOS font. The names and the numbers on the playing field keep the font of the original.
 
 ## 0.69.2 – 2026-12-12
 

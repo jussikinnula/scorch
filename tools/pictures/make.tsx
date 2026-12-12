@@ -39,11 +39,11 @@ const page = (body: string, style = "") =>
 /** The picture of a shared link: the front page as it is, its picture under the same darkening, the name and a line. */
 const PREVIEW = page(
   `<div class="preview">${renderToStaticMarkup(<LogoArt />)}<p>An artillery game between friends</p></div>`,
-  `@font-face{font-family:"IBM VGA";src:url(${dataUrl("client/assets/fonts/ibm-vga-8x16.woff", "font/woff")})}
+  `@font-face{font-family:"Oxanium";font-weight:700;src:url(${dataUrl("client/assets/fonts/oxanium-700.woff2", "font/woff2")})}
   .preview{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:104px;width:1200px;height:630px;
     background:linear-gradient(rgba(16,16,24,.3),rgba(16,16,24,.8)),url(${dataUrl("client/assets/front.jpg", "image/jpeg")}) center/cover}
   .preview svg{width:940px}
-  .preview p{margin:0;color:#fff;font:48px "IBM VGA";text-shadow:0 3px 0 #000,0 0 24px #000}`
+  .preview p{margin:0;color:#fff;font:700 50px "Oxanium";letter-spacing:.02em;text-shadow:0 3px 0 #000,0 0 24px #000}`
 );
 
 async function main() {
