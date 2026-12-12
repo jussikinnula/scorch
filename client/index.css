@@ -4094,6 +4094,90 @@ select option,
   }
 }
 
+/* The trial of a fiercer logo (issue 217): each variant large over the picture of the front page, small as in the
+   header, and as the mark of the icons */
+.logo {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-height: calc(100dvh - 9rem);
+  overflow: auto;
+}
+
+.logo__variant {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.logo__variant h3,
+.logo__variant p {
+  margin: 0;
+}
+
+.view .logo__limits {
+  font-size: 0.85rem;
+  opacity: 0.75;
+}
+
+/* As the front page: the same picture under the same darkening, and the name as large as it is there */
+.logo__hero {
+  --name: clamp(2.5rem, min(14vw, 15vh), 9rem);
+  display: grid;
+  place-items: center;
+  min-height: calc(var(--name) * 3.2);
+  overflow: hidden;
+  background:
+    linear-gradient(rgba(16, 16, 24, 0.3), rgba(16, 16, 24, 0.8)),
+    url("./assets/front.jpg") center 35% / cover no-repeat;
+}
+
+/* The drawn name is as wide as the name of today is with its wide spacing */
+.logo__word {
+  width: min(88%, var(--name) * 5.6);
+}
+
+.logo__sizes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem;
+}
+
+.logo__sizes figure {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  font-size: 0.75rem;
+}
+
+/* The dark plate of the pages, as behind the header */
+.logo__plate {
+  display: flex;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #1d1f25, #121318);
+}
+
+.logo__plate .app__title {
+  letter-spacing: 0.1em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.logo__small {
+  height: 1.75rem;
+}
+
+.logo__icon {
+  display: block;
+  image-rendering: pixelated;
+}
+
 /* The trial of the icons without pixels (issue 145): a row for each icon, the pixels and the drawing side by side
    at each size, on the grey of the shop */
 .symbols {

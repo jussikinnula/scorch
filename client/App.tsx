@@ -16,6 +16,7 @@ import Join from "./views/Join";
 import NewGame from "./views/NewGame";
 import HotseatSetup from "./views/HotseatSetup";
 import Changelog from "./views/Changelog";
+import Logo from "./views/Logo";
 import Symbols from "./views/Symbols";
 import Online from "./views/Online";
 import Play from "./views/Play";
@@ -106,6 +107,7 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         {route.view === "home" && <Home api={api} />}
         {route.view === "changelog" && <Changelog />}
         {route.view === "symbols" && <Symbols />}
+        {route.view === "logo" && <Logo />}
         {route.view === "online" && <Online api={api} />}
         {route.view === "new" && <NewGame api={api} />}
         {route.view === "hotseat" && <HotseatSetup api={api} />}
