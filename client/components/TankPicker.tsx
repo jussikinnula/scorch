@@ -23,7 +23,7 @@ export function TankIcon({ type, color = "#d8d8e6" }: { type: TankType; color?: 
     const x = WIDTH / SCALE / 2;
     const y = HEIGHT / SCALE - 1;
     drawBarrels(context, type, x, y, 60, color);
-    drawTankBody(context, type, x, y, color);
+    drawTankBody(context, type, x, y, color, 60);
     context.restore();
   }, [type, color]);
   return <canvas ref={canvas} width={WIDTH} height={HEIGHT} aria-hidden="true" />;

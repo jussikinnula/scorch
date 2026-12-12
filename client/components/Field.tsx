@@ -1221,7 +1221,7 @@ function drawTanks(
       context.restore();
     }
 
-    drawTankBody(context, type, tank.x, tank.y, color);
+    drawTankBody(context, type, tank.x, tank.y, color, tank.angle);
     if (hangs) drawParachute(context, tank);
 
     // The name of the player over the tank: the original has none, but on a shared screen it tells

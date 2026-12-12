@@ -4,7 +4,17 @@ import { TANK_TYPES, TankState } from "../shared/protocol";
 import { TANK_HEIGHT, TANK_WIDTHS, TURRET_LENGTH } from "../shared/sim/field";
 import { MIDDLE_BARREL, SIDE_BARRELS, turretTip } from "../shared/sim/shots";
 import { PLAYER_COLORS } from "./colors";
-import { DARK_PART, darkPart, drawBarrels, drawTankBody, tankTones } from "./tanks";
+import {
+  DARK_PART,
+  darkPart,
+  drawBarrels,
+  drawTankBody,
+  outlines,
+  planFacing,
+  smooth,
+  TANK_PLANS,
+  tankTones
+} from "./tanks";
 
 /**
  * A canvas that remembers the colours it was filled with, and the box around every point and shape it was given, so
@@ -31,6 +41,11 @@ function recorder() {
     },
     beginPath() {},
     closePath() {},
+    // The body is filled clipped to its outline: what is filled is the box filled, which the outline is in
+    clip() {},
+    save() {},
+    restore() {},
+    translate() {},
     moveTo: take,
     lineTo: take,
     arc(x: number, y: number, r: number, from: number, to: number) {
@@ -112,14 +127,81 @@ describe("drawTankBody", () => {
     }
   });
 
-  it("has light on top of each tank, and its tracks or wheels in the darker shades", () => {
+  it("has light on top of each tank, and its wheels and treads, where it has them, in the dark shade", () => {
     for (const type of TANK_TYPES) {
       const canvas = recorder();
       const tones = tankTones("#3cb44b");
       drawTankBody(canvas.context, type, 100, 100, "#3cb44b");
       expect(canvas.fills).toContain(tones.light);
-      expect(canvas.fills.some((fill) => fill === tones.dark || fill === tones.deep)).toBe(true);
+      // As in the original, the Hovercraft and the Bunker have no wheels or treads (issue 229)
+      const wheels = TANK_PLANS[type].some((row) => row.includes("o"));
+      expect(wheels).toBe(type !== "hover" && type !== "bunker");
+      expect(canvas.fills.includes(tones.dark)).toBe(wheels);
     }
+  });
+
+  it("faces the way its barrel points, as the original turns its icons", () => {
+    expect(planFacing("tank", 60)).toEqual(TANK_PLANS.tank);
+    expect(planFacing("tank", 90)).toEqual(TANK_PLANS.tank);
+    expect(planFacing("tank", 120)).toEqual(TANK_PLANS.tank.map((row) => [...row].reverse().join("")));
+  });
+});
+
+describe("the pictures of the tanks", () => {
+  it("are whole rows of the same length, each with a body", () => {
+    for (const type of TANK_TYPES) {
+      const rows = TANK_PLANS[type];
+      for (const row of rows) expect(row).toMatch(new RegExp(`^[#o.]{${rows[0].length}}$`));
+      expect(rows.join("")).toContain("#");
+    }
+  });
+
+  it("reach the top of the box under the middle, where the barrel turns, or next to it", () => {
+    for (const type of TANK_TYPES) {
+      const top = TANK_PLANS[type][0];
+      const middle = Math.floor(top.length / 2);
+      expect(top.slice(middle - 2, middle + 2)).toContain("#");
+    }
+  });
+});
+
+describe("outlines", () => {
+  it("go around the cells of a kind, one for each part that is not joined along a side", () => {
+    expect(outlines(["##", "##"])).toEqual([
+      [
+        [0, 0],
+        [1, 0],
+        [2, 0],
+        [2, 1],
+        [2, 2],
+        [1, 2],
+        [0, 2],
+        [0, 1]
+      ]
+    ]);
+    // Two cells that meet only at a corner are two outlines, and wheels are not body
+    expect(outlines(["#.", ".#"])).toHaveLength(2);
+    expect(outlines(["o#o"])).toHaveLength(1);
+    expect(outlines(["o#o"], "o")).toHaveLength(2);
+  });
+
+  it("are made smooth: a stair of single pixels becomes a slope, a long side keeps nearly all of its length", () => {
+    const [stair] = outlines(["#..", "##.", "###"]).map(smooth);
+    // The steps are cut to the middles of their sides, which lie on one slope
+    for (const [x, y] of [
+      [1, 0.5],
+      [1.5, 1],
+      [2, 1.5]
+    ]) {
+      expect(stair.some(([px, py]) => Math.hypot(px - x, py - y) < 0.2)).toBe(true);
+    }
+    for (const [x, y] of stair) expect(Number.isFinite(x) && Number.isFinite(y)).toBe(true);
+    const [block] = outlines(["####"]).map(smooth);
+    const xs = block.map(([x]) => x);
+    expect(Math.min(...xs)).toBe(0);
+    expect(Math.max(...xs)).toBe(4);
+    const tops = block.filter(([, y]) => y === 0).map(([x]) => x);
+    expect(Math.max(...tops) - Math.min(...tops)).toBeGreaterThan(3.4);
   });
 });
 
