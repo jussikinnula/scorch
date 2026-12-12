@@ -2830,11 +2830,19 @@ select option,
   order: 1;
 }
 
+/* A long name gives way, not the Max beside it nor the turn after it: on a phone the name and Max
+   share half a row with the turn in the other half (#197). The name is on the field over the tank
+   in full, and the colour tells whose bar it is. A block, as an ellipsis needs one. */
 .online .bar__name {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
   font-weight: 400;
+  text-overflow: ellipsis;
 }
 
 .online .bar__max {
+  flex: none;
   margin: 0;
   white-space: nowrap;
 }

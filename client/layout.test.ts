@@ -39,6 +39,15 @@ describe("the layout of the pages", () => {
     expect(rule(".settings__page .solo__kind--all")).toMatch(/flex-basis: auto;/);
   });
 
+  it("lets a long name in the bar of a round give way, so that the turn never covers Max (#197)", () => {
+    const name = rule(".online .bar__name");
+    expect(name).toMatch(/display: block;/);
+    expect(name).toMatch(/min-width: 0;/);
+    expect(name).toMatch(/overflow: hidden;/);
+    expect(name).toMatch(/text-overflow: ellipsis;/);
+    expect(rule(".online .bar__max")).toMatch(/flex: none;/);
+  });
+
   it("centres the front page only where it fits, so that its top can always be scrolled to", () => {
     expect(rule(".home")).toMatch(/justify-content: safe center;/);
   });
