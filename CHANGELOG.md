@@ -12,6 +12,13 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.69.2 – 2026-12-12
+
+### Fixed
+
+- Every bomb that a Funky Bomb throws leaves its pale blue trace, from where it leaves to where it comes down, also one that hits the dirt at once.
+- The traces of the bombs of a Funky Bomb follow the arcs the bombs flew, also in thick air, in strong gravity and with Tunneling.
+
 ## 0.69.1 – 2026-12-12
 
 ### Changed
