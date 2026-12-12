@@ -44,9 +44,10 @@ describe("the layout of the pages", () => {
     expect(rule(".shop__choices")).toMatch(/flex-wrap: wrap;/);
     expect(rule(".shop__foot .shop__defense")).toMatch(/min-width: 0;/);
     expect(rule(".shop__foot .shop__ready")).toMatch(/flex: 1 0 14rem;/);
-    // The shields start at the same place on every row, right of the words; only on a phone are the words above
+    // In a wide row the shields start at the same place on every row, right of the words; in a narrower one
+    // they wrap from the left edge
     expect(rule(".shop__foot .shop__defense > .weapon__label")).toMatch(/flex: none;/);
-    expect(css).not.toMatch(/@container shop-foot/);
+    expect(css).toMatch(/@container shop-foot \(max-width: 50rem\) \{[^@]*\.shop__choices \{\s*display: contents;/);
   });
 
   it("centres the front page only where it fits, so that its top can always be scrolled to", () => {
