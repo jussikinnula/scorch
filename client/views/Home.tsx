@@ -4,6 +4,7 @@ import { JOIN_CODE_LENGTH, parseJoinCode } from "../../shared/protocol";
 import { Api } from "../hooks/useApiConnection";
 import { navigate, privacyUrl, toHash } from "../routes";
 import AdBanner from "../components/AdBanner";
+import LogoArt from "../components/LogoArt";
 import { hasPrivacyChoices, showPrivacyChoices } from "../ads/ads";
 import { loadLastHost, loadLastPlayer } from "../session";
 import { VERSION } from "../changelog";
@@ -40,7 +41,9 @@ export default function Home({ api }: Props) {
       {/* The picture behind the page, which lives (issue 219) */}
       <FrontPicture />
       <section className="view home">
-        <p className="home__title">Scorch</p>
+        <p className="home__title">
+          <LogoArt />
+        </p>
         {(player || host) && (
           <p className="home__return">
             {player && (

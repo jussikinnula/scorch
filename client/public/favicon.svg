@@ -1,26 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  The icon of the game: a tank on the land, with its barrel up and a shot in the air, on the dark of the page.
-  It is drawn on 16 by 16 pixels, so that it is sharp in the tab of a browser. The PNGs beside it
-  (favicon.png, apple-touch-icon.png, icon-192.png and icon-512.png) are made of this file with tools/pictures/make.sh.
+  The icon of the game: the first letter of its logo (client/components/LogoArt.tsx) on a dark plate, steel above and
+  glowing below. It is the logo made simple, with no filters, so that it reads in the tab of a browser at 16 pixels.
+  The letter is the "S" of Black Ops One (client/assets/fonts) as a path. favicon.png beside it is made of this file,
+  and the larger icons of the whole logo, with tools/pictures/make.tsx.
 -->
-<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges">
-  <rect x="0" y="0" width="16" height="16" fill="#101018"/>
-  <!-- The land -->
-  <rect x="0" y="13" width="16" height="3" fill="#9a6545"/>
-  <g fill="#3cb44b">
-    <!-- The barrel, in steps up and to the right -->
-    <rect x="9" y="5" width="1" height="2"/>
-    <rect x="10" y="4" width="1" height="2"/>
-    <rect x="11" y="3" width="1" height="2"/>
-    <rect x="12" y="2" width="1" height="2"/>
-    <!-- The dome and the body -->
-    <rect x="6" y="7" width="4" height="1"/>
-    <rect x="5" y="8" width="6" height="1"/>
-    <rect x="2" y="9" width="12" height="4"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b2e36"/>
+      <stop offset="1" stop-color="#0c0d11"/>
+    </linearGradient>
+    <linearGradient id="face" gradientUnits="userSpaceOnUse" x1="0" y1="57.5" x2="0" y2="200">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.4" stop-color="#c3c9d2"/>
+      <stop offset="0.56" stop-color="#f06a10"/>
+      <stop offset="0.8" stop-color="#ffa62a"/>
+      <stop offset="1" stop-color="#fff2c0"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="44" fill="url(#ground)"/>
+  <g transform="translate(128 128) scale(1.42) translate(-128 -129)">
+    <!-- The thickness of the letter, lit by the fire from below -->
+    <path transform="translate(-2 7)" fill="#8a2c06" stroke="#8a2c06" stroke-width="6" stroke-linejoin="round" d="M149.3 200L149.3 146.6L87.7 146.6L59.1 118L59.1 85.9L87.7 57.5L103.8 57.5L103.8 108L169.3 108L196.9 136.6L196.9 171.5L168.4 200ZM149.3 97.4L149.3 83.1L111.3 83.1L111.3 57.5L168.3 57.5L193 82.3L193 97.4ZM83 200L59.1 171.5L59.1 157.2L106.6 157.2L106.6 174.2L141.8 174.2L141.8 200Z"/>
+    <path fill="url(#face)" stroke="#0c0d11" stroke-width="4" stroke-linejoin="round" paint-order="stroke" d="M149.3 200L149.3 146.6L87.7 146.6L59.1 118L59.1 85.9L87.7 57.5L103.8 57.5L103.8 108L169.3 108L196.9 136.6L196.9 171.5L168.4 200ZM149.3 97.4L149.3 83.1L111.3 83.1L111.3 57.5L168.3 57.5L193 82.3L193 97.4ZM83 200L59.1 171.5L59.1 157.2L106.6 157.2L106.6 174.2L141.8 174.2L141.8 200Z"/>
   </g>
-  <!-- The treads -->
-  <rect x="2" y="11" width="12" height="2" fill="#000000" fill-opacity="0.35"/>
-  <!-- The shot -->
-  <rect x="14" y="0" width="2" height="2" fill="#ffffff"/>
 </svg>

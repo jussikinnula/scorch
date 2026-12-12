@@ -19,6 +19,21 @@ function sizeOf(file: string) {
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
 }
 
+/** The width and the height of a JPEG in client/public, from its frame header (SOF0 or SOF2). */
+function sizeOfJpeg(file: string) {
+  const bytes = readFileSync(resolve(CLIENT, "public", file));
+  expect(bytes.readUInt16BE(0)).toBe(0xffd8);
+  let at = 2;
+  while (at < bytes.length) {
+    const marker = bytes.readUInt16BE(at);
+    if (marker === 0xffc0 || marker === 0xffc2) {
+      return { width: bytes.readUInt16BE(at + 7), height: bytes.readUInt16BE(at + 5) };
+    }
+    at += 2 + bytes.readUInt16BE(at + 2);
+  }
+  throw new Error(`No frame header in ${file}`);
+}
+
 describe("the head of the page", () => {
   it("tells what a shared link shows", () => {
     expect(meta("description")).toBeTruthy();
@@ -34,12 +49,12 @@ describe("the head of the page", () => {
 
   it("gives whole addresses of production, which do not follow the path of a preview", () => {
     expect(meta("og:url")).toBe(SITE);
-    expect(meta("og:image")).toBe(`${SITE}preview.png`);
+    expect(meta("og:image")).toBe(`${SITE}preview.jpg`);
     expect(meta("twitter:image")).toBe(meta("og:image"));
   });
 
   it("has a preview picture of the size it tells", () => {
-    const size = sizeOf("preview.png");
+    const size = sizeOfJpeg("preview.jpg");
     expect(size).toEqual({ width: 1200, height: 630 });
     expect(meta("og:image:width")).toBe(String(size.width));
     expect(meta("og:image:height")).toBe(String(size.height));

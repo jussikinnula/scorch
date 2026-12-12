@@ -80,16 +80,26 @@ textarea {
   color: var(--text);
 }
 
+/* The name of the game is a drawing (client/components/LogoArt.tsx), sized by the size of the text here. The box
+   is as high as a line of the stencil letters the name used to be written in, so the header is as high as before */
 .app__title {
+  display: flex;
+  align-items: center;
+  height: 1.25em;
   margin: 0;
   font-size: 1.5rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
 }
 
 .app__title a {
-  color: inherit;
-  text-decoration: none;
+  display: block;
+}
+
+/* About as high as its capital letters, so that it is as wide as the name was as text: the glow and the drips
+   reach outside the box */
+.app__logo {
+  display: block;
+  width: auto;
+  height: 0.7em;
 }
 
 .connection {
@@ -246,20 +256,20 @@ a.button {
   text-align: center;
 }
 
+/* The name, drawn: as wide as it was as text, 5.6 times the size of the text here, or what fits */
 .view .home__title {
+  width: 100%;
   max-width: none;
   margin: 0;
-  /* The space after the last letter is taken back, so that the name is in the middle */
-  padding-left: 0.18em;
-  color: #fff;
   font-size: clamp(2.5rem, min(14vw, 15vh), 9rem);
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: 0.18em;
-  text-shadow:
-    0 0 2rem rgba(255, 120, 30, 0.7),
-    0 0.2rem 0.4rem #000;
-  text-transform: uppercase;
+  line-height: 0;
+}
+
+/* The drawing is as high as the capital letters: the room under it is for the drips */
+.home__title svg {
+  display: block;
+  width: min(88%, 5.6em);
+  margin: 0 auto 0.3em;
 }
 
 .home__ways {
@@ -1744,18 +1754,8 @@ output {
   font-family: inherit;
 }
 
-.app__title,
-.view .home__title {
-  font-family: "Black Ops One", "IBM VGA", sans-serif;
-  font-weight: 400;
-}
-
 .app__title {
-  color: #e8a020;
   font-size: 1.75rem;
-  /* The line of the stencil font is as high as that font makes it, whatever the lines of the text are */
-  line-height: normal;
-  text-shadow: 0 2px 0 #000;
 }
 
 /* A plate of metal with a rivet in each corner: the pages that are not the game itself, and what is
