@@ -2,9 +2,12 @@ import { fileURLToPath } from "node:url";
 
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
+import { sentryVitePlugin } from "@sentry/vite-plugin";
 
 import { analyticsWebsiteId } from "./client/analyticsConfig.mjs";
 import { adsConfig } from "./client/ads/config";
+import { errorReportsDsn } from "./client/errorReportsConfig.mjs";
+import packageJson from "./package.json" with { type: "json" };
 
 process.env.BASE_HREF ??= "/";
 if (!process.env.BASE_HREF.endsWith("/")) {
@@ -12,11 +15,26 @@ if (!process.env.BASE_HREF.endsWith("/")) {
 }
 
 // https://vitejs.dev/config/
-export default ({ mode }: { mode: string }) =>
-  defineConfig({
+export default ({ mode }: { mode: string }) => {
+  const sentryDsn = errorReportsDsn({ dsn: process.env.SENTRY_DSN, mode, base: process.env.BASE_HREF! });
+  // The source maps go to Sentry, so that its reports point to the source, and are not published with the
+  // site. Only a build that reports its errors makes them, and only with a token that may upload them.
+  const uploadSourceMaps = Boolean(sentryDsn && process.env.SENTRY_AUTH_TOKEN);
+  return defineConfig({
     root: "client",
     base: process.env.BASE_HREF,
-    plugins: [react({})],
+    plugins: [
+      react({}),
+      uploadSourceMaps &&
+        sentryVitePlugin({
+          org: "scorch-55",
+          project: "scorch-frontend",
+          authToken: process.env.SENTRY_AUTH_TOKEN,
+          release: { name: `scorch@${packageJson.version}` },
+          sourcemaps: { filesToDeleteAfterUpload: ["./dist/**/*.map"] },
+          telemetry: false
+        })
+    ],
     define: {
       // The address of the backend, e.g. https://api.scorch.mobile. Without it the frontend uses, in development,
       // the backend on the machine the page came from (see client/App.tsx).
@@ -33,6 +51,11 @@ export default ({ mode }: { mode: string }) =>
       __UMAMI_WEBSITE_ID__: JSON.stringify(
         analyticsWebsiteId({ websiteId: process.env.UMAMI_WEBSITE_ID, mode, base: process.env.BASE_HREF! })
       ),
+      // The version of the game, which the reports of errors are told as their release
+      __VERSION__: JSON.stringify(packageJson.version),
+      // Where the errors of the page are reported: only from a production build at the root of the site
+      // (see client/errorReportsConfig.mts)
+      __SENTRY_DSN__: JSON.stringify(sentryDsn),
       // The ads of AdSense: only in a production build at the root of the site, never in development or in
       // the previews of pull requests (see client/ads/config.ts)
       __ADS__: JSON.stringify(
@@ -48,6 +71,8 @@ export default ({ mode }: { mode: string }) =>
     build: {
       outDir: "../dist",
       emptyOutDir: true,
+      // Made only to be uploaded to Sentry, which removes them from the build after it
+      sourcemap: uploadSourceMaps ? "hidden" : false,
       rollupOptions: {
         // The privacy policy is a page of its own, /privacy/, as the consent message of the ads needs its address
         input: {
@@ -73,3 +98,4 @@ export default ({ mode }: { mode: string }) =>
       css: false
     }
   });
+};

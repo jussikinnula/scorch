@@ -2,6 +2,7 @@ import express, { json } from "express";
 import { createServer } from "http";
 import path from "path";
 import cors from "cors";
+import * as Sentry from "@sentry/node";
 
 import robots from "./robots";
 import { createSocketServer, SocketOptions } from "./socket";
@@ -39,6 +40,9 @@ export function createApp(options: AppOptions = {}) {
       res.sendFile(path.join(frontend, "index.html"));
     });
   }
+
+  // The errors of the requests go to Sentry, when it is set up (errorReports.ts); otherwise this does nothing
+  Sentry.setupExpressErrorHandler(app);
 
   // WebSocket API
   const sockets = createSocketServer(server, options);

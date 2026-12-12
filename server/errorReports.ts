@@ -1,0 +1,29 @@
+import * as Sentry from "@sentry/node";
+
+/**
+ * Reports the errors of the server to Sentry, when SENTRY_DSN is set (on Render). Imported first in index.ts,
+ * so that it is set up before anything else is loaded. Not imported by rooms.ts, which runs in the browser too.
+ *
+ * No personal data is sent: not the addresses of the clients, nor their headers or what they send.
+ */
+const dsn = process.env.SENTRY_DSN?.trim();
+if (dsn) {
+  Sentry.init({
+    dsn,
+    // npm start gives the version of package.json
+    release: process.env.npm_package_version ? `scorch@${process.env.npm_package_version}` : undefined,
+    environment: process.env.SENTRY_ENVIRONMENT || "production",
+    // Nothing that tells who the player is: no user or address, no cookies, headers or bodies, no query
+    // parameters, and no values of variables
+    dataCollection: {
+      userInfo: false,
+      cookies: false,
+      httpHeaders: false,
+      httpBodies: [],
+      urlQueryParams: false,
+      stackFrameVariables: false
+    },
+    // The warnings and errors that the server writes to the console go to Sentry's logs too
+    integrations: [Sentry.consoleLoggingIntegration({ levels: ["warn", "error"] })]
+  });
+}
