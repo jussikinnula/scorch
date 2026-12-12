@@ -183,9 +183,12 @@ a.button {
   visibility: hidden;
 }
 
+/* A column, so that the front page grows to the height of main and is as wide as main: in a row it would be as
+   wide as its widest line, the three ways side by side, and be cut off in a narrow window (#195) */
 .app--home main {
   display: flex;
   flex: 1;
+  flex-direction: column;
 }
 
 /* The front page is in the middle of the window, or as high as it needs where the window is lower than that:
@@ -229,6 +232,14 @@ a.button {
   flex-direction: column;
   gap: 0.5rem;
   width: 16rem;
+}
+
+/* Where the window is wide enough for the three ways side by side but not for three of full width, they narrow
+   rather than one of them going to a row of its own: 7rem is the padding of the page and the gaps between them */
+@media (min-width: 900px) {
+  .home__way {
+    width: min(16rem, (100vw - 7rem) / 3);
+  }
 }
 
 .home__code {

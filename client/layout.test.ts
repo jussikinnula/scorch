@@ -30,6 +30,10 @@ describe("the layout of the pages", () => {
     expect(rule(".app > :not(main)")).toMatch(/flex: none;/);
   });
 
+  it("lays the front page out in a column, so that it is never wider than the window (#195)", () => {
+    expect(rule(".app--home main")).toMatch(/flex-direction: column;/);
+  });
+
   it("centres the front page only where it fits, so that its top can always be scrolled to", () => {
     expect(rule(".home")).toMatch(/justify-content: safe center;/);
   });
