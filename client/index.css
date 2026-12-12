@@ -4277,8 +4277,8 @@ select option,
 }
 
 /* Until the window is wide enough for both, the column of the tanks has three of them on a row, so that the
-   settings beside it have the room */
-@media (min-width: 1200px) and (max-width: 1629px) and (min-height: 34rem) {
+   tabs of the settings beside it stay on one row and their names beside the values */
+@media (min-width: 1200px) and (max-width: 1829px) and (min-height: 34rem) {
   .view .home__online:has(.setup__choices) {
     grid-template-columns: minmax(0, 21rem) minmax(0, 1fr);
   }
