@@ -12,11 +12,24 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
-## 0.71.1 – 2026-12-12
+## 0.72.2 – 2026-12-12
 
 ### Changed
 
 - Work under the hood: a trial page for a new look of the panels, buttons and boxes, by day and by night, for choosing from. Nothing in the game looks different yet.
+
+## 0.72.1 – 2026-12-12
+
+### Changed
+
+- Work under the hood: nothing new to see.
+
+## 0.72.0 – 2026-12-12
+
+### Added
+
+- The picture of the front page lives: its fires flicker and throw embers, smoke drifts, the two tanks fire in turns, their shells explode on the hills, napalm burns, and now and then a nuke flashes.
+- The picture stays still when the device asks for less motion or to save data, or when it cannot keep up.
 
 ## 0.71.0 – 2026-12-12
 
