@@ -18,7 +18,8 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 - Auto Defense has a turn of its own at the start of each round, before the first shot: every owner puts up a shield at the same time, on their own phone or page, with the field already shown.
 - A shield raised in the Auto Defense turn shows on the field at once, so the others can answer it with their own.
-- In the Auto Defense turn your inventory opens by itself, and the fire button says Done; on a hotseat phone the shields come first.
+- In the Auto Defense turn a bright prompt tells its owners to raise their shields now, with the time left, and their inventory opens by itself; the others see whom they wait for.
+- In the Auto Defense turn the fire button says Done; on a hotseat phone the shields come first.
 - The Auto Defense turn ends as soon as every player who owns it is done, or after 20 seconds: putting up your last shield is done, and an owner with no shield has no turn.
 - A computer that owns Auto Defense puts up its strongest shield at once, so nobody waits for it.
 

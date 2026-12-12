@@ -30,6 +30,10 @@ interface Props {
   opener?: React.MutableRefObject<(() => void) | null>;
   /** Set to what closes the list, e.g. when the Auto Defense turn that opened it is over. */
   closer?: React.MutableRefObject<(() => void) | null>;
+  /** Shown at the top of the list when it is open, e.g. the prompt of the Auto Defense turn. */
+  notice?: React.ReactNode;
+  /** Told whether the list is open. */
+  onOpenChange?: (open: boolean) => void;
 }
 
 /**
@@ -52,7 +56,9 @@ export default function GearControl({
   disabled = false,
   compact = false,
   opener,
-  closer
+  closer,
+  notice,
+  onOpenChange
 }: Props) {
   const owned = ACCESSORIES.filter(
     (accessory) => !["fuel", "guidance", "auto", "trigger"].includes(accessory.kind) && counts[accessory.id] > 0
@@ -68,6 +74,7 @@ export default function GearControl({
       opener.current = null;
     };
   }, [opener, openable]);
+  useEffect(() => onOpenChange?.(open), [open]);
   useEffect(() => {
     if (!closer) return;
     closer.current = () => setOpen(false);
@@ -203,6 +210,7 @@ export default function GearControl({
             onClick={(event) => event.stopPropagation()}
           >
             <h2 id="inventory-title">Inventory</h2>
+            {notice}
             <div className="gear__list">
               {worn}
               {lower}

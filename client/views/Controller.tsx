@@ -28,6 +28,7 @@ import MoveControl from "../components/MoveControl";
 import PlayerList from "../components/PlayerList";
 import SayControl from "../components/SayControl";
 import Shop from "../components/Shop";
+import DefenseNotice from "../components/DefenseNotice";
 import Standings, { gameOutcome, rankOf } from "../components/Standings";
 import { TeamName, TeamPicker } from "../components/TeamMark";
 import WeaponControl from "../components/WeaponControl";
@@ -326,6 +327,25 @@ export default function Controller({
   const defenseText = defending
     ? `Auto Defense${clock}`
     : `${defenders.length === 1 ? `${nameOf(defenders[0])} defends` : `${defenders.length} players defend`}${clock}`;
+  /**
+   * The prompt of the Auto Defense turn, which is not to be missed: on the phone of a hotseat game, over the field of an
+   * online game, and in the inventory that opens for an owner.
+   */
+  const defenseNotice = (place: "phone" | "field" | "inventory", children?: React.ReactNode) =>
+    defense && (
+      <DefenseNotice
+        mine={defending}
+        waiting={
+          defenders.length === 1
+            ? `${nameOf(defenders[0])} is raising shields.`
+            : `${defenders.length} players are raising shields.`
+        }
+        time={turnTime}
+        place={place}
+      >
+        {children}
+      </DefenseNotice>
+    );
   /** Ends the Auto Defense turn of the player: the fire button says Done in it. */
   const done = () => api.send({ type: "done" });
 
@@ -408,6 +428,7 @@ export default function Controller({
     if (!canMoveNow) setMoving(false);
   }, [canMoveNow]);
   const openInventory = useRef<(() => void) | null>(null);
+  const [inventoryOpen, setInventoryOpen] = useState(false);
   const closeInventory = useRef<(() => void) | null>(null);
   // The inventory opens by itself when the Auto Defense turn of the player starts, so that it is plain that the shields
   // are put up now, and closes when the player is done or the turn is over. Once the shields are known: they may be
@@ -670,6 +691,8 @@ export default function Controller({
                   disabled={!canUseNow}
                   opener={openInventory}
                   closer={closeInventory}
+                  notice={defending ? defenseNotice("inventory") : undefined}
+                  onOpenChange={setInventoryOpen}
                 />
               )}
               {mobile && fuel > 0 && (
@@ -742,6 +765,8 @@ export default function Controller({
         {/* The standings of a round that is over are laid over the field: nothing under it moves */}
         <div className="online__field">
           {field?.(targeting)}
+          {/* The open inventory of an owner has the prompt of the Auto Defense turn itself */}
+          {!result && energy > 0 && !(defending && inventoryOpen) && defenseNotice("field")}
           {notice !== null && (
             <p className="online__notice" role="status">
               {notice}
@@ -817,17 +842,8 @@ export default function Controller({
       {/* When a round is over the tank has nothing to do: its controls come back with the next round */}
       {state.phase === "playing" && aim && energy > 0 && !result && (
         <>
-          {defense && (
-            <p
-              className={`controller__turn${defending ? " controller__turn--mine" : ""}`}
-              role="status"
-              aria-label="Turn"
-            >
-              {defenseText}
-            </p>
-          )}
-          {/* In the Auto Defense turn the shields are first on the phone, right under the turn: they are what is done now */}
-          {defending && gear}
+          {/* In the Auto Defense turn the shields of an owner are in the prompt, first on the phone: they are what is done now */}
+          {defenseNotice("phone", defending && gear)}
           {turn && (
             <p className={`controller__turn${myTurn ? " controller__turn--mine" : ""}`} role="status" aria-label="Turn">
               {myTurn

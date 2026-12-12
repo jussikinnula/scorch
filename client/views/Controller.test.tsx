@@ -240,7 +240,11 @@ describe("the Auto Defense turn at the start of a round", () => {
 
   it("lets the owner put up a shield on the phone of a hotseat game, and be done with the fire button", () => {
     const sent = turn("hotseat", 0);
-    expect(screen.getByRole("status", { name: "Turn" })).toHaveTextContent(/^Auto Defense · /);
+    // A prompt in the colour of one's own turn, with the time, at the top of the phone
+    const prompt = screen.getByRole("status", { name: "Your Auto Defense" });
+    expect(prompt).toHaveTextContent("Auto Defense20Raise your shields now. Then press Done.");
+    expect(prompt).toHaveClass("defense--mine");
+    expect(screen.queryByRole("status", { name: "Auto Defense of the others" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Use Shield" }));
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(sent.filter((message) => message.type !== "resume")).toEqual([
@@ -252,7 +256,12 @@ describe("the Auto Defense turn at the start of a round", () => {
   it("has the others wait, also in the live mode, with their accessories out of use", () => {
     for (const mode of ["online", "hotseat"] as const) {
       const sent = turn(mode, 1, "live");
-      expect(screen.getByRole("status", { name: "Turn" })).toHaveTextContent(/^Ann defends · /);
+      // A plain notice of whom they wait for, over the field of an online game and at the top of a phone
+      const notice = screen.getByRole("status", { name: "Auto Defense of the others" });
+      expect(notice).toHaveTextContent("Ann is raising shields. Wait: the shooting starts after.");
+      expect(notice).not.toHaveClass("defense--mine");
+      expect(screen.queryByRole("status", { name: "Your Auto Defense" })).toBeNull();
+      if (mode === "online") expect(screen.getByRole("status", { name: "Turn" })).toHaveTextContent(/^Ann defends · /);
       expect(screen.getByRole("button", { name: "Wait" })).toBeDisabled();
       expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
       if (mode === "hotseat") expect(screen.getByRole("button", { name: "Use Shield" })).toBeDisabled();
@@ -273,8 +282,24 @@ describe("the Auto Defense turn at the start of a round", () => {
     const inventory = screen.getByRole("dialog", { name: "Inventory" });
     expect(inventory).toContainElement(screen.getByRole("button", { name: "Use Shield" }));
     expect(screen.getByRole("button", { name: "Use Shield" })).toBeEnabled();
+    // The prompt is in the open inventory, and over the field once the inventory is closed
+    expect(inventory).toContainElement(screen.getByRole("status", { name: "Your Auto Defense" }));
+    expect(screen.getByRole("status", { name: "Your Auto Defense" })).toHaveTextContent(/Close this, then press Done/);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog", { name: "Inventory" })).toBeNull();
+    expect(screen.getByRole("status", { name: "Your Auto Defense" }).closest(".online__field")).not.toBeNull();
     afterTurn();
     expect(screen.queryByRole("dialog", { name: "Inventory" })).toBeNull();
+    // The prompt goes with the turn
+    expect(screen.queryByRole("status", { name: "Your Auto Defense" })).toBeNull();
+  });
+
+  it("closes the inventory it opened when the turn ends", () => {
+    turn("online", 0);
+    expect(screen.getByRole("dialog", { name: "Inventory" })).toBeInTheDocument();
+    afterTurn();
+    expect(screen.queryByRole("dialog", { name: "Inventory" })).toBeNull();
+    expect(screen.queryByRole("status", { name: "Your Auto Defense" })).toBeNull();
   });
 
   it("does not open the inventory of the others", () => {
@@ -285,10 +310,12 @@ describe("the Auto Defense turn at the start of a round", () => {
   it("puts the shields first on the phone of a hotseat game, right under the turn, and back in their place after it", () => {
     turn("hotseat", 0);
     const order = () =>
-      [...document.querySelectorAll('[aria-label="Turn"], [aria-label="Accessories"], [aria-label="Energy"]')].map(
-        (element) => element.getAttribute("aria-label")
-      );
-    expect(order()).toEqual(["Turn", "Accessories", "Energy"]);
+      [
+        ...document.querySelectorAll(
+          '[aria-label="Turn"], [aria-label="Your Auto Defense"], [aria-label="Accessories"], [aria-label="Energy"]'
+        )
+      ].map((element) => element.getAttribute("aria-label"));
+    expect(order()).toEqual(["Your Auto Defense", "Accessories", "Energy"]);
     afterTurn();
     expect(order()).toEqual(["Turn", "Energy", "Accessories"]);
   });
