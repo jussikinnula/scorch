@@ -25,6 +25,8 @@ const FIND = { timeout: 5000 };
 const openGroup = (name: string) => fireEvent.click(screen.getByRole("tab", { name }));
 /** A destroyed tank explodes a while later, and only then is the round over. */
 const ROUND_OVER = { timeout: 12000 };
+/** The boxes of the code on the front page, one for each character. */
+const codeBoxes = () => within(screen.getByRole("group", { name: "Join with a code" })).getAllByRole("textbox");
 
 describe("a hotseat game", () => {
   let backend: Backend;
@@ -874,7 +876,8 @@ describe("a hotseat game", () => {
       window.location.hash = "";
       render(<App apiUrl={backend.url} />);
       const typed = `${token.slice(0, 3)} ${token.slice(3)}`.toUpperCase();
-      fireEvent.change(screen.getByLabelText("Join with a code"), { target: { value: typed } });
+      // Typed in one go into the first of the boxes, as a phone may when a word is suggested
+      fireEvent.change(codeBoxes()[0], { target: { value: typed } });
       fireEvent.click(screen.getByRole("button", { name: "Join" }));
 
       expect(parseRoute(window.location.hash)).toEqual({ view: "join", token });
@@ -888,7 +891,10 @@ describe("a hotseat game", () => {
     it("tells on the front page when what was typed cannot be a code", async () => {
       window.location.hash = "";
       render(<App apiUrl={backend.url} />);
-      fireEvent.change(screen.getByLabelText("Join with a code"), { target: { value: "abc" } });
+      // Join waits for a whole code; 0, 1 and L are not in the codes, as they are easily mistaken
+      fireEvent.change(codeBoxes()[0], { target: { value: "abc" } });
+      expect(screen.getByRole("button", { name: "Join" })).toBeDisabled();
+      fireEvent.change(codeBoxes()[3], { target: { value: "01l" } });
       fireEvent.click(screen.getByRole("button", { name: "Join" }));
 
       expect(screen.getByRole("alert")).toHaveTextContent("A code has 6 letters and digits");
