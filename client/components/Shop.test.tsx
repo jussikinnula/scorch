@@ -139,8 +139,7 @@ describe("Shop", () => {
     expect(screen.getByRole("button", { name: "Buy Smoke Tracer" })).toBeDisabled();
   });
 
-  it("asks for Auto Defense by the rounds left, and lets its owner choose the shield it raises", () => {
-    const onDefense = vi.fn();
+  it("asks for Auto Defense by the rounds left, and has no choice of a shield for it", () => {
     render(
       <Shop
         money={490000}
@@ -150,22 +149,15 @@ describe("Shop", () => {
         armsLevel={4}
         roundsLeft={10}
         interest={5}
-        defense="shield"
         onBuy={() => {}}
         onSell={() => {}}
         onReady={() => {}}
-        onDefense={onDefense}
       />
     );
-    // The choice is in the bottom row beside Ready, whichever page is shown
-    const list = screen.getByLabelText("Auto Defense raises");
-    expect(list.closest(".shop__foot")).toContainElement(screen.getByRole("button", { name: "Ready" }));
     fireEvent.click(screen.getByRole("tab", { name: "Miscellaneous" }));
     expect(screen.getByLabelText("1 for $12,161")).toBeInTheDocument();
-    expect(screen.getByLabelText("Auto Defense raises")).toBe(list);
-    expect(list).toHaveValue("shield");
-    expect(screen.getByRole("option", { name: "Shield × 3" })).toBeInTheDocument();
-    fireEvent.change(list, { target: { value: "" } });
-    expect(onDefense).toHaveBeenCalledWith(null);
+    // Its owner puts up a shield in the Auto Defense turn at the start of the round, not here
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Auto Defense raises/)).not.toBeInTheDocument();
   });
 });

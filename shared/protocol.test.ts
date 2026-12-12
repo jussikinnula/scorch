@@ -102,8 +102,7 @@ describe("isClientMessage", () => {
     expect(isClientMessage({ type: "parachutes", threshold: 0 })).toBe(false);
     expect(isClientMessage({ type: "parachutes", threshold: 101 })).toBe(false);
     expect(isClientMessage({ type: "parachutes", deployed: "yes" })).toBe(false);
-    expect(isClientMessage({ type: "defense", shield: "heavy-shield" })).toBe(true);
-    expect(isClientMessage({ type: "defense", shield: null })).toBe(true);
+    expect(isClientMessage({ type: "done" })).toBe(true);
     expect(isClientMessage({ type: "fire", contact: true })).toBe(true);
     // The target of a guidance system is the id of a player or a point of the field, of numbers that are numbers
     expect(isClientMessage({ type: "fire", guidance: "lazy-boy", target: 2 })).toBe(true);
@@ -123,8 +122,8 @@ describe("isClientMessage", () => {
       expect(isClientMessage({ type: "fire", guidance: "lazy-boy", target }), JSON.stringify(target)).toBe(false);
     }
     expect(isClientMessage({ type: "fire", contact: "yes" })).toBe(false);
-    expect(isClientMessage({ type: "defense" })).toBe(false);
-    expect(isClientMessage({ type: "defense", shield: 3 })).toBe(false);
+    // The shield of Auto Defense is not chosen in the shop any more (version 48): it is put up in its turn
+    expect(isClientMessage({ type: "defense", shield: "heavy-shield" })).toBe(false);
     expect(isClientMessage({ type: "ready" })).toBe(true);
     expect(isClientMessage({ type: "buy" })).toBe(false);
     for (const message of messages) expect(isClientMessage(message), JSON.stringify(message)).toBe(true);
@@ -924,7 +923,8 @@ describe("the version of the protocol", () => {
     44: "840ff33690e6f0ac",
     45: "54b4622bf18cd3f3",
     46: "934a68bda2d359e4",
-    47: "db5d684941d733d2"
+    47: "db5d684941d733d2",
+    48: "f60ac6c32435a46c"
   };
 
   it("is raised when the protocol changes", () => {

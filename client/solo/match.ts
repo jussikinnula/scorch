@@ -13,7 +13,7 @@ import { createRandom } from "../../shared/sim/random";
 import { areAllies, teamsInPlay } from "../../shared/teams";
 import { Api } from "../hooks/useApiConnection";
 import { AimRequest, Attempt, chooseAim, ComputerChoice, ComputerKind, drawKinds, KIND_NAMES, SIMULATES } from "./aim";
-import { chooseShopping, chooseWeapon } from "./shop";
+import { bestShield, chooseShopping, chooseWeapon } from "./shop";
 
 const HUMAN = "human";
 /** How long a computer player thinks before it fires, in milliseconds. */
@@ -116,7 +116,7 @@ const DRIVES: readonly ClientMessage["type"][] = [
   "fire",
   "use",
   "lower",
-  "defense",
+  "done",
   "parachutes",
   "move",
   "retreat",
@@ -309,9 +309,21 @@ export function createSoloMatch(
       shopProcessed = true;
       for (const id of [...controls.keys()].sort((a, b) => a - b)) shopFor(id);
     }
+    // In the Auto Defense turn a computer that owns it acts at once: it puts up the best shield it has, and is done
+    const { defense } = state;
+    if (state.phase === "playing" && defense) {
+      for (const id of defense.owners) {
+        if (!controls.has(id) || defense.done.includes(id)) continue;
+        const shield = bestShield(botWeapons.get(members[id]) ?? {});
+        if (shield && !field?.tanks.some((tank) => tank.id === id && tank.shield > 0)) {
+          rules.handle(members[id], { type: "use", item: shield });
+        }
+        rules.handle(members[id], { type: "done" });
+      }
+    }
 
     const ready =
-      state.phase === "playing" && !roundOver && field
+      state.phase === "playing" && !roundOver && field && !state.defense
         ? field.tanks
             .filter(
               ({ id, energy }) =>
