@@ -12,9 +12,11 @@ import LeaveButton from "../components/LeaveButton";
 import LobbySettings from "../components/LobbySettings";
 import Shop from "../components/Shop";
 import SoundControls from "../components/SoundControls";
+import ThemeButton from "../components/ThemeButton";
 import WeaponControl from "../components/WeaponControl";
 import TornCorner from "../preview/TornCorner";
 import { toHash, UiFrame } from "../routes";
+import { useTheme } from "../theme";
 import "../preview/preview.css";
 
 /** The looks that are compared: the one the game has now, and two alternatives. */
@@ -117,7 +119,7 @@ function ButtonStates({ kind = "", choice = false, children }: StatesProps) {
 }
 
 /** The bar of an online round, put together of its real parts, with nothing behind its buttons. */
-function BarSample() {
+function BarSample({ themed = false }: { themed?: boolean }) {
   const [aim, setAim] = useState({ angle: 62, power: 640 });
   const [weapon, setWeapon] = useState(WEAPONS[0].id);
   return (
@@ -143,6 +145,7 @@ function BarSample() {
           Your turn · 0:24
         </p>
         <div className="bar__tools">
+          {themed && <ThemeButton />}
           <LeaveButton compact onLeave={nothing} />
           <FullScreenButton />
           <SoundControls compact />
@@ -213,13 +216,17 @@ interface Props {
 export default function UiPreview({ frame }: Props) {
   const [torn, setTorn] = useState(true);
   const [life, setLife] = useState(true);
-  const [panelLook, setPanelLook] = useState<Look>("b");
+  // The panels are in the look of now, or in the day or the night look as the switch of the look says
+  const [panelLook, setPanelLook] = useState<"current" | "theme">("theme");
+  const { theme } = useTheme();
+  const themeLook: Look = theme === "day" ? "b" : "c";
   const [picture, setPicture] = useState(true);
 
   if (frame) {
+    const look = frame === "bar-auto" ? themeLook : frame.slice("bar-".length);
     return (
-      <section className={`ui ui--frame ui--life ui-${frame.slice("bar-".length)}`}>
-        <BarSample />
+      <section className={`ui ui--frame ui--life ui-${look}`}>
+        <BarSample themed={frame === "bar-auto"} />
       </section>
     );
   }
@@ -581,23 +588,31 @@ export default function UiPreview({ frame }: Props) {
         <h3>Real panels</h3>
         <p className="ui__note">
           The settings of a new game and the shop, put together of the real parts of the game. They work: the tabs
-          change, the steppers step. Choose the look they are shown in. With the picture behind them the panels of the
-          alternatives let a little of it through: the picture of the front page stands in here for pictures of their
-          own (a workshop behind the settings, a depot behind the shop, a winner under a flag behind the result), which
-          would have to be painted.
+          change, the steppers step. In Day and night they are in B by day and in C by night: as the device is set (its
+          light or dark mode), or as the switch beside says, which steps from the device to Day, to Night and back and
+          is remembered on the device. In the game the switch would be at the top of every page, beside the switches of
+          the sound, and in the bar of a round. With the picture behind them the panels of the alternatives let a little
+          of it through: the picture of the front page stands in here for pictures of their own (a workshop behind the
+          settings, a depot behind the shop, a winner under a flag behind the result), which would have to be painted.
         </p>
         <div className="ui__switches" role="group" aria-label="The look of the panels">
-          {LOOKS.map((look) => (
-            <button
-              key={look.id}
-              type="button"
-              className={`button button--small${panelLook === look.id ? " button--chosen" : ""}`}
-              aria-pressed={panelLook === look.id}
-              onClick={() => setPanelLook(look.id)}
-            >
-              {look.name}
-            </button>
-          ))}
+          <button
+            type="button"
+            className={`button button--small${panelLook === "current" ? " button--chosen" : ""}`}
+            aria-pressed={panelLook === "current"}
+            onClick={() => setPanelLook("current")}
+          >
+            Current
+          </button>
+          <button
+            type="button"
+            className={`button button--small${panelLook === "theme" ? " button--chosen" : ""}`}
+            aria-pressed={panelLook === "theme"}
+            onClick={() => setPanelLook("theme")}
+          >
+            Day and night
+          </button>
+          <ThemeButton labelled />
           <button
             type="button"
             className={`button button--small${picture ? " button--chosen" : ""}`}
@@ -607,7 +622,9 @@ export default function UiPreview({ frame }: Props) {
             A picture behind
           </button>
         </div>
-        <div className={`ui__panels ui-${panelLook}${picture ? " ui__panels--picture" : ""}`}>
+        <div
+          className={`ui__panels ui-${panelLook === "current" ? "current" : themeLook}${picture ? " ui__panels--picture" : ""}`}
+        >
           <Panels torn={torn} />
         </div>
       </section>
@@ -618,12 +635,12 @@ export default function UiPreview({ frame }: Props) {
           Each frame is the page itself, 390 pixels wide, so that the bar is laid out as on a phone. The buttons work.
         </p>
         <div className="ui__frames">
-          {LOOKS.map((look) => (
+          {[...LOOKS, { id: "auto", name: "Day and night, with its switch" }].map((look) => (
             <figure key={look.id} className="ui__frame">
               <figcaption>{look.name}</figcaption>
               <iframe
                 title={`The bar of a round: ${look.name}`}
-                src={toHash({ view: "ui", frame: `bar-${look.id}` })}
+                src={toHash({ view: "ui", frame: `bar-${look.id}` as UiFrame })}
                 width={390}
                 height={300}
                 loading="lazy"

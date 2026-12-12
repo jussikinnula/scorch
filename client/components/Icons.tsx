@@ -101,3 +101,27 @@ export const FullScreenIcon = ({ full }: { full: boolean }) => (
     />
   </Icon>
 );
+
+/** A sun for the day look, a moon for the night look, and half of each for the look that follows the device. */
+export const ThemeIcon = ({ choice }: { choice: "auto" | "day" | "night" }) => (
+  <Icon>
+    {choice === "day" && (
+      <>
+        <circle cx="8" cy="8" r="3.2" fill="currentColor" />
+        <path
+          d="M8 .8v2.4M8 12.8v2.4M.8 8h2.4M12.8 8h2.4M2.9 2.9l1.7 1.7M11.4 11.4l1.7 1.7M2.9 13.1l1.7-1.7M11.4 4.6l1.7-1.7"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+      </>
+    )}
+    {choice === "night" && <path d="M10.5 1.5A6.7 6.7 0 1 0 14.5 11 5.4 5.4 0 0 1 10.5 1.5z" fill="currentColor" />}
+    {choice === "auto" && (
+      <>
+        <circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M8 1.8a6.2 6.2 0 0 1 0 12.4z" fill="currentColor" />
+      </>
+    )}
+  </Icon>
+);

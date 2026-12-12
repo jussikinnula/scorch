@@ -44,6 +44,7 @@ describe("the routes", () => {
       { view: "privacy" },
       { view: "ui" },
       { view: "ui", frame: "bar-c" },
+      { view: "ui", frame: "bar-auto" },
       { view: "screen", room: "abc" },
       { view: "play", room: "abc" },
       { view: "controller", room: "abc" },

@@ -13,6 +13,7 @@ vi.mock("../sound/sound", async (original) => ({
 describe("the trial of the look of the interface", () => {
   afterEach(() => {
     cleanup();
+    window.localStorage.clear();
     window.location.hash = "";
   });
 
@@ -38,6 +39,12 @@ describe("the trial of the look of the interface", () => {
   it("shows the real panels in the look that is chosen", () => {
     const { container } = render(<UiPreview />);
     const panels = container.querySelector<HTMLElement>(".ui__panels")!;
+    // In the day and the night look as the device is (the test has no dark mode): the day
+    expect(panels.className).toContain("ui-b");
+    fireEvent.click(screen.getByRole("button", { name: "Look: Day or night as the device" }));
+    fireEvent.click(screen.getByRole("button", { name: "Look: Day" }));
+    expect(panels.className).toContain("ui-c");
+    fireEvent.click(screen.getByRole("button", { name: "Look: Night" }));
     expect(panels.className).toContain("ui-b");
     fireEvent.click(screen.getByRole("button", { name: "Current" }));
     expect(panels.className).toContain("ui-current");

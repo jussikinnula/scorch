@@ -33,8 +33,11 @@ export type Route =
   /** An online player: the playing field and the controls on the same device. */
   | { view: "play"; room: string };
 
-/** The panels the trial of the look shows alone, each in one look: "bar-b" is the bar of a round in look B. */
-export const UI_FRAMES = ["bar-current", "bar-b", "bar-c"] as const;
+/**
+ * The panels the trial of the look shows alone, each in one look: "bar-b" is the bar of a round in look B, and
+ * "bar-auto" in the day or the night look as the switch of the look says.
+ */
+export const UI_FRAMES = ["bar-current", "bar-b", "bar-c", "bar-auto"] as const;
 export type UiFrame = (typeof UI_FRAMES)[number];
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
