@@ -168,7 +168,7 @@ Extra Dirt is a setting of a game too (`settings.extraDirt`), off by default as 
 
 - 2–10 tanks, each a human or one of the computer players (Moron, Shooter, Poolshark, Tosser, Chooser, Spoiler, Cyborg, Unknown).
 - Each player has a fixed colour and chooses a name and one of seven tank icons **(seen)**. An icon without wheels or treads is a fixed emplacement, which cannot buy or use fuel. One icon, the triple-turreted tank, is for computer players only in the shareware version: it fires three Missiles or Baby Missiles at a time.
-  - SCORCH has seven types too (`TANK_TYPES` in `shared/protocol.ts`), drawn in shapes of its own: Tank, Heavy tank, Armoured car, Half-track, Hovercraft, Bunker (the fixed emplacement, with no wheels or treads) and Triple turret. The pictures are our own and not those of the original: each is drawn in shades of the colour of its player, lit from above, with tracks and road wheels, plates, hatches and slits (`drawTankBody` in `client/tanks.ts`), in the box where the tank is hit. Each type is as wide, and so is hit as wide, as the tank of the original it is most like (`TANK_WIDTHS` in `shared/sim/field.ts`, see "Tank icons" under Measured): the Heavy tank and the Armoured car 11/9 of the usual width, the Bunker 7/9, the others the usual. The height is the same for all. Our own values, as they are not measured: a triple turret uses up one missile for its three, and the other two fly from barrels turned 6 degrees to each side (`TRIPLE_SPREAD`). In the original the three leave from one point, as far as is known; in SCORCH the triple turret has one wide turret with three barrels side by side, and each missile leaves from the tip of its own barrel (`SIDE_BARRELS` in `shared/sim/shots.ts`, issue 165). The side barrels are 2 pixels to each side of the middle one, as long as it and turned outwards, so that each of the side missiles starts, and on level ground lands, 2 pixels further out than from one point. The barrels turn as one, and the turret is inside the box where the tank is hit, which stays as wide as it was.
+  - SCORCH has seven types too (`TANK_TYPES` in `shared/protocol.ts`), drawn in shapes of its own: Tank, Heavy tank, Armoured car, Half-track, Hovercraft, Bunker (the fixed emplacement, with no wheels or treads) and Triple turret. The pictures are our own and not those of the original: each is drawn in shades of the colour of its player, lit from above, with tracks and road wheels, plates, hatches and slits (`drawTankBody` in `client/tanks.ts`), in the box where the tank is hit. Each type is as wide, and so is hit as wide, as the tank of the original it was taken to be most like (`TANK_WIDTHS` in `shared/sim/field.ts`): the Heavy tank and the Armoured car 11/9 of the usual width, the Bunker 7/9, the others the usual. Which icon of the original each type is, checked in issue 229, and where the widths of the Bunker and the Half-track do not agree with it, is under "Tank icons" under Measured. The height is the same for all. Our own values, as they are not measured: a triple turret uses up one missile for its three, and the other two fly from barrels turned 6 degrees to each side (`TRIPLE_SPREAD`). In the original the three leave from one point, as far as is known; in SCORCH the triple turret has one wide turret with three barrels side by side, and each missile leaves from the tip of its own barrel (`SIDE_BARRELS` in `shared/sim/shots.ts`, issue 165). The side barrels are 2 pixels to each side of the middle one, as long as it and turned outwards, so that each of the side missiles starts, and on level ground lands, 2 pixels further out than from one point. The barrels turn as one, and the turret is inside the box where the tank is hit, which stays as wide as it was.
 - The energy of a tank is 0–100. The maximum firing power is ten times the energy (1000 at full strength), and a tank with no energy is dead.
 - The angle is 0–90 from the horizon, to either side.
 - A tank falls when the dirt under it goes, and takes damage from the fall. A tank that lands on another damages it.
@@ -545,21 +545,40 @@ A tank under a parachute comes down at a steady speed and in twice the time of a
 
 ### Tank icons
 
-Measured in the default graphics mode (360x480) by choosing each icon for the first player with the mouse and starting a game (`tools/original/icons.py`). The tanks on the field are the icons of the player screen in the colour of the player, with the barrel drawn at the angle of the turret. Sizes are in pixels of the game, without the barrel:
+Measured in issue 229 from recordings of the player setup and of the first frame of the field, in both graphics modes (640x480, whose pixels are square, and the default 360x480, whose pixels are 1.78 times as wide as high on the screen), with seven players of whom the last was a computer (`tools/original/tankicons.py`). The earlier measurement of the widths, by choosing each icon with the mouse (`tools/original/icons.py`), agrees with these. In the player setup the highlighted letter I steps the icon to the next one, and Tab makes the player a computer.
 
-| Icon (from the left) | Width | Height | Looks                                                       |
-| -------------------- | ----- | ------ | ----------------------------------------------------------- |
-| 1                    | 9     | 5      | A low, solid hull with a small turret, no wheels to be seen |
-| 2                    | 9     | 4      | A turret on a base with legs to each side                   |
-| 3                    | 11    | 4–5    | A long hull on wheels                                       |
-| 4                    | 9     | 4–5    | A hull with a turret, on treads: the icon of a new player   |
-| 5                    | 11    | 4      | A long, flat hull with a turret, on treads                  |
-| 6                    | 7     | 3      | A small mount on two legs                                   |
-| 7 (triple turret)    | 9     | 5      | Measured from the player screen only: grayed for humans     |
+- **The icons are bitmaps of fixed size**, the same pixels in both graphics modes: on the field of 360x480 they look nearly twice as wide as on that of 640x480. The setup draws each in a black box of 12 by 12 pixels, in the colour of the player, with the barrel at about 60° to the right; the seventh is grayed (a grey box) for a human player in the shareware version and live for a computer.
+- **On the field** the tank is the same bitmap with the barrel at the angle of its turret, a line one pixel wide and about 5 to 6 pixels long, and **the icon turns to face the way the barrel points**: with the barrel to the left it is drawn mirrored.
+- **The wheels and the treads are grey** on the field, #797979 (121, 121, 121) for every player, while in the setup they are in the colour of the player. Their upper row is a row of wheels with a pixel of nothing between them, through which the sky shows, and the lower row the tread.
+- By the manual an icon without wheels or treads is a fixed emplacement, which cannot buy or use fuel. Icons 1 and 2 are the two without grey on the field; the others all have it, icon 6 too.
 
-So the narrowest tank is 7 pixels wide and the widest 11, against the 9 of the usual tank: about a fifth less and a fifth more. Some rows at the bottom of a tank can be in the dirt, so the heights are rough. Which of the icons are fixed emplacements (no wheels or treads) is not certain from their looks: 2 and 6, perhaps 1. That a narrower tank is harder to hit is likely but not measured: what the original counts as a hit on a tank is not known.
+| Icon (from the left) | Width | Height of the body | Looks (barrel to the right)                                                                 | SCORCH        |
+| -------------------- | ----- | ------------------ | ------------------------------------------------------------------------------------------- | ------------- |
+| 1                    | 9     | 5                  | A low, solid mound that widens downwards, with a small turret of 3 pixels on top: no wheels | Bunker        |
+| 2                    | 9     | 4                  | A turret of 3 pixels on a base, with a leg to each side: no wheels                          | Hovercraft    |
+| 3                    | 11    | 3, and 3 of mount  | A long flat hull of one row on 5 wheels, with a sloped gun mount at the back                | Armoured car  |
+| 4                    | 9     | 4, and 3 of mount  | A hull of two rows on 4 wheels, with a sloped plate behind the barrel: a new player's icon  | Tank          |
+| 5                    | 11    | 5                  | A long flat hull on 5 wheels, with a wide turret of 6 pixels on a neck of 3                 | Heavy tank    |
+| 6                    | 7     | 5                  | A small gun: a bar on a post, one grey wheel, and a trail to the back down to the ground    | Half-track    |
+| 7 (triple turret)    | 9     | 6                  | A hull that steps up to a turret at the back, on 4 wheels; one barrel, like the others      | Triple turret |
 
-SCORCH draws the treads and the wheels of a tank, the skirt of the Hovercraft and the slit of the Bunker in a solid, darker shade of the colour of the tank (`darkPart` in `client/tanks.ts`), so that the ground and the sky do not show through them. The shade (`DARK_PART`, 55 % of the light of the colour) is our own value: whether the treads of an icon of the original are of another shade than the rest of it was not measured.
+The heights are in pixels of the original, without the barrel; "mount" is what rises over the hull beside the barrel. The tallest is the Tank, 7 rows with its mount.
+
+**Which of our types is which** was checked by the looks, the widths and what each can do, as our names and order are our own. Tank (the icon a new player has), Heavy tank and Armoured car (the two 11 pixels wide, on treads with a turret and on wheels with an open gun) and Triple turret are clear. The other three are the closest of what is left, and do not fit as well:
+
+- The Bunker is icon 1, the solid mound without wheels, but that is 9 pixels wide, against the 7/9 of a tank that our Bunker has (`TANK_WIDTHS`). Icon 6, the only one 7 pixels wide, has a wheel, so in the original it can move.
+- The Hovercraft is icon 2, as it has no wheels; but in the original it is a fixed emplacement, and our Hovercraft moves.
+- The Half-track is icon 6, the small gun on a wheel, 7 pixels wide against the 9 of our Half-track.
+
+So two of our widths look swapped against the original (the Bunker and the Half-track), and the original has two emplacements where we have one. These are changes of the simulation, to be decided on their own, and the trial page draws each picture in the box we have.
+
+**Against our box.** Our box of a tank, 28 by 12 (`TANK_WIDTH`, `TANK_HEIGHT`), is 9 pixels of the original by 7 at the shape of the pixels of 360x480 (3.1 by 1.7 of ours each): the Tank of the original fits it exactly with its mount. The other icons are lower, so in our box their barrel would turn above them; in the original each barrel starts at the top of its own icon. The barrel of the original is about 5 to 6 pixels long, about half of our `TURRET_LENGTH` against the size of the tank, and it is one line on the triple turret too.
+
+**No wreck.** A destroyed tank of the original has no picture of its own: it flickers in its colour and explodes, and then it is gone (see "Death explosions"). SCORCH draws a dark heap until the tank explodes, which is our own.
+
+The pictures of SCORCH are its own (issue 143). The trial page `#/tanks` (issue 229) shows the seven icons, traced from the captures, beside the current pictures and four ways of drawing ours after them; the captures themselves are not in the repository, as the icons are the original's.
+
+SCORCH draws the treads and the wheels of a tank, the skirt of the Hovercraft and the slit of the Bunker in a solid, darker shade of the colour of the tank (`darkPart` in `client/tanks.ts`), so that the ground and the sky do not show through them. The shade (`DARK_PART`, 55 % of the light of the colour) is our own value: the original draws its wheels and treads in one grey for every player (above).
 
 ### Moving with fuel
 

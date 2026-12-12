@@ -770,3 +770,132 @@
 .ui:not(.ui--life) .torn__sparks {
   display: none;
 }
+
+/* ───── The trial of tanks in the look of the original (issue 229, the page #/tanks) ───── */
+
+.tanks {
+  align-self: center;
+  width: 100%;
+  max-width: 110rem;
+  margin: 0 auto;
+  padding: 0 0.5rem 4rem;
+}
+
+.tanks > h2,
+.tanks__part > h3 {
+  margin: 0 0 0.5rem;
+  color: #e8a020;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tanks h4 {
+  margin: 0 0 0.3rem;
+  font-weight: 400;
+}
+
+.tanks__part {
+  margin-top: 2.5rem;
+}
+
+.tanks__note,
+.tanks__about {
+  max-width: 60rem;
+  margin: 0 0 0.75rem;
+  opacity: 0.85;
+}
+
+.tanks__controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 1rem 0;
+}
+
+.tanks__choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.tanks__choice > span {
+  min-width: 3.5rem;
+}
+
+.tanks__swatch {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  margin-right: 0.3rem;
+  border: 1px solid #0006;
+  vertical-align: -0.1rem;
+}
+
+.tanks__icons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+
+.tanks__icon {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+  margin: 0;
+}
+
+.tanks__icon figcaption {
+  font-size: 0.85rem;
+}
+
+.tanks__look {
+  margin-top: 1.25rem;
+}
+
+.tanks__look .tank-picker {
+  max-width: 50rem;
+  margin-top: 0.5rem;
+}
+
+.tanks__type {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1.5rem;
+}
+
+.tanks__looks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tanks__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.tanks__row h4 {
+  width: 100%;
+}
+
+.tanks__strip {
+  display: block;
+  max-width: none;
+  image-rendering: pixelated;
+}
+
+/* A strip wider than the screen (4K, the close-up) scrolls in its row rather than widening the page */
+.tanks__look,
+.tanks__row {
+  overflow-x: auto;
+}

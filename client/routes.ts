@@ -18,6 +18,8 @@ export type Route =
    * from anywhere. With a frame it is one panel alone in one look, for showing it as wide as a phone.
    */
   | { view: "ui"; frame?: UiFrame }
+  /** A trial of tanks in the look of the original (issue 229): the current pictures beside alternatives. Not linked from anywhere. */
+  | { view: "tanks" }
   /** The lobby of the online games: the public games that wait for players, and the way to a new one. */
   | { view: "online" }
   /** Setting up a new online game. */
@@ -49,6 +51,7 @@ export function parseRoute(hash: string): Route {
   if (view === "changelog" && !id && rest.length === 0) return { view: "changelog" };
   if (view === "privacy" && !id && rest.length === 0) return { view: "privacy" };
   if (view === "symbols" && !id && rest.length === 0) return { view: "symbols" };
+  if (view === "tanks" && !id && rest.length === 0) return { view: "tanks" };
   if (view === "ui" && rest.length === 0) {
     if (id === undefined || id === "") return { view: "ui" };
     const frame = UI_FRAMES.find((each) => each === id);
@@ -74,6 +77,7 @@ export function toHash(route: Route): string {
   if (route.view === "changelog") return "#/changelog";
   if (route.view === "privacy") return "#/privacy";
   if (route.view === "symbols") return "#/symbols";
+  if (route.view === "tanks") return "#/tanks";
   if (route.view === "ui") return route.frame ? `#/ui/${route.frame}` : "#/ui";
   if (route.view === "online") return "#/online";
   if (route.view === "new") return "#/online/new";

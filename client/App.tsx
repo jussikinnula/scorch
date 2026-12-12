@@ -25,6 +25,7 @@ import Screen from "./views/Screen";
 const Solo = lazy(() => import("./views/Solo"));
 // The trial of the look (issue 220) and its styles are loaded only on its own page: the game does not carry them
 const UiPreview = lazy(() => import("./views/UiPreview"));
+const TankPreview = lazy(() => import("./views/TankPreview"));
 
 interface Props {
   /** The address of the backend. The default is the one given in the build. */
@@ -115,6 +116,11 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         {route.view === "ui" && (
           <Suspense fallback={<p role="status">Loading…</p>}>
             <UiPreview frame={route.frame} />
+          </Suspense>
+        )}
+        {route.view === "tanks" && (
+          <Suspense fallback={<p role="status">Loading…</p>}>
+            <TankPreview />
           </Suspense>
         )}
         {route.view === "online" && <Online api={api} />}
