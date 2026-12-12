@@ -28,6 +28,12 @@ interface Props {
   compact?: boolean;
   /** Set to what opens the list, for a key to open it with (the I of the original). */
   opener?: React.MutableRefObject<(() => void) | null>;
+  /** Set to what closes the list, e.g. when the Auto Defense turn that opened it is over. */
+  closer?: React.MutableRefObject<(() => void) | null>;
+  /** Shown at the top of the list when it is open, e.g. the prompt of the Auto Defense turn. */
+  notice?: React.ReactNode;
+  /** Told whether the list is open. */
+  onOpenChange?: (open: boolean) => void;
 }
 
 /**
@@ -36,7 +42,8 @@ interface Props {
  * use: one opens by itself when the tank falls, if they are deployed and the fall would hurt more than
  * their safety threshold, which are set here as in the Tank Control Panel of the original. The fuel is not here: it is used with the buttons that move
  * the tank (MoveControl). Nor are the guidance systems, which are chosen for a shot (GuidanceControl), the Contact
- * Trigger, which is armed for a shot (ContactControl), or Auto Defense, which is set in the shop.
+ * Trigger, which is armed for a shot (ContactControl), or Auto Defense, which gives its owner a turn at the start of
+ * a round to use these in.
  */
 export default function GearControl({
   counts,
@@ -48,7 +55,10 @@ export default function GearControl({
   onParachutes,
   disabled = false,
   compact = false,
-  opener
+  opener,
+  closer,
+  notice,
+  onOpenChange
 }: Props) {
   const owned = ACCESSORIES.filter(
     (accessory) => !["fuel", "guidance", "auto", "trigger"].includes(accessory.kind) && counts[accessory.id] > 0
@@ -64,6 +74,14 @@ export default function GearControl({
       opener.current = null;
     };
   }, [opener, openable]);
+  useEffect(() => onOpenChange?.(open), [open]);
+  useEffect(() => {
+    if (!closer) return;
+    closer.current = () => setOpen(false);
+    return () => {
+      closer.current = null;
+    };
+  }, [closer]);
 
   // While the list is open the keys of the game do nothing, and Escape closes it
   useEffect(() => {
@@ -192,6 +210,7 @@ export default function GearControl({
             onClick={(event) => event.stopPropagation()}
           >
             <h2 id="inventory-title">Inventory</h2>
+            {notice}
             <div className="gear__list">
               {worn}
               {lower}

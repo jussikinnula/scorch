@@ -1141,11 +1141,6 @@ a.button {
   color: var(--dim);
 }
 
-/* The shield that Auto Defense raises, under the items of the shop */
-.shop__defense {
-  margin: 0.5rem 0;
-}
-
 .shop__ready {
   display: block;
   width: 100%;
@@ -2844,11 +2839,19 @@ select option,
   order: 1;
 }
 
+/* A long name gives way, not the Max beside it nor the turn after it: on a phone the name and Max
+   share half a row with the turn in the other half (#197). The name is on the field over the tank
+   in full, and the colour tells whose bar it is. A block, as an ellipsis needs one. */
 .online .bar__name {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
   font-weight: 400;
+  text-overflow: ellipsis;
 }
 
 .online .bar__max {
+  flex: none;
   margin: 0;
   white-space: nowrap;
 }
@@ -3350,8 +3353,7 @@ select option,
   }
 }
 
-/* The bottom row of the shop: the shield that Auto Defense raises has a place of its own beside
-   Ready, and does not move with the list. On a narrow phone it is a row of its own over Ready. */
+/* The bottom row of the shop, with Ready: it does not move with the list. */
 .shop__foot {
   display: flex;
   flex: none;
@@ -3361,30 +3363,10 @@ select option,
   margin-top: 0.75rem;
 }
 
-.shop__foot .shop__defense {
-  display: flex;
-  flex: 0 1 auto;
-  align-items: center;
-  gap: 0.5rem;
-  width: auto;
-  max-width: none;
-  margin: 0;
-}
-
 .shop__foot .shop__ready {
   flex: 1 1 14rem;
   width: auto;
   margin-top: 0;
-}
-
-@media (max-width: 480px) {
-  .shop__foot .shop__defense {
-    flex: 1 1 100%;
-  }
-}
-
-.shop__foot .weapon__label {
-  color: inherit;
 }
 
 /* The parachutes: deployed or passive, and the safety threshold, beside how many there are */
@@ -3858,13 +3840,6 @@ select option,
     margin: 0;
   }
 
-  .view.controller:has(.shop) .shop__foot .shop__defense {
-    flex: none;
-    flex-wrap: wrap;
-    gap: 0.1rem 0.5rem;
-    font-size: 0.875rem;
-  }
-
   .view.controller:has(.shop) .shop__foot .shop__ready {
     flex: none;
     min-height: 2.75rem;
@@ -4283,8 +4258,8 @@ select option,
 }
 
 /* Until the window is wide enough for both, the column of the tanks has three of them on a row, so that the
-   settings beside it have the room */
-@media (min-width: 1200px) and (max-width: 1629px) and (min-height: 34rem) {
+   tabs of the settings beside it stay on one row and their names beside the values */
+@media (min-width: 1200px) and (max-width: 1829px) and (min-height: 34rem) {
   .view .home__online:has(.setup__choices) {
     grid-template-columns: minmax(0, 21rem) minmax(0, 1fr);
   }
@@ -4348,4 +4323,87 @@ select option,
   :root:has(.view.controller--playing) {
     font-size: min(32px, 1.9vh);
   }
+}
+
+/* The prompt of the Auto Defense turn (DefenseNotice): to an owner in the colour of one's own turn, so that it is
+   plain at a glance that the shields are raised now; to the others dark, as a turn of someone else */
+.defense {
+  margin: 0 0 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border: 2px solid #2a2a3a;
+  border-radius: 0.5rem;
+  background: #1c1c2a;
+  color: var(--text);
+  text-align: center;
+}
+
+/* More specific than the colour of the texts of a view, which is for the plate and not for the prompt */
+.defense p,
+.view .defense p {
+  margin: 0;
+  color: inherit;
+}
+
+.defense:not(.defense--mine) {
+  color: #f2f2f7;
+}
+
+.defense:not(.defense--mine) .defense__title {
+  color: #ffd24a;
+}
+
+.defense--mine {
+  border-color: #fff3c4;
+  background: #e8a020;
+  color: #101018;
+  box-shadow: 0 0 0 3px rgba(232, 160, 32, 0.35);
+  animation: defense-pulse 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes defense-pulse {
+  to {
+    box-shadow: 0 0 0 8px rgba(232, 160, 32, 0.15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .defense--mine {
+    animation: none;
+  }
+}
+
+.defense__title {
+  font-size: 1.35rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.defense__time {
+  margin-left: 0.6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.defense__text {
+  font-size: 1rem;
+}
+
+/* Over the field of an online game, at its top, as the note of a destroyed tank */
+.defense--field {
+  position: absolute;
+  z-index: 2;
+  inset: 0.75rem 0.75rem auto;
+  width: fit-content;
+  max-width: min(28rem, 90%);
+  margin: 0 auto;
+}
+
+.defense--inventory {
+  margin-bottom: 0.75rem;
+}
+
+/* The shields of an owner, in the prompt on the phone of a hotseat game */
+.defense .gear {
+  justify-content: center;
+  margin-top: 0.6rem;
 }

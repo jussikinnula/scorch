@@ -48,6 +48,21 @@ describe("the layout of the pages", () => {
     );
   });
 
+  it("lets a long name in the bar of a round give way, so that the turn never covers Max (#197)", () => {
+    const name = rule(".online .bar__name");
+    expect(name).toMatch(/display: block;/);
+    expect(name).toMatch(/min-width: 0;/);
+    expect(name).toMatch(/overflow: hidden;/);
+    expect(name).toMatch(/text-overflow: ellipsis;/);
+    expect(rule(".online .bar__max")).toMatch(/flex: none;/);
+  });
+
+  it("keeps the column of the tank narrow until the settings beside it have their tabs on one row (1830 px)", () => {
+    expect(css).toMatch(
+      /@media \(min-width: 1200px\) and \(max-width: 1829px\) and \(min-height: 34rem\) \{\s*\.view \.home__online:has\(\.setup__choices\) \{\s*grid-template-columns: minmax\(0, 21rem\)/
+    );
+  });
+
   it("centres the front page only where it fits, so that its top can always be scrolled to", () => {
     expect(rule(".home")).toMatch(/justify-content: safe center;/);
   });

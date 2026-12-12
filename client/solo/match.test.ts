@@ -451,6 +451,71 @@ describe("single player match", () => {
     }
   });
 
+  it("holds the computers in the Auto Defense turn, and has a computer that owns it put up its best shield at once", async () => {
+    vi.useFakeTimers();
+    const settings: RoomSettings = {
+      ...defaultSettings(),
+      maxPlayers: 3,
+      rounds: 2,
+      maxWind: 0,
+      cash: 100000,
+      turns: "live"
+    };
+    const match = createSoloMatch(settings, "tosser", { seed: 1 });
+    const messages: ServerMessage[] = [];
+    const state = () => messages.filter((message) => message.type === "room").at(-1)?.state;
+    const tanks = () => messages.filter((message) => message.type === "terrain").at(-1)?.tanks;
+    try {
+      match.api.subscribe((message) => messages.push(message));
+      match.api.send({ type: "resume", room: match.room, playerKey: match.playerKey });
+      await vi.advanceTimersByTimeAsync(0);
+      for (const weapon of ["auto-defense", "shield", "heavy-shield"]) match.api.send({ type: "buy", weapon });
+      match.api.send({ type: "ready" });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(state()).toMatchObject({ phase: "playing", defense: { owners: [0], done: [] } });
+
+      // The computers of the live mode do not fire while the owner of Auto Defense puts up its defences
+      await vi.advanceTimersByTimeAsync(BOT_DELAY * 4);
+      expect(messages.some((message) => message.type === "shots")).toBe(false);
+
+      // Given the tank, a computer acts at once: the Heavy Shield goes up, and the turn is over
+      match.assign(0, "tosser");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(tanks()?.find((tank) => tank.id === 0)).toMatchObject({ shield: 200, shieldMax: 200 });
+      expect(state()?.defense).toBeNull();
+      await vi.advanceTimersByTimeAsync(BOT_DELAY * 4);
+      expect(messages.some((message) => message.type === "shots")).toBe(true);
+    } finally {
+      match.close();
+      vi.useRealTimers();
+    }
+  });
+
+  it("ends the Auto Defense turn at once when only computers own Auto Defense", async () => {
+    vi.useFakeTimers();
+    const settings: RoomSettings = { ...defaultSettings(), maxPlayers: 3, rounds: 2, maxWind: 0, cash: 100000 };
+    const match = createSoloMatch(settings, "tosser", { seed: 1 });
+    const messages: ServerMessage[] = [];
+    const states = () => messages.filter((message) => message.type === "room").map((message) => message.state);
+    try {
+      match.api.subscribe((message) => messages.push(message));
+      match.api.send({ type: "resume", room: match.room, playerKey: match.playerKey });
+      await vi.advanceTimersByTimeAsync(0);
+      for (const weapon of ["auto-defense", "heavy-shield"]) match.api.send({ type: "buy", weapon });
+      // The tank goes to a computer in the shop: it is ready for it, and the round starts
+      match.assign(0, "tosser");
+      await vi.advanceTimersByTimeAsync(0);
+      // The turn was there, and was over in the same moment, with no time of the clock gone
+      expect(states().some((state) => state.defense?.owners.includes(0))).toBe(true);
+      expect(states().at(-1)).toMatchObject({ phase: "playing", defense: null });
+      const tanks = messages.filter((message) => message.type === "terrain").at(-1)?.tanks;
+      expect(tanks?.find((tank) => tank.id === 0)).toMatchObject({ shield: 200 });
+    } finally {
+      match.close();
+      vi.useRealTimers();
+    }
+  });
+
   it("plays a game to its end by itself when a computer has the tank of the player, faster with Fast Computers", async () => {
     vi.useFakeTimers();
     const settings = { ...defaultSettings(), maxPlayers: 2, rounds: 2, maxWind: 0, cash: 50000 };

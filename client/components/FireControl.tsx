@@ -7,11 +7,13 @@ interface Props {
   reloadTime: number;
   /** Why the tank cannot fire although it is not reloading, e.g. that it is not the turn of the player. */
   waiting?: string;
+  /** What the button says when it can be pressed: Fire, unless it does something else now (Done in the Auto Defense turn). */
+  label?: string;
   onFire: () => void;
 }
 
 /** The fire button. While the tank reloads the button cannot be pressed, and shows how the reload proceeds. */
-export default function FireControl({ reloadedAt, reloadTime, waiting, onFire }: Props) {
+export default function FireControl({ reloadedAt, reloadTime, waiting, label = "Fire", onFire }: Props) {
   const [reloading, setReloading] = useState(() => reloadedAt > performance.now());
 
   useEffect(() => {
@@ -28,7 +30,7 @@ export default function FireControl({ reloadedAt, reloadTime, waiting, onFire }:
         // A new bar for each reload, so that its animation starts from the beginning
         <span key={reloadedAt} className="fire__reload" style={{ animationDuration: `${reloadTime}ms` }} />
       )}
-      <span className="fire__label">{reloading ? "Reloading…" : (waiting ?? "Fire")}</span>
+      <span className="fire__label">{reloading ? "Reloading…" : (waiting ?? label)}</span>
     </button>
   );
 }
