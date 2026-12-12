@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { defaultSettings, FieldState, RoomSettings, ServerMessage, TankState, TURN_TIME } from "../../shared/protocol";
+import {
+  defaultSettings,
+  FieldState,
+  RoomSettings,
+  RoomState,
+  ServerMessage,
+  TankState,
+  TURN_TIME
+} from "../../shared/protocol";
 import { DEATH_LINES, FIRE_LINES } from "../../shared/talk";
 import { BOT_DELAY, createSoloMatch, FAST_BOT_DELAY, gather, hurries } from "./match";
 
@@ -15,13 +23,17 @@ const playAfterHuman = async (settings: RoomSettings, seed: number, fastComputer
   const STEP = 50;
   const match = createSoloMatch(settings, "tosser", { seed, fastComputers });
   const messages: ServerMessage[] = [];
-  const state = () => messages.filter((message) => message.type === "room").at(-1)?.state;
+  // The last room state is kept as it comes: a long round has thousands of messages, and the loop below asks for
+  // the state at every step of it
+  let room: RoomState | undefined;
+  const state = () => room;
   let fired = false;
   let out: number | null = null;
   let time = 0;
   try {
     match.api.subscribe((message) => {
       messages.push(message);
+      if (message.type === "room") room = message.state;
       if (message.type === "energy" && message.energy === 0) out ??= time;
     });
     match.api.send({ type: "resume", room: match.room, playerKey: match.playerKey });
