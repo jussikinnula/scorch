@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.72.2 – 2026-12-12
+
+### Changed
+
+- The flash of a nuke behind the front page is a little less white, so that the page over it stays easier to read.
+
 ## 0.72.1 – 2026-12-12
 
 ### Changed
