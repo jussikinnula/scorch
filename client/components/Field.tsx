@@ -35,7 +35,6 @@ import { findWeapon, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
 import { drawBarrels, drawTankBody } from "../tanks";
 import { dirtPicture, drawScenery } from "./Scenery";
-import { DIRT_VARIANT, DirtVariant, SURFACE_DEPTH } from "./dirtTexture";
 import { windText } from "./Wind";
 import { Bubbles } from "../hooks/useBubbles";
 
@@ -277,10 +276,6 @@ interface Props {
    * system: the field is then something to point at.
    */
   onPoint?: (point: FieldPoint) => void;
-  /** How the texture of the dirt is drawn: only the page #/ground, which compares the ways, sets it. */
-  texture?: DirtVariant;
-  /** Whether the top of the dirt is smoothed (smoothedTop): only the page #/ground turns it off. */
-  smooth?: boolean;
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -351,14 +346,7 @@ function drawMark(context: CanvasRenderingContext2D, point: FieldPoint, now: num
 }
 
 /** Draws the sky and the terrain, which change rarely, to a canvas of their own to be copied on each redraw. */
-function drawBackground(
-  field: FieldState,
-  width: number,
-  height: number,
-  layout: Layout,
-  texture: DirtVariant = DIRT_VARIANT,
-  smooth = true
-) {
+function drawBackground(field: FieldState, width: number, height: number, layout: Layout) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -374,10 +362,10 @@ function drawBackground(
   const dirt = drawScenery(context, left, top, right - left, bottom - top, field.scenery);
 
   // The dirt is the picture of the round where there is dirt: its scanned mountain or the texture of its colour
-  const picture = field.scenery ? dirtPicture(field.scenery, field.width, field.height, false, texture) : null;
+  const picture = field.scenery ? dirtPicture(field.scenery, field.width, field.height) : null;
   context.save();
   context.beginPath();
-  dirtOutline(context, field.terrain, layout, Infinity, smooth);
+  dirtOutline(context, field.terrain, layout);
   if (picture) {
     context.clip();
     context.imageSmoothingEnabled = false;
@@ -387,17 +375,6 @@ function drawBackground(
     context.fill();
   }
   context.restore();
-  // Grass is thicker just under its surface: a band of its own picture down from the top of each piece of dirt
-  const band = field.scenery ? dirtPicture(field.scenery, field.width, field.height, true, texture) : null;
-  if (band) {
-    context.save();
-    context.beginPath();
-    dirtOutline(context, field.terrain, layout, SURFACE_DEPTH * ORIGINAL_SCALE, smooth);
-    context.clip();
-    context.imageSmoothingEnabled = false;
-    context.drawImage(band, left, top, band.width * 2 * scale, band.height * 2 * scale);
-    context.restore();
-  }
 
   // The dirt that Napalm has blackened: speckled pixels of the dirt in five darker shades of it
   const shades = Array.from({ length: BURNT_SHADES }, (_, k) => `rgba(0, 0, 0, ${1 - (k + 1) / (BURNT_SHADES + 1)})`);
@@ -481,25 +458,18 @@ export function smoothedTop(terrain: Terrain, x: number, top: number, bottom: nu
  * and the bottom of a piece are at whole pixels of the canvas: an edge between two pixels would be drawn half
  * see-through, which shows as stripes between the columns. Only the top is smoothed (smoothedTop): it slopes from one
  * column to the next, and the canvas softens it where it goes between pixels. The shapes go round the same way, so
- * that where they touch the dirt is filled without a seam. With a depth, each piece goes only so far down from its top,
- * in pixels of the field; without `smooth`, the tops are at whole pixels too.
+ * that where they touch the dirt is filled without a seam.
  */
-export function dirtOutline(
-  context: CanvasRenderingContext2D,
-  terrain: Terrain,
-  layout: Layout,
-  depth = Infinity,
-  smooth = true
-) {
+export function dirtOutline(context: CanvasRenderingContext2D, terrain: Terrain, layout: Layout) {
   const { scale, left, top } = layout;
   terrain.forEach((column, x) => {
     const from = Math.floor(left + x * scale);
     const to = Math.ceil(left + (x + 1) * scale);
     for (let i = 0; i + 1 < column.length; i += 2) {
-      const [atLeft, atRight] = smooth ? smoothedTop(terrain, x, column[i], column[i + 1]) : [column[i], column[i]];
+      const [atLeft, atRight] = smoothedTop(terrain, x, column[i], column[i + 1]);
       // A top that is not smoothed stays at a whole pixel, as the sides do
       const y = (at: number) => (at === column[i] ? Math.round(top + at * scale) : top + at * scale);
-      const bottom = Math.round(top + Math.min(column[i + 1], column[i] + depth) * scale);
+      const bottom = Math.round(top + column[i + 1] * scale);
       context.moveTo(from, y(atLeft));
       context.lineTo(to, y(atRight));
       context.lineTo(to, bottom);
@@ -2193,16 +2163,13 @@ export default function Field({
   boxed = false,
   teams = false,
   mark = null,
-  onPoint,
-  texture = DIRT_VARIANT,
-  smooth = true
+  onPoint
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
     of: number[][];
     width: number;
     height: number;
-    look: string;
     picture: HTMLCanvasElement;
   } | null>(null);
   const tails = useRef(new Map<number, { x: number; y: number }[]>());
@@ -2216,9 +2183,6 @@ export default function Field({
   // What to draw is kept where the drawing of each frame finds the latest of it
   const scene = useRef({ field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams });
   scene.current = { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams };
-  // How the dirt is drawn, kept where the drawing of each frame finds the latest of it
-  const dirtLook = useRef({ texture, smooth });
-  dirtLook.current = { texture, smooth };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
   const point = (event: React.MouseEvent<HTMLCanvasElement>) => {
@@ -2242,7 +2206,6 @@ export default function Field({
     let lastAction: Action | undefined;
     const draw = () => {
       const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams } = scene.current;
-      const shownDirt = dirtLook.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
         tails.current.clear();
@@ -2252,20 +2215,12 @@ export default function Field({
 
       // The background is drawn again only when the terrain or the size of the window has changed
       const drawn = background.current;
-      const look = `${shownDirt.texture} ${shownDirt.smooth}`;
-      if (
-        !drawn ||
-        drawn.of !== field.terrain ||
-        drawn.width !== width ||
-        drawn.height !== height ||
-        drawn.look !== look
-      ) {
+      if (!drawn || drawn.of !== field.terrain || drawn.width !== width || drawn.height !== height) {
         background.current = {
           of: field.terrain,
           width,
           height,
-          look,
-          picture: drawBackground(field, width, height, layout, shownDirt.texture, shownDirt.smooth)
+          picture: drawBackground(field, width, height, layout)
         };
       }
 

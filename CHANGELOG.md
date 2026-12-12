@@ -16,8 +16,7 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 ### Added
 
-- The dirt of the flat colours has a pixel pattern of its own: the pale dirt is sand, the brown earth, the salmon clay and the greens grass, still mostly in the colour of the round, with only the original's own colours.
-- A page of its own, not linked from the game, shows the ways of drawing the dirt side by side, so that one can be chosen.
+- The dirt of the flat colours has a few pixels of the original's own colours: blades of grass in the green and the dark green, a fine dither in the others, still mostly in the colour of the round.
 
 ### Changed
 
