@@ -22,8 +22,6 @@ import Play from "./views/Play";
 import Screen from "./views/Screen";
 
 const Solo = lazy(() => import("./views/Solo"));
-// The comparison of fonts brings many font files with it: they are loaded only when its page is opened
-const Fonts = lazy(() => import("./views/Fonts"));
 
 interface Props {
   /** The address of the backend. The default is the one given in the build. */
@@ -52,9 +50,8 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
   }, [route.view]);
   // A page view for each view, without the code of a room (client/analytics.ts)
   useEffect(() => trackPage(route), [route.view]);
-  // Single player and the comparison of fonts need no server
-  const local = route.view === "solo" || route.view === "fonts";
-  const api = useApiConnection(local ? "" : apiUrl);
+  const solo = route.view === "solo";
+  const api = useApiConnection(solo ? "" : apiUrl);
   // The pages before a game play the title music. A game chooses its own music (Screen and Controller),
   // and a phone that is the controller of a hotseat game is silent: the big screen plays for everyone.
   const outside =
@@ -75,7 +72,7 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
           {route.view !== "join" && route.view !== "controller" && <SoundControls className="app__sound" />}
           <FullScreenButton className="app__full" labelled />
         </div>
-        {!local && (
+        {!solo && (
           <div
             className="connection"
             role="status"
@@ -87,12 +84,12 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
           </div>
         )}
       </header>
-      {!local && api.mismatch === "backend-older" && (
+      {!solo && api.mismatch === "backend-older" && (
         <p className="app__mismatch" role="alert">
           The server is being updated. The game continues by itself in a moment.
         </p>
       )}
-      {!local && api.mismatch === "backend-newer" && (
+      {!solo && api.mismatch === "backend-newer" && (
         <p className="app__mismatch" role="alert">
           The game has been updated. Reload the page to continue.{" "}
           <button className="button button--small" onClick={() => window.location.reload()}>
@@ -101,12 +98,7 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         </p>
       )}
       <main>
-        {route.view === "fonts" && (
-          <Suspense fallback={<p role="status">Loading the fonts…</p>}>
-            <Fonts sample={route.sample} />
-          </Suspense>
-        )}
-        {route.view === "solo" && (
+        {solo && (
           <Suspense fallback={<p role="status">Loading single player…</p>}>
             <Solo />
           </Suspense>

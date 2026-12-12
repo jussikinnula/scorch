@@ -14,8 +14,6 @@ describe("the routes", () => {
     expect(parseRoute("#/changelog")).toEqual({ view: "changelog" });
     expect(parseRoute("#/privacy")).toEqual({ view: "privacy" });
     expect(parseRoute("#/symbols")).toEqual({ view: "symbols" });
-    expect(parseRoute("#/fonts")).toEqual({ view: "fonts" });
-    expect(parseRoute("#/fonts/oxanium_medium")).toEqual({ view: "fonts", sample: "oxanium_medium" });
     expect(parseRoute("#/screen/abc")).toEqual({ view: "screen", room: "abc" });
     expect(parseRoute("#/play/abc")).toEqual({ view: "play", room: "abc" });
     expect(parseRoute("#/controller/abc")).toEqual({ view: "controller", room: "abc" });
@@ -30,8 +28,6 @@ describe("the routes", () => {
     expect(parseRoute("#/screen/abc/extra")).toEqual({ view: "home" });
     expect(parseRoute("#/unknown/abc")).toEqual({ view: "home" });
     expect(parseRoute("#/join/<script>")).toEqual({ view: "home" });
-    expect(parseRoute("#/fonts/<script>")).toEqual({ view: "home" });
-    expect(parseRoute("#/fonts/oxanium/extra")).toEqual({ view: "home" });
   });
 
   it("survive a round trip", () => {
@@ -43,8 +39,6 @@ describe("the routes", () => {
       { view: "solo" },
       { view: "changelog" },
       { view: "privacy" },
-      { view: "fonts" },
-      { view: "fonts", sample: "rajdhani_medium_share_crisp" },
       { view: "screen", room: "abc" },
       { view: "play", room: "abc" },
       { view: "controller", room: "abc" },

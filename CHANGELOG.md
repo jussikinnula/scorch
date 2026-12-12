@@ -12,11 +12,11 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
-## 0.69.3 – 2026-12-12
+## 0.70.0 – 2026-12-12
 
 ### Changed
 
-- Work under the hood: nothing new to see.
+- The texts of the game are in a new font, Oxanium, in place of the DOS font. The names and the numbers on the playing field keep the font of the original.
 
 ## 0.69.2 – 2026-12-12
 
