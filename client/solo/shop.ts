@@ -97,3 +97,13 @@ export function chooseWeapon(kind: ComputerKind, counts: Record<string, number>,
   if (owned.length === 0 || random() < SAVES[SHOPPERS[kind]]) return DEFAULT_WEAPON;
   return owned[Math.floor(random() * owned.length)];
 }
+
+/**
+ * The shield a computer player puts up in the Auto Defense turn: the one of those it has that takes the most
+ * damage. Undefined when it has none.
+ */
+export function bestShield(counts: Record<string, number>): string | undefined {
+  return ACCESSORIES.filter((item) => item.kind === "shield" && counts[item.id] > 0).sort(
+    (a, b) => b.strength - a.strength
+  )[0]?.id;
+}

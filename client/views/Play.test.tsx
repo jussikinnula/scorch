@@ -36,6 +36,7 @@ describe("the target of a guidance system in a game that shows the field", () =>
     round: 1,
     turn: null,
     volley: null,
+    defense: null,
     wind: 0,
     walls: "none",
     alive: [0, 1],
