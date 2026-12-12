@@ -5,21 +5,17 @@ on:
     branches:
       - main
 
-  pull_request:
-    types: [opened, synchronize, reopened, closed]
-
   # By hand from the Actions tab, e.g. after a variable of the build was changed
   workflow_dispatch:
 
 # Production is published by GitHub Pages of this repository straight from the build (the source of Pages is
-# GitHub Actions). The previews of pull requests are pushed to the repository scorch-previews, whose own Pages
-# publishes them at https://previews.scorch.mobile/pr-N/, so that they never touch the production site.
+# GitHub Actions). The previews of pull requests are built and published by deploy-preview.yml, so that a pull
+# request lists no check of production that is skipped.
 #
-# The previews all push to the same branch, so they are run one at a time: two at once, e.g. the previews of two
-# pull requests, fail on each other's push. A run waits for the one before it instead of cancelling it. The
-# deploys of production are a group of their own.
+# One run of production at a time, in a group of its own apart from the previews. A run waits for the one before
+# it instead of cancelling it.
 concurrency:
-  group: deploy-frontend-${{ github.event_name == 'pull_request' && 'preview' || 'production' }}
+  group: deploy-frontend-production
   cancel-in-progress: false
 
 jobs:
@@ -28,24 +24,16 @@ jobs:
 
     permissions:
       contents: read
-      pull-requests: write
-      # For telling GitHub what was deployed where: the pull request and the page of the repository show it
-      deployments: write
 
     env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      # The repository of the previews, with the token that may push to it
-      PREVIEWS_REPO: https://x-access-token:${{ secrets.PREVIEW_PUBLISH_TOKEN }}@github.com/jussikinnula/scorch-previews.git
-      # The analytics and the ads, from the variables of the repository. The build leaves both out of the
-      # previews by itself (their BASE_HREF is not /), and the ads are not even given to them.
+      # The analytics, the ads and the reports of errors to Sentry with the token that uploads the source maps
+      # for them, from the variables and secrets of the repository
       UMAMI_WEBSITE_ID: ${{ vars.UMAMI_WEBSITE_ID }}
-      ADSENSE_CLIENT: ${{ github.event_name != 'pull_request' && vars.ADSENSE_CLIENT || '' }}
-      ADSENSE_SLOT: ${{ github.event_name != 'pull_request' && vars.ADSENSE_SLOT || '' }}
-      ADS_INTERSTITIALS: ${{ github.event_name != 'pull_request' && vars.ADS_INTERSTITIALS || '' }}
-      # The reports of errors to Sentry, and the token that uploads the source maps for them: for production
-      # only (the build also leaves them out of the previews by itself)
-      SENTRY_DSN: ${{ github.event_name != 'pull_request' && vars.SENTRY_DSN || '' }}
-      SENTRY_AUTH_TOKEN: ${{ github.event_name != 'pull_request' && secrets.SENTRY_AUTH_TOKEN || '' }}
+      ADSENSE_CLIENT: ${{ vars.ADSENSE_CLIENT }}
+      ADSENSE_SLOT: ${{ vars.ADSENSE_SLOT }}
+      ADS_INTERSTITIALS: ${{ vars.ADS_INTERSTITIALS }}
+      SENTRY_DSN: ${{ vars.SENTRY_DSN }}
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
     steps:
       - uses: actions/checkout@v4
@@ -54,108 +42,26 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Set BASE_HREF for PR preview
-        if: github.event_name == 'pull_request' && github.event.action != 'closed'
-        run: echo "BASE_HREF=/pr-${{ github.event.number }}/" >> $GITHUB_ENV
-
       - run: npm ci
-        if: github.event.action != 'closed'
 
       # The address of the backend the frontend connects to, e.g. https://api.scorch.mobile
       - run: npm run build
-        if: github.event.action != 'closed'
         env:
           API_URL: ${{ vars.API_URL }}
-          # The test phones are always there in the previews of pull requests, in production by the variable
-          PLAYER_TESTING_MODE: ${{ github.event_name == 'pull_request' && 'true' || vars.PLAYER_TESTING_MODE }}
-          # The previews of pull requests show which commit they were built of
-          COMMIT_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || '' }}
-
-      - run: git config --global user.email "github-actions[bot]@users.noreply.github.com"
-      - run: git config --global user.name "github-actions[bot]"
+          # Whether the screen of a hotseat game has the button that opens test phones
+          PLAYER_TESTING_MODE: ${{ vars.PLAYER_TESTING_MODE }}
 
       # What production publishes; the next job hands it to Pages. The custom domain (scorch.mobile) is in the
       # settings of Pages, so the build needs no CNAME file.
       - name: Upload the site of production
-        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v4
         with:
           path: dist
-
-      # Only pr-N is replaced: the root of scorch-previews (CNAME, .nojekyll, robots.txt, index.html) and the
-      # other previews stay. A push can be refused when the branch changed after it was fetched, and is tried again.
-      - name: Deploy PR preview
-        if: github.event_name == 'pull_request' && github.event.action != 'closed'
-        run: |
-          for attempt in 1 2 3; do
-            if npx gh-pages -d dist --dest=pr-${{ github.event.number }} --branch main \
-              --message "PR preview deploy: ${GITHUB_REPOSITORY}#${{ github.event.number }}" --repo="$PREVIEWS_REPO"; then exit 0; fi
-            echo "::warning::The deploy failed (attempt $attempt), trying again"
-            npx gh-pages-clean
-            sleep $((attempt * 10))
-          done
-          exit 1
-
-      # All the previews are in one environment, "preview", and each deployment remembers its pull
-      # request. A new deployment does not retire the others by itself, since they are of other pull
-      # requests: the earlier ones of this pull request are retired here, and the last one when it closes.
-      - name: Retire the earlier preview deployments of the pull request
-        if: github.event_name == 'pull_request'
-        run: |
-          gh api "repos/${GITHUB_REPOSITORY}/deployments?environment=preview&per_page=100" --paginate             --jq '.[] | select(.payload.pr == ${{ github.event.number }}) | .id' |
-            while read -r id; do
-              gh api "repos/${GITHUB_REPOSITORY}/deployments/${id}/statuses" --silent -f state=inactive
-            done
-
-      - name: Tell GitHub of the preview deploy
-        if: github.event_name == 'pull_request' && github.event.action != 'closed'
-        run: |
-          id=$(jq --null-input --arg ref "${{ github.event.pull_request.head.sha }}"             '{ref: $ref, environment: "preview", auto_merge: false, required_contexts: [], production_environment: false, transient_environment: true, payload: {pr: ${{ github.event.number }}}}' |
-            gh api "repos/${GITHUB_REPOSITORY}/deployments" --input - --jq '.id')
-          gh api "repos/${GITHUB_REPOSITORY}/deployments/${id}/statuses" --silent             -f state=success -F auto_inactive=false             -f environment_url="https://previews.scorch.mobile/pr-${{ github.event.number }}/"             -f log_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-
-      - name: Comment PR with preview URL
-        if: github.event_name == 'pull_request' && github.event.action != 'closed'
-        uses: marocchino/sticky-pull-request-comment@v2
-        with:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          message: |
-            🚀 **PR Preview Updated**
-
-            👉 https://previews.scorch.mobile/pr-${{ github.event.number }}/
-
-      - name: Remove PR preview
-        if: github.event_name == 'pull_request' && github.event.action == 'closed'
-        run: |
-          preview="pr-${{ github.event.number }}"
-
-          for attempt in 1 2 3; do
-            # A fresh copy of the branch for each attempt: the old one is what the push was refused for
-            rm -rf previews-branch
-            git clone --depth=1 "$PREVIEWS_REPO" --branch main previews-branch
-            cd previews-branch
-
-            if [ ! -d "$preview" ]; then
-              echo "Preview directory not found, nothing to delete."
-              exit 0
-            fi
-
-            echo "Removing preview $preview"
-            git rm -r --quiet "$preview"
-            git commit --quiet -m "Remove preview for ${GITHUB_REPOSITORY}#${{ github.event.number }}"
-            if git push; then exit 0; fi
-
-            echo "::warning::The push was refused (attempt $attempt), trying again"
-            cd ..
-            sleep $((attempt * 10))
-          done
-          exit 1
 
   # Publishes the site of production that the build uploaded. Pages runs one deployment at a time, and this job
   # is only reached by one run of production at a time (see the concurrency above).
   publish:
     needs: build
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     permissions:

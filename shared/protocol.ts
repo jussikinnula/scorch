@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 47;
+export const PROTOCOL_VERSION = 48;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -121,6 +121,11 @@ export const SAY_INTERVAL = 2000;
  * synchronous mode it is how long everyone has to get ready: those who are not ready by then do not fire.
  */
 export const TURN_TIME = 45000;
+/**
+ * How long the Auto Defense turn at the start of a round is at most, in milliseconds: the owners of Auto Defense
+ * put up their shields then, before the first shot. Our own value: the original has no clock for it.
+ */
+export const DEFENSE_TIME = 20000;
 /** The energy of a new tank. A tank is destroyed when its energy is 0. */
 export const MAX_ENERGY = 100;
 /** How long the result of a round is shown before the next round starts, in milliseconds. */
@@ -441,6 +446,12 @@ export interface RoomState {
    */
   volley: { time: number; ready: number[] } | null;
   /**
+   * The Auto Defense turn at the start of a round, before the first shot: how long it still is, in milliseconds,
+   * the ids of the players who own Auto Defense and act in it, all at the same time, and the ids of those of them
+   * who are done. Nobody fires and no turn runs while it is on. Null when there is none.
+   */
+  defense: { time: number; owners: number[]; done: number[] } | null;
+  /**
    * The wind of the round that is being played: how hard it blows, with a sign for the way. Positive
    * blows to the right. It pushes everything in the air sideways (shared/sim/shots.ts). 0 outside a
    * round. With Changing Wind on it changes during the round, and the state is sent again when it does.
@@ -741,7 +752,7 @@ export type ClientMessage =
   | { type: "ready" }
   /**
    * A player uses an accessory it has, during a round: a battery gives the tank energy, a shield is
-   * put up around it. Answered with "energy" and "weapons".
+   * put up around it. Also in the Auto Defense turn, by its owners. Answered with "energy" and "weapons".
    */
   | { type: "use"; item: string }
   /**
@@ -750,10 +761,10 @@ export type ClientMessage =
    */
   | { type: "lower" }
   /**
-   * A player who has Auto Defense chooses the shield that goes up around its tank by itself at the start of
-   * each round, from those it has then, or none. Answered with "weapons".
+   * A player who owns Auto Defense is done in the Auto Defense turn at the start of a round. The turn ends
+   * when every owner who is connected is done, or when its time is out. The state of the room tells it.
    */
-  | { type: "defense"; shield: string | null }
+  | { type: "done" }
   /**
    * A player sets its parachutes: deployed, so that one opens when the tank falls, or passive, so that none
    * does; and the safety threshold, how much energy a fall has to take for one to open. During a round,
@@ -827,14 +838,12 @@ export type ServerMessage =
   /**
    * To a player: the weapon its tank fires next, and how many it has of each weapon and accessory, by
    * the id of the item. A weapon there is no end of (the Baby Missile) is not among them, nor an item
-   * the player has none of. With Auto Defense, the shield that goes up by itself at the start of a round.
-   * And how its parachutes are set: whether they are deployed, and their safety threshold.
+   * the player has none of. And how its parachutes are set: whether they are deployed, and their safety threshold.
    */
   | {
       type: "weapons";
       selected: string;
       counts: Record<string, number>;
-      defense?: string;
       parachutes: { deployed: boolean; threshold: number };
     }
   /** To those who show the playing field: a weapon went off. The id of the weapon tells what it looks and sounds like. */
@@ -986,6 +995,7 @@ export function isClientMessage(value: unknown): value is ClientMessage {
     case "lower":
     case "retreat":
     case "massKill":
+    case "done":
       return true;
     case "fire":
       return (
@@ -1038,8 +1048,6 @@ export function isClientMessage(value: unknown): value is ClientMessage {
       return isId(message.weapon);
     case "use":
       return isId(message.item);
-    case "defense":
-      return message.shield === null || isId(message.shield);
     case "parachutes": {
       const { deployed, threshold } = message;
       if (deployed === undefined && threshold === undefined) return false;

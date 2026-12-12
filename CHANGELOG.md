@@ -12,6 +12,65 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.69.0 – 2026-12-12
+
+### Added
+
+- The dirt of the flat colours has a few pixels of the original's own colours: blades of grass in the green and the dark green, a fine dither in the others, still mostly in the colour of the round.
+
+### Changed
+
+- The top of the dirt is smoothed a little from a column to the next, instead of a hard staircase, also after craters and falling dirt.
+
+## 0.68.1 – 2026-12-12
+
+### Changed
+
+- Work under the hood: nothing new to see.
+
+## 0.68.0 – 2026-12-12
+
+### Changed
+
+- On a 4K or 8K screen at full size, the front page, the setups, the shop, What's new and the bar of a round grow with the window, as the big screen of a hotseat game does, instead of staying small in the middle.
+
+## 0.67.0 – 2026-12-12
+
+### Added
+
+- A code pasted on the front page fills all six boxes, also when it is pasted as a link to the game.
+
+### Changed
+
+- Join with a code on the front page has a box for each of the six characters, with larger letters: typing moves to the next box and Backspace goes back.
+
+## 0.66.1 – 2026-12-12
+
+### Fixed
+
+- On a phone held upright, the settings of single player and of a new online game are shown whole and scroll with the page, instead of in a small box that scrolls by itself.
+
+## 0.66.0 – 2026-12-12
+
+### Added
+
+- Auto Defense has a turn of its own at the start of each round, before the first shot: every owner puts up a shield at the same time, on their own phone or page, with the field already shown.
+- A shield raised in the Auto Defense turn shows on the field at once, so the others can answer it with their own.
+- In the Auto Defense turn a bright prompt tells its owners to raise their shields now, with the time left, and their inventory opens by itself; the others see whom they wait for.
+- In the Auto Defense turn the fire button says Done; on a hotseat phone the shields come first.
+- The Auto Defense turn ends as soon as every player who owns it is done, or after 20 seconds: putting up your last shield is done, and an owner with no shield has no turn.
+- A computer that owns Auto Defense puts up its strongest shield at once, so nobody waits for it.
+
+### Removed
+
+- The shop no longer asks which shield Auto Defense raises, and no shield goes up by itself at the start of a round.
+
+## 0.65.4 – 2026-12-12
+
+### Fixed
+
+- On a phone, a long player name in the bar of a round is shortened with an ellipsis, so that the turn no longer covers Max and Max is never cut off.
+
 ## 0.65.2 – 2026-12-12
 
 ### Fixed

@@ -255,20 +255,41 @@ a.button {
 
 .home__code > div {
   display: flex;
+  justify-content: center;
+  align-items: stretch;
   gap: 0.5rem;
 }
 
-.home__code input {
-  width: 8.5rem;
+/* The code in a box for each character, as large as the width lets it be: beside Join even in a phone of
+   320 px. 10rem is the padding of the page, Join and the gaps between the boxes, which share what is left */
+.code-input {
+  --box: clamp(1.5rem, (100vw - 10rem) / 6, 2.5rem);
+  display: flex;
+  gap: 0.25rem;
+}
+
+.view .code-input__box {
+  width: var(--box);
+  /* As high as Join beside them at the least, which is higher than narrow boxes */
+  min-height: calc(var(--box) * 1.3);
+  padding: 0;
   font: inherit;
-  font-size: 1.15rem;
-  letter-spacing: 0.1em;
+  /* The letters of the pixel font are half as wide as they are high: 32 px in the widest boxes */
+  font-size: calc(var(--box) * 0.8);
+  line-height: 1;
+  text-align: center;
   text-transform: uppercase;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--dim);
-  border-radius: 0.5rem;
-  background: #1c1c2a;
-  color: inherit;
+  caret-color: transparent;
+}
+
+/* The code in two halves, as it is shown elsewhere: ABC DEF */
+.code-input__box--half {
+  margin-left: 0.5rem;
+}
+
+.view .code-input__box:focus {
+  outline: 2px solid var(--lamp);
+  outline-offset: 1px;
 }
 
 .home__code .error {
@@ -1141,11 +1162,6 @@ a.button {
   color: var(--dim);
 }
 
-/* The shield that Auto Defense raises, under the items of the shop */
-.shop__defense {
-  margin: 0.5rem 0;
-}
-
 .shop__ready {
   display: block;
   width: 100%;
@@ -1975,6 +1991,11 @@ input::placeholder {
 @media (min-width: 2400px) {
   :root {
     font-size: 32px;
+    /* On a 4K or 8K window at 1:1 the pages grow on in the proportion they have at 2400×1350: 32px is 1/75 of
+       that width and 1/42 of that height, and the lesser of the two keeps a short wide window from overflowing.
+       The size is a whole multiple of 16px, the height of the letters of the font, so that each pixel of the
+       font is a whole number of pixels of the screen; it never goes below the 32px of a window of 2400 */
+    font-size: max(32px, round(down, min(100vw / 75, 100vh / 42), 16px));
   }
 }
 
@@ -2546,6 +2567,15 @@ input::placeholder {
   }
 }
 
+/* From 2880px on the 32px above would stop the bar from growing: on a 4K or 8K window at 1:1 it grows on with
+   the width, by whole multiples of the 16px of the font as the pages do, and at most to 1/50 of the height, about as
+   at 1920×1080, so that the bar of a short wide window leaves the field its room */
+@media (min-width: 2400px) and (min-height: 501px) {
+  :root:has(.play--playing) {
+    font-size: max(clamp(10px, 100vw / 90, 32px), round(down, min(100vw / 90, 100vh / 50), 16px));
+  }
+}
+
 /* A solo match can use the space otherwise kept for chat and page margins. */
 @media (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
   .app--solo:has(.play--playing) {
@@ -2830,11 +2860,19 @@ select option,
   order: 1;
 }
 
+/* A long name gives way, not the Max beside it nor the turn after it: on a phone the name and Max
+   share half a row with the turn in the other half (#197). The name is on the field over the tank
+   in full, and the colour tells whose bar it is. A block, as an ellipsis needs one. */
 .online .bar__name {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
   font-weight: 400;
+  text-overflow: ellipsis;
 }
 
 .online .bar__max {
+  flex: none;
   margin: 0;
   white-space: nowrap;
 }
@@ -3336,8 +3374,7 @@ select option,
   }
 }
 
-/* The bottom row of the shop: the shield that Auto Defense raises has a place of its own beside
-   Ready, and does not move with the list. On a narrow phone it is a row of its own over Ready. */
+/* The bottom row of the shop, with Ready: it does not move with the list. */
 .shop__foot {
   display: flex;
   flex: none;
@@ -3347,30 +3384,10 @@ select option,
   margin-top: 0.75rem;
 }
 
-.shop__foot .shop__defense {
-  display: flex;
-  flex: 0 1 auto;
-  align-items: center;
-  gap: 0.5rem;
-  width: auto;
-  max-width: none;
-  margin: 0;
-}
-
 .shop__foot .shop__ready {
   flex: 1 1 14rem;
   width: auto;
   margin-top: 0;
-}
-
-@media (max-width: 480px) {
-  .shop__foot .shop__defense {
-    flex: 1 1 100%;
-  }
-}
-
-.shop__foot .weapon__label {
-  color: inherit;
 }
 
 /* The parachutes: deployed or passive, and the safety threshold, beside how many there are */
@@ -3844,13 +3861,6 @@ select option,
     margin: 0;
   }
 
-  .view.controller:has(.shop) .shop__foot .shop__defense {
-    flex: none;
-    flex-wrap: wrap;
-    gap: 0.1rem 0.5rem;
-    font-size: 0.875rem;
-  }
-
   .view.controller:has(.shop) .shop__foot .shop__ready {
     flex: none;
     min-height: 2.75rem;
@@ -4128,7 +4138,8 @@ select option,
    A page of settings (single player, a new online or hotseat game) fills the window when the window is high
    enough: the page of settings takes the height that is left and scrolls inside itself, so that the name, the
    tanks and the button that starts the game stay in sight. Where even that does not fit (a phone held sideways)
-   the whole page scrolls inside main instead. */
+   the whole page scrolls inside main instead. So it does on a phone held upright (#196): what is left there for
+   the settings is a box of a few lines, and a scroll inside a scroll is awkward to touch. */
 .setup__choices,
 .setup__start {
   display: flex;
@@ -4178,7 +4189,7 @@ select option,
   }
 }
 
-@media (min-height: 34rem) {
+@media (min-width: 900px) and (min-height: 34rem) {
   .app > main:has(.settings__page),
   .view:has(.settings__page),
   .view :is(form, .home__online, .screen__controls, .settings):has(.settings__page) {
@@ -4334,4 +4345,87 @@ select option,
   :root:has(.view.controller--playing) {
     font-size: min(32px, 1.9vh);
   }
+}
+
+/* The prompt of the Auto Defense turn (DefenseNotice): to an owner in the colour of one's own turn, so that it is
+   plain at a glance that the shields are raised now; to the others dark, as a turn of someone else */
+.defense {
+  margin: 0 0 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border: 2px solid #2a2a3a;
+  border-radius: 0.5rem;
+  background: #1c1c2a;
+  color: var(--text);
+  text-align: center;
+}
+
+/* More specific than the colour of the texts of a view, which is for the plate and not for the prompt */
+.defense p,
+.view .defense p {
+  margin: 0;
+  color: inherit;
+}
+
+.defense:not(.defense--mine) {
+  color: #f2f2f7;
+}
+
+.defense:not(.defense--mine) .defense__title {
+  color: #ffd24a;
+}
+
+.defense--mine {
+  border-color: #fff3c4;
+  background: #e8a020;
+  color: #101018;
+  box-shadow: 0 0 0 3px rgba(232, 160, 32, 0.35);
+  animation: defense-pulse 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes defense-pulse {
+  to {
+    box-shadow: 0 0 0 8px rgba(232, 160, 32, 0.15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .defense--mine {
+    animation: none;
+  }
+}
+
+.defense__title {
+  font-size: 1.35rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.defense__time {
+  margin-left: 0.6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.defense__text {
+  font-size: 1rem;
+}
+
+/* Over the field of an online game, at its top, as the note of a destroyed tank */
+.defense--field {
+  position: absolute;
+  z-index: 2;
+  inset: 0.75rem 0.75rem auto;
+  width: fit-content;
+  max-width: min(28rem, 90%);
+  margin: 0 auto;
+}
+
+.defense--inventory {
+  margin-bottom: 0.75rem;
+}
+
+/* The shields of an owner, in the prompt on the phone of a hotseat game */
+.defense .gear {
+  justify-content: center;
+  margin-top: 0.6rem;
 }

@@ -18,6 +18,7 @@ import {
   MAX_NAME_LENGTH,
   MIN_PLAYERS,
   PlayerInfo,
+  DEFENSE_TIME,
   ROUND_PAUSE,
   SAY_INTERVAL,
   RoomMode,
@@ -158,8 +159,6 @@ interface Player<Member> {
   points: number;
   /** How many the player has of each weapon, by its id. The weapons there is no end of are not here. */
   weapons: Record<string, number>;
-  /** With Auto Defense: the shield that goes up around the tank by itself at the start of each round, or null. */
-  defense: string | null;
   /** Whether the parachutes of the player open when its tank falls (deployed), and from how much damage of a fall on. */
   parachutes: { deployed: boolean; threshold: number };
   /** The interest the money of the player has earned since the start of the game: that of its account. */
@@ -240,6 +239,12 @@ interface Room<Member> {
    * rounds. Its clock is that of the turn (turnEndsAt and turnTimer).
    */
   volley: Map<number, VolleyShot> | null;
+  /**
+   * The Auto Defense turn at the start of a round, before the first shot, null when there is none: the ids of the
+   * players who own Auto Defense and act in it, those of them who are done, when it ends at the latest, and the
+   * timer that ends it.
+   */
+  defense: { owners: number[]; done: Set<number>; endsAt: number; timer: ReturnType<typeof setTimeout> } | null;
   /** The code to join the room with. It does not change, so that it can be read aloud and typed. */
   token: string;
   /** Removes the room, when the screen has been away for too long. */
@@ -493,8 +498,8 @@ class Rooms<Member> {
       case "lower":
         this.lowerShield(member);
         return true;
-      case "defense":
-        this.chooseDefense(member, message.shield);
+      case "done":
+        this.defended(member);
         return true;
       case "parachutes":
         this.setParachutes(member, message.deployed, message.threshold);
@@ -549,8 +554,9 @@ class Rooms<Member> {
       room.removeTimer = setTimeout(() => this.remove(room), this.roomTimeout);
     }
     this.announce(room);
-    // The shop does not wait for a player who is away
+    // The shop does not wait for a player who is away, nor does the Auto Defense turn
     this.closeShopIfReady(room);
+    this.endDefenseIfDone(room);
   }
 
   /** Removes all the rooms and stops their timers, when the server is closed. */
@@ -672,6 +678,7 @@ class Rooms<Member> {
       turnEndsAt: 0,
       turnTimer: null,
       volley: null,
+      defense: null,
       token: this.newToken(),
       removeTimer: null,
       ready: new Set(),
@@ -783,7 +790,6 @@ class Rooms<Member> {
       },
       team,
       points: 0,
-      defense: null,
       parachutes: { deployed: true, threshold: PARACHUTE_THRESHOLD },
       weapons: {},
       weapon: DEFAULT_WEAPON,
@@ -975,7 +981,6 @@ class Rooms<Member> {
         type: "weapons",
         selected: player.weapon,
         counts: player.weapons,
-        ...(player.defense ? { defense: player.defense } : {}),
         parachutes: player.parachutes
       });
     }
@@ -1101,6 +1106,8 @@ class Rooms<Member> {
     if (contact && !(player.weapons["contact-trigger"] > 0)) return this.refuse(member, "no-weapon", "fire");
     // Nobody fires while the result of a round is shown
     if (room.nextRoundTimer) return this.refuse(member, "wrong-phase", "fire");
+    // Nor before the shields of the Auto Defense turn are up, in any mode
+    if (room.defense) return this.refuse(member, "not-your-turn", "fire");
     if (room.settings.turns === "classic") {
       // One shot on one's own turn. The turn passes when the shot is over, not by the clock any more.
       if (room.turn !== player.id || room.turnFired) return this.refuse(member, "not-your-turn", "fire");
@@ -1140,9 +1147,19 @@ class Rooms<Member> {
    * before it is ready, in the live mode at any time.
    */
   private mayAct(room: Room<Member>, player: Player<Member>) {
+    // In the Auto Defense turn nobody does what is done on a turn: its owners only put up their defences
+    if (room.defense) return false;
     if (room.settings.turns === "classic") return room.turn === player.id && !room.turnFired;
     if (room.settings.turns === "synchronous") return room.volley !== null && !room.volley.has(player.id);
     return true;
+  }
+
+  /**
+   * Whether a player may now use its defences (a shield, a battery, the parachutes) in the Auto Defense turn: an
+   * owner of Auto Defense who is not done yet.
+   */
+  private mayDefend(room: Room<Member>, player: Player<Member>) {
+    return room.defense !== null && room.defense.owners.includes(player.id) && !room.defense.done.has(player.id);
   }
 
   /**
@@ -1254,6 +1271,7 @@ class Rooms<Member> {
     }
     this.setTurn(room, null);
     room.volley = null;
+    this.stopDefense(room);
     this.show(room, { type: "terrain", changes: [], tanks: room.field!.tanks });
     this.announce(room);
     this.startTicker();
@@ -1274,6 +1292,7 @@ class Rooms<Member> {
 
     this.setTurn(room, null);
     room.volley = null;
+    this.stopDefense(room);
     const reward = survivalReward(room.settings.scoring, room.field.tanks.length);
     const winner = left.length === 1 ? room.players.find((player) => player.id === left[0].id) : undefined;
     // With Standard and Corporate teams a team wins the round: each of its players has won it, and its tanks
@@ -1354,7 +1373,6 @@ class Rooms<Member> {
       player.talkedAt = -Infinity;
       player.money += room.settings.cash;
       player.weapons = this.kit ? starterKit() : {};
-      player.defense = null;
       player.parachutes = { deployed: true, threshold: PARACHUTE_THRESHOLD };
       player.weapon = DEFAULT_WEAPON;
     }
@@ -1385,7 +1403,8 @@ class Rooms<Member> {
     this.begin(room);
     this.announce(room);
     this.sendField(room);
-    this.lightning(room);
+    // Lightning may strike before the first turn: after the Auto Defense turn, if there is one
+    if (!room.defense) this.lightning(room);
   }
 
   /** What an item costs in the shop of a room now: Auto Defense by the rounds that are left, the rest by the market, if there is one. */
@@ -1435,8 +1454,6 @@ class Rooms<Member> {
     const count = sellCount(weapon, owned);
     player.money += sellPrice(weapon, count, this.priceNow(room, weapon));
     if (room.market) trade(room.market, weapon, -count);
-    // What lasts for the rest of the game does nothing once it is sold
-    if (id === "auto-defense") player.defense = null;
     if (owned > count) player.weapons[id] = owned - count;
     else {
       delete player.weapons[id];
@@ -1444,21 +1461,6 @@ class Rooms<Member> {
     }
     this.sendWeapons(player);
     this.announce(room);
-  }
-
-  /**
-   * A player with Auto Defense chooses the shield that goes up by itself at the start of each round: any
-   * shield, also one it has none of yet, which it may buy before the round starts.
-   */
-  private chooseDefense(member: Member, shield: string | null) {
-    const session = this.sessions.get(member);
-    if (!session?.player) return this.refuse(member, "not-allowed", "defense");
-    const { player } = session;
-    if (!(player.weapons["auto-defense"] > 0) || (shield !== null && findAccessory(shield)?.kind !== "shield")) {
-      return this.refuse(member, "no-weapon", "defense");
-    }
-    player.defense = shield;
-    this.sendWeapons(player);
   }
 
   /**
@@ -1474,7 +1476,7 @@ class Rooms<Member> {
     if (tank.energy <= 0) return this.refuse(member, "destroyed", "use");
     // In the original the inventory opens only for the tank whose turn it is: a shield cannot be put up
     // just before someone else's shot lands. The live mode has no turns, so there it is at any time.
-    if (!this.mayAct(room, player)) {
+    if (!this.mayAct(room, player) && !this.mayDefend(room, player)) {
       return this.refuse(member, "not-your-turn", "use");
     }
     const accessory = findAccessory(id);
@@ -1496,6 +1498,12 @@ class Rooms<Member> {
     this.sendWeapons(player);
     // Those who show the field see the energy and the shield of the tank
     this.show(room, { type: "terrain", changes: [], tanks: room.field!.tanks });
+    // In the Auto Defense turn an owner who has put up its last shield has nothing more to decide: it is done
+    if (room.defense?.owners.includes(player.id) && !this.hasShield(player)) {
+      room.defense.done.add(player.id);
+      this.announce(room);
+      this.endDefenseIfDone(room);
+    }
   }
 
   /** How many parachutes of a player may open when its tank falls: none when they are passive. */
@@ -1515,7 +1523,7 @@ class Rooms<Member> {
     const tank = room.phase === "playing" && room.field?.tanks.find((candidate) => candidate.id === player.id);
     if (!tank || room.nextRoundTimer) return this.refuse(member, "wrong-phase", "parachutes");
     if (tank.energy <= 0) return this.refuse(member, "destroyed", "parachutes");
-    if (!this.mayAct(room, player)) {
+    if (!this.mayAct(room, player) && !this.mayDefend(room, player)) {
       return this.refuse(member, "not-your-turn", "parachutes");
     }
     player.parachutes = {
@@ -1536,7 +1544,7 @@ class Rooms<Member> {
     const tank = room.phase === "playing" && room.field?.tanks.find((candidate) => candidate.id === player.id);
     if (!tank || room.nextRoundTimer) return this.refuse(member, "wrong-phase", "lower");
     if (tank.energy <= 0) return this.refuse(member, "destroyed", "lower");
-    if (!this.mayAct(room, player)) {
+    if (!this.mayAct(room, player) && !this.mayDefend(room, player)) {
       return this.refuse(member, "not-your-turn", "lower");
     }
     if (tank.shield <= 0) return this.refuse(member, "not-allowed", "lower");
@@ -1554,6 +1562,75 @@ class Rooms<Member> {
     room.ready.add(player.id);
     this.announce(room);
     this.closeShopIfReady(room);
+  }
+
+  /**
+   * An owner of Auto Defense is done in the Auto Defense turn: it uses its defences no more in it. The turn ends
+   * when every owner who is connected is done.
+   */
+  private defended(member: Member) {
+    const session = this.sessions.get(member);
+    if (!session?.player) return this.refuse(member, "not-allowed", "done");
+    const { room, player } = session;
+    if (room.phase !== "playing" || !room.defense) return this.refuse(member, "wrong-phase", "done");
+    if (!room.defense.owners.includes(player.id)) return this.refuse(member, "not-allowed", "done");
+    room.defense.done.add(player.id);
+    this.announce(room);
+    this.endDefenseIfDone(room);
+  }
+
+  /**
+   * The Auto Defense turn at the start of a round: every player who owns Auto Defense puts up its defences, all at
+   * the same time, while the others wait. As in the original, it is before combat begins.
+   */
+  private startDefense(room: Room<Member>, owners: number[]) {
+    this.setTurn(room, null);
+    room.volley = null;
+    room.defense = {
+      owners,
+      done: new Set(),
+      endsAt: Date.now() + DEFENSE_TIME,
+      timer: setTimeout(() => this.endDefense(room), DEFENSE_TIME)
+    };
+  }
+
+  private hasShield(player: Player<Member>) {
+    return Object.keys(player.weapons).some((id) => player.weapons[id] > 0 && findAccessory(id)?.kind === "shield");
+  }
+
+  /** The Auto Defense turn ends when every owner who is connected and has a tank in the round is done. */
+  private endDefenseIfDone(room: Room<Member>) {
+    const { defense, field } = room;
+    if (!defense || !field) return;
+    const present = room.players.filter(
+      (player) =>
+        player.member &&
+        defense.owners.includes(player.id) &&
+        field.tanks.some((tank) => tank.id === player.id && tank.energy > 0)
+    );
+    if (present.length > 0 && present.every((player) => defense.done.has(player.id))) this.endDefense(room);
+  }
+
+  /** The Auto Defense turn is over, and the turns of shooting begin as in a round without it. */
+  private endDefense(room: Room<Member>) {
+    if (!room.defense || room.phase !== "playing" || room.nextRoundTimer) return;
+    this.stopDefense(room);
+    this.startTurns(room);
+    this.lightning(room);
+    this.announce(room);
+  }
+
+  private stopDefense(room: Room<Member>) {
+    if (room.defense) clearTimeout(room.defense.timer);
+    room.defense = null;
+  }
+
+  /** The turns of shooting begin: the first turn of the classic mode, or the time to set the shots of the synchronous mode. */
+  private startTurns(room: Room<Member>) {
+    if (room.settings.turns === "classic") this.setTurn(room, room.order[0] ?? null);
+    else this.setTurn(room, null);
+    if (room.settings.turns === "synchronous") this.startVolley(room);
+    else room.volley = null;
   }
 
   /** Gives the turn to a player, who has a limited time to fire. Null takes the turn from everyone. */
@@ -1970,6 +2047,8 @@ class Rooms<Member> {
     this.closeShopIfReady(room);
     // The one who went may have been the last one in the way of the end of the round
     if (room.phase === "playing") this.endRoundIfOver(room);
+    // Or of the Auto Defense turn
+    this.endDefenseIfDone(room);
     // Or of the volley of the synchronous mode
     this.fireVolleyIfReady(room);
   }
@@ -2031,23 +2110,23 @@ class Rooms<Member> {
         },
         () => first
       );
-      this.setTurn(room, room.order[0] ?? null);
     } else {
       room.order = [];
-      this.setTurn(room, null);
     }
-    // In the synchronous mode everyone sets a shot from the start of the round
-    if (room.settings.turns === "synchronous") this.startVolley(room);
-    else room.volley = null;
-    // With Auto Defense the chosen shield goes up before the round starts, if the player has one of it
-    for (const player of room.players) {
-      const shield = player.defense && player.weapons["auto-defense"] > 0 ? findAccessory(player.defense) : undefined;
-      const tank = room.field.tanks.find((candidate) => candidate.id === player.id);
-      if (!shield || !tank || !(player.weapons[shield.id] > 0)) continue;
-      raiseShield(tank, shield);
-      player.weapons[shield.id] -= 1;
-      if (player.weapons[shield.id] <= 0) delete player.weapons[shield.id];
-    }
+    // Those who own Auto Defense put up their defences before the first shot, in a turn of their own. Without
+    // them the turns of shooting begin at once: in the synchronous mode everyone sets a shot from the start
+    this.stopDefense(room);
+    // An owner who has no shield has nothing to decide in it, and is not waited for
+    const owners = room.players
+      .filter(
+        (player) =>
+          player.weapons["auto-defense"] > 0 &&
+          this.hasShield(player) &&
+          room.field!.tanks.some((tank) => tank.id === player.id)
+      )
+      .map((player) => player.id);
+    if (owners.length > 0) this.startDefense(room, owners);
+    else this.startTurns(room);
     for (const player of room.players) {
       this.sendOwnAim(room, player);
       this.sendWeapons(player);
@@ -2132,6 +2211,14 @@ class Rooms<Member> {
       turn: room.turn === null ? null : { player: room.turn, time: Math.max(0, room.turnEndsAt - Date.now()) },
       wind: room.phase === "playing" && room.field ? room.field.wind : 0,
       walls: room.phase === "playing" && room.field ? room.field.walls : "none",
+      defense:
+        room.phase === "playing" && room.defense
+          ? {
+              time: Math.max(0, room.defense.endsAt - Date.now()),
+              owners: room.defense.owners,
+              done: [...room.defense.done]
+            }
+          : null,
       volley:
         room.phase === "playing" && room.volley
           ? { time: Math.max(0, room.turnEndsAt - Date.now()), ready: [...room.volley.keys()] }
@@ -2165,6 +2252,7 @@ class Rooms<Member> {
     if (room.nextRoundTimer) clearTimeout(room.nextRoundTimer);
     if (room.turnTimer) clearTimeout(room.turnTimer);
     if (room.shopTimer) clearTimeout(room.shopTimer);
+    this.stopDefense(room);
     this.tokens.delete(room.token);
     this.rooms.delete(room.id);
 
