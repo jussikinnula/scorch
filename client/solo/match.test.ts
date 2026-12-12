@@ -280,24 +280,26 @@ describe("single player match", () => {
 
   // The computers learn from where their last shot was seen, and the turn passes when the air is clear: at four
   // times the pace both fell on other steps, and the round went otherwise where shots dug or flew off the field
-  it("plays the same round with Fast Computers under other seeds and skies", async () => {
-    vi.useFakeTimers();
-    try {
-      for (const sky of ["plain", "cavern"] as const) {
+  // One test for each seed and sky: together they took seconds, and ran out of time when the machine was busy. The
+  // round of seed 1 in the cavern takes over a second on its own, so each has 15 seconds, as the integration tests do
+  it.each((["plain", "cavern"] as const).flatMap((sky) => [1, 2, 4].map((seed) => ({ sky, seed }))))(
+    "plays the same round with Fast Computers under seed $seed and the $sky sky",
+    async ({ sky, seed }) => {
+      vi.useFakeTimers();
+      try {
         const settings = { ...defaultSettings(), maxPlayers: 3, rounds: 1, maxWind: 0, cash: 50000, sky };
-        for (const seed of [1, 2, 4]) {
-          const normal = await playAfterHuman(settings, seed);
-          const fast = await playAfterHuman(settings, seed, true);
-          expect(normal.explosions.length).toBeGreaterThan(1);
-          expect(fast.explosions).toEqual(normal.explosions);
-          expect(fast.tanks).toEqual(normal.tanks);
-          expect(fast.players).toEqual(normal.players);
-        }
+        const normal = await playAfterHuman(settings, seed);
+        const fast = await playAfterHuman(settings, seed, true);
+        expect(normal.explosions.length).toBeGreaterThan(1);
+        expect(fast.explosions).toEqual(normal.explosions);
+        expect(fast.tanks).toEqual(normal.tanks);
+        expect(fast.players).toEqual(normal.players);
+      } finally {
+        vi.useRealTimers();
       }
-    } finally {
-      vi.useRealTimers();
-    }
-  });
+    },
+    15000
+  );
 
   describe("with teams", () => {
     /** A game of three with the given teams, as far as its first room state after the shop of the computers. */
