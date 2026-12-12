@@ -3341,7 +3341,6 @@ select option,
 /* Ready stays on the right of the row; when the shields of Auto Defense do not fit beside it, they wrap to
    rows of their own left of it */
 .shop__foot {
-  container: shop-foot / inline-size;
   display: flex;
   flex: none;
   align-items: stretch;
@@ -3371,8 +3370,8 @@ select option,
   min-width: 0;
 }
 
-/* When the row is narrow the words would leave the shields a narrow column: they go above them instead */
-@container shop-foot (max-width: 60rem) {
+/* On a phone the words would leave the shields a narrow column: they go above them instead */
+@media (max-width: 899px) {
   .shop__foot .shop__defense {
     flex-wrap: wrap;
   }
