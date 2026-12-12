@@ -28,6 +28,8 @@ interface Props {
   compact?: boolean;
   /** Set to what opens the list, for a key to open it with (the I of the original). */
   opener?: React.MutableRefObject<(() => void) | null>;
+  /** Set to what closes the list, e.g. when the Auto Defense turn that opened it is over. */
+  closer?: React.MutableRefObject<(() => void) | null>;
 }
 
 /**
@@ -49,7 +51,8 @@ export default function GearControl({
   onParachutes,
   disabled = false,
   compact = false,
-  opener
+  opener,
+  closer
 }: Props) {
   const owned = ACCESSORIES.filter(
     (accessory) => !["fuel", "guidance", "auto", "trigger"].includes(accessory.kind) && counts[accessory.id] > 0
@@ -65,6 +68,13 @@ export default function GearControl({
       opener.current = null;
     };
   }, [opener, openable]);
+  useEffect(() => {
+    if (!closer) return;
+    closer.current = () => setOpen(false);
+    return () => {
+      closer.current = null;
+    };
+  }, [closer]);
 
   // While the list is open the keys of the game do nothing, and Escape closes it
   useEffect(() => {

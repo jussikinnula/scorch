@@ -408,6 +408,22 @@ export default function Controller({
     if (!canMoveNow) setMoving(false);
   }, [canMoveNow]);
   const openInventory = useRef<(() => void) | null>(null);
+  const closeInventory = useRef<(() => void) | null>(null);
+  // The inventory opens by itself when the Auto Defense turn of the player starts, so that it is plain that the shields
+  // are put up now, and closes when the player is done or the turn is over. Once the shields are known: they may be
+  // told after the state of the room.
+  const autoOpened = useRef(false);
+  const hasShields = SHIELDS.some((item) => (weapons?.counts[item.id] ?? 0) > 0);
+  useEffect(() => {
+    if (defending && hasShields && !autoOpened.current && openInventory.current) {
+      autoOpened.current = true;
+      openInventory.current();
+    } else if (!defending && autoOpened.current) {
+      autoOpened.current = false;
+      closeInventory.current?.();
+    }
+    // The list is there once the aim is: the bar of an online game shows the controls with it
+  }, [defending, hasShields, aim !== null]);
   const keys = useRef<(event: KeyboardEvent) => void>(() => {});
   keys.current = (event) => {
     // The System Menu opens also for a player whose tank is gone: the host may still want its Mass Kill
@@ -557,6 +573,20 @@ export default function Controller({
         : "lost";
   useMusic(online ? trackOf(state?.phase, ending, storm) : null);
 
+  // The accessories on the phone of a hotseat game, which are buttons of their own and not behind an Inventory button
+  const gear = weapons && (
+    <GearControl
+      counts={weapons.counts}
+      energy={energy}
+      shield={shield}
+      onUse={useItem}
+      onLower={lowerShield}
+      parachutes={weapons.parachutes}
+      onParachutes={setParachutes}
+      disabled={!canUseNow}
+    />
+  );
+
   if (problem) {
     return (
       <section className="view">
@@ -639,6 +669,7 @@ export default function Controller({
                   onParachutes={setParachutes}
                   disabled={!canUseNow}
                   opener={openInventory}
+                  closer={closeInventory}
                 />
               )}
               {mobile && fuel > 0 && (
@@ -795,6 +826,8 @@ export default function Controller({
               {defenseText}
             </p>
           )}
+          {/* In the Auto Defense turn the shields are first on the phone, right under the turn: they are what is done now */}
+          {defending && gear}
           {turn && (
             <p className={`controller__turn${myTurn ? " controller__turn--mine" : ""}`} role="status" aria-label="Turn">
               {myTurn
@@ -849,18 +882,7 @@ export default function Controller({
             waiting={waiting}
             {...(defending ? { label: "Done", onFire: done } : { onFire: fire })}
           />
-          {weapons && (
-            <GearControl
-              counts={weapons.counts}
-              energy={energy}
-              shield={shield}
-              onUse={useItem}
-              onLower={lowerShield}
-              parachutes={weapons.parachutes}
-              onParachutes={setParachutes}
-              disabled={!canUseNow}
-            />
-          )}
+          {!defending && gear}
           <SayControl onSay={(text) => api.send({ type: "say", text })} />
           {said !== undefined && (
             <p className="note" role="status">

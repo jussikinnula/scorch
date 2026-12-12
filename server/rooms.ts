@@ -1498,6 +1498,12 @@ class Rooms<Member> {
     this.sendWeapons(player);
     // Those who show the field see the energy and the shield of the tank
     this.show(room, { type: "terrain", changes: [], tanks: room.field!.tanks });
+    // In the Auto Defense turn an owner who has put up its last shield has nothing more to decide: it is done
+    if (room.defense?.owners.includes(player.id) && !this.hasShield(player)) {
+      room.defense.done.add(player.id);
+      this.announce(room);
+      this.endDefenseIfDone(room);
+    }
   }
 
   /** How many parachutes of a player may open when its tank falls: none when they are passive. */
@@ -1586,6 +1592,10 @@ class Rooms<Member> {
       endsAt: Date.now() + DEFENSE_TIME,
       timer: setTimeout(() => this.endDefense(room), DEFENSE_TIME)
     };
+  }
+
+  private hasShield(player: Player<Member>) {
+    return Object.keys(player.weapons).some((id) => player.weapons[id] > 0 && findAccessory(id)?.kind === "shield");
   }
 
   /** The Auto Defense turn ends when every owner who is connected and has a tank in the round is done. */
@@ -2106,8 +2116,14 @@ class Rooms<Member> {
     // Those who own Auto Defense put up their defences before the first shot, in a turn of their own. Without
     // them the turns of shooting begin at once: in the synchronous mode everyone sets a shot from the start
     this.stopDefense(room);
+    // An owner who has no shield has nothing to decide in it, and is not waited for
     const owners = room.players
-      .filter((player) => player.weapons["auto-defense"] > 0 && room.field!.tanks.some((tank) => tank.id === player.id))
+      .filter(
+        (player) =>
+          player.weapons["auto-defense"] > 0 &&
+          this.hasShield(player) &&
+          room.field!.tanks.some((tank) => tank.id === player.id)
+      )
       .map((player) => player.id);
     if (owners.length > 0) this.startDefense(room, owners);
     else this.startTurns(room);

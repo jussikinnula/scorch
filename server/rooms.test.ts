@@ -3260,6 +3260,7 @@ describe("Rooms", () => {
       const { screen, players } = startGame(100000, { turns: "classic" });
       const [ann] = players;
       rooms.handle(ann, { type: "buy", weapon: "auto-defense" });
+      rooms.handle(ann, { type: "buy", weapon: "shield" });
       for (const player of players) rooms.handle(player, { type: "ready" });
       expect(state(screen).defense).toEqual({ time: DEFENSE_TIME, owners: [0], done: [] });
       expect(state(screen).turn).toBeNull();
@@ -3275,7 +3276,10 @@ describe("Rooms", () => {
     it("does not wait in the Auto Defense turn for an owner who is away, and then opens the volley", () => {
       const { screen, players } = startGame(100000, { turns: "synchronous" });
       const [ann, bob] = players;
-      for (const who of [ann, bob]) rooms.handle(who, { type: "buy", weapon: "auto-defense" });
+      for (const who of [ann, bob]) {
+        rooms.handle(who, { type: "buy", weapon: "auto-defense" });
+        rooms.handle(who, { type: "buy", weapon: "shield" });
+      }
       for (const player of players) rooms.handle(player, { type: "ready" });
       expect(state(screen).defense).toMatchObject({ owners: [0, 1] });
       expect(state(screen).volley).toBeNull();
@@ -3287,10 +3291,35 @@ describe("Rooms", () => {
       expect(state(screen).volley).toEqual({ time: TURN_TIME, ready: [] });
     });
 
+    it("has no Auto Defense turn for an owner with no shield, and ends it when an owner has put up its last one", () => {
+      const { screen, players } = startGame(100000, { turns: "classic" });
+      const [ann, bob] = players;
+      // Ann has no shield, so nothing to decide; Bob has a bundle of Shields
+      rooms.handle(ann, { type: "buy", weapon: "auto-defense" });
+      rooms.handle(bob, { type: "buy", weapon: "auto-defense" });
+      rooms.handle(bob, { type: "buy", weapon: "shield" });
+      for (const player of players) rooms.handle(player, { type: "ready" });
+      expect(state(screen).defense).toEqual({ time: DEFENSE_TIME, owners: [1], done: [] });
+
+      // Putting up the last shield is all there is to do: the turn ends at once, without Done
+      const counts = last(bob, "weapons").counts;
+      for (let left = counts.shield; left > 0; left--) rooms.handle(bob, { type: "use", item: "shield" });
+      expect(state(screen).defense).toBeNull();
+      expect(state(screen).turn).toMatchObject({ time: TURN_TIME });
+
+      // With no owner who has a shield there is no Auto Defense turn at all
+      const next = startGame(100000, { turns: "classic" });
+      rooms.handle(next.players[0], { type: "buy", weapon: "auto-defense" });
+      for (const player of next.players) rooms.handle(player, { type: "ready" });
+      expect(state(next.screen).defense).toBeNull();
+      expect(state(next.screen).turn).toMatchObject({ time: TURN_TIME });
+    });
+
     it("ends the Auto Defense turn with the round, when the others leave in it", () => {
       const { screen, players } = startGame(100000, { turns: "classic" });
       const [ann, bob, cid] = players;
       rooms.handle(ann, { type: "buy", weapon: "auto-defense" });
+      rooms.handle(ann, { type: "buy", weapon: "shield" });
       for (const player of players) rooms.handle(player, { type: "ready" });
       expect(state(screen).defense).not.toBeNull();
 

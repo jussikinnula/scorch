@@ -174,6 +174,8 @@ describe("the page of a player whose tank was destroyed", () => {
 
 describe("the Auto Defense turn at the start of a round", () => {
   afterEach(cleanup);
+  /** Tells the page of the last turn that the Auto Defense turn is over, and Bob's turn has begun. */
+  let afterTurn = () => {};
 
   /** Ann owns Auto Defense and Bob does not: the page of one of them, in the turn, and what it has sent. */
   const turn = (mode: "online" | "hotseat", self: number, turns: RoomState["settings"]["turns"] = "classic") => {
@@ -223,8 +225,10 @@ describe("the Auto Defense turn at the start of a round", () => {
     };
     const counts: Record<string, number> = self === 0 ? { "auto-defense": 1, shield: 2 } : { shield: 2 };
     render(<Controller api={api} room="test" online={mode === "online"} localPlayerKey="key" />);
+    const tell = (message: ServerMessage) => listeners.forEach((listener) => listener(message));
+    afterTurn = () =>
+      act(() => tell({ type: "room", state: { ...state, defense: null, turn: { player: 1, time: 45000 } } }));
     act(() => {
-      const tell = (message: ServerMessage) => listeners.forEach((listener) => listener(message));
       tell({ type: "joined", room: "test", id: self, playerKey: "key" });
       tell({ type: "room", state });
       tell({ type: "aim", id: self, angle: 90, power: 500 });
@@ -262,5 +266,30 @@ describe("the Auto Defense turn at the start of a round", () => {
     expect(screen.getByRole("status", { name: "Turn" })).toHaveTextContent(/^Auto Defense · /);
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(sent.filter((message) => message.type === "done")).toHaveLength(1);
+  });
+
+  it("opens the inventory of an owner in an online game at the start of the turn, and closes it when the turn ends", () => {
+    turn("online", 0);
+    const inventory = screen.getByRole("dialog", { name: "Inventory" });
+    expect(inventory).toContainElement(screen.getByRole("button", { name: "Use Shield" }));
+    expect(screen.getByRole("button", { name: "Use Shield" })).toBeEnabled();
+    afterTurn();
+    expect(screen.queryByRole("dialog", { name: "Inventory" })).toBeNull();
+  });
+
+  it("does not open the inventory of the others", () => {
+    turn("online", 1);
+    expect(screen.queryByRole("dialog", { name: "Inventory" })).toBeNull();
+  });
+
+  it("puts the shields first on the phone of a hotseat game, right under the turn, and back in their place after it", () => {
+    turn("hotseat", 0);
+    const order = () =>
+      [...document.querySelectorAll('[aria-label="Turn"], [aria-label="Accessories"], [aria-label="Energy"]')].map(
+        (element) => element.getAttribute("aria-label")
+      );
+    expect(order()).toEqual(["Turn", "Accessories", "Energy"]);
+    afterTurn();
+    expect(order()).toEqual(["Turn", "Energy", "Accessories"]);
   });
 });

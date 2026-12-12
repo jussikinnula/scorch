@@ -407,7 +407,7 @@ A device that returns gets the turn, or the volley, with the state of the room, 
 
 ### The Auto Defense turn
 
-When a round starts and a player whose tank is in it owns Auto Defense, the round begins with the Auto Defense turn, before the first shot, in every mode. Added in version 48 of the protocol.
+When a round starts and a player whose tank is in it owns Auto Defense and has a shield, the round begins with the Auto Defense turn, before the first shot, in every mode. Added in version 48 of the protocol.
 
 ```
 owner                               server                          everyone
@@ -417,12 +417,13 @@ owner                               server                          everyone
   │                                    │ ── room { defense: null, turn / volley } ─▶   when every owner is done
 ```
 
-- The state of the room tells it: `defense: { time, owners, done }`, how long it still is, the ids of the players who own Auto Defense, and the ids of those of them who are done. It is null when there is no such turn, and outside a round. The field has been sent already: the tanks are where they are for the round.
+- The state of the room tells it: `defense: { time, owners, done }`, how long it still is, the ids of the players who own Auto Defense and have a shield (an owner with none has nothing to decide, and is not in it), and the ids of those of them who are done. It is null when there is no such turn, and outside a round. The field has been sent already: the tanks are where they are for the round.
 - The owners act all at the same time, each on its own device: `use` (a shield, or a battery), `lower` and `parachutes`, as on one's own turn of the classic mode. A shield that goes up is sent to those who show the field at once, so the others see it and can answer with their own. Everyone else is refused `use`, `lower` and `parachutes` with `not-your-turn`.
 - Nobody fires, moves or retreats in it, in any mode, the live mode too: `fire`, `move` and `retreat` are refused with `not-your-turn`. `aim` and `weapon` are allowed, for the first shot.
-- `done` (no fields) tells that an owner is done: it does nothing more in the turn. It is refused with `wrong-phase` when there is no Auto Defense turn, and with `not-allowed` from a player who is not an owner.
+- `done` (no fields) tells that an owner is done: it does nothing more in the turn. An owner who puts up its last shield is done by that, without `done`. It is refused with `wrong-phase` when there is no Auto Defense turn, and with `not-allowed` from a player who is not an owner.
 - The turn ends when every owner who is connected and whose tank is in the round is done, or after `DEFENSE_TIME` (20 seconds). An owner who is not connected is not waited for, as in the shop; when no owner is connected the time runs out. Then the turns of shooting begin as in a round without it: the first `turn` of the classic mode with all of its time, or the first `volley` of the synchronous mode. Lightning may strike before the first turn, after the Auto Defense turn.
-- A computer player of single player that owns Auto Defense acts at once: it puts up the strongest shield it has, if it has one, and is done.
+- A computer player of single player that owns Auto Defense acts at once: it puts up the strongest shield it has, and is done. So the turn waits only for the human owners, and with none it is over in the moment it starts.
+- The page of an owner opens its inventory at the start of the turn (in the bar of an online game and of single player), and closes it when the owner is done or the turn is over; on the phone of a hotseat game the shields move to the top, right under the turn.
 
 ### Damage and rounds
 
