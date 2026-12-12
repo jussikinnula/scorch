@@ -17,3 +17,5 @@ Licensed under the Creative Commons Attribution-ShareAlike 4.0 International Lic
 The font of the name of the game: Black Ops One by Sorkin Type (https://github.com/SorkinType/Black-Ops), the Latin subset as packaged by Fontsource.
 
 Licensed under the SIL Open Font License, version 1.1 (https://openfontlicense.org/).
+
+The logo of the game (`client/components/LogoArt.tsx`) and the icon of the tab (`client/public/favicon.svg`) have the outlines of its letters as SVG paths. The licence allows that: a logo or a picture made with the font is not the font itself, and the outlines are not offered as a font.
