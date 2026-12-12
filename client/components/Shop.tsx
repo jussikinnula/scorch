@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 
 import { ACCESSORIES } from "../../shared/accessories";
 import { buyOffer, isForSale, isUseless, Item, priceNow, sellCount, sellPrice } from "../../shared/economy";
@@ -76,6 +76,9 @@ export default function Shop({
   onReady,
   onDefense = () => {}
 }: Props) {
+  const defenseLabel = `defense${useId().replace(/:/g, "")}`;
+  // The shields that Auto Defense can raise: those the player has, and the one chosen even when none is left
+  const defenseShields = SHIELDS.filter((shield) => (counts[shield.id] ?? 0) > 0 || shield.id === defense);
   const [page, setPage] = useState(0);
   const hidden = (item: Item) => settings !== undefined && !settings.uselessItems && isUseless(item, settings);
   // What is sold at this arms level and is of use, and what the player has though it is not
@@ -193,22 +196,28 @@ export default function Shop({
       {/* The bottom row stays where it is, under the list: the shield of Auto Defense beside Ready */}
       <div className="shop__foot">
         {(counts["auto-defense"] ?? 0) > 0 && (
-          <label className="weapon shop__defense">
-            <span className="weapon__label">Auto Defense raises</span>
-            <select
-              className="weapon__select"
-              value={defense ?? ""}
-              disabled={ready}
-              onChange={(event) => onDefense(event.target.value || null)}
-            >
-              <option value="">No shield</option>
-              {SHIELDS.map((shield) => (
-                <option key={shield.id} value={shield.id}>
-                  {shield.name} × {counts[shield.id] ?? 0}
-                </option>
-              ))}
-            </select>
-          </label>
+          // Buttons on the row, not a menu: a menu would open over the list of the shop
+          <div className="weapon shop__defense" role="radiogroup" aria-labelledby={defenseLabel}>
+            <span className="weapon__label" id={defenseLabel}>
+              Auto Defense raises
+            </span>
+            {[null, ...defenseShields].map((shield) => (
+              <label
+                key={shield?.id ?? ""}
+                className={`button button--small shop__choice${(defense ?? null) === (shield?.id ?? null) ? " button--chosen" : ""}`}
+              >
+                <input
+                  type="radio"
+                  name={defenseLabel}
+                  value={shield?.id ?? ""}
+                  checked={(defense ?? null) === (shield?.id ?? null)}
+                  disabled={ready}
+                  onChange={() => onDefense(shield?.id ?? null)}
+                />
+                {shield ? `${shield.name} × ${counts[shield.id] ?? 0}` : "No shield"}
+              </label>
+            ))}
+          </div>
         )}
         <button className="button button--primary shop__ready" onClick={onReady} disabled={ready}>
           {ready ? "Waiting for the others…" : "Ready"}

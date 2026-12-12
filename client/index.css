@@ -3328,6 +3328,36 @@ select option,
   margin: 0;
 }
 
+.shop__foot .shop__defense {
+  flex-wrap: wrap;
+}
+
+/* A shield to raise is a button with a radio button hidden in it: the arrows of the keyboard still choose */
+.shop__choice {
+  position: relative;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.shop__choice input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.shop__choice:has(input:focus-visible) {
+  outline: 2px solid #ffd24a;
+  outline-offset: 2px;
+}
+
+.shop__choice:has(input:disabled) {
+  cursor: default;
+  opacity: 0.6;
+}
+
 .shop__foot .shop__ready {
   flex: 1 1 14rem;
   width: auto;

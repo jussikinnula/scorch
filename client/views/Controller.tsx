@@ -36,6 +36,7 @@ import { Api, useApiMessages } from "../hooks/useApiConnection";
 import { useBubbles } from "../hooks/useBubbles";
 import { useCountdown } from "../hooks/useCountdown";
 import { useThrottled } from "../hooks/useThrottled";
+import { useForAWhile } from "../hooks/useForAWhile";
 import { leaveNotice } from "../notice";
 import { navigate } from "../routes";
 import { Ending, trackOf } from "../sound/music";
@@ -44,6 +45,9 @@ import SoundControls from "../components/SoundControls";
 import SystemMenu, { MenuStep, Reassign } from "../components/SystemMenu";
 import { loadPlayerKey, savePlayerKey } from "../session";
 import { adBreaks } from "../ads/ads";
+
+/** For how long the note that the tank of the player was destroyed is over the field, in milliseconds. */
+const DESTROYED_NOTE_TIME = 4000;
 
 interface Props {
   api: Api;
@@ -356,6 +360,8 @@ export default function Controller({
     const timer = setTimeout(() => setNotice(null), 3000);
     return () => clearTimeout(timer);
   }, [notice]);
+  // That the tank of the player was destroyed is told over the field for a few seconds, not for the rest of the round
+  const destroyedNote = useForAWhile(energy <= 0 && result === null, DESTROYED_NOTE_TIME);
   // The shield that E engages, which S chooses from those the player has: the first of them until then
   const [shieldChoice, setShieldChoice] = useState<string | null>(null);
 
@@ -670,7 +676,7 @@ export default function Controller({
               {notice}
             </p>
           )}
-          {!result && energy <= 0 && (
+          {destroyedNote && (
             <p className="online__eliminated" role="status">
               Your tank was destroyed.{fastForward && " Fast-forwarding the rest of the round."}
             </p>
