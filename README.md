@@ -67,6 +67,9 @@ The frontend and the backend are deployed separately: the frontend is a static s
 | `ADSENSE_SLOT`        | frontend | The id of the ad unit of the banners. Without it there are no banners.                                                                                                                                                                                      |
 | `ADS_INTERSTITIALS`   | frontend | `true` switches on the full-screen ads after the shop (H5 Games Ads of AdSense, which need an approval of their own).                                                                                                                                       |
 | `UMAMI_WEBSITE_ID`    | frontend | The website id of [Umami Cloud](https://cloud.umami.is) that the game is counted in (`client/analytics.ts`). Only a production build at the root of the site counts: not development, and not the previews of pull requests. Without it nothing is counted. |
+| `SENTRY_DSN`          | frontend | The DSN of the Sentry project `scorch-frontend` that the errors of the page are reported to (`client/errorReports.ts`). Only a production build at the root of the site reports.                                                                            |
+| `SENTRY_AUTH_TOKEN`   | frontend | A token of Sentry that uploads the source maps of a production build, so that the reports point to the source. The maps are not published with the site.                                                                                                    |
+| `SENTRY_DSN`          | backend  | The DSN of the Sentry project `scorch-server` that the errors of the server are reported to (`server/errorReports.ts`). Without it nothing is reported.                                                                                                     |
 | `PORT`                | backend  | The port of the server, `4101` by default. Render.com sets it.                                                                                                                                                                                              |
 | `ALLOWED_ORIGINS`     | backend  | The addresses that are allowed to use the API, separated with commas. Everything is allowed if it is not set.                                                                                                                                               |
 | `SERVE_FRONTEND`      | backend  | `true` makes the backend also serve the built frontend from `dist`.                                                                                                                                                                                         |
@@ -87,6 +90,8 @@ To set them up:
    - the variable `PLAYER_TESTING_MODE`: `true` to have the test phones in production
    - the variable `UMAMI_WEBSITE_ID`: the website id of the site in Umami Cloud, to count how the game is played
    - the variables `ADSENSE_CLIENT`, `ADSENSE_SLOT` and `ADS_INTERSTITIALS` for the ads (see "Ads")
+   - the variable `SENTRY_DSN` (the DSN of `scorch-frontend`) and the secret `SENTRY_AUTH_TOKEN`, for the reports of errors
+     In Render.com, set `SENTRY_DSN` of the service to the DSN of `scorch-server`.
 3. In the settings of the GitHub repository (Pages), choose the branch `gh-pages` as the source, after the first deploy has created it.
 4. Run the Deploy frontend workflow from the Actions tab (or push to `main`).
 

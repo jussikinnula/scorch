@@ -4,6 +4,10 @@ import { createRoot } from "react-dom/client";
 import { startAnalytics } from "./analytics";
 import App from "./App";
 import { loadAds } from "./ads/ads";
+import { startErrorReports } from "./errorReports";
+
+// The errors of the page go to Sentry, when the build reports them. It sets no cookies either.
+void startErrorReports();
 
 // The ads, and with them the consent message of Google, when the build has them
 loadAds();

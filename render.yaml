@@ -23,6 +23,10 @@ services:
       # The limits of rooms and connections per address go by it.
       - key: TRUST_PROXY
         value: "true"
+      # The DSN of the Sentry project scorch-server, which the errors of the server are reported to. It is set in
+      # the dashboard of Render; without it nothing is reported.
+      - key: SENTRY_DSN
+        sync: false
       # The limits of the server have defaults, which can be changed here:
       #   MAX_ROOMS (200), MAX_ONLINE_ROOMS (50), MAX_ROOMS_PER_ADDRESS (5),
       #   MAX_ONLINE_ROOMS_PER_ADDRESS (1), MAX_CONNECTIONS_PER_ADDRESS (60),

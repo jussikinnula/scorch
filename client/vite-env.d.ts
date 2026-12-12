@@ -12,5 +12,11 @@ declare const __COMMIT__: string;
 /** The website id of Umami that the game is counted in (UMAMI_WEBSITE_ID in the build), empty when nothing is counted. */
 declare const __UMAMI_WEBSITE_ID__: string;
 
+/** The version of the game, from package.json. */
+declare const __VERSION__: string;
+
+/** The DSN of Sentry that the errors of the page are reported to (SENTRY_DSN in the build), empty when none are. */
+declare const __SENTRY_DSN__: string;
+
 /** The ads of the build (ADSENSE_CLIENT, ADSENSE_SLOT and ADS_INTERSTITIALS), with no publisher when it shows none. */
 declare const __ADS__: import("./ads/config").AdsConfig;
