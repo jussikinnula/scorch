@@ -22,6 +22,12 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 - Join with a code on the front page has a box for each of the six characters, with larger letters: typing moves to the next box and Backspace goes back.
 
+## 0.66.1 – 2026-12-12
+
+### Fixed
+
+- On a phone held upright, the settings of single player and of a new online game are shown whole and scroll with the page, instead of in a small box that scrolls by itself.
+
 ## 0.66.0 – 2026-12-12
 
 ### Added
