@@ -5,7 +5,7 @@ import { EXPLOSION_GROWTH, explosionTime, isFunkyLast } from "../../shared/sim/s
 import { TANK_HEIGHT } from "../../shared/sim/field";
 import { hasCeiling } from "../../shared/sim/terrain";
 import { findWeapon } from "../../shared/weapons";
-import { dropPartTraces, eraseTraces, extendPartTrace, noAction } from "../components/Field";
+import { dropPartTraces, eraseTraces, extendPartTrace, noAction, Trace } from "../components/Field";
 import { effects, soundSettings } from "../sound/sound";
 import {
   absorbed,
@@ -54,6 +54,20 @@ export function useFieldView(api: Api, room: string) {
   // The height the shot in the air left from: the flight tone follows how high the shot is above it
   const leftAt = useRef<number | null>(null);
 
+  // The traces of the bombs that went off before they were told are kept under ids of their own, below zero
+  const unseenId = useRef(0);
+
+  /** Where a weapon whose bomb was thrown went off last: where the trace of that bomb starts. */
+  const thrownFrom = (weapon: string) => {
+    const thrown = [...action.current.explosions]
+      .reverse()
+      .find((explosion) => explosion.weapon === weapon && explosion.part === undefined);
+    return thrown && { x: thrown.x, y: thrown.y };
+  };
+  /** The field, for a bomb of a Funky Bomb: its way is known from how such a bomb flies in it. */
+  const funkyField = (weapon: string) =>
+    findWeapon(weapon)?.kind === "funky" ? (fieldNow.current ?? undefined) : undefined;
+
   useApiMessages(api, (message) => {
     if (message.type === "room" && message.state.room === room) {
       setState(message.state);
@@ -90,13 +104,11 @@ export function useFieldView(api: Api, room: string) {
         if (!trace) {
           trace = { owner: shot.owner, smoke: weapon?.smoke, part: shot.part, points: [] };
           // The trace of a bomb that a weapon threw starts from where the weapon went off
-          const thrown = [...action.current.explosions]
-            .reverse()
-            .find((explosion) => explosion.weapon === shot.weapon && explosion.part === undefined);
-          if (shot.part !== undefined && thrown) trace.points.push({ x: thrown.x, y: thrown.y });
+          const from = shot.part === undefined ? undefined : thrownFrom(shot.weapon);
+          if (from) trace.points.push(from);
         }
         // A thrown bomb is in the air for a moment only: its trace is the arc through the few places it is told at
-        if (shot.part !== undefined) extendPartTrace(trace, shot);
+        if (shot.part !== undefined) extendPartTrace(trace, shot, funkyField(shot.weapon));
         else trace.points.push({ x: shot.x, y: shot.y });
         action.current.traces.set(shot.id, trace);
       }
@@ -167,8 +179,20 @@ export function useFieldView(api: Api, room: string) {
         const flown = action.current.shots.find((shot) => shot.part === part && shot.weapon === weapon);
         const trace = flown && action.current.traces.get(flown.id);
         // A bomb of a Funky Bomb: its arc is known from where it was thrown to here
-        const funky = findWeapon(weapon)?.kind === "funky" ? fieldNow.current : undefined;
-        if (trace) extendPartTrace(trace, { x, y }, funky ?? undefined);
+        const funky = funkyField(weapon);
+        if (trace) extendPartTrace(trace, { x, y }, funky);
+        else if (funky && !flown) {
+          // One that went off before it was ever told, as one does that hits dirt over where it was thrown on its way
+          // up: its trace is its arc from where it was thrown, all at once. Its id was never told, so it is kept
+          // under one of its own. Who threw it is not told with an explosion, and such a trace has a colour of its own
+          const from = thrownFrom(weapon);
+          const owner = [...action.current.previous, ...action.current.shots].find((shot) => shot.weapon === weapon);
+          if (from) {
+            const unseen: Trace = { owner: owner?.owner ?? -1, part, points: [from] };
+            extendPartTrace(unseen, { x, y }, funky);
+            action.current.traces.set(--unseenId.current, unseen);
+          }
+        }
       }
       const last = isFunkyLast({ weapon, radius, part }, fieldNow.current?.scale);
       // The traces of the bombs of a Funky Bomb go just before its last ball, as in the original: it would blow away
