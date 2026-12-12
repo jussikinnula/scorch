@@ -25,9 +25,9 @@ function scaled(color: string, share: number) {
 }
 
 /**
- * The colour of the dark parts of a tank (its treads, its wheels, the skirt of a hovercraft and the
- * slit of a bunker): a darker shade of the colour of the tank, given as #rrggbb. It is a solid colour,
- * so that the ground and the sky do not show through, and every part is still in the hue of the player.
+ * The colour of the dark parts of a tank, its wheels and treads: a darker shade of the colour of the tank, given as
+ * rgb(). It is a solid colour, so that every part is still in the hue of the player. The original has them in one grey
+ * for every player; SCORCH keeps them in the hue of the player (issue 229).
  */
 export function darkPart(color: string) {
   return scaled(color, DARK_PART);
@@ -53,105 +53,180 @@ export function tankTones(color: string) {
 }
 
 type Tones = ReturnType<typeof tankTones>;
-type Point = readonly [number, number];
+type Point = [number, number];
 
 /**
- * The pictures of the tanks, drawn from points about the middle of the bottom of a tank, x to the right and y up,
- * in pixels of the field. Each is a list of shapes filled one over the other in a tone of the colour of the player.
+ * The pictures of the tanks, after the icons of the original (issue 229, "Tank icons" in docs/ORIGINAL.md), with the
+ * barrel to the right: '#' is the body, 'o' the wheels and treads, '.' nothing. Each fills the box of its type, a column
+ * the width of the type over the columns and a row TANK_HEIGHT over the rows, and is drawn smooth: its steps become
+ * slopes. Where the original does not fit the box, the picture follows the box: the barrel turns at the middle of the top,
+ * so what holds it is moved under that point (a pixel on the Tank, and from the back to the middle on the Armoured car,
+ * two pixels behind it as in the original), and the Bunker (9 pixels in the original, 7/9 of a tank here) and the
+ * Half-track (7 pixels, a whole tank here) are squeezed and stretched to their widths. Each is drawn after the icon of
+ * the original it is most like: Tank 4, Heavy tank 5, Armoured car 3, Half-track 6, Hovercraft 2, Bunker 1 and Triple
+ * turret 7, from the left in the player setup of the original.
  */
-function polygon(context: CanvasRenderingContext2D, x: number, y: number, points: readonly Point[], fill: string) {
-  context.fillStyle = fill;
-  context.beginPath();
-  points.forEach(([dx, dy], at) => (at === 0 ? context.moveTo(x + dx, y - dy) : context.lineTo(x + dx, y - dy)));
-  context.closePath();
-  context.fill();
-}
+export const TANK_PLANS: Record<TankType, readonly string[]> = {
+  tank: ["..#......", "..##.....", "...##....", "########.", "#########", "#o.o.o.o#", ".ooooooo."],
+  heavy: ["..######...", "....###....", "###########", "#o.o.o.o.o#", ".ooooooooo."],
+  car: ["...#.......", "...##......", "....##.....", "###########", "#o.o.o.o.o#", ".ooooooooo."],
+  halftrack: [".##....", "..#....", "..#####", ".##o.o#", "##.ooo."],
+  hover: ["...###...", "#..###..#", "##.###.##", "#########"],
+  bunker: ["...###...", ".#######.", ".#######.", "#########", "#########"],
+  triple: [".###.....", "#####....", "#######..", "#########", "#o.o.o.o#", ".ooooooo."]
+};
 
-/**
- * A box from its left and bottom, as wide and as high as given, with corners rounded as much as asked: all four, or
- * as roundRect takes them, from the top left on.
- */
-function box(
-  context: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  left: number,
-  bottom: number,
-  width: number,
-  height: number,
-  fill: string,
-  round: number | number[] = 0
-) {
-  context.fillStyle = fill;
-  context.beginPath();
-  if (round !== 0) context.roundRect(x + left, y - bottom - height, width, height, round);
-  else context.rect(x + left, y - bottom - height, width, height);
-  context.fill();
-}
-
-/** A round disc about a point, as a wheel or a hub is. */
-function disc(
-  context: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  dx: number,
-  dy: number,
-  r: number,
-  fill: string
-) {
-  context.fillStyle = fill;
-  context.beginPath();
-  context.arc(x + dx, y - dy, r, 0, 2 * Math.PI);
-  context.fill();
-}
-
-/** The top half of a disc, as a dome or a round turret is, standing on the line it is cut at. */
-function dome(
-  context: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  dx: number,
-  dy: number,
-  r: number,
-  fill: string
-) {
-  context.fillStyle = fill;
-  context.beginPath();
-  context.arc(x + dx, y - dy, r, Math.PI, 0);
-  context.closePath();
-  context.fill();
+/** The rows of the picture of a type, turned to face the way its barrel points, as the original turns its icons. */
+export function planFacing(type: TankType, angle: number): string[] {
+  const rows = [...TANK_PLANS[type]];
+  return angle > 90 ? rows.map((row) => [...row].reverse().join("")) : rows;
 }
 
 /**
- * Tracks along the bottom of a tank from left to right: a dark band with rounded ends, the road wheels in it, and the
- * light catching the top of the band.
+ * The outlines of the cells of a picture that are of a kind, as closed lists of corners in columns and rows. Each is
+ * walked with the cells on its right; where two cells meet only at a corner, they are walked as two outlines.
  */
-function tracks(
+export function outlines(rows: readonly string[], kind = "#"): Point[][] {
+  const filled = (row: number, column: number) => rows[row]?.[column] === kind;
+  const edges = new Map<string, Point[]>();
+  const add = (from: Point, to: Point) => {
+    const key = from.join(",");
+    edges.set(key, [...(edges.get(key) ?? []), to]);
+  };
+  rows.forEach((line, row) => {
+    [...line].forEach((_, column) => {
+      if (!filled(row, column)) return;
+      if (!filled(row - 1, column)) add([column, row], [column + 1, row]);
+      if (!filled(row, column + 1)) add([column + 1, row], [column + 1, row + 1]);
+      if (!filled(row + 1, column)) add([column + 1, row + 1], [column, row + 1]);
+      if (!filled(row, column - 1)) add([column, row + 1], [column, row]);
+    });
+  });
+  const loops: Point[][] = [];
+  for (;;) {
+    const start = [...edges.entries()].find(([, ends]) => ends.length > 0);
+    if (!start) break;
+    const first = start[0].split(",").map(Number) as Point;
+    const loop: Point[] = [first];
+    let at = first;
+    let heading: Point | null = null;
+    for (;;) {
+      const ends = edges.get(at.join(",")) ?? [];
+      if (ends.length === 0) break;
+      // At a corner where two cells meet diagonally, turn right first, so that each cell keeps its own outline
+      let pick = 0;
+      if (heading && ends.length > 1) {
+        const [hx, hy] = heading;
+        const turn = (to: Point) => hx * (to[1] - at[1]) - hy * (to[0] - at[0]);
+        pick = ends.reduce((best, to, i) => (turn(to) > turn(ends[best]) ? i : best), 0);
+      }
+      const [to] = ends.splice(pick, 1);
+      heading = [to[0] - at[0], to[1] - at[1]];
+      if (to[0] === first[0] && to[1] === first[1]) break;
+      loop.push(to);
+      at = to;
+    }
+    loops.push(loop);
+  }
+  return loops;
+}
+
+/** The corners of an outline where it turns, without those in the middle of a straight side. */
+function corners(loop: Point[]): Point[] {
+  return loop.filter((point, i) => {
+    const before = loop[(i + loop.length - 1) % loop.length];
+    const after = loop[(i + 1) % loop.length];
+    return (point[0] - before[0]) * (after[1] - point[1]) !== (point[1] - before[1]) * (after[0] - point[0]);
+  });
+}
+
+/**
+ * An outline made smooth: a corner between two sides of a single pixel, a step of a stair, is cut half a cell along
+ * each, so that the stair becomes a slope; the other corners, those of the long sides, are only rounded a little. Then
+ * the cuts are rounded once more. Our own way, chosen on the trial page of issue 229.
+ */
+export function smooth(loop: Point[]): Point[] {
+  const cutCorners = (points: Point[], share: (longer: number) => number) =>
+    points.flatMap((point, i) => {
+      const before = points[(i + points.length - 1) % points.length];
+      const after = points[(i + 1) % points.length];
+      const lengths = [before, after].map((other) => Math.hypot(other[0] - point[0], other[1] - point[1]));
+      const cut = share(Math.max(...lengths));
+      return [before, after].map((other, side): Point => {
+        // Two cuts that met in the middle of a side leave two points in one place: nothing to cut there
+        if (lengths[side] === 0) return point;
+        const along = Math.min(cut, lengths[side] / 2) / lengths[side];
+        return [point[0] + (other[0] - point[0]) * along, point[1] + (other[1] - point[1]) * along];
+      });
+    });
+  const stairs = cutCorners(corners(loop), (longer) => (longer <= 1 ? 0.5 : 0.15));
+  return cutCorners(stairs, () => 0.12);
+}
+
+/** Traces the smooth body of a picture as the path of the canvas, with the middle of its bottom at (x, y). */
+function traceBody(
   context: CanvasRenderingContext2D,
+  loops: readonly Point[][],
+  rows: readonly string[],
+  type: TankType,
   x: number,
-  y: number,
-  from: number,
-  to: number,
-  count: number,
-  tones: Tones
+  y: number
 ) {
-  box(context, x, y, from, 0, to - from, 5, tones.deep, 2.5);
-  box(context, x, y, from + 1.5, 4, to - from - 3, 0.8, tones.dark);
-  for (let i = 0; i < count; i++) {
-    const at = from + 2.6 + ((to - from - 5.2) * i) / Math.max(1, count - 1);
-    disc(context, x, y, at, 2.3, 1.7, tones.dark);
-    disc(context, x, y, at, 2.3, 0.6, tones.shade);
+  const [width, height] = [TANK_WIDTHS[type] / rows[0].length, H / rows.length];
+  context.beginPath();
+  for (const loop of loops) {
+    loop.forEach(([column, row], i) => {
+      const [px, py] = [x - TANK_WIDTHS[type] / 2 + column * width, y - H + row * height];
+      if (i === 0) context.moveTo(px, py);
+      else context.lineTo(px, py);
+    });
+    context.closePath();
   }
 }
 
-/** A wheel with a tyre and a hub, standing on the ground. */
-function wheel(context: CanvasRenderingContext2D, x: number, y: number, at: number, r: number, tones: Tones) {
-  disc(context, x, y, at, r, r, tones.deep);
-  disc(context, x, y, at, r, r * 0.5, tones.shade);
-  disc(context, x, y, at, r, r * 0.18, tones.light);
+/**
+ * Draws the wheels and treads of a picture: the lowest row of 'o' as a band with round ends, and each 'o' over it as a
+ * wheel that stands on the band, with a hub.
+ */
+function drawGear(
+  context: CanvasRenderingContext2D,
+  rows: readonly string[],
+  type: TankType,
+  x: number,
+  y: number,
+  tones: Tones
+) {
+  const [width, height] = [TANK_WIDTHS[type] / rows[0].length, H / rows.length];
+  const [left, top] = [x - TANK_WIDTHS[type] / 2, y - H];
+  rows.forEach((line, row) => {
+    const below = rows[row + 1] ?? "";
+    [...line].forEach((cell, column) => {
+      if (cell !== "o") return;
+      context.fillStyle = tones.dark;
+      if (below[column] === "o") {
+        // A wheel, from the top of its pixel to the middle of the band under it
+        context.beginPath();
+        context.roundRect(left + column * width, top + row * height, width, height * 1.5, width / 2);
+        context.fill();
+        context.fillStyle = tones.shade;
+        context.beginPath();
+        context.arc(left + (column + 0.5) * width, top + (row + 0.8) * height, width * 0.18, 0, 2 * Math.PI);
+        context.fill();
+      } else if (line[column - 1] !== "o") {
+        // A band, from this pixel to the last one of the row next to it
+        let end = column;
+        while (line[end + 1] === "o") end++;
+        context.beginPath();
+        context.roundRect(left + column * width, top + row * height, (end - column + 1) * width, height, height / 2);
+        context.fill();
+      }
+    });
+  });
 }
 
-/** The line of a barrel from its root along a share of its length, as wide as given. */
+/** How thick the light edge on the top of a tank and the darker one under it are, in pixels of the field: our own value. */
+const RIM = H / 12;
+
 function along(
   context: CanvasRenderingContext2D,
   from: Point,
@@ -217,272 +292,49 @@ export function drawBarrels(
  * tracks, wheels, plates and hatches, in the outline the old pictures had, which stays as wide as the tanks of
  * the original.
  */
-export function drawTankBody(context: CanvasRenderingContext2D, type: TankType, x: number, y: number, color: string) {
-  const W = TANK_WIDTHS[type];
-  const L = -W / 2;
-  const R = W / 2;
-  const t = tankTones(color);
-  switch (type) {
-    case "heavy": {
-      // A long, low hull with a sloped front and side skirts of plates, and a wide, flat turret with a bustle
-      tracks(context, x, y, L, R, 6, t);
-      polygon(
-        context,
-        x,
-        y,
-        [
-          [L, 4],
-          [R, 4],
-          [R, 6.5],
-          [R - 3, 8],
-          [L + 2, 8],
-          [L, 6.5]
-        ],
-        t.shade
-      );
-      box(context, x, y, L + 1, 4, W - 2, 3, t.base);
-      for (const seam of [-W / 4, 0, W / 4]) box(context, x, y, seam - 0.3, 4, 0.6, 3, t.dark);
-      box(context, x, y, L + 2, 7.2, W - 5, 0.8, t.light);
-      polygon(
-        context,
-        x,
-        y,
-        [
-          [-11, 8],
-          [10, 8],
-          [8.5, 11],
-          [6, H],
-          [-7.5, H],
-          [-12.5, 10]
-        ],
-        t.base
-      );
-      box(context, x, y, -11, 8, 21, 1.2, t.shade);
-      box(context, x, y, -7.5, H - 0.9, 13.5, 0.9, t.light);
-      box(context, x, y, -6, 9.8, 3.5, 0.9, t.deep);
-      break;
-    }
-    case "car": {
-      // A wheeled carrier of the BTR kind: a long, low hull shaped like a boat, with a steep nose in front, four big
-      // wheels spread evenly under arches, a door between the middle ones, and a small cone of a turret
-      polygon(
-        context,
-        x,
-        y,
-        [
-          [L, 5],
-          [L + 2.5, 3],
-          [R - 3, 3],
-          [R, 5.2],
-          [R - 5, 8.2],
-          [L + 2.5, 8.2]
-        ],
-        t.base
-      );
-      box(context, x, y, L + 1.5, 3, W - 4.5, 1.4, t.shade);
-      polygon(
-        context,
-        x,
-        y,
-        [
-          [L + 2.5, 8.2],
-          [R - 5, 8.2],
-          [R - 5.6, 7.5],
-          [L + 2.8, 7.5]
-        ],
-        t.light
-      );
-      // Spread evenly under the hull, as the four axles a side of the carrier are
-      const axles = [0, 1, 2, 3].map((i) => L + 4.6 + ((W - 9.2) * i) / 3);
-      for (const at of axles) dome(context, x, y, at, 3, 3.7, t.deep);
-      box(context, x, y, -1, 4.4, 2, 3, t.shade, 0.4);
-      box(context, x, y, R - 6.5, 6.2, 1.6, 0.9, t.deep);
-      polygon(
-        context,
-        x,
-        y,
-        [
-          [-3.4, 8.2],
-          [3.4, 8.2],
-          [2, H],
-          [-2, H]
-        ],
-        t.base
-      );
-      box(context, x, y, -3.4, 8.2, 6.8, 0.9, t.shade);
-      box(context, x, y, -2, H - 0.8, 4, 0.8, t.light);
-      for (const at of axles) wheel(context, x, y, at, 3, t);
-      break;
-    }
-    case "halftrack": {
-      // Tracks behind and a wheel in front, a bonnet over the engine, and an open box behind with a gun shield
-      tracks(context, x, y, L, 3, 3, t);
-      wheel(context, x, y, R - 4, 3.2, t);
-      polygon(
-        context,
-        x,
-        y,
-        [
-          [L, 4],
-          [4, 4],
-          [4, 9.5],
-          [L + 0.5, 9.5]
-        ],
-        t.base
-      );
-      polygon(
-        context,
-        x,
-        y,
-        [
-          [4, 4],
-          [R - 0.5, 4.5],
-          [R, 6.5],
-          [R - 2, 8],
-          [4, 8]
-        ],
-        t.base
-      );
-      box(context, x, y, L, 4, W - 0.5, 1.4, t.shade);
-      box(context, x, y, L + 0.5, 8.7, 13.5, 0.8, t.light);
-      box(context, x, y, 4, 7.3, R - 6.5, 0.7, t.light);
-      for (const at of [R - 4.5, R - 3]) box(context, x, y, at, 5.8, 0.6, 1.6, t.deep);
-      polygon(
-        context,
-        x,
-        y,
-        [
-          [-4.5, 9.5],
-          [4.5, 9.5],
-          [3.2, H],
-          [-3.2, H]
-        ],
-        t.shade
-      );
-      box(context, x, y, -3.2, H - 0.8, 6.4, 0.8, t.light);
-      break;
-    }
-    case "hover": {
-      // A rounded hull on a skirt of air, with a canopy in the middle and a fan at each end
-      context.fillStyle = t.deep;
-      context.beginPath();
-      context.ellipse(x, y - 2.4, R - 0.5, 2.4, 0, 0, 2 * Math.PI);
-      context.fill();
-      box(context, x, y, L + 2, 0.4, W - 4, 1, t.dark);
-      context.fillStyle = t.base;
-      context.beginPath();
-      context.ellipse(x, y - 4.2, R, 4.2, 0, Math.PI, 0);
-      context.closePath();
-      context.fill();
-      box(context, x, y, L + 1, 3.6, W - 2, 1, t.shade);
-      for (const at of [L + 4.5, R - 4.5]) {
-        disc(context, x, y, at, 5.6, 1.8, t.dark);
-        disc(context, x, y, at, 5.6, 0.6, t.light);
-      }
-      dome(context, x, y, 0, 7.6, 4.4, t.base);
-      dome(context, x, y, 0.6, 8.2, 2.8, t.light);
-      box(context, x, y, -4.4, 7.4, 8.8, 0.7, t.shade);
-      break;
-    }
-    case "bunker": {
-      // A block of concrete dug into the ground, in courses, with a slit to fire from and a round cupola on top
-      polygon(
-        context,
-        x,
-        y,
-        [
-          [L, 0],
-          [R, 0],
-          [R - 4, 8],
-          [L + 4, 8]
-        ],
-        t.base
-      );
-      polygon(
-        context,
-        x,
-        y,
-        [
-          [R - 2, 0],
-          [R, 0],
-          [R - 4, 8],
-          [R - 5, 8]
-        ],
-        t.shade
-      );
-      polygon(
-        context,
-        x,
-        y,
-        [
-          [L + 4, 8],
-          [R - 4, 8],
-          [R - 4.4, 7.2],
-          [L + 4.4, 7.2]
-        ],
-        t.light
-      );
-      box(context, x, y, L + 1.6, 2.6, W - 3.2, 0.6, t.dark);
-      box(context, x, y, -5, 4.6, 10, 1.4, t.deep);
-      dome(context, x, y, 0, 8, 4, t.light);
-      dome(context, x, y, 0.5, 7.5, 4, t.base);
-      box(context, x, y, -4, 8, 8, 0.8, t.shade);
-      break;
-    }
-    case "triple": {
-      // A broad hull on tracks with one wide turret, round at its ends, that holds the three barrels side by side
-      // (SIDE_BARRELS)
-      const half = Math.max(...SIDE_BARRELS.map((barrel) => Math.abs(barrel.dx))) + 4.4;
-      tracks(context, x, y, L, R, 5, t);
-      polygon(
-        context,
-        x,
-        y,
-        [
-          [L, 4],
-          [R, 4],
-          [R - 1.5, 8],
-          [L + 1.5, 8]
-        ],
-        t.base
-      );
-      box(context, x, y, L, 4, W, 1.2, t.shade);
-      box(context, x, y, L + 2, 7.2, W - 4, 0.8, t.light);
-      box(context, x, y, -half, 7.6, 2 * half, H - 7.6, t.light, [4.4, 4.4, 0, 0]);
-      box(context, x, y, -half + 0.5, 7.2, 2 * half - 0.4, H - 7.6, t.base, [4.4, 4.4, 0, 0]);
-      box(context, x, y, -half + 0.4, 7.6, 2 * half - 0.8, 0.9, t.shade);
-      box(context, x, y, -half + 3, H - 0.7, 2 * half - 6, 0.7, t.light);
-      disc(context, x, y, 0, 10, 0.6, t.deep);
-      break;
-    }
-    default: {
-      // The tank, of the T-55 kind: a low hull with a sloped front over five big road wheels, and a small round turret
-      // with a cupola
-      box(context, x, y, L, 0, W, 5.2, t.deep, 2.6);
-      for (let i = 0; i < 5; i++) {
-        const at = L + 3.2 + ((W - 6.4) * i) / 4;
-        disc(context, x, y, at, 2.5, 2.2, t.dark);
-        disc(context, x, y, at, 2.5, 0.8, t.shade);
-      }
-      polygon(
-        context,
-        x,
-        y,
-        [
-          [L, 5.2],
-          [R, 5.2],
-          [R - 3.5, 7.6],
-          [L + 1, 7.6]
-        ],
-        t.base
-      );
-      box(context, x, y, L, 5.2, W, 0.9, t.shade);
-      box(context, x, y, L + 1, 7, W - 4.5, 0.6, t.light);
-      dome(context, x, y, 0, 7.6, 4.4, t.light);
-      dome(context, x, y, 0.5, 7.1, 4.4, t.base);
-      box(context, x, y, -4.4, 7.6, 8.8, 0.9, t.shade);
-      box(context, x, y, -3, 10, 2.2, 0.9, t.shade, 0.4);
-      box(context, x, y, 1.8, 9.2, 1.6, 0.8, t.deep);
-    }
-  }
+
+/**
+ * Draws the body of a tank of a type, with its middle bottom at (x, y). It fills the box of its width (TANK_WIDTHS)
+ * by TANK_HEIGHT, which is where it is hit, and has the top of what holds the barrel at the top of the box, where the
+ * barrel turns. The barrel is drawn by the caller.
+ *
+ * The pictures are after the icons of the original (issue 229, TANK_PLANS), smooth, in shades of the colour of the
+ * player and lit from above: a light edge where the outline faces up, a darker one where it faces down, and the wheels
+ * and treads in the dark shade. As in the original, the tank faces the way its barrel points.
+ *
+ * @param angle The angle of the barrel, in degrees: over 90 the tank faces left.
+ */
+export function drawTankBody(
+  context: CanvasRenderingContext2D,
+  type: TankType,
+  x: number,
+  y: number,
+  color: string,
+  angle = 90
+) {
+  const rows = planFacing(type, angle);
+  const tones = tankTones(color);
+  drawGear(context, rows, type, x, y, tones);
+  const loops = outlines(rows).map(smooth);
+  const [left, top, width] = [x - TANK_WIDTHS[type] / 2, y - H, TANK_WIDTHS[type]];
+  // The light, then the body moved down over it leaves a light edge on top; the shade, then the body moved up over
+  // that leaves a darker edge under; the colour fills the rest. Each is clipped to the body, so it stays in the box
+  context.save();
+  traceBody(context, loops, rows, type, x, y);
+  context.clip();
+  context.fillStyle = tones.light;
+  context.fillRect(left, top, width, H);
+  context.translate(0, RIM);
+  traceBody(context, loops, rows, type, x, y);
+  context.translate(0, -RIM);
+  context.clip();
+  context.fillStyle = tones.shade;
+  context.fillRect(left, top, width, H);
+  context.translate(0, -RIM);
+  traceBody(context, loops, rows, type, x, y);
+  context.translate(0, RIM);
+  context.clip();
+  context.fillStyle = tones.base;
+  context.fillRect(left, top, width, H);
+  context.restore();
 }

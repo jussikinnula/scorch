@@ -24,6 +24,8 @@ describe("the routes", () => {
     expect(parseRoute("#/screen")).toEqual({ view: "home" });
     // The trial page of the look (issue 220) is gone: the look is in the game
     expect(parseRoute("#/ui")).toEqual({ view: "home" });
+    // Nor is the trial page of the tanks (issue 229): the tanks are in the game
+    expect(parseRoute("#/tanks")).toEqual({ view: "home" });
     expect(parseRoute("#/online/old")).toEqual({ view: "home" });
     expect(parseRoute("#/changelog/1.0.0")).toEqual({ view: "home" });
     expect(parseRoute("#/online/new/extra")).toEqual({ view: "home" });
