@@ -53,8 +53,11 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
   // After a problem the screen does not ask for the room again, e.g. to not fight another tab over it
   const stopped = useRef(false);
 
-  // The clock of a turn of the classic mode, or of the time to get ready in the synchronous mode
-  const turnTime = useCountdown(state?.turn ? state.turn.time : state?.volley ? state.volley.time : null, state);
+  // The clock of a turn of the classic mode, of the time to get ready in the synchronous mode, or of the Auto Defense turn
+  const turnTime = useCountdown(
+    state?.defense ? state.defense.time : state?.turn ? state.turn.time : state?.volley ? state.volley.time : null,
+    state
+  );
   const shopTime = useCountdown(state?.shop ? state.shop.time : null, state);
 
   const stop = (reason: Problem) => {
@@ -199,6 +202,12 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
           <SystemMenu onClear={clearTraces} onMassKill={result ? undefined : () => api.send({ type: "massKill" })} />
           <SoundControls />
         </div>
+        {state.defense && !result && (
+          <p className="game__turn" role="status" aria-label="Auto Defense">
+            Auto Defense
+            {turnTime !== null && turnTime > 0 && <span>{turnTime}</span>}
+          </p>
+        )}
         {state.turn && !result && (
           <p className="game__turn" role="status" aria-label="Turn">
             {players.find((player) => player.id === state.turn?.player)?.name}

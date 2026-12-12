@@ -34,12 +34,9 @@ interface Props {
    * shop then also shows whether a price is above or below the list price, and what the item sells for.
    */
   prices?: Record<string, number>;
-  /** With Auto Defense: the shield that goes up by itself at the start of a round, or null for none. */
-  defense?: string | null;
   onBuy: (weapon: string) => void;
   onSell: (weapon: string) => void;
   onReady: () => void;
-  onDefense?: (shield: string | null) => void;
 }
 
 /** The two pages of the shop of the original, under their headings there: one is shown at a time, as there. */
@@ -51,13 +48,7 @@ const PAGES: { heading: string; items: readonly Item[] }[] = [
 /** A sum as the shop of the original writes it: with no comma. */
 const plain = (money: number) => formatMoney(money).replace(/,/g, "");
 
-/** The shields, which Auto Defense can put up. */
-const SHIELDS = ACCESSORIES.filter((accessory) => accessory.kind === "shield");
-
-/**
- * The shop between two rounds, on the phone: what there is to buy, and a button for being done. With Auto
- * Defense also the shield that goes up by itself at the start of each round.
- */
+/** The shop between two rounds, on the phone: what there is to buy, and a button for being done. */
 export default function Shop({
   money,
   counts,
@@ -70,11 +61,9 @@ export default function Shop({
   interest = 0,
   earned,
   prices,
-  defense = null,
   onBuy,
   onSell,
-  onReady,
-  onDefense = () => {}
+  onReady
 }: Props) {
   const [page, setPage] = useState(0);
   const hidden = (item: Item) => settings !== undefined && !settings.uselessItems && isUseless(item, settings);
@@ -190,26 +179,8 @@ export default function Shop({
           })}
         </ul>
       </div>
-      {/* The bottom row stays where it is, under the list: the shield of Auto Defense beside Ready */}
+      {/* The bottom row stays where it is, under the list */}
       <div className="shop__foot">
-        {(counts["auto-defense"] ?? 0) > 0 && (
-          <label className="weapon shop__defense">
-            <span className="weapon__label">Auto Defense raises</span>
-            <select
-              className="weapon__select"
-              value={defense ?? ""}
-              disabled={ready}
-              onChange={(event) => onDefense(event.target.value || null)}
-            >
-              <option value="">No shield</option>
-              {SHIELDS.map((shield) => (
-                <option key={shield.id} value={shield.id}>
-                  {shield.name} × {counts[shield.id] ?? 0}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
         <button className="button button--primary shop__ready" onClick={onReady} disabled={ready}>
           {ready ? "Waiting for the others…" : "Ready"}
         </button>
