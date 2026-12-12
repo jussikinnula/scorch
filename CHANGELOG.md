@@ -12,7 +12,7 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
-## 0.68.0 – 2026-12-12
+## 0.69.0 – 2026-12-12
 
 ### Added
 
@@ -21,6 +21,12 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 ### Changed
 
 - The top of the dirt is smoothed a little from a column to the next, instead of a hard staircase, also after craters and falling dirt.
+
+## 0.68.0 – 2026-12-12
+
+### Changed
+
+- On a 4K or 8K screen at full size, the front page, the setups, the shop, What's new and the bar of a round grow with the window, as the big screen of a hotseat game does, instead of staying small in the middle.
 
 ## 0.67.0 – 2026-12-12
 
