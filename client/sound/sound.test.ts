@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+// Loaded once before the tests, so that the first of them does not spend its time on making the module and what it
+// imports ready: under a loaded machine that took longer than a test may. Each test loads it again, from scratch.
+import "./sound";
+
 describe("the sound settings", () => {
   afterEach(() => {
     window.localStorage.clear();
