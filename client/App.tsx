@@ -77,7 +77,7 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         </h1>
         <div className="app__tools">
           {route.view !== "join" && route.view !== "controller" && <SoundControls className="app__sound" />}
-          <ThemeButton className="app__theme" />
+          <ThemeButton className="app__theme" labelled />
           <FullScreenButton className="app__full" labelled />
         </div>
         {!solo && (

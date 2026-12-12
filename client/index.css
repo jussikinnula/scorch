@@ -2149,17 +2149,20 @@ input::placeholder {
   gap: 0.4rem;
 }
 
-/* The word of the switch of the whole screen fits beside the switches of the sound only from this width up:
-   in a narrower window it would break the top of the page into two rows, so there it is only its picture */
+/* The words of the switches of the whole screen and of the look fit beside the switches of the sound only from this
+   width up: in a narrower window they would break the top of the page into two rows, so there they are only their
+   pictures */
 @media (max-width: 1199px) {
-  .full-screen__word {
+  .full-screen__word,
+  .theme__word {
     display: none;
   }
 }
 
 /* Then it is as small as a switch of only a picture (a phone has its own size for both, below) */
 @media (min-width: 601px) and (max-width: 1199px) {
-  .app__full.button--pictured {
+  .app__full.button--pictured,
+  .app__theme.button--pictured {
     padding: 0.3rem;
     line-height: 1;
   }
@@ -5214,7 +5217,7 @@ body {
   }
 }
 
-@media (min-width: 601px) {
+@media (min-width: 601px) and (max-width: 1199px) {
   .app__theme {
     align-self: stretch;
     aspect-ratio: 1;

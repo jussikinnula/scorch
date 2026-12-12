@@ -36,4 +36,14 @@ describe("ThemeButton", () => {
     expect(button).toHaveTextContent("Look: as the device");
     expect(button).not.toHaveAttribute("data-tip");
   });
+
+  it("has a short word beside its picture at the top of a page, which tells the look that is chosen", () => {
+    render(<ThemeButton labelled />);
+    const button = screen.getByRole("button", { name: "Look: Day or night as the device" });
+    expect(button).toHaveTextContent("Auto");
+    fireEvent.click(button);
+    expect(screen.getByRole("button", { name: "Look: Day" })).toHaveTextContent("Day");
+    fireEvent.click(screen.getByRole("button", { name: "Look: Day" }));
+    expect(screen.getByRole("button", { name: "Look: Night" })).toHaveTextContent("Night");
+  });
 });
