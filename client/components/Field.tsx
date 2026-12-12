@@ -35,6 +35,7 @@ import { findWeapon, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
 import { drawBarrels, drawTankBody } from "../tanks";
 import { dirtPicture, drawScenery } from "./Scenery";
+import { SURFACE_DEPTH } from "./dirtTexture";
 import { windText } from "./Wind";
 import { Bubbles } from "../hooks/useBubbles";
 
@@ -375,6 +376,17 @@ function drawBackground(field: FieldState, width: number, height: number, layout
     context.fill();
   }
   context.restore();
+  // Grass is thicker just under its surface: a band of its own picture down from the top of each piece of dirt
+  const band = field.scenery ? dirtPicture(field.scenery, field.width, field.height, true) : null;
+  if (band) {
+    context.save();
+    context.beginPath();
+    dirtOutline(context, field.terrain, layout, SURFACE_DEPTH * ORIGINAL_SCALE);
+    context.clip();
+    context.imageSmoothingEnabled = false;
+    context.drawImage(band, left, top, band.width * 2 * scale, band.height * 2 * scale);
+    context.restore();
+  }
 
   // The dirt that Napalm has blackened: speckled pixels of the dirt in five darker shades of it
   const shades = Array.from({ length: BURNT_SHADES }, (_, k) => `rgba(0, 0, 0, ${1 - (k + 1) / (BURNT_SHADES + 1)})`);
@@ -458,9 +470,10 @@ export function smoothedTop(terrain: Terrain, x: number, top: number, bottom: nu
  * and the bottom of a piece are at whole pixels of the canvas: an edge between two pixels would be drawn half
  * see-through, which shows as stripes between the columns. Only the top is smoothed (smoothedTop): it slopes from one
  * column to the next, and the canvas softens it where it goes between pixels. The shapes go round the same way, so
- * that where they touch the dirt is filled without a seam.
+ * that where they touch the dirt is filled without a seam. With a depth, each piece goes only so far down from its top,
+ * in pixels of the field.
  */
-export function dirtOutline(context: CanvasRenderingContext2D, terrain: Terrain, layout: Layout) {
+export function dirtOutline(context: CanvasRenderingContext2D, terrain: Terrain, layout: Layout, depth = Infinity) {
   const { scale, left, top } = layout;
   terrain.forEach((column, x) => {
     const from = Math.floor(left + x * scale);
@@ -469,7 +482,7 @@ export function dirtOutline(context: CanvasRenderingContext2D, terrain: Terrain,
       const [atLeft, atRight] = smoothedTop(terrain, x, column[i], column[i + 1]);
       // A top that is not smoothed stays at a whole pixel, as the sides do
       const y = (at: number) => (at === column[i] ? Math.round(top + at * scale) : top + at * scale);
-      const bottom = Math.round(top + column[i + 1] * scale);
+      const bottom = Math.round(top + Math.min(column[i + 1], column[i] + depth) * scale);
       context.moveTo(from, y(atLeft));
       context.lineTo(to, y(atRight));
       context.lineTo(to, bottom);

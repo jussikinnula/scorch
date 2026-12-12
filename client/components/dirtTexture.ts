@@ -30,9 +30,10 @@ const DARK = 2;
 const DARKER = 3;
 
 /** How much lighter and darker the shades are than the measured colour: our own values. */
-const LIGHTER_BY = 0.22;
-const DARK_BY = 0.85;
-const DARKER_BY = 0.7;
+// They are close to it, so that the dirt stays calm at a glance and of its colour, as in the original
+const LIGHTER_BY = 0.12;
+const DARK_BY = 0.9;
+const DARKER_BY = 0.8;
 
 /** The four shades of the texture of a colour (#rrggbb), as [red, green, blue]: the colour itself, lighter, darker and darkest. */
 export function dirtPalette(color: string): [number, number, number][] {
@@ -63,13 +64,14 @@ function sand(x: number, y: number, seed: number) {
   return BASE;
 }
 
-/** Earth: darker clods a few pixels across, with lighter pebbles and dark grains here and there. */
+/** Earth: darker clods of uneven shapes, with lighter pebbles and dark grains here and there. */
 function earth(x: number, y: number, seed: number) {
-  // The clods lie in a staggered grid, every other row of them shifted, so that they do not line up
-  const row = Math.floor(y / 3);
-  const clod = hash(Math.floor((x + (row & 1) * 2) / 4), row, seed + 1);
+  // A clod is where a cell of either of two grids of different sizes and offsets is one: where they overlap, the
+  // clods take shapes that are not rectangles and lie in no grid
+  const first = hash(Math.floor(x / 4), Math.floor(y / 3), seed + 1);
+  const second = hash(Math.floor((x + 2) / 3), Math.floor((y + 1) / 4), seed + 8);
   const grain = hash(x, y, seed);
-  if (clod < 0.22 && grain < 0.7) return DARK;
+  if ((first < 0.12 || second < 0.12) && grain < 0.75) return DARK;
   if (grain < 0.05) return LIGHT;
   if (grain < 0.1) return DARKER;
   return BASE;
@@ -92,43 +94,55 @@ function clay(x: number, y: number, seed: number) {
   return BASE;
 }
 
-/**
- * A tuft of grass, from its top row down: the lighter tips of three blades that come together at the bottom. "L" is
- * lighter, "D" darker, "X" darkest, and "." leaves the colour of the grass.
- */
-const TUFT = ["L.L.L", "D.D.D", ".DXD.", "..X.."];
-/** How large the place of each tuft is, in pixels of the original: the tuft lies somewhere in it, or none does. */
-const [TUFT_WIDTH, TUFT_HEIGHT] = [7, 6];
+/** How tall the place of each blade of grass is, in pixels of the original: a blade lies somewhere in it, or none does. */
+const BLADE_ROOM = 5;
 
-/** Grass: tufts of blades in a staggered grid, each at a place of its own in its cell, with a few dark grains. */
-function grass(x: number, y: number, seed: number) {
-  const cellX = Math.floor(x / TUFT_WIDTH);
-  // Every other column of cells is lower by half a cell, so that the tufts do not lie in rows
-  const lower = (cellX & 1) * (TUFT_HEIGHT >> 1);
-  const cellY = Math.floor((y + lower) / TUFT_HEIGHT);
-  const place = hash(cellX, cellY, seed + 4);
-  const grain = hash(x, y, seed);
-  if (place < 0.75) {
-    // Where in its cell the tuft is: the cell leaves it two pixels to move in each direction
-    const column = x - cellX * TUFT_WIDTH - Math.floor((place * 3) % 3);
-    const row = y + lower - cellY * TUFT_HEIGHT - Math.floor((place * 9) % 3);
-    const pixel = TUFT[row]?.[column];
-    if (pixel === "L") return LIGHT;
-    if (pixel === "D") return DARK;
-    if (pixel === "X") return DARKER;
-  }
-  if (grain < 0.04) return DARKER;
-  return BASE;
+/**
+ * Blades of grass: short upright strokes of 1 to 3 pixels, darker than the grass, some with a lighter tip. Each column
+ * of pixels has places for blades of its own, shifted up or down by a random amount, so that the blades of
+ * neighbouring columns do not line up, and a blade lies in a place by chance, at a random height in it.
+ */
+function blades(x: number, y: number, seed: number, density: number, tips: number) {
+  const shift = Math.floor(hash(x, 7, seed + 4) * BLADE_ROOM);
+  const room = Math.floor((y + shift) / BLADE_ROOM);
+  const chance = hash(x, room, seed + 5);
+  if (chance >= density) return BASE;
+  const length = 1 + Math.floor((chance / density) * 3);
+  const start = Math.floor(hash(x, room, seed + 6) * (BLADE_ROOM - length + 1));
+  const along = y + shift - room * BLADE_ROOM - start;
+  if (along < 0 || along >= length) return BASE;
+  return along === 0 && length > 1 && hash(x, room, seed + 7) < tips ? LIGHT : DARK;
 }
 
-const PATTERNS: Record<DirtKind, (x: number, y: number, seed: number) => number> = { sand, earth, clay, grass };
+/** Grass: a few blades here and there, quiet, all the way down. */
+function grass(x: number, y: number, seed: number) {
+  return blades(x, y, seed, 0.22, 0.3);
+}
+
+/** The grass just under the surface: blades close together, more of them with a lighter tip. */
+function grassSurface(x: number, y: number, seed: number) {
+  return blades(x, y, seed + 11, 0.9, 0.6);
+}
+
+type Pattern = (x: number, y: number, seed: number) => number;
+const PATTERNS: Record<DirtKind, Pattern> = { sand, earth, clay, grass };
+/** The kinds whose dirt is drawn otherwise in a band under its surface (SURFACE_DEPTH), and how. */
+const SURFACE_PATTERNS: Partial<Record<DirtKind, Pattern>> = { grass: grassSurface };
+
+/** How deep the band under the surface of the dirt is, in pixels of the original: our own value. */
+export const SURFACE_DEPTH = 5;
+
+/** Whether the dirt of a colour has a band of its own under its surface. */
+export const hasSurface = (color: string) => SURFACE_PATTERNS[DIRT_KINDS[color]] !== undefined;
 
 /**
  * The shade of each pixel of the texture of a colour, row by row, as its place in dirtPalette, for a field of columns
- * and rows of the original's pixels.
+ * and rows of the original's pixels: of the body of the dirt, or of the band under its surface where it has one. The
+ * band is fixed to the field too: only where it is shown follows the surface.
  */
-export function dirtShades(color: string, seed: number, columns: number, rows: number) {
-  const pattern = PATTERNS[DIRT_KINDS[color] ?? "earth"];
+export function dirtShades(color: string, seed: number, columns: number, rows: number, surface = false) {
+  const kind = DIRT_KINDS[color] ?? "earth";
+  const pattern = (surface && SURFACE_PATTERNS[kind]) || PATTERNS[kind];
   // The seed is in every pixel of the pattern, so that two rounds of the same colour differ
   const shades = new Uint8Array(columns * rows);
   for (let y = 0; y < rows; y++) {

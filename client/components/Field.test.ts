@@ -1152,4 +1152,20 @@ describe("the surface of the dirt", () => {
     // The two columns of a slope meet at the same height
     expect(ys[1]).toBe(ys[4]);
   });
+
+  it("is outlined only so far down from the top with a depth, for the band under the surface", () => {
+    const ys: number[] = [];
+    const point = (_: number, y: number) => ys.push(y);
+    const context = { moveTo: point, lineTo: point, closePath() {} } as unknown as CanvasRenderingContext2D;
+    dirtOutline(
+      context,
+      [
+        [100, 720],
+        [100, 104]
+      ],
+      { scale: 2, left: 0, top: 0 },
+      8
+    );
+    expect(ys).toEqual([200, 200, 216, 216, 200, 200, 208, 208]);
+  });
 });
