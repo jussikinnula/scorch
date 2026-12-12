@@ -157,18 +157,15 @@ describe("Shop", () => {
         onDefense={onDefense}
       />
     );
-    // The choice is in the bottom row beside Ready, whichever page is shown: buttons on the row, not a menu
-    // that would open over the list
-    const choice = screen.getByRole("radiogroup", { name: "Auto Defense raises" });
-    expect(choice.closest(".shop__foot")).toContainElement(screen.getByRole("button", { name: "Ready" }));
-    expect(screen.queryByRole("combobox")).toBeNull();
+    // The choice is in the bottom row beside Ready, whichever page is shown
+    const list = screen.getByLabelText("Auto Defense raises");
+    expect(list.closest(".shop__foot")).toContainElement(screen.getByRole("button", { name: "Ready" }));
     fireEvent.click(screen.getByRole("tab", { name: "Miscellaneous" }));
     expect(screen.getByLabelText("1 for $12,161")).toBeInTheDocument();
-    expect(screen.getByRole("radiogroup", { name: "Auto Defense raises" })).toBe(choice);
-    // The shields the player has, and none
-    expect(screen.getByRole("radio", { name: "Shield × 3" })).toBeChecked();
-    expect(screen.queryByRole("radio", { name: /Mag Deflector/ })).toBeNull();
-    fireEvent.click(screen.getByRole("radio", { name: "No shield" }));
+    expect(screen.getByLabelText("Auto Defense raises")).toBe(list);
+    expect(list).toHaveValue("shield");
+    expect(screen.getByRole("option", { name: "Shield × 3" })).toBeInTheDocument();
+    fireEvent.change(list, { target: { value: "" } });
     expect(onDefense).toHaveBeenCalledWith(null);
   });
 });

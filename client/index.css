@@ -3338,12 +3338,10 @@ select option,
 
 /* The bottom row of the shop: the shield that Auto Defense raises has a place of its own beside
    Ready, and does not move with the list. On a narrow phone it is a row of its own over Ready. */
-/* Ready stays on the right of the row; when the shields of Auto Defense do not fit beside it, they wrap to
-   rows of their own left of it */
 .shop__foot {
-  container: shop-foot / inline-size;
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   align-items: stretch;
   gap: 0.5rem 0.75rem;
   margin-top: 0.75rem;
@@ -3352,75 +3350,20 @@ select option,
 .shop__foot .shop__defense {
   display: flex;
   flex: 0 1 auto;
-  align-items: baseline;
-  min-width: 0;
+  align-items: center;
   gap: 0.5rem;
   width: auto;
   max-width: none;
   margin: 0;
 }
 
-.shop__foot .shop__defense > .weapon__label {
-  flex: none;
-}
-
-.shop__choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  min-width: 0;
-}
-
-/* In a narrower row lining them up under the first would leave the shields a narrow column: they wrap
-   from the left edge, after the words */
-@container shop-foot (max-width: 50rem) {
-  .shop__foot .shop__defense {
-    flex-wrap: wrap;
-  }
-
-  .shop__choices {
-    display: contents;
-  }
-}
-
-/* A shield to raise is a button with a radio button hidden in it: the arrows of the keyboard still choose */
-.shop__choice {
-  position: relative;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.shop__choice input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.shop__choice:has(input:focus-visible) {
-  outline: 2px solid #ffd24a;
-  outline-offset: 2px;
-}
-
-.shop__choice:has(input:disabled) {
-  cursor: default;
-  opacity: 0.6;
-}
-
 .shop__foot .shop__ready {
-  flex: 1 0 14rem;
+  flex: 1 1 14rem;
   width: auto;
   margin-top: 0;
 }
 
-/* In the layout of a phone there is no room beside Ready: the shields are a row above it */
-@media (max-width: 899px) {
-  .shop__foot {
-    flex-wrap: wrap;
-  }
-
+@media (max-width: 480px) {
   .shop__foot .shop__defense {
     flex: 1 1 100%;
   }
