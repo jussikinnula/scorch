@@ -17,6 +17,7 @@ import NewGame from "./views/NewGame";
 import HotseatSetup from "./views/HotseatSetup";
 import Changelog from "./views/Changelog";
 import Symbols from "./views/Symbols";
+import Ground from "./views/Ground";
 import Online from "./views/Online";
 import Play from "./views/Play";
 import Screen from "./views/Screen";
@@ -106,6 +107,7 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         {route.view === "home" && <Home api={api} />}
         {route.view === "changelog" && <Changelog />}
         {route.view === "symbols" && <Symbols />}
+        {route.view === "ground" && <Ground />}
         {route.view === "online" && <Online api={api} />}
         {route.view === "new" && <NewGame api={api} />}
         {route.view === "hotseat" && <HotseatSetup api={api} />}
