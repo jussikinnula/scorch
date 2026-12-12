@@ -36,7 +36,8 @@ interface Props {
  * use: one opens by itself when the tank falls, if they are deployed and the fall would hurt more than
  * their safety threshold, which are set here as in the Tank Control Panel of the original. The fuel is not here: it is used with the buttons that move
  * the tank (MoveControl). Nor are the guidance systems, which are chosen for a shot (GuidanceControl), the Contact
- * Trigger, which is armed for a shot (ContactControl), or Auto Defense, which is set in the shop.
+ * Trigger, which is armed for a shot (ContactControl), or Auto Defense, which gives its owner a turn at the start of
+ * a round to use these in.
  */
 export default function GearControl({
   counts,

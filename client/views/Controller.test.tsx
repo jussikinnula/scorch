@@ -60,6 +60,7 @@ describe("the ads of a player who is done in the shop", () => {
       round: 1,
       turn: null,
       volley: null,
+      defense: null,
       wind: 0,
       walls: "none",
       alive: [0, 1],
@@ -132,6 +133,7 @@ describe("the page of a player whose tank was destroyed", () => {
       round: 1,
       turn: { player: 1, time: 30000 },
       volley: null,
+      defense: null,
       wind: 0,
       walls: "none",
       alive: [1, 2],
@@ -167,5 +169,98 @@ describe("the page of a player whose tank was destroyed", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("the Auto Defense turn at the start of a round", () => {
+  afterEach(cleanup);
+
+  /** Ann owns Auto Defense and Bob does not: the page of one of them, in the turn, and what it has sent. */
+  const turn = (mode: "online" | "hotseat", self: number, turns: RoomState["settings"]["turns"] = "classic") => {
+    const listeners = new Set<(message: ServerMessage) => void>();
+    const sent: ClientMessage[] = [];
+    const api: Api = {
+      connected: true,
+      mismatch: null,
+      send: (message) => {
+        sent.push(message);
+        return true;
+      },
+      subscribe: (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      }
+    };
+    const player = (id: number, name: string): PlayerInfo => ({
+      id,
+      name,
+      connected: true,
+      wins: 0,
+      money: 5000,
+      score: 0,
+      interest: 0,
+      tank: "tank",
+      team: 0
+    });
+    const state: RoomState = {
+      room: "test",
+      mode,
+      phase: "playing",
+      settings: { ...defaultSettings(), turns },
+      players: [player(0, "Ann"), player(1, "Bob")],
+      screen: mode === "hotseat",
+      round: 1,
+      turn: null,
+      volley: null,
+      defense: { time: 20000, owners: [0], done: [] },
+      wind: 0,
+      walls: "none",
+      alive: [0, 1],
+      shop: null,
+      host: 0,
+      public: false,
+      startsIn: null
+    };
+    const counts: Record<string, number> = self === 0 ? { "auto-defense": 1, shield: 2 } : { shield: 2 };
+    render(<Controller api={api} room="test" online={mode === "online"} localPlayerKey="key" />);
+    act(() => {
+      const tell = (message: ServerMessage) => listeners.forEach((listener) => listener(message));
+      tell({ type: "joined", room: "test", id: self, playerKey: "key" });
+      tell({ type: "room", state });
+      tell({ type: "aim", id: self, angle: 90, power: 500 });
+      tell({ type: "energy", energy: 100, shield: 0 });
+      tell({ type: "weapons", selected: "baby-missile", counts, parachutes: { deployed: true, threshold: 5 } });
+    });
+    return sent;
+  };
+
+  it("lets the owner put up a shield on the phone of a hotseat game, and be done with the fire button", () => {
+    const sent = turn("hotseat", 0);
+    expect(screen.getByRole("status", { name: "Turn" })).toHaveTextContent(/^Auto Defense: put up a shield/);
+    fireEvent.click(screen.getByRole("button", { name: "Use Shield" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(sent.filter((message) => message.type !== "resume")).toEqual([
+      { type: "use", item: "shield" },
+      { type: "done" }
+    ]);
+  });
+
+  it("has the others wait, also in the live mode, with their accessories out of use", () => {
+    for (const mode of ["online", "hotseat"] as const) {
+      const sent = turn(mode, 1, "live");
+      expect(screen.getByRole("status", { name: "Turn" })).toHaveTextContent(/^Auto Defense: waiting for Ann/);
+      expect(screen.getByRole("button", { name: "Wait" })).toBeDisabled();
+      expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
+      if (mode === "hotseat") expect(screen.getByRole("button", { name: "Use Shield" })).toBeDisabled();
+      expect(sent.filter((message) => message.type !== "resume")).toEqual([]);
+      cleanup();
+    }
+  });
+
+  it("tells the owner in the bar of an online game, and its fire button says Done", () => {
+    const sent = turn("online", 0, "synchronous");
+    expect(screen.getByRole("status", { name: "Turn" })).toHaveTextContent(/^Auto Defense: put up a shield/);
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(sent.filter((message) => message.type === "done")).toHaveLength(1);
   });
 });
