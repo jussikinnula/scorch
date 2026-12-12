@@ -15,7 +15,7 @@ export const NO_ADS: AdsConfig = { client: "", slot: "", interstitials: false };
 
 /**
  * The ads of a build from its variables. Only a production build at the root of the site shows ads: not the
- * development server, and not the previews of pull requests, which are at /pr-N/ on the same domain.
+ * development server, and not the previews of pull requests, which are at /pr-N/ of previews.scorch.mobile.
  */
 export function adsConfig(options: {
   client?: string;

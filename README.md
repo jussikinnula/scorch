@@ -77,7 +77,7 @@ The frontend and the backend are deployed separately: the frontend is a static s
 ### Deploys
 
 - `.github/workflows/ci.yml` runs lint, format, typecheck and the tests.
-- `.github/workflows/deploy-frontend.yml` builds the frontend and deploys it to GitHub Pages (the branch `gh-pages`): production from `main` and a preview for each pull request. It also tells GitHub of each deploy (the environments `production` and `preview`), so that a pull request shows its preview with a link, and the page of the repository what is in production.
+- `.github/workflows/deploy-frontend.yml` builds the frontend. Production, from `main`, is published by GitHub Pages of this repository straight from the build (the environment `github-pages`). The preview of each pull request is pushed to `pr-N/` of the repository `jussikinnula/scorch-previews`, whose own Pages publishes it at `https://previews.scorch.mobile/pr-N/`; it is removed when the pull request closes. The workflow tells GitHub of each preview (the environment `preview`), so that a pull request shows its preview with a link.
 - `.github/workflows/deploy-api.yml` deploys the backend to Render.com from `main`, when the backend has changed (`server`, `shared`, the dependencies, `render.yaml` or the workflow itself).
 
 To set them up:
@@ -88,14 +88,16 @@ To set them up:
    - the variable `RENDER_SERVICE_ID`: the id of the service (`srv-...`)
    - the variable `API_URL`: the address of the service, e.g. `https://scorch-api.onrender.com`
    - the variable `PLAYER_TESTING_MODE`: `true` to have the test phones in production
+   - the secret `PREVIEW_PUBLISH_TOKEN`: a token that may push to `jussikinnula/scorch-previews` (contents: read and write)
    - the variable `UMAMI_WEBSITE_ID`: the website id of the site in Umami Cloud, to count how the game is played
    - the variables `ADSENSE_CLIENT`, `ADSENSE_SLOT` and `ADS_INTERSTITIALS` for the ads (see "Ads")
    - the variable `SENTRY_DSN` (the DSN of `scorch-frontend`) and the secret `SENTRY_AUTH_TOKEN`, for the reports of errors
      In Render.com, set `SENTRY_DSN` of the service to the DSN of `scorch-server`.
-3. In the settings of the GitHub repository (Pages), choose the branch `gh-pages` as the source, after the first deploy has created it.
-4. Run the Deploy frontend workflow from the Actions tab (or push to `main`).
+3. In the settings of the GitHub repository (Pages), choose GitHub Actions as the source, and `scorch.mobile` as the custom domain.
+4. In `jussikinnula/scorch-previews`, publish Pages from the branch `main` with the custom domain `previews.scorch.mobile`. The root of its `main` has `CNAME`, `.nojekyll` and a `robots.txt` that keeps the previews out of search engines.
+5. Run the Deploy frontend workflow from the Actions tab (or push to `main`).
 
-The frontend is deployed with the domain `scorch.mobile` (the `CNAME` file is written by the workflow). The same address is in `ALLOWED_ORIGINS` in `render.yaml`.
+The frontend is deployed with the domain `scorch.mobile`, and the previews with `previews.scorch.mobile`. Both addresses are in `ALLOWED_ORIGINS` in `render.yaml`.
 
 ### Ads
 
