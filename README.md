@@ -41,7 +41,7 @@ The icon of the tab and the picture that a shared link shows are in `client/publ
 - The logo of the game is drawn in the page as SVG (`client/components/LogoArt.tsx`), from the letters of Black Ops One as paths.
 - `client/public/favicon.svg` is the icon of the tab: the "S" of the logo made simple, with no filters, so that it reads at 16 pixels. `favicon.png` (32x32) is made of it.
 - `apple-touch-icon.png` (180x180), `icon-192.png` and `icon-512.png` are the "S" of the logo itself, and `preview.jpg` (1200x630) is the logo over the front page picture.
-- After a change to the logo, the favicon or `client/assets/front.jpg`, make the pictures again with `tools/pictures/make.tsx` (how to run it is at its top: it takes screenshots in a headless Chromium, because only a browser draws the filters of the logo) and commit them.
+- After a change to the logo, the favicon or `client/assets/front.jpg`, make the pictures again with `tools/pictures/make.tsx` (how to run it is at its top: it takes screenshots in a headless Chromium, because only a browser draws the filters of the logo) and commit them. The same script draws the logo as pictures of its own on a transparent background into `docs/logo`, for a white page and for a dark one: use these where the game is told of outside it (an ad network, a store page).
 
 The picture and the address of a shared link (`og:image`, `og:url`) are always those of production, also in the preview of a pull request, and every link to the game shows the same: the view is in the hash of the address, which a server never sees.
 
