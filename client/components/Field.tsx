@@ -39,7 +39,7 @@ import { Layer, metalLayers, Paint, shade } from "../emblemMetal";
 import { findWeapon, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
 import { drawBarrels, drawTankBody } from "../tanks";
-import { drawScenery, mountainPicture } from "./Scenery";
+import { dirtPicture, drawScenery } from "./Scenery";
 import { windText } from "./Wind";
 import { Bubbles } from "../hooks/useBubbles";
 
@@ -544,39 +544,20 @@ function drawBackground(field: FieldState, width: number, height: number, layout
   context.clip();
   const dirt = drawScenery(context, left, top, right - left, bottom - top, field.scenery);
 
-  /**
-   * Draws the dirt of a column of the terrain over the canvas from one x to another. The edges are
-   * at whole pixels of the canvas: an edge between two pixels would be drawn half see-through, which
-   * shows as stripes between the columns.
-   */
-  const drawColumn = (column: number[], from: number, to: number) => {
-    const x = Math.floor(from);
-    const columnWidth = Math.ceil(to) - x;
-    for (let i = 0; i + 1 < column.length; i += 2) {
-      const y = Math.round(top + column[i] * scale);
-      context.fillStyle = dirt;
-      context.fillRect(x, y, columnWidth, Math.round(top + column[i + 1] * scale) - y);
-    }
-  };
-
-  // The dirt of a scanned mountain is its picture, where there is dirt; other dirt is of one colour
-  const picture = field.scenery ? mountainPicture(field.scenery, field.width, field.height) : null;
+  // The dirt is the picture of the round where there is dirt: its scanned mountain or the texture of its colour
+  const picture = field.scenery ? dirtPicture(field.scenery, field.width, field.height) : null;
+  context.save();
+  context.beginPath();
+  dirtOutline(context, field.terrain, layout);
   if (picture) {
-    context.save();
-    context.beginPath();
-    field.terrain.forEach((column, x) => {
-      const from = Math.floor(left + x * scale);
-      const columnWidth = Math.ceil(left + (x + 1) * scale) - from;
-      for (let i = 0; i + 1 < column.length; i += 2) {
-        const y = Math.round(top + column[i] * scale);
-        context.rect(from, y, columnWidth, Math.round(top + column[i + 1] * scale) - y);
-      }
-    });
     context.clip();
     context.imageSmoothingEnabled = false;
     context.drawImage(picture, left, top, picture.width * 2 * scale, picture.height * 2 * scale);
-    context.restore();
-  } else field.terrain.forEach((column, x) => drawColumn(column, left + x * scale, left + (x + 1) * scale));
+  } else {
+    context.fillStyle = dirt;
+    context.fill();
+  }
+  context.restore();
 
   // The dirt that Napalm has blackened: speckled pixels of the dirt in five darker shades of it
   const shades = Array.from({ length: BURNT_SHADES }, (_, k) => `rgba(0, 0, 0, ${1 - (k + 1) / (BURNT_SHADES + 1)})`);
@@ -617,6 +598,68 @@ export function burntShade(x: number, y: number) {
   const value = (hash >>> 0) / 0x100000000;
   if (value >= BURNT_SPECKLE) return 0;
   return 1 + Math.floor((value / BURNT_SPECKLE) * BURNT_SHADES);
+}
+
+/**
+ * How far up or down the surface of the dirt is moved at the edge of a column towards the surface of the next, in
+ * pixels of the field: our own value, half a pixel of the original. A step of up to twice this between two columns
+ * becomes a slope; a higher one keeps what is left of it as a step.
+ */
+export const SURFACE_SMOOTHING = ORIGINAL_SCALE / 2;
+
+/**
+ * The surface of the dirt of a column next to the top of a piece of dirt from `top` to `bottom` in another column:
+ * the top of the dirt of the column there, the top of a piece of it that starts beside the piece, or null where it
+ * has none, which leaves the edge as a step.
+ */
+function surfaceBeside(column: number[] | undefined, top: number, bottom: number) {
+  if (!column) return null;
+  for (let i = 0; i + 1 < column.length; i += 2) {
+    // The pieces of a column go from the top down: the first that reaches to the top or below it is the one
+    if (column[i + 1] <= top) continue;
+    return column[i] < bottom ? column[i] : null;
+  }
+  return null;
+}
+
+/**
+ * The heights of the top of a piece of dirt at the left and the right edge of its column, in pixels of the field: its
+ * top moved towards the surface beside it by up to SURFACE_SMOOTHING. Two columns side by side move their edge to
+ * the same height, so that the surface goes on without a step where it is smoothed.
+ */
+export function smoothedTop(terrain: Terrain, x: number, top: number, bottom: number): [number, number] {
+  // Never below the bottom of the piece, which a thin one would otherwise go through
+  const towards = (beside: number | null) =>
+    beside === null
+      ? top
+      : Math.min(bottom, top + Math.max(-SURFACE_SMOOTHING, Math.min(SURFACE_SMOOTHING, (beside - top) / 2)));
+  return [towards(surfaceBeside(terrain[x - 1], top, bottom)), towards(surfaceBeside(terrain[x + 1], top, bottom))];
+}
+
+/**
+ * Adds the outline of all the dirt to the path of the canvas, a shape for each piece of dirt of each column. The sides
+ * and the bottom of a piece are at whole pixels of the canvas: an edge between two pixels would be drawn half
+ * see-through, which shows as stripes between the columns. Only the top is smoothed (smoothedTop): it slopes from one
+ * column to the next, and the canvas softens it where it goes between pixels. The shapes go round the same way, so
+ * that where they touch the dirt is filled without a seam.
+ */
+export function dirtOutline(context: CanvasRenderingContext2D, terrain: Terrain, layout: Layout) {
+  const { scale, left, top } = layout;
+  terrain.forEach((column, x) => {
+    const from = Math.floor(left + x * scale);
+    const to = Math.ceil(left + (x + 1) * scale);
+    for (let i = 0; i + 1 < column.length; i += 2) {
+      const [atLeft, atRight] = smoothedTop(terrain, x, column[i], column[i + 1]);
+      // A top that is not smoothed stays at a whole pixel, as the sides do
+      const y = (at: number) => (at === column[i] ? Math.round(top + at * scale) : top + at * scale);
+      const bottom = Math.round(top + column[i + 1] * scale);
+      context.moveTo(from, y(atLeft));
+      context.lineTo(to, y(atRight));
+      context.lineTo(to, bottom);
+      context.lineTo(from, bottom);
+      context.closePath();
+    }
+  });
 }
 
 /**

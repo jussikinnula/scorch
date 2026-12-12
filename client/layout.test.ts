@@ -39,6 +39,32 @@ describe("the layout of the pages", () => {
     expect(rule(".settings__page .solo__kind--all")).toMatch(/flex-basis: auto;/);
   });
 
+  it("grows the pages above 2400 px by whole pixels of the font, never past the height of the window (#199)", () => {
+    expect(css).toMatch(
+      /@media \(min-width: 2400px\) \{\s*:root \{\s*font-size: 32px;[^}]*font-size: max\(32px, round\(down, min\(100vw \/ 75, 100vh \/ 42\), 16px\)\);/
+    );
+    expect(css).toMatch(
+      /@media \(min-width: 2400px\) and \(min-height: 501px\) \{\s*:root:has\(\.play--playing\) \{\s*font-size: max\(clamp\(10px, 100vw \/ 90, 32px\), round\(down, min\(100vw \/ 90, 100vh \/ 50\), 16px\)\);/
+    );
+  });
+
+  it("fits the settings to the window only from 900 px up: on a phone they scroll with the page (#196)", () => {
+    // The rule that makes the page of settings a box of the height that is left, scrolling inside itself
+    const fit = /@media ([^{]*) \{\s*\.app > main:has\(\.settings__page\),/.exec(css);
+    expect(fit).not.toBeNull();
+    expect(fit![1]).toBe("(min-width: 900px) and (min-height: 34rem)");
+    expect(rule(".settings__page")).not.toMatch(/overflow/);
+  });
+
+  it("lets a long name in the bar of a round give way, so that the turn never covers Max (#197)", () => {
+    const name = rule(".online .bar__name");
+    expect(name).toMatch(/display: block;/);
+    expect(name).toMatch(/min-width: 0;/);
+    expect(name).toMatch(/overflow: hidden;/);
+    expect(name).toMatch(/text-overflow: ellipsis;/);
+    expect(rule(".online .bar__max")).toMatch(/flex: none;/);
+  });
+
   it("keeps the column of the tank narrow until the settings beside it have their tabs on one row (1830 px)", () => {
     expect(css).toMatch(
       /@media \(min-width: 1200px\) and \(max-width: 1829px\) and \(min-height: 34rem\) \{\s*\.view \.home__online:has\(\.setup__choices\) \{\s*grid-template-columns: minmax\(0, 21rem\)/

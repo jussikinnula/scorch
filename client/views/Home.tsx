@@ -8,6 +8,7 @@ import { hasPrivacyChoices, showPrivacyChoices } from "../ads/ads";
 import { loadLastHost, loadLastPlayer } from "../session";
 import { VERSION } from "../changelog";
 import { FineEmblem } from "../components/TeamMark";
+import CodeInput, { emptyCode } from "../components/CodeInput";
 
 interface Props {
   api: Api;
@@ -22,11 +23,13 @@ export default function Home({ api }: Props) {
   const create = () => navigate({ view: "hotseat" });
 
   // A code from a screen or from another player, typed or read aloud
-  const [code, setCode] = useState("");
+  const [code, setCode] = useState(emptyCode);
   const [badCode, setBadCode] = useState(false);
+  const complete = code.every((char) => char !== "");
   const joinWithCode = (event: FormEvent) => {
     event.preventDefault();
-    const parsed = parseJoinCode(code);
+    if (!complete) return;
+    const parsed = parseJoinCode(code.join(""));
     setBadCode(parsed === null);
     if (parsed) navigate({ view: "join", token: parsed });
   };
@@ -69,28 +72,26 @@ export default function Home({ api }: Props) {
         </div>
       </div>
       <form className="home__code" onSubmit={joinWithCode}>
-        <label htmlFor="code">Join with a code</label>
+        <label id="code-label" htmlFor="code">
+          Join with a code
+        </label>
         <div>
-          <input
+          <CodeInput
             id="code"
+            labelId="code-label"
+            errorId={badCode ? "code-error" : undefined}
             value={code}
-            onChange={(event) => {
-              setCode(event.target.value);
+            onChange={(next) => {
+              setCode(next);
               setBadCode(false);
             }}
-            // Room for the space or dash that the code may be written with
-            maxLength={JOIN_CODE_LENGTH + 2}
-            placeholder="ABC DEF"
-            autoComplete="off"
-            autoCapitalize="characters"
-            spellCheck={false}
           />
-          <button className="button" disabled={code.trim() === ""}>
+          <button className="button" disabled={!complete}>
             Join
           </button>
         </div>
         {badCode && (
-          <p className="error" role="alert">
+          <p id="code-error" className="error" role="alert">
             A code has {JOIN_CODE_LENGTH} letters and digits, e.g. ABC DEF.
           </p>
         )}

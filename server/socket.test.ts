@@ -80,6 +80,15 @@ describe("the WebSocket API", () => {
       });
     });
 
+  /**
+   * Waits until the backend has the given number of clients. A client that closes its socket is gone for the
+   * backend only some round trips later, and under load a new client can come before that. The backend drops a
+   * client in the same event in which the rooms are told it has gone, so after this they know it too.
+   */
+  const connected = async (clients: number) => {
+    while (backend!.connections() !== clients) await new Promise((resolve) => setTimeout(resolve, 5));
+  };
+
   it("answers the health check", async () => {
     backend = await startBackend();
     const response = await fetch(`${backend.url}/health`);
@@ -118,6 +127,7 @@ describe("the WebSocket API", () => {
     expect(screen.map((message) => (message as { type: string }).type)).toEqual(["hello", "created", "room", "token"]);
 
     // The screen has gone, but its room and the token are still there
+    await connected(0);
     const { token } = screen[3] as { token: string };
     const controller = await talk(socketPath(), ORIGIN, 3, [JSON.stringify({ type: "join", token, name: "Ann" })]);
     expect(controller[1]).toMatchObject({ type: "joined", id: 0 });
@@ -171,11 +181,8 @@ describe("the WebSocket API", () => {
     expect(await open(address)).toBeNull();
 
     // When one goes, another fits
-    await new Promise<void>((resolve) => {
-      first!.once("close", () => resolve());
-      first!.close();
-    });
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    first!.close();
+    await connected(1);
     const again = await open(address);
     expect(again).not.toBeNull();
     second!.close();
