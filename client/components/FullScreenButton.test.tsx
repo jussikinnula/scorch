@@ -60,4 +60,14 @@ describe("FullScreenButton", () => {
     fireEvent.click(button);
     expect(exit).toHaveBeenCalledOnce();
   });
+
+  it("has its word beside the picture at the top of the pages", () => {
+    Object.defineProperty(document, "fullscreenEnabled", { configurable: true, value: true });
+    const { rerender } = render(<FullScreenButton />);
+    expect(screen.getByRole("button", { name: "Full screen" })).not.toHaveTextContent("Full screen");
+    rerender(<FullScreenButton labelled />);
+    const button = screen.getByRole("button", { name: "Full screen" });
+    expect(button).toHaveTextContent("Full screen");
+    expect(button).toHaveClass("button--pictured");
+  });
 });

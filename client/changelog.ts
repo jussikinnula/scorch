@@ -33,3 +33,8 @@ export const RELEASES = parseChangelog(source);
 
 /** The version of the game: that of the newest release. A test keeps it the same as in package.json. */
 export const VERSION = RELEASES[0]?.version ?? "";
+
+/** The version as it is shown at the top of the pages, e.g. v0.64.3, and in a preview with its commit: v0.64.3-6583f0. */
+export function versionLabel(version: string, commit: string): string {
+  return commit ? `v${version}-${commit}` : `v${version}`;
+}

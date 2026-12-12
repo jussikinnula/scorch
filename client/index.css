@@ -98,6 +98,8 @@ textarea {
   gap: 0.5rem;
   color: var(--dim);
   font-size: 0.875rem;
+  /* The version is one word, also with the commit of a preview after it */
+  white-space: nowrap;
 }
 
 .connection__light {
@@ -183,9 +185,12 @@ a.button {
   visibility: hidden;
 }
 
+/* A column, so that the front page grows to the height of main and is as wide as main: in a row it would be as
+   wide as its widest line, the three ways side by side, and be cut off in a narrow window (#195) */
 .app--home main {
   display: flex;
   flex: 1;
+  flex-direction: column;
 }
 
 /* The front page is in the middle of the window, or as high as it needs where the window is lower than that:
@@ -229,6 +234,14 @@ a.button {
   flex-direction: column;
   gap: 0.5rem;
   width: 16rem;
+}
+
+/* Where the window is wide enough for the three ways side by side but not for three of full width, they narrow
+   rather than one of them going to a row of its own: 7rem is the padding of the page and the gaps between them */
+@media (min-width: 900px) {
+  .home__way {
+    width: min(16rem, (100vw - 7rem) / 3);
+  }
 }
 
 .home__code {
@@ -2029,6 +2042,22 @@ input::placeholder {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
+}
+
+/* The word of the switch of the whole screen fits beside the switches of the sound only from this width up:
+   in a narrower window it would break the top of the page into two rows, so there it is only its picture */
+@media (max-width: 1199px) {
+  .full-screen__word {
+    display: none;
+  }
+}
+
+/* Then it is as small as a switch of only a picture (a phone has its own size for both, below) */
+@media (min-width: 601px) and (max-width: 1199px) {
+  .app__full.button--pictured {
+    padding: 0.3rem;
+    line-height: 1;
+  }
 }
 
 /* The switches of this device at the top of the pages: the sound and the whole screen */
@@ -3973,10 +4002,17 @@ select option,
   padding-left: calc(var(--label) + var(--label-gap));
 }
 
-/* The computer players of single player: each its own row, with its name in the column of the names */
+/* The computer players of single player: each its own row, with its name in the column of the names. In a
+   column a row of its own must not wrap or take the whole basis: the menu of all would be as high as the list,
+   and the computers a column beside it */
 .settings__page .solo__kinds {
   flex-direction: column;
+  flex-wrap: nowrap;
   align-items: stretch;
+}
+
+.settings__page .solo__kind--all {
+  flex-basis: auto;
 }
 
 .settings__page .solo__kind {
@@ -4230,7 +4266,17 @@ select option,
   .home__online > .setup__choices {
     grid-area: choices;
   }
+}
 
+/* Until the window is wide enough for both, the column of the tanks has three of them on a row, so that the
+   settings beside it have the room */
+@media (min-width: 1200px) and (max-width: 1629px) and (min-height: 34rem) {
+  .view .home__online:has(.setup__choices) {
+    grid-template-columns: minmax(0, 21rem) minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 1200px) and (min-height: 34rem) {
   .home__online > .setup__start {
     grid-area: start;
     align-self: end;
