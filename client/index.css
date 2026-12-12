@@ -1991,6 +1991,11 @@ input::placeholder {
 @media (min-width: 2400px) {
   :root {
     font-size: 32px;
+    /* On a 4K or 8K window at 1:1 the pages grow on in the proportion they have at 2400×1350: 32px is 1/75 of
+       that width and 1/42 of that height, and the lesser of the two keeps a short wide window from overflowing.
+       The size is a whole multiple of 16px, the height of the letters of the font, so that each pixel of the
+       font is a whole number of pixels of the screen; it never goes below the 32px of a window of 2400 */
+    font-size: max(32px, round(down, min(100vw / 75, 100vh / 42), 16px));
   }
 }
 
@@ -2559,6 +2564,15 @@ input::placeholder {
 
   .play--playing .bar > .bar__turn {
     flex-shrink: 1;
+  }
+}
+
+/* From 2880px on the 32px above would stop the bar from growing: on a 4K or 8K window at 1:1 it grows on with
+   the width, by whole multiples of the 16px of the font as the pages do, and at most to 1/50 of the height, about as
+   at 1920×1080, so that the bar of a short wide window leaves the field its room */
+@media (min-width: 2400px) and (min-height: 501px) {
+  :root:has(.play--playing) {
+    font-size: max(clamp(10px, 100vw / 90, 32px), round(down, min(100vw / 90, 100vh / 50), 16px));
   }
 }
 

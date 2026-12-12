@@ -39,6 +39,15 @@ describe("the layout of the pages", () => {
     expect(rule(".settings__page .solo__kind--all")).toMatch(/flex-basis: auto;/);
   });
 
+  it("grows the pages above 2400 px by whole pixels of the font, never past the height of the window (#199)", () => {
+    expect(css).toMatch(
+      /@media \(min-width: 2400px\) \{\s*:root \{\s*font-size: 32px;[^}]*font-size: max\(32px, round\(down, min\(100vw \/ 75, 100vh \/ 42\), 16px\)\);/
+    );
+    expect(css).toMatch(
+      /@media \(min-width: 2400px\) and \(min-height: 501px\) \{\s*:root:has\(\.play--playing\) \{\s*font-size: max\(clamp\(10px, 100vw \/ 90, 32px\), round\(down, min\(100vw \/ 90, 100vh \/ 50\), 16px\)\);/
+    );
+  });
+
   it("fits the settings to the window only from 900 px up: on a phone they scroll with the page (#196)", () => {
     // The rule that makes the page of settings a box of the height that is left, scrolling inside itself
     const fit = /@media ([^{]*) \{\s*\.app > main:has\(\.settings__page\),/.exec(css);
