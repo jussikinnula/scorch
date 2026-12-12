@@ -1,0 +1,126 @@
+/* The comparison of fonts (#/fonts, issue 218): the choices at the top, and under them the samples, in two
+   frames on a wide window. The pieces of the game in the samples have their own rules in index.css. */
+
+/* The page is as wide as the window: the two frames need the room */
+.view.fonts {
+  max-width: none;
+}
+
+.fonts__controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0.75rem 0;
+}
+
+.fonts__facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.15rem 1rem;
+  margin: 0.75rem 0;
+  font-size: 0.875rem;
+}
+
+.fonts__facts dt {
+  color: var(--ink-dim);
+}
+
+.fonts__facts dd {
+  margin: 0;
+}
+
+/* The frames are as wide as what they stand for, whatever the window: what does not fit is scrolled to */
+.fonts__frames {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-top: 0.75rem;
+  overflow-x: auto;
+}
+
+.fonts__frame {
+  flex: none;
+  margin: 0;
+}
+
+.fonts__frame figcaption {
+  margin-bottom: 0.25rem;
+  font-size: 0.875rem;
+}
+
+.fonts__frame iframe {
+  display: block;
+  height: 844px;
+  border: 2px solid var(--metal-dark);
+  background: #121318;
+}
+
+.fonts__frame--phone iframe {
+  width: 394px;
+}
+
+.fonts__frame--desktop iframe {
+  width: 1284px;
+}
+
+/* The samples: each piece under a small heading, which is not a part of the game */
+.fonts__sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.fonts__label {
+  margin: 0.75rem 0 0;
+  color: var(--dim);
+  font-size: 0.75rem;
+  font-weight: 400;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* A page of the game fills the window: a piece of one is only as high as what is in it */
+.fonts__sheet .fonts__piece,
+.fonts__sheet .fonts__round {
+  flex: none;
+  min-height: 0;
+}
+
+/* In a round the bar shares the window with the field: here it is as high as what is in it */
+.fonts__sheet .fonts__round.online .bar {
+  flex: none;
+  block-size: auto;
+  overflow: visible;
+}
+
+/* A dark strip in place of the playing field, for what is written over the field */
+.fonts__sheet .fonts__round.online .fonts__field {
+  position: relative;
+  flex: none;
+  min-height: 4rem;
+  background: #0b1020;
+}
+
+/* A banner of the big screen is fixed to the window: here it stays in a box of its own */
+.fonts__stage {
+  position: relative;
+  height: 4.5rem;
+  background: #0b1020;
+  transform: translateZ(0);
+}
+
+/* Pairs of numbers, each on a row, to see whether the figures are as wide as each other */
+.fonts__figures {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  justify-content: start;
+  gap: 0.1rem 0;
+  margin: 0.75rem 0 0.25rem;
+  font-size: 1.25rem;
+}
+
+.fonts__figures span {
+  grid-column: 1;
+  width: max-content;
+  background: rgba(0, 0, 0, 0.18);
+}

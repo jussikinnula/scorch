@@ -13,6 +13,11 @@ export type Route =
   | { view: "privacy" }
   /** A trial of the icons of the weapons without pixels, beside the pixels (issue 145). Not linked from anywhere. */
   | { view: "symbols" }
+  /**
+   * A comparison of fonts for the texts of the game (issue 218). Not linked from anywhere. With a sample, the
+   * page is the samples alone in the font the sample names, e.g. for a frame as wide as a phone.
+   */
+  | { view: "fonts"; sample?: string }
   /** The lobby of the online games: the public games that wait for players, and the way to a new one. */
   | { view: "online" }
   /** Setting up a new online game. */
@@ -38,6 +43,10 @@ export function parseRoute(hash: string): Route {
   if (view === "privacy" && !id && rest.length === 0) return { view: "privacy" };
   if (view === "symbols" && !id && rest.length === 0) return { view: "symbols" };
   if (view === "hotseat" && !id && rest.length === 0) return { view: "hotseat" };
+  if (view === "fonts" && rest.length === 0) {
+    if (id === undefined || id === "") return { view: "fonts" };
+    return ID.test(id) ? { view: "fonts", sample: id } : { view: "home" };
+  }
   if (view === "online" && rest.length === 0) {
     if (id === undefined || id === "") return { view: "online" };
     if (id === "new") return { view: "new" };
@@ -57,6 +66,7 @@ export function toHash(route: Route): string {
   if (route.view === "changelog") return "#/changelog";
   if (route.view === "privacy") return "#/privacy";
   if (route.view === "symbols") return "#/symbols";
+  if (route.view === "fonts") return route.sample ? `#/fonts/${route.sample}` : "#/fonts";
   if (route.view === "online") return "#/online";
   if (route.view === "new") return "#/online/new";
   if (route.view === "hotseat") return "#/hotseat";
