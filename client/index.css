@@ -190,6 +190,46 @@ a.button {
     url("./assets/front.jpg") center / cover no-repeat;
 }
 
+/* The picture behind the front page lives (issue 219, client/components/FrontPicture.tsx). It is behind everything
+   of the page: the app is the stacking context that it is put at the back of */
+.app--home {
+  position: relative;
+  z-index: 0;
+}
+
+.front-picture {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  /* The picture without the gradient, which is over what moves (.front-picture__shade) */
+  background: url("./assets/front.jpg") center / cover no-repeat;
+  pointer-events: none;
+}
+
+.front-picture__scene,
+.front-picture__shade {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Until its first picture is drawn the canvas is black: the still picture is seen until then */
+.front-picture__scene {
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+.front-picture__scene--shown {
+  opacity: 1;
+}
+
+/* The dark gradient of the front page, again over what moves, so that the page is read as before */
+.front-picture__shade {
+  background: linear-gradient(rgba(16, 16, 24, 0.3), rgba(16, 16, 24, 0.8));
+}
+
 /* The name is on the page itself, large: not in the corner too */
 .app--home .app__title {
   visibility: hidden;
