@@ -322,9 +322,10 @@ export default function Controller({
   const defenders = defense
     ? defense.owners.filter((id) => !defense.done.includes(id) && state?.alive.includes(id))
     : [];
+  // As short as the text of a turn: the bar of an online game has little room for it
   const defenseText = defending
-    ? `Auto Defense: put up a shield${clock}`
-    : `Auto Defense: waiting for ${defenders.length === 1 ? nameOf(defenders[0]) : `${defenders.length} players`}${clock}`;
+    ? `Auto Defense${clock}`
+    : `${defenders.length === 1 ? `${nameOf(defenders[0])} defends` : `${defenders.length} players defend`}${clock}`;
   /** Ends the Auto Defense turn of the player: the fire button says Done in it. */
   const done = () => api.send({ type: "done" });
 

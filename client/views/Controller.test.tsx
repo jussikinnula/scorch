@@ -236,7 +236,7 @@ describe("the Auto Defense turn at the start of a round", () => {
 
   it("lets the owner put up a shield on the phone of a hotseat game, and be done with the fire button", () => {
     const sent = turn("hotseat", 0);
-    expect(screen.getByRole("status", { name: "Turn" })).toHaveTextContent(/^Auto Defense: put up a shield/);
+    expect(screen.getByRole("status", { name: "Turn" })).toHaveTextContent(/^Auto Defense · /);
     fireEvent.click(screen.getByRole("button", { name: "Use Shield" }));
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(sent.filter((message) => message.type !== "resume")).toEqual([
@@ -248,7 +248,7 @@ describe("the Auto Defense turn at the start of a round", () => {
   it("has the others wait, also in the live mode, with their accessories out of use", () => {
     for (const mode of ["online", "hotseat"] as const) {
       const sent = turn(mode, 1, "live");
-      expect(screen.getByRole("status", { name: "Turn" })).toHaveTextContent(/^Auto Defense: waiting for Ann/);
+      expect(screen.getByRole("status", { name: "Turn" })).toHaveTextContent(/^Ann defends · /);
       expect(screen.getByRole("button", { name: "Wait" })).toBeDisabled();
       expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
       if (mode === "hotseat") expect(screen.getByRole("button", { name: "Use Shield" })).toBeDisabled();
@@ -259,7 +259,7 @@ describe("the Auto Defense turn at the start of a round", () => {
 
   it("tells the owner in the bar of an online game, and its fire button says Done", () => {
     const sent = turn("online", 0, "synchronous");
-    expect(screen.getByRole("status", { name: "Turn" })).toHaveTextContent(/^Auto Defense: put up a shield/);
+    expect(screen.getByRole("status", { name: "Turn" })).toHaveTextContent(/^Auto Defense · /);
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(sent.filter((message) => message.type === "done")).toHaveLength(1);
   });
