@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useEffect, useRef } from "react";
 
 import { trackPage } from "./analytics";
-import { VERSION } from "./changelog";
+import { VERSION, versionLabel } from "./changelog";
 import { useButtonTouch } from "./hooks/useButtonTouch";
 import { useApiConnection } from "./hooks/useApiConnection";
 import FullScreenButton from "./components/FullScreenButton";
@@ -70,7 +70,7 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         </h1>
         <div className="app__tools">
           {route.view !== "join" && route.view !== "controller" && <SoundControls className="app__sound" />}
-          <FullScreenButton className="app__full" />
+          <FullScreenButton className="app__full" labelled />
         </div>
         {!solo && (
           <div
@@ -79,7 +79,7 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
             aria-label={api.connected ? "Connected to the server" : "No connection to the server"}
           >
             {/* A preview of a pull request also tells its commit: many builds can have the same version there */}
-            <span>{__COMMIT__ ? `v${VERSION} · ${__COMMIT__}` : `v${VERSION}`}</span>
+            <span>{versionLabel(VERSION, __COMMIT__)}</span>
             <span className={`connection__light${api.connected ? " connection__light--on" : ""}`} />
           </div>
         )}

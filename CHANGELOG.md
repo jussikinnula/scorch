@@ -12,12 +12,25 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
-## 0.65.0 – 2026-12-12
+## 0.66.0 – 2026-12-12
 
 ### Changed
 
 - The note that your tank was destroyed leaves the field after a few seconds, instead of staying for the rest of the round.
 - In the shop the shield that Auto Defense raises is chosen with buttons beside Ready, from the shields you have, instead of a menu that opened over the list.
+
+## 0.65.0 – 2026-12-12
+
+### Changed
+
+- The full screen switch at the top of the pages has its name beside its picture on a wide screen.
+- The column of your tank is narrower on a laptop screen, so that the settings of a new game have more room.
+- A test version of a change shows its version as v0.65.0-6583f0.
+
+### Fixed
+
+- The front page fits the screen of a phone or a tablet again, instead of being cut off at the side.
+- The computer opponents of single player are listed in one column under the menu that sets them all.
 
 ## 0.64.2 – 2026-12-12
 
