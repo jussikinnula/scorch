@@ -12,6 +12,7 @@ import {
   ReassignIcon,
   RetreatIcon
 } from "./Icons";
+import ThemeButton from "./ThemeButton";
 
 /** What the menu can be opened at: its list, one of the questions it asks before it does something, or the list of the tanks. */
 export type MenuStep = "menu" | "retreat" | "massKill" | "reassign";
@@ -197,6 +198,9 @@ export default function SystemMenu({
                 <FlightToneIcon off={flightSounds === "off"} />
                 {flightSoundsName(flightSounds)}
               </button>
+              {/* The day or the night look of this device. In a round it is only here: a seventh picture in the bar would
+                  squeeze the turn beside it */}
+              <ThemeButton className="system__theme" row />
             </div>
             <div className="ask__answers">
               <button type="button" className="button" ref={safe} onClick={close}>

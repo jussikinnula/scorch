@@ -7,9 +7,11 @@ import { useApiConnection } from "./hooks/useApiConnection";
 import FullScreenButton from "./components/FullScreenButton";
 import LogoArt from "./components/LogoArt";
 import SoundControls from "./components/SoundControls";
+import ThemeButton from "./components/ThemeButton";
 import { useFullScreenChoice } from "./fullScreen";
 import { useRoute } from "./hooks/useRoute";
 import { privacyUrl } from "./routes";
+import { useThemeOnPage } from "./theme";
 import { useMusic } from "./sound/sound";
 import Controller from "./views/Controller";
 import Home from "./views/Home";
@@ -23,8 +25,7 @@ import Play from "./views/Play";
 import Screen from "./views/Screen";
 
 const Solo = lazy(() => import("./views/Solo"));
-// The trial of the look (issue 220) and its styles are loaded only on its own page: the game does not carry them
-const UiPreview = lazy(() => import("./views/UiPreview"));
+// The trial of tanks after the original (issue 229) is loaded only on its own page: the game does not carry it
 const TankPreview = lazy(() => import("./views/TankPreview"));
 
 interface Props {
@@ -47,6 +48,7 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
   const root = useRef<HTMLDivElement>(null);
   useButtonTouch(root);
   useFullScreenChoice();
+  useThemeOnPage();
   const route = useRoute();
   // The privacy policy is a page of its own (client/privacy): an old link to it in the hash leads there
   useEffect(() => {
@@ -77,6 +79,7 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         </h1>
         <div className="app__tools">
           {route.view !== "join" && route.view !== "controller" && <SoundControls className="app__sound" />}
+          <ThemeButton className="app__theme" labelled />
           <FullScreenButton className="app__full" labelled />
         </div>
         {!solo && (
@@ -113,11 +116,6 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         {route.view === "home" && <Home api={api} />}
         {route.view === "changelog" && <Changelog />}
         {route.view === "symbols" && <Symbols />}
-        {route.view === "ui" && (
-          <Suspense fallback={<p role="status">Loading…</p>}>
-            <UiPreview frame={route.frame} />
-          </Suspense>
-        )}
         {route.view === "tanks" && (
           <Suspense fallback={<p role="status">Loading…</p>}>
             <TankPreview />

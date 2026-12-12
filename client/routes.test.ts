@@ -14,8 +14,6 @@ describe("the routes", () => {
     expect(parseRoute("#/changelog")).toEqual({ view: "changelog" });
     expect(parseRoute("#/privacy")).toEqual({ view: "privacy" });
     expect(parseRoute("#/symbols")).toEqual({ view: "symbols" });
-    expect(parseRoute("#/ui")).toEqual({ view: "ui" });
-    expect(parseRoute("#/ui/bar-b")).toEqual({ view: "ui", frame: "bar-b" });
     expect(parseRoute("#/tanks")).toEqual({ view: "tanks" });
     expect(parseRoute("#/screen/abc")).toEqual({ view: "screen", room: "abc" });
     expect(parseRoute("#/play/abc")).toEqual({ view: "play", room: "abc" });
@@ -25,7 +23,8 @@ describe("the routes", () => {
 
   it("fall back to the front page", () => {
     expect(parseRoute("#/screen")).toEqual({ view: "home" });
-    expect(parseRoute("#/ui/bar-x")).toEqual({ view: "home" });
+    // The trial page of the look (issue 220) is gone: the look is in the game
+    expect(parseRoute("#/ui")).toEqual({ view: "home" });
     expect(parseRoute("#/tanks/a")).toEqual({ view: "home" });
     expect(parseRoute("#/online/old")).toEqual({ view: "home" });
     expect(parseRoute("#/changelog/1.0.0")).toEqual({ view: "home" });
@@ -44,9 +43,6 @@ describe("the routes", () => {
       { view: "solo" },
       { view: "changelog" },
       { view: "privacy" },
-      { view: "ui" },
-      { view: "ui", frame: "bar-c" },
-      { view: "ui", frame: "bar-auto" },
       { view: "tanks" },
       { view: "screen", room: "abc" },
       { view: "play", room: "abc" },

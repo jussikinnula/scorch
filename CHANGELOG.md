@@ -12,6 +12,33 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.74.1 – 2026-12-13
+
+### Changed
+
+- Work under the hood: a hidden page to choose new tank pictures after the original, and nothing new to see in the game.
+
+## 0.74.0 – 2026-12-13
+
+### Added
+
+- A day look and a night look: the panels, keys and boxes have the grey face of the original by day and a dark face with green values by night.
+- The look follows the light or dark mode of the device, and a switch beside the sound switches, or in the System menu during a round, chooses day or night by hand.
+- A few panels have a torn corner where a cut wire sparks now and then, and warnings have hazard stripes.
+- An arrow points at what is chosen, as in the original, so a choice is not told by colour alone.
+- A clear two-coloured ring shows where the keyboard is on any panel.
+
+### Changed
+
+- The list of the weapons, the inventory and the System menu have the new look too.
+- A key that cannot be pressed now lies flat with text that can still be read, instead of fading.
+- The lamp of a lost connection is an empty red ring that blinks, not only a red dot.
+- Between a phone and a wide window the sound switches at the top are pictures only, so the top of the page stays on one row.
+
+### Removed
+
+- The trial page of the look, now that the look is in the game.
+
 ## 0.73.0 – 2026-12-13
 
 ### Changed

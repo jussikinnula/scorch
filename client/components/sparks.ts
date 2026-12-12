@@ -9,7 +9,7 @@ interface Spark {
 }
 
 export interface Sparks {
-  /** Throws sparks now, whatever the clock says: for a button of the trial. */
+  /** Throws sparks now, whatever the clock says. */
   burst: () => void;
   stop: () => void;
 }

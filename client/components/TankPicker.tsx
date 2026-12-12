@@ -3,6 +3,7 @@ import React, { useEffect, useRef } from "react";
 import { PLAYER_TANK_TYPES, TankType } from "../../shared/protocol";
 import { TANK_HEIGHT, TANK_WIDTHS, TURRET_LENGTH } from "../../shared/sim/field";
 import { drawBarrels, drawTankBody, TANK_NAMES } from "../tanks";
+import { useTheme } from "../theme";
 
 /** How much bigger a tank is drawn in the picker than on the field. */
 const SCALE = 2;
@@ -35,6 +36,10 @@ interface Props {
 
 /** The choice of the looks of one's tank, from the types a player can have. */
 export default function TankPicker({ value, onChange }: Props) {
+  const { theme } = useTheme();
+  // Dark on the light keys of the day and light on the dark keys of the night, and lit as the text of the chosen one
+  const plain = theme === "night" ? "#c3c7d6" : "#454952";
+  const chosen = theme === "night" ? "#ffd35a" : "#ffd24a";
   return (
     <div className="tank-picker" role="group" aria-label="Your tank">
       <span>Your tank</span>
@@ -47,8 +52,7 @@ export default function TankPicker({ value, onChange }: Props) {
             aria-pressed={value === type}
             onClick={() => onChange(type)}
           >
-            {/* Dark on the light buttons, and lit like the text of the chosen one */}
-            <TankIcon type={type} color={value === type ? "#ffd24a" : "#454952"} />
+            <TankIcon type={type} color={value === type ? chosen : plain} />
             {TANK_NAMES[type]}
           </button>
         ))}

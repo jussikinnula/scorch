@@ -2,7 +2,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { nextThemeChoice, setThemeChoice, THEME_KEY, themeOf, useTheme } from "./theme";
+import { nextThemeChoice, setThemeChoice, THEME_KEY, themeOf, useTheme, useThemeOnPage } from "./theme";
 
 /** A device in its light or dark mode, which can change while the page is open. */
 function device(dark: boolean) {
@@ -19,6 +19,11 @@ function device(dark: boolean) {
     dark = now;
     listeners.forEach((listener) => listener());
   };
+}
+
+function Page() {
+  useThemeOnPage();
+  return null;
 }
 
 function Shown() {
@@ -68,5 +73,15 @@ describe("the day and the night look", () => {
     expect(nextThemeChoice("auto")).toBe("day");
     expect(nextThemeChoice("day")).toBe("night");
     expect(nextThemeChoice("night")).toBe("auto");
+  });
+
+  it("tells the root of the page which look it is in, so that the styles follow the device and the choice", () => {
+    const set = device(false);
+    render(<Page />);
+    expect(document.documentElement.dataset.theme).toBe("day");
+    act(() => set(true));
+    expect(document.documentElement.dataset.theme).toBe("night");
+    act(() => setThemeChoice("day"));
+    expect(document.documentElement.dataset.theme).toBe("day");
   });
 });

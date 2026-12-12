@@ -14,7 +14,8 @@ import {
   TankLook
 } from "../preview/tankLooks";
 import { TANK_NAMES } from "../tanks";
-import "../preview/preview.css";
+import { useTheme } from "../theme";
+import "../preview/tanks.css";
 
 /**
  * How wide the field is drawn, in pixels of the screen, at the sizes the game is played at: on a phone (390 points
@@ -130,6 +131,9 @@ function PickerIcon({ type, look, color }: { type: TankType; look: TankLook; col
 /** The picker of the player setup (TankPicker) with its pictures in a look. */
 function Picker({ look, types = PLAYER_TANK_TYPES }: { look: TankLook; types?: readonly TankType[] }) {
   const [chosen, setChosen] = useState<TankType>(types[0]);
+  const { theme } = useTheme();
+  // The colours of TankPicker: dark on the keys of the day and light on those of the night, lit when chosen
+  const [plain, lit] = theme === "night" ? ["#c3c7d6", "#ffd35a"] : ["#454952", "#ffd24a"];
   return (
     <div className="tank-picker" role="group" aria-label={`Picker, ${look}`}>
       <div className="tank-picker__types">
@@ -141,7 +145,7 @@ function Picker({ look, types = PLAYER_TANK_TYPES }: { look: TankLook; types?: r
             aria-pressed={chosen === type}
             onClick={() => setChosen(type)}
           >
-            <PickerIcon type={type} look={look} color={chosen === type ? "#ffd24a" : "#454952"} />
+            <PickerIcon type={type} look={look} color={chosen === type ? lit : plain} />
             {TANK_NAMES[type]}
           </button>
         ))}

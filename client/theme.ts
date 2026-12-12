@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useLayoutEffect, useSyncExternalStore } from "react";
 
 /**
  * Whether the panels of the game are in their day look or their night look (issue 220). The device tells which it
@@ -32,7 +32,7 @@ function stored(): ThemeChoice {
 }
 
 /** Whether the device is in its dark mode. A browser that does not tell is in the day. */
-const deviceDark = () => typeof window !== "undefined" && (window.matchMedia?.(DARK).matches ?? false);
+const deviceDark = () => typeof window !== "undefined" && (window.matchMedia?.(DARK)?.matches ?? false);
 
 /** The look a choice shows on this device now. */
 export const themeOf = (choice: ThemeChoice, dark = deviceDark()): Theme =>
@@ -72,4 +72,16 @@ export function useTheme(): { choice: ThemeChoice; theme: Theme } {
   const choice = useSyncExternalStore(subscribe, stored, () => "auto" as ThemeChoice);
   const dark = useSyncExternalStore(subscribe, deviceDark, () => false);
   return { choice, theme: themeOf(choice, dark) };
+}
+
+/**
+ * Tells the page which look it is in: the styles read it from the root of the document (index.css). Without it the
+ * page is in the day look. It is set before the page is painted, so that a page opened at night is never seen in
+ * the look of the day first.
+ */
+export function useThemeOnPage() {
+  const { theme } = useTheme();
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
 }
