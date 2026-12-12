@@ -41,9 +41,14 @@ describe("the layout of the pages", () => {
 
   it("keeps Ready on the right of the shop, with the shields of Auto Defense wrapping beside it", () => {
     expect(rule(".shop__foot")).not.toMatch(/flex-wrap: wrap;/);
-    expect(rule(".shop__foot .shop__defense")).toMatch(/flex-wrap: wrap;/);
+    expect(rule(".shop__choices")).toMatch(/flex-wrap: wrap;/);
     expect(rule(".shop__foot .shop__defense")).toMatch(/min-width: 0;/);
     expect(rule(".shop__foot .shop__ready")).toMatch(/flex: 1 0 14rem;/);
+    // The shields start at the same place on every row: right of the words, or under them when the row is narrow
+    expect(rule(".shop__foot .shop__defense > .weapon__label")).toMatch(/flex: none;/);
+    expect(css).toMatch(
+      /@container shop-foot \(max-width: 60rem\) \{[^@]*\.shop__defense > \.weapon__label \{\s*flex-basis: 100%;/
+    );
   });
 
   it("centres the front page only where it fits, so that its top can always be scrolled to", () => {

@@ -3341,6 +3341,7 @@ select option,
 /* Ready stays on the right of the row; when the shields of Auto Defense do not fit beside it, they wrap to
    rows of their own left of it */
 .shop__foot {
+  container: shop-foot / inline-size;
   display: flex;
   flex: none;
   align-items: stretch;
@@ -3351,13 +3352,34 @@ select option,
 .shop__foot .shop__defense {
   display: flex;
   flex: 0 1 auto;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   min-width: 0;
   gap: 0.5rem;
   width: auto;
   max-width: none;
   margin: 0;
+}
+
+.shop__foot .shop__defense > .weapon__label {
+  flex: none;
+}
+
+.shop__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+/* When the row is narrow the words would leave the shields a narrow column: they go above them instead */
+@container shop-foot (max-width: 60rem) {
+  .shop__foot .shop__defense {
+    flex-wrap: wrap;
+  }
+
+  .shop__foot .shop__defense > .weapon__label {
+    flex-basis: 100%;
+  }
 }
 
 /* A shield to raise is a button with a radio button hidden in it: the arrows of the keyboard still choose */

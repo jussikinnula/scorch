@@ -201,22 +201,25 @@ export default function Shop({
             <span className="weapon__label" id={defenseLabel}>
               Auto Defense raises
             </span>
-            {[null, ...defenseShields].map((shield) => (
-              <label
-                key={shield?.id ?? ""}
-                className={`button button--small shop__choice${(defense ?? null) === (shield?.id ?? null) ? " button--chosen" : ""}`}
-              >
-                <input
-                  type="radio"
-                  name={defenseLabel}
-                  value={shield?.id ?? ""}
-                  checked={(defense ?? null) === (shield?.id ?? null)}
-                  disabled={ready}
-                  onChange={() => onDefense(shield?.id ?? null)}
-                />
-                {shield ? `${shield.name} × ${counts[shield.id] ?? 0}` : "No shield"}
-              </label>
-            ))}
+            {/* A box of their own, so that a second row of them starts under the first, right of the words */}
+            <div className="shop__choices">
+              {[null, ...defenseShields].map((shield) => (
+                <label
+                  key={shield?.id ?? ""}
+                  className={`button button--small shop__choice${(defense ?? null) === (shield?.id ?? null) ? " button--chosen" : ""}`}
+                >
+                  <input
+                    type="radio"
+                    name={defenseLabel}
+                    value={shield?.id ?? ""}
+                    checked={(defense ?? null) === (shield?.id ?? null)}
+                    disabled={ready}
+                    onChange={() => onDefense(shield?.id ?? null)}
+                  />
+                  {shield ? `${shield.name} × ${counts[shield.id] ?? 0}` : "No shield"}
+                </label>
+              ))}
+            </div>
           </div>
         )}
         <button className="button button--primary shop__ready" onClick={onReady} disabled={ready}>
