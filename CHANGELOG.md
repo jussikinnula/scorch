@@ -22,6 +22,12 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 - The top of the dirt is smoothed a little from a column to the next, instead of a hard staircase, also after craters and falling dirt.
 
+## 0.68.1 – 2026-12-12
+
+### Changed
+
+- Work under the hood: nothing new to see.
+
 ## 0.68.0 – 2026-12-12
 
 ### Changed

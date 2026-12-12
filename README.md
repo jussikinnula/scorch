@@ -77,7 +77,8 @@ The frontend and the backend are deployed separately: the frontend is a static s
 ### Deploys
 
 - `.github/workflows/ci.yml` runs lint, format, typecheck and the tests.
-- `.github/workflows/deploy-frontend.yml` builds the frontend. Production, from `main`, is published by GitHub Pages of this repository straight from the build (the environment `github-pages`). The preview of each pull request is pushed to `pr-N/` of the repository `jussikinnula/scorch-previews`, whose own Pages publishes it at `https://previews.scorch.mobile/pr-N/`; it is removed when the pull request closes. The workflow tells GitHub of each preview (the environment `preview`), so that a pull request shows its preview with a link.
+- `.github/workflows/deploy-frontend.yml` builds the frontend of production from `main` and publishes it by GitHub Pages of this repository straight from the build (the environment `github-pages`).
+- `.github/workflows/deploy-preview.yml` builds the preview of each pull request and pushes it to `pr-N/` of the repository `jussikinnula/scorch-previews`, whose own Pages publishes it at `https://previews.scorch.mobile/pr-N/`; it is removed when the pull request closes. The workflow tells GitHub of each preview (the environment `preview`), so that a pull request shows its preview with a link.
 - `.github/workflows/deploy-api.yml` deploys the backend to Render.com from `main`, when the backend has changed (`server`, `shared`, the dependencies, `render.yaml` or the workflow itself).
 
 To set them up:
@@ -112,5 +113,5 @@ The ads are in a production build at the root of the site only: never in develop
 To set them up:
 
 1. In AdSense, add the site `scorch.mobile`, and once it is approved create a display ad unit for the banners and a European regulations message under Privacy & messaging.
-2. Add the variables `ADSENSE_CLIENT` and `ADSENSE_SLOT` in GitHub. `deploy-frontend.yml` gives them to the build of production only.
+2. Add the variables `ADSENSE_CLIENT` and `ADSENSE_SLOT` in GitHub. Only `deploy-frontend.yml`, the build of production, is given them.
 3. When H5 Games Ads has been approved for the account, add `ADS_INTERSTITIALS` = `true`.
