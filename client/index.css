@@ -3338,10 +3338,11 @@ select option,
 
 /* The bottom row of the shop: the shield that Auto Defense raises has a place of its own beside
    Ready, and does not move with the list. On a narrow phone it is a row of its own over Ready. */
+/* Ready stays on the right of the row; when the shields of Auto Defense do not fit beside it, they wrap to
+   rows of their own left of it */
 .shop__foot {
   display: flex;
   flex: none;
-  flex-wrap: wrap;
   align-items: stretch;
   gap: 0.5rem 0.75rem;
   margin-top: 0.75rem;
@@ -3350,15 +3351,13 @@ select option,
 .shop__foot .shop__defense {
   display: flex;
   flex: 0 1 auto;
+  flex-wrap: wrap;
   align-items: center;
+  min-width: 0;
   gap: 0.5rem;
   width: auto;
   max-width: none;
   margin: 0;
-}
-
-.shop__foot .shop__defense {
-  flex-wrap: wrap;
 }
 
 /* A shield to raise is a button with a radio button hidden in it: the arrows of the keyboard still choose */
@@ -3388,12 +3387,17 @@ select option,
 }
 
 .shop__foot .shop__ready {
-  flex: 1 1 14rem;
+  flex: 1 0 14rem;
   width: auto;
   margin-top: 0;
 }
 
-@media (max-width: 480px) {
+/* In the layout of a phone there is no room beside Ready: the shields are a row above it */
+@media (max-width: 899px) {
+  .shop__foot {
+    flex-wrap: wrap;
+  }
+
   .shop__foot .shop__defense {
     flex: 1 1 100%;
   }

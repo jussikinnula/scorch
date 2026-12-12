@@ -39,6 +39,13 @@ describe("the layout of the pages", () => {
     expect(rule(".settings__page .solo__kind--all")).toMatch(/flex-basis: auto;/);
   });
 
+  it("keeps Ready on the right of the shop, with the shields of Auto Defense wrapping beside it", () => {
+    expect(rule(".shop__foot")).not.toMatch(/flex-wrap: wrap;/);
+    expect(rule(".shop__foot .shop__defense")).toMatch(/flex-wrap: wrap;/);
+    expect(rule(".shop__foot .shop__defense")).toMatch(/min-width: 0;/);
+    expect(rule(".shop__foot .shop__ready")).toMatch(/flex: 1 0 14rem;/);
+  });
+
   it("centres the front page only where it fits, so that its top can always be scrolled to", () => {
     expect(rule(".home")).toMatch(/justify-content: safe center;/);
   });
