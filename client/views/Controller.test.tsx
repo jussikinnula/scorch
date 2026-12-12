@@ -155,4 +155,17 @@ describe("the page of a player whose tank was destroyed", () => {
     // Fast Computers is off at first, as in the original: the round goes on at its usual pace
     expect(destroyed()).toBe("Your tank was destroyed.");
   });
+
+  it("tells it over the field for a few seconds, not for the rest of the round", () => {
+    vi.useFakeTimers();
+    try {
+      destroyed();
+      act(() => vi.advanceTimersByTime(3900));
+      expect(screen.queryByText(/Your tank was destroyed/)).not.toBeNull();
+      act(() => vi.advanceTimersByTime(200));
+      expect(screen.queryByText(/Your tank was destroyed/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
