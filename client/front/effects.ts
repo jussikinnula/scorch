@@ -43,17 +43,10 @@ interface FireMap {
 /** What is made of the picture once, when it has loaded. */
 export interface Sprites {
   picture: CanvasImageSource;
-  /** The fire of the far hills and the sky, and that of the near ground: the layers they are in move apart. */
+  /** The fire of the far hills and the sky, and that of the near ground, which are drawn at their own depth. */
   far: FireMap;
   near: FireMap;
   smoke: HTMLCanvasElement[];
-}
-
-/** The picture in layers by depth (client/front/layers.ts), each a canvas of the size of the picture. */
-export interface Layers {
-  sky: CanvasImageSource;
-  hills: CanvasImageSource;
-  near: CanvasImageSource;
 }
 
 const smooth = (from: number, to: number, value: number) => {
@@ -125,14 +118,6 @@ export function makeSprites(picture: HTMLImageElement): Sprites | null {
   });
 
   return { picture, far, near, smoke };
-}
-
-/** How a moment of the scene is drawn. */
-export interface SceneOptions {
-  /** When a nuke was set off by hand, in the time of the scene. */
-  nuke?: number;
-  /** The layers of the picture, when they move against each other. Without them the picture is drawn whole. */
-  layers?: Layers | null;
 }
 
 /** What is in sight of the picture, in its pixels. */
@@ -513,46 +498,20 @@ function drawNuke(context: CanvasRenderingContext2D, age: number, sight: Sight) 
   glow(context, NUKE_PLACE.x, NUKE_PLACE.y - 30 * grown, 40 + 85 * grown, BLAST, glowing);
 }
 
-/** How far the layers sway to each side, in pixels of the picture: the far ones more, and the near ground against them. */
-const SWAY = { sky: 14, hills: 6, near: -3 };
-/** How long a sway from side to side and back takes, in milliseconds. */
-const SWAY_TIME = 44000;
-/** How much larger the picture is drawn when its layers sway, so that no edge of them comes in sight. */
-export const SWAY_ZOOM = 1.03;
-
 /**
- * Draws a moment of the scene on a canvas: the picture, whole or in its layers, and its life. The context is
- * expected to be set so that a unit of it is a pixel of the picture (see `coverOf`); sight is what of the
- * picture is seen. Everything is drawn from the back to the front, so that smoke goes behind a hill.
+ * Draws a moment of the scene on a canvas: the picture and its life. The context is expected to be set so that a
+ * unit of it is a pixel of the picture (see `coverOf`); sight is what of the picture is seen. Everything is drawn
+ * from the back to the front, so that what is near is drawn over what is far.
  */
-export function drawScene(
-  context: CanvasRenderingContext2D,
-  sprites: Sprites,
-  now: number,
-  sight: Sight,
-  options: SceneOptions = {}
-) {
-  const { layers } = options;
+export function drawScene(context: CanvasRenderingContext2D, sprites: Sprites, now: number, sight: Sight) {
   const shots = shotsAt(now, sight.left, sight.right);
-  const swing = layers ? Math.sin((now / SWAY_TIME) * 2 * Math.PI) : 0;
-  // What is drawn next is of a layer, and sways with it
-  let moved = 0;
-  const move = (sway: number) => {
-    context.translate(sway * swing - moved, 0);
-    moved = sway * swing;
-  };
   context.globalCompositeOperation = "source-over";
   context.globalAlpha = 1;
   context.imageSmoothingQuality = "high";
+  context.drawImage(sprites.picture, 0, 0, PICTURE.width, PICTURE.height);
 
-  // The sky, and the smoke that drifts across it
-  move(SWAY.sky);
-  context.drawImage(layers ? layers.sky : sprites.picture, 0, 0, PICTURE.width, PICTURE.height);
+  // The sky and the far hills, with their fires and what lands on them
   drawSmoke(context, sprites, now, false);
-
-  // The far hills, with their fires and what lands on them
-  move(SWAY.hills);
-  if (layers) context.drawImage(layers.hills, 0, 0, PICTURE.width, PICTURE.height);
   drawShimmer(context, sprites, now, sight);
   drawSmoke(context, sprites, now, true);
   drawSilence(context, now, shots, 1);
@@ -573,8 +532,6 @@ export function drawScene(
   context.globalCompositeOperation = "source-over";
 
   // The near ground and the tank on it
-  move(SWAY.near);
-  if (layers) context.drawImage(layers.near, 0, 0, PICTURE.width, PICTURE.height);
   drawSilence(context, now, shots, 0);
   context.globalCompositeOperation = "lighter";
   drawFlames(context, sprites.near, now, sight);
@@ -582,13 +539,11 @@ export function drawScene(
   for (const shot of shots) if (shot.tank === 0) drawMuzzle(context, shot, now - shot.at);
 
   // What flies is in front of everything, and so is the flash of a nuke
-  move(SWAY.hills);
   for (const shot of shots) {
     const age = now - shot.at;
     if (age < shot.flight) drawShell(context, shot, age / shot.flight);
   }
-  move(0);
-  const nukes = [nukeAt(now), options.nuke ?? null];
-  for (const nuke of nukes) if (nuke !== null) drawNuke(context, now - nuke, sight);
+  const nuke = nukeAt(now);
+  if (nuke !== null) drawNuke(context, now - nuke, sight);
   context.globalCompositeOperation = "source-over";
 }

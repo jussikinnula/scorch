@@ -34,13 +34,6 @@ describe("the place of the picture in a window", () => {
     expect(phone.left + (PICTURE.width / 2) * phone.scale).toBeCloseTo(195);
   });
 
-  it("is larger with a zoom, about the middle", () => {
-    const cover = coverOf(PICTURE.width, PICTURE.height, 1.1);
-    expect(cover.scale).toBeCloseTo(1.1);
-    expect(cover.left + (PICTURE.width / 2) * cover.scale).toBeCloseTo(PICTURE.width / 2);
-    expect(cover.top + (PICTURE.height / 2) * cover.scale).toBeCloseTo(PICTURE.height / 2);
-  });
-
   it("tells what of the picture is in sight", () => {
     expect(visibleOf(PICTURE.width, PICTURE.height)).toEqual({ left: 0, top: 0, right: 1672, bottom: 941 });
     const phone = visibleOf(390, 844);

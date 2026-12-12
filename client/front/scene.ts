@@ -1,8 +1,8 @@
 /**
  * The picture of the front page (client/assets/front.jpg) as a scene: where its tanks, fires and hills are, in
  * the pixels of the picture, and what happens in it when it is alive (issue 219). Everything here is a function
- * of the time alone, with no state: the same moment always looks the same, so that a stretch of it can be
- * recorded frame by frame (tools/record-front-loop.mjs).
+ * of the time alone, with no state: the same moment always looks the same, and
+ * can be tested.
  */
 
 export interface Point {
@@ -20,18 +20,15 @@ export interface Cover {
   top: number;
 }
 
-/**
- * The place of the picture in a box, as `background: center / cover` and `object-fit: cover` put it. With a
- * zoom the picture is that much larger, about its middle: its edges are then out of sight, and it can move.
- */
-export function coverOf(width: number, height: number, zoom = 1): Cover {
-  const scale = Math.max(width / PICTURE.width, height / PICTURE.height) * zoom;
+/** The place of the picture in a box, as `background: center / cover` puts it. */
+export function coverOf(width: number, height: number): Cover {
+  const scale = Math.max(width / PICTURE.width, height / PICTURE.height);
   return { scale, left: (width - PICTURE.width * scale) / 2, top: (height - PICTURE.height * scale) / 2 };
 }
 
 /** What of the picture is in sight in a box: the rest is cut off by the crop. */
-export function visibleOf(width: number, height: number, zoom = 1) {
-  const cover = coverOf(width, height, zoom);
+export function visibleOf(width: number, height: number) {
+  const cover = coverOf(width, height);
   return {
     left: (0 - cover.left) / cover.scale,
     top: (0 - cover.top) / cover.scale,
@@ -98,24 +95,6 @@ export const SMOKE_PIECES = [
   { x: 215, y: 140, width: 190, height: 140 },
   { x: 425, y: 280, width: 145, height: 125 },
   { x: 300, y: 0, width: 200, height: 90 }
-];
-
-/** The line where the far hills meet the sky, from the left edge to the right one. */
-export const HORIZON: Point[] = [
-  { x: 0, y: 403 },
-  { x: 200, y: 373 },
-  { x: 300, y: 381 },
-  { x: 440, y: 372 },
-  { x: 567, y: 353 },
-  { x: 700, y: 373 },
-  { x: 836, y: 400 },
-  { x: 1003, y: 387 },
-  { x: 1103, y: 393 },
-  { x: 1230, y: 480 },
-  { x: 1350, y: 440 },
-  { x: 1469, y: 415 },
-  { x: 1600, y: 420 },
-  { x: 1672, y: 427 }
 ];
 
 /**

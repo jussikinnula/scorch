@@ -180,76 +180,44 @@ a.button {
     url("./assets/front.jpg") center / cover no-repeat;
 }
 
-/* The trial of a living front page (issue 219, client/views/Front.tsx). Its background is behind everything
-   of the page and over the still picture of .app--home, which is seen until the motion is ready */
-.app--front {
+/* The picture behind the front page lives (issue 219, client/components/FrontPicture.tsx). It is behind everything
+   of the page: the app is the stacking context that it is put at the back of */
+.app--home {
   position: relative;
   z-index: 0;
 }
 
-.front__back {
+.front-picture {
   position: absolute;
   z-index: -1;
   inset: 0;
   overflow: hidden;
-  /* The picture without the gradient, which is over what moves (.front__shade) */
+  /* The picture without the gradient, which is over what moves (.front-picture__shade) */
   background: url("./assets/front.jpg") center / cover no-repeat;
   pointer-events: none;
 }
 
-/* The canvas or the video lies as the picture does: over the whole page, cropped from its middle */
-.front__scene,
-.front__shade {
+.front-picture__scene,
+.front-picture__shade {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
 
-.front__scene {
-  object-fit: cover;
+/* Until its first picture is drawn the canvas is black: the still picture is seen until then */
+.front-picture__scene {
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+.front-picture__scene--shown {
+  opacity: 1;
 }
 
 /* The dark gradient of the front page, again over what moves, so that the page is read as before */
-.front__shade {
+.front-picture__shade {
   background: linear-gradient(rgba(16, 16, 24, 0.3), rgba(16, 16, 24, 0.8));
-}
-
-/* The switch between the backgrounds, in the corner at the foot of the page */
-.front__switch {
-  position: fixed;
-  z-index: 2;
-  bottom: 0.5rem;
-  left: 0.5rem;
-  max-width: min(34rem, 100vw - 1rem);
-  text-align: left;
-}
-
-/* In a narrow or a low window only the letter of each background, and what is measured */
-@media (max-width: 600px), (max-height: 500px) {
-  .front__name,
-  .front__what {
-    display: none;
-  }
-}
-
-.front__modes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-}
-
-.front__modes .button[aria-pressed="true"] {
-  outline: 2px solid var(--lamp);
-  outline-offset: -2px;
-}
-
-.view .front__told,
-.front__told {
-  margin: 0.25rem 0 0;
-  color: var(--text);
-  font-size: 0.75rem;
-  text-shadow: 0 1px 3px #000;
 }
 
 /* The name is on the page itself, large: not in the corner too */
