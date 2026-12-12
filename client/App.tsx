@@ -22,6 +22,8 @@ import Play from "./views/Play";
 import Screen from "./views/Screen";
 
 const Solo = lazy(() => import("./views/Solo"));
+// A trial page that few open: its code is loaded when it is opened
+const Front = lazy(() => import("./views/Front"));
 
 interface Props {
   /** The address of the backend. The default is the one given in the build. */
@@ -63,7 +65,8 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
   useMusic(outside ? "title" : null, outside || route.view === "join");
 
   return (
-    <div ref={root} className={`app app--${route.view}`}>
+    // The trial of a living front page (issue 219) looks as the front page does, over a background of its own
+    <div ref={root} className={`app app--${route.view === "front" ? "home app--front" : route.view}`}>
       <header className="app__header">
         <h1 className="app__title">
           <a href="#/">Scorch</a>
@@ -106,6 +109,11 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         {route.view === "home" && <Home api={api} />}
         {route.view === "changelog" && <Changelog />}
         {route.view === "symbols" && <Symbols />}
+        {route.view === "front" && (
+          <Suspense fallback={null}>
+            <Front api={api} />
+          </Suspense>
+        )}
         {route.view === "online" && <Online api={api} />}
         {route.view === "new" && <NewGame api={api} />}
         {route.view === "hotseat" && <HotseatSetup api={api} />}
