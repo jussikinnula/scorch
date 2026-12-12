@@ -1062,17 +1062,129 @@ describe("the arc of a bomb that a Funky Bomb threw", () => {
     }
   });
 
-  it("is not known in viscous air, nor for places that are not on the way of such a bomb", () => {
-    const field = { height: 720 };
-    expect(
-      funkyArc(
-        [
-          { x: 100, y: 400 },
-          { x: 140, y: 400 }
-        ],
-        { ...field, viscosity: 10 }
+  /**
+   * How far the places the simulation had a bomb at are from its trace at the most. The cases below are bombs of
+   * Funky Bombs whose traces were missing or not their arcs (#212), most of them from single player games: where
+   * the Funky Bomb went off, the places the server told of the bomb and where it went off, and places it was at in
+   * between, as the simulation had it.
+   */
+  const offTrace = (trace: { x: number; y: number }[] | null, flown: [number, number][]) =>
+    Math.max(
+      ...flown.map(([x, y]) =>
+        Math.min(
+          ...trace!.slice(1).map((b, i) => {
+            const a = trace![i];
+            const [dx, dy] = [b.x - a.x, b.y - a.y];
+            const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+            return Math.hypot(a.x + t * dx - x, a.y + t * dy - y);
+          })
+        )
       )
-    ).toBeNull();
+    );
+  const at = (places: [number, number][]) => places.map(([x, y]) => ({ x, y }));
+  const level = { height: 720, gravity: 0.2, viscosity: 0 };
+
+  it("is followed as the simulation moves the bomb, through the places it was told at", () => {
+    // With Tunneling it dug into the dirt before it went off, 20 pixels under level ground at 600: off the arc that
+    // would come down there
+    const dug = funkyArc(
+      at([
+        [640, 620],
+        [591, 390],
+        [515, 377],
+        [461, 620]
+      ]),
+      level
+    );
+    expect(
+      offTrace(dug, [
+        [616, 486],
+        [566, 340],
+        [541, 336],
+        [490, 464],
+        [465, 596]
+      ])
+    ).toBeLessThan(2);
+    expect(dug![dug!.length - 1]).toEqual({ x: 461, y: 620 });
+  });
+
+  it("goes up only as far as where a bomb hit dirt on its way up", () => {
+    // Never told: it went off at once, over where it was thrown
+    const unseen = funkyArc(
+      at([
+        [744, 593],
+        [754, 534]
+      ]),
+      level
+    )!;
+    expect(Math.min(...unseen.map((point) => point.y))).toBeGreaterThanOrEqual(534);
+    expect(unseen.length).toBeGreaterThan(3);
+    // Told once on its way up
+    const once = funkyArc(
+      at([
+        [690, 307],
+        [657, 232],
+        [639, 208]
+      ]),
+      level
+    )!;
+    expect(Math.min(...once.map((point) => point.y))).toBeGreaterThanOrEqual(207);
+  });
+
+  it("comes down on what is over where the bomb was thrown when it could not have gone up there so fast", () => {
+    // In strong gravity a bomb is in the air for a moment: this one came down before it was told. Going up there
+    // straight it would have flown aside faster than a Funky Bomb throws
+    const fast = funkyArc(
+      at([
+        [1139, 453],
+        [943, 447]
+      ]),
+      { ...level, gravity: 1 }
+    );
+    expect(
+      offTrace(fast, [
+        [1063, 283],
+        [984, 329]
+      ])
+    ).toBeLessThan(3);
+  });
+
+  it("is followed from where a bomb came out of the dirt it dug its way out of", () => {
+    const dugOut = funkyArc(
+      at([
+        [447, 569],
+        [344, 332],
+        [236, 486],
+        [212, 578]
+      ]),
+      level
+    );
+    expect(dugOut![0]).toEqual({ x: 447, y: 569 });
+    expect(
+      offTrace(dugOut, [
+        [416, 458],
+        [380, 372],
+        [308, 338],
+        [272, 389]
+      ])
+    ).toBeLessThan(3);
+  });
+
+  it("is followed in viscous air too", () => {
+    // Thrown up from the bottom of the field, it rose to 685 in thick air, and came down beside where it was thrown
+    const slowed = funkyArc(
+      at([
+        [702, 720],
+        [699, 710],
+        [699, 720]
+      ]),
+      { ...level, viscosity: 15 }
+    )!;
+    expect(Math.min(...slowed.map((point) => point.y))).toBeCloseTo(685, -0.5);
+  });
+
+  it("is not known for places that are not on the way of such a bomb", () => {
+    const field = { height: 720 };
     expect(
       funkyArc(
         [

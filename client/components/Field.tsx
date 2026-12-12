@@ -24,9 +24,14 @@ import {
   isFunkyLast,
   fallSeconds,
   FALL_GRAVITY,
+  airKeeps,
+  funkyAside,
+  FUNKY_PACE,
   funkyUp,
   gravityOf,
-  ORIGINAL_SCALE
+  ORIGINAL_SCALE,
+  STEPS_PER_SECOND,
+  TUNNEL_DEPTH
 } from "../../shared/sim/shots";
 import { groundAt, groundBelow, hasCeiling, isDirt, standBelow, Terrain } from "../../shared/sim/terrain";
 import { EMBLEM_SIZE, powerScale, Team, TEAM_LIST, teamPower } from "../../shared/teams";
@@ -134,49 +139,227 @@ export function arcOf(told: { x: number; y: number }[]) {
 }
 
 /**
+ * How many steps of the simulation a bomb of a Funky Bomb flies between two tellings of where the projectiles are:
+ * the steps of a tick (SHOTS_INTERVAL), each FUNKY_PACE steps for such a bomb.
+ */
+const FUNKY_TELLING = ((STEPS_PER_SECOND * SHOTS_INTERVAL) / 1000) * FUNKY_PACE;
+
+/**
+ * How near a place comes to a way from a step of it on, up to a step, and at which step of the way, with the part of
+ * one.
+ */
+function nearestOnWay(
+  way: { x: number; y: number }[],
+  point: { x: number; y: number },
+  start = 0,
+  until = way.length - 1
+) {
+  let best = { distance: Infinity, step: start };
+  for (let k = Math.max(start, 0); k < Math.min(until, way.length - 1); k++) {
+    const [a, b] = [way[k], way[k + 1]];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const along = Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+    const distance = Math.hypot(a.x + along * dx - point.x, a.y + along * dy - point.y);
+    if (distance < best.distance) best = { distance, step: k + along };
+  }
+  return best;
+}
+
+/**
+ * How near a way of a bomb comes to the places it was told at, one after another from a step of it on, and on to
+ * where it went off. A place near where it went off may have been in the dirt it dug into there, and may be as far
+ * off its way as where it went off is. Null when the way does not go through them all.
+ */
+function alongWay(
+  way: { x: number; y: number }[],
+  middle: { x: number; y: number }[],
+  end: { x: number; y: number },
+  start = 0
+) {
+  const dug = TUNNEL_DEPTH + ARC_FIT;
+  let step = start;
+  let worst = 0;
+  let first: number | undefined;
+  for (const point of middle) {
+    const near = nearestOnWay(way, point, Math.floor(step));
+    if (near.distance > (Math.hypot(point.x - end.x, point.y - end.y) <= dug ? dug : ARC_FIT)) return null;
+    worst = Math.max(worst, near.distance);
+    step = near.step;
+    first ??= near.step;
+  }
+  const last = nearestOnWay(way, end, Math.floor(step));
+  if (last.distance > dug || last.step <= start) return null;
+  return { worst, first: first ?? last.step, last };
+}
+
+/**
+ * The way of a bomb of a Funky Bomb that dug its way out of the dirt where it was thrown, slowly, while gravity
+ * pulled it, and flew freely only from where it came out. How it flew from there is found from two places it was
+ * told at a telling or a few apart (FUNKY_TELLING; a hurried round tells of several at once): the one way through
+ * both that the simulation could have moved it. That way is followed back to beside where it was thrown, and on to
+ * where it went off. Null when no two places give a way that goes through the other places too.
+ */
+function dugOutArc(told: { x: number; y: number }[], field: Pick<FieldState, "height" | "gravity" | "viscosity">) {
+  const [from, ...after] = told;
+  const end = after[after.length - 1];
+  const middle = after.slice(0, -1);
+  const dt = 1 / STEPS_PER_SECOND;
+  const keeps = airKeeps(field.viscosity ?? 0, dt);
+  const gravity = gravityOf(field);
+  const bottom = Math.max(field.height, ...after.map((point) => point.y)) + TUNNEL_DEPTH;
+  // How far from where it was thrown it may have come out of the dirt: a dig, and as far aside as it went meanwhile
+  const out = 2 * TUNNEL_DEPTH + ARC_FIT;
+  let chosen: { points: { x: number; y: number }[]; worst: number } | null = null;
+  for (let index = 0; index + 1 < middle.length; index++) {
+    const [place, next] = [middle[index], middle[index + 1]];
+    for (let tellings = 1; tellings <= 4; tellings++) {
+      // Over the steps between the two places it goes aside by its speed times `across`, and down by its speed
+      // up times `across` and `fall` more, as the air slows it and gravity pulls it
+      const steps = tellings * FUNKY_TELLING;
+      let across = 0;
+      let fall = 0;
+      let pulled = 0;
+      for (let k = 1; k <= steps; k++) {
+        pulled = pulled * keeps + gravity * dt;
+        across += keeps ** k * dt;
+        fall += pulled * dt;
+      }
+      let vx = (next.x - place.x) / across;
+      let vy = (next.y - place.y - fall) / across;
+      if (Math.abs(vx) > funkyAside(field) + 1) continue;
+      const forward = [{ x: place.x, y: place.y }];
+      while ((vy <= 0 || forward[forward.length - 1].y <= bottom) && forward.length < 100000) {
+        vx *= keeps;
+        vy = vy * keeps + gravity * dt;
+        const at = forward[forward.length - 1];
+        forward.push({ x: at.x + vx * dt, y: at.y + vy * dt });
+      }
+      // Back from the place, to below where it was thrown on its way up
+      vx = (next.x - place.x) / across;
+      vy = (next.y - place.y - fall) / across;
+      const back: { x: number; y: number }[] = [];
+      let at = { x: place.x, y: place.y };
+      while (!(vy < 0 && at.y > from.y + out) && back.length < 100000) {
+        at = { x: at.x - vx * dt, y: at.y - vy * dt };
+        vx /= keeps;
+        vy = (vy - gravity * dt) / keeps;
+        back.push(at);
+      }
+      const way = [...back.reverse(), ...forward];
+      const placed = back.length;
+      const start = nearestOnWay(way, from, 0, placed);
+      if (start.distance > out) continue;
+      // The places from this one on are on the way
+      const along = alongWay(way, middle.slice(index), end, placed);
+      if (!along || (chosen && along.worst >= chosen.worst)) continue;
+      const { worst, last } = along;
+      const points = [{ x: from.x, y: from.y }, ...way.slice(Math.ceil(start.step), Math.floor(last.step) + 1)];
+      points.push({ x: end.x, y: end.y });
+      chosen = { points, worst };
+    }
+  }
+  return chosen?.points ?? null;
+}
+
+/**
  * The arc of a bomb that a Funky Bomb threw, from where it was thrown to where it went off, by how it flies: it is
- * thrown up as fast as funkyUp says, gravity pulls it down, and nothing pushes it sideways. It needs only the two
- * ends, where arcOf needs more places than the server tells of a bomb that is in the air for a moment, or a span
- * wider than a bomb thrown nearly straight up has. Null in viscous air, which slows the bomb in a way not followed
- * here, when it could not have come down there, or when the places it was told at are not on the arc (it went
- * through dirt or was pushed by a shield).
+ * thrown up as fast as funkyUp says, gravity pulls it down, the air slows it, and nothing pushes it sideways. The
+ * arc is followed a step at a time, as the simulation moves the bomb, so that the places it was told at are on it to
+ * the pixel. How fast it went sideways is found from those places: the one sideways speed that takes it through all
+ * of them.
+ *
+ * Such a bomb is in the air for a moment, and is told at few places or none (docs/ORIGINAL.md, "The Funky Bomb"). A
+ * place it was told at, and where it went off, may be on its way up as well as down: one that went off in dirt over
+ * where it was thrown hit it on its way up, often before it was ever told. The first place told after it was
+ * thrown is at most a telling (FUNKY_TELLING) after it left, which tells the two apart when nothing else does. With
+ * Tunneling it went on into the dirt where it came down before it went off, a little way off its arc: its arc is
+ * followed to there, and a line goes on to where it went off.
+ *
+ * Null when the places are not on the way of such a bomb: it went through dirt, off a wall or was pushed by a
+ * shield.
  */
 export function funkyArc(
   told: { x: number; y: number }[],
   field: Pick<FieldState, "height" | "gravity" | "viscosity">
 ) {
-  if (told.length < 2 || (field.viscosity ?? 0) > 0) return null;
-  const from = told[0];
-  const end = told[told.length - 1];
-  const up = funkyUp(field, from.y);
+  if (told.length < 2) return null;
+  const [from, ...after] = told;
+  const end = after[after.length - 1];
+  const dt = 1 / STEPS_PER_SECOND;
+  const keeps = airKeeps(field.viscosity ?? 0, dt);
   const gravity = gravityOf(field);
-  // When it comes down to the height where it went off: y = from.y - up t + gravity t t / 2
-  const under = up * up - 2 * gravity * (from.y - end.y);
-  if (under < 0) return null;
-  const time = (up + Math.sqrt(under)) / gravity;
-  if (time <= 0) return null;
-  const vx = (end.x - from.x) / time;
-  const at = (t: number) => ({ x: from.x + vx * t, y: from.y - up * t + (gravity * t * t) / 2 });
-  // As many pieces as keep each a few pixels long, over the way up and down and across
-  const rise = (up * up) / (2 * gravity);
-  const way = Math.abs(end.x - from.x) + 2 * rise + Math.abs(end.y - from.y);
-  const pieces = Math.max(2, Math.ceil(way / ARC_STEP));
-  const arc = Array.from({ length: pieces + 1 }, (_, i) => at((time * i) / pieces));
-  const near = (point: { x: number; y: number }) =>
-    arc.some((piece) => Math.hypot(piece.x - point.x, piece.y - point.y) <= ARC_FIT + ARC_STEP / 2);
-  return told.every(near) ? arc : null;
+  // How high it is after each step, and how far it has gone sideways for each pixel a second it was thrown aside:
+  // the same for every bomb thrown from here. Followed until it has fallen past the bottom of the field
+  const heights = [from.y];
+  const aside = [0];
+  const bottom = Math.max(field.height, ...after.map((point) => point.y)) + TUNNEL_DEPTH;
+  let vy = -funkyUp(field, from.y);
+  let speed = 1;
+  while ((vy <= 0 || heights[heights.length - 1] <= bottom) && heights.length < 100000) {
+    speed *= keeps;
+    vy = vy * keeps + gravity * dt;
+    heights.push(heights[heights.length - 1] + vy * dt);
+    aside.push(aside[aside.length - 1] + speed * dt);
+  }
+  const top = Math.min(...heights);
+  // The steps, with a part of one, at which it is at a height: on its way up and on its way down. A place a little
+  // over the top is the top, as the places are told rounded
+  const stepsAt = (y: number) => {
+    const found: number[] = [];
+    if (y < top) {
+      if (top - y <= ARC_FIT) found.push(heights.indexOf(top));
+      return found;
+    }
+    for (let k = 0; k + 1 < heights.length; k++) {
+      const [a, b] = [heights[k], heights[k + 1]];
+      if (a !== b && (a - y) * (b - y) <= 0 && b !== y) found.push(k + (y - a) / (b - a));
+    }
+    return found;
+  };
+  const asideAt = (k: number) => {
+    const whole = Math.floor(k);
+    return aside[whole] + (aside[Math.min(whole + 1, aside.length - 1)] - aside[whole]) * (k - whole);
+  };
+  // Each place it was told at, and where it went off, is at a step on its way up or down: each gives a sideways
+  // speed. None is thrown aside faster than funkyAside
+  const speeds = after
+    .flatMap((point) =>
+      stepsAt(point.y)
+        .filter((k) => k > 0)
+        .map((k) => (point.x - from.x) / asideAt(k))
+    )
+    .filter((vx) => Math.abs(vx) <= funkyAside(field) + 1);
+  let chosen: { points: { x: number; y: number }[]; late: boolean; worst: number; off: number } | null = null;
+  for (const vx of speeds) {
+    const way = heights.map((y, k) => ({ x: from.x + vx * aside[k], y }));
+    const along = alongWay(way, after.slice(0, -1), end);
+    if (!along) continue;
+    const { worst, first, last } = along;
+    const late = first > FUNKY_TELLING + 1;
+    const better =
+      !chosen ||
+      (late !== chosen.late ? !late : worst !== chosen.worst ? worst < chosen.worst : last.distance < chosen.off);
+    if (!better) continue;
+    const points = way.slice(0, Math.floor(last.step) + 1);
+    const reached = points[points.length - 1];
+    if (reached.x !== end.x || reached.y !== end.y) points.push({ x: end.x, y: end.y });
+    chosen = { points, late, worst, off: last.distance };
+  }
+  // One that dug its way out of the dirt it was thrown from came out later and slower
+  return chosen?.points ?? dugOutArc(told, field);
 }
 
 /**
  * Adds a place to the trace of a bomb that a weapon threw, and draws the trace anew through all its places: as
  * their arc when they are on one, else from one to the next.
  *
- * Where the bomb of a Funky Bomb went off (with the field given) its whole way is known, and is drawn so also when
- * the places it was told at are too few for arcOf, or so close above one another that the arc through them is not
- * its arc (funkyArc). One that was slowed by dirt on its way out flew freely from where it was first told: its
+ * The way of a bomb of a Funky Bomb (with the field given) is known from where it was thrown, and is drawn so also
+ * when the places it was told at are too few for arcOf, or so close above one another that the arc through them is
+ * not its arc (funkyArc). One that was slowed by dirt on its way out flew freely from where it was first told: its
  * trace is a line from where it was thrown to there, and its arc from there on.
  *
- * @param field The field, given with the place where a bomb of a Funky Bomb went off.
+ * @param field The field, given for a bomb of a Funky Bomb.
  */
 export function extendPartTrace(
   trace: Trace,

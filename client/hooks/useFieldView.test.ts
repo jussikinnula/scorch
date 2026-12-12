@@ -292,4 +292,56 @@ describe("useFieldView", () => {
     expect(heard.thunder).toHaveBeenCalledTimes(1);
     expect(heard.zap).toHaveBeenCalledTimes(1);
   });
+
+  it("draws the trace of a bomb of a Funky Bomb that went off before it was ever told", () => {
+    let receive: (message: ServerMessage) => void = () => {};
+    const api: Api = {
+      connected: true,
+      mismatch: null,
+      send: () => true,
+      subscribe: (listener) => {
+        receive = listener;
+        return () => {};
+      }
+    };
+    const state: RoomState = {
+      room: "test",
+      mode: "online",
+      phase: "playing",
+      settings: defaultSettings(),
+      players: [],
+      screen: false,
+      round: 1,
+      turn: null,
+      volley: null,
+      wind: 0,
+      walls: "none",
+      alive: [],
+      shop: null,
+      host: 0,
+      public: true,
+      startsIn: null
+    };
+    const field = createField([0, 1], () => 0.5, 0, "none");
+    const { result } = renderHook(() => useFieldView(api, state.room));
+    // A Funky Bomb that went off in dirt: its first bomb hit the dirt over it on its way up, within a tick, as one
+    // did in a single player game (#212). The server never told where it was
+    act(() => {
+      receive({ type: "room", state });
+      receive({ type: "field", field });
+      receive({ type: "shots", shots: [{ id: 20, owner: 1, weapon: "funky-bomb", x: 744, y: 570 }] });
+      receive({ type: "explode", x: 744, y: 593, radius: 40, weapon: "funky-bomb" });
+      receive({ type: "shots", shots: [] });
+      receive({ type: "explode", x: 754, y: 534, radius: 30, weapon: "funky-bomb", part: 0 });
+      receive({ type: "shots", shots: [] });
+    });
+    const traces = [...result.current.action.traces.values()].filter((trace) => trace.part === 0);
+    expect(traces).toHaveLength(1);
+    const [trace] = traces;
+    // From where it was thrown, up to where it went off and no higher
+    expect(trace.points[0]).toEqual({ x: 744, y: 593 });
+    expect(trace.points[trace.points.length - 1]).toEqual({ x: 754, y: 534 });
+    expect(trace.points.length).toBeGreaterThan(3);
+    expect(Math.min(...trace.points.map((point) => point.y))).toBeGreaterThanOrEqual(534);
+  });
 });
