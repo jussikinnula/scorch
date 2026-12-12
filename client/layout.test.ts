@@ -48,6 +48,14 @@ describe("the layout of the pages", () => {
     );
   });
 
+  it("fits the settings to the window only from 900 px up: on a phone they scroll with the page (#196)", () => {
+    // The rule that makes the page of settings a box of the height that is left, scrolling inside itself
+    const fit = /@media ([^{]*) \{\s*\.app > main:has\(\.settings__page\),/.exec(css);
+    expect(fit).not.toBeNull();
+    expect(fit![1]).toBe("(min-width: 900px) and (min-height: 34rem)");
+    expect(rule(".settings__page")).not.toMatch(/overflow/);
+  });
+
   it("lets a long name in the bar of a round give way, so that the turn never covers Max (#197)", () => {
     const name = rule(".online .bar__name");
     expect(name).toMatch(/display: block;/);

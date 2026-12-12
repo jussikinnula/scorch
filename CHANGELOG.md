@@ -18,6 +18,12 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 - On a 4K or 8K screen at full size, the front page, the setups, the shop, What's new and the bar of a round grow with the window, as the big screen of a hotseat game does, instead of staying small in the middle.
 
+## 0.66.1 – 2026-12-12
+
+### Fixed
+
+- On a phone held upright, the settings of single player and of a new online game are shown whole and scroll with the page, instead of in a small box that scrolls by itself.
+
 ## 0.66.0 – 2026-12-12
 
 ### Added
