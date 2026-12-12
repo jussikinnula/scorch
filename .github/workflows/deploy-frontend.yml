@@ -37,6 +37,10 @@ jobs:
       ADSENSE_CLIENT: ${{ github.event_name != 'pull_request' && vars.ADSENSE_CLIENT || '' }}
       ADSENSE_SLOT: ${{ github.event_name != 'pull_request' && vars.ADSENSE_SLOT || '' }}
       ADS_INTERSTITIALS: ${{ github.event_name != 'pull_request' && vars.ADS_INTERSTITIALS || '' }}
+      # The reports of errors to Sentry, and the token that uploads the source maps for them: for production
+      # only (the build also leaves them out of the previews by itself)
+      SENTRY_DSN: ${{ github.event_name != 'pull_request' && vars.SENTRY_DSN || '' }}
+      SENTRY_AUTH_TOKEN: ${{ github.event_name != 'pull_request' && secrets.SENTRY_AUTH_TOKEN || '' }}
 
     steps:
       - uses: actions/checkout@v4

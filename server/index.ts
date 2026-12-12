@@ -1,3 +1,6 @@
+// First, so that the errors of everything after it are reported
+import "./errorReports";
+
 import path from "path";
 
 import { SOCKET_PATH } from "../shared/protocol";
