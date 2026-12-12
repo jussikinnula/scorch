@@ -39,6 +39,12 @@ describe("the layout of the pages", () => {
     expect(rule(".settings__page .solo__kind--all")).toMatch(/flex-basis: auto;/);
   });
 
+  it("keeps the column of the tank narrow until the settings beside it have their tabs on one row (1830 px)", () => {
+    expect(css).toMatch(
+      /@media \(min-width: 1200px\) and \(max-width: 1829px\) and \(min-height: 34rem\) \{\s*\.view \.home__online:has\(\.setup__choices\) \{\s*grid-template-columns: minmax\(0, 21rem\)/
+    );
+  });
+
   it("centres the front page only where it fits, so that its top can always be scrolled to", () => {
     expect(rule(".home")).toMatch(/justify-content: safe center;/);
   });
