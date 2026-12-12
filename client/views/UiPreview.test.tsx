@@ -33,9 +33,6 @@ describe("the trial of the look of the interface", () => {
     for (const look of ["current", "b", "c"]) {
       expect(container.querySelectorAll(`.ui__look.ui-${look}`).length).toBeGreaterThanOrEqual(parts.length);
     }
-    // Only the alternatives draw numbers in seven segments, and they still tell the number in words
-    expect(container.querySelector(".ui-current .seven")).toBeNull();
-    expect(container.querySelectorAll('.ui-b .seven[aria-label="$1,000,000"]').length).toBe(1);
   });
 
   it("shows the real panels in the look that is chosen", () => {

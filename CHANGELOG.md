@@ -16,7 +16,7 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 ### Changed
 
-- Work under the hood: a trial page for the look of the buttons, displays and lamps, for choosing from. Nothing in the game looks different yet.
+- Work under the hood: a trial page for a new look of the panels, buttons and boxes, for choosing from. Nothing in the game looks different yet.
 
 ## 0.69.2 – 2026-12-12
 

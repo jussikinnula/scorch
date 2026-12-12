@@ -13,7 +13,6 @@ import LobbySettings from "../components/LobbySettings";
 import Shop from "../components/Shop";
 import SoundControls from "../components/SoundControls";
 import WeaponControl from "../components/WeaponControl";
-import SevenSegment from "../preview/SevenSegment";
 import TornCorner from "../preview/TornCorner";
 import { toHash, UiFrame } from "../routes";
 import "../preview/preview.css";
@@ -25,15 +24,15 @@ const LOOKS: { id: Look; name: string; about: string }[] = [
   { id: "current", name: "Current", about: "As the game is now." },
   {
     id: "b",
-    name: "B · Machined",
+    name: "B · Daylight",
     about:
-      "Brushed aluminium with soft bevels and screws, keys that sink when pressed, a dot-matrix LCD and round green LEDs. A chosen key is a dark lit window, as now."
+      "The grey face and the black text of the original, made in 2026: smooth letters, soft rounded panels and keys, white sunken boxes for the values, and the arrow of the original beside what is chosen."
   },
   {
     id: "c",
-    name: "C · Field kit",
+    name: "C · Night",
     about:
-      "Heavier keys with a sheen across the brushing and worn edges, bolts, a glowing display with scan lines and amber bar LEDs. A chosen key stays metal and is latched down."
+      "The same shapes in the dark of the original's starry sky, with its bright wall colours as the accents: yellow for what starts things, cyan for what is chosen, green for the values."
   }
 ];
 
@@ -115,16 +114,6 @@ function ButtonStates({ kind = "", choice = false, children }: StatesProps) {
       {sample("Disabled", "", { disabled: true })}
     </div>
   );
-}
-
-/** A number of a readout: as text in the current look, and in seven segments in the alternatives. */
-function Digits({ look, value, label }: { look: Look; value: string; label?: string }) {
-  return look === "current" ? <>{value}</> : <SevenSegment value={value} label={label} />;
-}
-
-/** A status lamp of the alternatives: unlit, lit, or pulsing when something waits for the player. */
-function Led({ state }: { state: "off" | "on" | "waiting" }) {
-  return <span className={`ui-led ui-led--${state}`} aria-hidden="true" />;
 }
 
 /** The bar of an online round, put together of its real parts, with nothing behind its buttons. */
@@ -225,6 +214,7 @@ export default function UiPreview({ frame }: Props) {
   const [torn, setTorn] = useState(true);
   const [life, setLife] = useState(true);
   const [panelLook, setPanelLook] = useState<Look>("b");
+  const [picture, setPicture] = useState(true);
 
   if (frame) {
     return (
@@ -238,9 +228,11 @@ export default function UiPreview({ frame }: Props) {
     <section className={`ui${life ? " ui--life" : ""}`}>
       <h2>The look of the interface</h2>
       <p className="ui__note">
-        Every part of the interface as it is now, beside two alternatives (issue 220). The alternatives are only on this
-        page: the game is as it was. Each part can be chosen by itself: say for example “buttons B, readouts C, LEDs B,
-        torn corners yes”.
+        Every part of the interface as it is now, beside two alternatives (issue 220). The alternatives start from the
+        original game and not from the metal of now: its grey face, its sunken boxes and its arrow at what is chosen,
+        made in 2026 with smooth letters and soft corners, in the font of issue 218 and with the fire of the logo of
+        issue 217. They are only on this page: the game is as it was. The torn corners and the stripes of a warning are
+        kept from the first round.
       </p>
       <ul className="ui__about">
         {LOOKS.map((look) => (
@@ -256,7 +248,7 @@ export default function UiPreview({ frame }: Props) {
           aria-pressed={life}
           onClick={() => setLife(!life)}
         >
-          Life: flicker, pulses and sparks
+          Life: pulses and sparks
         </button>
         <button
           type="button"
@@ -273,7 +265,7 @@ export default function UiPreview({ frame }: Props) {
 
       <Part
         title="Plates"
-        note="The pages, the ask boxes and the result of a round are plates with something in each corner. Small plates (the bar, a notice) have nothing in their corners."
+        note="The pages, the ask boxes and the result of a round. Now they are plates of metal with a rivet in each corner; in the alternatives one soft face, as the grey boxes of the original."
       >
         {(look) => (
           <>
@@ -335,9 +327,9 @@ export default function UiPreview({ frame }: Props) {
 
       <Part
         title="Readouts and fields"
-        note="In the alternatives the numbers a player reads at a glance (money, angle, power, timers) are also shown in seven segments, with the unlit segments faintly behind. Text stays in the font of the game, on a display."
+        note="The fields to write in and the values to read. In the alternatives they are sunken boxes, as the rows of the original are, with numbers that keep their width."
       >
-        {(look) => (
+        {() => (
           <>
             <h5>input and select</h5>
             <div className="ui__samples">
@@ -398,45 +390,6 @@ export default function UiPreview({ frame }: Props) {
             <p className="shop__money">
               $125,000<span>45</span>
             </p>
-            {look !== "current" && (
-              <>
-                <h5>Seven segments</h5>
-                <div className="ui__samples">
-                  <Sample label="Money">
-                    <span className="bar__value ui-seven">
-                      <small>$</small>
-                      <Digits look={look} value="1,000,000" label="$1,000,000" />
-                    </span>
-                  </Sample>
-                  <Sample label="Power">
-                    <span className="bar__value ui-seven">
-                      <small>Power</small>
-                      <Digits look={look} value=" 640" label="640" />
-                    </span>
-                  </Sample>
-                  <Sample label="Angle">
-                    <span className="bar__value ui-seven">
-                      <small>Angle</small>
-                      <span className="ui-seven__row">
-                        <Digits look={look} value="62" />° →
-                      </span>
-                    </span>
-                  </Sample>
-                  <Sample label="Timer">
-                    <span className="bar__value ui-seven">
-                      <small>Time</small>
-                      <Digits look={look} value="0:24" />
-                    </span>
-                  </Sample>
-                  <Sample label="Wind">
-                    <span className="bar__value ui-seven">
-                      <small>Wind</small>
-                      <Digits look={look} value="-12" />
-                    </span>
-                  </Sample>
-                </div>
-              </>
-            )}
             <h5>.settings-summary</h5>
             <ul className="settings-summary">
               <li>10 rounds</li>
@@ -449,7 +402,7 @@ export default function UiPreview({ frame }: Props) {
 
       <Part
         title="Tabs"
-        note="Now the chosen tab is told by a lighter face and an amber strip. In the alternatives a lamp beside the name is lit, so the choice does not rest on colour alone."
+        note="Now the chosen tab is told by a lighter face and an amber strip. In the alternatives the arrow of the original also points at it, so the choice does not rest on colour alone."
       >
         {() => (
           <>
@@ -536,9 +489,9 @@ export default function UiPreview({ frame }: Props) {
 
       <Part
         title="Lamps"
-        note="The lamp of the connection, the lamp of the turn, and in the alternatives a status LED that pulses when something waits for the player. Now the connection is told by green or red alone; in the alternatives a lost connection is an unlit lamp with a red ring."
+        note="The lamp of the connection, the lamp of the turn, and what waits for the player. Now the connection is told by green or red alone; in the alternatives a lost connection is an empty red ring, and a ring breathes around what waits for the player."
       >
-        {(look) => (
+        {() => (
           <>
             <div className="ui__samples">
               <Sample label="Connected">
@@ -553,32 +506,17 @@ export default function UiPreview({ frame }: Props) {
                   <span className="connection__light" />
                 </span>
               </Sample>
-              {look !== "current" && (
-                <>
-                  <Sample label="LED unlit">
-                    <Led state="off" />
-                  </Sample>
-                  <Sample label="LED lit">
-                    <Led state="on" />
-                  </Sample>
-                  <Sample label="LED waiting">
-                    <Led state="waiting" />
-                  </Sample>
-                </>
-              )}
             </div>
             <p className="controller__turn">Rex is aiming</p>
             <p className="controller__turn controller__turn--mine">Your turn · 0:24</p>
             <div className="ui__samples">
               <Sample label="Waits for the player">
                 <button type="button" className="button button--primary ui-waiting">
-                  {look !== "current" && <Led state="waiting" />}
                   Ready
                 </button>
               </Sample>
               <Sample label="Done">
                 <button type="button" className="button button--primary" disabled>
-                  {look !== "current" && <Led state="off" />}
                   Waiting for the others…
                 </button>
               </Sample>
@@ -590,16 +528,12 @@ export default function UiPreview({ frame }: Props) {
       <Part
         title="Banners and notices over the field"
         on="field"
-        note="What is laid over a game: whose turn it is, a notice, the result of a round, an answer to a key, a destroyed tank, and the note of a server that is being updated."
+        note="What is laid over a game: whose turn it is, a notice, the result of a round, an answer to a key, a destroyed tank, and the note of a server that is being updated. In the alternatives a warning has the stripes of a hazard at its left edge."
       >
-        {(look) => (
+        {() => (
           <>
             <p className="game__turn" role="status">
-              {look !== "current" && <Led state="waiting" />}
-              Spot’s turn{" "}
-              <span>
-                <Digits look={look} value="0:24" />
-              </span>
+              Spot’s turn <span>0:24</span>
             </p>
             <p className="game__notice">Rex put up a Force Shield with Auto Defense.</p>
             <div className="game__result">
@@ -647,7 +581,10 @@ export default function UiPreview({ frame }: Props) {
         <h3>Real panels</h3>
         <p className="ui__note">
           The settings of a new game and the shop, put together of the real parts of the game. They work: the tabs
-          change, the steppers step. Choose the look they are shown in.
+          change, the steppers step. Choose the look they are shown in. With the picture behind them the panels of the
+          alternatives let a little of it through: the picture of the front page stands in here for pictures of their
+          own (a workshop behind the settings, a depot behind the shop, a winner under a flag behind the result), which
+          would have to be painted.
         </p>
         <div className="ui__switches" role="group" aria-label="The look of the panels">
           {LOOKS.map((look) => (
@@ -661,8 +598,16 @@ export default function UiPreview({ frame }: Props) {
               {look.name}
             </button>
           ))}
+          <button
+            type="button"
+            className={`button button--small${picture ? " button--chosen" : ""}`}
+            aria-pressed={picture}
+            onClick={() => setPicture(!picture)}
+          >
+            A picture behind
+          </button>
         </div>
-        <div className={`ui__panels ui-${panelLook}`}>
+        <div className={`ui__panels ui-${panelLook}${picture ? " ui__panels--picture" : ""}`}>
           <Panels torn={torn} />
         </div>
       </section>

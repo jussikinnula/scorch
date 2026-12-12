@@ -44,9 +44,9 @@ export default function TornCorner({ corner = "bottom-right", sparks = true, eve
             <stop offset="1" stopColor="#0a2415" />
           </linearGradient>
           <linearGradient id={`${id}under`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#8d929b" />
-            <stop offset="0.5" stopColor="#5b6069" />
-            <stop offset="1" stopColor="#3d4149" />
+            <stop offset="0" style={{ stopColor: "var(--torn-under-light)" }} />
+            <stop offset="0.5" style={{ stopColor: "var(--torn-under)" }} />
+            <stop offset="1" style={{ stopColor: "var(--torn-under-dark)" }} />
           </linearGradient>
           <clipPath id={`${id}hole`}>
             <path d={`${EDGE} L100 100 Z`} />
@@ -124,16 +124,16 @@ export default function TornCorner({ corner = "bottom-right", sparks = true, eve
         {/* Two teeth of the tear, bent back over the plate: their underside is darker, and they throw a shadow */}
         <path d="M77 42 L68 40 L62 54 L55 37 L66 28 Z" fill="#000" opacity="0.35" transform="translate(-1.5 2.5)" />
         <path d="M77 42 L68 40 L62 54 L55 37 L66 28 Z" fill={`url(#${id}under)`} stroke="#22252b" strokeWidth="0.7" />
-        <path d="M55 37 L66 28" stroke="#e4e6ea" strokeWidth="0.9" strokeLinecap="round" />
+        <path d="M55 37 L66 28" stroke="var(--torn-edge)" strokeWidth="0.9" strokeLinecap="round" />
         <path d="M48 68 L38 70 L36 84 L27 76 L33 63 Z" fill="#000" opacity="0.35" transform="translate(-1.5 2.5)" />
         <path d="M48 68 L38 70 L36 84 L27 76 L33 63 Z" fill={`url(#${id}under)`} stroke="#22252b" strokeWidth="0.7" />
-        <path d="M27 76 L33 63" stroke="#e4e6ea" strokeWidth="0.9" strokeLinecap="round" />
+        <path d="M27 76 L33 63" stroke="var(--torn-edge)" strokeWidth="0.9" strokeLinecap="round" />
         {/* The edge of the cut: bare metal catches the light */}
         <path d={EDGE} fill="none" stroke="#22252b" strokeWidth="1.3" strokeLinejoin="round" />
         <path
           d={EDGE}
           fill="none"
-          stroke="#f4f5f7"
+          stroke="var(--torn-edge)"
           strokeOpacity="0.85"
           strokeWidth="0.8"
           transform="translate(-1 -1)"
