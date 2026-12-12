@@ -9,7 +9,7 @@ import { useGameAnalytics } from "./hooks/useGameAnalytics";
 describe("the website id of a build", () => {
   it("is there only in a production build at the root of the site", () => {
     expect(analyticsWebsiteId({ websiteId: "abc", mode: "production", base: "/" })).toBe("abc");
-    // Development, and the previews of pull requests, which are at /pr-N/ of the same domain
+    // Development, and the previews of pull requests, which are at /pr-N/ of previews.scorch.mobile
     expect(analyticsWebsiteId({ websiteId: "abc", mode: "development", base: "/" })).toBe("");
     expect(analyticsWebsiteId({ websiteId: "abc", mode: "production", base: "/pr-12/" })).toBe("");
     // Without a website id nothing is counted

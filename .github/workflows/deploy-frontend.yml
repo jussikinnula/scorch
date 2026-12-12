@@ -11,11 +11,15 @@ on:
   # By hand from the Actions tab, e.g. after a variable of the build was changed
   workflow_dispatch:
 
-# Every run of this workflow pushes to the same branch (gh-pages), so they are run one at a time:
-# two at once, e.g. the deploy of a merge and the removal of the preview of the merged pull request,
-# fail on each other's push. A run waits for the one before it instead of cancelling it.
+# Production is published by GitHub Pages of this repository straight from the build (the source of Pages is
+# GitHub Actions). The previews of pull requests are pushed to the repository scorch-previews, whose own Pages
+# publishes them at https://previews.scorch.mobile/pr-N/, so that they never touch the production site.
+#
+# The previews all push to the same branch, so they are run one at a time: two at once, e.g. the previews of two
+# pull requests, fail on each other's push. A run waits for the one before it instead of cancelling it. The
+# deploys of production are a group of their own.
 concurrency:
-  group: deploy-frontend
+  group: deploy-frontend-${{ github.event_name == 'pull_request' && 'preview' || 'production' }}
   cancel-in-progress: false
 
 jobs:
@@ -23,14 +27,15 @@ jobs:
     runs-on: ubuntu-latest
 
     permissions:
-      contents: write
+      contents: read
       pull-requests: write
       # For telling GitHub what was deployed where: the pull request and the page of the repository show it
       deployments: write
 
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      PAGES_REPO: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
+      # The repository of the previews, with the token that may push to it
+      PREVIEWS_REPO: https://x-access-token:${{ secrets.PREVIEW_PUBLISH_TOKEN }}@github.com/jussikinnula/scorch-previews.git
       # The analytics and the ads, from the variables of the repository. The build leaves both out of the
       # previews by itself (their BASE_HREF is not /), and the ads are not even given to them.
       UMAMI_WEBSITE_ID: ${{ vars.UMAMI_WEBSITE_ID }}
@@ -69,34 +74,22 @@ jobs:
       - run: git config --global user.email "github-actions[bot]@users.noreply.github.com"
       - run: git config --global user.name "github-actions[bot]"
 
-      # A push to gh-pages can still be refused, when the branch changed after it was fetched (e.g. by
-      # the build of GitHub Pages itself, or by a run that was started by hand). It is then tried again.
-      - name: Deploy production (main)
+      # What production publishes; the next job hands it to Pages. The custom domain (scorch.mobile) is in the
+      # settings of Pages, so the build needs no CNAME file.
+      - name: Upload the site of production
         if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
-        run: |
-          echo "scorch.mobile" > dist/CNAME
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
 
-          for attempt in 1 2 3; do
-            if npx gh-pages -d dist --message "Production deploy: ${GITHUB_SHA}" --repo="$PAGES_REPO"; then exit 0; fi
-            echo "::warning::The deploy failed (attempt $attempt), trying again"
-            npx gh-pages-clean
-            sleep $((attempt * 10))
-          done
-          exit 1
-
-      - name: Tell GitHub of the production deploy
-        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
-        run: |
-          id=$(jq --null-input --arg ref "$GITHUB_SHA"             '{ref: $ref, environment: "production", auto_merge: false, required_contexts: [], production_environment: true}' |
-            gh api "repos/${GITHUB_REPOSITORY}/deployments" --input - --jq '.id')
-          gh api "repos/${GITHUB_REPOSITORY}/deployments/${id}/statuses" --silent             -f state=success -f environment_url="https://scorch.mobile/"             -f log_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-
+      # Only pr-N is replaced: the root of scorch-previews (CNAME, .nojekyll, robots.txt, index.html) and the
+      # other previews stay. A push can be refused when the branch changed after it was fetched, and is tried again.
       - name: Deploy PR preview
         if: github.event_name == 'pull_request' && github.event.action != 'closed'
         run: |
           for attempt in 1 2 3; do
-            if npx gh-pages -d dist --dest=pr-${{ github.event.number }} \
-              --message "PR preview deploy: PR #${{ github.event.number }}" --repo="$PAGES_REPO"; then exit 0; fi
+            if npx gh-pages -d dist --dest=pr-${{ github.event.number }} --branch main \
+              --message "PR preview deploy: ${GITHUB_REPOSITORY}#${{ github.event.number }}" --repo="$PREVIEWS_REPO"; then exit 0; fi
             echo "::warning::The deploy failed (attempt $attempt), trying again"
             npx gh-pages-clean
             sleep $((attempt * 10))
@@ -119,7 +112,7 @@ jobs:
         run: |
           id=$(jq --null-input --arg ref "${{ github.event.pull_request.head.sha }}"             '{ref: $ref, environment: "preview", auto_merge: false, required_contexts: [], production_environment: false, transient_environment: true, payload: {pr: ${{ github.event.number }}}}' |
             gh api "repos/${GITHUB_REPOSITORY}/deployments" --input - --jq '.id')
-          gh api "repos/${GITHUB_REPOSITORY}/deployments/${id}/statuses" --silent             -f state=success -F auto_inactive=false             -f environment_url="https://scorch.mobile/pr-${{ github.event.number }}/"             -f log_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          gh api "repos/${GITHUB_REPOSITORY}/deployments/${id}/statuses" --silent             -f state=success -F auto_inactive=false             -f environment_url="https://previews.scorch.mobile/pr-${{ github.event.number }}/"             -f log_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
 
       - name: Comment PR with preview URL
         if: github.event_name == 'pull_request' && github.event.action != 'closed'
@@ -129,7 +122,7 @@ jobs:
           message: |
             🚀 **PR Preview Updated**
 
-            👉 https://scorch.mobile/pr-${{ github.event.number }}/
+            👉 https://previews.scorch.mobile/pr-${{ github.event.number }}/
 
       - name: Remove PR preview
         if: github.event_name == 'pull_request' && github.event.action == 'closed'
@@ -138,9 +131,9 @@ jobs:
 
           for attempt in 1 2 3; do
             # A fresh copy of the branch for each attempt: the old one is what the push was refused for
-            rm -rf gh-pages-branch
-            git clone --depth=1 "$PAGES_REPO" --branch gh-pages gh-pages-branch
-            cd gh-pages-branch
+            rm -rf previews-branch
+            git clone --depth=1 "$PREVIEWS_REPO" --branch main previews-branch
+            cd previews-branch
 
             if [ ! -d "$preview" ]; then
               echo "Preview directory not found, nothing to delete."
@@ -149,7 +142,7 @@ jobs:
 
             echo "Removing preview $preview"
             git rm -r --quiet "$preview"
-            git commit --quiet -m "Remove preview for PR #${{ github.event.number }}"
+            git commit --quiet -m "Remove preview for ${GITHUB_REPOSITORY}#${{ github.event.number }}"
             if git push; then exit 0; fi
 
             echo "::warning::The push was refused (attempt $attempt), trying again"
@@ -157,3 +150,23 @@ jobs:
             sleep $((attempt * 10))
           done
           exit 1
+
+  # Publishes the site of production that the build uploaded. Pages runs one deployment at a time, and this job
+  # is only reached by one run of production at a time (see the concurrency above).
+  publish:
+    needs: build
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    permissions:
+      pages: write
+      id-token: write
+
+    # The environment of Pages, which GitHub shows on the page of the repository with the address of the site
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
