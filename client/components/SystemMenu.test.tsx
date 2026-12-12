@@ -177,4 +177,14 @@ describe("SystemMenu", () => {
       expect(flight).toBeDisabled();
     });
   });
+
+  it("has the switch of the day and the night look, which the bar of a round has no room for", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
+    render(<SystemMenu compact />);
+    fireEvent.click(screen.getByRole("button", { name: "System menu" }));
+    const menu = screen.getByRole("dialog", { name: "System menu" });
+    fireEvent.click(within(menu).getByRole("button", { name: "Look: Day or night as the device" }));
+    expect(within(menu).getByRole("button", { name: "Look: Day" })).toHaveTextContent("Look: day");
+    vi.unstubAllGlobals();
+  });
 });

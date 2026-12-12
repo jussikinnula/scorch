@@ -6,6 +6,7 @@ import { Api, useApiMessages } from "../hooks/useApiConnection";
 import { takeNotice } from "../notice";
 import { toHash } from "../routes";
 import AdBanner from "../components/AdBanner";
+import TornCorner from "../components/TornCorner";
 
 interface Props {
   api: Api;
@@ -45,6 +46,8 @@ export default function Online({ api }: Props) {
 
   return (
     <section className="view lobby">
+      {/* A plate of a few that is torn at a corner, with a spark now and then (issue 220) */}
+      <TornCorner />
       <div className="lobby__top">
         <h2>Online games</h2>
         <a className="button button--primary" href={toHash({ view: "new" })}>

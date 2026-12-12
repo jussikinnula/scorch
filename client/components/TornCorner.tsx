@@ -7,7 +7,7 @@ const EDGE = "M100 24 L91 32 L86 27 L77 42 L68 40 L62 54 L52 56 L48 68 L38 70 L3
 
 interface Props {
   /** Which corner of the plate is torn. */
-  corner?: "bottom-right" | "bottom-left" | "top-right";
+  corner?: "bottom-right" | "bottom-left";
   /** Whether sparks come from the wires now and then. */
   sparks?: boolean;
   /** The shortest and the longest wait between two bursts of sparks, in milliseconds. */
@@ -19,20 +19,13 @@ interface Props {
  * tear bent back, and now and then sparks from the end of a wire. It is laid over the corner of a plate that is
  * placed relative (the class `torn`), and takes no clicks.
  */
-export default function TornCorner({ corner = "bottom-right", sparks = true, every = [5000, 14000] }: Props) {
+export default function TornCorner({ corner = "bottom-right", sparks = true, every = [20000, 70000] }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const id = useId();
   useEffect(() => {
     if (!sparks || !canvas.current) return;
-    const running = startSparks(canvas.current, { x: 0.63, y: 0.635, every });
-    // A click on the plate beside it throws sparks at once: the trial has a button that does so
-    const node = canvas.current;
-    const now = () => running.burst();
-    node.addEventListener("ui-spark", now);
-    return () => {
-      node.removeEventListener("ui-spark", now);
-      running.stop();
-    };
+    const running = startSparks(canvas.current, { x: 0.83, y: 0.835, every });
+    return () => running.stop();
   }, [sparks, every[0], every[1]]);
 
   return (
