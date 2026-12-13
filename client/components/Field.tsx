@@ -39,7 +39,7 @@ import { Layer, metalLayers, Paint, shade } from "../emblemMetal";
 import { findWeapon, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
 import { drawBarrels, drawTankBody } from "../tanks";
-import { drawFlashOver, drawFlashUnder, Flash, FlashLook, followFlash } from "./nukeFlash";
+import { drawFlash, Flash, followFlash } from "./nukeFlash";
 import { dirtPicture, drawScenery } from "./Scenery";
 import { windText } from "./Wind";
 import { Bubbles } from "../hooks/useBubbles";
@@ -460,11 +460,6 @@ interface Props {
    * system: the field is then something to point at.
    */
   onPoint?: (point: FieldPoint) => void;
-  /**
-   * How a nuke flashes (issue 237), while the looks are tried on the page #/flash: none in the game until one is
-   * chosen. soft is the soft flash of prefers-reduced-motion, which the page can show without the setting.
-   */
-  flash?: { look: FlashLook; soft?: boolean };
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -2339,9 +2334,6 @@ function useCanvasSize(canvas: React.RefObject<HTMLCanvasElement | null>, boxed:
  */
 const PHONE_SIDEWAYS = "(orientation: landscape) and (max-height: 500px) and (min-width: 520px)";
 
-/** No flash of a nuke: the game has none until a look is chosen. */
-const NO_FLASH = { look: "none" } as const;
-
 /** The playing field: the terrain, the tanks and what flies, drawn on a canvas that covers the whole window. */
 
 export default function Field({
@@ -2356,8 +2348,7 @@ export default function Field({
   boxed = false,
   teams = false,
   mark = null,
-  onPoint,
-  flash = NO_FLASH
+  onPoint
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2375,26 +2366,10 @@ export default function Field({
   const drawnAt = useRef(performance.now());
   // The flash of a nuke that is shown, or was last shown
   const flashed = useRef<Flash | null>(null);
-  // Whether anything has exploded in the round, which the Black sky of the original turns red at
-  const struck = useRef(false);
   const { width, height } = useCanvasSize(canvas, boxed);
   // What to draw is kept where the drawing of each frame finds the latest of it
-  const scene = useRef({
-    field,
-    players,
-    bubbles,
-    action,
-    turn,
-    ready,
-    wind,
-    walls,
-    width,
-    height,
-    mark,
-    teams,
-    flash
-  });
-  scene.current = { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, flash };
+  const scene = useRef({ field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams });
+  scene.current = { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
   const point = (event: React.MouseEvent<HTMLCanvasElement>) => {
@@ -2418,14 +2393,12 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, flash } =
-        scene.current;
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams } = scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
         tails.current.clear();
         shown.current.clear();
         flashed.current = null;
-        struck.current = false;
         lastAction = action;
       }
 
@@ -2449,10 +2422,9 @@ export default function Field({
       context.rect(0, 0, field.width, field.height);
       context.clip();
       const now = performance.now();
+      // The flash of a nuke lights the sky and the ground under what is on them, much softer when less motion is asked for
       flashed.current = followFlash(flashed.current, action?.explosions ?? [], now);
-      const soft = flash.soft || !!still?.matches;
-      struck.current ||= !!action?.explosions.some((explosion) => showsExplosion(explosion.weapon));
-      drawFlashUnder(context, flashed.current, flash.look, now, field, soft, struck.current);
+      drawFlash(context, flashed.current, now, field, !!still?.matches);
       // The tanks as they are shown: one whose ground went is on its way down
       const seconds = Math.min(0.1, (now - drawnAt.current) / 1000);
       drawnAt.current = now;
@@ -2479,7 +2451,6 @@ export default function Field({
         drawBeams(context, action, now, minDot, field.width);
         drawAction(context, action, tails.current, now, minDot, field.bombIcon, field.scale, field.width);
       }
-      drawFlashOver(context, flashed.current, flash.look, now, soft);
       if (mark) drawMark(context, mark, now, minDot);
       if (bubbles) drawBubbles(context, seen, bubbles);
       context.restore();

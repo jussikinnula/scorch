@@ -1,24 +1,17 @@
 /**
- * The flash of light when a nuclear weapon goes off (issue 237). The original does not flash for a nuke
- * (docs/ORIGINAL.md, "The flash of a nuke"): every flash here is our own.
+ * The flash of light when a Baby Nuke or a Nuke goes off (issue 237): the sky lights up from the top down, as
+ * lightning lights it in the original, and the ground and the tanks near the blast catch the light. The original
+ * does not flash for a nuke (docs/ORIGINAL.md, "The flash of a nuke"): this is our own, chosen among four looks.
  *
  * The flash is read from the explosions that every screen already draws, at the moment each screen learns
  * of them, so the big screen, the phones and the players of an online game all see it, with nothing new in
- * the protocol. It is a single short pulse: the explosions that go off together, such as the warheads of a
- * Death's Head or a tank that a nuke destroys and that blows up as one, give one flash, and no other flash
- * comes for a while after it.
+ * the protocol. It is a single short pulse: the nukes that go off together, such as a tank that a nuke destroys
+ * and that blows up as one, give one flash, and no other flash comes for a while after it.
  */
-import type { Scenery } from "../../shared/protocol";
 import type { Terrain } from "../../shared/sim/terrain";
 
-/**
- * How a nuke flashes: the whole field whitens, a core blooms at the hit, or the sky lights up as with lightning. The
- * original does not flash: only its Black sky turns red at the first explosion of a round, and stays so.
- */
-export type FlashLook = "none" | "original" | "white" | "core" | "sky";
-
-/** The weapons that flash when they go off: the nuclear ones. */
-const STRENGTHS: Record<string, number> = { "baby-nuke": 0.6, nuke: 1, "deaths-head": 0.85 };
+/** The weapons that flash when they go off, and how brightly: the nuclear ones, a Baby Nuke less than a Nuke. */
+const STRENGTHS: Record<string, number> = { "baby-nuke": 0.6, nuke: 1 };
 
 /** How long a flash is seen, in milliseconds: it rises at once and has faded well before this. */
 export const FLASH_TIME = 700;
@@ -93,64 +86,37 @@ export function flashLevel(age: number) {
 /** How much softer the flash is for those who ask for less motion (prefers-reduced-motion). */
 export const SOFT_FLASH = 0.2;
 
-/** The most the whole field is whitened, for a Nuke: never quite white, so that what is on it stays seen. */
-const WHITE_MOST = 0.55;
-/** The colour of the light: white with a little of the warmth of the fire. */
-const WHITE_LIGHT = "255, 246, 226";
-
 /**
- * What is drawn under the tanks, the explosions and the texts: the light over the sky and the dirt. Look A whitens
- * the whole field; look C lights the sky, from the top down, as lightning does in the original, and the dirt near
- * the blast. Look O turns the Black sky red once something has exploded in the round. Drawn in pixels of the field.
- *
- * @param struck Whether anything has exploded in the round so far.
+ * Draws the flash, under the tanks, the explosions and the texts, so that the names and the bars stay readable on
+ * it: light added to the sky and to the dirt near the blast. Drawn in pixels of the field.
  */
-export function drawFlashUnder(
+export function drawFlash(
   context: CanvasRenderingContext2D,
   flash: Flash | null,
-  look: FlashLook,
   now: number,
-  field: { width: number; height: number; terrain: Terrain; scenery?: Scenery },
-  soft: boolean,
-  struck: boolean
+  field: { width: number; height: number; terrain: Terrain },
+  soft: boolean
 ) {
-  if (look === "original") {
-    if (struck && field.scenery?.sky === "black") {
-      context.drawImage(
-        picture(redSkies, context, field, "red", (red) => paintRedSky(red, field)),
-        0,
-        0,
-        field.width,
-        field.height
-      );
-    }
-    return;
-  }
-  if (!flash || look === "none" || look === "core") return;
+  if (!flash) return;
   const level = flashLevel(now - flash.at) * flash.strength * (soft ? SOFT_FLASH : 1);
   if (level <= 0) return;
+  // The light is painted once for each flash and only blended in each frame: a gradient clipped to the sky, made
+  // again in every frame, costs a 4K screen its frame rate
+  const lit = picture(context, field, `${flash.x},${flash.y},${flash.radius}`, (light) =>
+    paintLight(light, flash, field)
+  );
   context.save();
-  if (look === "white") {
-    context.globalAlpha = WHITE_MOST * level;
-    context.fillStyle = `rgb(${WHITE_LIGHT})`;
-    context.fillRect(0, 0, field.width, field.height);
-  } else {
-    // The light is painted once for each flash and only blended in each frame: a gradient clipped to the sky, made
-    // again in every frame, costs a 4K screen its frame rate
-    const key = `${flash.x},${flash.y},${flash.radius}`;
-    const lit = picture(skyLights, context, field, key, (light) => paintSkyLight(light, flash, field));
-    context.globalCompositeOperation = "lighter";
-    context.globalAlpha = level;
-    context.drawImage(lit, 0, 0, field.width, field.height);
-  }
+  context.globalCompositeOperation = "lighter";
+  context.globalAlpha = level;
+  context.drawImage(lit, 0, 0, field.width, field.height);
   context.restore();
 }
 
 /**
- * The light of look C at its brightest: added to the sky, most at the top, as the lightning of the original adds it,
- * and to the ground and the tanks near the blast, fading with the distance.
+ * The light of a flash at its brightest: added to the sky, most at the top, as the lightning of the original adds
+ * it, and to the ground and the tanks near the blast, fading with the distance.
  */
-function paintSkyLight(
+function paintLight(
   context: CanvasRenderingContext2D,
   flash: Flash,
   field: { width: number; height: number; terrain: Terrain }
@@ -174,94 +140,21 @@ function paintSkyLight(
   context.fillRect(flash.x - reach, flash.y - reach, 2 * reach, 2 * reach);
 }
 
-/** How high a band of the red sky is, in rows of the 440 of the field of the original: as the Shaded sky. */
-const RED_BAND = 15.5;
-const ORIGINAL_ROWS = 440;
-
-/**
- * The Black sky of the original after its first explosion: the bands of its Shaded sky in red, from #ff0000 at the
- * top, 4 lighter in green and blue at each band, measured (docs/ORIGINAL.md, "The flash of a nuke").
- */
-function paintRedSky(context: CanvasRenderingContext2D, field: { width: number; height: number; terrain: Terrain }) {
-  const unit = field.height / ORIGINAL_ROWS;
-  context.clip(skyPath(field.terrain, field.width));
-  for (let band = 0; band * RED_BAND < ORIGINAL_ROWS; band++) {
-    const from = band * RED_BAND * unit;
-    const to = Math.min(field.height, (band + 1) * RED_BAND * unit);
-    context.fillStyle = `rgb(255, ${band * 4}, ${band * 4})`;
-    // A little over the next band, so that no seam shows between them
-    context.fillRect(0, from, field.width, to - from + 1);
-  }
-}
-
-/** The side of the picture of the core of look B, in its pixels: it is drawn scaled. */
-const CORE_SIZE = 256;
-let corePicture: HTMLCanvasElement | null = null;
-
-/** The core of look B at its brightest, painted once and drawn as large as it is at each moment. */
-function core() {
-  if (corePicture) return corePicture;
-  corePicture = document.createElement("canvas");
-  corePicture.width = corePicture.height = CORE_SIZE;
-  const context = corePicture.getContext("2d");
-  if (context) {
-    const half = CORE_SIZE / 2;
-    const glow = context.createRadialGradient(half, half, 0, half, half, half);
-    glow.addColorStop(0, "rgba(255, 255, 250, 1)");
-    glow.addColorStop(0.2, "rgba(255, 248, 215, 0.9)");
-    glow.addColorStop(0.5, "rgba(255, 190, 110, 0.4)");
-    glow.addColorStop(1, "rgba(255, 140, 60, 0)");
-    context.fillStyle = glow;
-    context.fillRect(0, 0, CORE_SIZE, CORE_SIZE);
-  }
-  return corePicture;
-}
-
-/**
- * What is drawn over the explosions: look B, a white-hot core at the hit that blooms out, as the ball begins to grow,
- * and fades. Drawn in pixels of the field.
- */
-export function drawFlashOver(
-  context: CanvasRenderingContext2D,
-  flash: Flash | null,
-  look: FlashLook,
-  now: number,
-  soft: boolean
-) {
-  if (!flash || look !== "core") return;
-  const age = now - flash.at;
-  const level = flashLevel(age) * flash.strength * (soft ? SOFT_FLASH : 1);
-  if (level <= 0) return;
-  // From a third of the ball out to twice its size, fast at first
-  const grown = 1 - Math.pow(1 - Math.min(1, age / FLASH_TIME), 3);
-  const reach = Math.max(12, flash.radius * (0.35 + 1.65 * grown));
-  // Laid over the ball, not added to it: adding light over so much of a 4K screen costs it frames
-  context.save();
-  context.globalAlpha = level;
-  context.drawImage(core(), flash.x - reach, flash.y - reach, 2 * reach, 2 * reach);
-  context.restore();
-}
-
 type Painted = { key: string; width: number; height: number; canvas: HTMLCanvasElement };
-const skyLights = new WeakMap<Terrain, Painted>();
-const redSkies = new WeakMap<Terrain, Painted>();
+const lights = new WeakMap<Terrain, Painted>();
 
-/**
- * A picture of the field at the size it is drawn at, painted once for its terrain, the size and a key, and then only
- * drawn: the light of a flash, or the red sky.
- */
+/** A picture of the field, painted once for its terrain, its size and a key, and then only drawn. */
 function picture(
-  made: WeakMap<Terrain, Painted>,
   context: CanvasRenderingContext2D,
   field: { width: number; height: number; terrain: Terrain },
   key: string,
   paint: (context: CanvasRenderingContext2D) => void
 ) {
-  // As many pixels as the field has on the canvas
+  // As many pixels as the field has on the canvas: a smaller picture scaled up in every frame costs more than this
   const scale = context.getTransform().a || 1;
   const width = Math.max(1, Math.ceil(field.width * scale));
   const height = Math.max(1, Math.ceil(field.height * scale));
-  const old = made.get(field.terrain);
+  const old = lights.get(field.terrain);
   if (old && old.key === key && old.width === width && old.height === height) return old.canvas;
   const canvas = old?.canvas ?? document.createElement("canvas");
   canvas.width = width;
@@ -271,7 +164,7 @@ function picture(
     painting.setTransform(width / field.width, 0, 0, height / field.height, 0, 0);
     paint(painting);
   }
-  made.set(field.terrain, { key, width, height, canvas });
+  lights.set(field.terrain, { key, width, height, canvas });
   return canvas;
 }
 

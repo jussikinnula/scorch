@@ -12,11 +12,11 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
-## 0.76.1 – 2026-12-13
+## 0.77.1 – 2026-12-13
 
-### Changed
+### Added
 
-- Work under the hood: a hidden trial page of a flash for the nuclear weapons, to choose its look. Nothing new to see in the game.
+- A Baby Nuke and a Nuke light up the sky for a moment as they go off, and the ground and the tanks near the blast catch the light. It is much softer when your device asks for less motion.
 
 ## 0.76.0 – 2026-12-13
 
