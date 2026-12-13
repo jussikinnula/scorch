@@ -12,6 +12,13 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.81.1 – 2026-12-13
+
+### Fixed
+
+- The barrel of a tank is one tube to its tip, with no darker end on it.
+- The name and the energy bar over a tank stand clear of its barrel, not almost on it.
+
 ## 0.81.0 – 2026-12-13
 
 ### Changed
