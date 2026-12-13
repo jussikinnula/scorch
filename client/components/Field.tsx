@@ -42,6 +42,7 @@ import { drawBarrels, drawTankBody } from "../tanks";
 import { drawFlash, Flash, followFlash } from "./nukeFlash";
 import { drawFlames, LINGER } from "./flames";
 import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
+import { drawBlast, lingerOf } from "./blasts";
 import { drawBolt, drawStorm } from "./storm";
 import { windText } from "./Wind";
 import { Bubbles } from "../hooks/useBubbles";
@@ -1450,163 +1451,6 @@ export function shieldShade(shield: number, shieldMax: number) {
   return Math.round(50 + 205 * left);
 }
 
-/** How a ball of an explosion is drawn. */
-export type BallLook = "plasma" | "shaded" | "funky" | "fire";
-
-/**
- * How the ball of a weapon is drawn at a Scale of the explosions. As measured in the original
- * (docs/ORIGINAL.md, "The sizes of the explosions"), a Baby Nuke and a Nuke are a ball of plasma, clouds
- * whose colours run, only at Normal: at Medium and Large they are a ball of bands that shade from red
- * to black. The Plasma Blast was not measured at Medium and Large, and stays plasma. The last, large ball of
- * a Funky Bomb is a ball of plasma too ("The Funky Bomb"): it was measured at Normal only, and at Medium and
- * Large it is drawn as the nukes are there.
- *
- * @param last Whether it is the last ball of a Funky Bomb.
- */
-export function ballLook(weapon: string, scale: ExplosionScale = "normal", last = false): BallLook {
-  if (weapon === "plasma-blast") return "plasma";
-  if (weapon === "baby-nuke" || weapon === "nuke" || last) return scale === "normal" ? "plasma" : "shaded";
-  return findWeapon(weapon)?.kind === "funky" ? "funky" : "fire";
-}
-
-/** The side of the picture a ball of plasma is drawn from, in its own large pixels. */
-export const PLASMA_SIZE = 96;
-/** How fast the colours of the plasma run through their round, in steps of the palette a millisecond. */
-const PLASMA_PACE = 0.1;
-
-/**
- * The clouds of a ball of plasma: a value from 0 to 255 for each pixel of the picture, row by row.
- * Clouds of four sizes on top of each other, the same every time. As in the original, the picture
- * itself never changes: the plasma moves because its colours do.
- */
-export function plasmaClouds() {
-  const clouds = new Uint8Array(PLASMA_SIZE * PLASMA_SIZE);
-  const smooth = (t: number) => t * t * (3 - 2 * t);
-  /** A value that is by chance at the corners of squares of a size, and changes smoothly between them. */
-  const cloud = (x: number, y: number, size: number, seed: number) => {
-    const [column, row] = [Math.floor(x / size), Math.floor(y / size)];
-    const [u, v] = [smooth(x / size - column), smooth(y / size - row)];
-    const corner = (dx: number, dy: number) => chance((column + dx) * 37.3 + (row + dy) * 91.7 + seed);
-    const top = corner(0, 0) + (corner(1, 0) - corner(0, 0)) * u;
-    const bottom = corner(0, 1) + (corner(1, 1) - corner(0, 1)) * u;
-    return top + (bottom - top) * v;
-  };
-  for (let y = 0; y < PLASMA_SIZE; y++) {
-    for (let x = 0; x < PLASMA_SIZE; x++) {
-      const value =
-        (cloud(x, y, 32, 1) * 4 + cloud(x, y, 16, 2) * 2 + cloud(x, y, 8, 3) + cloud(x, y, 4, 4) * 0.5) / 7.5;
-      clouds[y * PLASMA_SIZE + x] = Math.round(value * 255);
-    }
-  }
-  return clouds;
-}
-
-/**
- * The colour of a value of the clouds at a moment: the palette of the plasma, which goes from black
- * through dark red to a bright red and back, three times over the values. The palette turns as the
- * time passes, so black veins and bright patches wander through the clouds.
- */
-export function plasmaColor(value: number, now: number): [number, number, number] {
-  const place = (((value + now * PLASMA_PACE) % 256) + 256) % 256;
-  const heat = 0.5 - 0.5 * Math.cos((place / 256) * 3 * 2 * Math.PI);
-  return [
-    Math.round(255 * Math.pow(heat, 0.55)),
-    Math.round(28 * heat * heat * heat),
-    Math.round(18 * heat * heat * heat)
-  ];
-}
-
-/**
- * The colours that run through the explosions of a Funky Bomb, as measured in the original: waves of
- * one hue after another, each rising from black to the full colour in steps of a fifth and falling
- * back, with the full colour and the black two bands wide. The hues are the four that one ball went
- * through in the measurement, in their order there; the list starts from the one that comes last.
- */
-const FUNKY_HUES = ["#ff8228", "#ff00ff", "#ff3030", "#ff0079"];
-export const FUNKY_COLORS = [...FUNKY_HUES].reverse().flatMap((hue) => {
-  const [red, green, blue] = [1, 3, 5].map((at) => parseInt(hue.slice(at, at + 2), 16));
-  return [0, 0.2, 0.4, 0.6, 0.8, 1, 1, 0.8, 0.6, 0.4, 0.2, 0].map(
-    (light) => `rgb(${Math.round(red * light)}, ${Math.round(green * light)}, ${Math.round(blue * light)})`
-  );
-});
-
-/**
- * The reds of a nuke at Medium and Large, as measured in the original: twenty shades from black to pure
- * red, which rise through the bands of the ball and fall back, with the black and the red two bands wide.
- */
-const RED_SHADES = [
-  0x00, 0x0c, 0x18, 0x24, 0x34, 0x41, 0x4d, 0x5d, 0x69, 0x75, 0x86, 0x92, 0x9e, 0xae, 0xba, 0xc7, 0xd7, 0xe3, 0xef, 0xff
-];
-export const SHADED_COLORS = [...RED_SHADES, ...[...RED_SHADES].reverse()].map((red) => `rgb(${red}, 0, 0)`);
-/** How many bands such a ball has from its middle to its edge when it is full: one for each shade, as measured. */
-export const SHADED_BANDS = RED_SHADES.length;
-/**
- * How long a shade stays in one band of such a ball, in milliseconds: in the recording the shades went
- * their whole round of 40 bands in about 0.6 seconds.
- */
-export const SHADED_PACE = 15;
-
-/**
- * How wide a band of a ball that pulses is, in pixels (4 on the 640 of the original), and how long a
- * colour stays in one band, in milliseconds: the pace is our own.
- */
-const PULSE_BAND = 8;
-const PULSE_PACE = 60;
-
-/**
- * The bands of a ball whose colours run outwards through it, so that it seems to pulse, as the
- * explosions of a Funky Bomb do in the original: the outer radius of each band and its colour, from
- * the outermost in.
- *
- * @param first Which of the colours is in the middle at the start: balls that go off together differ.
- * @param width How wide a band is, in pixels.
- * @param pace How long a colour stays in one band, in milliseconds.
- */
-export function pulseBands(
-  radius: number,
-  now: number,
-  colors: string[],
-  first = 0,
-  width = PULSE_BAND,
-  pace = PULSE_PACE
-) {
-  const bands: { radius: number; color: string }[] = [];
-  const shift = Math.floor(now / pace) - first;
-  for (let band = Math.ceil(radius / width); band >= 1; band--) {
-    const index = (((band - shift) % colors.length) + colors.length) % colors.length;
-    bands.push({ radius: Math.min(radius, band * width), color: colors[index] });
-  }
-  return bands;
-}
-
-let cloudsOfPlasma: Uint8Array | null = null;
-let plasmaPicture: HTMLCanvasElement | null = null;
-
-/** Draws a ball of plasma: the clouds in the colours of this moment, in large pixels, cut to a circle. */
-function drawPlasma(context: CanvasRenderingContext2D, x: number, y: number, radius: number, now: number) {
-  cloudsOfPlasma ??= plasmaClouds();
-  plasmaPicture ??= Object.assign(document.createElement("canvas"), { width: PLASMA_SIZE, height: PLASMA_SIZE });
-  const picture = plasmaPicture.getContext("2d");
-  if (!picture) return;
-  // The colour of each of the 256 values right now, and then the picture from them
-  const colors = Array.from({ length: 256 }, (_, value) => plasmaColor(value, now));
-  const image = picture.createImageData(PLASMA_SIZE, PLASMA_SIZE);
-  for (let i = 0; i < cloudsOfPlasma.length; i++) {
-    const [red, green, blue] = colors[cloudsOfPlasma[i]];
-    image.data.set([red, green, blue, 255], i * 4);
-  }
-  picture.putImageData(image, 0, 0);
-  context.save();
-  context.beginPath();
-  context.arc(x, y, radius, 0, 2 * Math.PI);
-  context.clip();
-  context.imageSmoothingEnabled = false;
-  // The picture is as large as the largest ball, and the ball shows the middle of it: it does not stretch as the ball grows
-  const side = Math.max(2 * radius, 320);
-  context.drawImage(plasmaPicture, x - side / 2, y - side / 2, side, side);
-  context.restore();
-}
-
 /**
  * Whether what a weapon does when it goes off is drawn as a ball. A dirt weapon draws none: in the original
  * its ball of dirt is in the ground at once, with no explosion (docs/ORIGINAL.md, "Dirt weapons").
@@ -1802,12 +1646,6 @@ function drawBeams(
   }
 }
 
-/** A number from 0 up to 1 that looks like chance but is always the same for the same number. */
-const chance = (seed: number) => {
-  const value = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
-  return value - Math.floor(value);
-};
-
 /** What burns on the ground: its flames, and its smoke a moment after (client/components/flames.ts). */
 function drawBurns(
   context: CanvasRenderingContext2D,
@@ -1842,7 +1680,9 @@ function drawAction(
   minDot: number,
   bombIcon: BombIcon = "big",
   scale?: ExplosionScale,
-  fieldWidth = FIELD_WIDTH
+  fieldWidth = FIELD_WIDTH,
+  pixel = 1,
+  soft = false
 ) {
   const shots = placeShots(action, now);
   sweepPartTraces(action, shots, now);
@@ -1908,38 +1748,18 @@ function drawAction(
   // The last ball of a Funky Bomb is plasma, and lingers as plasma does
   const lasts = (explosion: Action["explosions"][number]) =>
     explosionTime(explosion.radius, explosion.weapon, isFunkyLast(explosion, scale));
-  action.explosions = action.explosions.filter((explosion) => now - explosion.at < lasts(explosion));
+  // The smoke of a nuke keeps its explosion a while longer, only to draw it: the turn does not wait for it
+  action.explosions = action.explosions.filter(
+    (explosion) => now - explosion.at < lasts(explosion) + lingerOf(explosion, scale ?? "normal")
+  );
   for (const explosion of action.explosions) {
     if (!showsExplosion(explosion.weapon)) continue;
+    // The plain explosions, the nukes and the Funky Bomb (blasts.ts); the others are a ball of fire, as before
+    if (drawBlast(context, explosion, now, scale ?? "normal", pixel, soft)) continue;
+    if (now - explosion.at >= lasts(explosion)) continue;
     // The ball of fire grows fast to its full size and then fades
-    const last = isFunkyLast(explosion, scale);
     const age = (now - explosion.at) / lasts(explosion);
     const radius = Math.max(1, explosion.radius * Math.min(1, age / EXPLOSION_GROWTH));
-    const look = ballLook(explosion.weapon, scale, last);
-    if (look === "plasma") {
-      // A ball of plasma, as in the original: red clouds whose colours run. It fades only at the very end.
-      context.globalAlpha = Math.min(1, (1 - age) * 3);
-      drawPlasma(context, explosion.x, explosion.y, radius, now);
-      context.globalAlpha = 1;
-      continue;
-    }
-    if (look === "shaded" || look === "funky") {
-      // A nuke at Medium and Large, and the explosions of a Funky Bomb, pulse as in the original: waves of
-      // colour run outwards through the ball, which is solid for as long as it is shown. The bands of a
-      // nuke are as wide as they are in the full ball while it grows, and each ball of a Funky Bomb is at
-      // a place of its own in the waves.
-      const bands =
-        look === "shaded"
-          ? pulseBands(radius, now, SHADED_COLORS, 0, explosion.radius / SHADED_BANDS, SHADED_PACE)
-          : pulseBands(radius, now, FUNKY_COLORS, explosion.part === undefined ? 0 : (explosion.part + 1) * 7);
-      for (const band of bands) {
-        context.fillStyle = band.color;
-        context.beginPath();
-        context.arc(explosion.x, explosion.y, band.radius, 0, 2 * Math.PI);
-        context.fill();
-      }
-      continue;
-    }
     const colors =
       explosion.part === undefined
         ? EXPLOSION_COLORS[findWeapon(explosion.weapon)?.kind ?? "blast"]
@@ -2273,7 +2093,18 @@ export default function Field({
       if (action) {
         drawBurns(context, action, field.terrain, field.height, now, hasCeiling(field), !!still?.matches);
         drawBeams(context, action, now, field, 1 / layout.scale, soft);
-        drawAction(context, action, tails.current, now, minDot, field.bombIcon, field.scale, field.width);
+        drawAction(
+          context,
+          action,
+          tails.current,
+          now,
+          minDot,
+          field.bombIcon,
+          field.scale,
+          field.width,
+          1 / layout.scale,
+          soft
+        );
       }
       if (mark) drawMark(context, mark, now, minDot);
       if (bubbles) drawBubbles(context, seen, bubbles);

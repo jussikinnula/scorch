@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { EXPLOSION_SCALES, SHOTS_INTERVAL } from "../../shared/protocol";
+import { SHOTS_INTERVAL } from "../../shared/protocol";
 import { createField } from "../../shared/sim/field";
 import {
   DEATH_KINDS,
@@ -17,10 +17,8 @@ import {
   arcOf,
   extendPartTrace,
   funkyArc,
-  ballLook,
   showsExplosion,
   shotDot,
-  FUNKY_COLORS,
   atEdge,
   biteFlash,
   drainTanks,
@@ -30,10 +28,6 @@ import {
   fallTanks,
   Shown,
   layoutField,
-  PLASMA_SIZE,
-  plasmaClouds,
-  plasmaColor,
-  pulseBands,
   placeShots,
   pointOnField,
   burntShade,
@@ -46,9 +40,6 @@ import {
   RING_MIDDLE,
   shieldRing,
   shieldLook,
-  SHADED_BANDS,
-  SHADED_COLORS,
-  SHADED_PACE,
   shieldShade,
   SINK_MOST,
   sinkTanks,
@@ -639,123 +630,6 @@ describe("the burnt dirt", () => {
     expect(burntShade(611, 333)).toBe(burntShade(611, 333));
     // A speckle is a pixel of the original, two of the field each way
     expect(burntShade(610, 332)).toBe(burntShade(611, 333));
-  });
-});
-
-describe("the plasma", () => {
-  it("has clouds that are the same every time, of all values, and smooth from a pixel to the next", () => {
-    const clouds = plasmaClouds();
-    expect(clouds).toHaveLength(PLASMA_SIZE * PLASMA_SIZE);
-    expect(plasmaClouds()).toEqual(clouds);
-    expect(Math.max(...clouds) - Math.min(...clouds)).toBeGreaterThan(150);
-    for (let i = 1; i < PLASMA_SIZE; i++) expect(Math.abs(clouds[i] - clouds[i - 1])).toBeLessThan(40);
-  });
-
-  it("is red and black, and its colours run with the time", () => {
-    const colors = Array.from({ length: 256 }, (_, value) => plasmaColor(value, 0));
-    // Black veins and bright red patches, and never green or blue
-    expect(Math.min(...colors.map(([red]) => red))).toBeLessThan(20);
-    expect(Math.max(...colors.map(([red]) => red))).toBe(255);
-    for (const [red, green, blue] of colors) {
-      expect(green).toBeLessThanOrEqual(Math.max(red, 70));
-      expect(blue).toBeLessThanOrEqual(30);
-    }
-    // A moment later each value has the colour that another one had
-    expect(plasmaColor(100, 500)).toEqual(plasmaColor(150, 0));
-    expect(plasmaColor(100, 500)).not.toEqual(plasmaColor(100, 0));
-  });
-});
-
-describe("pulseBands", () => {
-  const colors = ["red", "yellow", "green", "blue"];
-
-  it("fills a ball with bands of colour from the outside in, the outermost as large as the ball", () => {
-    const bands = pulseBands(40, 1000, colors);
-    expect(bands[0].radius).toBe(40);
-    for (let i = 1; i < bands.length; i++) {
-      expect(bands[i].radius).toBeLessThan(bands[i - 1].radius);
-      expect(bands[i].color).not.toBe(bands[i - 1].color);
-    }
-    expect(new Set(bands.map((band) => band.color)).size).toBe(colors.length);
-  });
-
-  it("runs the colours outwards as the time passes, and starts each ball from a colour of its own", () => {
-    const before = pulseBands(40, 1200, colors);
-    const after = pulseBands(40, 1260, colors);
-    for (let i = 1; i < before.length; i++) expect(after[i - 1].color).toBe(before[i].color);
-    expect(pulseBands(40, 1210, colors)).toEqual(before);
-    expect(pulseBands(40, 1200, colors, 1)).not.toEqual(before);
-  });
-
-  it("has bands of the width and the pace it is given", () => {
-    // A ball that is half grown shows the inner half of the bands of the full ball
-    const bands = pulseBands(100, 0, SHADED_COLORS, 0, 200 / SHADED_BANDS, SHADED_PACE);
-    expect(bands).toHaveLength(SHADED_BANDS / 2);
-    expect(bands.map((band) => band.radius)).toEqual([100, 90, 80, 70, 60, 50, 40, 30, 20, 10]);
-    const later = pulseBands(100, SHADED_PACE, SHADED_COLORS, 0, 200 / SHADED_BANDS, SHADED_PACE);
-    for (let i = 1; i < bands.length; i++) expect(later[i - 1].color).toBe(bands[i].color);
-  });
-});
-
-describe("ballLook", () => {
-  it("draws a Baby Nuke and a Nuke as plasma only at Normal, as in the original", () => {
-    for (const weapon of ["baby-nuke", "nuke"]) {
-      expect(ballLook(weapon, "normal")).toBe("plasma");
-      // A field that does not tell its scale is at Normal
-      expect(ballLook(weapon, undefined)).toBe("plasma");
-      expect(ballLook(weapon, "medium")).toBe("shaded");
-      expect(ballLook(weapon, "large")).toBe("shaded");
-    }
-  });
-
-  it("draws the last, large ball of a Funky Bomb as plasma, and as the nukes at the other Scales", () => {
-    expect(ballLook("funky-bomb", "normal", true)).toBe("plasma");
-    expect(ballLook("funky-bomb", "medium", true)).toBe("shaded");
-    expect(ballLook("funky-bomb", "large", true)).toBe("shaded");
-    expect(ballLook("funky-bomb", "normal", false)).toBe("funky");
-  });
-
-  it("keeps the look of the other weapons at every Scale", () => {
-    for (const scale of EXPLOSION_SCALES) {
-      expect(ballLook("plasma-blast", scale)).toBe("plasma");
-      expect(ballLook("funky-bomb", scale)).toBe("funky");
-      expect(ballLook("missile", scale)).toBe("fire");
-      expect(ballLook("mirv", scale)).toBe("fire");
-    }
-  });
-});
-
-describe("SHADED_COLORS", () => {
-  it("is the reds measured in the original, from black to pure red and back", () => {
-    expect(SHADED_COLORS).toHaveLength(2 * SHADED_BANDS);
-    expect(SHADED_COLORS[0]).toBe("rgb(0, 0, 0)");
-    expect(SHADED_COLORS[1]).toBe("rgb(12, 0, 0)");
-    // The full red and the black are two bands wide
-    expect(SHADED_COLORS.slice(SHADED_BANDS - 1, SHADED_BANDS + 1)).toEqual(["rgb(255, 0, 0)", "rgb(255, 0, 0)"]);
-    expect(SHADED_COLORS.at(-1)).toBe("rgb(0, 0, 0)");
-    for (const color of SHADED_COLORS) expect(color).toMatch(/^rgb\(\d+, 0, 0\)$/);
-  });
-});
-
-describe("FUNKY_COLORS", () => {
-  it("is waves of the hues of the original, each from black to the full colour and back", () => {
-    expect(FUNKY_COLORS).toHaveLength(48);
-    // The last wave of the list is the first that is seen: the orange, with the shades that were measured
-    expect(FUNKY_COLORS.slice(36)).toEqual([
-      "rgb(0, 0, 0)",
-      "rgb(51, 26, 8)",
-      "rgb(102, 52, 16)",
-      "rgb(153, 78, 24)",
-      "rgb(204, 104, 32)",
-      "rgb(255, 130, 40)",
-      "rgb(255, 130, 40)",
-      "rgb(204, 104, 32)",
-      "rgb(153, 78, 24)",
-      "rgb(102, 52, 16)",
-      "rgb(51, 26, 8)",
-      "rgb(0, 0, 0)"
-    ]);
-    expect(FUNKY_COLORS[5]).toBe("rgb(255, 0, 121)");
   });
 });
 
