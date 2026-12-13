@@ -61,39 +61,6 @@ function hex(red: number, green: number, blue: number) {
   return `rgb(${Math.round(red)}, ${Math.round(green)}, ${Math.round(blue)})`;
 }
 
-/** Fills the sky with horizontal bands, each from its row (of the original's 440) to the next. */
-function drawBands(
-  context: CanvasRenderingContext2D,
-  left: number,
-  top: number,
-  width: number,
-  height: number,
-  bands: [number, string][]
-) {
-  const unit = height / ORIGINAL_HEIGHT;
-  bands.forEach(([row, color], i) => {
-    const from = Math.floor(top + row * unit);
-    const to = i + 1 < bands.length ? Math.floor(top + bands[i + 1][0] * unit) : Math.ceil(top + height);
-    context.fillStyle = color;
-    context.fillRect(left, from, width, to - from);
-  });
-}
-
-/**
- * How a sky is drawn (issue 234): as the original draws it, in bands of whole colours, or smoothed. The smoothed ways
- * are a trial on the page #/skies until one is chosen; the game draws the original's. Smoothed, the measured colours
- * stay at the places where they were measured: only the steps between them go.
- */
-export interface SkyLook {
-  /** The bands of Shaded, Sunset, Stormy and the Cavern: kept, a smooth gradient through them, or that gradient lightly dithered. */
-  bands: "kept" | "smooth" | "dithered";
-  /** The cloud of a storm: in steps of pixels of the original, or a smooth wave with a hard edge, a soft edge, or a soft and textured one. */
-  cloud: "steps" | "hard" | "soft" | "textured";
-}
-
-/** The sky as the original draws it. */
-export const ORIGINAL_LOOK: SkyLook = { bands: "kept", cloud: "steps" };
-
 /** The red, green and blue of #rrggbb or rgb(r, g, b). */
 function channels(color: string): number[] {
   if (color.startsWith("#")) return [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
@@ -101,8 +68,9 @@ function channels(color: string): number[] {
 }
 
 /**
- * The stops of a smooth gradient through bands: the colour of each band at its middle, in parts of the height of the
- * sky, and the first and the last colour also at the top and the bottom, so that the ends are as in the bands.
+ * The stops of the gradient of a sky that the original draws in bands: the colour of each band at its middle, in
+ * parts of the height of the sky, and the first and the last colour also at the top and the bottom, so that the ends
+ * are as in the bands. The measured colours stay at their places: only the steps between them go (issue 234).
  */
 export function bandStops(bands: [number, string][]): [number, string][] {
   const middles = bands.map(([row, color], i): [number, string] => {
@@ -112,13 +80,63 @@ export function bandStops(bands: [number, string][]): [number, string][] {
   return [[0, bands[0][1]], ...middles, [1, bands.at(-1)![1]]];
 }
 
-/** The colour of a gradient at a place (in parts of its height), as a red, a green and a blue that are not rounded. */
-export function colorAt(stops: [number, string][], at: number): number[] {
-  const next = stops.findIndex(([place]) => place > at);
-  if (next <= 0) return channels(stops[next === 0 ? 0 : stops.length - 1][1]);
-  const [[from, before], [to, after]] = [stops[next - 1], stops[next]];
-  const [a, b] = [channels(before), channels(after)];
-  return a.map((value, i) => value + ((b[i] - value) * (at - from)) / (to - from));
+/** How many stops of the canvas each piece of a gradient between two measured colours is drawn with. */
+const GRADIENT_STEPS = 8;
+
+/**
+ * A smooth curve through the stops of a gradient: for each of red, green and blue a curve that goes through every
+ * stop, never overshoots it, and turns without a corner. A gradient straight from stop to stop has a corner where the
+ * colours turn back, as in the darkest middle of the cave, and the eye sees a corner as a line; this curve is straight
+ * where the stops are, and rounds the corners (a monotone cubic, after Fritsch and Carlson). Each piece between two
+ * stops is given as GRADIENT_STEPS stops of the canvas, which draws them straight between.
+ */
+export function smoothStops(stops: [number, string][]): [number, number[]][] {
+  const places = stops.map(([at]) => at);
+  const colors = stops.map(([, color]) => channels(color));
+  const curves = [0, 1, 2].map((channel) => {
+    const values = colors.map((color) => color[channel]);
+    const secants = values.slice(1).map((value, k) => {
+      const wide = places[k + 1] - places[k];
+      return wide > 0 ? (value - values[k]) / wide : 0;
+    });
+    const slopes = values.map((_, k) => {
+      if (k === 0) return secants[0];
+      if (k === values.length - 1) return secants[k - 1];
+      return secants[k - 1] * secants[k] <= 0 ? 0 : (secants[k - 1] + secants[k]) / 2;
+    });
+    // So that the curve never goes past the stops on either side of it
+    secants.forEach((secant, k) => {
+      if (secant === 0) {
+        slopes[k] = slopes[k + 1] = 0;
+        return;
+      }
+      const [a, b] = [slopes[k] / secant, slopes[k + 1] / secant];
+      const length = Math.hypot(a, b);
+      if (length > 3) [slopes[k], slopes[k + 1]] = [(3 * a * secant) / length, (3 * b * secant) / length];
+    });
+    return { values, slopes };
+  });
+  const result: [number, number[]][] = [];
+  for (let k = 0; k + 1 < stops.length; k++) {
+    const wide = places[k + 1] - places[k];
+    for (let step = 0; step < (wide > 0 ? GRADIENT_STEPS : 1); step++) {
+      const t = step / GRADIENT_STEPS;
+      result.push([
+        places[k] + t * wide,
+        curves.map(({ values, slopes }) => {
+          const [h00, h10, h01, h11] = [
+            2 * t ** 3 - 3 * t ** 2 + 1,
+            t ** 3 - 2 * t ** 2 + t,
+            -2 * t ** 3 + 3 * t ** 2,
+            t ** 3 - t ** 2
+          ];
+          return h00 * values[k] + h10 * wide * slopes[k] + h01 * values[k + 1] + h11 * wide * slopes[k + 1];
+        })
+      ]);
+    }
+  }
+  result.push([places.at(-1)!, colors.at(-1)!]);
+  return result;
 }
 
 /** How many pixels of the screen a unit of the context is, across and down: what is drawn pixel by pixel needs it. */
@@ -127,61 +145,17 @@ function deviceScale(context: CanvasRenderingContext2D): [number, number] {
   return matrix ? [Math.hypot(matrix.a, matrix.b) || 1, Math.hypot(matrix.c, matrix.d) || 1] : [1, 1];
 }
 
-/** How wide the tile of a dithered gradient is, in pixels of the screen: it repeats across the sky. */
-const DITHER_TILE = 256;
-
-/**
- * Fills the sky with bands as the original, or with a smooth gradient through them. Dithered, each pixel is rounded
- * up or down by chance, as often as its colour is nearer to the one or the other of the 256 levels of a colour, so
- * that the colours between the levels are there on average and no band of a whole level shows on a large screen.
- */
+/** Fills the sky with a smooth gradient through stops of the colours of the bands of the original (see bandStops). */
 function drawGradient(
   context: CanvasRenderingContext2D,
   left: number,
   top: number,
   width: number,
   height: number,
-  bands: [number, string][],
-  look: SkyLook,
-  seed: number
+  stops: [number, string][]
 ) {
-  if (look.bands === "kept") return drawBands(context, left, top, width, height, bands);
-  const stops = bandStops(bands);
-  if (look.bands === "dithered" && typeof document !== "undefined") {
-    const [across, down] = deviceScale(context);
-    const tile = document.createElement("canvas");
-    tile.width = Math.max(1, Math.min(DITHER_TILE, Math.ceil(width * across)));
-    tile.height = Math.max(1, Math.ceil(height * down));
-    const tileContext = tile.getContext("2d");
-    if (tileContext) {
-      const image = tileContext.createImageData(tile.width, tile.height);
-      // A generator of its own, so that the dithering does not change the rest of the sky
-      const random = createRandom(seed ^ 0xd17e);
-      for (let y = 0; y < tile.height; y++) {
-        const color = colorAt(stops, (y + 0.5) / tile.height);
-        for (let x = 0; x < tile.width; x++) {
-          const nudge = random();
-          const at = (y * tile.width + x) * 4;
-          for (let i = 0; i < 3; i++) image.data[at + i] = Math.min(255, Math.floor(color[i] + nudge));
-          image.data[at + 3] = 255;
-        }
-      }
-      tileContext.putImageData(image, 0, 0);
-      const pattern = context.createPattern(tile, "repeat-x");
-      if (pattern) {
-        context.save();
-        context.imageSmoothingEnabled = false;
-        context.translate(left, top);
-        context.scale(1 / across, 1 / down);
-        context.fillStyle = pattern;
-        context.fillRect(0, 0, Math.ceil(width * across), tile.height);
-        context.restore();
-        return;
-      }
-    }
-  }
   const gradient = context.createLinearGradient(0, top, 0, top + height);
-  for (const [at, color] of stops) gradient.addColorStop(at, color);
+  for (const [at, [red, green, blue]] of smoothStops(stops)) gradient.addColorStop(at, hex(red, green, blue));
   context.fillStyle = gradient;
   context.fillRect(left, top, width, height);
 }
@@ -207,6 +181,17 @@ export function caveBands(dirt: string): [number, string][] {
     bands.push([row, hex(red * shade, green * shade, blue * shade)]);
   }
   return bands;
+}
+
+/**
+ * The stops of the gradient of the cave (see bandStops), but for the two bands beside the darkest one in the middle.
+ * The cave darkens in a straight line to its middle and lightens in one from there, and where the two meet the eye
+ * sees a seam; with the two bands left to the curve (smoothStops) it turns over twice the height. Their colours, which
+ * the curve does not go through, are less than a level of a colour from what was measured.
+ */
+export function caveStops(dirt: string): [number, string][] {
+  const middle = Math.round(ORIGINAL_HEIGHT / CAVE_BAND / 2) - 1;
+  return bandStops(caveBands(dirt)).filter((_, i) => i !== middle && i !== middle + 2);
 }
 
 /** How wide the field of the original is, in its pixels. */
@@ -263,22 +248,22 @@ export function cloudLumps(seed: number, columns = ORIGINAL_WIDTH): number[] {
 }
 
 /**
- * Draws the cloud of a storm smoothed: the measured wave as a curve, shaded from black at the top as the original,
- * with a hard edge, or one that fades over CLOUD_SOFTNESS rows, or that fades and has a light texture.
+ * Draws the cloud of a storm: the measured wave as a curve with a light ripple (cloudLumps), shaded from black at the
+ * top through the measured greys, with an edge that fades over CLOUD_SOFTNESS rows and a light mottle. The original
+ * draws it in steps of whole pixels and greys: smoothing it is our own (issue 234).
  */
-function drawSmoothCloud(
+function drawCloud(
   context: CanvasRenderingContext2D,
   left: number,
   top: number,
   width: number,
   unit: number,
   knots: number[],
-  look: SkyLook,
   seed: number
 ) {
   const column = width / ORIGINAL_WIDTH;
-  const lumps = look.cloud === "textured" ? cloudLumps(seed) : null;
-  const depth = (x: number) => stormDepth(knots, x) + (lumps ? lumps[x] : 0);
+  const lumps = cloudLumps(seed);
+  const depth = (x: number) => stormDepth(knots, x) + lumps[x];
   /** The outline of the cloud, its edge moved down by a number of rows. */
   const outline = (target: CanvasRenderingContext2D, x0: number, y0: number, lower: number) => {
     target.beginPath();
@@ -300,20 +285,20 @@ function drawSmoothCloud(
     return gradient;
   };
 
-  if (look.cloud === "hard" || typeof document === "undefined") {
+  // The soft edge is made on a canvas of its own in pixels of the screen: a fade of many layers of the outline, each
+  // a little lower and adding as much to how much is cloud, which is then filled with the shade of the cloud. Where
+  // there is no such canvas (in the tests), the edge is hard
+  const [across, down] = deviceScale(context);
+  const canvas = typeof document === "undefined" ? null : document.createElement("canvas");
+  const cloud = canvas?.getContext("2d");
+  if (!canvas || !cloud) {
     outline(context, left, top, 0);
     context.fillStyle = shade(context, top);
     context.fill();
     return;
   }
-  // The soft edge is made on a canvas of its own in pixels of the screen: a fade of many layers of the outline, each
-  // a little lower and adding as much to how much is cloud, which is then filled with the shade of the cloud
-  const [across, down] = deviceScale(context);
-  const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.ceil(width * across));
   canvas.height = Math.max(1, Math.ceil(deepest * unit * down));
-  const cloud = canvas.getContext("2d");
-  if (!cloud) return;
   cloud.scale(across, down);
   cloud.globalCompositeOperation = "lighter";
   cloud.fillStyle = `rgba(0, 0, 0, ${1 / CLOUD_FADE_LAYERS})`;
@@ -324,27 +309,25 @@ function drawSmoothCloud(
   cloud.globalCompositeOperation = "source-in";
   cloud.fillStyle = shade(cloud, 0);
   cloud.fillRect(0, 0, width, deepest * unit);
-  if (lumps) {
-    // A light mottle, lighter and darker by a little, in patches of about 8 columns by 3 rows of the original
-    const random = createRandom(seed ^ 0x3077);
-    const mottle = document.createElement("canvas");
-    mottle.width = Math.ceil(ORIGINAL_WIDTH / 8) + 1;
-    mottle.height = Math.ceil(deepest / 3) + 1;
-    const patches = mottle.getContext("2d");
-    if (patches) {
-      for (let y = 0; y < mottle.height; y++) {
-        for (let x = 0; x < mottle.width; x++) {
-          const light = random();
-          patches.fillStyle =
-            light < 0.5 ? `rgba(0, 0, 0, ${(0.5 - light) * 0.3})` : `rgba(255, 255, 255, ${(light - 0.5) * 0.16})`;
-          patches.fillRect(x, y, 1, 1);
-        }
+  // A light mottle, lighter and darker by a little, in patches of about 8 columns by 3 rows of the original
+  const random = createRandom(seed ^ 0x3077);
+  const mottle = document.createElement("canvas");
+  mottle.width = Math.ceil(ORIGINAL_WIDTH / 8) + 1;
+  mottle.height = Math.ceil(deepest / 3) + 1;
+  const patches = mottle.getContext("2d");
+  if (patches) {
+    for (let y = 0; y < mottle.height; y++) {
+      for (let x = 0; x < mottle.width; x++) {
+        const light = random();
+        patches.fillStyle =
+          light < 0.5 ? `rgba(0, 0, 0, ${(0.5 - light) * 0.3})` : `rgba(255, 255, 255, ${(light - 0.5) * 0.16})`;
+        patches.fillRect(x, y, 1, 1);
       }
-      cloud.globalCompositeOperation = "source-atop";
-      cloud.imageSmoothingEnabled = true;
-      cloud.imageSmoothingQuality = "high";
-      cloud.drawImage(mottle, 0, 0, mottle.width * 8 * column, mottle.height * 3 * unit);
     }
+    cloud.globalCompositeOperation = "source-atop";
+    cloud.imageSmoothingEnabled = true;
+    cloud.imageSmoothingQuality = "high";
+    cloud.drawImage(mottle, 0, 0, mottle.width * 8 * column, mottle.height * 3 * unit);
   }
   context.save();
   context.translate(left, top);
@@ -353,15 +336,17 @@ function drawSmoothCloud(
   context.restore();
 }
 
-/** Draws the sky of the round as the original does and returns the colour of its dirt. */
+/**
+ * Draws the sky of the round in the colours of the original, smoothed (see bandStops and drawCloud), and returns the
+ * colour of its dirt.
+ */
 export function drawScenery(
   context: CanvasRenderingContext2D,
   left: number,
   top: number,
   width: number,
   height: number,
-  scenery: Scenery = { sky: "sunset", ground: "earth", seed: 0 },
-  look: SkyLook = ORIGINAL_LOOK
+  scenery: Scenery = { sky: "sunset", ground: "earth", seed: 0 }
 ) {
   const { sky, seed } = scenery;
   const random = createRandom(seed);
@@ -378,7 +363,7 @@ export function drawScenery(
     // From pure blue, 4 lighter every 15.5 rows, to #7575ff at the bottom
     const bands: [number, string][] = [];
     for (let i = 0; i * 15.5 < ORIGINAL_HEIGHT; i++) bands.push([i * 15.5, hex(i * 4, i * 4, 255)]);
-    drawGradient(context, left, top, width, height, bands, look, seed);
+    drawGradient(context, left, top, width, height, bandStops(bands));
   } else if (sky === "stars") {
     context.fillStyle = "#141428";
     context.fillRect(left, top, width, height);
@@ -396,7 +381,7 @@ export function drawScenery(
       context.fillRect(x, Math.floor(top + depth * height), size, size);
     }
   } else if (sky === "sunset") {
-    drawGradient(context, left, top, width, height, SUNSET, look, seed);
+    drawGradient(context, left, top, width, height, bandStops(SUNSET));
     // A yellow sun half set in the middle of the bottom, as wide as half the field is high. The
     // original has it in some of its sunsets only: half of ours have it
     if (random() < SUN_CHANCE) {
@@ -407,40 +392,15 @@ export function drawScenery(
     }
   } else if (sky === "cavern") {
     // The cave between the ceiling and the ground, in the colour of the dirt
-    drawGradient(context, left, top, width, height, caveBands(dirtColor(scenery)), look, seed);
+    const dirt = dirtColor(scenery);
+    drawGradient(context, left, top, width, height, caveStops(dirt));
   } else {
     // Storm: from #20209a, 4 darker every 49 rows, to #000079
     const bands: [number, string][] = [];
     for (let i = 0; i * 49 < ORIGINAL_HEIGHT; i++) bands.push([i * 49, hex(32 - i * 4, 32 - i * 4, 154 - i * 4)]);
-    drawGradient(context, left, top, width, height, bands, look, seed);
-    const knots = stormKnots(random);
-    if (look.cloud !== "steps") {
-      drawSmoothCloud(context, left, top, width, unit, knots, look, seed);
-      return dirtColor(scenery);
-    }
-    // A band of cloud at the top, black at the edge of the field and lighter by 8 every 2 rows down to its
-    // edge, which is a gentle wave in steps of a pixel of the original
-    const edge = Array.from({ length: ORIGINAL_WIDTH }, (_, x) => Math.round(stormDepth(knots, x)));
-    const column = width / edge.length;
-    for (let row = 0; row < 28; row += 2) {
-      const grey = Math.min(0x61, row * 4);
-      context.fillStyle = hex(grey, grey, grey);
-      context.beginPath();
-      context.moveTo(left, Math.floor(top + row * unit));
-      let before = -1;
-      edge.forEach((depth, i) => {
-        const y = Math.max(row, Math.min(depth, row + 2));
-        if (y === before) return;
-        // A step: across at the old depth, then down or up to the new one
-        const x = Math.floor(left + i * column);
-        if (before >= 0) context.lineTo(x, Math.floor(top + before * unit));
-        context.lineTo(x, Math.floor(top + y * unit));
-        before = y;
-      });
-      context.lineTo(left + width, Math.floor(top + before * unit));
-      context.lineTo(left + width, Math.floor(top + row * unit));
-      context.fill();
-    }
+    drawGradient(context, left, top, width, height, bandStops(bands));
+    // A band of cloud at the top, black at the edge of the field and lighter down to its edge, a gentle wave
+    drawCloud(context, left, top, width, unit, stormKnots(random), seed);
   }
   return dirtColor(scenery);
 }
