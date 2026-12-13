@@ -320,3 +320,113 @@ describe("the Auto Defense turn at the start of a round", () => {
     expect(order()).toEqual(["Turn", "Energy", "Accessories"]);
   });
 });
+
+describe("a burst of arrow keys", () => {
+  afterEach(() => {
+    cleanup();
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  });
+
+  /**
+   * Ann aims on her own turn of an online game, under a page that keeps the aim as the views of a game do: the presses
+   * come one after another, with only the microtasks of React in between, as a fast key repeat or a script can send
+   * them before the browser gets to anything else.
+   */
+  const burst = async (keys: string[]) => {
+    const listeners = new Set<(message: ServerMessage) => void>();
+    const sent: ClientMessage[] = [];
+    const api: Api = {
+      connected: true,
+      mismatch: null,
+      send: (message) => {
+        sent.push(message);
+        return true;
+      },
+      subscribe: (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      }
+    };
+    const player = (id: number, name: string): PlayerInfo => ({
+      id,
+      name,
+      connected: true,
+      wins: 0,
+      money: 5000,
+      score: 0,
+      interest: 0,
+      tank: "tank",
+      team: 0
+    });
+    const state: RoomState = {
+      room: "test",
+      mode: "online",
+      phase: "playing",
+      settings: defaultSettings(),
+      players: [player(0, "Ann"), player(1, "Bob")],
+      screen: false,
+      round: 1,
+      turn: { player: 0, time: 30000 },
+      volley: null,
+      defense: null,
+      wind: 0,
+      walls: "none",
+      alive: [0, 1],
+      shop: null,
+      host: 0,
+      public: false,
+      startsIn: null
+    };
+    let shown: { angle: number; power: number } | null = null;
+    const Page = () => {
+      const [aim, setAim] = React.useState<{ angle: number; power: number } | null>(null);
+      shown = aim;
+      return <Controller api={api} room="test" online localPlayerKey="key" onAim={setAim} />;
+    };
+    render(<Page />);
+    act(() => {
+      listeners.forEach((listener) => listener({ type: "joined", room: "test", id: 0, playerKey: "key" }));
+      listeners.forEach((listener) => listener({ type: "room", state }));
+      listeners.forEach((listener) => listener({ type: "aim", id: 0, angle: 90, power: 500 }));
+    });
+    // Without act, React works as in the browser: a key press is rendered in a microtask, the rest in a task later
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = false;
+    const errors: unknown[] = [];
+    const onError = (event: ErrorEvent) => {
+      event.preventDefault();
+      errors.push(event.error);
+    };
+    window.addEventListener("error", onError);
+    try {
+      for (const key of keys) {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key, cancelable: true }));
+        await Promise.resolve();
+      }
+      // Time for what is left to be rendered, and for the throttled aim to be sent
+      await new Promise((done) => setTimeout(done, 100));
+    } finally {
+      window.removeEventListener("error", onError);
+    }
+    const aims = sent.filter((message) => message.type === "aim");
+    return { errors, shown: shown as { angle: number; power: number } | null, aims };
+  };
+
+  it("never runs into the limit of nested updates, and moves the aim on every press", async () => {
+    const { errors, shown } = await burst([...Array(200)].map((_, i) => (i % 2 === 0 ? "ArrowLeft" : "ArrowUp")));
+    expect(errors).toEqual([]);
+    expect(shown).toEqual({ angle: 180, power: 1000 });
+  });
+
+  it("shows and sends the last aim, and sends it throttled", async () => {
+    const { errors, shown, aims } = await burst([
+      ...Array(60).fill("ArrowLeft"),
+      ...Array(20).fill("ArrowDown"),
+      ...Array(10).fill("ArrowRight")
+    ]);
+    expect(errors).toEqual([]);
+    expect(shown).toEqual({ angle: 140, power: 400 });
+    // At once and after the interval: not once for each press
+    expect(aims.length).toBeLessThanOrEqual(3);
+    expect(aims.reduce((aim, message) => ({ ...aim, ...message }), {})).toMatchObject({ angle: 140, power: 400 });
+  });
+});

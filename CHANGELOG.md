@@ -12,6 +12,39 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.83.1 – 2026-12-13
+
+### Fixed
+
+- Holding down or quickly tapping the arrow keys no longer makes the aim fail with an error, and every press moves the turret or the power.
+
+## 0.83.0 – 2026-12-13
+
+### Changed
+
+- The flames of Napalm and Hot Napalm are lower, about as high as in the original, and look more like real fire: tongues of flame with a hot core flicker over the burning pool, sparks fly up, the fire glows on the ground around it, and it dies down at the end and leaves a moment of smoke.
+- With reduced motion on, burning Napalm only breathes gently, with no sparks or smoke.
+
+## 0.82.1 – 2026-12-13
+
+### Fixed
+
+- When the victory, defeat or draw music at the end of a game is over, the title music fades in instead of silence.
+- The music fades in and out as quickly when the game is in a tab in the background.
+
+## 0.82.0 – 2026-12-13
+
+### Changed
+
+- The names over the tanks, the wind and what the tanks say are written in the same font as the rest of the game.
+
+## 0.81.1 – 2026-12-13
+
+### Fixed
+
+- The barrel of a tank is one tube to its tip, with no darker end on it.
+- The name and the energy bar over a tank stand clear of its barrel, not almost on it.
+
 ## 0.81.0 – 2026-12-13
 
 ### Changed

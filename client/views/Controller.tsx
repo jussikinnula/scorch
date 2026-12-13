@@ -186,21 +186,29 @@ export default function Controller({
   const [contact, setContact] = useState(false);
   /** The aim of the tank of the player, once the server has told it. */
   const [aim, setAim] = useState<{ angle: number; power: number } | null>(null);
+  // The aim as it is now, also before the view is drawn again: the presses of a fast key repeat each move on from it
+  const aimNow = useRef(aim);
+  /**
+   * Shows the aim here and on the page around the controller in the same update. Told to the page from an effect,
+   * each press of a burst left an update of the page waiting behind it, and React took the waiting ones for a loop
+   * of nested updates ("Maximum update depth exceeded").
+   */
+  const showAim = (next: { angle: number; power: number } | null) => {
+    aimNow.current = next;
+    setAim(next);
+    if (next) onAim?.(next);
+  };
   // What has changed in the aim since it was last sent: only the latest values are sent, not every step
   const unsent = useRef<{ angle?: number; power?: number }>({});
   const sendAim = useThrottled(() => {
     if (Object.keys(unsent.current).length > 0 && api.send({ type: "aim", ...unsent.current })) unsent.current = {};
   }, AIM_INTERVAL);
 
-  useEffect(() => {
-    if (aim) onAim?.(aim);
-  }, [aim?.angle, aim?.power]);
-
   /** The player turned the turret or set the power: it is shown at once and sent to the server. */
   const changeAim = (change: { angle?: number; power?: number }) => {
     // A shot that is set in the synchronous mode stays as it is
     if (amReady) return;
-    setAim((current) => current && { ...current, ...change });
+    if (aimNow.current) showAim({ ...aimNow.current, ...change });
     unsent.current = { ...unsent.current, ...change };
     sendAim();
   };
@@ -243,12 +251,13 @@ export default function Controller({
     // The server tells the aim only when the controller cannot know it: at first and after returning
     else if (message.type === "aim" && message.id === selfNow.current) {
       unsent.current = {};
-      setAim({ angle: message.angle, power: message.power });
+      showAim({ angle: message.angle, power: message.power });
     } else if (message.type === "energy") {
       setEnergy(message.energy);
       setShield(message.shield);
       // The power cannot be more than the energy allows
-      setAim((current) => current && { ...current, power: Math.min(current.power, message.energy * 10) });
+      const current = aimNow.current;
+      if (current && current.power > message.energy * 10) showAim({ ...current, power: message.energy * 10 });
       // A whole tank after a round has ended is the start of the next round
       if (message.energy === MAX_ENERGY) setResult(null);
     } else if (message.type === "roundOver") {
@@ -452,7 +461,8 @@ export default function Controller({
       event.preventDefault();
       return openMenu.current?.("menu");
     }
-    if (!canAim || !aim || event.ctrlKey || event.metaKey || event.altKey) return;
+    const aimed = aimNow.current;
+    if (!canAim || !aimed || event.ctrlKey || event.metaKey || event.altKey) return;
     // Not while something is being written, e.g. a speech bubble
     const target = event.target as HTMLElement | null;
     if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
@@ -463,9 +473,9 @@ export default function Controller({
     event.preventDefault();
     switch (action.do) {
       case "turn":
-        return changeAim({ angle: Math.min(MAX_ANGLE, Math.max(MIN_ANGLE, aim.angle + action.by)) });
+        return changeAim({ angle: Math.min(MAX_ANGLE, Math.max(MIN_ANGLE, aimed.angle + action.by)) });
       case "power":
-        return changeAim({ power: Math.min(energy * 10, Math.max(MIN_POWER, aim.power + action.by)) });
+        return changeAim({ power: Math.min(energy * 10, Math.max(MIN_POWER, aimed.power + action.by)) });
       case "fire":
         if (
           !event.repeat &&

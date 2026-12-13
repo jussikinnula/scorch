@@ -274,11 +274,10 @@ export function drawBarrels(
     const end: Point = [root[0] + cos * barrel.length, root[1] - sin * barrel.length];
     // The side of the tube that faces up, where the light falls
     const up: Point = cos >= 0 ? [-sin * 0.55, -cos * 0.55] : [sin * 0.55, cos * 0.55];
+    // One tube from end to end, with no darker muzzle at its tip: that looked like a cap on it
     along(context, root, end, 0, 1, 3.6, t.deep);
     along(context, root, end, 0, 1, 2.2, t.base);
-    along(context, root, end, 0.8, 1, 4.2, t.deep);
-    along(context, root, end, 0.8, 1, 2.8, t.shade);
-    along(context, root, end, 0.15, 0.74, 0.7, t.light, up);
+    along(context, root, end, 0.15, 0.9, 0.7, t.light, up);
   }
   context.restore();
 }
