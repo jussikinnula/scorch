@@ -18,6 +18,13 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 - The names over the tanks, the wind and what the tanks say are written in the same font as the rest of the game.
 
+## 0.81.1 – 2026-12-13
+
+### Fixed
+
+- The barrel of a tank is one tube to its tip, with no darker end on it.
+- The name and the energy bar over a tank stand clear of its barrel, not almost on it.
+
 ## 0.81.0 – 2026-12-13
 
 ### Changed

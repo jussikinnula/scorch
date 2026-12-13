@@ -781,15 +781,18 @@ export const RING_INSIDE = TANK_HEIGHT - RING_MIDDLE + TURRET_LENGTH + 1.5 + 2;
 
 /**
  * How high over the bottom of a tank what is shown over it stands (its name, its energy bar and the arrow of the
- * turn), in pixels of the field: over the turret, as clear of it as the energy bar is. A tank that comes down under
+ * turn), in pixels of the field: over the turret, with room between it and the energy bar (LABEL_GAP). A tank that comes down under
  * a parachute has the parachute where its turret would be, as in the original, and it is lifted over that; a tank
  * with the ring of a shield up is lifted over the ring.
  */
+/** How far the energy bar stands clear of the tip of a turret standing straight up, in pixels of the field: our own. */
+export const LABEL_GAP = 4;
+
 export function labelLift(
   tank: Pick<TankState, "shield" | "shieldMax" | "deflects" | "repels" | "laserproof">,
   hangs: boolean
 ) {
-  const over = TANK_HEIGHT + Math.max(TURRET_LENGTH, hangs ? PARACHUTE_HEIGHT : 0);
+  const over = TANK_HEIGHT + Math.max(TURRET_LENGTH + LABEL_GAP, hangs ? PARACHUTE_HEIGHT : 0);
   if (tank.shield <= 0) return over;
   const look = shieldLook(tank);
   if (look.shape !== "ring") return over;
