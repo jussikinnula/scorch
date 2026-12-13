@@ -125,3 +125,16 @@ export const ThemeIcon = ({ choice }: { choice: "auto" | "day" | "night" }) => (
     )}
   </Icon>
 );
+
+/**
+ * A turn of the turret, as an arrow round a circle: to the left against the clock, and to the right with it. Drawn
+ * rather than written, as the arrows of a font sit off the middle of a key.
+ */
+export const TurnIcon = ({ way }: { way: "left" | "right" }) => (
+  <Icon>
+    <g transform={way === "right" ? "matrix(-1 0 0 1 16 0)" : undefined}>
+      <path d="M8 3A5.5 5.5 0 1 1 2.5 8.5" stroke="currentColor" strokeWidth="1.8" fill="none" />
+      <path d="M4.6 3l4.2-2.6v5.2z" fill="currentColor" />
+    </g>
+  </Icon>
+);

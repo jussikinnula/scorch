@@ -54,7 +54,9 @@ export default function WeaponControl({ selected, counts, onSelect }: Props) {
       >
         {current && <WeaponIcon id={current.id} />}
         <span className="arms__name">{current?.name}</span>
-        <span className="arms__left">{current && left(current.id, current.bundle)}</span>
+        <span className={`arms__left${current && !Number.isFinite(current.bundle) ? " arms__left--endless" : ""}`}>
+          {current && left(current.id, current.bundle)}
+        </span>
         <span className="arms__arrow" aria-hidden="true">
           ▾
         </span>
@@ -98,7 +100,9 @@ export default function WeaponControl({ selected, counts, onSelect }: Props) {
                 />
                 <WeaponIcon id={weapon.id} />
                 <span className="arms__name">{weapon.name}</span>
-                <span className="arms__left">{left(weapon.id, weapon.bundle)}</span>
+                <span className={`arms__left${Number.isFinite(weapon.bundle) ? "" : " arms__left--endless"}`}>
+                  {left(weapon.id, weapon.bundle)}
+                </span>
               </label>
             ))}
           </div>

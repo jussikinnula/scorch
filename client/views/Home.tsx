@@ -27,6 +27,7 @@ export default function Home({ api }: Props) {
   // A code from a screen or from another player, typed or read aloud
   const [code, setCode] = useState(emptyCode);
   const [badCode, setBadCode] = useState(false);
+  const [choicesBlocked, setChoicesBlocked] = useState(false);
   const complete = code.every((char) => char !== "");
   const joinWithCode = (event: FormEvent) => {
     event.preventDefault();
@@ -117,12 +118,25 @@ export default function Home({ api }: Props) {
             <>
               {" · "}
               {/* The consent message of the ads, to change what was chosen in it */}
-              <button type="button" className="link" onClick={showPrivacyChoices}>
+              <button
+                type="button"
+                className="link"
+                onClick={() => {
+                  setChoicesBlocked(false);
+                  void showPrivacyChoices().then((opened) => setChoicesBlocked(!opened));
+                }}
+              >
                 Privacy choices
               </button>
             </>
           )}
         </p>
+        {choicesBlocked && (
+          <p className="note" role="status">
+            The privacy choices could not be opened: the message where they are chosen is not shown on this page, or
+            this browser blocks the script of the ads that brings it. Nothing has been stored for ads without a choice.
+          </p>
+        )}
         {/* The emblems of the two teams, as pictures only: at the edges of a wide page, at its foot on a phone */}
         <div className="home__emblems" aria-hidden="true">
           <FineEmblem team={0} className="home__emblem" />
