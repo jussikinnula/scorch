@@ -5,6 +5,7 @@ import { RoomPhase } from "../../shared/protocol";
  * to silence and only then the new one fades in: they are never heard on top of each other. A piece
  * also fades out towards its own end and starts again, or the next one starts, with a fade in: the
  * music transitions without a cut when the browser supports volume changes. Turning music off pauses it immediately.
+ * The music of the end of a game is played once, and then the title music fades in.
  */
 
 /** What can be asked to play: the pieces by what they are for. "game" is several pieces, played one after another. */
@@ -17,12 +18,14 @@ export type Ending = "won" | "lost" | "draw";
 export const MUSIC_VOLUME = 0.25;
 /** How long a piece takes to fade out or in, in milliseconds. */
 export const FADE_TIME = 1500;
-/** How often the volume is changed during a fade, in milliseconds. */
+/** How often the volume is changed during a fade, in milliseconds: a tab in the background is stepped less often, and its fades go by the clock. */
 const FADE_STEP = 50;
 /** What is played in place of a track that has no pieces: a round under a storm without thunder music has the game music. */
 const INSTEAD: Partial<Record<Track, Track>> = { thunder: "game" };
 /** The pieces that are played once and not started again when they end. */
 const ONCE: Track[] = ["victory", "defeat", "draw"];
+/** What fades in when a piece that is played once has ended: the end screen of a game is not left silent. */
+const AFTER: Partial<Record<Track, Track>> = { victory: "title", defeat: "title", draw: "title" };
 
 /** The part of an audio element that the music needs: also what a test gives in its place. */
 export interface Player {
@@ -82,6 +85,8 @@ export class Music {
   private finished: Track | null = null;
   /** The browser did not let the music start: it does only after the user has touched the page. */
   private blocked = false;
+  /** When the volume was last changed, by the clock. */
+  private stepped = 0;
 
   constructor(
     private tracks: Record<Track, string[]>,
@@ -131,12 +136,18 @@ export class Music {
 
   private get target() {
     if (!this.enabled || !this.wanted) return null;
-    const track = this.tracks[this.wanted].length > 0 ? this.wanted : INSTEAD[this.wanted];
+    // After the music of the end has been played, what follows it is wanted in its place
+    const wanted = this.wanted === this.finished ? AFTER[this.wanted] : this.wanted;
+    if (!wanted) return null;
+    const track = this.tracks[wanted].length > 0 ? wanted : INSTEAD[wanted];
     return track && this.tracks[track].length > 0 ? track : null;
   }
 
   private run() {
-    if (this.timer === null) this.timer = setInterval(() => this.step(), FADE_STEP);
+    if (this.timer === null) {
+      this.stepped = Date.now();
+      this.timer = setInterval(() => this.step(), FADE_STEP);
+    }
     this.step();
   }
 
@@ -145,7 +156,10 @@ export class Music {
    * wanted, and down again when the piece is about to end.
    */
   private step() {
-    const change = (MUSIC_VOLUME * FADE_STEP) / FADE_TIME;
+    // By the time that has gone: a browser steps a tab in the background only about once a second
+    const now = Date.now();
+    const change = (MUSIC_VOLUME * Math.max(0, now - this.stepped)) / FADE_TIME;
+    this.stepped = now;
     const { playing, target } = this;
     if (playing && playing.track !== target) {
       // Some mobile browsers ignore writes to the audio element's volume.
@@ -174,7 +188,7 @@ export class Music {
     player.addEventListener("ended", () => {
       if (this.playing?.player !== player) return;
       this.playing = null;
-      // What is played once is over. The rest go on: the next piece of the track, or the same one again
+      // What is played once is over, and what follows it fades in. The rest go on: the next piece of the track, or the same one again
       if (ONCE.includes(track)) this.finished = track;
       else if (this.target === track) this.begin(track, (piece + 1) % pieces.length);
       this.run();

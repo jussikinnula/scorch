@@ -19,6 +19,13 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 - The flames of Napalm and Hot Napalm are lower, about as high as in the original, and look more like real fire: tongues of flame with a hot core flicker over the burning pool, sparks fly up, the fire glows on the ground around it, and it dies down at the end and leaves a moment of smoke.
 - With reduced motion on, burning Napalm only breathes gently, with no sparks or smoke.
 
+## 0.82.1 – 2026-12-13
+
+### Fixed
+
+- When the victory, defeat or draw music at the end of a game is over, the title music fades in instead of silence.
+- The music fades in and out as quickly when the game is in a tab in the background.
+
 ## 0.82.0 – 2026-12-13
 
 ### Changed
