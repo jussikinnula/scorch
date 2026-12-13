@@ -975,7 +975,7 @@ function drawLabel(
   wreck: boolean
 ) {
   const team = teams ? TEAM_LIST[player.team] : undefined;
-  context.font = '16px "IBM VGA", ui-monospace, monospace';
+  context.font = `600 15px ${FIELD_FONT}`;
   context.textAlign = "center";
   // The emblem and the name are centred over the tank together: the emblem first
   const middle = x + (team ? (EMBLEM_GAP + EMBLEM_LABEL) / 2 : 0);
@@ -1148,7 +1148,7 @@ function drawTeamPower(
   const bar = left + POWER_EMBLEM + count;
   const middle = top + POWER_EMBLEM / 2;
   context.save();
-  context.font = `${POWER_FONT}px "IBM VGA", ui-monospace, monospace`;
+  context.font = `600 ${POWER_FONT}px ${FIELD_FONT}`;
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.lineWidth = 3;
@@ -1321,6 +1321,13 @@ function drawTanks(
   }
 }
 
+/**
+ * The font of what is written on the field (the names, the wind, the bubbles and the power of the teams): Oxanium, as
+ * on the pages, so that the field and the bar around it read as one game. The original writes them in its own font of
+ * pixels; IBM VGA stays behind Oxanium for the signs it lacks, such as the arrow of the wind. Our own (Jussi, 0.81).
+ */
+export const FIELD_FONT = '"Oxanium", "IBM VGA", ui-monospace, monospace';
+
 /** The colour of the wind that the original writes in the corner of the field. */
 const WIND_COLOR = "#a2a2ff";
 
@@ -1329,7 +1336,7 @@ function drawWind(context: CanvasRenderingContext2D, field: FieldState, layout: 
   // The original writes it 8 pixels high in its 440 rows, 20 from the right edge and 11 from the top
   const unit = (layout.scale * field.height) / 440;
   const size = Math.max(12, Math.round(11 * unit));
-  context.font = `${size}px "IBM VGA", ui-monospace, monospace`;
+  context.font = `500 ${size}px ${FIELD_FONT}`;
   context.textAlign = "right";
   context.textBaseline = "top";
   context.fillStyle = WIND_COLOR;
@@ -1367,7 +1374,7 @@ export function wrapText(text: string, fits: (line: string) => boolean) {
 }
 
 function drawBubbles(context: CanvasRenderingContext2D, field: FieldState, bubbles: Bubbles) {
-  context.font = '16px "IBM VGA", ui-monospace, monospace';
+  context.font = `500 15px ${FIELD_FONT}`;
   context.textAlign = "center";
   context.textBaseline = "middle";
 

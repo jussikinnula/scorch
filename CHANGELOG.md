@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.82.0 – 2026-12-13
+
+### Changed
+
+- The names over the tanks, the wind and what the tanks say are written in the same font as the rest of the game.
+
 ## 0.81.1 – 2026-12-13
 
 ### Fixed
