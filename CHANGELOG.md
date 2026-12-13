@@ -12,6 +12,18 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.87.0 – 2026-12-13
+
+### Added
+
+- At the end of a hotseat game each phone has Play again, with 30 seconds to choose, and the big screen counts down the same time and tells who is in.
+- The next game starts with those who chose, when the time is out or everyone has chosen: the same room, screen and settings, a fresh start, and nobody has to join again.
+- A phone that did not choose is told that the next game started without it, with a way back to the front page.
+
+### Changed
+
+- With fewer than two who chose to play again, the hotseat room goes back to its lobby, where new players can join by the QR code.
+
 ## 0.86.0 – 2026-12-13
 
 ### Added
