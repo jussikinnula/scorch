@@ -4,6 +4,7 @@ import { trackPage } from "./analytics";
 import { VERSION, versionLabel } from "./changelog";
 import { useButtonTouch } from "./hooks/useButtonTouch";
 import { useApiConnection } from "./hooks/useApiConnection";
+import { isCastReceiver } from "./cast";
 import FullScreenButton from "./components/FullScreenButton";
 import LogoArt from "./components/LogoArt";
 import SoundControls from "./components/SoundControls";
@@ -75,11 +76,14 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
             <LogoArt small className="app__logo" />
           </a>
         </h1>
-        <div className="app__tools">
-          {route.view !== "join" && route.view !== "controller" && <SoundControls className="app__sound" />}
-          <ThemeButton className="app__theme" labelled />
-          <FullScreenButton className="app__full" labelled />
-        </div>
+        {/* Nothing can be pressed on a TV that a computer casts the big screen to: the computer has these */}
+        {!isCastReceiver() && (
+          <div className="app__tools">
+            {route.view !== "join" && route.view !== "controller" && <SoundControls className="app__sound" />}
+            <ThemeButton className="app__theme" labelled />
+            <FullScreenButton className="app__full" labelled />
+          </div>
+        )}
         {!solo && (
           <div
             className="connection"

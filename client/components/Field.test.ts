@@ -14,6 +14,7 @@ import {
 } from "../../shared/sim/shots";
 
 import {
+  edgeShown,
   arcOf,
   extendPartTrace,
   funkyArc,
@@ -970,5 +971,16 @@ describe("the surface of the dirt", () => {
 describe("the font of the field", () => {
   it("is Oxanium, as on the pages, with the font of the original behind it for the arrows it lacks", () => {
     expect(FIELD_FONT).toBe('"Oxanium", "IBM VGA", ui-monospace, monospace');
+  });
+});
+
+describe("the edge of the field", () => {
+  it("is drawn in the colour of every wall on a screen, and on a TV only for walls that do something", () => {
+    for (const walls of ["none", "concrete", "padded", "rubber", "spring", "wraparound"] as const)
+      expect(edgeShown(walls, false)).toBe(true);
+    // The light grey line of no walls looks like a white border of the TV, and tells nothing there
+    expect(edgeShown("none", true)).toBe(false);
+    for (const walls of ["concrete", "padded", "rubber", "spring", "wraparound"] as const)
+      expect(edgeShown(walls, true)).toBe(true);
   });
 });

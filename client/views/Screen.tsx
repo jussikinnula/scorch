@@ -15,15 +15,34 @@ import { useCountdown } from "../hooks/useCountdown";
 import { useFieldView } from "../hooks/useFieldView";
 import { useGameAnalytics } from "../hooks/useGameAnalytics";
 import { trackOf } from "../sound/music";
-import { useMusic } from "../sound/sound";
+import { setSound, useMusic, useSound } from "../sound/sound";
 import SoundControls from "../components/SoundControls";
 import TornCorner from "../components/TornCorner";
 import SystemMenu from "../components/SystemMenu";
 import ThemeButton from "../components/ThemeButton";
 import { formatCode } from "../code";
 import { toUrl } from "../routes";
+import {
+  canCast,
+  CastCommand,
+  CastState,
+  castProblem,
+  castScreen,
+  findCast,
+  hasCast,
+  isCasting,
+  isCastReceiver,
+  listenToCaster,
+  sendToCaster,
+  sendToTv,
+  stopCasting,
+  useCastNote
+} from "../cast";
+import CastRemote from "../components/CastRemote";
+import { CastIcon } from "../components/Icons";
 import AdBanner from "../components/AdBanner";
 import { RESTARTED } from "../notice";
+import { setThemeChoice, useTheme } from "../theme";
 import { loadHostKey, saveHostKey } from "../session";
 import ViewTop from "../components/ViewTop";
 
@@ -47,14 +66,25 @@ const PROBLEMS: Record<Problem, string> = {
 /** The big screen of a hotseat game: the lobby with the QR code, and later the playing field. */
 export default function Screen({ api, room, playerTesting = false }: Props) {
   const { state, field, bubbles, action, flying, result, clearTraces } = useFieldView(api, room);
+  // Whether a TV that this computer cast the screen to has taken the room over (issue 248): then the TV is the
+  // screen, and this computer its remote control
+  const [onTv, setOnTv] = useState(false);
+  // The room as the TV shows it, while this computer casts
+  const [remote, setRemote] = useState<CastState | null>(null);
+  // A page cast to a TV has nothing to press: the computer that cast it has all of that
+  const receiver = isCastReceiver();
   // The big screen counts the game for everyone in it
-  useGameAnalytics(state, true);
+  useGameAnalytics(state, !onTv);
   // The big screen plays the music of the game for everyone in the room
   // At the end of a game the big screen celebrates the winner, or plays the music of a draw when there is none
   const outcome = state ? gameOutcome(state.players, state.settings) : null;
   const drawn = state?.phase === "finished" && !outcome?.winner && outcome?.team === null;
-  useMusic(trackOf(state?.phase, drawn ? "draw" : "won", field?.scenery?.sky === "storm"));
+  // While casting, the music is played on the TV
+  useMusic(onTv ? null : trackOf(state?.phase, drawn ? "draw" : "won", field?.scenery?.sky === "storm"));
   const [token, setToken] = useState<string | null>(null);
+  // A page shown on a TV gets its key from the device that started the cast (client/cast.ts)
+  const [hostKey, setHostKey] = useState(() => loadHostKey(room));
+  const { note: castNote, wait: castWaits, tell: castTells } = useCastNote();
   const [problem, setProblem] = useState<Problem | null>(null);
   // After a problem the screen does not ask for the room again, e.g. to not fight another tab over it
   const stopped = useRef(false);
@@ -71,19 +101,100 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
     setProblem(reason);
   };
 
+  // On the TV: what the computer that cast this page asks for is done here, as the screen of the room
+  const command = useRef<(command: CastCommand) => void>(() => {});
+  command.current = (wanted) => {
+    if (wanted.type === "clear") clearTraces();
+    else if (wanted.type === "sound") setSound(wanted.settings);
+    else if (wanted.type === "theme") setThemeChoice(wanted.theme);
+    else if (wanted.type === "sync") tellCaster();
+    else if (wanted.type === "kick") api.send({ type: "kick", id: wanted.id });
+    else api.send({ type: wanted.type });
+  };
+  useEffect(() => {
+    if (!receiver) return;
+    return listenToCaster(room, {
+      onKey: (key) => {
+        saveHostKey(room, key);
+        setHostKey(key);
+      },
+      onCommand: (wanted) => command.current(wanted)
+    });
+  }, [room, receiver]);
+  // On the TV: the computer that cast this page is told how the room is, for its remote control. That includes a
+  // lost connection and a game that has ended, e.g. when the server was restarted: the computer cannot see the TV
+  const tellCaster = () =>
+    sendToCaster({ state, token, connected: api.connected, problem: problem ? PROBLEMS[problem] : null });
+  useEffect(() => {
+    if (receiver) tellCaster();
+  }, [receiver, state, token, api.connected, problem]);
+
+  // While casting, the sound and the look of this computer are those of the TV: they are sent there when they change
+  const sound = useSound();
+  useEffect(() => {
+    if (onTv) sendToTv({ type: "sound", settings: sound });
+  }, [onTv, sound]);
+  const { theme } = useTheme();
+  useEffect(() => {
+    if (onTv) sendToTv({ type: "theme", theme });
+  }, [onTv, theme]);
+
+  // A computer that cast this room, and was reloaded or opened again, finds the cast first: asking for the room would
+  // take it back from the TV
+  const [castChecked, setCastChecked] = useState(() => receiver || !hasCast(room));
+  useEffect(() => {
+    if (castChecked) return;
+    let cancelled = false;
+    void findCast(toUrl({ view: "screen", room }), room, castHandlers).then((found) => {
+      if (cancelled) return;
+      if (found) {
+        stopped.current = true;
+        setOnTv(true);
+      }
+      setCastChecked(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [room]);
+
   // Asks for the room whenever there is a connection: at first, and again after the connection was lost
   useEffect(() => {
-    if (!api.connected || stopped.current) return;
+    if (!api.connected || stopped.current || !castChecked) return;
 
-    const hostKey = loadHostKey(room);
     if (hostKey) api.send({ type: "host", room, hostKey });
-    else stop("not-host");
-  }, [api, room]);
+    else if (!receiver) stop("not-host");
+  }, [api, room, hostKey, castChecked]);
+
+  // Becomes the screen of the room again, when the cast ends here or on the TV
+  const takeBack = useRef(() => {});
+  takeBack.current = () => {
+    setOnTv(false);
+    setRemote(null);
+    castTells(null);
+    stopped.current = false;
+    if (api.connected && hostKey) api.send({ type: "host", room, hostKey });
+  };
+
+  const castHandlers = { onEnd: () => takeBack.current(), onState: setRemote };
+  const cast = () => {
+    if (!hostKey) return;
+    castWaits("Choose a Cast device…");
+    castScreen(toUrl({ view: "screen", room }), room, hostKey, castHandlers).then(
+      () => castWaits("Connecting to the TV…"),
+      (error: unknown) => castTells(castProblem(error))
+    );
+  };
 
   useApiMessages(api, (message) => {
     if (message.type === "token") setToken(message.token);
     else if (message.type === "error") {
-      if (message.code === "replaced") stop("replaced");
+      // A TV that this computer cast the screen to took the room over. The computer that casts does not play: it is
+      // the remote control of the TV until the cast ends
+      if (message.code === "replaced" && isCasting()) {
+        stopped.current = true;
+        setOnTv(true);
+      } else if (message.code === "replaced") stop("replaced");
       else if (message.re === "host" && message.code === "no-session") stop("not-host");
       else if (message.re === "host" && message.code === "no-room") {
         saveHostKey(room, null);
@@ -91,6 +202,38 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
       }
     }
   });
+
+  // The Cast button, by the guidelines of Google Cast: its icon, and the word Cast. It is in the lobby, in the shop and
+  // on the bar of a round, so that a game can be cast at any time; a page cast to a TV has none
+  const castButton = canCast() && !receiver && (
+    <span className="cast">
+      <button className="button button--small button--pictured" onClick={cast} aria-label="Cast to a TV">
+        <CastIcon />
+        Cast
+      </button>
+      {castNote && (
+        <span className="note" role="status">
+          {castNote}
+        </span>
+      )}
+    </span>
+  );
+
+  if (onTv) {
+    return (
+      <CastRemote
+        state={remote?.state ?? state}
+        token={remote?.token ?? token}
+        connected={remote?.connected ?? true}
+        problem={remote?.problem ?? null}
+        onCommand={sendToTv}
+        onStop={() => {
+          stopCasting(room);
+          takeBack.current();
+        }}
+      />
+    );
+  }
 
   if (problem) {
     return (
@@ -135,9 +278,11 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
           {state.round} {state.round === 1 ? "round" : "rounds"} played
         </p>
         <Standings players={players} scoring={settings.scoring} teams={teams} />
-        <button className="button button--primary" onClick={() => api.send({ type: "lobby" })}>
-          New game
-        </button>
+        {!receiver && (
+          <button className="button button--primary" onClick={() => api.send({ type: "lobby" })}>
+            New game
+          </button>
+        )}
       </section>
     );
   }
@@ -152,6 +297,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
           {shopTime !== null && shopTime > 0 && `, or in ${shopTime} s`}. {ready.size} of {players.length} ready.
         </p>
         <Standings players={players} scoring={settings.scoring} money teams={teams} />
+        {castButton}
         {/* The shop is a pause on the big screen: the players buy on their phones, which never show ads */}
         <AdBanner />
       </section>
@@ -160,7 +306,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
 
   if (phase === "playing") {
     return (
-      <section className="game big-screen">
+      <section className={`game big-screen${receiver ? " game--cast" : ""}`}>
         {field ? (
           <Field
             boxed
@@ -173,6 +319,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
             wind={state.wind}
             walls={state.walls}
             teams={teams}
+            cast={receiver}
           />
         ) : (
           <p className="note">Getting the playing field…</p>
@@ -208,17 +355,21 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
         {/* The bar of the round is a row of its own under the field, so that nothing on it covers the field: the
             page header is hidden in a round (index.css), and its switches are here once, with whose turn it is */}
         <div className="game__bar">
-          <div className="game__tools">
-            {/* The host of a hotseat game is its screen: Clear Screen and Mass Kill are here */}
-            <SystemMenu
-              className="button--small"
-              onClear={clearTraces}
-              onMassKill={result ? undefined : () => api.send({ type: "massKill" })}
-            />
-            <SoundControls />
-            <ThemeButton labelled />
-            <FullScreenButton labelled />
-          </div>
+          {/* On a TV nothing can be pressed: the computer that cast it has these (CastRemote) */}
+          {!receiver && (
+            <div className="game__tools">
+              {/* The host of a hotseat game is its screen: Clear Screen and Mass Kill are here */}
+              <SystemMenu
+                className="button--small"
+                onClear={clearTraces}
+                onMassKill={result ? undefined : () => api.send({ type: "massKill" })}
+              />
+              <SoundControls />
+              <ThemeButton labelled />
+              <FullScreenButton labelled />
+              {castButton}
+            </div>
+          )}
           {state.defense && !result && (
             <p className="game__turn" role="status" aria-label="Auto Defense">
               Auto Defense
@@ -276,7 +427,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
                 or open {new URL(document.baseURI).host} and join with the code <strong>{formatCode(token)}</strong>
               </p>
             )}
-            {playerTesting && <TestPhoneButton joinUrl={joinUrl} />}
+            {playerTesting && !receiver && <TestPhoneButton joinUrl={joinUrl} />}
           </>
         ) : (
           <p className="screen__hint">{full ? "The game is full." : "Getting the QR code…"}</p>
@@ -284,7 +435,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
       </div>
 
       <div className="screen__room">
-        <ViewTop title="Waiting for players" />
+        <ViewTop title="Waiting for players" back={!receiver} />
         <p className="note">
           {players.length} of {settings.maxPlayers} players
           {away > 0 && `, ${away} disconnected`}
@@ -292,19 +443,23 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
         <PlayerList
           players={players}
           teams={settings.teams !== "none"}
-          onKick={(player) => api.send({ type: "kick", id: player.id })}
+          onKick={receiver ? undefined : (player) => api.send({ type: "kick", id: player.id })}
         />
 
         {/* The settings were chosen before the game was opened to the players (HotseatSetup), and stay as they are */}
         <div className="screen__controls">
-          <button
-            className="button button--primary"
-            onClick={() => api.send({ type: "start" })}
-            disabled={players.length < MIN_PLAYERS}
-          >
-            Start the game
-          </button>
+          {!receiver && (
+            <button
+              className="button button--primary"
+              onClick={() => api.send({ type: "start" })}
+              disabled={players.length < MIN_PLAYERS}
+            >
+              Start the game
+            </button>
+          )}
           <p className="note">The game starts by itself when the room is full.</p>
+          {/* The Cast button, by the guidelines of Google Cast: its icon, and the word Cast */}
+          {castButton}
         </div>
         <AdBanner />
       </div>

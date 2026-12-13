@@ -454,6 +454,8 @@ interface Props {
   boxed?: boolean;
   /** Whether the game is played in teams: the mark of its team is written after the name of each tank. */
   teams?: boolean;
+  /** Whether the field is cast to a TV, where it fills the screen (see `edgeShown`). */
+  cast?: boolean;
   /** The point of the field that the player has chosen as the target of a guidance system: it is marked. */
   mark?: FieldPoint | null;
   /**
@@ -718,6 +720,15 @@ export const WALL_COLOURS: Record<WallMode, string> = {
  */
 export function edgeWidth(height: number) {
   return 2 * Math.max(1, Math.round(height / 1080));
+}
+
+/**
+ * Whether the edge of the field is drawn. It tells which walls are in effect. On a TV the field fills the screen, and
+ * the light grey line of no walls looks like a white border of the screen while it tells nothing: it is left out
+ * there. The colours of the walls that do something stay, as they tell the players what the edge does.
+ */
+export function edgeShown(walls: WallMode, cast: boolean) {
+  return !(cast && walls === "none");
 }
 
 /** Draws the edge of the field in the colour of the walls in effect, so that a player sees which they are. */
@@ -1978,6 +1989,7 @@ export default function Field({
   walls,
   boxed = false,
   teams = false,
+  cast = false,
   mark = null,
   onPoint
 }: Props) {
@@ -1999,8 +2011,8 @@ export default function Field({
   const flashed = useRef<Flash | null>(null);
   const { width, height } = useCanvasSize(canvas, boxed);
   // What to draw is kept where the drawing of each frame finds the latest of it
-  const scene = useRef({ field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams });
-  scene.current = { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams };
+  const scene = useRef({ field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast });
+  scene.current = { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
   const point = (event: React.MouseEvent<HTMLCanvasElement>) => {
@@ -2024,7 +2036,8 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams } = scene.current;
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast } =
+        scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
         tails.current.clear();
@@ -2110,7 +2123,7 @@ export default function Field({
       if (bubbles) drawBubbles(context, seen, bubbles);
       context.restore();
       drawWind(context, field, layout, wind ?? field.wind);
-      drawEdge(context, field, layout, walls ?? field.walls);
+      if (edgeShown(walls ?? field.walls, cast)) drawEdge(context, field, layout, walls ?? field.walls);
       frame = window.requestAnimationFrame(draw);
     };
     draw();

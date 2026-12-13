@@ -54,6 +54,15 @@ A hotseat game needs a screen and phones that reach the same frontend and backen
 - Phones allow some features (keeping the screen awake, vibration) only on HTTPS pages. For those, use a tunnel such as ngrok, or a preview of a pull request.
 - The previews of pull requests use the production backend. A change in the protocol works in a preview only after the backend has been deployed from `main`.
 
+## Casting the big screen to a TV
+
+The big screen of a hotseat game can be shown on a TV with Chromecast or Google TV.
+
+- Open the game in Chrome on a computer that is in the same network as the TV, and press Cast (in the lobby, in the shop or on the bar of a round). Chrome asks which device to cast to.
+- The TV shows the game, and the computer becomes its remote control: start the game, remove players, the System Menu, the sound, New game and Stop casting are there. The players join with their phones as before, by the QR code on the TV or on the computer.
+- It works only from Chrome on a computer, and from an HTTPS page or `localhost`. Chrome on Android cannot cast a page and has no Cast button, and iPhones cannot cast a page at all.
+- Chrome sends the page to the TV as a video, so a flight is not quite as smooth there as on the computer. Keep the computer on and the tab open while the game is cast; a reload of the tab finds the cast again.
+
 ## Frontend and backend
 
 The frontend and the backend are deployed separately: the frontend is a static site in GitHub Pages ([scorch.mobile](https://scorch.mobile)) and the backend is a web service in [Render.com](https://render.com). The frontend keeps a connection to the WebSocket API open, and the light in the top right corner tells whether there is one.

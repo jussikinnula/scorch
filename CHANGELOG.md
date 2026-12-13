@@ -12,6 +12,15 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.86.0 – 2026-12-13
+
+### Added
+
+- The big screen of a hotseat game can be cast to a TV with Chromecast or Google TV, from Chrome on a computer: press Cast in the lobby, in the shop or during a round.
+- While the game is on the TV, the computer is its remote control: start the game, remove players, the System Menu, New game and Stop casting are there, and the music and sounds play on the TV.
+- On the TV the field fills the whole screen, with no buttons on it, and whose turn it is is written in its top left corner.
+- A computer that is reloaded while it casts finds the TV again and goes on as its remote control.
+
 ## 0.85.0 – 2026-12-13
 
 ### Changed
