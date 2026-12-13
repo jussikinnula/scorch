@@ -1,6 +1,6 @@
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
   Backend,
@@ -139,6 +139,8 @@ describe("a hotseat game", () => {
       fireEvent.click(screen.getByRole("button", { name: "Start the game" }));
 
       const turn = await screen.findByRole("status", { name: "Turn" }, FIND);
+      // In the bar under the field, where it covers neither the field nor a switch (#255)
+      expect(turn.closest(".game__bar")).not.toBeNull();
       const first = turn.textContent!.startsWith("Ann") ? 0 : 1;
       await vi.waitFor(() => expect(turn).toHaveTextContent(/^(Ann|Bob)4[45]$/), FIND);
 
@@ -305,6 +307,9 @@ describe("a hotseat game", () => {
     });
 
     it("shows who won a round and the game, and goes back to the lobby for a new game", async () => {
+      // A browser that can show the page on the whole screen, so that the switch of it is there
+      Object.defineProperty(document, "fullscreenEnabled", { configurable: true, value: true });
+      onTestFinished(() => void Reflect.deleteProperty(document, "fullscreenEnabled"));
       await start(false, () => {
         for (let rounds = 10; rounds > 1; rounds--)
           fireEvent.click(screen.getByRole("button", { name: "Fewer rounds" }));
@@ -319,6 +324,14 @@ describe("a hotseat game", () => {
       fireEvent.click(screen.getByRole("button", { name: "Start the game" }));
       const field = await screen.findByRole("img", { name: "The playing field" }, FIND);
       expect(field.closest(".big-screen")).not.toBeNull();
+      // The field has its own box and the bar a row of its own under it, with the switches of the page header,
+      // which is hidden in a round (index.css): nothing on the bar covers the field (#255)
+      expect(field).toHaveClass("field--boxed");
+      const bar = field.closest(".big-screen")!.querySelector<HTMLElement>(".game__bar")!;
+      expect(within(bar).getByRole("button", { name: "Menu" })).toBeInTheDocument();
+      expect(within(bar).getByRole("group", { name: "Sound" })).toBeInTheDocument();
+      expect(within(bar).getByRole("button", { name: /^Look: / })).toBeInTheDocument();
+      expect(within(bar).getByRole("button", { name: "Full screen" })).toBeInTheDocument();
 
       // Bob fires straight up, and the shot comes down on his own tank
       bob.send({ type: "weapon", weapon: "baby-nuke" });
