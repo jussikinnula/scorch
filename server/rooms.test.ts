@@ -2,11 +2,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  AGAIN_TIME,
   DEFAULT_MAX_PLAYERS,
   FieldState,
   JOIN_CODE_LENGTH,
   MAX_NAME_LENGTH,
   MAX_WRONG_CODES,
+  ROUND_PAUSE,
   RoomState,
   ServerMessage,
   SHOTS_INTERVAL,
@@ -151,7 +153,8 @@ describe("Rooms", () => {
         shop: null,
         host: null,
         public: false,
-        startsIn: null
+        startsIn: null,
+        again: null
       });
       expect(last(screen, "token")).toEqual({
         type: "token",
@@ -2081,7 +2084,8 @@ describe("Rooms", () => {
         { type: "error", code: "wrong-phase", re: "fire" },
         { type: "error", code: "wrong-phase", re: "aim" }
       ]);
-      vi.advanceTimersByTime(60000);
+      // The results stay while the players choose whether to play again (issue 263)
+      vi.advanceTimersByTime(20000);
       expect(state(ann).phase).toBe("finished");
 
       rooms.handle(ann, { type: "lobby" });
@@ -4788,6 +4792,171 @@ describe("Rooms", () => {
       expect(last(bob, "rooms").rooms[0].settings.teams).toBe("vicious");
       rooms.handle(bob, { type: "join", token: last(ann, "token").token, name: "Bob" });
       expect(state(ann).players.map((player) => player.team)).toEqual([0, 1]);
+    });
+  });
+
+  describe("playing again after a hotseat game", () => {
+    /** A hotseat game of one round of Ann, Bob and Cid, which Cid wins: the results are shown when it returns. */
+    const finishGame = () => {
+      const screen = createRoom();
+      const players = ["Ann", "Bob", "Cid"].map((name) => joinRoom(screen, name));
+      rooms.handle(screen, {
+        type: "settings",
+        settings: { ...defaultSettings(), rounds: 1, turns: "live", tunnelling: false, cash: 10000 }
+      });
+      rooms.handle(screen, { type: "start" });
+      for (const who of players.slice(0, 2)) {
+        rooms.handle(who, { type: "weapon", weapon: "baby-nuke" });
+        rooms.handle(who, { type: "aim", angle: 90, power: 100 });
+        rooms.handle(who, { type: "fire" });
+        untilStill();
+      }
+      vi.advanceTimersByTime(ROUND_PAUSE);
+      expect(state(screen)).toMatchObject({ phase: "finished", again: { time: AGAIN_TIME, chosen: [] } });
+      return { screen, players };
+    };
+
+    it("counts down the time to choose for everyone, and starts a fresh game with the same settings when it is out", () => {
+      const { screen, players } = finishGame();
+      const [ann, bob, cid] = players;
+      const settings = state(screen).settings;
+      expect(state(screen).players.map((player) => player.wins)).toEqual([0, 0, 1]);
+      rooms.handle(ann, { type: "again" });
+      rooms.handle(cid, { type: "again" });
+      // Everyone sees who has chosen, and the same time
+      vi.advanceTimersByTime(10000);
+      rooms.handle(cid, { type: "again" });
+      for (const who of [screen, ann, bob]) {
+        expect(state(who).again?.chosen).toEqual([0, 2]);
+        expect(state(who).again?.time).toBeGreaterThan(AGAIN_TIME - 10100);
+        expect(state(who).again?.time).toBeLessThanOrEqual(AGAIN_TIME - 10000);
+      }
+
+      vi.advanceTimersByTime(AGAIN_TIME - 10000);
+      // Bob did not choose: he is not in the room any more, and his phone is told so
+      expect(errors(bob).pop()).toEqual({ type: "error", code: "left-out" });
+      rooms.handle(bob, { type: "aim", angle: 10 });
+      expect(errors(bob).pop()).toEqual({ type: "error", code: "not-allowed", re: "aim" });
+      // The new game is a game of its own: from the first round, with the money of the start and no wins
+      expect(state(screen)).toMatchObject({ phase: "playing", round: 1, settings, again: null });
+      expect(state(screen).players.map(({ name, wins, money }) => ({ name, wins, money }))).toEqual([
+        { name: "Ann", wins: 0, money: 10000 },
+        { name: "Cid", wins: 0, money: 10000 }
+      ]);
+      expect(last(screen, "field").field.tanks.map((tank) => tank.id)).toEqual([0, 2]);
+      expect(state(ann)).toMatchObject({ phase: "playing", round: 1 });
+      expect(errors(ann)).toEqual([]);
+    });
+
+    it("starts the next game at once when everyone has chosen", () => {
+      const { screen, players } = finishGame();
+      for (const who of players.slice(0, 2)) rooms.handle(who, { type: "again" });
+      expect(state(screen)).toMatchObject({ phase: "finished", again: { chosen: [0, 1] } });
+      rooms.handle(players[2], { type: "again" });
+      expect(state(screen)).toMatchObject({ phase: "playing", round: 1, again: null });
+      expect(state(screen).players.map((player) => player.name)).toEqual(["Ann", "Bob", "Cid"]);
+      for (const who of players) expect(errors(who)).toEqual([]);
+    });
+
+    it("goes back to the lobby with fewer than two who chose, where new players can join", () => {
+      const { screen, players } = finishGame();
+      rooms.handle(players[1], { type: "again" });
+      vi.advanceTimersByTime(AGAIN_TIME);
+      expect(state(screen)).toMatchObject({ phase: "lobby", round: 0, again: null, players: [{ name: "Bob" }] });
+      expect(errors(players[0]).pop()).toEqual({ type: "error", code: "left-out" });
+      expect(errors(players[2]).pop()).toEqual({ type: "error", code: "left-out" });
+      const dee = joinRoom(screen, "Dee");
+      expect(errors(dee)).toEqual([]);
+      // The newcomer gets the lowest free number, as in any lobby
+      expect(state(screen).players.map((player) => player.name)).toEqual(["Dee", "Bob"]);
+    });
+
+    it("goes back to an empty lobby when nobody chose", () => {
+      const { screen } = finishGame();
+      vi.advanceTimersByTime(AGAIN_TIME);
+      expect(state(screen)).toMatchObject({ phase: "lobby", players: [] });
+      expect(rooms.size).toBe(1);
+    });
+
+    it("does not wait for a player who leaves during the countdown, nor take one into the next game", () => {
+      const { screen, players } = finishGame();
+      const [ann, bob, cid] = players;
+      rooms.handle(ann, { type: "again" });
+      rooms.handle(bob, { type: "again" });
+      // Cid won and leaves: the result stays, and the two others have chosen, so the next game starts
+      rooms.handle(cid, { type: "leave" });
+      expect(state(screen)).toMatchObject({ phase: "playing", round: 1 });
+      expect(state(screen).players.map((player) => player.name)).toEqual(["Ann", "Bob"]);
+      expect(errors(cid)).toEqual([]);
+    });
+
+    it("keeps the result of a player who left during the countdown until the next game, and refuses its choice", () => {
+      const { screen, players } = finishGame();
+      const [ann, bob, cid] = players;
+      rooms.handle(bob, { type: "leave" });
+      expect(state(screen)).toMatchObject({ phase: "finished", again: { chosen: [] } });
+      expect(state(screen).players).toHaveLength(3);
+      rooms.handle(bob, { type: "again" });
+      expect(errors(bob).pop()).toEqual({ type: "error", code: "not-allowed", re: "again" });
+      rooms.handle(ann, { type: "again" });
+      rooms.handle(cid, { type: "again" });
+      expect(state(screen).players.map((player) => player.name)).toEqual(["Ann", "Cid"]);
+      expect(state(screen).phase).toBe("playing");
+    });
+
+    it("waits for a player whose phone is away, until the time is out", () => {
+      const { screen, players } = finishGame();
+      const [ann, bob, cid] = players;
+      rooms.disconnect(cid);
+      rooms.handle(ann, { type: "again" });
+      rooms.handle(bob, { type: "again" });
+      expect(state(screen).phase).toBe("finished");
+      // Back in time, the phone can still choose
+      const { room, playerKey } = last(cid, "joined");
+      const back = member("Cid again");
+      rooms.handle(back, { type: "resume", room, playerKey });
+      expect(state(back).again?.chosen).toEqual([0, 1]);
+      rooms.handle(back, { type: "again" });
+      expect(state(screen)).toMatchObject({ phase: "playing", round: 1 });
+      expect(state(screen).players).toHaveLength(3);
+    });
+
+    it("refuses the choice outside the countdown, and keeps the screen's New game as it was", () => {
+      const { screen, players } = finishGame();
+      const [ann] = players;
+      rooms.handle(screen, { type: "again" });
+      expect(errors(screen).pop()).toEqual({ type: "error", code: "not-allowed", re: "again" });
+      rooms.handle(ann, { type: "again" });
+      // New game from the screen: everyone who is in the room goes to the lobby, whether they chose or not
+      rooms.handle(screen, { type: "lobby" });
+      expect(state(screen)).toMatchObject({ phase: "lobby", again: null });
+      expect(state(screen).players).toHaveLength(3);
+      rooms.handle(ann, { type: "again" });
+      expect(errors(ann).pop()).toEqual({ type: "error", code: "wrong-phase", re: "again" });
+      // The countdown that was stopped does nothing any more
+      vi.advanceTimersByTime(AGAIN_TIME);
+      expect(state(screen)).toMatchObject({ phase: "lobby" });
+      expect(state(screen).players).toHaveLength(3);
+      for (const who of players) expect(errors(who).filter((error) => error.code === "left-out")).toEqual([]);
+    });
+
+    it("is not in an online room, whose host takes it back to the lobby", () => {
+      const ann = member("Ann");
+      rooms.handle(ann, {
+        type: "create",
+        mode: "online",
+        name: "Ann",
+        public: false,
+        settings: { ...defaultSettings(), rounds: 1, turns: "live" }
+      });
+      const bob = member("Bob");
+      rooms.handle(bob, { type: "join", token: last(ann, "token").token, name: "Bob" });
+      rooms.handle(ann, { type: "start" });
+      rooms.handle(bob, { type: "leave" });
+      vi.advanceTimersByTime(ROUND_PAUSE);
+      expect(state(ann)).toMatchObject({ phase: "finished", again: null });
+      rooms.handle(ann, { type: "again" });
+      expect(errors(ann).pop()).toEqual({ type: "error", code: "wrong-phase", re: "again" });
     });
   });
 

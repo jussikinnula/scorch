@@ -965,6 +965,17 @@ a.button {
   font-size: 1.5rem;
 }
 
+/* The time to choose Play again on the phones, on the results of a hotseat game: big enough to read across a room */
+.again {
+  margin: 0 0 2rem;
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.again__time {
+  font-weight: 700;
+}
+
 /* The fire button, on the phone */
 
 .fire {
@@ -1047,6 +1058,11 @@ a.button {
 
 .controller__end .controller__leave {
   margin: 0 0 0 auto;
+}
+
+.controller__again {
+  margin-top: 1.5rem;
+  font-variant-numeric: tabular-nums;
 }
 
 /* The choice of the weapon, on the phone */

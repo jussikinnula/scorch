@@ -62,4 +62,40 @@ describe("the remote control of a cast", () => {
     fireEvent.click(screen.getByRole("link", { name: "Start a new game" }));
     expect(onStop).toHaveBeenCalledTimes(1);
   });
+
+  it("tells the time to choose Play again, as the TV does, and keeps New game", () => {
+    const player = (id: number, name: string, wins: number) => ({
+      id,
+      name,
+      connected: true,
+      wins,
+      money: 0,
+      score: 0,
+      interest: 0,
+      tank: "tank" as const,
+      team: 0
+    });
+    const onCommand = vi.fn();
+    render(
+      <CastRemote
+        state={room({
+          phase: "finished",
+          settings: { ...defaultSettings(), rounds: 1 },
+          players: [player(1, "Ann", 1), player(2, "Bob", 0)],
+          again: { time: 12000, chosen: [2] }
+        })}
+        token="abcdef"
+        connected
+        problem={null}
+        onCommand={onCommand}
+        onStop={() => {}}
+      />
+    );
+    expect(screen.getByText("Ann wins the game")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Play again" })).toHaveTextContent(
+      "The next game starts in 12 s with those who choose Play again on their phones. In it: Bob."
+    );
+    fireEvent.click(screen.getByRole("button", { name: "New game" }));
+    expect(onCommand).toHaveBeenCalledWith({ type: "lobby" });
+  });
 });

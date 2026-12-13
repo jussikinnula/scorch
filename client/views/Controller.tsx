@@ -91,13 +91,14 @@ export interface Targeting {
 const SHIELDS = ACCESSORIES.filter((accessory) => accessory.kind === "shield");
 
 /** Why this device cannot be a controller of the room. */
-type Problem = "not-player" | "no-room" | "restarted" | "replaced";
+type Problem = "not-player" | "no-room" | "restarted" | "replaced" | "left-out";
 
 const PROBLEMS: Record<Problem, string> = {
   "not-player": "You are not in this game.",
   "no-room": "This game has ended.",
   restarted: RESTARTED,
-  replaced: "You are playing in another tab or on another device."
+  replaced: "You are playing in another tab or on another device.",
+  "left-out": "The next game started without you."
 };
 
 /** The heading of a game that is over, by how it went for the player. */
@@ -148,6 +149,10 @@ export default function Controller({
   const defending = defense !== null && self !== null && defense.owners.includes(self) && !defense.done.includes(self);
   const turnTime = useCountdown(defense ? defense.time : turn ? turn.time : volley ? volley.time : null, state);
   const shopTime = useCountdown(state?.shop ? state.shop.time : null, state);
+  // At the end of a hotseat game: the time to choose to play again, which the big screen counts down too
+  const again = state?.phase === "finished" ? state.again : null;
+  const againTime = useCountdown(again ? again.time : null, state);
+  const chosen = again !== null && self !== null && again.chosen.includes(self);
   // Ready in the shop, once an ad that may come before it is over: told only if the shop is still open then
   const phase = useRef(state?.phase);
   phase.current = state?.phase;
@@ -282,6 +287,8 @@ export default function Controller({
       if (message.code === "replaced") stop("replaced", false);
       else if (message.code === "no-room") stop(api.restarted ? "restarted" : "no-room");
       else if (message.code === "no-session") stop("not-player");
+      // The next game of a hotseat room started with those who chose to play again, and this player did not
+      else if (message.code === "left-out") stop("left-out");
     }
   });
 
@@ -624,6 +631,11 @@ export default function Controller({
       <section className="view">
         <h2>{PROBLEMS[problem]}</h2>
         {problem !== "replaced" && <p>To join a game, scan the QR code on its screen.</p>}
+        {problem === "left-out" && (
+          <p>
+            <a href="#/">Back to the front page</a>
+          </p>
+        )}
       </section>
     );
   }
@@ -988,11 +1000,23 @@ export default function Controller({
             )}
           </p>
           <Standings players={state.players} scoring={scoring} self={me.id} teams={teams} />
+          {again && (
+            <p className="controller__again" role="status" aria-label="Play again">
+              {chosen
+                ? `You are in the next game. It starts ${againTime ? `in ${againTime} s` : "now"}, or when everyone has chosen.`
+                : `The next game starts ${againTime ? `in ${againTime} s` : "now"} with those who choose to play again.`}
+            </p>
+          )}
         </>
       )}
-      {state.phase === "finished" && endActions ? (
+      {state.phase === "finished" && (endActions || (again && !chosen)) ? (
         <div className="controller__end">
-          {endActions}
+          {endActions ??
+            (again && !chosen && (
+              <button className="button button--primary" onClick={() => api.send({ type: "again" })}>
+                Play again
+              </button>
+            ))}
           <LeaveButton onLeave={leave} />
         </div>
       ) : (

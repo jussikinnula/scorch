@@ -564,6 +564,45 @@ describe("a hotseat game", () => {
       expect(await shownToken()).toHaveLength(6);
     });
 
+    it("counts down Play again on the results, and starts the next game with the players who chose it", async () => {
+      await start(false, () => {
+        for (let rounds = 10; rounds > 1; rounds--)
+          fireEvent.click(screen.getByRole("button", { name: "Fewer rounds" }));
+        chooseLive();
+      });
+      const ann = await join("Ann");
+      const bob = await join("Bob");
+      const cid = await join("Cid");
+      await screen.findByText("3 of 8 players", {}, FIND);
+      fireEvent.click(screen.getByRole("button", { name: "Start the game" }));
+      await screen.findByRole("img", { name: "The playing field" }, FIND);
+      for (const who of [bob, cid]) {
+        who.send({ type: "weapon", weapon: "baby-nuke" });
+        who.send({ type: "aim", angle: 90, power: 100 });
+        who.send({ type: "fire" });
+      }
+      expect(await screen.findByRole("heading", { name: "Ann wins the game" }, { timeout: 12000 })).toBeInTheDocument();
+
+      // The big screen counts down the time the phones have, the server's, and tells who has chosen
+      const status = screen.getByRole("status", { name: "Play again" });
+      expect(status).toHaveTextContent(/The next game starts in (30|29) s with those who choose Play again/);
+      expect(status).toHaveTextContent("Nobody has chosen yet.");
+      ann.send({ type: "again" });
+      await vi.waitFor(() => expect(status).toHaveTextContent("In it: Ann."), FIND);
+      // Its own New game is still there
+      expect(screen.getByRole("button", { name: "New game" })).toBeInTheDocument();
+      bob.send({ type: "again" });
+      await vi.waitFor(() => expect(status).toHaveTextContent("In it: Ann, Bob."), FIND);
+
+      // Cid leaves: everyone who is left has chosen, and the next game starts with them on the same screen
+      cid.send({ type: "leave" });
+      await screen.findByRole("img", { name: "The playing field" }, FIND);
+      expect(screen.queryByRole("heading", { name: "Ann wins the game" })).toBeNull();
+      expect(screen.getByLabelText("Energy of Ann")).toHaveTextContent("100");
+      expect(screen.getByLabelText("Energy of Bob")).toHaveTextContent("100");
+      expect(screen.queryByLabelText("Energy of Cid")).toBeNull();
+    });
+
     it("returns to its room when the page is opened again", async () => {
       await start();
       await join("Ann");

@@ -4,6 +4,7 @@ import { MIN_PLAYERS } from "../../shared/protocol";
 import { teamsInPlay } from "../../shared/teams";
 import Field from "../components/Field";
 import FullScreenButton from "../components/FullScreenButton";
+import AgainStatus from "../components/AgainStatus";
 import PlayerList from "../components/PlayerList";
 import QrCode from "../components/QrCode";
 import Wind from "../components/Wind";
@@ -278,6 +279,8 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
           {state.round} {state.round === 1 ? "round" : "rounds"} played
         </p>
         <Standings players={players} scoring={settings.scoring} teams={teams} />
+        <AgainStatus state={state} />
+        {/* New game takes everyone who is still in the room to the lobby at once, whether they chose or not */}
         {!receiver && (
           <button className="button button--primary" onClick={() => api.send({ type: "lobby" })}>
             New game
