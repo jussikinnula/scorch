@@ -892,9 +892,6 @@ a.button {
 
 .controller__result {
   padding: 0.75rem 1rem;
-  border-radius: 0.5rem;
-  background: #4a3a10;
-  color: var(--text);
 }
 
 /* The energy of the tank, on the phone: a bar with the number on it */
@@ -5045,6 +5042,7 @@ body {
     .controller__turn,
     .game__turn,
     .online__notice,
+    .controller__result,
     .view .lobby__notice,
     .gear__shield,
     .gear__worn,
