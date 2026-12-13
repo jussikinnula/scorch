@@ -128,6 +128,30 @@ describe("the layout of the pages", () => {
     );
   });
 
+  it("sets the capitals of Oxanium in the middle of a line, as high as before, so that keys look centred", () => {
+    const faces = [...css.matchAll(/font-family: "Oxanium";[^}]*\}/g)].map((face) => face[0]);
+    expect(faces).toHaveLength(4);
+    for (const face of faces) {
+      expect(face).toContain("ascent-override: 84.5%;");
+      expect(face).toContain("descent-override: 15.5%;");
+    }
+  });
+
+  it("lifts a key that shows its tip over the field that comes after the bar", () => {
+    expect(rule(".button[data-tip]:is(:hover, :focus-visible)")).toContain("z-index: 31;");
+  });
+
+  it("opens the chosen tab into its page, over the line at the top of it", () => {
+    expect(css).toMatch(/:root :is\(\.settings__tab, \.shop__tab\) \{\s*margin-bottom: -3px;/);
+    expect(css).toMatch(/:root :is\(\.settings__tab--chosen, \.shop__tab--chosen\) \{\s*z-index: 1;/);
+  });
+
+  it("gives the switches at the top of a page 2 px more above and below their words", () => {
+    expect(rule(".app__sound .button,\n.app__full,\n.app__theme")).toMatch(
+      /padding-top: calc\(0\.25rem \+ 2px\);\s*padding-bottom: calc\(0\.25rem \+ 2px\);/
+    );
+  });
+
   it("centres the front page only where it fits, so that its top can always be scrolled to", () => {
     expect(rule(".home")).toMatch(/justify-content: safe center;/);
   });

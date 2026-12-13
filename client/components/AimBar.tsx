@@ -1,5 +1,7 @@
 import React, { useEffect, useRef } from "react";
 
+import { TurnIcon } from "./Icons";
+
 import { MAX_ANGLE, MIN_ANGLE, MIN_POWER } from "../../shared/protocol";
 
 interface Props {
@@ -32,7 +34,7 @@ function HoldButton({
 }: {
   label: string;
   onStep: (held: number) => void;
-  children: string;
+  children: React.ReactNode;
   disabled: boolean;
 }) {
   const timers = useRef<{ delay?: number; repeat?: number }>({});
@@ -107,7 +109,7 @@ export default function AimBar({ angle, power, maxPower, disabled = false, onCha
       </div>
       <div className="bar__group" role="group" aria-label="Turret">
         <HoldButton disabled={disabled} label="Turn the turret left" onStep={() => turn(1)}>
-          ↺
+          <TurnIcon way="left" />
         </HoldButton>
         <span className="bar__value">
           <small>Angle</small>
@@ -117,7 +119,7 @@ export default function AimBar({ angle, power, maxPower, disabled = false, onCha
           </output>
         </span>
         <HoldButton disabled={disabled} label="Turn the turret right" onStep={() => turn(-1)}>
-          ↻
+          <TurnIcon way="right" />
         </HoldButton>
       </div>
     </>

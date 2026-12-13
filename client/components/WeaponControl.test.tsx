@@ -18,6 +18,15 @@ describe("WeaponControl", () => {
     expect(screen.queryByRole("radiogroup")).toBeNull();
   });
 
+  it("writes the infinity of a weapon there is no end of in a font that has it, so that it can be read", () => {
+    render(<WeaponControl selected="baby-missile" counts={counts} onSelect={() => {}} />);
+    const button = screen.getByRole("button", { name: "Weapon" });
+    expect(button.querySelector(".arms__left--endless")).toHaveTextContent("∞");
+    fireEvent.click(button);
+    expect(document.querySelectorAll(".arms__list .arms__left--endless")).toHaveLength(1);
+    expect(document.querySelectorAll(".arms__list .arms__left:not(.arms__left--endless)")).toHaveLength(2);
+  });
+
   it("lists only the weapons the player has, each with its icon, and the chosen one is checked", () => {
     render(<WeaponControl selected="missile" counts={counts} onSelect={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Weapon" }));

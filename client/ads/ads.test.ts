@@ -1,6 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createAdBreaks, hasPrivacyChoices, LONGEST_AD, loadAds, SHOPS_BETWEEN_ADS, WAIT_FOR_AD } from "./ads";
+import {
+  createAdBreaks,
+  hasPrivacyChoices,
+  LONGEST_AD,
+  loadAds,
+  SHOPS_BETWEEN_ADS,
+  showPrivacyChoices,
+  WAIT_FOR_AD,
+  WAIT_FOR_CHOICES
+} from "./ads";
 import { NO_ADS } from "./config";
 
 const ON = { client: "ca-pub-1", slot: "42", interstitials: true };
@@ -108,5 +117,43 @@ describe("a full-screen ad after the shop", () => {
     vi.advanceTimersByTime(LONGEST_AD);
     expect(done).toHaveBeenCalledTimes(SHOPS_BETWEEN_ADS);
     expect(silence).toHaveBeenLastCalledWith(false);
+  });
+});
+
+describe("the privacy choices", () => {
+  /** A timer that runs only when told to, and the window that the consent script would fill. */
+  function setup() {
+    let late: (() => void) | undefined;
+    const timer = vi.fn((run: () => void) => (late = run));
+    const win: { googlefc?: NonNullable<Window["googlefc"]> } = {};
+    return { timer, win, late: () => late!() };
+  }
+
+  it("open the consent message again, when it is in use on the page", async () => {
+    const { timer, win, late } = setup();
+    const shown = showPrivacyChoices(timer, win);
+    expect(timer).toHaveBeenCalledWith(expect.any(Function), WAIT_FOR_CHOICES);
+    const show = vi.fn();
+    win.googlefc = { ...win.googlefc, showRevocationMessage: show, getConsentStatus: () => 1 };
+    // The script of Google reads its queue when it has loaded
+    (win.googlefc.callbackQueue![0] as () => void)();
+    late();
+    await expect(shown).resolves.toBe(true);
+    expect(show).toHaveBeenCalledOnce();
+  });
+
+  it("tell that they did not open when the script never came, as with a blocker of ads", async () => {
+    const { timer, win, late } = setup();
+    const shown = showPrivacyChoices(timer, win);
+    late();
+    await expect(shown).resolves.toBe(false);
+  });
+
+  it("tell that they did not open when no consent message is in use, so that the consent is unknown", async () => {
+    const { timer, win } = setup();
+    const shown = showPrivacyChoices(timer, win);
+    win.googlefc = { ...win.googlefc, showRevocationMessage: vi.fn(), getConsentStatus: () => 0 };
+    (win.googlefc.callbackQueue![0] as () => void)();
+    await expect(shown).resolves.toBe(false);
   });
 });

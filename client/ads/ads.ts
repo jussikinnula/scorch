@@ -7,7 +7,7 @@ declare global {
     /** The queue of AdSense: banners, and the ad breaks and the configuration of the H5 Games Ads. */
     adsbygoogle?: unknown[];
     /** The consent message of Google (Privacy & messaging), which the script of AdSense brings. */
-    googlefc?: { callbackQueue?: unknown[]; showRevocationMessage?: () => void };
+    googlefc?: { callbackQueue?: unknown[]; showRevocationMessage?: () => void; getConsentStatus?: () => number };
   }
 }
 
@@ -54,10 +54,32 @@ export function hasPrivacyChoices(config: AdsConfig = ADS) {
   return config.client !== "";
 }
 
-/** Opens the consent message of Google again, so that the choices made in it can be changed. */
-export function showPrivacyChoices() {
-  const fc = (window.googlefc ??= {});
-  (fc.callbackQueue ??= []).push(() => window.googlefc?.showRevocationMessage?.());
+/** How long the consent message has to open before the page says it cannot, in milliseconds. */
+export const WAIT_FOR_CHOICES = 2000;
+
+/** ConsentStatusEnum.UNKNOWN of the consent message: no choice has been asked for. */
+const UNKNOWN_CONSENT = 0;
+
+/**
+ * Opens the consent message of Google again, so that the choices made in it can be changed. Tells whether it
+ * opened, as there are two ways for it not to, and the button would seem to do nothing: a blocker of ads (Brave's
+ * shields, for example) stops the script that brings it, so that the queue is never read; or no consent message is
+ * in use for the page in the account (Privacy & messaging), so that the consent stays unknown and there is nothing
+ * to open again.
+ */
+export function showPrivacyChoices(
+  setTimer: (run: () => void, ms: number) => unknown = setTimeout,
+  win: Pick<Window, "googlefc"> = window
+): Promise<boolean> {
+  return new Promise((resolve) => {
+    const fc = (win.googlefc ??= {});
+    (fc.callbackQueue ??= []).push(() => {
+      const fc = win.googlefc;
+      fc?.showRevocationMessage?.();
+      resolve(Boolean(fc?.showRevocationMessage) && (fc?.getConsentStatus?.() ?? UNKNOWN_CONSENT) !== UNKNOWN_CONSENT);
+    });
+    setTimer(() => resolve(false), WAIT_FOR_CHOICES);
+  });
 }
 
 interface AdBreaksOptions {

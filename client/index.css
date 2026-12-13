@@ -1486,6 +1486,14 @@ a.button {
   touch-action: none;
 }
 
+/* The arrows that turn the turret are drawn, as high as a line of the key, so that the key is no higher than + */
+.bar__step .icon {
+  display: block;
+  width: 1.2em;
+  height: 0.8em;
+  margin: 0.2em auto;
+}
+
 .bar__value {
   display: flex;
   flex-direction: column;
@@ -1660,11 +1668,16 @@ a.button {
 /* The text font: Oxanium, a font of our own time in place of the DOS font of the original (issue 218). Its
    medium weight is the regular one here, as it is sturdier on the metal, and its bold is the bold. The second
    file of each weight has the letters of the names of Central Europe, and is fetched only when one is written. */
+/* Oxanium is set with its capitals in the middle of the line: its own ascent (79%) and descent (21%) leave them
+   5.5% of the size too high in a line as high as its letters, so that the words, + and − of a key looked lifted.
+   The two still make the whole size, so no line is higher or lower than before */
 @font-face {
   font-family: "Oxanium";
   src: url("./assets/fonts/oxanium-500.woff2") format("woff2");
   font-weight: 400 500;
   font-display: swap;
+  ascent-override: 84.5%;
+  descent-override: 15.5%;
   unicode-range:
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
     U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
@@ -1675,6 +1688,8 @@ a.button {
   src: url("./assets/fonts/oxanium-500-ext.woff2") format("woff2");
   font-weight: 400 500;
   font-display: swap;
+  ascent-override: 84.5%;
+  descent-override: 15.5%;
   unicode-range:
     U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F,
     U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
@@ -1685,6 +1700,8 @@ a.button {
   src: url("./assets/fonts/oxanium-700.woff2") format("woff2");
   font-weight: 600 700;
   font-display: swap;
+  ascent-override: 84.5%;
+  descent-override: 15.5%;
   unicode-range:
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
     U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
@@ -1695,6 +1712,8 @@ a.button {
   src: url("./assets/fonts/oxanium-700-ext.woff2") format("woff2");
   font-weight: 600 700;
   font-display: swap;
+  ascent-override: 84.5%;
+  descent-override: 15.5%;
   unicode-range:
     U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F,
     U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
@@ -2169,6 +2188,13 @@ input::placeholder {
 }
 
 /* The switches of this device at the top of the pages: the sound and the whole screen */
+.app__sound .button,
+.app__full,
+.app__theme {
+  padding-top: calc(0.25rem + 2px);
+  padding-bottom: calc(0.25rem + 2px);
+}
+
 .app__tools {
   display: flex;
   align-items: center;
@@ -2575,7 +2601,7 @@ input::placeholder {
 
   .app__sound .button,
   .app__full {
-    padding: 0.25rem 0.4rem;
+    padding: calc(0.25rem + 2px) 0.4rem;
     font-size: 0.75rem;
     white-space: nowrap;
   }
@@ -2603,7 +2629,7 @@ input::placeholder {
 .bar .bar__turn {
   flex: 1 1 6rem;
   min-width: 0;
-  padding: 0.2rem 0.5rem;
+  padding: 0.45rem 0.9rem;
   overflow: hidden;
   text-align: center;
   text-overflow: ellipsis;
@@ -2870,14 +2896,28 @@ input::placeholder {
   max-width: 70ch;
 }
 
-/* The way back from a page is a button like the others, at the end of the page */
-.view .view__back {
-  max-width: none;
+/* The way back from a page is in its top right corner, beside its name, in each way to play: smaller than the
+   buttons of the page, which are what it is for. On a narrow screen it goes under the name when they do not fit */
+.lobby__top {
+  flex-wrap: wrap;
+}
+
+.lobby__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-left: auto;
+}
+
+.lobby__create {
   margin: 1.25rem 0 0;
 }
 
-.changelog .view__back {
-  margin: 0;
+.lobby__top .view__back {
+  padding: 0.4rem 0.9rem;
+  font-size: 0.85rem;
 }
 
 /* The energy of the player's own tank runs down to what is left, as the bar over the tank does */
@@ -3100,6 +3140,12 @@ select option,
   visibility: visible;
 }
 
+/* A key that shows its tip is lifted over the field: the filter of the look makes each key a layer of its own,
+   and the tip would otherwise go under the field that comes after the bar */
+.button[data-tip]:is(:hover, :focus-visible) {
+  z-index: 31;
+}
+
 @media (hover: hover) {
   .button[data-tip]:hover::after {
     opacity: 1;
@@ -3180,6 +3226,16 @@ select option,
 
 .arms__left {
   white-space: nowrap;
+}
+
+/* The infinity of the weapons there is no end of: Oxanium has no such sign, and the font of the original has it
+   only as a few pixels, so it is taken from the font of the system, a little larger */
+.arms__left--endless {
+  font-family: system-ui, sans-serif;
+  font-size: 1.3em;
+  font-weight: 400;
+  line-height: 0;
+  vertical-align: -0.05em;
 }
 
 .arms__away {
@@ -4329,7 +4385,6 @@ select option,
 /* On a wide window the name, the tank and the button that starts the game are a column beside the settings,
    which have the whole height there: under each other they do not fit a window of 16:9 */
 @media (min-width: 1200px) and (min-height: 34rem) {
-  /* The way back is beside the name of the page, not under the settings */
   .view:not(.home):has(.setup__choices) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -4342,17 +4397,6 @@ select option,
   .view:has(.setup__choices) > :not(h2, .view__back) {
     grid-column: 1 / -1;
     align-self: stretch;
-  }
-
-  .view:has(.setup__choices) > .view__back {
-    grid-row: 1;
-    grid-column: 2;
-    margin: 0;
-  }
-
-  .view:has(.setup__choices) > .view__back .button {
-    padding: 0.4rem 0.9rem;
-    font-size: 0.85rem;
   }
 
   .view .home__online:has(.setup__choices) {
@@ -5152,6 +5196,25 @@ body {
     inset 1px 0 0 var(--ui-line-soft),
     inset -1px 0 0 var(--ui-line-soft);
   color: var(--ui-text);
+}
+
+/* The chosen tab is open into its page, as tabs are: it lies over the line at the top of the page, which is drawn
+   inside the page's border of 2px. All tabs come down over them, so that a tab is no higher when it is chosen */
+:root :is(.settings__tab, .shop__tab) {
+  margin-bottom: -3px;
+}
+
+:root :is(.settings__tab--chosen, .shop__tab--chosen) {
+  z-index: 1;
+}
+
+/* The arrow of the chosen tab has room of its own before the name, not on the edge of the tab */
+:root .settings__tab {
+  padding-left: 1.1rem;
+}
+
+:root .settings__tab::before {
+  left: 0.45rem;
 }
 
 :root :is(.settings__page, .shop__pages) {

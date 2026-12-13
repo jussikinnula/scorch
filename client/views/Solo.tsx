@@ -6,7 +6,6 @@ import LobbySettings from "../components/LobbySettings";
 import TankPicker from "../components/TankPicker";
 import { TeamPicker } from "../components/TeamMark";
 import { loadTank, saveTank } from "../session";
-import { toHash } from "../routes";
 import AdBanner from "../components/AdBanner";
 import { useMusic } from "../sound/sound";
 import { COMPUTER_KINDS, ComputerChoice, KIND_NAMES } from "../solo/aim";
@@ -19,6 +18,7 @@ import {
   defaultComputerOptions
 } from "../solo/match";
 import Play from "./Play";
+import ViewTop from "../components/ViewTop";
 
 /** What an opponent can be: the kinds of the original from the weakest to the strongest, and Unknown, which does not tell. */
 const CHOICES: ComputerChoice[] = [...COMPUTER_KINDS, "unknown"];
@@ -180,7 +180,7 @@ export default function Solo() {
 
   return (
     <section className="view lobby">
-      <h2>Single player</h2>
+      <ViewTop title="Single player" />
       <form
         className="home__online"
         onSubmit={(event) => {
@@ -227,11 +227,6 @@ export default function Solo() {
         </div>
       </form>
       <AdBanner />
-      <p className="view__back">
-        <a className="button" href={toHash({ view: "home" })}>
-          Back to the front page
-        </a>
-      </p>
     </section>
   );
 }

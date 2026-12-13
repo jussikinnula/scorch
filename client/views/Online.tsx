@@ -7,6 +7,7 @@ import { takeNotice } from "../notice";
 import { toHash } from "../routes";
 import AdBanner from "../components/AdBanner";
 import TornCorner from "../components/TornCorner";
+import ViewTop from "../components/ViewTop";
 
 interface Props {
   api: Api;
@@ -48,12 +49,7 @@ export default function Online({ api }: Props) {
     <section className="view lobby">
       {/* A plate of a few that is torn at a corner, with a spark now and then (issue 220) */}
       <TornCorner />
-      <div className="lobby__top">
-        <h2>Online games</h2>
-        <a className="button button--primary" href={toHash({ view: "new" })}>
-          Create a game
-        </a>
-      </div>
+      <ViewTop title="Online games" />
       {notice && (
         <p className="lobby__notice" role="status">
           {notice}
@@ -112,12 +108,13 @@ export default function Online({ api }: Props) {
           Connecting to the server… If it has been asleep, waking it up can take a minute.
         </p>
       )}
-      <AdBanner />
-      <p className="view__back">
-        <a className="button" href={toHash({ view: "home" })}>
-          Back to the front page
+      {/* Where the way back was before it went to the top right corner, as on the pages of the other ways to play */}
+      <p className="lobby__create">
+        <a className="button button--primary" href={toHash({ view: "new" })}>
+          Create a game
         </a>
       </p>
+      <AdBanner />
     </section>
   );
 }

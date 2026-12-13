@@ -3,8 +3,9 @@ import React, { FormEvent, useRef, useState } from "react";
 import { defaultSettings, RoomSettings } from "../../shared/protocol";
 import LobbySettings from "../components/LobbySettings";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
-import { navigate, toHash } from "../routes";
+import { navigate } from "../routes";
 import { saveHostKey } from "../session";
+import ViewTop from "../components/ViewTop";
 
 interface Props {
   api: Api;
@@ -59,7 +60,7 @@ export default function HotseatSetup({ api }: Props) {
 
   return (
     <section className="view lobby">
-      <h2>New hotseat game</h2>
+      <ViewTop title="New hotseat game" />
       {problem && (
         <p className="error" role="alert">
           {problem}
@@ -78,11 +79,6 @@ export default function HotseatSetup({ api }: Props) {
           </button>
         </div>
       </form>
-      <p className="view__back">
-        <a className="button" href={toHash({ view: "home" })}>
-          Back to the front page
-        </a>
-      </p>
     </section>
   );
 }

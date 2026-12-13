@@ -19,9 +19,10 @@ import SoundControls from "../components/SoundControls";
 import TornCorner from "../components/TornCorner";
 import SystemMenu from "../components/SystemMenu";
 import { formatCode } from "../code";
-import { toHash, toUrl } from "../routes";
+import { toUrl } from "../routes";
 import AdBanner from "../components/AdBanner";
 import { loadHostKey, saveHostKey } from "../session";
+import ViewTop from "../components/ViewTop";
 
 interface Props {
   api: Api;
@@ -268,7 +269,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
       </div>
 
       <div className="screen__room">
-        <h2>Waiting for players</h2>
+        <ViewTop title="Waiting for players" />
         <p className="note">
           {players.length} of {settings.maxPlayers} players
           {away > 0 && `, ${away} disconnected`}
@@ -291,11 +292,6 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
           <p className="note">The game starts by itself when the room is full.</p>
         </div>
         <AdBanner />
-        <p className="view__back">
-          <a className="button" href={toHash({ view: "home" })}>
-            Back to the front page
-          </a>
-        </p>
       </div>
     </section>
   );

@@ -12,6 +12,23 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.81.0 – 2026-12-13
+
+### Changed
+
+- Back to the front page is in the top right corner of every page, as in single player, and Create a game is at the bottom of the online games.
+- The chosen settings tab opens into its page without a line under it, and its arrow has room before the name.
+- The switches at the top of the pages have a little more room above and below their words.
+- The turn of the bar has more room around its words.
+
+### Fixed
+
+- The words and the + and − of the keys sit in the middle of the keys, not a little above it.
+- The arrows that turn the turret are drawn in the middle of their keys.
+- The infinity of Baby Missile can be read.
+- The tips of the buttons in a round show over the playing field, not under it.
+- Privacy choices tells when they cannot be opened, instead of doing nothing.
+
 ## 0.80.0 – 2026-12-13
 
 ### Added
