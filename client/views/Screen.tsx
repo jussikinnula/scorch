@@ -14,13 +14,27 @@ import { useCountdown } from "../hooks/useCountdown";
 import { useFieldView } from "../hooks/useFieldView";
 import { useGameAnalytics } from "../hooks/useGameAnalytics";
 import { trackOf } from "../sound/music";
-import { useMusic } from "../sound/sound";
+import { setSound, useMusic, useSound } from "../sound/sound";
 import SoundControls from "../components/SoundControls";
 import TornCorner from "../components/TornCorner";
 import SystemMenu from "../components/SystemMenu";
 import { formatCode } from "../code";
 import { toUrl } from "../routes";
-import { canCast, castProblem, castScreen, isCasting, isCastReceiver, receiveHostKey, stopCasting } from "../cast";
+import {
+  canCast,
+  CastCommand,
+  CastState,
+  castProblem,
+  castScreen,
+  isCasting,
+  isCastReceiver,
+  listenToCaster,
+  sendToCaster,
+  sendToTv,
+  stopCasting
+} from "../cast";
+import CastRemote from "../components/CastRemote";
+import { CastIcon } from "../components/Icons";
 import AdBanner from "../components/AdBanner";
 import { loadHostKey, saveHostKey } from "../session";
 import ViewTop from "../components/ViewTop";
@@ -44,16 +58,22 @@ const PROBLEMS: Record<Problem, string> = {
 /** The big screen of a hotseat game: the lobby with the QR code, and later the playing field. */
 export default function Screen({ api, room, playerTesting = false }: Props) {
   const { state, field, bubbles, action, flying, result, clearTraces } = useFieldView(api, room);
+  // Whether a TV that this computer cast the screen to has taken the room over (issue 248): then the TV is the
+  // screen, and this computer its remote control
+  const [onTv, setOnTv] = useState(false);
+  // The room as the TV shows it, while this computer casts
+  const [remote, setRemote] = useState<CastState | null>(null);
+  // A page cast to a TV has nothing to press: the computer that cast it has all of that
+  const receiver = isCastReceiver();
   // The big screen counts the game for everyone in it
-  useGameAnalytics(state, true);
+  useGameAnalytics(state, !onTv);
   // The big screen plays the music of the game for everyone in the room
   // At the end of a game the big screen celebrates the winner, or plays the music of a draw when there is none
   const outcome = state ? gameOutcome(state.players, state.settings) : null;
   const drawn = state?.phase === "finished" && !outcome?.winner && outcome?.team === null;
-  useMusic(trackOf(state?.phase, drawn ? "draw" : "won", field?.scenery?.sky === "storm"));
+  // While casting, the music is played on the TV
+  useMusic(onTv ? null : trackOf(state?.phase, drawn ? "draw" : "won", field?.scenery?.sky === "storm"));
   const [token, setToken] = useState<string | null>(null);
-  // Whether a TV that this device cast the screen to has taken the room over (issue 248)
-  const [onTv, setOnTv] = useState(false);
   // A page shown on a TV gets its key from the device that started the cast (client/cast.ts)
   const [hostKey, setHostKey] = useState(() => loadHostKey(room));
   const [castNote, setCastNote] = useState<string | null>(null);
@@ -73,31 +93,48 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
     setProblem(reason);
   };
 
+  // On the TV: what the computer that cast this page asks for is done here, as the screen of the room
+  const command = useRef<(command: CastCommand) => void>(() => {});
+  command.current = (wanted) => {
+    if (wanted.type === "clear") clearTraces();
+    else if (wanted.type === "sound") setSound(wanted.settings);
+    else if (wanted.type === "kick") api.send({ type: "kick", id: wanted.id });
+    else api.send({ type: wanted.type });
+  };
   useEffect(() => {
-    if (hostKey || !isCastReceiver()) return;
-    let cancelled = false;
-    void receiveHostKey(room).then((key) => {
-      if (cancelled) return;
-      saveHostKey(room, key);
-      setHostKey(key);
+    if (!receiver) return;
+    return listenToCaster(room, {
+      onKey: (key) => {
+        saveHostKey(room, key);
+        setHostKey(key);
+      },
+      onCommand: (wanted) => command.current(wanted)
     });
-    return () => {
-      cancelled = true;
-    };
-  }, [room, hostKey]);
+  }, [room, receiver]);
+  // On the TV: the computer that cast this page is told how the room is, for its remote control
+  useEffect(() => {
+    if (receiver && state) sendToCaster({ state, token });
+  }, [receiver, state, token]);
+
+  // While casting, the sound of this computer is played on the TV: its choices are sent there when they change
+  const sound = useSound();
+  useEffect(() => {
+    if (onTv) sendToTv({ type: "sound", settings: sound });
+  }, [onTv, sound]);
 
   // Asks for the room whenever there is a connection: at first, and again after the connection was lost
   useEffect(() => {
     if (!api.connected || stopped.current) return;
 
     if (hostKey) api.send({ type: "host", room, hostKey });
-    else if (!isCastReceiver()) stop("not-host");
+    else if (!receiver) stop("not-host");
   }, [api, room, hostKey]);
 
   // Becomes the screen of the room again, when the cast ends here or on the TV
   const takeBack = useRef(() => {});
   takeBack.current = () => {
     setOnTv(false);
+    setRemote(null);
     setCastNote(null);
     stopped.current = false;
     if (api.connected && hostKey) api.send({ type: "host", room, hostKey });
@@ -105,9 +142,12 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
 
   const cast = () => {
     if (!hostKey) return;
-    setCastNote("Choose the TV…");
-    castScreen(toUrl({ view: "screen", room }), room, hostKey, () => takeBack.current()).then(
-      () => setCastNote("Opening the game on the TV…"),
+    setCastNote("Choose a Cast device…");
+    castScreen(toUrl({ view: "screen", room }), room, hostKey, {
+      onEnd: () => takeBack.current(),
+      onState: setRemote
+    }).then(
+      () => setCastNote("Connecting to the TV…"),
       (error: unknown) => setCastNote(castProblem(error))
     );
   };
@@ -115,8 +155,8 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
   useApiMessages(api, (message) => {
     if (message.type === "token") setToken(message.token);
     else if (message.type === "error") {
-      // A TV that this device cast the screen to took the room over. The computer that casts does not play: it
-      // shows how to join, and waits until the cast ends
+      // A TV that this computer cast the screen to took the room over. The computer that casts does not play: it is
+      // the remote control of the TV until the cast ends
       if (message.code === "replaced" && isCasting()) {
         stopped.current = true;
         setOnTv(true);
@@ -130,37 +170,16 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
   });
 
   if (onTv) {
-    const joinUrl = token && toUrl({ view: "join", token });
     return (
-      <section className="view screen big-screen">
-        <div className="screen__join">
-          {joinUrl && (
-            <>
-              <QrCode value={joinUrl} label="QR code for joining the game" />
-              <p className="screen__code">
-                Join at {new URL(document.baseURI).host} with the code <strong>{formatCode(token)}</strong>
-              </p>
-            </>
-          )}
-        </div>
-        <div className="screen__room">
-          <ViewTop title="Shown on the TV" />
-          <p className="note" role="status">
-            The game is on the TV now. The players join with their phones, by the QR code on the TV or here.
-          </p>
-          <div className="screen__controls">
-            <button
-              className="button"
-              onClick={() => {
-                stopCasting();
-                takeBack.current();
-              }}
-            >
-              Stop showing on the TV
-            </button>
-          </div>
-        </div>
-      </section>
+      <CastRemote
+        state={remote?.state ?? state}
+        token={remote?.token ?? token}
+        onCommand={sendToTv}
+        onStop={() => {
+          stopCasting();
+          takeBack.current();
+        }}
+      />
     );
   }
 
@@ -207,9 +226,11 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
           {state.round} {state.round === 1 ? "round" : "rounds"} played
         </p>
         <Standings players={players} scoring={settings.scoring} teams={teams} />
-        <button className="button button--primary" onClick={() => api.send({ type: "lobby" })}>
-          New game
-        </button>
+        {!receiver && (
+          <button className="button button--primary" onClick={() => api.send({ type: "lobby" })}>
+            New game
+          </button>
+        )}
       </section>
     );
   }
@@ -276,11 +297,14 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
         </ul>
         {/* The wind is written in the corner of the field, as in the original */}
         <Wind wind={state.wind} className="visually-hidden" />
-        <div className="game__sound">
-          {/* The host of a hotseat game is its screen: Clear Screen and Mass Kill are here */}
-          <SystemMenu onClear={clearTraces} onMassKill={result ? undefined : () => api.send({ type: "massKill" })} />
-          <SoundControls />
-        </div>
+        {/* On a TV nothing can be pressed: the computer that cast it has these (CastRemote) */}
+        {!receiver && (
+          <div className="game__sound">
+            {/* The host of a hotseat game is its screen: Clear Screen and Mass Kill are here */}
+            <SystemMenu onClear={clearTraces} onMassKill={result ? undefined : () => api.send({ type: "massKill" })} />
+            <SoundControls />
+          </div>
+        )}
         {state.defense && !result && (
           <p className="game__turn" role="status" aria-label="Auto Defense">
             Auto Defense
@@ -337,7 +361,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
                 or open {new URL(document.baseURI).host} and join with the code <strong>{formatCode(token)}</strong>
               </p>
             )}
-            {playerTesting && <TestPhoneButton joinUrl={joinUrl} />}
+            {playerTesting && !receiver && <TestPhoneButton joinUrl={joinUrl} />}
           </>
         ) : (
           <p className="screen__hint">{full ? "The game is full." : "Getting the QR code…"}</p>
@@ -345,7 +369,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
       </div>
 
       <div className="screen__room">
-        <ViewTop title="Waiting for players" />
+        <ViewTop title="Waiting for players" back={!receiver} />
         <p className="note">
           {players.length} of {settings.maxPlayers} players
           {away > 0 && `, ${away} disconnected`}
@@ -353,23 +377,27 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
         <PlayerList
           players={players}
           teams={settings.teams !== "none"}
-          onKick={(player) => api.send({ type: "kick", id: player.id })}
+          onKick={receiver ? undefined : (player) => api.send({ type: "kick", id: player.id })}
         />
 
         {/* The settings were chosen before the game was opened to the players (HotseatSetup), and stay as they are */}
         <div className="screen__controls">
-          <button
-            className="button button--primary"
-            onClick={() => api.send({ type: "start" })}
-            disabled={players.length < MIN_PLAYERS}
-          >
-            Start the game
-          </button>
+          {!receiver && (
+            <button
+              className="button button--primary"
+              onClick={() => api.send({ type: "start" })}
+              disabled={players.length < MIN_PLAYERS}
+            >
+              Start the game
+            </button>
+          )}
           <p className="note">The game starts by itself when the room is full.</p>
-          {canCast() && !isCastReceiver() && (
+          {/* The Cast button, by the guidelines of Google Cast: its icon, and the word Cast */}
+          {canCast() && !receiver && (
             <>
-              <button className="button button--small" onClick={cast}>
-                Show on a TV
+              <button className="button button--small button--pictured" onClick={cast} aria-label="Cast to a TV">
+                <CastIcon />
+                Cast
               </button>
               {castNote && (
                 <p className="note" role="status">

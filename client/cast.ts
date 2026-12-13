@@ -1,11 +1,17 @@
+import type { RoomState } from "../shared/protocol";
+import type { SoundSettings } from "./sound/sound";
+
 /**
- * Showing the big screen of a hotseat game on a TV with the Presentation API (a trial for issue 248).
+ * Casting the big screen of a hotseat game to a TV with the Presentation API (a trial for issue 248).
  *
- * The device that is the screen asks the browser for a display (a Chromecast, for example) and has its own screen
- * page opened there. The page on the TV has a storage of its own, so it does not know the host key: the device
- * that started the cast sends it over the connection of the presentation, never in the address. With the key the
- * page on the TV takes the room over as its screen (`host`), the device that started it is told `replaced`, and
- * becomes a player instead.
+ * A computer that is the screen asks the browser for a Cast device (a Chromecast, for example) and has its own
+ * screen page opened there. The page on the TV has a storage of its own, so it does not know the host key: the
+ * computer sends it over the connection of the presentation, never in the address. With the key the page on the
+ * TV takes the room over as its screen (`host`), and the computer is told `replaced`.
+ *
+ * Nobody can press anything on the TV, so the computer stays the remote control of the game: the TV tells it the
+ * state of the room, and it tells the TV what to do (start, kick, Mass kill, the sound…). The TV does it, as the
+ * host of the room. The server does not know any of this.
  *
  * The types of the Presentation API are not in the DOM types of TypeScript, so the little that is used is here.
  */
@@ -20,65 +26,104 @@ interface Request {
   start(): Promise<Connection>;
 }
 
+interface ConnectionList extends EventTarget {
+  readonly connections: readonly Connection[];
+}
+
 interface Receiver {
-  readonly connectionList: Promise<EventTarget & { readonly connections: readonly Connection[] }>;
+  readonly connectionList: Promise<ConnectionList>;
 }
 
 interface Presentation {
   receiver?: Receiver | null;
 }
 
-/** What the device that started the cast tells the page on the TV. */
-interface HostMessage {
-  type: "scorch-host";
-  room: string;
-  hostKey: string;
+/** What the computer asks the TV to do. The TV does it as the screen of the room. */
+export type CastCommand =
+  | { type: "start" }
+  | { type: "kick"; id: number }
+  | { type: "lobby" }
+  | { type: "massKill" }
+  /** Clear the traces off the field, which is drawn on the TV. */
+  | { type: "clear" }
+  /** The sound of the computer is played on the TV. */
+  | { type: "sound"; settings: SoundSettings };
+
+/** What the computer tells the TV. */
+type ToTv = { type: "scorch-host"; room: string; hostKey: string } | { type: "scorch-command"; command: CastCommand };
+
+/** What the TV tells the computer: the room as it shows it, for the remote control. */
+export interface CastState {
+  state: RoomState;
+  token: string | null;
 }
+
+type ToComputer = { type: "scorch-state" } & CastState;
 
 const presentation = () => (navigator as Navigator & { presentation?: Presentation }).presentation;
 
-/** Whether this browser can try to show a page on another display. Only a secure page can (HTTPS or localhost). */
+const parse = <T extends { type: string }>(event: Event): Partial<T> | null => {
+  try {
+    const message = JSON.parse(String((event as MessageEvent).data)) as unknown;
+    return typeof message === "object" && message !== null ? (message as Partial<T>) : null;
+  } catch {
+    return null;
+  }
+};
+
+/** Whether this browser can try to cast a page. Only a secure page can (HTTPS or localhost). */
 export function canCast() {
   return typeof window !== "undefined" && window.isSecureContext && "PresentationRequest" in window;
 }
 
-/** Whether this page is shown on another display by the device that started it. */
+/** Whether this page is the one cast to the TV. */
 export function isCastReceiver() {
   return Boolean(presentation()?.receiver);
 }
 
-// The connection is kept, so that it is not collected while the page moves on to being a controller
+// The cast this page started. It is kept, so that it is not collected while the page shows the remote control
 let current: Connection | null = null;
 
-/** Why a cast did not start, in words for the player. */
+/** Why a cast did not start, in words for the player. Null when the player chose not to cast. */
 export function castProblem(error: unknown) {
   const name = error instanceof DOMException ? error.name : "";
   if (name === "NotAllowedError" || name === "AbortError") return null;
-  if (name === "NotFoundError") return "No display was found that can show this page.";
-  return "This browser cannot show the game on a TV.";
+  if (name === "NotFoundError") return "No Cast device was found that can show this page.";
+  return "This browser cannot cast the game.";
+}
+
+export interface CastHandlers {
+  /** The cast ended: here, on the TV or from the cast menu of the browser. */
+  onEnd: () => void;
+  /** The TV told how the room is. */
+  onState: (state: CastState) => void;
 }
 
 /**
- * Opens the screen of a room on a display the player chooses, and gives it the host key. Resolves when the
- * display has the key, and rejects as PresentationRequest.start does, e.g. when the player cancels.
+ * Casts the screen of a room to a Cast device the player chooses, and gives it the host key. Resolves when the TV
+ * has the key, and rejects as PresentationRequest.start does, e.g. when the player cancels.
  */
-export async function castScreen(screenUrl: string, room: string, hostKey: string, onEnd: () => void) {
+export async function castScreen(screenUrl: string, room: string, hostKey: string, handlers: CastHandlers) {
   const Constructor = (window as unknown as { PresentationRequest: new (urls: string[]) => Request })
     .PresentationRequest;
   const connection = await new Constructor([screenUrl]).start();
   current = connection;
-  // Casting can also be stopped on the TV or from the cast menu of the browser
   connection.addEventListener("terminate", () => {
     if (current !== connection) return;
     current = null;
-    onEnd();
+    handlers.onEnd();
   });
-  const message: HostMessage = { type: "scorch-host", room, hostKey };
-  if (connection.state === "connected") connection.send(JSON.stringify(message));
+  connection.addEventListener("message", (event) => {
+    const message = parse<ToComputer>(event);
+    if (message?.type === "scorch-state" && message.state)
+      handlers.onState({ state: message.state, token: message.token ?? null });
+  });
+  const send = () => connection.send(JSON.stringify({ type: "scorch-host", room, hostKey } satisfies ToTv));
+  if (connection.state === "connected") send();
   else
     await new Promise<void>((resolve, reject) => {
       connection.addEventListener("connect", () => {
-        connection.send(JSON.stringify(message));
+        send();
         resolve();
       });
       connection.addEventListener("close", () => reject(new DOMException("closed", "AbortError")));
@@ -97,25 +142,50 @@ export function isCasting() {
   return current !== null && current.state !== "closed" && current.state !== "terminated";
 }
 
-/** On the TV: waits for the host key of a room from the device that started the cast. */
-export async function receiveHostKey(room: string): Promise<string> {
+/** Asks the TV to do something, as the screen of the room. */
+export function sendToTv(command: CastCommand) {
+  if (current?.state === "connected") current.send(JSON.stringify({ type: "scorch-command", command } satisfies ToTv));
+}
+
+// On the TV: the connections to the computer that cast this page
+const casters = new Set<Connection>();
+
+export interface ReceiverHandlers {
+  /** The host key of the room, from the computer that cast this page. */
+  onKey: (hostKey: string) => void;
+  onCommand: (command: CastCommand) => void;
+}
+
+/** On the TV: listens to the computer that cast this page. Returns what stops listening. */
+export function listenToCaster(room: string, handlers: ReceiverHandlers) {
   const receiver = presentation()?.receiver;
-  if (!receiver) throw new Error("This page is not shown by another device");
-  const list = await receiver.connectionList;
-  return new Promise((resolve) => {
-    const listen = (connection: Connection) =>
-      connection.addEventListener("message", (event) => {
-        try {
-          const message = JSON.parse(String((event as MessageEvent).data)) as Partial<HostMessage>;
-          if (message.type === "scorch-host" && message.room === room && typeof message.hostKey === "string")
-            resolve(message.hostKey);
-        } catch {
-          // Not a message of ours
-        }
-      });
+  if (!receiver) return () => {};
+  let listening = true;
+  const listen = (connection: Connection) => {
+    casters.add(connection);
+    connection.addEventListener("message", (event) => {
+      const message = parse<ToTv>(event);
+      if (!listening || !message) return;
+      if (message.type === "scorch-host" && message.room === room && typeof message.hostKey === "string")
+        handlers.onKey(message.hostKey);
+      else if (message.type === "scorch-command" && message.command) handlers.onCommand(message.command);
+    });
+  };
+  void receiver.connectionList.then((list) => {
     list.connections.forEach(listen);
     list.addEventListener("connectionavailable", (event) =>
       listen((event as Event & { connection: Connection }).connection)
     );
+  });
+  return () => {
+    listening = false;
+  };
+}
+
+/** On the TV: tells the computer that cast this page how the room is. */
+export function sendToCaster(state: CastState) {
+  const message = JSON.stringify({ type: "scorch-state", ...state } satisfies ToComputer);
+  casters.forEach((connection) => {
+    if (connection.state === "connected") connection.send(message);
   });
 }

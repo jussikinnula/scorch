@@ -190,60 +190,135 @@ describe("a hotseat game", () => {
       expect(screen.getByRole("button", { name: "Start the game" })).toBeDisabled();
     });
 
-    it("shows the screen on a TV, shows how to join while the TV has the room, and takes it back", async () => {
-      // A browser that cannot cast has no button for it
+    it("casts the screen to a TV, and is the remote control of the TV until the cast is stopped", async () => {
+      // A browser that cannot cast has no Cast button
       await start();
-      expect(screen.queryByRole("button", { name: "Show on a TV" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Cast to a TV" })).toBeNull();
       cleanup();
       window.location.hash = "";
 
-      const sent: string[] = [];
+      const sent: { type: string; [key: string]: unknown }[] = [];
       const urls: string[][] = [];
       let terminated = 0;
+      const tvConnection = Object.assign(new EventTarget(), {
+        state: "connected",
+        send: (message: string) => sent.push(JSON.parse(message) as { type: string }),
+        terminate: () => terminated++
+      });
       vi.stubGlobal("isSecureContext", true);
       vi.stubGlobal(
         "PresentationRequest",
-        class extends EventTarget {
+        class {
           constructor(list: string[]) {
-            super();
             urls.push(list);
           }
-          start() {
-            const connection = Object.assign(new EventTarget(), {
-              state: "connected",
-              send: (message: string) => sent.push(message),
-              terminate: () => terminated++
-            });
-            return Promise.resolve(connection);
-          }
+          start = () => Promise.resolve(tvConnection);
         }
       );
       await start();
       const token = await shownToken();
-      fireEvent.click(screen.getByRole("button", { name: "Show on a TV" }));
-      expect(await screen.findByText("Opening the game on the TV…", {}, FIND)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Cast to a TV" }));
+      expect(await screen.findByText("Connecting to the TV…", {}, FIND)).toBeInTheDocument();
 
       // The TV opens the screen of the same room, and gets the key over the connection, not in the address
       const { room } = parseRoute(window.location.hash) as { room: string };
       expect(urls[0][0]).toMatch(new RegExp(`#/screen/${room}$`));
-      const message = JSON.parse(sent[0]) as { room: string; hostKey: string };
-      expect(message).toEqual({ type: "scorch-host", room, hostKey: loadHostKey(room) });
+      const hostKey = loadHostKey(room)!;
+      expect(sent[0]).toEqual({ type: "scorch-host", room, hostKey });
 
-      // The TV takes the room over as its screen. The computer that cast it does not join: it shows how to join
+      // The TV takes the room over as its screen. The computer does not join: it is the remote control of the TV
       const tv = await openClient(backend);
       clients.push(tv);
-      tv.send({ type: "host", room, hostKey: message.hostKey });
-      await tv.next("room");
-      expect(await screen.findByRole("heading", { name: "Shown on the TV" }, FIND)).toBeInTheDocument();
+      tv.send({ type: "host", room, hostKey });
+      const { state } = await tv.next("room");
+      expect(await screen.findByRole("heading", { name: "Casting to the TV" }, FIND)).toBeInTheDocument();
       expect(parseRoute(window.location.hash)).toEqual({ view: "screen", room });
       expect(await shownToken()).toBe(token);
-      expect(screen.getByRole("link", { name: "Back to the front page" })).toHaveAttribute("href", "#/");
+      // The sound chosen here is played on the TV
+      await vi.waitFor(() => expect(sent.find((message) => message.type === "scorch-command")).toBeDefined(), FIND);
+      expect(sent.find((message) => message.type === "scorch-command")?.command).toMatchObject({ type: "sound" });
+
+      // The TV tells how the room is, and what is pressed here is asked of the TV
+      const ann = await join("Ann");
+      const bob = await join("Bob");
+      let shown = (await ann.next("room")).state;
+      while (shown.players.length < 2) shown = (await ann.next("room")).state;
+      tvConnection.dispatchEvent(
+        Object.assign(new Event("message"), { data: JSON.stringify({ type: "scorch-state", state: shown, token }) })
+      );
+      expect(await screen.findByText("Bob", {}, FIND)).toBeInTheDocument();
+      expect(state.players).toHaveLength(0);
+      fireEvent.click(screen.getByRole("button", { name: "Start the game" }));
+      expect(sent.at(-1)).toEqual({ type: "scorch-command", command: { type: "start" } });
+      bob.close();
 
       // Stopping the cast closes the page on the TV, and this computer is the screen again
-      fireEvent.click(screen.getByRole("button", { name: "Stop showing on the TV" }));
+      fireEvent.click(screen.getByRole("button", { name: "Stop casting" }));
       expect(terminated).toBe(1);
       expect(await screen.findByRole("heading", { name: "Waiting for players" }, FIND)).toBeInTheDocument();
       expect((await tv.next("error")).code).toBe("replaced");
+    });
+
+    it("on the TV, shows nothing to press, and does what the computer that cast it asks", async () => {
+      const { screen: maker, room } = await openScreen(backend);
+      // openScreen has taken the message of the room that was made: its key is read from what was heard
+      const created = maker.messages.find((message) => message.type === "created");
+      if (created?.type !== "created") throw new Error("No room was made");
+      const { hostKey } = created;
+      maker.close();
+      const caster = Object.assign(new EventTarget(), { state: "connected", sent: [] as string[] });
+      Object.assign(caster, { send: (message: string) => caster.sent.push(message), terminate: () => {} });
+      const list = Object.assign(new EventTarget(), { connections: [caster] });
+      Object.defineProperty(navigator, "presentation", {
+        configurable: true,
+        value: { receiver: { connectionList: Promise.resolve(list) } }
+      });
+      const tell = (data: unknown) =>
+        act(() => {
+          caster.dispatchEvent(Object.assign(new Event("message"), { data: JSON.stringify(data) }));
+        });
+      try {
+        window.location.hash = `#/screen/${room}`;
+        render(<App apiUrl={backend.url} />);
+        // Without the key from the computer the TV waits, and is not told it is not the screen
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        expect(screen.queryByText("This device is not the screen of this game.")).toBeNull();
+        await tell({ type: "scorch-host", room, hostKey });
+        await screen.findByRole("heading", { name: "Waiting for players" }, FIND);
+        const token = await shownToken();
+
+        // Nobody can press anything on a TV
+        expect(screen.queryByRole("button", { name: "Start the game" })).toBeNull();
+        expect(screen.queryByRole("link", { name: "Back to the front page" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Cast to a TV" })).toBeNull();
+        expect(screen.queryByRole("group", { name: "Sound" })).toBeNull();
+        expect(screen.queryByRole("button", { name: /full screen/i })).toBeNull();
+
+        // The computer that cast it is told the room, and the TV does what it asks
+        await vi.waitFor(
+          () => expect(caster.sent.map((sent) => JSON.parse(sent).type)).toContain("scorch-state"),
+          FIND
+        );
+        expect(JSON.parse(caster.sent.at(-1)!)).toMatchObject({ type: "scorch-state", token });
+        await join("Ann");
+        await join("Bob");
+        await screen.findByText("2 of 8 players", {}, FIND);
+        await tell({
+          type: "scorch-command",
+          command: { type: "sound", settings: { music: true, effects: false, flightSounds: "off" } }
+        });
+        expect(JSON.parse(window.localStorage.getItem("scorch.sound") ?? "{}")).toMatchObject({
+          music: true,
+          effects: false
+        });
+        await tell({ type: "scorch-command", command: { type: "start" } });
+        await vi.waitFor(() => expect(JSON.parse(caster.sent.at(-1)!).state.phase).toBe("playing"), FIND);
+        expect(screen.queryByRole("button", { name: "System menu" })).toBeNull();
+        expect(screen.queryByRole("group", { name: "Sound" })).toBeNull();
+      } finally {
+        Reflect.deleteProperty(navigator, "presentation");
+        window.localStorage.removeItem("scorch.sound");
+      }
     });
 
     it("shows those who join, and starts the game", async () => {
