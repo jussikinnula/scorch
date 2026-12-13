@@ -378,10 +378,10 @@ export default function SoundPreview() {
     <section className="view sounds">
       <h2>Sounds</h2>
       <p className="sounds__note">
-        A trial of the sounds of the basic explosion, the Baby Nuke and the Nuke, and the Funky Bomb (issue 236). Each
-        is played as it is now and in variants, over a picture of it on a little field. Choose one of each with Use: the
-        chosen ones are then used in the game on this device, until the page is loaded again. Everything is made in the
-        browser; no sound files.
+        A trial of the sounds of the basic explosion, the Baby Nuke and the Nuke, and the Funky Bomb (issue 236), second
+        round: each variant is the sound of now with one or two changes, and is named by what it changes. Each is played
+        over a picture of it on a little field. Choose one of each with Use: the chosen ones are then used in the game
+        on this device, until the page is loaded again. Everything is made in the browser; no sound files.
       </p>
       {!sound.effects && (
         <p className="sounds__warning" role="alert">
@@ -495,8 +495,7 @@ export default function SoundPreview() {
               >
                 <div className="sounds__about">
                   <strong>{variant.name}</strong>
-                  <span>Chirp: {variant.about}</span>
-                  <span>Ball: {ball.about}</span>
+                  <span>{variant.id === "now" ? `${variant.about} ${ball.about}` : variant.about}</span>
                 </div>
                 <div className="sounds__buttons">
                   <button className="button button--small" onClick={() => play(funkyScene(1), both)}>

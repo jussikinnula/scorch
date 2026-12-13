@@ -2,28 +2,21 @@ import type { SoundKit } from "../sound/effects";
 
 /**
  * Variants of the sounds of the basic explosion, the nuclear weapons and the Funky Bomb, to choose from on the hidden
- * page #/sounds (issue 236). Each is made in the browser as the effects are, with few nodes, all of them let go
- * when the sound is over. The chosen ones go into client/sound/effects.ts, and this file goes with the page.
+ * page #/sounds (issue 236). The second round: each variant is the current sound with one or two changes, named by
+ * what it changes, so that the ear can tell what each change does. Made in the browser as the effects are, with few
+ * nodes, all of them let go when the sound is over. The chosen ones go into client/sound/effects.ts, and this file
+ * goes with the page.
  */
 
 /** The quietest a gain goes to before it is let go: exponential ramps cannot reach 0. */
 const SILENT = 0.0001;
 
-/** How large an explosion is, from 0 to 1, as the current explode() counts it: Missile 0.2, the largest 1. */
+/** How large an explosion is, from 0 to 1, as explode() counts it: Missile 0.2, the largest 1. */
 export const explosionSize = (radius: number) => Math.min(1, Math.max(0, (radius - 10) / 140));
-/** How large a nuclear weapon is, from 0 to 1, as the current nuke() counts it: a Baby Nuke 0.2, a Nuke 0.9. */
+/** How large a nuclear weapon is, from 0 to 1, as nuke() counts it: a Baby Nuke 0.2, a Nuke 0.9. */
 export const nukeSize = (radius: number) => Math.min(1, Math.max(0, (radius - 60) / 100));
 
-/** A gain that rises to a peak and dies away. */
-function envelope(kit: SoundKit, at: number, attack: number, peak: number, decay: number) {
-  const gain = kit.context.createGain();
-  gain.gain.setValueAtTime(SILENT, at);
-  gain.gain.exponentialRampToValueAtTime(peak, at + attack);
-  gain.gain.exponentialRampToValueAtTime(SILENT, at + attack + decay);
-  return gain;
-}
-
-/** A tone that slides from one pitch to another, rising to its peak in `attack` and dying away. */
+/** A tone as the effects make it now: it slides from one pitch to another and dies away from its loudest at once. */
 function tone(
   kit: SoundKit,
   to: AudioNode,
@@ -31,79 +24,59 @@ function tone(
   from: number,
   end: number,
   at: number,
-  attack: number,
   time: number,
-  peak: number
+  volume: number
 ) {
   const oscillator = kit.context.createOscillator();
+  const gain = kit.context.createGain();
   oscillator.type = type;
   oscillator.frequency.setValueAtTime(from, at);
-  oscillator.frequency.exponentialRampToValueAtTime(end, at + attack + time);
-  oscillator.connect(envelope(kit, at, attack, peak, time)).connect(to);
+  oscillator.frequency.exponentialRampToValueAtTime(end, at + time);
+  gain.gain.setValueAtTime(volume, at);
+  gain.gain.exponentialRampToValueAtTime(0.001, at + time);
+  oscillator.connect(gain).connect(to);
   oscillator.start(at);
-  oscillator.stop(at + attack + time + 0.02);
-  return oscillator;
+  oscillator.stop(at + time + 0.02);
 }
 
-/** Noise through a filter that moves from one frequency to another, rising to its peak in `attack` and dying away. */
-function noise(
+/**
+ * A rumble as the effects make it now: noise through a filter that closes, bright at first, then dull, dying away.
+ * With an attack it rises to its loudest in that time instead of starting there: a softer edge.
+ */
+function rumble(
   kit: SoundKit,
   to: AudioNode,
-  type: BiquadFilterType,
   from: number,
   end: number,
   at: number,
-  attack: number,
   time: number,
-  peak: number,
-  q = 0.7
+  volume: number,
+  attack = 0,
+  type: BiquadFilterType = "lowpass"
 ) {
   const source = kit.context.createBufferSource();
   source.buffer = kit.noise;
   source.loop = true;
   const filter = kit.context.createBiquadFilter();
   filter.type = type;
-  filter.Q.value = q;
   filter.frequency.setValueAtTime(from, at);
-  filter.frequency.exponentialRampToValueAtTime(end, at + attack + time);
-  source
-    .connect(filter)
-    .connect(envelope(kit, at, attack, peak, time))
-    .connect(to);
+  filter.frequency.exponentialRampToValueAtTime(end, at + time);
+  const gain = kit.context.createGain();
+  if (attack > 0) {
+    gain.gain.setValueAtTime(SILENT, at);
+    gain.gain.exponentialRampToValueAtTime(volume, at + attack);
+  } else gain.gain.setValueAtTime(volume, at);
+  gain.gain.exponentialRampToValueAtTime(0.001, at + time);
+  source.connect(filter).connect(gain).connect(to);
   source.start(at, Math.random() * 0.5);
-  source.stop(at + attack + time + 0.02);
-  return source;
-}
-
-/** The curves of the saturation, by how hard it drives: made once each. */
-const curves = new Map<number, Float32Array<ArrayBuffer>>();
-
-/**
- * A soft saturation: loud parts are rounded off, which adds overtones. A deep tone so gets harmonics that a phone or
- * a laptop can play, where the tone itself is too deep for them.
- */
-function saturate(kit: SoundKit, to: AudioNode, drive: number) {
-  let curve = curves.get(drive);
-  if (!curve) {
-    curve = new Float32Array(1024);
-    for (let i = 0; i < curve.length; i++) {
-      const x = (i / (curve.length - 1)) * 2 - 1;
-      curve[i] = Math.tanh(drive * x) / Math.tanh(drive);
-    }
-    curves.set(drive, curve);
-  }
-  const shaper = kit.context.createWaveShaper();
-  shaper.curve = curve;
-  shaper.oversample = "2x";
-  shaper.connect(to);
-  return shaper;
+  source.stop(at + time + 0.02);
 }
 
 /**
- * A little space: an echo that goes left and right and dies away, under the dry sound. What is sent to it must end by
- * `end`; the echo is let go a moment after.
+ * A little room: an echo that goes left and right and dies away, under the dry sound. What is sent to it must end by
+ * `end`; the loop of the echo is opened a moment after, so that its nodes can be let go.
  */
-function space(kit: SoundKit, end: number, delay: number, feedback: number, wet: number) {
+function room(kit: SoundKit, end: number, delay: number, feedback: number, wet: number) {
   const { context, out } = kit;
   const input = context.createGain();
   input.connect(out);
@@ -112,20 +85,19 @@ function space(kit: SoundKit, end: number, delay: number, feedback: number, wet:
   const left = context.createDelay(1);
   const right = context.createDelay(1);
   left.delayTime.value = delay;
-  right.delayTime.value = delay;
+  right.delayTime.value = delay * 1.3;
   const back = context.createGain();
   back.gain.value = feedback;
   const panLeft = context.createStereoPanner();
   const panRight = context.createStereoPanner();
-  panLeft.pan.value = -0.6;
-  panRight.pan.value = 0.6;
+  panLeft.pan.value = -0.5;
+  panRight.pan.value = 0.5;
   input.connect(send).connect(left);
   left.connect(panLeft).connect(out);
   left.connect(right);
   right.connect(panRight).connect(out);
   right.connect(back).connect(left);
-  // The loop is opened when the sound is over and its echoes have died away, so that its nodes can be let go
-  const echoes = delay * 2 * Math.ceil(Math.log(0.001) / Math.log(Math.max(0.01, feedback)));
+  const echoes = delay * 2.3 * Math.ceil(Math.log(0.001) / Math.log(Math.max(0.01, feedback)));
   back.gain.setValueAtTime(feedback, end);
   back.gain.linearRampToValueAtTime(0, end + echoes);
   const timer = context.createConstantSource();
@@ -136,14 +108,6 @@ function space(kit: SoundKit, end: number, delay: number, feedback: number, wet:
   timer.start(end);
   timer.stop(end + echoes + 0.05);
   return input;
-}
-
-/** A panner at a place from -1 (left) to 1 (right), on its way to `to`. */
-function panned(kit: SoundKit, to: AudioNode, pan: number) {
-  const panner = kit.context.createStereoPanner();
-  panner.pan.value = pan;
-  panner.connect(to);
-  return panner;
 }
 
 export interface Variant<Play> {
@@ -159,101 +123,83 @@ export type BangVariant = Variant<(kit: SoundKit, radius: number) => void>;
 export type ChirpVariant = Variant<(kit: SoundKit, time: number, sweeps: number) => void>;
 export type BallVariant = Variant<(kit: SoundKit, time: number) => void>;
 
-/** The thump, the crack and the blast that the explosions A, B and D start with. */
-function blast(kit: SoundKit, to: AudioNode, size: number, body: number) {
-  const { at } = kit;
-  // The thump: a deep tone that drops fast
-  tone(kit, to, "sine", 150 - 60 * size, 38, at, 0.003, 0.12 + 0.2 * size, 0.6 + 0.4 * size);
-  // The crack: a few milliseconds of bright noise
-  noise(kit, to, "highpass", 2500, 1800, at, 0.001, 0.025 + 0.02 * size, 0.35 + 0.15 * size);
-  // The blast: broad noise that grows dull
-  noise(kit, to, "lowpass", 4500 - 2000 * size, 350, at, 0.004, body, 0.5 + 0.5 * size);
+/** The current explosion, its body and its tail: a rumble over a sinking sine. Longer and brighter with `longer`. */
+function explosionNow(kit: SoundKit, radius: number, longer = false) {
+  const size = explosionSize(radius);
+  const time = (0.35 + 0.9 * size) * (longer ? 1.35 : 1);
+  if (longer) rumble(kit, kit.out, 2600 - 1000 * size, 90, kit.at, time, 0.5);
+  else rumble(kit, kit.out, 1400 - 700 * size, 80, kit.at, time, 0.9);
+  tone(kit, kit.out, "sine", 110 - 50 * size, 30, kit.at, time * 0.8, 0.8);
+}
+
+/** A thump in front of an explosion: a short sine that drops fast, bigger for a bigger explosion. */
+function thump(kit: SoundKit, radius: number) {
+  const size = explosionSize(radius);
+  tone(kit, kit.out, "sine", 170 - 40 * size, 45, kit.at, 0.08 + 0.08 * size, 1);
+}
+
+/** A crack in front of an explosion: a few hundredths of a second of bright noise. */
+function crack(kit: SoundKit, radius: number) {
+  const size = explosionSize(radius);
+  rumble(kit, kit.out, 2200, 1400, kit.at, 0.03 + 0.02 * size, 0.8 + 0.2 * size, 0, "highpass");
 }
 
 export const EXPLOSIONS: ExplodeVariant[] = [
   {
     id: "now",
     name: "Now",
-    about: "The current sound: a band of noise falling from about 1,400 Hz to 80 Hz over a sine falling to 30 Hz."
+    about: "The current sound: a rumble of noise falling from about 1,400 Hz to 80 Hz over a sine falling to 30 Hz."
   },
   {
     id: "a",
-    name: "A · Thump, blast, tail",
+    name: "A · Now + a thump",
     about:
-      "The three parts: a deep thump that drops fast with a short crack on it, a broad blast that grows dull, and a rolling tail of low noise that swells as the blast fades. All longer and deeper the larger it is.",
+      "The current rumble with a short, deep thump in front of it: a sine dropping from 170 to 45 Hz in a tenth of a second.",
     play(kit, radius) {
-      const size = explosionSize(radius);
-      const time = 0.35 + 0.9 * size;
-      blast(kit, kit.out, size, time * 0.45);
-      noise(kit, kit.out, "lowpass", 700 - 200 * size, 60, kit.at + 0.03, 0.08, time * 1.2, 0.45 + 0.15 * size);
+      thump(kit, radius);
+      explosionNow(kit, radius);
     }
   },
   {
     id: "b",
-    name: "B · Crunch",
+    name: "B · Now + a crack",
     about:
-      "As A, but the blast is driven into a soft saturation: grittier and denser, more of a crunch than a hiss, and heard better on small speakers.",
+      "The current rumble with a short crack in front of it: three to five hundredths of a second of bright noise.",
     play(kit, radius) {
-      const size = explosionSize(radius);
-      const time = 0.35 + 0.9 * size;
-      const grit = saturate(kit, kit.out, 3);
-      const drive = kit.context.createGain();
-      drive.gain.value = 0.32;
-      drive.connect(grit);
-      blast(kit, drive, size, time * 0.5);
-      noise(kit, kit.out, "lowpass", 600, 55, kit.at + 0.03, 0.08, time * 1.2, 0.4 + 0.15 * size);
+      crack(kit, radius);
+      explosionNow(kit, radius);
     }
   },
   {
     id: "c",
-    name: "C · Rolling echo",
-    about:
-      "A dull thump and blast, then its echo off the hills: two or three softer, duller booms that roll away from left to right. Bigger explosions echo longer.",
+    name: "C · Now + a thump and a crack",
+    about: "The current rumble with both in front of it: the thump of A and the crack of B together.",
     play(kit, radius) {
-      const size = explosionSize(radius);
-      const time = 0.3 + 0.7 * size;
-      tone(kit, kit.out, "sine", 130 - 50 * size, 35, kit.at, 0.003, 0.15 + 0.2 * size, 0.8 + 0.4 * size);
-      // Through an echo whose repeats are duller than the sound
-      const end = kit.at + time + 0.05;
-      const dull = kit.context.createBiquadFilter();
-      dull.type = "lowpass";
-      dull.frequency.value = 900;
-      const echo = space(kit, end, 0.12 + 0.08 * size, 0.42, 0.6);
-      dull.connect(echo);
-      noise(kit, dull, "lowpass", 3500 - 1500 * size, 120, kit.at, 0.004, time, 0.8 + 0.5 * size);
+      thump(kit, radius);
+      crack(kit, radius);
+      explosionNow(kit, radius);
     }
   },
   {
     id: "d",
-    name: "D · Debris",
+    name: "D · C with a longer, noisier body",
     about:
-      "As A, with debris raining down in the tail: short, scattered ticks of dirt and stones, left and right, thinning out. More of them the larger it is.",
+      "As C, and the rumble starts brighter (about 2,500 Hz instead of 1,400) and lasts a third longer: more blast, a longer tail.",
     play(kit, radius) {
-      const size = explosionSize(radius);
-      const time = 0.35 + 0.9 * size;
-      blast(kit, kit.out, size, time * 0.45);
-      noise(kit, kit.out, "lowpass", 600, 60, kit.at + 0.03, 0.08, time * 1.1, 0.4 + 0.1 * size);
-      // The debris: a few bursts through one filter, each a few milliseconds
-      const grit = kit.context.createBiquadFilter();
-      grit.type = "bandpass";
-      grit.frequency.value = 1400;
-      grit.Q.value = 0.8;
-      grit.connect(kit.out);
-      const count = 4 + Math.round(6 * size);
-      for (let i = 0; i < count; i++) {
-        const start = kit.at + 0.12 + time * 0.9 * (i / count) + Math.random() * 0.05;
-        const loud = 0.5 * (1 - i / count) * (0.5 + 0.5 * Math.random());
-        const source = kit.context.createBufferSource();
-        source.buffer = kit.noise;
-        source
-          .connect(envelope(kit, start, 0.001, loud, 0.02 + Math.random() * 0.03))
-          .connect(panned(kit, grit, Math.random() * 1.4 - 0.7));
-        source.start(start, Math.random() * 0.9);
-        source.stop(start + 0.06);
-      }
+      thump(kit, radius);
+      crack(kit, radius);
+      explosionNow(kit, radius, true);
     }
   }
 ];
+
+/** The current crack of a nuke: bright noise falling from 6,000 to 1,200 Hz in 0.12 s. */
+const nukeCrack = (kit: SoundKit) => rumble(kit, kit.out, 6000, 1200, kit.at, 0.12, 0.8);
+/** The crack lowered and softened: the same idea, from 2,000 Hz down to 400, with a soft edge. */
+const dullCrack = (kit: SoundKit) => rumble(kit, kit.out, 2000, 400, kit.at, 0.18, 0.8, 0.006);
+/** A short low thump: a sine dropping from 90 to 35 Hz. */
+const lowThump = (kit: SoundKit, radius: number) =>
+  tone(kit, kit.out, "sine", 90 - 15 * nukeSize(radius), 35, kit.at, 0.28, 0.9);
 
 export const BANGS: BangVariant[] = [
   {
@@ -263,156 +209,191 @@ export const BANGS: BangVariant[] = [
   },
   {
     id: "a",
-    name: "A · Deep thump",
+    name: "A · The crack lowered and softened",
     about:
-      "A heavy sine thump falling from 90 Hz (70 for a Nuke) to below hearing over most of a second, and a dull swell of low noise: nothing above a few hundred hertz. Felt more than heard; a phone or a laptop plays little of it.",
-    play(kit, radius) {
-      const size = nukeSize(radius);
-      tone(kit, kit.out, "sine", 90 - 20 * size, 26, kit.at, 0.004, 0.8 + 0.4 * size, 1);
-      noise(kit, kit.out, "lowpass", 320, 60, kit.at, 0.01, 1 + 0.5 * size, 0.9 + 0.2 * size);
-    }
+      "The same crack, but from 2,000 down to 400 Hz over 0.18 s, and rising in 6 ms instead of starting at once: duller, no hiss.",
+    play: dullCrack
   },
   {
     id: "b",
-    name: "B · Deep thump, saturated",
-    about:
-      "The thump of A, starting higher at 110 Hz, driven into a soft saturation, which gives it overtones from 100 to 400 Hz: as deep and round, but heard on small speakers too. The low noise opens a little wider, still with no hiss.",
+    name: "B · Now + a low thump",
+    about: "The current crack with a short low thump under it: a sine dropping from 90 to 35 Hz in 0.28 s.",
     play(kit, radius) {
-      const size = nukeSize(radius);
-      const warm = saturate(kit, kit.out, 6);
-      const drive = kit.context.createGain();
-      drive.gain.value = 0.9;
-      drive.connect(warm);
-      tone(kit, drive, "sine", 110 - 25 * size, 32, kit.at, 0.004, 0.8 + 0.4 * size, 1);
-      noise(kit, kit.out, "lowpass", 550, 70, kit.at, 0.015, 1 + 0.5 * size, 0.8 + 0.2 * size);
+      nukeCrack(kit);
+      lowThump(kit, radius);
     }
   },
   {
     id: "c",
-    name: "C · Pressure wave",
+    name: "C · A short boom instead of the crack",
     about:
-      "A soft-edged whump, as of air pushed away: low noise that swells open for a tenth of a second and closes again, over a long sub tone. Rounder at the start than A and B; the bang is still at the moment of the flash.",
+      "The crack replaced by a short boom that a phone can still play: noise from 700 down to 120 Hz and a sine from 180 to 60 Hz, a quarter of a second, most of it between 100 and 300 Hz.",
     play(kit, radius) {
       const size = nukeSize(radius);
-      const { context, at } = kit;
-      tone(kit, kit.out, "sine", 60 - 10 * size, 28, at, 0.02, 1.2 + 0.4 * size, 0.9);
-      const source = context.createBufferSource();
-      source.buffer = kit.noise;
-      source.loop = true;
-      const filter = context.createBiquadFilter();
-      filter.type = "lowpass";
-      filter.Q.value = 1.5;
-      filter.frequency.setValueAtTime(90, at);
-      filter.frequency.exponentialRampToValueAtTime(700 + 200 * size, at + 0.1);
-      filter.frequency.exponentialRampToValueAtTime(70, at + 1.2);
-      source
-        .connect(filter)
-        .connect(envelope(kit, at, 0.03, 1.1, 1.2 + 0.4 * size))
-        .connect(kit.out);
-      source.start(at, Math.random() * 0.5);
-      source.stop(at + 1.7);
+      rumble(kit, kit.out, 700, 120, kit.at, 0.25, 0.85, 0.004);
+      tone(kit, kit.out, "sine", 180 - 30 * size, 60, kit.at, 0.22, 0.8);
     }
   },
   {
     id: "d",
-    name: "D · Low clap and boom",
-    about:
-      "A dull, low clap (noise below 1,500 Hz, not the bright crack of now) with a deep thump under it, and the boom coming back off the ground a moment later, in stereo. More of an event than A to C.",
+    name: "D · A + a low thump",
+    about: "The lowered, softened crack of A with the low thump of B under it.",
     play(kit, radius) {
-      const size = nukeSize(radius);
-      const { at } = kit;
-      noise(kit, kit.out, "lowpass", 1500, 200, at, 0.002, 0.25, 0.75);
-      tone(kit, kit.out, "sine", 80 - 15 * size, 28, at, 0.004, 0.9 + 0.3 * size, 0.95);
-      const left = panned(kit, kit.out, -0.5);
-      const right = panned(kit, kit.out, 0.5);
-      noise(kit, left, "lowpass", 400, 60, at + 0.11, 0.02, 0.9, 0.5);
-      noise(kit, right, "lowpass", 350, 55, at + 0.19, 0.03, 0.9, 0.4);
+      dullCrack(kit);
+      lowThump(kit, radius);
     }
   }
 ];
 
-/** The pitches of the chirp now: from where it starts, up to where it turns, and how low it dips between two sweeps. */
+/** The pitches of the chirp, as now: from where it starts, up to where it turns, and how low it dips between sweeps. */
 const CHIRP = { low: 1500, high: 9000, dip: 4500 };
-/** Between which pitches a ball hops now, in hertz: as measured from the original. */
+/** Between which pitches a ball hops, as now: as measured from the original. */
 const BALL = { low: 150, high: 3000 };
+/** How long the edges are: the swell in and the letting go at the start and the end, and around each hop, in seconds. */
+const EDGE = 0.003;
+const HOP_EDGE = 0.0012;
 
-/** Sets the pitch of a chirp: up fast, down to a dip between two sweeps, and all the way down at the end of the last. */
-function sweep(param: AudioParam, at: number, time: number, sweeps: number, low: number, high: number, dip: number) {
+/** The pitch of a chirp as now: up fast, down to a dip between two sweeps, and all the way down at the end. */
+function sweep(param: AudioParam, at: number, time: number, sweeps: number, times = 1) {
   const count = Math.max(1, Math.round(sweeps));
-  param.setValueAtTime(low, at);
+  param.setValueAtTime(CHIRP.low * times, at);
   for (let i = 0; i < count; i++) {
     const from = at + (time * i) / count;
     const part = time / count;
-    param.exponentialRampToValueAtTime(high, from + part * 0.6);
-    param.exponentialRampToValueAtTime(i === count - 1 ? low : dip, from + part);
+    param.exponentialRampToValueAtTime(Math.min(20000, CHIRP.high * times), from + part * 0.6);
+    param.exponentialRampToValueAtTime((i === count - 1 ? CHIRP.low : CHIRP.dip) * times, from + part);
   }
 }
 
-/** A gain that swells in, holds and is let go: the envelope of a whole chirp. */
-function held(kit: SoundKit, at: number, time: number, peak: number) {
-  const gain = kit.context.createGain();
-  gain.gain.setValueAtTime(SILENT, at);
-  gain.gain.exponentialRampToValueAtTime(peak, at + Math.min(0.012, time / 3));
-  gain.gain.setValueAtTime(peak, at + time * 0.8);
-  gain.gain.exponentialRampToValueAtTime(SILENT, at + time + 0.04);
-  return gain;
-}
-
-/** The moments a ball hops to a new pitch: a few milliseconds apart at first, longer at the end, as measured. */
-function hops(time: number, least: number, most: number) {
-  const moments: { moment: number; step: number }[] = [];
-  for (let moment = 0; moment < time;) {
-    const step = least + (most - least) * (moment / time);
-    moments.push({ moment, step });
-    moment += step;
-  }
+/** The moments a ball hops to a new pitch, as now: 4 ms apart at first, 26 ms at the end. */
+function hops(time: number) {
+  const moments: number[] = [];
+  for (let moment = 0; moment < time; moment += 0.004 + 0.022 * (moment / time)) moments.push(moment);
   return moments;
 }
 
-/** Two oscillators a little apart in pitch, which beat against each other as a chorus does. */
-function pair(
-  kit: SoundKit,
-  to: AudioNode,
-  type: OscillatorType | PeriodicWave,
-  cents: number,
-  at: number,
-  end: number
-) {
-  return [-cents, cents].map((detune) => {
-    const oscillator = kit.context.createOscillator();
-    if (type instanceof PeriodicWave) oscillator.setPeriodicWave(type);
-    else oscillator.type = type;
+/**
+ * The waves the Funky Bomb is played with: a square, and a square mixed half with a triangle, which is rounder. Both
+ * without the overtones above the 31st, so that a high pitch does not fold back into harsh noise. Made once for each
+ * context.
+ */
+type Wave = "square" | "round";
+const waves = new WeakMap<BaseAudioContext, Record<Wave, PeriodicWave>>();
+function wave(context: BaseAudioContext, kind: Wave) {
+  let made = waves.get(context);
+  if (!made) {
+    const harmonics = 32;
+    const shape = (weight: (n: number) => number) => {
+      const real = new Float32Array(harmonics);
+      const imag = new Float32Array(harmonics);
+      for (let n = 1; n < harmonics; n += 2) imag[n] = weight(n);
+      return context.createPeriodicWave(real, imag);
+    };
+    made = {
+      square: shape((n) => 1 / n),
+      // Half a square and half a triangle: the overtones fall faster than those of a square
+      round: shape((n) => 0.5 / n + (0.5 * (n % 4 === 1 ? 1 : -1)) / (n * n))
+    };
+    waves.set(context, made);
+  }
+  return made[kind];
+}
+
+/** How a Funky Bomb is played in a variant: the wave, a filter, a room, and two voices apart. */
+interface Timbre {
+  wave: Wave;
+  /** A low-pass filter at this many times the pitch. */
+  filter: number;
+  room?: boolean;
+  /** Two voices this many cents apart, or one. */
+  detune?: number;
+  volume: number;
+}
+
+/**
+ * The voices of a sound of the Funky Bomb: one or two oscillators of the wave, through a filter that follows the
+ * pitch, into a gain with soft edges at the start and the end, and a room. The pitch is set on what is returned.
+ */
+function voices(kit: SoundKit, timbre: Timbre, time: number) {
+  const { context, at } = kit;
+  const end = at + time + EDGE;
+  const gain = context.createGain();
+  gain.gain.setValueAtTime(0, at);
+  gain.gain.linearRampToValueAtTime(timbre.volume, at + EDGE);
+  gain.gain.setValueAtTime(timbre.volume, Math.max(at + EDGE, at + time - EDGE));
+  gain.gain.linearRampToValueAtTime(0, end);
+  gain.connect(timbre.room ? room(kit, end, 0.08, 0.3, 0.3) : kit.out);
+  const filter = context.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.Q.value = 0.5;
+  filter.connect(gain);
+  const oscillators = (timbre.detune ? [-timbre.detune / 2, timbre.detune / 2] : [0]).map((detune) => {
+    const oscillator = context.createOscillator();
+    oscillator.setPeriodicWave(wave(context, timbre.wave));
     oscillator.detune.value = detune;
-    oscillator.connect(to);
+    oscillator.connect(filter);
     oscillator.start(at);
-    oscillator.stop(end);
+    oscillator.stop(end + 0.01);
     return oscillator;
   });
+  return { gain, filter, oscillators };
 }
 
-/** A pulse a quarter of its period high: thinner and softer than the square of the PC speaker. Made once a context. */
-const pulses = new WeakMap<BaseAudioContext, PeriodicWave>();
-function pulse(context: BaseAudioContext) {
-  let wave = pulses.get(context);
-  if (!wave) {
-    const harmonics = 24;
-    const real = new Float32Array(harmonics);
-    const imag = new Float32Array(harmonics);
-    for (let n = 1; n < harmonics; n++) imag[n] = ((2 / (n * Math.PI)) * Math.sin((n * Math.PI) / 4)) / (1 + n / 8);
-    wave = context.createPeriodicWave(real, imag);
-    pulses.set(context, wave);
-  }
-  return wave;
+function funkyChirp(timbre: Timbre) {
+  return (kit: SoundKit, time: number, sweeps: number) => {
+    const made = voices(kit, timbre, time);
+    for (const oscillator of made.oscillators) sweep(oscillator.frequency, kit.at, time, sweeps);
+    // The filter follows the pitch, so many times above it
+    sweep(made.filter.frequency, kit.at, time, sweeps, timbre.filter);
+  };
 }
 
-/** The notes of a major pentatonic scale from about 150 to 3,000 Hz: what a ball of B hops between. */
-const PENTATONIC = (() => {
-  const notes: number[] = [];
-  for (let semitone = -24; semitone <= 30; semitone++) {
-    if ([0, 2, 4, 7, 9].includes(((semitone % 12) + 12) % 12)) notes.push(523.25 * 2 ** (semitone / 12));
+function funkyBall(timbre: Timbre) {
+  return (kit: SoundKit, time: number) => {
+    const made = voices(kit, timbre, time);
+    for (const moment of hops(time)) {
+      const start = kit.at + moment;
+      const pitch = BALL.low + (BALL.high - BALL.low) * Math.random();
+      for (const oscillator of made.oscillators) oscillator.frequency.setValueAtTime(pitch, start);
+      made.filter.frequency.setValueAtTime(Math.min(20000, pitch * timbre.filter), start);
+      // A tiny dip around each hop, so that the jump of the pitch does not click
+      if (moment > 0 && moment + HOP_EDGE < time - EDGE) {
+        made.gain.gain.setValueAtTime(timbre.volume, start - HOP_EDGE);
+        made.gain.gain.linearRampToValueAtTime(timbre.volume * 0.35, start);
+        made.gain.gain.linearRampToValueAtTime(timbre.volume, start + HOP_EDGE);
+      }
+    }
+  };
+}
+
+/** The steps from now, one change at a time. The chirp and the ball of a step have the same timbre. */
+const STEPS: { id: string; name: string; about: string; timbre: Timbre }[] = [
+  {
+    id: "a",
+    name: "A · Softened",
+    about:
+      "The same pitches, sweeps and random hops as now, but the square is filtered a little (its overtones above three times the pitch rolled off), and it swells in and out over 3 ms at the start, at the end and around each hop: no clicks.",
+    timbre: { wave: "square", filter: 3, volume: 0.09 }
+  },
+  {
+    id: "b",
+    name: "B · Softened, with room",
+    about: "A, with a little room: a short echo from left to right.",
+    timbre: { wave: "square", filter: 3, room: true, volume: 0.09 }
+  },
+  {
+    id: "c",
+    name: "C · Rounder, with room",
+    about: "B, with the square mixed half with a triangle: rounder, less of a buzz, still the same tune.",
+    timbre: { wave: "round", filter: 3, room: true, volume: 0.095 }
+  },
+  {
+    id: "d",
+    name: "D · Rounder, with room, detuned",
+    about: "C, played in two voices a seventh of a semitone apart, which beat gently against each other.",
+    timbre: { wave: "round", filter: 3, room: true, detune: 14, volume: 0.055 }
   }
-  return notes.filter((pitch) => pitch >= 150 && pitch <= 3000);
-})();
+];
 
 export const CHIRPS: ChirpVariant[] = [
   {
@@ -420,90 +401,7 @@ export const CHIRPS: ChirpVariant[] = [
     name: "Now",
     about: "The current chirp: a square wave from 1,500 Hz up to 9,000 Hz and back, with a dip for each sweep."
   },
-  {
-    id: "a",
-    name: "A · Soft synth",
-    about:
-      "Two triangle waves a little apart in pitch, an octave lower than now (750 to 4,500 Hz), swelling in and let go, with a short echo from left to right.",
-    play(kit, time, sweeps) {
-      const end = kit.at + time + 0.06;
-      const gain = held(kit, kit.at, time, 0.07);
-      gain.connect(space(kit, end, 0.07, 0.3, 0.35));
-      const filter = kit.context.createBiquadFilter();
-      filter.type = "lowpass";
-      filter.frequency.value = 5000;
-      filter.connect(gain);
-      for (const oscillator of pair(kit, filter, "triangle", 9, kit.at, end))
-        sweep(oscillator.frequency, kit.at, time, sweeps, CHIRP.low / 2, CHIRP.high / 2, CHIRP.dip / 2);
-    }
-  },
-  {
-    id: "b",
-    name: "B · Slide whistle",
-    about:
-      "A pure tone with a wobble, as of a slide whistle, from 700 Hz up to 2,800 Hz and back with its dips. Goes with the marimba balls of B.",
-    play(kit, time, sweeps) {
-      const { context, at } = kit;
-      const end = at + time + 0.06;
-      const oscillator = context.createOscillator();
-      oscillator.type = "sine";
-      sweep(oscillator.frequency, at, time, sweeps, 700, 2800, 1500);
-      const wobble = context.createOscillator();
-      wobble.frequency.value = 14;
-      const depth = context.createGain();
-      depth.gain.value = 40;
-      wobble.connect(depth).connect(oscillator.frequency);
-      oscillator.connect(held(kit, at, time, 0.15)).connect(panned(kit, kit.out, Math.random() * 0.8 - 0.4));
-      for (const each of [oscillator, wobble]) {
-        each.start(at);
-        each.stop(end);
-      }
-    }
-  },
-  {
-    id: "c",
-    name: "C · Chip, filtered",
-    about:
-      "Closest to now: a thin pulse wave in two voices a little apart, through a filter that rings softly, up to 6,000 Hz instead of 9,000, with an echo. A PC speaker of the 2020s.",
-    play(kit, time, sweeps) {
-      const { context, at } = kit;
-      const end = at + time + 0.06;
-      const gain = held(kit, at, time, 0.09);
-      gain.connect(space(kit, end, 0.09, 0.32, 0.35));
-      const filter = context.createBiquadFilter();
-      filter.type = "lowpass";
-      filter.Q.value = 4;
-      sweep(filter.frequency, at, time, sweeps, 2500, 7000, 4000);
-      filter.connect(gain);
-      for (const oscillator of pair(kit, filter, pulse(context), 7, at, end))
-        sweep(oscillator.frequency, at, time, sweeps, CHIRP.low, 6000, 3500);
-    }
-  },
-  {
-    id: "d",
-    name: "D · Bubbles",
-    about:
-      "A soft sine that rises through each sweep in little bubbling steps, from 500 to 2,500 Hz: more water than whistle. Goes with the bubble balls of D.",
-    play(kit, time, sweeps) {
-      const { context, at } = kit;
-      const end = at + time + 0.06;
-      const oscillator = context.createOscillator();
-      oscillator.type = "sine";
-      sweep(oscillator.frequency, at, time, sweeps, 500, 2500, 1200);
-      // The bubbling: the loudness flutters 30 times a second
-      const flutter = context.createOscillator();
-      flutter.frequency.value = 30;
-      const depth = context.createGain();
-      depth.gain.value = 0.05;
-      const gain = held(kit, at, time, 0.085);
-      flutter.connect(depth).connect(gain.gain);
-      oscillator.connect(gain).connect(space(kit, end, 0.06, 0.25, 0.3));
-      for (const each of [oscillator, flutter]) {
-        each.start(at);
-        each.stop(end);
-      }
-    }
-  }
+  ...STEPS.map(({ id, name, about, timbre }) => ({ id, name, about, play: funkyChirp(timbre) }))
 ];
 
 export const BALLS: BallVariant[] = [
@@ -512,120 +410,5 @@ export const BALLS: BallVariant[] = [
     name: "Now",
     about: "The current ball: a square wave jumping between random pitches from 150 to 3,000 Hz, slower at the end."
   },
-  {
-    id: "a",
-    name: "A · Soft synth",
-    about:
-      "Two triangle waves a little apart, hopping between the same random pitches with a short glide, each hop plucked and fading; each ball somewhere of its own from left to right, with an echo.",
-    play(kit, time) {
-      const { context, at } = kit;
-      const end = at + time + 0.05;
-      const gain = context.createGain();
-      gain.connect(space(kit, end, 0.07, 0.3, 0.35));
-      const pan = panned(kit, gain, Math.random() * 1.2 - 0.6);
-      const oscillators = pair(kit, pan, "triangle", 10, at, end);
-      let last = at;
-      for (const { moment, step } of hops(time, 0.006, 0.03)) {
-        const start = at + moment;
-        const pitch = BALL.low + (BALL.high - BALL.low) * Math.random();
-        for (const oscillator of oscillators) oscillator.frequency.setTargetAtTime(pitch, start, 0.003);
-        gain.gain.setValueAtTime(0.02, start);
-        gain.gain.linearRampToValueAtTime(0.085, start + 0.002);
-        gain.gain.exponentialRampToValueAtTime(0.02, start + step * 0.9);
-        last = start;
-      }
-      gain.gain.exponentialRampToValueAtTime(SILENT, Math.max(last + 0.01, at + time + 0.04));
-    }
-  },
-  {
-    id: "b",
-    name: "B · Marimba",
-    about:
-      "Each hop a soft mallet note on a major pentatonic scale between 150 and 3,000 Hz, so that it always sounds happy; the hops slow down towards the end as now, but no faster than 50 a second.",
-    play(kit, time) {
-      const { context, at } = kit;
-      const end = at + time + 0.15;
-      const gain = context.createGain();
-      gain.gain.value = SILENT;
-      gain.connect(panned(kit, kit.out, Math.random() * 1.2 - 0.6));
-      // The body of the note and a quiet overtone four times higher, as of a bar of wood
-      const body = context.createOscillator();
-      body.type = "sine";
-      const knock = context.createOscillator();
-      knock.type = "sine";
-      const overtone = context.createGain();
-      overtone.gain.value = 0.15;
-      body.connect(gain);
-      knock.connect(overtone).connect(gain);
-      for (const { moment, step } of hops(time, 0.02, 0.05)) {
-        const start = at + moment;
-        const pitch = PENTATONIC[Math.floor(Math.random() * PENTATONIC.length)];
-        body.frequency.setValueAtTime(pitch, start);
-        knock.frequency.setValueAtTime(pitch * 4, start);
-        gain.gain.setValueAtTime(SILENT, start);
-        gain.gain.linearRampToValueAtTime(0.19, start + 0.003);
-        gain.gain.exponentialRampToValueAtTime(0.011, start + step * 0.95);
-      }
-      gain.gain.exponentialRampToValueAtTime(SILENT, end);
-      for (const each of [body, knock]) {
-        each.start(at);
-        each.stop(end);
-      }
-    }
-  },
-  {
-    id: "c",
-    name: "C · Chip, filtered",
-    about:
-      "Closest to now: the thin pulse wave in two voices, through a softly ringing filter, jumping between the measured random pitches with a short envelope on each, and an echo.",
-    play(kit, time) {
-      const { context, at } = kit;
-      const end = at + time + 0.05;
-      const gain = context.createGain();
-      gain.gain.value = SILENT;
-      gain.connect(space(kit, end, 0.09, 0.32, 0.35));
-      const filter = context.createBiquadFilter();
-      filter.type = "lowpass";
-      filter.Q.value = 3;
-      filter.connect(panned(kit, gain, Math.random() * 1.2 - 0.6));
-      const oscillators = pair(kit, filter, pulse(context), 7, at, end);
-      for (const { moment, step } of hops(time, 0.004, 0.026)) {
-        const start = at + moment;
-        const pitch = BALL.low + (BALL.high - BALL.low) * Math.random();
-        for (const oscillator of oscillators) oscillator.frequency.setValueAtTime(pitch, start);
-        filter.frequency.setValueAtTime(Math.min(8000, pitch * 3), start);
-        gain.gain.setValueAtTime(0.03, start);
-        gain.gain.linearRampToValueAtTime(0.1, start + 0.001);
-        gain.gain.exponentialRampToValueAtTime(0.03, start + step * 0.9);
-      }
-      gain.gain.exponentialRampToValueAtTime(SILENT, at + time + 0.04);
-    }
-  },
-  {
-    id: "d",
-    name: "D · Bubbles",
-    about:
-      "Each hop a bloop that bends up by half again, as a bubble does, at random pitches from 200 to 1,600 Hz, slower at the end; with an echo.",
-    play(kit, time) {
-      const { context, at } = kit;
-      const end = at + time + 0.1;
-      const oscillator = context.createOscillator();
-      oscillator.type = "sine";
-      const gain = context.createGain();
-      gain.gain.value = SILENT;
-      oscillator.connect(gain).connect(panned(kit, space(kit, end, 0.06, 0.25, 0.3), Math.random() * 1.2 - 0.6));
-      for (const { moment, step } of hops(time, 0.015, 0.045)) {
-        const start = at + moment;
-        const pitch = 200 * 8 ** Math.random();
-        oscillator.frequency.setValueAtTime(pitch, start);
-        oscillator.frequency.exponentialRampToValueAtTime(pitch * 1.5, start + step * 0.8);
-        gain.gain.setValueAtTime(SILENT, start);
-        gain.gain.linearRampToValueAtTime(0.14, start + 0.003);
-        gain.gain.exponentialRampToValueAtTime(0.005, start + step * 0.9);
-      }
-      gain.gain.exponentialRampToValueAtTime(SILENT, end);
-      oscillator.start(at);
-      oscillator.stop(end);
-    }
-  }
+  ...STEPS.map(({ id, name, about, timbre }) => ({ id, name, about, play: funkyBall(timbre) }))
 ];
