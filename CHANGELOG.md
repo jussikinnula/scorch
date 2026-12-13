@@ -12,6 +12,15 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.85.0 – 2026-12-13
+
+### Changed
+
+- The explosions are drawn in the style of the original, smooth and lit: a Missile and the other plain explosions are balls of reds that run outwards from black to red, with a faint red glow.
+- A Baby Nuke and a Nuke are a smooth, hotter plasma with a shock ring, a red glow on the field, and shreds at the end, and dark smoke drifts up after them. The last ball of a Funky Bomb looks the same.
+- The balls of a Funky Bomb are smooth waves of orange, magenta, red and pink, with a soft glow.
+- With reduced motion, the explosions have no shock ring, their colours run slower and their smoke does not climb.
+
 ## 0.84.2 – 2026-12-13
 
 ### Fixed
