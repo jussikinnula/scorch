@@ -19,7 +19,8 @@ import SoundControls from "../components/SoundControls";
 import TornCorner from "../components/TornCorner";
 import SystemMenu from "../components/SystemMenu";
 import { formatCode } from "../code";
-import { toUrl } from "../routes";
+import { navigate, toUrl } from "../routes";
+import { canCast, castProblem, castScreen, isCasting, isCastReceiver, receiveHostKey } from "../cast";
 import AdBanner from "../components/AdBanner";
 import { loadHostKey, saveHostKey } from "../session";
 import ViewTop from "../components/ViewTop";
@@ -51,6 +52,12 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
   const drawn = state?.phase === "finished" && !outcome?.winner && outcome?.team === null;
   useMusic(trackOf(state?.phase, drawn ? "draw" : "won", field?.scenery?.sky === "storm"));
   const [token, setToken] = useState<string | null>(null);
+  // The latest token, for the moment a TV takes the room over from this device
+  const tokenRef = useRef<string | null>(null);
+  tokenRef.current = token;
+  // A page shown on a TV gets its key from the device that started the cast (client/cast.ts)
+  const [hostKey, setHostKey] = useState(() => loadHostKey(room));
+  const [castNote, setCastNote] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   // After a problem the screen does not ask for the room again, e.g. to not fight another tab over it
   const stopped = useRef(false);
@@ -67,19 +74,43 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
     setProblem(reason);
   };
 
+  useEffect(() => {
+    if (hostKey || !isCastReceiver()) return;
+    let cancelled = false;
+    void receiveHostKey(room).then((key) => {
+      if (cancelled) return;
+      saveHostKey(room, key);
+      setHostKey(key);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [room, hostKey]);
+
   // Asks for the room whenever there is a connection: at first, and again after the connection was lost
   useEffect(() => {
     if (!api.connected || stopped.current) return;
 
-    const hostKey = loadHostKey(room);
     if (hostKey) api.send({ type: "host", room, hostKey });
-    else stop("not-host");
-  }, [api, room]);
+    else if (!isCastReceiver()) stop("not-host");
+  }, [api, room, hostKey]);
+
+  const cast = () => {
+    if (!hostKey) return;
+    setCastNote("Choose the TV…");
+    castScreen(toUrl({ view: "screen", room }), room, hostKey).then(
+      () => setCastNote("Opening the game on the TV…"),
+      (error: unknown) => setCastNote(castProblem(error))
+    );
+  };
 
   useApiMessages(api, (message) => {
     if (message.type === "token") setToken(message.token);
     else if (message.type === "error") {
-      if (message.code === "replaced") stop("replaced");
+      // A TV that this device cast the screen to took the room over: this device joins the game as a player
+      if (message.code === "replaced" && isCasting() && tokenRef.current)
+        navigate({ view: "join", token: tokenRef.current });
+      else if (message.code === "replaced") stop("replaced");
       else if (message.re === "host" && message.code === "no-session") stop("not-host");
       else if (message.re === "host" && message.code === "no-room") {
         saveHostKey(room, null);
@@ -290,6 +321,18 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
             Start the game
           </button>
           <p className="note">The game starts by itself when the room is full.</p>
+          {canCast() && !isCastReceiver() && (
+            <>
+              <button className="button button--small" onClick={cast}>
+                Show on a TV
+              </button>
+              {castNote && (
+                <p className="note" role="status">
+                  {castNote}
+                </p>
+              )}
+            </>
+          )}
         </div>
         <AdBanner />
       </div>

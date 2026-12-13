@@ -190,6 +190,51 @@ describe("a hotseat game", () => {
       expect(screen.getByRole("button", { name: "Start the game" })).toBeDisabled();
     });
 
+    it("shows the screen on a TV and joins the game itself when the TV takes the room over", async () => {
+      // A browser that cannot cast has no button for it
+      await start();
+      expect(screen.queryByRole("button", { name: "Show on a TV" })).toBeNull();
+      cleanup();
+      window.location.hash = "";
+
+      const sent: string[] = [];
+      const urls: string[][] = [];
+      vi.stubGlobal("isSecureContext", true);
+      vi.stubGlobal(
+        "PresentationRequest",
+        class extends EventTarget {
+          constructor(list: string[]) {
+            super();
+            urls.push(list);
+          }
+          start() {
+            const connection = Object.assign(new EventTarget(), {
+              state: "connected",
+              send: (message: string) => sent.push(message)
+            });
+            return Promise.resolve(connection);
+          }
+        }
+      );
+      await start();
+      const token = await shownToken();
+      fireEvent.click(screen.getByRole("button", { name: "Show on a TV" }));
+      expect(await screen.findByText("Opening the game on the TV…", {}, FIND)).toBeInTheDocument();
+
+      // The TV opens the screen of the same room, and gets the key over the connection, not in the address
+      const { room } = parseRoute(window.location.hash) as { room: string };
+      expect(urls[0][0]).toMatch(new RegExp(`#/screen/${room}$`));
+      const message = JSON.parse(sent[0]) as { room: string; hostKey: string };
+      expect(message).toEqual({ type: "scorch-host", room, hostKey: loadHostKey(room) });
+
+      // The TV takes the room over as its screen, and this device goes on to join the game
+      const tv = await openClient(backend);
+      clients.push(tv);
+      tv.send({ type: "host", room, hostKey: message.hostKey });
+      await tv.next("room");
+      await vi.waitFor(() => expect(parseRoute(window.location.hash)).toEqual({ view: "join", token }), FIND);
+    });
+
     it("shows those who join, and starts the game", async () => {
       await start();
       await join("Ann");
