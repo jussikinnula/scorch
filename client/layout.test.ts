@@ -38,6 +38,14 @@ describe("the layout of the pages", () => {
     for (const face of faces) expect(() => readFileSync(resolve(process.cwd(), "client", face[1]))).not.toThrow();
   });
 
+  it("places Ready of the shop for its ring without moving it, so it does not rise over Leave the game (#232)", () => {
+    const ready = rule(":root .shop__ready");
+    expect(ready).toMatch(/position: relative;/);
+    // An older rule gives Ready an offset from below, for when it was sticky
+    expect(css).toMatch(/^\.shop__ready \{[^}]*bottom: 0\.75rem;/m);
+    expect(ready).toMatch(/bottom: auto;/);
+  });
+
   it("keeps the app as high as the window, so that the page itself never scrolls", () => {
     const app = rule(".app");
     expect(app).toMatch(/height: 100dvh;/);

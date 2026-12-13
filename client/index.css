@@ -5005,9 +5005,12 @@ body {
   font-weight: 700;
 }
 
-/* So does Ready in the shop: the round waits for it */
+/* So does Ready in the shop: the round waits for it. It is placed for its ring only, not moved: the offset of the
+   sticky Ready of before (bottom: 0.75rem) would lift it by that much, over Leave the game in the shop of a phone
+   held sideways (#232) */
 :root .shop__ready {
   position: relative;
+  bottom: auto;
 }
 
 :root :is(.bar__turn--mine, .controller__turn--mine, .shop__ready:not(:disabled))::after {
