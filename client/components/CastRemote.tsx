@@ -5,6 +5,7 @@ import { teamsInPlay } from "../../shared/teams";
 import type { CastCommand } from "../cast";
 import { formatCode } from "../code";
 import { toUrl } from "../routes";
+import AgainStatus from "./AgainStatus";
 import { CastIcon } from "./Icons";
 import PlayerList from "./PlayerList";
 import QrCode from "./QrCode";
@@ -124,6 +125,7 @@ export default function CastRemote({ state, token, connected, problem, onCommand
         {state && phase !== "lobby" && phase !== "playing" && (
           <Standings players={players} scoring={state.settings.scoring} money={phase === "shop"} teams={teams} />
         )}
+        {state && phase === "finished" && <AgainStatus state={state} />}
         <div className="screen__controls">
           {phase === "lobby" && (
             <button

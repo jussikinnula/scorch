@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 48;
+export const PROTOCOL_VERSION = 49;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -160,6 +160,12 @@ export type RoomMode = "hotseat" | "online";
  * game starts by itself with those who are there, or the room is closed if there are too few of them.
  */
 export const LOBBY_TIME = 5 * 60 * 1000;
+
+/**
+ * How long the players of a hotseat game have, after it has finished, to choose to play again, in milliseconds.
+ * When the time is out, or everyone has chosen, the next game starts with those who chose.
+ */
+export const AGAIN_TIME = 30000;
 
 /** How long the host of an online room can be disconnected before another player becomes the host, in milliseconds. */
 export const HOST_GRACE = 10000;
@@ -485,6 +491,12 @@ export interface RoomState {
    * the same while the shop is open. An item that is not there costs what it costs without a market.
    */
   shop: { time: number; ready: number[]; prices?: Record<string, number> } | null;
+  /**
+   * When a hotseat game has finished: how long the players still have to choose to play again, in milliseconds,
+   * and the ids of those who have chosen, in the order they chose. When the time is out, or everyone has chosen,
+   * the next game starts with them. Otherwise null, and always in an online room.
+   */
+  again: { time: number; chosen: number[] } | null;
 }
 
 /** An online room in the list of public games. */
@@ -700,7 +712,9 @@ export type ErrorCode =
    */
   | "not-your-turn"
   /** Another connection took over this screen or this player. The server closes this one. */
-  | "replaced";
+  | "replaced"
+  /** The next game of a hotseat room started without this player, who did not choose to play again. */
+  | "left-out";
 
 /** What a client sends to the server. */
 export type ClientMessage =
@@ -743,6 +757,11 @@ export type ClientMessage =
   | { type: "start" }
   /** The host takes a finished game back to the lobby, where a new one can be started and new players can join. */
   | { type: "lobby" }
+  /**
+   * A player of a hotseat game that has finished chooses to play again, while the time to choose runs (the state
+   * of the room tells it: again). The next game starts with those who chose.
+   */
+  | { type: "again" }
   /** A player turns the turret or sets the power, or both. */
   | { type: "aim"; angle?: number; power?: number }
   /** A player chooses the weapon the tank fires next. Answered with "weapons". */
@@ -1001,6 +1020,7 @@ export function isClientMessage(value: unknown): value is ClientMessage {
     case "leave":
     case "start":
     case "lobby":
+    case "again":
     case "ready":
     case "lower":
     case "retreat":

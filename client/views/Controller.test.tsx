@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ClientMessage, defaultSettings, PlayerInfo, RoomState, ServerMessage } from "../../shared/protocol";
 import { Api } from "../hooks/useApiConnection";
+import { savePlayerKey } from "../session";
 import Controller from "./Controller";
 
 const ads = vi.hoisted(() => ({ afterShop: vi.fn() }));
@@ -67,7 +68,8 @@ describe("the ads of a player who is done in the shop", () => {
       shop: { time: 60000, ready: [] },
       host: 0,
       public: false,
-      startsIn: null
+      startsIn: null,
+      again: null
     };
     render(<Controller api={api} room="test" online={mode === "online"} localPlayerKey="key" />);
     act(() => {
@@ -140,7 +142,8 @@ describe("the page of a player whose tank was destroyed", () => {
       shop: null,
       host: 0,
       public: false,
-      startsIn: null
+      startsIn: null,
+      again: null
     };
     render(<Controller api={api} room="test" online localPlayerKey="key" fastForward={fastForward} />);
     act(() => {
@@ -221,7 +224,8 @@ describe("the Auto Defense turn at the start of a round", () => {
       shop: null,
       host: 0,
       public: false,
-      startsIn: null
+      startsIn: null,
+      again: null
     };
     const counts: Record<string, number> = self === 0 ? { "auto-defense": 1, shield: 2 } : { shield: 2 };
     render(<Controller api={api} room="test" online={mode === "online"} localPlayerKey="key" />);
@@ -375,7 +379,8 @@ describe("a burst of arrow keys", () => {
       shop: null,
       host: 0,
       public: false,
-      startsIn: null
+      startsIn: null,
+      again: null
     };
     let shown: { angle: number; power: number } | null = null;
     const Page = () => {
@@ -428,5 +433,98 @@ describe("a burst of arrow keys", () => {
     // At once and after the interval: not once for each press
     expect(aims.length).toBeLessThanOrEqual(3);
     expect(aims.reduce((aim, message) => ({ ...aim, ...message }), {})).toMatchObject({ angle: 140, power: 400 });
+  });
+});
+
+describe("the choice to play again on the phone of a hotseat game", () => {
+  afterEach(() => {
+    cleanup();
+    savePlayerKey("test", null);
+  });
+
+  const player = (id: number, name: string, wins: number): PlayerInfo => ({
+    id,
+    name,
+    connected: true,
+    wins,
+    money: 0,
+    score: 0,
+    interest: 0,
+    tank: "tank",
+    team: 0
+  });
+
+  /** Ann's phone at the end of a game that Bob won, while the players choose whether to play again. */
+  const finished = () => {
+    const listeners = new Set<(message: ServerMessage) => void>();
+    const sent: ClientMessage[] = [];
+    const api: Api = {
+      connected: true,
+      mismatch: null,
+      send: (message) => {
+        sent.push(message);
+        return true;
+      },
+      subscribe: (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      }
+    };
+    const tell = (message: ServerMessage) => act(() => listeners.forEach((listener) => listener(message)));
+    const state = (chosen: number[]): RoomState => ({
+      room: "test",
+      mode: "hotseat",
+      phase: "finished",
+      settings: { ...defaultSettings(), rounds: 1 },
+      players: [player(0, "Ann", 0), player(1, "Bob", 1)],
+      screen: true,
+      round: 1,
+      turn: null,
+      volley: null,
+      defense: null,
+      wind: 0,
+      walls: "none",
+      alive: [],
+      shop: null,
+      host: null,
+      public: false,
+      startsIn: null,
+      again: { time: 25000, chosen }
+    });
+    // The phone joined the room from its QR code: it has the key of its player
+    savePlayerKey("test", "key");
+    render(<Controller api={api} room="test" />);
+    tell({ type: "joined", room: "test", id: 0, playerKey: "key" });
+    tell({ type: "room", state: state([]) });
+    return { sent, tell, state };
+  };
+
+  it("offers Play again with the time that is left, and tells the server the choice", () => {
+    const { sent, tell, state } = finished();
+    expect(screen.getByText("Bob wins the game!")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Play again" })).toHaveTextContent(
+      "The next game starts in 25 s with those who choose to play again."
+    );
+    const again = screen.getByRole("button", { name: "Play again" });
+    // Playing again and leaving are on one row under the standings
+    expect(again.parentElement).toBe(screen.getByRole("button", { name: "Leave the game" }).parentElement);
+    fireEvent.click(again);
+    expect(sent).toContainEqual({ type: "again" });
+
+    // Once the server has the choice, the phone tells that the player is in, and has nothing more to press for it
+    tell({ type: "room", state: state([1, 0]) });
+    expect(screen.getByRole("status", { name: "Play again" })).toHaveTextContent(
+      "You are in the next game. It starts in 25 s, or when everyone has chosen."
+    );
+    expect(screen.queryByRole("button", { name: "Play again" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Leave the game" })).toBeInTheDocument();
+  });
+
+  it("tells a player who did not choose that the next game started without it, with a way to the front page", () => {
+    const { tell } = finished();
+    tell({ type: "error", code: "left-out" });
+    expect(screen.getByRole("heading", { name: "The next game started without you." })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to the front page" })).toHaveAttribute("href", "#/");
+    expect(screen.queryByRole("button", { name: "Play again" })).toBeNull();
   });
 });

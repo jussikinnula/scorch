@@ -43,7 +43,8 @@ describe("the target of a guidance system in a game that shows the field", () =>
     shop: null,
     host: 0,
     public: false,
-    startsIn: null
+    startsIn: null,
+    again: null
   };
 
   /** Ann in a round of two, with the guidance systems she is given: the page, and what it has sent. */

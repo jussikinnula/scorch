@@ -67,7 +67,8 @@ describe("useFieldView", () => {
       shop: null,
       host: 0,
       public: true,
-      startsIn: null
+      startsIn: null,
+      again: null
     };
     const field = createField([0, 1], () => 0.5, 0, "none");
     const { result } = renderHook(() => useFieldView(api, state.room));
@@ -322,7 +323,8 @@ describe("useFieldView", () => {
       shop: null,
       host: 0,
       public: true,
-      startsIn: null
+      startsIn: null,
+      again: null
     };
     const field = createField([0, 1], () => 0.5, 0, "none");
     const { result } = renderHook(() => useFieldView(api, state.room));
@@ -375,7 +377,8 @@ describe("useFieldView", () => {
       shop: null,
       host: 0,
       public: true,
-      startsIn: null
+      startsIn: null,
+      again: null
     };
     const field = createField([0, 1], () => 0.5, 0, "none");
     const { result } = renderHook(() => useFieldView(api, state.room));

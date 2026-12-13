@@ -1,4 +1,5 @@
 import {
+  AGAIN_TIME,
   ClientMessage,
   DEFAULT_TANK,
   canMove,
@@ -101,6 +102,8 @@ export interface RoomsOptions<Member = unknown> {
   kit?: boolean;
   /** How long the shop is open between two rounds at most, in milliseconds. 0: there is no shop, for tests of other things. */
   shopTime?: number;
+  /** How long the players of a hotseat game have to choose to play again after it, in milliseconds. */
+  againTime?: number;
   /** How many rooms there can be in all, how many of them online rooms, and how many from one address. */
   maxRooms?: number;
   maxOnlineRooms?: number;
@@ -249,6 +252,11 @@ interface Room<Member> {
   token: string;
   /** Removes the room, when the screen has been away for too long. */
   removeTimer: ReturnType<typeof setTimeout> | null;
+  /**
+   * After a hotseat game has finished: the ids of the players who chose to play again, when the next game starts
+   * at the latest, and the timer that starts it. Null otherwise.
+   */
+  again: { chosen: Set<number>; endsAt: number; timer: ReturnType<typeof setTimeout> } | null;
 }
 
 /** What a player who is ready in the synchronous mode fires with, as its "fire" told. */
@@ -398,6 +406,7 @@ class Rooms<Member> {
   private readonly maxOnlineRooms: number;
   private readonly maxOnlineRoomsPerAddress: number;
   private readonly lobbyTime: number;
+  private readonly againTime: number;
   private readonly addressOf: (member: Member) => string | undefined;
   private readonly isComputer: (member: Member) => boolean;
   /**
@@ -429,6 +438,7 @@ class Rooms<Member> {
     this.maxOnlineRooms = options.maxOnlineRooms ?? MAX_ONLINE_ROOMS;
     this.maxOnlineRoomsPerAddress = options.maxOnlineRoomsPerAddress ?? MAX_ONLINE_ROOMS_PER_ADDRESS;
     this.lobbyTime = options.lobbyTime ?? LOBBY_TIME;
+    this.againTime = options.againTime ?? AGAIN_TIME;
     this.addressOf = options.addressOf ?? (() => undefined);
     this.isComputer = options.isComputer ?? (() => false);
     this.computers = options.isComputer !== undefined;
@@ -479,6 +489,9 @@ class Rooms<Member> {
         return true;
       case "lobby":
         this.backToLobby(member);
+        return true;
+      case "again":
+        this.chooseAgain(member);
         return true;
       case "aim":
         this.aim(member, message.angle, message.power);
@@ -684,7 +697,8 @@ class Rooms<Member> {
       ready: new Set(),
       market: null,
       shopEndsAt: 0,
-      shopTimer: null
+      shopTimer: null,
+      again: null
     };
     this.rooms.set(id, room);
     this.tokens.set(room.token, room);
@@ -933,9 +947,18 @@ class Rooms<Member> {
     if (!room) return;
     if (room.phase !== "finished") return this.refuse(member, "wrong-phase", "lobby");
 
-    room.phase = "lobby";
-    // Those who left after the game ended were kept for its result: they are not in the next game
+    // Everyone who is still in the room goes to the lobby, whether they chose to play again or not
     room.players = room.players.filter((player) => !player.gone);
+    this.toLobby(room);
+  }
+
+  /**
+   * A finished game is cleared away: the room is in the lobby with its players, as before the first game. Those who
+   * are not to be in the room any more have been taken from its players first.
+   */
+  private toLobby(room: Room<Member>) {
+    this.stopAgain(room);
+    room.phase = "lobby";
     room.field = null;
     room.round = 0;
     room.shots = [];
@@ -950,6 +973,59 @@ class Rooms<Member> {
     if (room.mode === "online") this.openLobby(room);
     this.announce(room);
     this.startIfFull(room);
+  }
+
+  /**
+   * A hotseat game has finished: its players have a while to choose to play again (issue 263). The screen, the TV it
+   * may be cast to and the phones all count down the same time, which is the server's.
+   */
+  private startAgain(room: Room<Member>) {
+    this.stopAgain(room);
+    const endsAt = Date.now() + this.againTime;
+    room.again = { chosen: new Set(), endsAt, timer: setTimeout(() => this.playAgain(room), this.againTime) };
+  }
+
+  private stopAgain(room: Room<Member>) {
+    if (room.again) clearTimeout(room.again.timer);
+    room.again = null;
+  }
+
+  /** A player chooses to play the next game. It starts at once when everyone who is still in the room has chosen. */
+  private chooseAgain(member: Member) {
+    const session = this.sessions.get(member);
+    if (!session?.player) return this.refuse(member, "not-allowed", "again");
+    const { room, player } = session;
+    if (room.phase !== "finished" || !room.again || player.gone) return this.refuse(member, "wrong-phase", "again");
+    room.again.chosen.add(player.id);
+    if (!this.playAgainIfAllChose(room)) this.announce(room);
+  }
+
+  private playAgainIfAllChose(room: Room<Member>) {
+    if (!room.again) return false;
+    const chosen = room.again.chosen;
+    const left = room.players.filter((player) => !player.gone);
+    if (left.length === 0 || !left.every((player) => chosen.has(player.id))) return false;
+    this.playAgain(room);
+    return true;
+  }
+
+  /**
+   * The time to choose is out, or everyone has chosen: the next game starts with those who chose, fresh, with the
+   * settings of the last. The others are taken from the room and told so. With fewer than two the room goes back to
+   * its lobby, where more can join.
+   */
+  private playAgain(room: Room<Member>) {
+    if (!room.again) return;
+    const chosen = room.again.chosen;
+    this.stopAgain(room);
+    for (const player of room.players) {
+      if (player.gone || chosen.has(player.id) || !player.member) continue;
+      this.sessions.delete(player.member);
+      this.send(player.member, { type: "error", code: "left-out" });
+    }
+    room.players = room.players.filter((player) => !player.gone && chosen.has(player.id));
+    this.toLobby(room);
+    if (room.phase === "lobby" && room.players.length >= MIN_PLAYERS) this.newGame(room);
   }
 
   private aim(member: Member, angle: number | undefined, power: number | undefined) {
@@ -1325,6 +1401,9 @@ class Rooms<Member> {
       // After the last round the game is finished: the final results stay on the screen
       if (room.round >= room.settings.rounds) {
         room.phase = "finished";
+        // In a hotseat game the players choose on their phones whether to play again. An online room goes back to
+        // its lobby by its host, as single player does by its own page
+        if (room.mode === "hotseat") this.startAgain(room);
         this.announce(room);
         return;
       }
@@ -2026,6 +2105,8 @@ class Rooms<Member> {
           this.passHost(room);
         }
       }
+      // The one who left may have been the last who had not chosen to play again
+      if (this.playAgainIfAllChose(room)) return;
       return this.announce(room);
     }
     room.players = room.players.filter((candidate) => candidate !== player);
@@ -2234,6 +2315,10 @@ class Rooms<Member> {
               ready: [...room.ready],
               ...(room.market ? { prices: marketPrices(room.market, ITEMS) } : {})
             }
+          : null,
+      again:
+        room.phase === "finished" && room.again
+          ? { time: Math.max(0, room.again.endsAt - Date.now()), chosen: [...room.again.chosen] }
           : null
     };
   }
@@ -2253,6 +2338,7 @@ class Rooms<Member> {
     if (room.turnTimer) clearTimeout(room.turnTimer);
     if (room.shopTimer) clearTimeout(room.shopTimer);
     this.stopDefense(room);
+    this.stopAgain(room);
     this.tokens.delete(room.token);
     this.rooms.delete(room.id);
 
