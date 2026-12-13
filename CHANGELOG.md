@@ -12,6 +12,13 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.83.0 – 2026-12-13
+
+### Changed
+
+- The flames of Napalm and Hot Napalm are lower, about as high as in the original, and look more like real fire: tongues of flame with a hot core flicker over the burning pool, sparks fly up, the fire glows on the ground around it, and it dies down at the end and leaves a moment of smoke.
+- With reduced motion on, burning Napalm only breathes gently, with no sparks or smoke.
+
 ## 0.82.1 – 2026-12-13
 
 ### Fixed

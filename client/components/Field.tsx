@@ -33,13 +33,14 @@ import {
   STEPS_PER_SECOND,
   TUNNEL_DEPTH
 } from "../../shared/sim/shots";
-import { groundAt, groundBelow, hasCeiling, isDirt, standBelow, Terrain } from "../../shared/sim/terrain";
+import { groundBelow, hasCeiling, isDirt, standBelow, Terrain } from "../../shared/sim/terrain";
 import { EMBLEM_SIZE, powerScale, Team, TEAM_LIST, teamPower } from "../../shared/teams";
 import { Layer, metalLayers, Paint, shade } from "../emblemMetal";
 import { findWeapon, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
 import { drawBarrels, drawTankBody } from "../tanks";
 import { drawFlash, Flash, followFlash } from "./nukeFlash";
+import { drawFlames, LINGER } from "./flames";
 import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
 import { windText } from "./Wind";
 import { Bubbles } from "../hooks/useBubbles";
@@ -1899,163 +1900,24 @@ function drawBeams(
   }
 }
 
-/** How long the flames take to rise to their full height, in milliseconds: about 0.2 s in the original. */
-export const FLAME_GROWTH = 200;
-
 /** A number from 0 up to 1 that looks like chance but is always the same for the same number. */
 const chance = (seed: number) => {
   const value = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
   return value - Math.floor(value);
 };
 
-/**
- * How much of a tongue of flame there is over a column right now, from 0 to 1. The fire is a row of
- * tongues of a given width side by side; each of them rises and falls at a pace and a moment of its
- * own, with a quick flicker on top, so that no two move together.
- */
-function tongueAt(column: number, now: number, width: number, shift: number) {
-  const place = (column + shift) / width;
-  const tongue = Math.floor(place);
-  const shape = Math.sin(Math.PI * (place - tongue)) ** 2;
-  const pace = 0.004 + 0.011 * chance(tongue * 7.3 + width);
-  const moment = 2 * Math.PI * chance(tongue * 3.1 + width * 2);
-  const flicker = 0.12 * Math.sin(now * (0.025 + 0.02 * chance(tongue + width * 5)) + moment * 3);
-  return shape * Math.min(1, Math.max(0, 0.5 + 0.5 * Math.sin(now * pace + moment) + flicker));
-}
-
-/**
- * How high the flame of something that burns stands on a column, in pixels: by how deep it lies
- * there, rising at the start and going out quickly at the end, as in the original. The height changes smoothly from a column to the next and from
- * a moment to the next, but each tongue of the fire moves in its own time.
- *
- * @param age How much of its time it has burned, from 0 to 1.
- */
-export function flameHeight(depth: number, column: number, now: number, age: number) {
-  if (depth <= 0 || age >= 1) return 0;
-  // Narrow tongues in front of wider ones that are out of step with them
-  const tongue = Math.max(tongueAt(column, now, 13, 0), 0.8 * tongueAt(column, now, 21, 7));
-  const rise = Math.min(1, (age * BURN_TIME) / FLAME_GROWTH);
-  return (7 + depth * 2.6) * (0.4 + 1.1 * tongue) * Math.min(rise, (1 - age) * 10);
-}
-
-/** A wisp of smoke rises from every this many columns of a fire. */
-const SMOKE_EVERY = 26;
-/** How many times a wisp of smoke is drawn along its way. */
-const SMOKE_TRAIL = 6;
-/** How high a wisp of smoke rises before it is gone, in pixels. */
-const SMOKE_RISE = 70;
-
-/**
- * The wisps of smoke over a fire right now: where each is, how large and how thick. A wisp rises
- * from the fire, curls and thins out, and then a new one starts from the same place: each at a pace
- * of its own. Nothing is remembered from one moment to the next: it all follows from the time.
- */
-export function smokeWisps(from: number, columns: number, now: number) {
-  const wisps: { x: number; rise: number; radius: number; thickness: number }[] = [];
-  for (let wisp = Math.floor(from / SMOKE_EVERY); wisp * SMOKE_EVERY < from + columns; wisp++) {
-    const start = wisp * SMOKE_EVERY + chance(wisp * 1.7) * SMOKE_EVERY;
-    if (start < from || start >= from + columns) continue;
-    const time = 1300 + 1400 * chance(wisp * 5.9);
-    const life = ((now + time * chance(wisp * 9.1)) % time) / time;
-    const curl = Math.sin(life * (4 + 4 * chance(wisp * 2.3)) + wisp) * (4 + 10 * life);
-    wisps.push({ x: start + curl, rise: life * SMOKE_RISE, radius: 2.5 + 6 * life, thickness: 0.3 * (1 - life) });
-  }
-  return wisps;
-}
-
-/**
- * How a fire looks: its layers from the outside in (how high each stands as a part of the flame, and
- * its colour), the colour of its glow and how far that reaches, and how high it stands as a multiple
- * of an ordinary fire.
- */
-interface Fire {
-  layers: [number, string][];
-  glow: string;
-  blur: number;
-  tall: number;
-}
-const FIRE: Fire = {
-  layers: [
-    [1, "#e0401f"],
-    [0.62, "#ff9a3c"],
-    [0.3, "#ffe9a0"]
-  ],
-  glow: "#ff6a1f",
-  blur: 14,
-  tall: 1
-};
-/** What burns hotter is whiter and brighter, and only a little taller: yellow where an ordinary fire is red, with a white heart. */
-const HOT_FIRE: Fire = {
-  layers: [
-    [1, "#ff8a1f"],
-    [0.7, "#ffe24a"],
-    [0.42, "#ffffff"]
-  ],
-  glow: "#ffd98a",
-  blur: 26,
-  tall: 1.1
-};
-const fireOf = (weapon: string) => (weapon === "hot-napalm" ? HOT_FIRE : FIRE);
-/** Over how many columns to each side the depth of what burns is evened out, so that the fire has no steps. */
-const FLAME_SMOOTH = 4;
-
+/** What burns on the ground: its flames, and its smoke a moment after (client/components/flames.ts). */
 function drawBurns(
   context: CanvasRenderingContext2D,
   action: Action,
   terrain: Terrain,
   height: number,
   now: number,
-  ceiling: boolean
+  ceiling: boolean,
+  calm: boolean
 ) {
-  action.burns = action.burns.filter((burn) => now - burn.at < BURN_TIME);
-  for (const burn of action.burns) {
-    const age = (now - burn.at) / BURN_TIME;
-    // The top of the fire over each column, and the ground under it
-    const flames = burn.depths.map((_, index) => {
-      let sum = 0;
-      for (let k = -FLAME_SMOOTH; k <= FLAME_SMOOTH; k++) sum += burn.depths[index + k] ?? 0;
-      const x = burn.x + index;
-      return {
-        x,
-        ground: groundAt(terrain, x, height, ceiling),
-        flame: flameHeight(sum / (2 * FLAME_SMOOTH + 1), x, now, age)
-      };
-    });
-    if (flames.length === 0) continue;
-    const fire = fireOf(burn.weapon);
-    // One shape for each layer: red outside with a glow, yellow inside
-    fire.layers.forEach(([part, color], layer) => {
-      context.fillStyle = color;
-      context.shadowColor = fire.glow;
-      context.shadowBlur = layer === 0 ? fire.blur : 0;
-      context.globalAlpha = 0.92;
-      context.beginPath();
-      context.moveTo(flames[0].x, flames[0].ground + 1);
-      for (const { x, ground, flame } of flames) context.lineTo(x + 0.5, ground - flame * part * fire.tall);
-      for (let index = flames.length - 1; index >= 0; index--)
-        context.lineTo(flames[index].x + 1, flames[index].ground + 1);
-      context.closePath();
-      context.fill();
-    });
-    context.shadowBlur = 0;
-    // Smoke rises from the tops of the flames, and goes with the fire
-    context.fillStyle = "#b9b2ad";
-    // Each wisp is drawn where it is and where it was a moment ago, a few times over: a curl, not a ball
-    for (let trail = 0; trail < SMOKE_TRAIL; trail++) {
-      const wisps = smokeWisps(burn.x, burn.depths.length, now - trail * 90);
-      const heads = trail === 0 ? wisps : smokeWisps(burn.x, burn.depths.length, now);
-      wisps.forEach((wisp, index) => {
-        const under = flames[Math.min(flames.length - 1, Math.max(0, Math.round(wisp.x) - burn.x))];
-        // Not what is left of the wisp before this one, which has just gone
-        if (under.flame <= 0 || wisp.rise > heads[index].rise) return;
-        context.globalAlpha = wisp.thickness * Math.min(1, (1 - age) * 3);
-        context.beginPath();
-        context.arc(wisp.x, under.ground - under.flame * fire.tall - wisp.rise, wisp.radius, 0, 2 * Math.PI);
-        context.fill();
-      });
-    }
-    context.globalAlpha = 1;
-  }
+  action.burns = action.burns.filter((burn) => now - burn.at < BURN_TIME + LINGER);
+  drawFlames(context, action.burns, terrain, height, now, ceiling, calm);
 }
 
 /**
@@ -2491,7 +2353,7 @@ export default function Field({
       if (teams) drawTeamPower(context, seen, players, actual, bites.current);
       const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;
       if (action) {
-        drawBurns(context, action, field.terrain, field.height, now, hasCeiling(field));
+        drawBurns(context, action, field.terrain, field.height, now, hasCeiling(field), !!still?.matches);
         drawBeams(context, action, now, minDot, field.width);
         drawAction(context, action, tails.current, now, minDot, field.bombIcon, field.scale, field.width);
       }
