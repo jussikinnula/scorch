@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+
 import type { RoomState } from "../shared/protocol";
 import type { SoundSettings } from "./sound/sound";
 import type { Theme } from "./theme";
@@ -112,6 +114,30 @@ export function castProblem(error: unknown) {
   if (name === "NotAllowedError" || name === "AbortError") return null;
   if (name === "NotFoundError") return "No Cast device was found that can show this page.";
   return "This browser cannot cast the game.";
+}
+
+/** How long a note of the Cast button stays, in milliseconds, unless it is waited on. */
+export const CAST_NOTE_TIME = 8000;
+
+/**
+ * The note beside the Cast button. A note that waits for something (the Cast dialog, the TV) stays; one that tells
+ * how it went, e.g. that no Cast device was found, goes after a while: on the bar of a round it would take the room
+ * of a row of the field for as long as the game lasts.
+ */
+export function useCastNote() {
+  const [note, setNote] = useState<{ text: string; stays: boolean } | null>(null);
+  useEffect(() => {
+    if (!note || note.stays) return;
+    const timer = setTimeout(() => setNote(null), CAST_NOTE_TIME);
+    return () => clearTimeout(timer);
+  }, [note]);
+  return {
+    note: note?.text ?? null,
+    /** A note that stays until the next one. */
+    wait: (text: string) => setNote({ text, stays: true }),
+    /** A note that goes after a while. Null clears the note. */
+    tell: (text: string | null) => setNote(text === null ? null : { text, stays: false })
+  };
 }
 
 export interface CastHandlers {

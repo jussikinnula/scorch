@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { act, renderHook } from "@testing-library/react";
+
 import {
+  CAST_NOTE_TIME,
   canCast,
   castProblem,
   castScreen,
@@ -11,7 +14,8 @@ import {
   listenToCaster,
   sendToCaster,
   sendToTv,
-  stopCasting
+  stopCasting,
+  useCastNote
 } from "./cast";
 import type { RoomState } from "../shared/protocol";
 
@@ -164,5 +168,25 @@ describe("casting the screen", () => {
 
   it("is not a receiver in an ordinary page", () => {
     expect(isCastReceiver()).toBe(false);
+  });
+});
+
+describe("the note of the Cast button", () => {
+  it("keeps a note that waits for something, and lets one that tells how it went go after a while", () => {
+    vi.useFakeTimers();
+    try {
+      const { result } = renderHook(() => useCastNote());
+      act(() => result.current.wait("Choose a Cast device…"));
+      act(() => vi.advanceTimersByTime(CAST_NOTE_TIME * 2));
+      expect(result.current.note).toBe("Choose a Cast device…");
+      // E.g. no Cast device was found: on the bar of a round it would take a row of the field for the whole game
+      act(() => result.current.tell("This browser cannot cast the game."));
+      act(() => vi.advanceTimersByTime(CAST_NOTE_TIME - 1));
+      expect(result.current.note).toBe("This browser cannot cast the game.");
+      act(() => vi.advanceTimersByTime(1));
+      expect(result.current.note).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

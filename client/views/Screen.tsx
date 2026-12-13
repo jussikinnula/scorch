@@ -35,7 +35,8 @@ import {
   listenToCaster,
   sendToCaster,
   sendToTv,
-  stopCasting
+  stopCasting,
+  useCastNote
 } from "../cast";
 import CastRemote from "../components/CastRemote";
 import { CastIcon } from "../components/Icons";
@@ -83,7 +84,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
   const [token, setToken] = useState<string | null>(null);
   // A page shown on a TV gets its key from the device that started the cast (client/cast.ts)
   const [hostKey, setHostKey] = useState(() => loadHostKey(room));
-  const [castNote, setCastNote] = useState<string | null>(null);
+  const { note: castNote, wait: castWaits, tell: castTells } = useCastNote();
   const [problem, setProblem] = useState<Problem | null>(null);
   // After a problem the screen does not ask for the room again, e.g. to not fight another tab over it
   const stopped = useRef(false);
@@ -170,7 +171,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
   takeBack.current = () => {
     setOnTv(false);
     setRemote(null);
-    setCastNote(null);
+    castTells(null);
     stopped.current = false;
     if (api.connected && hostKey) api.send({ type: "host", room, hostKey });
   };
@@ -178,10 +179,10 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
   const castHandlers = { onEnd: () => takeBack.current(), onState: setRemote };
   const cast = () => {
     if (!hostKey) return;
-    setCastNote("Choose a Cast device…");
+    castWaits("Choose a Cast device…");
     castScreen(toUrl({ view: "screen", room }), room, hostKey, castHandlers).then(
-      () => setCastNote("Connecting to the TV…"),
-      (error: unknown) => setCastNote(castProblem(error))
+      () => castWaits("Connecting to the TV…"),
+      (error: unknown) => castTells(castProblem(error))
     );
   };
 
