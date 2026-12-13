@@ -12,6 +12,14 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.76.0 – 2026-12-13
+
+### Changed
+
+- Fire is red when it can be pressed, by day and by night, as the fire button of the original.
+- The numbers of the bar of a round keep their width, so the bar no longer moves as the power, the angle, the most power or the shield change.
+- The safety threshold of the parachutes is as high as the keys beside it, with room for its words.
+
 ## 0.75.1 – 2026-12-13
 
 ### Fixed

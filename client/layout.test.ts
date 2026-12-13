@@ -46,6 +46,33 @@ describe("the layout of the pages", () => {
     expect(ready).toMatch(/bottom: auto;/);
   });
 
+  it("gives the numbers of the bar a width of their own, with figures of one width", () => {
+    const digits = rule(".bar__digits");
+    expect(digits).toMatch(/display: inline-block;/);
+    expect(digits).toMatch(/font-variant-numeric: tabular-nums;/);
+    expect(digits).toMatch(/text-align: right;/);
+    for (const places of [2, 3, 4]) expect(rule(`.bar__digits--${places}`)).toMatch(`min-width: ${places}ch;`);
+    expect(rule(".bar__side")).toMatch(/white-space: pre;/);
+  });
+
+  it("lights Fire in the colour of firing of each look, and leaves it a key that is off while it cannot be pressed", () => {
+    const fire = rule(":root :is(.button, .online .bar .button).fire:not(:disabled)");
+    expect(fire).toMatch(/background: var\(--ui-fire\);/);
+    expect(fire).toMatch(/color: var\(--ui-fire-text\);/);
+    // The day look is a rule of the root of its own, among others; the night look is the root that says so
+    for (const look of [":root \\{", ':root\\[data-theme="night"\\] \\{']) {
+      for (const name of ["--ui-fire", "--ui-fire-down", "--ui-fire-text", "--ui-fire-edge", "--ui-fire-glow"]) {
+        expect(css, `${look} ${name}`).toMatch(new RegExp(`^${look}[^}]*${name}: `, "m"));
+      }
+    }
+  });
+
+  it("makes the safety threshold as high as the keys beside it", () => {
+    const threshold = rule(".gear__threshold output");
+    expect(threshold).toMatch(/align-self: stretch;/);
+    expect(threshold).toMatch(/display: inline-flex;/);
+  });
+
   it("keeps the app as high as the window, so that the page itself never scrolls", () => {
     const app = rule(".app");
     expect(app).toMatch(/height: 100dvh;/);

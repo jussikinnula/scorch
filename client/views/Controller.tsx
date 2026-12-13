@@ -647,7 +647,7 @@ export default function Controller({
               {me.name}
             </h2>
             <p className="bar__max">
-              Max: {energy * 10}
+              Max: <span className="bar__digits bar__digits--4">{energy * 10}</span>
               <span className="visually-hidden" aria-label="Energy">
                 {energy}
               </span>

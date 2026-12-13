@@ -3485,14 +3485,19 @@ select option,
   gap: 0.4rem;
 }
 
+/* As high as the keys beside it, with room for its words: it is the value between them, as in a stepper */
 .gear__threshold output {
+  display: inline-flex;
+  align-self: stretch;
+  align-items: center;
+  gap: 0.4em;
   min-width: 3ch;
-  padding: 0.2rem 0.6rem;
+  padding: 0 0.9rem;
   border: 2px solid;
   border-color: var(--metal-dark) var(--metal-light) var(--metal-light) var(--metal-dark);
   background: #0b0c0f;
   color: var(--lamp);
-  font-size: 0.875rem;
+  font-size: 1rem;
   font-variant-numeric: tabular-nums;
   text-align: center;
   white-space: nowrap;
@@ -4569,6 +4574,12 @@ select option,
   --ui-turn: #101216;
   --ui-turn-text: #fff;
   --ui-pulse: #f07a10;
+  /* Fire: red, as the fire button of the original, apart from the orange of Ready and of starting things */
+  --ui-fire: linear-gradient(180deg, #f2604a 0%, #d8342a 55%, #b3221b 100%);
+  --ui-fire-down: linear-gradient(180deg, #a91f19, #c92c22);
+  --ui-fire-text: #fff;
+  --ui-fire-edge: rgba(90, 0, 0, 0.65);
+  --ui-fire-glow: 0 0 0 0 transparent;
   --ui-focus: #1746d1;
   --ui-focus-halo: #fff;
   --ui-tip: #ffffe1;
@@ -4633,6 +4644,11 @@ select option,
   --ui-turn: linear-gradient(180deg, #ffdc6e, #ffab2e);
   --ui-turn-text: #1a0f08;
   --ui-pulse: #ffd35a;
+  --ui-fire: linear-gradient(180deg, #ff7358 0%, #e8392a 55%, #c4241b 100%);
+  --ui-fire-down: linear-gradient(180deg, #b0211a, #d6301f);
+  --ui-fire-text: #fff;
+  --ui-fire-edge: rgba(255, 190, 170, 0.5);
+  --ui-fire-glow: 0 0 0.7rem rgba(255, 80, 40, 0.45);
   --ui-focus: #5dffff;
   --ui-focus-halo: #07080c;
   --ui-tip: #07080c;
@@ -4767,6 +4783,29 @@ body {
     var(--ui-ring);
 }
 
+/* Fire, when it can be pressed: in the accent of firing of the look. While it cannot, it is a key that is off */
+:root :is(.button, .online .bar .button).fire:not(:disabled) {
+  background: var(--ui-fire);
+  background-origin: border-box;
+  box-shadow:
+    inset 0 0 0 1px var(--ui-fire-edge),
+    inset 0 1px 0 1px rgba(255, 255, 255, 0.35),
+    var(--ui-key-drop),
+    var(--ui-fire-glow),
+    var(--ui-ring);
+  color: var(--ui-fire-text);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+:root :is(.button, .online .bar .button).fire:active:not(:disabled) {
+  background: var(--ui-fire-down);
+  background-origin: border-box;
+  box-shadow:
+    inset 0 0 0 1px var(--ui-fire-edge),
+    inset 0 2px 4px rgba(60, 0, 0, 0.55),
+    var(--ui-ring);
+}
+
 /* Chosen: the key is down and filled, and the arrow of the original points at it */
 :root :is(.button, .online .bar .button).button--chosen {
   border-color: transparent;
@@ -4883,6 +4922,40 @@ body {
 
 :root :is(.stepper output, .aim__value, .shop__money, .bar__value output, .gear__threshold output) {
   font-weight: 700;
+}
+
+/* The words of the safety threshold are told as the labels of the bar are, and its number stands out */
+:root .gear__threshold output small {
+  color: var(--ui-well-dim);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+/* The numbers of the bar keep their width, so that the bar does not move as they change: as many places as the
+   largest has, with the figures all of one width. The side of the turret keeps the room of its arrow */
+.bar__digits {
+  display: inline-block;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar__digits--2 {
+  min-width: 2ch;
+}
+
+.bar__digits--3 {
+  min-width: 3ch;
+}
+
+.bar__digits--4 {
+  min-width: 4ch;
+}
+
+.bar__side {
+  display: inline-block;
+  min-width: 1em;
+  text-align: left;
+  white-space: pre;
 }
 
 :root

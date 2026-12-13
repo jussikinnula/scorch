@@ -35,6 +35,15 @@ describe("AimBar", () => {
     expect(screen.getByLabelText("Power value")).toHaveTextContent("505");
   });
 
+  it("keeps room for the most figures each value can have, so that the bar does not move as they change", () => {
+    render(<Bar />);
+    expect(screen.getByLabelText("Power value")).toHaveClass("bar__digits", "bar__digits--4");
+    const angle = screen.getByLabelText("Angle");
+    expect(angle.querySelector(".bar__digits--2")).toHaveTextContent("60");
+    // The side keeps the room of its arrow, also at 90 degrees, where there is none
+    expect(angle.querySelector(".bar__side")).toHaveTextContent("→");
+  });
+
   it("keeps changing while a button is held, faster after a while, and stops when it is let go", () => {
     render(<Bar />);
     const more = screen.getByRole("button", { name: "More power" });

@@ -69,7 +69,9 @@ export default function MoveControl({ fuel, disabled = false, active = false, on
       {button(-1, "Move left", "◀")}
       <span className="bar__value move__fuel">
         <small>Fuel</small>
-        <output aria-label="Fuel">{fuel}</output>
+        <output aria-label="Fuel" className="bar__digits bar__digits--4">
+          {fuel}
+        </output>
       </span>
       {button(1, "Move right", "▶")}
     </div>
