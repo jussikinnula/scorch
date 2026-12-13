@@ -249,6 +249,14 @@ describe("drawBarrels", () => {
     expect(canvas.drawn.some((line) => line.stroke === tankTones("#4363d8").light)).toBe(true);
   });
 
+  it("draws the barrel as one tube to its tip, with no darker muzzle or anything wider than the tube on it", () => {
+    const canvas = lines();
+    drawBarrels(canvas.context, "tank", 100, 100, 90, "#4363d8");
+    const tube = Math.max(...canvas.drawn.filter((line) => line.from[1] === 100 - TANK_HEIGHT).map((l) => l.width));
+    for (const line of canvas.drawn) expect(line.width).toBeLessThanOrEqual(tube);
+    expect(canvas.drawn.some((line) => line.stroke === tankTones("#4363d8").shade)).toBe(false);
+  });
+
   it("gives a triple turret three barrels side by side, each ending where its missile leaves", () => {
     const canvas = lines();
     const tank: TankState = { id: 0, x: 100, y: 100, angle: 70, power: 500, energy: 100, shield: 0, shieldMax: 0 };

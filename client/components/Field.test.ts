@@ -49,7 +49,9 @@ import {
   burntShade,
   dirtOutline,
   deflectorBars,
+  FIELD_FONT,
   labelLift,
+  LABEL_GAP,
   RING_INSIDE,
   RING_MIDDLE,
   shieldRing,
@@ -600,7 +602,8 @@ describe("the look of a shield", () => {
 
   it("lifts the name and the energy bar over the ring, as clear of it as of the turret", () => {
     const none = labelLift({ shield: 0, shieldMax: 0 }, false);
-    expect(none).toBe(TANK_HEIGHT + TURRET_LENGTH);
+    // The bar stands clear of the tip of the turret, not almost on it
+    expect(none).toBe(TANK_HEIGHT + TURRET_LENGTH + LABEL_GAP);
     // The bar is 3 high: its bottom is as far over the top of the ring as it is over the tip of the turret
     const clear = none + 3 - (TANK_HEIGHT + TURRET_LENGTH + 1.5);
     const thin = labelLift({ shield: 100, shieldMax: 100 }, false);
@@ -1263,5 +1266,11 @@ describe("the surface of the dirt", () => {
     expect(Number.isInteger(ys[0])).toBe(true);
     // The two columns of a slope meet at the same height
     expect(ys[1]).toBe(ys[4]);
+  });
+});
+
+describe("the font of the field", () => {
+  it("is Oxanium, as on the pages, with the font of the original behind it for the arrows it lacks", () => {
+    expect(FIELD_FONT).toBe('"Oxanium", "IBM VGA", ui-monospace, monospace');
   });
 });
