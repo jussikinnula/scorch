@@ -2,13 +2,25 @@ import { describe, expect, it } from "vitest";
 
 import { Scenery, SKIES } from "../../shared/protocol";
 import { createRandom } from "../../shared/sim/random";
-import { CAVE_DARKEST, caveBands, DIRT_COLORS, dirtColor, drawScenery, stormEdge } from "./Scenery";
+import {
+  bandStops,
+  CAVE_DARKEST,
+  caveBands,
+  cloudLumps,
+  colorAt,
+  DIRT_COLORS,
+  dirtColor,
+  drawScenery,
+  stormDepth,
+  stormEdge
+} from "./Scenery";
 import { windText } from "./Wind";
 
 /** A canvas that only remembers what was filled, and with what. */
 function recorder() {
   const rects: { style: string; x: number; y: number; width: number; height: number }[] = [];
   const fills: string[] = [];
+  const gradients: [number, string][][] = [];
   const context = {
     fillStyle: "",
     fillRect(x: number, y: number, width: number, height: number) {
@@ -17,12 +29,18 @@ function recorder() {
     fill() {
       fills.push(String(this.fillStyle));
     },
+    createLinearGradient() {
+      const stops: [number, string][] = [];
+      gradients.push(stops);
+      return { addColorStop: (at: number, color: string) => stops.push([at, color]) };
+    },
     beginPath() {},
     moveTo() {},
     lineTo() {},
+    closePath() {},
     arc() {}
   };
-  return { context: context as unknown as CanvasRenderingContext2D, rects, fills };
+  return { context: context as unknown as CanvasRenderingContext2D, rects, fills, gradients };
 }
 
 const draw = (sky: Scenery["sky"], ground: Scenery["ground"] = "earth") => {
@@ -136,5 +154,77 @@ describe("the cave of the Cavern sky", () => {
     const [red, green, blue] = color.match(/\d+/g)!.map(Number);
     expect(red / 0xdb).toBeCloseTo(green / 0x92, 1);
     expect(red / 0xdb).toBeCloseTo(blue / 0x71, 1);
+  });
+});
+
+describe("the skies smoothed (issue 234)", () => {
+  it("go through the colour of each band at its middle, and keep the first and the last at the ends", () => {
+    const stops = bandStops([
+      [0, "#000000"],
+      [110, "#646464"],
+      [330, "#c8c8c8"]
+    ]);
+    expect(stops).toEqual([
+      [0, "#000000"],
+      [0.125, "#000000"],
+      [0.5, "#646464"],
+      [0.875, "#c8c8c8"],
+      [1, "#c8c8c8"]
+    ]);
+    expect(colorAt(stops, 0.3125)).toEqual([50, 50, 50]);
+    expect(colorAt(stops, 0)).toEqual([0, 0, 0]);
+    expect(colorAt(stops, 1)).toEqual([200, 200, 200]);
+  });
+
+  it("keep the measured colours of a sky as the stops of its gradient", () => {
+    const canvas = recorder();
+    drawScenery(
+      canvas.context,
+      0,
+      0,
+      635,
+      440,
+      { sky: "sunset", ground: "earth", seed: 3 },
+      { bands: "smooth", cloud: "steps" }
+    );
+    const colors = canvas.gradients[0].map(([, color]) => color);
+    expect(colors[0]).toBe("#2c2c8a");
+    expect(colors).toContain("#7575ff");
+    expect(colors).toContain("#ff5151");
+    expect(colors).toContain("#ff962c");
+    expect(colors.at(-1)).toBe("#ffe304");
+    // Shaded and Stormy too, and the cloud of the storm is shaded from black
+    const storm = recorder();
+    drawScenery(
+      storm.context,
+      0,
+      0,
+      635,
+      440,
+      { sky: "storm", ground: "earth", seed: 3 },
+      { bands: "smooth", cloud: "hard" }
+    );
+    expect(storm.gradients[0][0][1]).toBe("rgb(32, 32, 154)");
+    expect(storm.gradients[1][0][1]).toBe("#000");
+    expect(storm.gradients[1].at(-1)![1]).toBe("rgb(97, 97, 97)");
+  });
+
+  it("draw the same wave of the storm cloud as a curve as the steps have", () => {
+    // The smooth edge is the wave of the steps before it is rounded to whole rows
+    const knots = Array.from({ length: 18 }, (_, i) => 17 + (i % 3) * 5);
+    expect(stormDepth(knots, 0)).toBe(17);
+    expect(stormDepth(knots, 42)).toBe(22);
+    expect(stormDepth(knots, 21)).toBeCloseTo(19.5);
+    const random = createRandom(5);
+    const edge = stormEdge(createRandom(5));
+    const smooth = Array.from({ length: 18 }, () => 17 + random() * 11);
+    edge.forEach((depth, x) => expect(Math.abs(depth - stormDepth(smooth, x))).toBeLessThanOrEqual(0.5));
+  });
+
+  it("texture the edge of the cloud with a ripple of a row at most, the same for the same round", () => {
+    const lumps = cloudLumps(3);
+    expect(lumps).toHaveLength(636);
+    expect(Math.max(...lumps.map(Math.abs))).toBeLessThanOrEqual(1);
+    expect(cloudLumps(3)).toEqual(lumps);
   });
 });
