@@ -8,7 +8,6 @@ import { toUrl } from "../routes";
 import { CastIcon } from "./Icons";
 import PlayerList from "./PlayerList";
 import QrCode from "./QrCode";
-import SoundControls from "./SoundControls";
 import Standings, { gameOutcome } from "./Standings";
 import { TeamName } from "./TeamMark";
 import SystemMenu from "./SystemMenu";
@@ -95,16 +94,15 @@ export default function CastRemote({ state, token, connected, problem, onCommand
 
   return (
     <section className="view screen big-screen">
-      <div className="screen__join">
-        {joinUrl && phase === "lobby" && (
-          <>
-            <QrCode value={joinUrl} label="QR code for joining the game" />
-            <p className="screen__code">
-              Join at {new URL(document.baseURI).host} with the code <strong>{formatCode(token)}</strong>
-            </p>
-          </>
-        )}
-      </div>
+      {/* Only the lobby has the way to join: later the column would stand empty beside the rest */}
+      {joinUrl && phase === "lobby" && (
+        <div className="screen__join">
+          <QrCode value={joinUrl} label="QR code for joining the game" />
+          <p className="screen__code">
+            Join at {new URL(document.baseURI).host} with the code <strong>{formatCode(token)}</strong>
+          </p>
+        </div>
+      )}
       <div className="screen__room">
         <ViewTop
           title={
@@ -148,8 +146,7 @@ export default function CastRemote({ state, token, connected, problem, onCommand
               onMassKill={() => onCommand({ type: "massKill" })}
             />
           )}
-          {/* The sound is played on the TV, by the choices made here */}
-          <SoundControls />
+          {/* The sound is played on the TV, by the switches in the header of this page (Screen sends them there) */}
           <button className="button button--pictured" onClick={onStop}>
             <CastIcon connected />
             Stop casting

@@ -242,6 +242,8 @@ describe("a hotseat game", () => {
       expect(await screen.findByRole("heading", { name: "Casting to the TV" }, FIND)).toBeInTheDocument();
       expect(parseRoute(window.location.hash)).toEqual({ view: "screen", room });
       expect(await shownToken()).toBe(token);
+      // Its switches of sound are those in the header of the page, once, and there is no empty column to join by
+      expect(screen.getAllByRole("group", { name: "Sound" })).toHaveLength(1);
       // The sound chosen here is played on the TV
       await vi.waitFor(() => expect(sent.find((message) => message.type === "scorch-command")).toBeDefined(), FIND);
       expect(sent.find((message) => message.type === "scorch-command")?.command).toMatchObject({ type: "sound" });
