@@ -1,12 +1,25 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { castProblem, castScreen, isCasting, isCastReceiver, listenToCaster, sendToCaster, sendToTv } from "./cast";
+import {
+  canCast,
+  castProblem,
+  castScreen,
+  findCast,
+  hasCast,
+  isCasting,
+  isCastReceiver,
+  listenToCaster,
+  sendToCaster,
+  sendToTv,
+  stopCasting
+} from "./cast";
 import type { RoomState } from "../shared/protocol";
 
 /** A connection of a presentation, which keeps what is sent over it. */
-const connection = () => {
+const connection = (id = "presentation") => {
   const sent: unknown[] = [];
   return Object.assign(new EventTarget(), {
+    id,
     state: "connected",
     sent,
     send: (message: string) => sent.push(JSON.parse(message)),
@@ -91,6 +104,62 @@ describe("casting the screen", () => {
     stop();
     later.dispatchEvent(message({ type: "scorch-command", command: { type: "lobby" } }));
     expect(onCommand).toHaveBeenCalledTimes(1);
+  });
+
+  it("finds the cast of a room again after a reload, and forgets it when it ends or cannot be found", async () => {
+    vi.stubGlobal("isSecureContext", true);
+    const started = connection("p1");
+    const again = connection("p1");
+    const reconnect = vi.fn((id: string) =>
+      id === "p1" && again.state !== "terminated"
+        ? Promise.resolve(again)
+        : Promise.reject(new DOMException("", "NotFoundError"))
+    );
+    vi.stubGlobal(
+      "PresentationRequest",
+      class {
+        start = () => Promise.resolve(started);
+        reconnect = reconnect;
+      }
+    );
+    const handlers = { onEnd: vi.fn(), onState: vi.fn() };
+    expect(hasCast("room1")).toBe(false);
+    await castScreen("https://example.com/#/screen/room1", "room1", "key", handlers);
+    expect(hasCast("room1")).toBe(true);
+
+    // The page is reloaded: the cast is found again by its id, and the TV is asked to tell the room again
+    expect(await findCast("https://example.com/#/screen/room1", "room1", handlers)).toBe(true);
+    expect(reconnect).toHaveBeenCalledWith("p1");
+    expect(again.sent).toEqual([{ type: "scorch-command", command: { type: "sync" } }]);
+    expect(isCasting()).toBe(true);
+
+    // The cast ends on the TV: it is forgotten
+    Object.assign(again, { state: "terminated" });
+    again.dispatchEvent(new Event("terminate"));
+    expect(handlers.onEnd).toHaveBeenCalledTimes(1);
+    expect(hasCast("room1")).toBe(false);
+    expect(await findCast("https://example.com/#/screen/room1", "room1", handlers)).toBe(false);
+
+    // A cast that the browser no longer has is forgotten too
+    window.localStorage.setItem("scorch.cast.room2", "gone");
+    expect(await findCast("https://example.com/#/screen/room2", "room2", handlers)).toBe(false);
+    expect(hasCast("room2")).toBe(false);
+
+    // Stopping it here forgets it as well
+    await castScreen("https://example.com/#/screen/room1", "room1", "key", handlers);
+    stopCasting("room1");
+    expect(hasCast("room1")).toBe(false);
+  });
+
+  it("has no Cast button on Android, where Chrome casts no pages, nor on a page that is not secure", () => {
+    vi.stubGlobal("isSecureContext", true);
+    vi.stubGlobal("PresentationRequest", class {});
+    expect(canCast()).toBe(true);
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/131.0");
+    expect(canCast()).toBe(false);
+    vi.restoreAllMocks();
+    vi.stubGlobal("isSecureContext", false);
+    expect(canCast()).toBe(false);
   });
 
   it("is not a receiver in an ordinary page", () => {

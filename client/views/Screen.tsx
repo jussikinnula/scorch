@@ -28,6 +28,8 @@ import {
   CastState,
   castProblem,
   castScreen,
+  findCast,
+  hasCast,
   isCasting,
   isCastReceiver,
   listenToCaster,
@@ -39,6 +41,7 @@ import CastRemote from "../components/CastRemote";
 import { CastIcon } from "../components/Icons";
 import AdBanner from "../components/AdBanner";
 import { RESTARTED } from "../notice";
+import { setThemeChoice, useTheme } from "../theme";
 import { loadHostKey, saveHostKey } from "../session";
 import ViewTop from "../components/ViewTop";
 
@@ -102,6 +105,8 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
   command.current = (wanted) => {
     if (wanted.type === "clear") clearTraces();
     else if (wanted.type === "sound") setSound(wanted.settings);
+    else if (wanted.type === "theme") setThemeChoice(wanted.theme);
+    else if (wanted.type === "sync") tellCaster();
     else if (wanted.type === "kick") api.send({ type: "kick", id: wanted.id });
     else api.send({ type: wanted.type });
   };
@@ -117,23 +122,48 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
   }, [room, receiver]);
   // On the TV: the computer that cast this page is told how the room is, for its remote control. That includes a
   // lost connection and a game that has ended, e.g. when the server was restarted: the computer cannot see the TV
+  const tellCaster = () =>
+    sendToCaster({ state, token, connected: api.connected, problem: problem ? PROBLEMS[problem] : null });
   useEffect(() => {
-    if (receiver) sendToCaster({ state, token, connected: api.connected, problem: problem ? PROBLEMS[problem] : null });
+    if (receiver) tellCaster();
   }, [receiver, state, token, api.connected, problem]);
 
-  // While casting, the sound of this computer is played on the TV: its choices are sent there when they change
+  // While casting, the sound and the look of this computer are those of the TV: they are sent there when they change
   const sound = useSound();
   useEffect(() => {
     if (onTv) sendToTv({ type: "sound", settings: sound });
   }, [onTv, sound]);
+  const { theme } = useTheme();
+  useEffect(() => {
+    if (onTv) sendToTv({ type: "theme", theme });
+  }, [onTv, theme]);
+
+  // A computer that cast this room, and was reloaded or opened again, finds the cast first: asking for the room would
+  // take it back from the TV
+  const [castChecked, setCastChecked] = useState(() => receiver || !hasCast(room));
+  useEffect(() => {
+    if (castChecked) return;
+    let cancelled = false;
+    void findCast(toUrl({ view: "screen", room }), room, castHandlers).then((found) => {
+      if (cancelled) return;
+      if (found) {
+        stopped.current = true;
+        setOnTv(true);
+      }
+      setCastChecked(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [room]);
 
   // Asks for the room whenever there is a connection: at first, and again after the connection was lost
   useEffect(() => {
-    if (!api.connected || stopped.current) return;
+    if (!api.connected || stopped.current || !castChecked) return;
 
     if (hostKey) api.send({ type: "host", room, hostKey });
     else if (!receiver) stop("not-host");
-  }, [api, room, hostKey]);
+  }, [api, room, hostKey, castChecked]);
 
   // Becomes the screen of the room again, when the cast ends here or on the TV
   const takeBack = useRef(() => {});
@@ -145,13 +175,11 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
     if (api.connected && hostKey) api.send({ type: "host", room, hostKey });
   };
 
+  const castHandlers = { onEnd: () => takeBack.current(), onState: setRemote };
   const cast = () => {
     if (!hostKey) return;
     setCastNote("Choose a Cast device…");
-    castScreen(toUrl({ view: "screen", room }), room, hostKey, {
-      onEnd: () => takeBack.current(),
-      onState: setRemote
-    }).then(
+    castScreen(toUrl({ view: "screen", room }), room, hostKey, castHandlers).then(
       () => setCastNote("Connecting to the TV…"),
       (error: unknown) => setCastNote(castProblem(error))
     );
@@ -174,6 +202,22 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
     }
   });
 
+  // The Cast button, by the guidelines of Google Cast: its icon, and the word Cast. It is in the lobby, in the shop and
+  // on the bar of a round, so that a game can be cast at any time; a page cast to a TV has none
+  const castButton = canCast() && !receiver && (
+    <span className="cast">
+      <button className="button button--small button--pictured" onClick={cast} aria-label="Cast to a TV">
+        <CastIcon />
+        Cast
+      </button>
+      {castNote && (
+        <span className="note" role="status">
+          {castNote}
+        </span>
+      )}
+    </span>
+  );
+
   if (onTv) {
     return (
       <CastRemote
@@ -183,7 +227,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
         problem={remote?.problem ?? null}
         onCommand={sendToTv}
         onStop={() => {
-          stopCasting();
+          stopCasting(room);
           takeBack.current();
         }}
       />
@@ -252,6 +296,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
           {shopTime !== null && shopTime > 0 && `, or in ${shopTime} s`}. {ready.size} of {players.length} ready.
         </p>
         <Standings players={players} scoring={settings.scoring} money teams={teams} />
+        {castButton}
         {/* The shop is a pause on the big screen: the players buy on their phones, which never show ads */}
         <AdBanner />
       </section>
@@ -321,6 +366,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
               <SoundControls />
               <ThemeButton labelled />
               <FullScreenButton labelled />
+              {castButton}
             </div>
           )}
           {state.defense && !result && (
@@ -412,19 +458,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
           )}
           <p className="note">The game starts by itself when the room is full.</p>
           {/* The Cast button, by the guidelines of Google Cast: its icon, and the word Cast */}
-          {canCast() && !receiver && (
-            <>
-              <button className="button button--small button--pictured" onClick={cast} aria-label="Cast to a TV">
-                <CastIcon />
-                Cast
-              </button>
-              {castNote && (
-                <p className="note" role="status">
-                  {castNote}
-                </p>
-              )}
-            </>
-          )}
+          {castButton}
         </div>
         <AdBanner />
       </div>

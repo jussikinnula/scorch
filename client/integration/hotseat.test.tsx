@@ -14,7 +14,7 @@ import {
 import App from "../App";
 import { defaultSettings, ROUND_PAUSE } from "../../shared/protocol";
 import { parseRoute } from "../routes";
-import { loadHostKey, loadPlayerKey, loadTank } from "../session";
+import { loadHostKey, loadPlayerKey, loadTank, saveHostKey } from "../session";
 import { RESTARTED } from "../notice";
 
 // These tests run the real backend. The frontend is one end of a hotseat game, and bare clients
@@ -204,6 +204,7 @@ describe("a hotseat game", () => {
       const urls: string[][] = [];
       let terminated = 0;
       const tvConnection = Object.assign(new EventTarget(), {
+        id: "presentation-1",
         state: "connected",
         send: (message: string) => sent.push(JSON.parse(message) as { type: string }),
         terminate: () => terminated++
@@ -216,6 +217,10 @@ describe("a hotseat game", () => {
             urls.push(list);
           }
           start = () => Promise.resolve(tvConnection);
+          reconnect = (id: string) =>
+            id === tvConnection.id
+              ? Promise.resolve(tvConnection)
+              : Promise.reject(new DOMException("", "NotFoundError"));
         }
       );
       await start();
@@ -275,6 +280,23 @@ describe("a hotseat game", () => {
       expect(await screen.findByRole("heading", { name: "This game has ended." }, FIND)).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Start the game" })).toBeNull();
       await tellComputer({ type: "scorch-state", state: shown, token, connected: true, problem: null });
+
+      // The page is reloaded on the computer: it finds the cast again, asks the TV how the room is, and stays its
+      // remote control. It does not take the room back from the TV
+      cleanup();
+      sent.length = 0;
+      render(<App apiUrl={backend.url} />);
+      expect(await screen.findByRole("heading", { name: "Casting to the TV" }, FIND)).toBeInTheDocument();
+      expect(sent[0]).toEqual({ type: "scorch-command", command: { type: "sync" } });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(tv.messages.some((message) => message.type === "error")).toBe(false);
+      await tellComputer({ type: "scorch-state", state: shown, token, connected: true, problem: null });
+      expect(await screen.findByText("Ann", {}, FIND)).toBeInTheDocument();
+      // The look of the computer is that of the TV too
+      await vi.waitFor(
+        () => expect(sent.find((message) => (message.command as { type: string })?.type === "theme")).toBeDefined(),
+        FIND
+      );
 
       // Stopping the cast closes the page on the TV, and this computer is the screen again
       fireEvent.click(screen.getByRole("button", { name: "Stop casting" }));
@@ -369,7 +391,8 @@ describe("a hotseat game", () => {
         await vi.waitFor(() => expect(JSON.parse(caster.sent.at(-1)!).state.phase).toBe("playing"), FIND);
         // The field fills the TV, with the turn over it: the bar under it is for the switches of a computer
         await vi.waitFor(() => expect(document.querySelector(".game.big-screen.game--cast")).not.toBeNull(), FIND);
-        expect(screen.queryByRole("button", { name: "System menu" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Menu" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Cast to a TV" })).toBeNull();
         expect(screen.queryByRole("group", { name: "Sound" })).toBeNull();
       } finally {
         Reflect.deleteProperty(navigator, "presentation");
@@ -1281,6 +1304,33 @@ describe("a hotseat game", () => {
       } finally {
         Reflect.deleteProperty(navigator, "presentation");
       }
+    });
+
+    it("can be cast to a TV in a round and in the shop, not only in the lobby", async () => {
+      const { screen: maker, room } = await openScreen(backend);
+      const created = maker.messages.find((message) => message.type === "created");
+      if (created?.type !== "created") throw new Error("No room was made");
+      const { token } = await maker.next("token");
+      maker.close();
+      saveHostKey(room, created.hostKey);
+      vi.stubGlobal("isSecureContext", true);
+      vi.stubGlobal("PresentationRequest", class {});
+      window.location.hash = `#/screen/${room}`;
+      render(<App apiUrl={backend.url} />);
+      await screen.findByRole("heading", { name: "Waiting for players" }, FIND);
+      expect(screen.getByRole("button", { name: "Cast to a TV" })).toBeInTheDocument();
+      const ann = await openController(backend, token, "Ann");
+      const bob = await openController(backend, token, "Bob");
+      clients.push(ann, bob);
+      await screen.findByText("2 of 8 players", {}, FIND);
+      fireEvent.click(screen.getByRole("button", { name: "Start the game" }));
+      expect(await screen.findByRole("img", { name: "The playing field" }, FIND)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Cast to a TV" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+      fireEvent.click(screen.getByRole("button", { name: "Mass kill" }));
+      fireEvent.click(screen.getByRole("button", { name: "Kill them all" }));
+      expect(await screen.findByRole("heading", { name: "The shop is open" }, ROUND_OVER)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Cast to a TV" })).toBeInTheDocument();
     });
 
     it("shows the shop on the screen, with the money of the players", async () => {

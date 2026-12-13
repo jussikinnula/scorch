@@ -2224,6 +2224,14 @@ input::placeholder {
   border-radius: 0;
 }
 
+/* The Cast button and what it tells beside it, e.g. that no Cast device was found */
+.cast {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 /* On a TV that a computer casts to, the field fills the screen: it is 16:9, as the TV is. The bar has nothing to
    press there (the computer has the switches), only the turn, which is written over the top right of the field */
 .game.big-screen.game--cast {

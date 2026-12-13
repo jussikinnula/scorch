@@ -1,5 +1,6 @@
 import type { RoomState } from "../shared/protocol";
 import type { SoundSettings } from "./sound/sound";
+import type { Theme } from "./theme";
 
 /**
  * Casting the big screen of a hotseat game to a TV with the Presentation API (a trial for issue 248).
@@ -17,6 +18,8 @@ import type { SoundSettings } from "./sound/sound";
  */
 
 interface Connection extends EventTarget {
+  /** The id of the presentation, with which a page reloaded on the computer finds it again. */
+  readonly id: string;
   readonly state: "connecting" | "connected" | "closed" | "terminated";
   send(message: string): void;
   terminate(): void;
@@ -24,6 +27,7 @@ interface Connection extends EventTarget {
 
 interface Request {
   start(): Promise<Connection>;
+  reconnect(id: string): Promise<Connection>;
 }
 
 interface ConnectionList extends EventTarget {
@@ -47,7 +51,11 @@ export type CastCommand =
   /** Clear the traces off the field, which is drawn on the TV. */
   | { type: "clear" }
   /** The sound of the computer is played on the TV. */
-  | { type: "sound"; settings: SoundSettings };
+  | { type: "sound"; settings: SoundSettings }
+  /** The TV is in the look of the computer, day or night. */
+  | { type: "theme"; theme: Theme }
+  /** Tell the room again: the computer found the cast again after its page was reloaded, and knows nothing. */
+  | { type: "sync" };
 
 /** What the computer tells the TV. */
 type ToTv = { type: "scorch-host"; room: string; hostKey: string } | { type: "scorch-command"; command: CastCommand };
@@ -76,9 +84,18 @@ const parse = <T extends { type: string }>(event: Event): Partial<T> | null => {
   }
 };
 
-/** Whether this browser can try to cast a page. Only a secure page can (HTTPS or localhost). */
+/**
+ * Whether this browser can cast the page. Only a secure page can (HTTPS or localhost). Chrome on Android has the
+ * Presentation API too, but casts only apps registered with Google there, never a page (see issue 248): it would
+ * only say that no Cast device was found, so it has no Cast button.
+ */
 export function canCast() {
-  return typeof window !== "undefined" && window.isSecureContext && "PresentationRequest" in window;
+  return (
+    typeof window !== "undefined" &&
+    window.isSecureContext &&
+    "PresentationRequest" in window &&
+    !/Android/i.test(navigator.userAgent)
+  );
 }
 
 /** Whether this page is the one cast to the TV. */
@@ -104,18 +121,39 @@ export interface CastHandlers {
   onState: (state: CastState) => void;
 }
 
-/**
- * Casts the screen of a room to a Cast device the player chooses, and gives it the host key. Resolves when the TV
- * has the key, and rejects as PresentationRequest.start does, e.g. when the player cancels.
- */
-export async function castScreen(screenUrl: string, room: string, hostKey: string, handlers: CastHandlers) {
-  const Constructor = (window as unknown as { PresentationRequest: new (urls: string[]) => Request })
-    .PresentationRequest;
-  const connection = await new Constructor([screenUrl]).start();
+// The id of the cast of a room is remembered on the computer, so that a reload of the page, or the page opened again,
+// finds the cast again instead of taking the room back from the TV
+const castKey = (room: string) => `scorch.cast.${room}`;
+
+function rememberCast(room: string, id: string | null) {
+  try {
+    if (id === null) window.localStorage.removeItem(castKey(room));
+    else window.localStorage.setItem(castKey(room), id);
+  } catch {
+    // Not remembered: a reload takes the room back from the TV, and the TV says so
+  }
+}
+
+/** Whether this computer has cast the screen of a room, and may find the cast again. */
+export function hasCast(room: string) {
+  try {
+    return canCast() && window.localStorage.getItem(castKey(room)) !== null;
+  } catch {
+    return false;
+  }
+}
+
+const request = (screenUrl: string) =>
+  new (window as unknown as { PresentationRequest: new (urls: string[]) => Request }).PresentationRequest([screenUrl]);
+
+/** Listens to a cast this page has: what the TV tells, and its end. */
+function follow(connection: Connection, room: string, handlers: CastHandlers) {
   current = connection;
+  rememberCast(room, connection.id);
   connection.addEventListener("terminate", () => {
     if (current !== connection) return;
     current = null;
+    rememberCast(room, null);
     handlers.onEnd();
   });
   connection.addEventListener("message", (event) => {
@@ -128,22 +166,58 @@ export async function castScreen(screenUrl: string, room: string, hostKey: strin
         problem: message.problem ?? null
       });
   });
-  const send = () => connection.send(JSON.stringify({ type: "scorch-host", room, hostKey } satisfies ToTv));
-  if (connection.state === "connected") send();
-  else
-    await new Promise<void>((resolve, reject) => {
-      connection.addEventListener("connect", () => {
-        send();
-        resolve();
-      });
-      connection.addEventListener("close", () => reject(new DOMException("closed", "AbortError")));
-    });
+}
+
+/** Resolves when a connection is open, or rejects when it closes first. */
+function opened(connection: Connection) {
+  if (connection.state === "connected") return Promise.resolve();
+  return new Promise<void>((resolve, reject) => {
+    connection.addEventListener("connect", () => resolve());
+    connection.addEventListener("close", () => reject(new DOMException("closed", "AbortError")));
+  });
+}
+
+/**
+ * Casts the screen of a room to a Cast device the player chooses, and gives it the host key. Resolves when the TV
+ * has the key, and rejects as PresentationRequest.start does, e.g. when the player cancels.
+ */
+export async function castScreen(screenUrl: string, room: string, hostKey: string, handlers: CastHandlers) {
+  const connection = await request(screenUrl).start();
+  follow(connection, room, handlers);
+  await opened(connection);
+  connection.send(JSON.stringify({ type: "scorch-host", room, hostKey } satisfies ToTv));
+}
+
+/**
+ * Finds again the cast of a room that this computer started, after its page was reloaded or opened again. Resolves
+ * true when the TV is still there: it is asked to tell the room again. False when there is no such cast any more.
+ */
+export async function findCast(screenUrl: string, room: string, handlers: CastHandlers) {
+  let id: string | null = null;
+  try {
+    id = window.localStorage.getItem(castKey(room));
+  } catch {
+    // Nothing remembered
+  }
+  if (id === null || !canCast()) return false;
+  try {
+    const connection = await request(screenUrl).reconnect(id);
+    follow(connection, room, handlers);
+    await opened(connection);
+    sendToTv({ type: "sync" });
+    return true;
+  } catch {
+    rememberCast(room, null);
+    current = null;
+    return false;
+  }
 }
 
 /** Ends the cast that this page started: the page on the TV is closed. */
-export function stopCasting() {
+export function stopCasting(room: string) {
   const connection = current;
   current = null;
+  rememberCast(room, null);
   if (connection && connection.state !== "terminated") connection.terminate();
 }
 
