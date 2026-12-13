@@ -1,0 +1,125 @@
+/* The trial of the sounds (issue 236, the page #/sounds). Loaded only with that page, and every rule is under a
+   class that only it has: the game does not change. */
+
+.sounds {
+  align-self: center;
+  width: 100%;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 0 0.5rem 4rem;
+}
+
+.sounds h3 {
+  margin: 0 0 0.5rem;
+  color: #e8a020;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.sounds__part {
+  margin-top: 2rem;
+}
+
+.sounds__note {
+  max-width: 60rem;
+}
+
+.sounds__warning {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #e8a020;
+}
+
+.sounds__round {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  margin: 1rem 0;
+}
+
+/* The little field stays in sight while the buttons are scrolled */
+.sounds__sticky {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: 0.25rem 0;
+  background: inherit;
+}
+
+.sounds__stage {
+  display: block;
+  width: 100%;
+  max-width: 40rem;
+  height: auto;
+  border: 1px solid #555;
+  image-rendering: auto;
+}
+
+.sounds__list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sounds__variant {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #444;
+}
+
+.sounds__variant--chosen {
+  border-color: #e8a020;
+}
+
+.sounds__about {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.sounds__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.sounds__choose {
+  display: inline-flex;
+  gap: 0.25rem;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.sounds__measures {
+  margin-top: 1rem;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.sounds__measures th,
+.sounds__measures td {
+  padding: 0.15rem 0.5rem;
+  border: 1px solid #444;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.sounds__measures td:first-child {
+  text-align: left;
+}
+
+@media (max-width: 40rem) {
+  .sounds__variant {
+    grid-template-columns: 1fr;
+  }
+
+  .sounds__buttons {
+    justify-content: flex-start;
+  }
+}

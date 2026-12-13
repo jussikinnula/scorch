@@ -25,6 +25,8 @@ import Play from "./views/Play";
 import Screen from "./views/Screen";
 
 const Solo = lazy(() => import("./views/Solo"));
+// The trial of the sounds (issue 236) and its variants are loaded only on its own page: the game does not carry them
+const SoundPreview = lazy(() => import("./views/SoundPreview"));
 
 interface Props {
   /** The address of the backend. The default is the one given in the build. */
@@ -114,6 +116,11 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         {route.view === "home" && <Home api={api} />}
         {route.view === "changelog" && <Changelog />}
         {route.view === "symbols" && <Symbols />}
+        {route.view === "sounds" && (
+          <Suspense fallback={<p role="status">Loading…</p>}>
+            <SoundPreview />
+          </Suspense>
+        )}
         {route.view === "online" && <Online api={api} />}
         {route.view === "new" && <NewGame api={api} />}
         {route.view === "hotseat" && <HotseatSetup api={api} />}

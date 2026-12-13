@@ -30,6 +30,26 @@ const BALL_HIGH = 3000;
 
 type AudioContextClass = typeof AudioContext;
 
+/** What a sound of a trial is made with: the context, where it goes, a second of noise and when it starts. */
+export interface SoundKit {
+  context: BaseAudioContext;
+  out: AudioNode;
+  noise: AudioBuffer;
+  at: number;
+}
+
+/**
+ * Sounds to try in place of some of the effects, from the hidden page #/sounds (issue 236): each one that is given
+ * is made instead of the effect of its name, with the same timing. It goes with the page once the sounds are chosen.
+ */
+export interface SoundTrial {
+  explode?(kit: SoundKit, radius: number): void;
+  /** The bang at the start of a nuclear weapon, in place of its crack: the growl and the roar stay. */
+  nukeBang?(kit: SoundKit, radius: number): void;
+  chirp?(kit: SoundKit, time: number, sweeps: number): void;
+  funkyBall?(kit: SoundKit, time: number): void;
+}
+
 /** Takes away what was set to happen to a value, without a jump where the browser can hold it. */
 function hold(param: AudioParam, at: number) {
   if (typeof param.cancelAndHoldAtTime === "function") param.cancelAndHoldAtTime(at);
@@ -38,7 +58,7 @@ function hold(param: AudioParam, at: number) {
 
 export class Effects {
   private enabled = false;
-  private context: AudioContext | null = null;
+  private context: BaseAudioContext | null = null;
   private out: GainNode | null = null;
   private noise: AudioBuffer | null = null;
   private clicked = 0;
@@ -47,6 +67,18 @@ export class Effects {
   private flightTone = false;
   /** The one voice of the flight tone, once it has been heard: it is silent between the shots. */
   private flying: { oscillator: OscillatorNode; gain: GainNode } | null = null;
+  private trial: SoundTrial | null = null;
+
+  /**
+   * @param makeContext What makes the context the sounds are made in, in place of that of the browser: an
+   *   OfflineAudioContext, to measure the sounds as they would be heard.
+   */
+  constructor(private readonly makeContext?: () => BaseAudioContext) {}
+
+  /** Sounds to try in place of some of the effects (see SoundTrial), or null for the effects as they are. */
+  setTrial(trial: SoundTrial | null) {
+    this.trial = trial;
+  }
 
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
@@ -62,7 +94,8 @@ export class Effects {
 
   /** The user touched the page: a browser lets sound be made only after that. */
   touched() {
-    if (this.enabled && this.context?.state === "suspended") void this.context.resume();
+    if (this.enabled && this.context?.state === "suspended" && !this.makeContext)
+      void (this.context as AudioContext).resume();
   }
 
   /**
@@ -260,6 +293,8 @@ export class Effects {
     if (!audio) return;
     const { context, out } = audio;
     const now = context.currentTime;
+    if (this.trial?.explode && this.noise)
+      return this.trial.explode({ context, out, noise: this.noise, at: now }, radius);
     const size = Math.min(1, Math.max(0, (radius - 10) / 140));
     const time = 0.35 + 0.9 * size;
     this.rumble(context, out, 1400 - 700 * size, 80, now, time, 0.9);
@@ -281,7 +316,8 @@ export class Effects {
     const now = context.currentTime;
     const size = Math.min(1, Math.max(0, (radius - 60) / 100));
     // The crack of the flash
-    this.rumble(context, out, 6000, 1200, now, 0.12, 0.8);
+    if (this.trial?.nukeBang && this.noise) this.trial.nukeBang({ context, out, noise: this.noise, at: now }, radius);
+    else this.rumble(context, out, 6000, 1200, now, 0.12, 0.8);
     this.growl(context, out, 62 - 14 * size, now + 0.03, time, 0.55);
     // The roar: noise that grows dull slowly, over a tone that sinks below hearing
     this.rumble(context, out, 900 - 300 * size, 50, now + 0.05, time * 1.25, 0.9);
@@ -302,6 +338,8 @@ export class Effects {
     if (!audio || time <= 0) return;
     const { context, out } = audio;
     const now = context.currentTime;
+    if (this.trial?.chirp && this.noise)
+      return this.trial.chirp({ context, out, noise: this.noise, at: now }, time, sweeps);
     const count = Math.max(1, Math.round(sweeps));
     const oscillator = context.createOscillator();
     const gain = context.createGain();
@@ -334,6 +372,8 @@ export class Effects {
     if (!audio || time <= 0) return;
     const { context, out } = audio;
     const now = context.currentTime;
+    if (this.trial?.funkyBall && this.noise)
+      return this.trial.funkyBall({ context, out, noise: this.noise, at: now }, time);
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     oscillator.type = "square";
@@ -409,8 +449,9 @@ export class Effects {
       if (!this.context) {
         const Context: AudioContextClass | undefined =
           window.AudioContext ?? (window as unknown as { webkitAudioContext?: AudioContextClass }).webkitAudioContext;
-        if (!Context) return null;
-        this.context = new Context();
+        if (this.makeContext) this.context = this.makeContext();
+        else if (Context) this.context = new Context();
+        else return null;
         this.out = this.context.createGain();
         this.out.gain.value = EFFECTS_VOLUME;
         // Loud sounds on top of each other are pressed together and not let through as they are
@@ -421,7 +462,7 @@ export class Effects {
         const samples = this.noise.getChannelData(0);
         for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
       }
-      if (this.context.state === "suspended") void this.context.resume();
+      if (this.context.state === "suspended" && !this.makeContext) void (this.context as AudioContext).resume();
       return this.out ? { context: this.context, out: this.out } : null;
     } catch {
       return null;
@@ -430,7 +471,7 @@ export class Effects {
 
   /** A tone that slides from one pitch to another and dies away. */
   private tone(
-    context: AudioContext,
+    context: BaseAudioContext,
     out: AudioNode,
     type: OscillatorType,
     from: number,
@@ -453,7 +494,7 @@ export class Effects {
 
   /** A whistle: a pure tone that comes in softly, slides from one pitch to another and is let go at the end. */
   private whistle(
-    context: AudioContext,
+    context: BaseAudioContext,
     out: AudioNode,
     from: number,
     to: number,
@@ -480,7 +521,7 @@ export class Effects {
    * that it creaks more than it buzzes. It swells at once, sinks a little in pitch as it goes on, and
    * dies away over its last third.
    */
-  private growl(context: AudioContext, out: AudioNode, pitch: number, at: number, time: number, volume: number) {
+  private growl(context: BaseAudioContext, out: AudioNode, pitch: number, at: number, time: number, volume: number) {
     const oscillator = context.createOscillator();
     oscillator.type = "square";
     for (let moment = 0; moment < time; moment += 0.035 + Math.random() * 0.045) {
@@ -501,7 +542,7 @@ export class Effects {
   }
 
   /** A crackle: many tiny bursts of bright noise at uneven moments, thinning out towards the end. */
-  private crackle(context: AudioContext, out: AudioNode, at: number, time: number, volume: number) {
+  private crackle(context: BaseAudioContext, out: AudioNode, at: number, time: number, volume: number) {
     if (!this.noise) return;
     const filter = context.createBiquadFilter();
     filter.type = "highpass";
@@ -523,7 +564,7 @@ export class Effects {
 
   /** Noise through a filter that closes: bright at first, then dull, dying away. */
   private rumble(
-    context: AudioContext,
+    context: BaseAudioContext,
     out: AudioNode,
     from: number,
     to: number,

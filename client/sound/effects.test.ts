@@ -154,4 +154,34 @@ describe("the sound effects", () => {
     expect(gain.setTargetAtTime).toHaveBeenLastCalledWith(0, 10, expect.any(Number));
     expect(FakeContext.oscillators).toHaveLength(1);
   });
+  it("make the sounds of a trial in place of theirs, with the same timing, and only the bang of a nuke", () => {
+    const effects = new Effects();
+    effects.setEnabled(true);
+    const trial = { explode: vi.fn(), nukeBang: vi.fn(), chirp: vi.fn(), funkyBall: vi.fn() };
+    effects.setTrial(trial);
+    effects.explode(40);
+    effects.chirp(0.3, 2);
+    effects.funkyBall(0.15);
+    expect(FakeContext.oscillators).toHaveLength(0);
+    expect(trial.explode).toHaveBeenCalledWith(expect.objectContaining({ at: 10 }), 40);
+    expect(trial.chirp).toHaveBeenCalledWith(expect.objectContaining({ at: 10 }), 0.3, 2);
+    expect(trial.funkyBall).toHaveBeenCalledWith(expect.objectContaining({ at: 10 }), 0.15);
+    // The growl and the roar of a nuke stay as they are
+    effects.nuke(150, 2.3);
+    expect(trial.nukeBang).toHaveBeenCalledWith(expect.objectContaining({ at: 10 }), 150);
+    expect(FakeContext.oscillators).toHaveLength(2);
+    // Without a trial the effects are as before
+    effects.setTrial(null);
+    effects.explode(40);
+    expect(trial.explode).toHaveBeenCalledTimes(1);
+    expect(FakeContext.oscillators).toHaveLength(3);
+  });
+
+  it("are made in a context that is given, as one to measure them in", () => {
+    const context = new FakeContext();
+    const effects = new Effects(() => context as unknown as BaseAudioContext);
+    effects.setEnabled(true);
+    effects.explode(40);
+    expect(FakeContext.oscillators).toHaveLength(1);
+  });
 });
