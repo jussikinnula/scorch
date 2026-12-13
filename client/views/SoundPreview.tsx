@@ -379,9 +379,11 @@ export default function SoundPreview() {
       <h2>Sounds</h2>
       <p className="sounds__note">
         A trial of the sounds of the basic explosion, the Baby Nuke and the Nuke, and the Funky Bomb (issue 236), second
-        round: each variant is the sound of now with one or two changes, and is named by what it changes. Each is played
-        over a picture of it on a little field. Choose one of each with Use: the chosen ones are then used in the game
-        on this device, until the page is loaded again. Everything is made in the browser; no sound files.
+        round. For the explosions and the nukes, A is the sound of now with an attack added, a small step, and B to D
+        aim for a realistic explosion. For the Funky Bomb, each variant is the sound of now softened a step further.
+        Each is played over a picture of it on a little field. Choose one of each with Use: the chosen ones are then
+        used in the game on this device, until the page is loaded again. Everything is made in the browser; no sound
+        files.
       </p>
       {!sound.effects && (
         <p className="sounds__warning" role="alert">
@@ -451,9 +453,10 @@ export default function SoundPreview() {
       <section className="sounds__part">
         <h3>The Baby Nuke and the Nuke</h3>
         <p className="sounds__note">
-          Only the bang at the start changes: the growl and the roar under it are as now, for as long as the ball is
-          shown (1.6 s for a Baby Nuke, 2.3 s for a Nuke). The bang is at the moment the ball appears, where the flash
-          of issue 237 will be; the white flash here stands in for it. The last ball of a Funky Bomb has this sound too.
+          The bang at the start changes; the growl is as now, for as long as the ball is shown (1.6 s for a Baby Nuke,
+          2.3 s for a Nuke), and so is the roar under it, but in C. The bang is at the moment the ball appears, where
+          the flash of issue 237 will be; the white flash here stands in for it. The last ball of a Funky Bomb has this
+          sound too.
         </p>
         <ul className="sounds__list">
           {BANGS.map((variant) => (

@@ -168,13 +168,17 @@ describe("the sound effects", () => {
     expect(trial.funkyBall).toHaveBeenCalledWith(expect.objectContaining({ at: 10 }), 0.15);
     // The growl and the roar of a nuke stay as they are
     effects.nuke(150, 2.3);
-    expect(trial.nukeBang).toHaveBeenCalledWith(expect.objectContaining({ at: 10 }), 150);
+    expect(trial.nukeBang).toHaveBeenCalledWith(expect.objectContaining({ at: 10 }), 150, 2.3);
     expect(FakeContext.oscillators).toHaveLength(2);
+    // A bang that brings a roar of its own leaves out the roar of now, and keeps the growl
+    trial.nukeBang.mockReturnValueOnce(true);
+    effects.nuke(150, 2.3);
+    expect(FakeContext.oscillators).toHaveLength(3);
     // Without a trial the effects are as before
     effects.setTrial(null);
     effects.explode(40);
     expect(trial.explode).toHaveBeenCalledTimes(1);
-    expect(FakeContext.oscillators).toHaveLength(3);
+    expect(FakeContext.oscillators).toHaveLength(4);
   });
 
   it("are made in a context that is given, as one to measure them in", () => {

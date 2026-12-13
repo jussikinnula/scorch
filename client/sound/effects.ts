@@ -44,8 +44,13 @@ export interface SoundKit {
  */
 export interface SoundTrial {
   explode?(kit: SoundKit, radius: number): void;
-  /** The bang at the start of a nuclear weapon, in place of its crack: the growl and the roar stay. */
-  nukeBang?(kit: SoundKit, radius: number): void;
+  /**
+   * The bang at the start of a nuclear weapon, in place of its crack: the growl stays. When it tells true, it was
+   * made with a roar of its own, and the roar of now is left out.
+   *
+   * @param time How long the explosion is shown, in seconds.
+   */
+  nukeBang?(kit: SoundKit, radius: number, time: number): boolean | void;
   chirp?(kit: SoundKit, time: number, sweeps: number): void;
   funkyBall?(kit: SoundKit, time: number): void;
 }
@@ -315,10 +320,13 @@ export class Effects {
     const { context, out } = audio;
     const now = context.currentTime;
     const size = Math.min(1, Math.max(0, (radius - 60) / 100));
-    // The crack of the flash
-    if (this.trial?.nukeBang && this.noise) this.trial.nukeBang({ context, out, noise: this.noise, at: now }, radius);
+    // The crack of the flash, or the bang of a trial, which may bring a roar of its own
+    let roared = false;
+    if (this.trial?.nukeBang && this.noise)
+      roared = this.trial.nukeBang({ context, out, noise: this.noise, at: now }, radius, time) === true;
     else this.rumble(context, out, 6000, 1200, now, 0.12, 0.8);
     this.growl(context, out, 62 - 14 * size, now + 0.03, time, 0.55);
+    if (roared) return;
     // The roar: noise that grows dull slowly, over a tone that sinks below hearing
     this.rumble(context, out, 900 - 300 * size, 50, now + 0.05, time * 1.25, 0.9);
     this.tone(context, out, "sine", 70 - 20 * size, 22, now + 0.05, time * 1.25, 0.9);
