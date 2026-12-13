@@ -1147,6 +1147,51 @@ describe("a hotseat game", () => {
       expect(screen.getByRole("radio", { name: "Missile × 5" })).toBeInTheDocument();
     });
 
+    it("goes on from the shop when the screen is a TV that a computer casts to", async () => {
+      const { screen: maker, room } = await openScreen(backend);
+      const created = maker.messages.find((message) => message.type === "created");
+      if (created?.type !== "created") throw new Error("No room was made");
+      const { token } = await maker.next("token");
+      maker.close();
+
+      // The TV: the screen page cast by a computer, which gives it the key and its commands
+      const caster = Object.assign(new EventTarget(), { state: "connected", sent: [] as string[] });
+      Object.assign(caster, { send: (message: string) => caster.sent.push(message), terminate: () => {} });
+      const list = Object.assign(new EventTarget(), { connections: [caster] });
+      Object.defineProperty(navigator, "presentation", {
+        configurable: true,
+        value: { receiver: { connectionList: Promise.resolve(list) } }
+      });
+      const tell = (data: unknown) =>
+        act(() => {
+          caster.dispatchEvent(Object.assign(new Event("message"), { data: JSON.stringify(data) }));
+        });
+      try {
+        window.location.hash = `#/screen/${room}`;
+        render(<App apiUrl={backend.url} />);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        await tell({ type: "scorch-host", room, hostKey: created.hostKey });
+        await screen.findByRole("heading", { name: "Waiting for players" }, FIND);
+
+        const ann = await openController(backend, token, "Ann");
+        const bob = await openController(backend, token, "Bob");
+        clients.push(ann, bob);
+        await screen.findByText("2 of 8 players", {}, FIND);
+        // The computer starts the game, and ends the first round with a Mass kill: then the shop opens
+        await tell({ type: "scorch-command", command: { type: "start" } });
+        expect(await screen.findByRole("img", { name: "The playing field" }, FIND)).toBeInTheDocument();
+        await tell({ type: "scorch-command", command: { type: "massKill" } });
+        expect(await screen.findByRole("heading", { name: "The shop is open" }, ROUND_OVER)).toBeInTheDocument();
+
+        ann.send({ type: "ready" });
+        bob.send({ type: "ready" });
+        expect(await screen.findByRole("img", { name: "The playing field" }, FIND)).toBeInTheDocument();
+        await vi.waitFor(() => expect(JSON.parse(caster.sent.at(-1)!).state.phase).toBe("playing"), FIND);
+      } finally {
+        Reflect.deleteProperty(navigator, "presentation");
+      }
+    });
+
     it("shows the shop on the screen, with the money of the players", async () => {
       render(<App apiUrl={backend.url} />);
       const button = screen.getByRole("button", { name: "Start a hotseat game" });
