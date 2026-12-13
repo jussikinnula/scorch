@@ -12,11 +12,18 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
-## 0.78.0 – 2026-12-13
+## 0.80.0 – 2026-12-13
 
 ### Added
 
 - A Baby Nuke and a Nuke light up the sky for a moment as they go off, and the ground and the tanks near the blast catch the light. It is much softer when your device asks for less motion.
+
+## 0.79.0 – 2026-12-13
+
+### Changed
+
+- The Shaded, Sunset, Stormy and Cavern skies are smooth gradients through the colours of the original, without its bands.
+- The storm cloud has a soft, gently rippled edge and a light texture, in place of steps of pixels.
 
 ## 0.77.0 – 2026-12-13
 

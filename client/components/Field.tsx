@@ -40,7 +40,7 @@ import { findWeapon, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
 import { drawBarrels, drawTankBody } from "../tanks";
 import { drawFlash, Flash, followFlash } from "./nukeFlash";
-import { dirtPicture, drawScenery } from "./Scenery";
+import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
 import { windText } from "./Wind";
 import { Bubbles } from "../hooks/useBubbles";
 
@@ -529,6 +529,38 @@ function drawMark(context: CanvasRenderingContext2D, point: FieldPoint, now: num
   lines();
 }
 
+/** The skies that were drawn, by their scenery and where they are on a canvas of a size: the latest few are kept. */
+const skies = new Map<string, { picture: HTMLCanvasElement; dirt: string }>();
+
+/**
+ * The sky of a round on a canvas of its own, drawn once for the round and the size of the canvas: the terrain changes
+ * with each explosion, and the background with it, but the sky does not, and its soft cloud is not cheap to draw.
+ */
+function skyLayer(field: FieldState, width: number, height: number, layout: Layout) {
+  const { scale, left, top } = layout;
+  const key = `${JSON.stringify(field.scenery ?? null)} ${field.width} ${field.height} ${width} ${height} ${scale} ${left} ${top}`;
+  const made = skies.get(key);
+  if (made) return made;
+  const picture = document.createElement("canvas");
+  picture.width = width;
+  picture.height = height;
+  const context = picture.getContext("2d");
+  const fieldWidth = field.width * scale;
+  const fieldHeight = field.height * scale;
+  if (context) {
+    context.beginPath();
+    context.rect(left, top, fieldWidth, fieldHeight);
+    context.clip();
+  }
+  const dirt = context
+    ? drawScenery(context, left, top, fieldWidth, fieldHeight, field.scenery)
+    : dirtColor(field.scenery ?? { seed: 0 });
+  if (skies.size > 3) skies.delete(skies.keys().next().value!);
+  const layer = { picture, dirt };
+  skies.set(key, layer);
+  return layer;
+}
+
 /** Draws the sky and the terrain, which change rarely, to a canvas of their own to be copied on each redraw. */
 function drawBackground(field: FieldState, width: number, height: number, layout: Layout) {
   const canvas = document.createElement("canvas");
@@ -543,7 +575,9 @@ function drawBackground(field: FieldState, width: number, height: number, layout
   context.beginPath();
   context.rect(left, top, right - left, bottom - top);
   context.clip();
-  const dirt = drawScenery(context, left, top, right - left, bottom - top, field.scenery);
+  const sky = skyLayer(field, width, height, layout);
+  context.drawImage(sky.picture, 0, 0);
+  const dirt = sky.dirt;
 
   // The dirt is the picture of the round where there is dirt: its scanned mountain or the texture of its colour
   const picture = field.scenery ? dirtPicture(field.scenery, field.width, field.height) : null;
