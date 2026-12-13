@@ -29,6 +29,28 @@ interface Props {
 }
 
 /**
+ * What the remote control tells of the room, as the TV does: the players in the lobby, whose turn it is in a round,
+ * and how many are ready in the shop. Null at the end of the game, which is told by its outcome.
+ */
+export function remoteStatus(state: RoomState | null): string | null {
+  if (!state) return "Connecting to the TV…";
+  const { players, settings } = state;
+  const name = (id: number) => players.find((player) => player.id === id)?.name ?? "";
+  if (state.phase === "lobby")
+    return `${players.length} of ${settings.maxPlayers} players. The players join with their phones, by the QR code on the TV or here.`;
+  if (state.phase === "playing") {
+    const round = `Round ${state.round} of ${settings.rounds}.`;
+    if (state.defense) return `${round} Auto Defense.`;
+    if (state.turn) return `${round} Turn of ${name(state.turn.player)}.`;
+    if (state.volley) return `${round} ${state.volley.ready.length} of ${state.alive.length} ready.`;
+    return round;
+  }
+  if (state.phase === "shop")
+    return `The shop is open. Round ${state.round + 1} of ${settings.rounds} starts when everyone is ready. ${state.shop?.ready.length ?? 0} of ${players.length} ready.`;
+  return null;
+}
+
+/**
  * The computer that casts the big screen to a TV, while it casts: nobody can press anything on the TV, so all that
  * the big screen has to press is here. The computer does not play: the players join with their phones.
  */
@@ -38,15 +60,7 @@ export default function CastRemote({ state, token, connected, problem, onCommand
   const teams = state ? teamsInPlay(state.settings.teams, players) !== "none" : false;
   const phase = state?.phase;
 
-  const status = !state
-    ? "Connecting to the TV…"
-    : phase === "lobby"
-      ? `${players.length} of ${state.settings.maxPlayers} players. The players join with their phones, by the QR code on the TV or here.`
-      : phase === "playing"
-        ? `Round ${state.round} of ${state.settings.rounds}`
-        : phase === "shop"
-          ? `The shop is open. Round ${state.round + 1} of ${state.settings.rounds} starts when everyone is ready.`
-          : null;
+  const status = remoteStatus(state);
   // At the end, the same as the TV says: the winner, the team that won, or a draw
   const outcome = state && phase === "finished" ? gameOutcome(players, state.settings) : null;
   const ending =
@@ -66,7 +80,10 @@ export default function CastRemote({ state, token, connected, problem, onCommand
       <section className="view">
         <h2>{problem}</h2>
         <p>
-          <a href="#/">Start a new game</a>
+          {/* A new game is not cast by itself: the TV, which shows only the end of this one, is let go */}
+          <a href="#/" onClick={onStop}>
+            Start a new game
+          </a>
         </p>
         <button className="button button--pictured" onClick={onStop}>
           <CastIcon connected />
