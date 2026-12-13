@@ -1,0 +1,129 @@
+/* The trial of the looks of the explosions (issue 257, the page #/blasts). Loaded only with that page: every rule is under
+   .blasts, so the game does not change. */
+
+.blasts {
+  align-self: center;
+  width: 100%;
+  max-width: 110rem;
+  margin: 0 auto;
+  padding: 0 0.5rem 4rem;
+}
+
+.blasts > h2 {
+  margin: 0 0 0.5rem;
+  color: #e8a020;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.blasts__note,
+.blasts__about {
+  max-width: 60rem;
+  margin: 0 0 0.75rem;
+  color: var(--dim);
+  line-height: 1.5;
+}
+
+.blasts__about {
+  padding-left: 1.2rem;
+}
+
+.blasts__about strong {
+  color: var(--text);
+  font-weight: 400;
+}
+
+.blasts__controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0.75rem 0;
+}
+
+.blasts__choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.blasts__label {
+  min-width: 3.5rem;
+  color: var(--dim);
+}
+
+.blasts__button {
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--dim);
+  border-radius: 0.3rem;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.blasts__button--on {
+  border-color: #e8a020;
+  background: #e8a020;
+  color: #000;
+}
+
+.blasts__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-right: 0.6rem;
+}
+
+.blasts__rate {
+  margin-left: 0.75rem;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.blasts__panes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 0.75rem;
+}
+
+.blasts__panes--1 {
+  grid-template-columns: 1fr;
+}
+
+.blasts__pane {
+  margin: 0;
+}
+
+.blasts__pane figcaption {
+  margin-bottom: 0.25rem;
+  color: var(--dim);
+}
+
+.blasts__wind {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 18rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.blasts__back,
+.blasts__rate--full {
+  position: fixed;
+  z-index: 11;
+  top: 0.5rem;
+}
+
+.blasts__back {
+  left: 0.5rem;
+  background: #000;
+}
+
+.blasts__rate--full {
+  right: 0.5rem;
+  margin: 0;
+  color: #fff;
+  text-shadow: 0 0 3px #000;
+}

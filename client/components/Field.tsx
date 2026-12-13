@@ -42,6 +42,7 @@ import { drawBarrels, drawTankBody } from "../tanks";
 import { drawFlash, Flash, followFlash } from "./nukeFlash";
 import { drawFlames, LINGER } from "./flames";
 import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
+import { BLAST_NOW, BlastLook, drawBlast, Ground, groundOf, lingerOf } from "./blasts";
 import { drawBolt, drawStorm } from "./storm";
 import { windText } from "./Wind";
 import { Bubbles } from "../hooks/useBubbles";
@@ -462,6 +463,11 @@ interface Props {
    * system: the field is then something to point at.
    */
   onPoint?: (point: FieldPoint) => void;
+  /**
+   * How the explosions are drawn (issue 257), while their looks are tried on the page #/blasts: the game draws
+   * them as before until they are chosen.
+   */
+  blasts?: BlastLook;
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -1835,7 +1841,8 @@ function drawAction(
   minDot: number,
   bombIcon: BombIcon = "big",
   scale?: ExplosionScale,
-  fieldWidth = FIELD_WIDTH
+  fieldWidth = FIELD_WIDTH,
+  blasts?: { look: BlastLook; ground: Ground; pixel: number }
 ) {
   const shots = placeShots(action, now);
   sweepPartTraces(action, shots, now);
@@ -1901,9 +1908,17 @@ function drawAction(
   // The last ball of a Funky Bomb is plasma, and lingers as plasma does
   const lasts = (explosion: Action["explosions"][number]) =>
     explosionTime(explosion.radius, explosion.weapon, isFunkyLast(explosion, scale));
-  action.explosions = action.explosions.filter((explosion) => now - explosion.at < lasts(explosion));
+  // A look that leaves smoke or dust after the ball keeps the explosion a while longer, only to draw it
+  const linger = (explosion: Action["explosions"][number]) =>
+    blasts ? lingerOf(explosion, blasts.look, scale ?? "normal") : 0;
+  action.explosions = action.explosions.filter(
+    (explosion) => now - explosion.at < lasts(explosion) + linger(explosion)
+  );
   for (const explosion of action.explosions) {
     if (!showsExplosion(explosion.weapon)) continue;
+    if (blasts && drawBlast(context, explosion, now, blasts.look, scale ?? "normal", blasts.ground, blasts.pixel))
+      continue;
+    if (now - explosion.at >= lasts(explosion)) continue;
     // The ball of fire grows fast to its full size and then fades
     const last = isFunkyLast(explosion, scale);
     const age = (now - explosion.at) / lasts(explosion);
@@ -2149,7 +2164,8 @@ export default function Field({
   boxed = false,
   teams = false,
   mark = null,
-  onPoint
+  onPoint,
+  blasts = BLAST_NOW
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2169,8 +2185,22 @@ export default function Field({
   const flashed = useRef<Flash | null>(null);
   const { width, height } = useCanvasSize(canvas, boxed);
   // What to draw is kept where the drawing of each frame finds the latest of it
-  const scene = useRef({ field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams });
-  scene.current = { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams };
+  const scene = useRef({
+    field,
+    players,
+    bubbles,
+    action,
+    turn,
+    ready,
+    wind,
+    walls,
+    width,
+    height,
+    mark,
+    teams,
+    blasts
+  });
+  scene.current = { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, blasts };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
   const point = (event: React.MouseEvent<HTMLCanvasElement>) => {
@@ -2194,7 +2224,8 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams } = scene.current;
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, blasts } =
+        scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
         tails.current.clear();
@@ -2263,7 +2294,11 @@ export default function Field({
       if (action) {
         drawBurns(context, action, field.terrain, field.height, now, hasCeiling(field), !!still?.matches);
         drawBeams(context, action, now, field, 1 / layout.scale, soft);
-        drawAction(context, action, tails.current, now, minDot, field.bombIcon, field.scale, field.width);
+        drawAction(context, action, tails.current, now, minDot, field.bombIcon, field.scale, field.width, {
+          look: { ...blasts, soft: !!blasts.soft || soft },
+          ground: groundOf(field.terrain, field.height, dirtColor(field.scenery ?? { seed: 0 }), hasCeiling(field)),
+          pixel: 1 / layout.scale
+        });
       }
       if (mark) drawMark(context, mark, now, minDot);
       if (bubbles) drawBubbles(context, seen, bubbles);
