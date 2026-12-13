@@ -12,12 +12,24 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
-## 0.83.2 – 2026-12-13
+## 0.84.1 – 2026-12-13
 
 ### Fixed
 
 - On the big screen of a hotseat game, the round has one bar under the field with Menu, the sound, Look, Full screen and whose turn it is: the turn no longer covers the switches, they are no longer shown twice, and Full screen can be used during a round.
 - The wind in the corner of the field has a dark edge, so it can be read on a light sky.
+
+## 0.84.0 – 2026-12-13
+
+### Added
+
+- The Stormy sky has a new storm cloud of billows, lit from below, that is different in every round.
+- Light flickers inside the storm cloud now and then.
+- A light drizzle falls in showers under a storm and leans with the wind.
+
+### Changed
+
+- Lightning is now a forked bolt with a glow that flickers and lights up the sky, and calmer when less motion is asked for.
 
 ## 0.83.1 – 2026-12-13
 
