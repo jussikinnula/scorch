@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { defaultSettings, RoomState, ServerMessage, SHOTS_INTERVAL } from "../../shared/protocol";
 import { createField } from "../../shared/sim/field";
 import { EXPLOSION_GROWTH, explosionTime, funkyFlight, funkyUp, SPEED_PER_POWER } from "../../shared/sim/shots";
-import { noAction } from "../components/Field";
+import { noAction, traceLook } from "../components/Field";
 import { Api } from "./useApiConnection";
 import { useFieldView } from "./useFieldView";
 
@@ -345,5 +345,59 @@ describe("useFieldView", () => {
     expect(trace.points[trace.points.length - 1]).toEqual({ x: 754, y: 534 });
     expect(trace.points.length).toBeGreaterThan(3);
     expect(Math.min(...trace.points.map((point) => point.y))).toBeGreaterThanOrEqual(534);
+  });
+
+  it("draws the trail of a Smoke Tracer as the other traces: a pixel of the original wide, in the colour of the tank", () => {
+    let receive: (message: ServerMessage) => void = () => {};
+    const api: Api = {
+      connected: true,
+      mismatch: null,
+      send: () => true,
+      subscribe: (listener) => {
+        receive = listener;
+        return () => {};
+      }
+    };
+    const state: RoomState = {
+      room: "test",
+      mode: "online",
+      phase: "playing",
+      settings: { ...defaultSettings(), traces: true },
+      players: [],
+      screen: false,
+      round: 1,
+      turn: null,
+      volley: null,
+      defense: null,
+      wind: 0,
+      walls: "none",
+      alive: [],
+      shop: null,
+      host: 0,
+      public: true,
+      startsIn: null
+    };
+    const field = createField([0, 1], () => 0.5, 0, "none");
+    const { result } = renderHook(() => useFieldView(api, state.room));
+    act(() => {
+      receive({ type: "room", state });
+      receive({ type: "field", field });
+      receive({
+        type: "shots",
+        shots: [
+          { id: 1, owner: 1, weapon: "baby-missile", x: 200, y: 300 },
+          { id: 2, owner: 1, weapon: "tracer", x: 300, y: 300 },
+          { id: 3, owner: 1, weapon: "smoke-tracer", x: 400, y: 300 }
+        ]
+      });
+    });
+    const traces = result.current.action.traces;
+    // The trace of a shot with Trace Paths on, and that of a Tracer
+    const thin = traceLook(traces.get(1)!, 1);
+    expect(thin).toMatchObject({ width: 2, alpha: 1 });
+    expect(traceLook(traces.get(2)!, 1)).toEqual(thin);
+    expect(traceLook(traces.get(3)!, 1)).toEqual(thin);
+    // On a big screen it follows the pixel of the original as the others do
+    expect(traceLook(traces.get(3)!, 3)).toEqual(traceLook(traces.get(1)!, 3));
   });
 });

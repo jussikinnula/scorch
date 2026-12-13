@@ -92,8 +92,6 @@ export interface Weapon {
   amount?: number;
   /** How wide the wedge of a charge is, in degrees to each side of where the turret points. Our own values. */
   spread?: number;
-  /** A tracer whose trace is smoke: thick, and easy to see. */
-  smoke?: boolean;
 }
 
 /** The most batteries one shot of an energy weapon (Plasma Blast, Laser) uses. */
@@ -508,8 +506,7 @@ export const WEAPONS: readonly Weapon[] = [
     radius: 0,
     damage: 0,
     armsLevel: 1,
-    reload: 1,
-    smoke: true
+    reload: 1
   }
 ];
 

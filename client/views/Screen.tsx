@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { MIN_PLAYERS } from "../../shared/protocol";
 import { teamsInPlay } from "../../shared/teams";
 import Field from "../components/Field";
+import FullScreenButton from "../components/FullScreenButton";
 import PlayerList from "../components/PlayerList";
 import QrCode from "../components/QrCode";
 import Wind from "../components/Wind";
@@ -18,6 +19,7 @@ import { useMusic } from "../sound/sound";
 import SoundControls from "../components/SoundControls";
 import TornCorner from "../components/TornCorner";
 import SystemMenu from "../components/SystemMenu";
+import ThemeButton from "../components/ThemeButton";
 import { formatCode } from "../code";
 import { toUrl } from "../routes";
 import AdBanner from "../components/AdBanner";
@@ -159,6 +161,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
       <section className="game big-screen">
         {field ? (
           <Field
+            boxed
             field={field}
             players={players}
             bubbles={bubbles}
@@ -200,29 +203,39 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
         </ul>
         {/* The wind is written in the corner of the field, as in the original */}
         <Wind wind={state.wind} className="visually-hidden" />
-        <div className="game__sound">
-          {/* The host of a hotseat game is its screen: Clear Screen and Mass Kill are here */}
-          <SystemMenu onClear={clearTraces} onMassKill={result ? undefined : () => api.send({ type: "massKill" })} />
-          <SoundControls />
+        {/* The bar of the round is a row of its own under the field, so that nothing on it covers the field: the
+            page header is hidden in a round (index.css), and its switches are here once, with whose turn it is */}
+        <div className="game__bar">
+          <div className="game__tools">
+            {/* The host of a hotseat game is its screen: Clear Screen and Mass Kill are here */}
+            <SystemMenu
+              className="button--small"
+              onClear={clearTraces}
+              onMassKill={result ? undefined : () => api.send({ type: "massKill" })}
+            />
+            <SoundControls />
+            <ThemeButton labelled />
+            <FullScreenButton labelled />
+          </div>
+          {state.defense && !result && (
+            <p className="game__turn" role="status" aria-label="Auto Defense">
+              Auto Defense
+              {turnTime !== null && turnTime > 0 && <span>{turnTime}</span>}
+            </p>
+          )}
+          {state.turn && !result && (
+            <p className="game__turn" role="status" aria-label="Turn">
+              {players.find((player) => player.id === state.turn?.player)?.name}
+              {turnTime !== null && turnTime > 0 && <span>{turnTime}</span>}
+            </p>
+          )}
+          {state.volley && !result && (
+            <p className="game__turn" role="status" aria-label="Ready">
+              {state.volley.ready.length} of {state.alive.length} ready
+              {turnTime !== null && turnTime > 0 && <span>{turnTime}</span>}
+            </p>
+          )}
         </div>
-        {state.defense && !result && (
-          <p className="game__turn" role="status" aria-label="Auto Defense">
-            Auto Defense
-            {turnTime !== null && turnTime > 0 && <span>{turnTime}</span>}
-          </p>
-        )}
-        {state.turn && !result && (
-          <p className="game__turn" role="status" aria-label="Turn">
-            {players.find((player) => player.id === state.turn?.player)?.name}
-            {turnTime !== null && turnTime > 0 && <span>{turnTime}</span>}
-          </p>
-        )}
-        {state.volley && !result && (
-          <p className="game__turn" role="status" aria-label="Ready">
-            {state.volley.ready.length} of {state.alive.length} ready
-            {turnTime !== null && turnTime > 0 && <span>{turnTime}</span>}
-          </p>
-        )}
         {result && (
           <div className="game__result" role="alert">
             <span>

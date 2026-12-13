@@ -155,4 +155,26 @@ describe("the layout of the pages", () => {
   it("centres the front page only where it fits, so that its top can always be scrolled to", () => {
     expect(rule(".home")).toMatch(/justify-content: safe center;/);
   });
+
+  it("gives the big screen in a round one row of switches under the field, with the turn on it (#255)", () => {
+    // The page header is gone, its switches with it: not twice on screen, and none hidden behind the field
+    expect(rule(".app:has(.game.big-screen) .app__header")).toMatch(/display: none;/);
+    // The field and the bar are a column that fills the window: the field takes what the bar leaves
+    const game = rule(".game.big-screen");
+    expect(game).toMatch(/position: fixed;/);
+    expect(game).toMatch(/inset: 0;/);
+    expect(game).toMatch(/flex-direction: column;/);
+    const field = rule(".game.big-screen .field--boxed");
+    expect(field).toMatch(/flex: 1 1 0;/);
+    expect(field).toMatch(/min-height: 0;/);
+    expect(field).toMatch(/aspect-ratio: auto;/);
+    // The turn is in the bar, not laid over the top of the window where the header was
+    const turn = rule(".game__turn");
+    expect(turn).not.toMatch(/position: fixed;/);
+    expect(turn).toMatch(/margin: 0 0 0 auto;/);
+    const bar = rule(".game__bar");
+    expect(bar).toMatch(/display: flex;/);
+    // As high as the turn also while there is none, so that the field keeps its size
+    expect(bar).toMatch(/min-height: calc\(2\.3rem \+ 4px\);/);
+  });
 });
