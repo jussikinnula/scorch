@@ -21,6 +21,16 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 - The balls of a Funky Bomb are smooth waves of orange, magenta, red and pink, with a soft glow.
 - With reduced motion, the explosions have no shock ring, their colours run slower and their smoke does not climb.
 
+## 0.84.3 – 2026-12-13
+
+### Changed
+
+- When the server is updated in the middle of a game, the screen and the phones say so, instead of only that the game has ended.
+
+### Fixed
+
+- Games are no longer ended by updates of the game that do not change the server: the server is restarted only when it has changed.
+
 ## 0.84.2 – 2026-12-13
 
 ### Fixed

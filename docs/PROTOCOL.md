@@ -50,6 +50,10 @@ client                              server
   │ ◀──────────────────────── pong ──── │
 ```
 
+**When the server is updated.** The rooms are in the memory of the server alone, so a new deploy ends every game in progress. When Render stops the old server (with SIGTERM), it closes every connection with the code 1012, "Service Restart" of RFC 6455 (`RESTART_CLOSE_CODE`), before it exits. The client connects again, to the new server, and its room is not there (`no-room`): having been closed with 1012, it says "The server was updated, and this game could not be kept." instead of only that the game has ended. The server does not wait for the games to end: they last much longer than Render waits.
+
+The close code is not a message, and the version was not raised for it: a client that does not know it sees a lost connection as before, and a client that knows it does not need a server that sends it.
+
 ### Join codes
 
 Protocol 18 makes the code of every room six characters long and keeps it for the life of the room,

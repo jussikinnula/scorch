@@ -1,4 +1,4 @@
-import { PROTOCOL_PARAMETER, PROTOCOL_VERSION, SOCKET_PATH } from "../../shared/protocol";
+import { PROTOCOL_PARAMETER, PROTOCOL_VERSION, RESTART_CLOSE_CODE, SOCKET_PATH } from "../../shared/protocol";
 
 /** How long to wait before connecting again, in milliseconds: longer after each failed attempt. */
 export const RECONNECT_DELAYS = [1000, 2000, 5000, 10000, 15000];
@@ -52,13 +52,14 @@ class ApiConnection {
 
   /**
    * @param url The address of the WebSocket API.
-   * @param onChange Called when the connection is opened or lost.
+   * @param onChange Called when the connection is opened or lost. When it is lost, restart tells whether the
+   *   server closed it because it is being updated.
    * @param onMessage Called with each message of the backend, except the answers to the pings.
    * @param options The timing of the connection, if other than the default.
    */
   constructor(
     private readonly url: string,
-    private readonly onChange: (connected: boolean) => void,
+    private readonly onChange: (connected: boolean, restart?: boolean) => void,
     private readonly onMessage: (message: ApiMessage) => void = () => undefined,
     options: ConnectionOptions = {}
   ) {
@@ -124,12 +125,12 @@ class ApiConnection {
       }
       this.onMessage(message);
     };
-    socket.onclose = () => {
+    socket.onclose = (event) => {
       if (socket !== this.socket) return;
       this.socket = null;
       this.clearTimers();
       // A failed attempt to connect is not a lost connection
-      if (opened) this.onChange(false);
+      if (opened) this.onChange(false, event.code === RESTART_CLOSE_CODE);
       this.retry();
     };
     // An error is followed by a close, which is where the connection is opened again

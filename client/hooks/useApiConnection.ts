@@ -22,6 +22,12 @@ export interface Api {
   connected: boolean;
   /** Set when there is a connection but the backend has another version of the API. Nothing is sent then. */
   mismatch: Mismatch | null;
+  /**
+   * Whether the server closed the last connection because it was being updated, until a room is found
+   * again. Its rooms were in its memory alone, so a room that is not there after it is gone for that
+   * reason, and the views can say so instead of only that the game has ended.
+   */
+  restarted?: boolean;
   /** Sends a message. Returns false if there is no connection: the message is then lost. */
   send: (message: ClientMessage) => boolean;
   /** Calls the listener with each message of the backend, until the returned function is called. */
@@ -37,6 +43,7 @@ export function useApiConnection(apiUrl: string): Api {
   const [open, setOpen] = useState(false);
   /** The version of the API the backend greeted with, null before the greeting. */
   const [version, setVersion] = useState<number | null>(null);
+  const [restarted, setRestarted] = useState(false);
   const usable = useRef(false);
   const connection = useRef<ApiConnection | null>(null);
   const listeners = useRef(new Set<(message: ServerMessage) => void>());
@@ -44,11 +51,12 @@ export function useApiConnection(apiUrl: string): Api {
   useEffect(() => {
     if (!apiUrl) return;
 
-    const onChange = (connected: boolean) => {
+    const onChange = (connected: boolean, restart = false) => {
       // Each connection starts without a greeting: the backend may have been updated in between
       usable.current = false;
       setVersion(null);
       setOpen(connected);
+      if (!connected) setRestarted(restart);
     };
     const opened = new ApiConnection(toSocketUrl(apiUrl), onChange, (raw) => {
       // The server is trusted to send only messages of the API
@@ -57,6 +65,8 @@ export function useApiConnection(apiUrl: string): Api {
         usable.current = message.protocol === PROTOCOL_VERSION;
         setVersion(message.protocol);
       }
+      // A room was found after the update: whatever is not found later is gone for another reason
+      else if (message.type === "room") setRestarted(false);
       listeners.current.forEach((listener) => listener(message));
     });
     connection.current = opened;
@@ -66,6 +76,7 @@ export function useApiConnection(apiUrl: string): Api {
       usable.current = false;
       setVersion(null);
       setOpen(false);
+      setRestarted(false);
     };
   }, [apiUrl]);
 
@@ -89,7 +100,10 @@ export function useApiConnection(apiUrl: string): Api {
         ? "backend-older"
         : "backend-newer";
 
-  return useMemo(() => ({ connected, mismatch, send, subscribe }), [connected, mismatch, send, subscribe]);
+  return useMemo(
+    () => ({ connected, mismatch, restarted, send, subscribe }),
+    [connected, mismatch, restarted, send, subscribe]
+  );
 }
 
 /** Calls the handler with each message of the backend while the component is shown. */

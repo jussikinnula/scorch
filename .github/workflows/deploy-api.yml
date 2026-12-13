@@ -1,6 +1,12 @@
 name: Deploy API
 
 # The backend is deployed to Render.com only from main, and only when something it consists of changes.
+#
+# A deploy restarts the server, and the rooms are kept in its memory alone: every game in progress ends.
+# Every pull request raises the version in package.json, so the paths below let this run on nearly every
+# merge, and the job "changes" then compares what the server runs with the commit that is live on Render
+# (tools/server-changed.mjs). A merge that changes only the version, the frontend or the docs is not
+# deployed. Starting this by hand deploys whatever has changed.
 on:
   push:
     branches:
@@ -22,7 +28,53 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      deploy: ${{ steps.compare.outputs.deploy }}
+    env:
+      RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+      RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The live commit can be many merges back
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # Not the commit before this push: a deploy may have failed or been skipped since the live one
+      - name: Find the commit that is live on Render
+        id: live
+        run: |
+          commit=""
+          if [ -n "$RENDER_API_KEY" ] && [ -n "$RENDER_SERVICE_ID" ]; then
+            commit=$(curl --silent --show-error --fail \
+              "https://api.render.com/v1/services/${RENDER_SERVICE_ID}/deploys?limit=20" \
+              --header "Authorization: Bearer ${RENDER_API_KEY}" \
+              --header "Accept: application/json" \
+              | jq --raw-output '[.[].deploy | select(.status == "live")][0].commit.id // empty') || commit=""
+          fi
+          echo "Live commit: ${commit:-unknown}"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+      # Without a live commit to compare with, or when started by hand, it is deployed
+      - name: Compare what the server runs
+        id: compare
+        env:
+          LIVE: ${{ steps.live.outputs.commit }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "Started by hand: deploy"
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            node tools/server-changed.mjs "$LIVE" "$GITHUB_SHA"
+          fi
+
   check:
+    needs: changes
+    if: needs.changes.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -34,8 +86,8 @@ jobs:
       - run: npm run test
 
   deploy:
-    needs: check
-    if: github.ref == 'refs/heads/main'
+    needs: [changes, check]
+    if: github.ref == 'refs/heads/main' && needs.changes.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
