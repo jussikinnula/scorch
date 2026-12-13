@@ -1330,17 +1330,27 @@ export const FIELD_FONT = '"Oxanium", "IBM VGA", ui-monospace, monospace';
 
 /** The colour of the wind that the original writes in the corner of the field. */
 const WIND_COLOR = "#a2a2ff";
+/** The edge around the wind, the same as around the names. Our own (#255). */
+const WIND_EDGE = "rgba(0, 0, 0, 0.6)";
 
 /** Writes the wind in the top right corner of the field, as the original does, in pixels of the canvas. */
-function drawWind(context: CanvasRenderingContext2D, field: FieldState, layout: Layout, wind: number) {
+export function drawWind(context: CanvasRenderingContext2D, field: FieldState, layout: Layout, wind: number) {
   // The original writes it 8 pixels high in its 440 rows, 20 from the right edge and 11 from the top
   const unit = (layout.scale * field.height) / 440;
   const size = Math.max(12, Math.round(11 * unit));
   context.font = `500 ${size}px ${FIELD_FONT}`;
   context.textAlign = "right";
   context.textBaseline = "top";
+  const text = windText(wind);
+  const x = layout.left + field.width * layout.scale - 20 * unit;
+  const y = layout.top + 10 * unit;
+  // The light blue of the original is lost on a light sky: a dark edge, as the names have, keeps it read on any (#255)
+  context.lineWidth = Math.max(2, size / 5);
+  context.lineJoin = "round";
+  context.strokeStyle = WIND_EDGE;
+  context.strokeText(text, x, y);
   context.fillStyle = WIND_COLOR;
-  context.fillText(windText(wind), layout.left + field.width * layout.scale - 20 * unit, layout.top + 10 * unit);
+  context.fillText(text, x, y);
   context.textBaseline = "alphabetic";
 }
 
@@ -2378,7 +2388,10 @@ function useCanvasSize(canvas: React.RefObject<HTMLCanvasElement | null>, boxed:
  */
 const PHONE_SIDEWAYS = "(orientation: landscape) and (max-height: 500px) and (min-width: 520px)";
 
-/** The playing field: the terrain, the tanks and what flies, drawn on a canvas that covers the whole window. */
+/**
+ * The playing field: the terrain, the tanks and what flies, drawn on a canvas that covers the whole window or, boxed,
+ * its place on the page: the field of an online round, and that of the big screen above the bar of its round.
+ */
 
 export default function Field({
   field,
