@@ -1,0 +1,106 @@
+/* The trial of the flash of a nuke (issue 237, the page #/flash). Loaded only with that page: every rule is under
+   .flash, so the game does not change. */
+
+.flash {
+  align-self: center;
+  width: 100%;
+  max-width: 110rem;
+  margin: 0 auto;
+  padding: 0 0.5rem 4rem;
+}
+
+.flash > h2 {
+  margin: 0 0 0.5rem;
+  color: #e8a020;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.flash__note,
+.flash__about {
+  max-width: 60rem;
+  margin: 0 0 0.75rem;
+  color: var(--dim);
+  line-height: 1.5;
+}
+
+.flash__about {
+  padding-left: 1.2rem;
+}
+
+.flash__about strong {
+  color: var(--text);
+  font-weight: 400;
+}
+
+.flash__controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0.75rem 0;
+}
+
+.flash__choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.flash__label {
+  min-width: 3.5rem;
+  color: var(--dim);
+}
+
+.flash__button {
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--dim);
+  border-radius: 0.3rem;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.flash__button--on {
+  border-color: #e8a020;
+  background: #e8a020;
+  color: #000;
+}
+
+.flash__fire {
+  margin-left: 0.5rem;
+}
+
+.flash__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-right: 0.6rem;
+}
+
+.flash__rate {
+  margin-left: 0.75rem;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.flash__panes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 0.75rem;
+}
+
+.flash__panes--1 {
+  grid-template-columns: 1fr;
+}
+
+.flash__pane {
+  margin: 0;
+}
+
+.flash__pane figcaption {
+  margin-bottom: 0.25rem;
+  color: var(--dim);
+}
