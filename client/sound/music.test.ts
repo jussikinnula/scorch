@@ -127,12 +127,96 @@ describe("the music", () => {
     music.want("victory");
     vi.advanceTimersByTime(FADE_TIME * 3);
     expect(playing().map((player) => player.url)).toEqual(["victory"]);
-    // The music of the end is played once: when it is over there is silence
+    // The music of the end is played once: when it is over the title music follows, not the victory again
     players[2].playing = false;
     players[2].ended?.();
     vi.advanceTimersByTime(FADE_TIME * 2);
-    expect(playing()).toEqual([]);
-    expect(players).toHaveLength(3);
+    expect(playing().map((player) => player.url)).toEqual(["title"]);
+    expect(players).toHaveLength(4);
+  });
+
+  describe("after the music of the end", () => {
+    /** Plays the victory to its end, the way an audio element ends: faded out, then the event. */
+    const fanfare = () => {
+      music.setEnabled(true);
+      music.want("victory");
+      vi.advanceTimersByTime(FADE_TIME * 2);
+      const victory = players[players.length - 1];
+      expect(victory.url).toBe("victory");
+      victory.currentTime = victory.duration;
+      vi.advanceTimersByTime(100);
+      expect(victory.volume).toBe(0);
+      victory.playing = false;
+      victory.ended?.();
+    };
+
+    it("fades the title music in: the end screen is not left silent", () => {
+      fanfare();
+      expect(music.heard).toMatchObject({ track: "title" });
+      expect(players[players.length - 1].volume).toBeLessThan(0.02);
+      vi.advanceTimersByTime(FADE_TIME / 2);
+      expect(music.heard?.volume).toBeGreaterThan(MUSIC_VOLUME * 0.4);
+      expect(music.heard?.volume).toBeLessThan(MUSIC_VOLUME * 0.6);
+      vi.advanceTimersByTime(FADE_TIME);
+      expect(music.heard).toMatchObject({ track: "title", volume: MUSIC_VOLUME });
+      // The view still asks for the victory, and it is not played again
+      music.want("victory");
+      vi.advanceTimersByTime(FADE_TIME * 3);
+      expect(playing().map((player) => player.url)).toEqual(["title"]);
+      expect(players.filter((player) => player.url === "victory")).toHaveLength(1);
+    });
+
+    it("keeps to the title music when the music is switched off and on again", () => {
+      fanfare();
+      vi.advanceTimersByTime(FADE_TIME * 2);
+      music.setEnabled(false);
+      expect(playing()).toEqual([]);
+      music.setEnabled(true);
+      vi.advanceTimersByTime(FADE_TIME * 2);
+      expect(playing().map((player) => player.url)).toEqual(["title"]);
+      expect(players.filter((player) => player.url === "victory")).toHaveLength(1);
+    });
+
+    it("goes on into the game, or the title of the lobby, without starting the title again", () => {
+      fanfare();
+      vi.advanceTimersByTime(FADE_TIME * 2);
+      const title = players[players.length - 1];
+      // Back in the lobby: the title music already plays and goes on
+      music.want("title");
+      vi.advanceTimersByTime(FADE_TIME * 2);
+      expect(playing()).toEqual([title]);
+      // A new game, and at its end the victory once more
+      music.want("game");
+      vi.advanceTimersByTime(FADE_TIME * 3);
+      expect(playing().map((player) => player.url)).toEqual(["game1"]);
+      fanfare();
+      expect(music.heard).toMatchObject({ track: "title" });
+      expect(players.filter((player) => player.url === "victory")).toHaveLength(2);
+    });
+
+    it("fades in by the clock in a tab in the background, where a step comes only about once a second", () => {
+      fanfare();
+      expect(music.heard).toMatchObject({ track: "title", volume: 0 });
+      // The browser held the steps back for a whole fade: the next one brings the music up all the way
+      vi.setSystemTime(Date.now() + FADE_TIME);
+      vi.advanceTimersByTime(50);
+      expect(music.heard).toMatchObject({ track: "title", volume: MUSIC_VOLUME });
+    });
+  });
+
+  it("fades the music of the end out when the view is left before it has ended", () => {
+    music.setEnabled(true);
+    music.want("victory");
+    vi.advanceTimersByTime(FADE_TIME * 2);
+    music.want("market");
+    vi.advanceTimersByTime(FADE_TIME * 3);
+    expect(playing().map((player) => player.url)).toEqual(["market"]);
+    // Switched off and on during the music of the end, it is heard from its start
+    music.want("victory");
+    vi.advanceTimersByTime(FADE_TIME * 3);
+    music.setEnabled(false);
+    music.setEnabled(true);
+    expect(playing().map((player) => player.url)).toEqual(["victory"]);
   });
 
   it("fades out towards the end of a piece and starts it again with a fade in: no cut where it loops", () => {
