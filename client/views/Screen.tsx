@@ -19,8 +19,8 @@ import SoundControls from "../components/SoundControls";
 import TornCorner from "../components/TornCorner";
 import SystemMenu from "../components/SystemMenu";
 import { formatCode } from "../code";
-import { navigate, toUrl } from "../routes";
-import { canCast, castProblem, castScreen, isCasting, isCastReceiver, receiveHostKey } from "../cast";
+import { toUrl } from "../routes";
+import { canCast, castProblem, castScreen, isCasting, isCastReceiver, receiveHostKey, stopCasting } from "../cast";
 import AdBanner from "../components/AdBanner";
 import { loadHostKey, saveHostKey } from "../session";
 import ViewTop from "../components/ViewTop";
@@ -52,9 +52,8 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
   const drawn = state?.phase === "finished" && !outcome?.winner && outcome?.team === null;
   useMusic(trackOf(state?.phase, drawn ? "draw" : "won", field?.scenery?.sky === "storm"));
   const [token, setToken] = useState<string | null>(null);
-  // The latest token, for the moment a TV takes the room over from this device
-  const tokenRef = useRef<string | null>(null);
-  tokenRef.current = token;
+  // Whether a TV that this device cast the screen to has taken the room over (issue 248)
+  const [onTv, setOnTv] = useState(false);
   // A page shown on a TV gets its key from the device that started the cast (client/cast.ts)
   const [hostKey, setHostKey] = useState(() => loadHostKey(room));
   const [castNote, setCastNote] = useState<string | null>(null);
@@ -95,10 +94,19 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
     else if (!isCastReceiver()) stop("not-host");
   }, [api, room, hostKey]);
 
+  // Becomes the screen of the room again, when the cast ends here or on the TV
+  const takeBack = useRef(() => {});
+  takeBack.current = () => {
+    setOnTv(false);
+    setCastNote(null);
+    stopped.current = false;
+    if (api.connected && hostKey) api.send({ type: "host", room, hostKey });
+  };
+
   const cast = () => {
     if (!hostKey) return;
     setCastNote("Choose the TV…");
-    castScreen(toUrl({ view: "screen", room }), room, hostKey).then(
+    castScreen(toUrl({ view: "screen", room }), room, hostKey, () => takeBack.current()).then(
       () => setCastNote("Opening the game on the TV…"),
       (error: unknown) => setCastNote(castProblem(error))
     );
@@ -107,10 +115,12 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
   useApiMessages(api, (message) => {
     if (message.type === "token") setToken(message.token);
     else if (message.type === "error") {
-      // A TV that this device cast the screen to took the room over: this device joins the game as a player
-      if (message.code === "replaced" && isCasting() && tokenRef.current)
-        navigate({ view: "join", token: tokenRef.current });
-      else if (message.code === "replaced") stop("replaced");
+      // A TV that this device cast the screen to took the room over. The computer that casts does not play: it
+      // shows how to join, and waits until the cast ends
+      if (message.code === "replaced" && isCasting()) {
+        stopped.current = true;
+        setOnTv(true);
+      } else if (message.code === "replaced") stop("replaced");
       else if (message.re === "host" && message.code === "no-session") stop("not-host");
       else if (message.re === "host" && message.code === "no-room") {
         saveHostKey(room, null);
@@ -118,6 +128,41 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
       }
     }
   });
+
+  if (onTv) {
+    const joinUrl = token && toUrl({ view: "join", token });
+    return (
+      <section className="view screen big-screen">
+        <div className="screen__join">
+          {joinUrl && (
+            <>
+              <QrCode value={joinUrl} label="QR code for joining the game" />
+              <p className="screen__code">
+                Join at {new URL(document.baseURI).host} with the code <strong>{formatCode(token)}</strong>
+              </p>
+            </>
+          )}
+        </div>
+        <div className="screen__room">
+          <ViewTop title="Shown on the TV" />
+          <p className="note" role="status">
+            The game is on the TV now. The players join with their phones, by the QR code on the TV or here.
+          </p>
+          <div className="screen__controls">
+            <button
+              className="button"
+              onClick={() => {
+                stopCasting();
+                takeBack.current();
+              }}
+            >
+              Stop showing on the TV
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   if (problem) {
     return (

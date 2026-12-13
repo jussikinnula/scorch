@@ -190,7 +190,7 @@ describe("a hotseat game", () => {
       expect(screen.getByRole("button", { name: "Start the game" })).toBeDisabled();
     });
 
-    it("shows the screen on a TV and joins the game itself when the TV takes the room over", async () => {
+    it("shows the screen on a TV, shows how to join while the TV has the room, and takes it back", async () => {
       // A browser that cannot cast has no button for it
       await start();
       expect(screen.queryByRole("button", { name: "Show on a TV" })).toBeNull();
@@ -199,6 +199,7 @@ describe("a hotseat game", () => {
 
       const sent: string[] = [];
       const urls: string[][] = [];
+      let terminated = 0;
       vi.stubGlobal("isSecureContext", true);
       vi.stubGlobal(
         "PresentationRequest",
@@ -210,7 +211,8 @@ describe("a hotseat game", () => {
           start() {
             const connection = Object.assign(new EventTarget(), {
               state: "connected",
-              send: (message: string) => sent.push(message)
+              send: (message: string) => sent.push(message),
+              terminate: () => terminated++
             });
             return Promise.resolve(connection);
           }
@@ -227,12 +229,21 @@ describe("a hotseat game", () => {
       const message = JSON.parse(sent[0]) as { room: string; hostKey: string };
       expect(message).toEqual({ type: "scorch-host", room, hostKey: loadHostKey(room) });
 
-      // The TV takes the room over as its screen, and this device goes on to join the game
+      // The TV takes the room over as its screen. The computer that cast it does not join: it shows how to join
       const tv = await openClient(backend);
       clients.push(tv);
       tv.send({ type: "host", room, hostKey: message.hostKey });
       await tv.next("room");
-      await vi.waitFor(() => expect(parseRoute(window.location.hash)).toEqual({ view: "join", token }), FIND);
+      expect(await screen.findByRole("heading", { name: "Shown on the TV" }, FIND)).toBeInTheDocument();
+      expect(parseRoute(window.location.hash)).toEqual({ view: "screen", room });
+      expect(await shownToken()).toBe(token);
+      expect(screen.getByRole("link", { name: "Back to the front page" })).toHaveAttribute("href", "#/");
+
+      // Stopping the cast closes the page on the TV, and this computer is the screen again
+      fireEvent.click(screen.getByRole("button", { name: "Stop showing on the TV" }));
+      expect(terminated).toBe(1);
+      expect(await screen.findByRole("heading", { name: "Waiting for players" }, FIND)).toBeInTheDocument();
+      expect((await tv.next("error")).code).toBe("replaced");
     });
 
     it("shows those who join, and starts the game", async () => {

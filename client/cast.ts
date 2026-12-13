@@ -13,6 +13,7 @@
 interface Connection extends EventTarget {
   readonly state: "connecting" | "connected" | "closed" | "terminated";
   send(message: string): void;
+  terminate(): void;
 }
 
 interface Request {
@@ -61,11 +62,17 @@ export function castProblem(error: unknown) {
  * Opens the screen of a room on a display the player chooses, and gives it the host key. Resolves when the
  * display has the key, and rejects as PresentationRequest.start does, e.g. when the player cancels.
  */
-export async function castScreen(screenUrl: string, room: string, hostKey: string) {
+export async function castScreen(screenUrl: string, room: string, hostKey: string, onEnd: () => void) {
   const Constructor = (window as unknown as { PresentationRequest: new (urls: string[]) => Request })
     .PresentationRequest;
   const connection = await new Constructor([screenUrl]).start();
   current = connection;
+  // Casting can also be stopped on the TV or from the cast menu of the browser
+  connection.addEventListener("terminate", () => {
+    if (current !== connection) return;
+    current = null;
+    onEnd();
+  });
   const message: HostMessage = { type: "scorch-host", room, hostKey };
   if (connection.state === "connected") connection.send(JSON.stringify(message));
   else
@@ -76,6 +83,13 @@ export async function castScreen(screenUrl: string, room: string, hostKey: strin
       });
       connection.addEventListener("close", () => reject(new DOMException("closed", "AbortError")));
     });
+}
+
+/** Ends the cast that this page started: the page on the TV is closed. */
+export function stopCasting() {
+  const connection = current;
+  current = null;
+  if (connection && connection.state !== "terminated") connection.terminate();
 }
 
 /** Whether this page started a cast that is still going. */

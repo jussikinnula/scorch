@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { castProblem, isCastReceiver, receiveHostKey } from "./cast";
+import { castProblem, castScreen, isCasting, isCastReceiver, receiveHostKey } from "./cast";
 
 /** A connection of a presentation, as the page on the TV sees it. */
 const connection = () => Object.assign(new EventTarget(), { state: "connected", send: () => {} });
@@ -36,6 +36,23 @@ describe("casting the screen", () => {
     list.dispatchEvent(Object.assign(new Event("connectionavailable"), { connection: later }));
     later.dispatchEvent(message({ type: "scorch-host", room: "abc", hostKey: "right" }));
     await expect(key).resolves.toBe("right");
+  });
+
+  it("tells when the cast is ended on the TV or from the cast menu of the browser", async () => {
+    const started = connection();
+    vi.stubGlobal(
+      "PresentationRequest",
+      class {
+        start = () => Promise.resolve(started);
+      }
+    );
+    const onEnd = vi.fn();
+    await castScreen("https://example.com/#/screen/abc", "abc", "key", onEnd);
+    expect(isCasting()).toBe(true);
+    Object.assign(started, { state: "terminated" });
+    started.dispatchEvent(new Event("terminate"));
+    expect(onEnd).toHaveBeenCalledTimes(1);
+    expect(isCasting()).toBe(false);
   });
 
   it("is not a receiver in an ordinary page", () => {
