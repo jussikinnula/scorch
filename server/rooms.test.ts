@@ -4797,12 +4797,12 @@ describe("Rooms", () => {
 
   describe("playing again after a hotseat game", () => {
     /** A hotseat game of one round of Ann, Bob and Cid, which Cid wins: the results are shown when it returns. */
-    const finishGame = () => {
+    const finishGame = (maxPlayers = DEFAULT_MAX_PLAYERS) => {
       const screen = createRoom();
       const players = ["Ann", "Bob", "Cid"].map((name) => joinRoom(screen, name));
       rooms.handle(screen, {
         type: "settings",
-        settings: { ...defaultSettings(), rounds: 1, turns: "live", tunnelling: false, cash: 10000 }
+        settings: { ...defaultSettings(), maxPlayers, rounds: 1, turns: "live", tunnelling: false, cash: 10000 }
       });
       rooms.handle(screen, { type: "start" });
       for (const who of players.slice(0, 2)) {
@@ -4957,6 +4957,81 @@ describe("Rooms", () => {
       expect(state(ann)).toMatchObject({ phase: "finished", again: null });
       rooms.handle(ann, { type: "again" });
       expect(errors(ann).pop()).toEqual({ type: "error", code: "wrong-phase", re: "again" });
+    });
+
+    describe("new players joining during the countdown", () => {
+      it("takes a new player into the next game, as one who chose, without starting the countdown again", () => {
+        const { screen, players } = finishGame();
+        const [ann, bob] = players;
+        rooms.handle(ann, { type: "again" });
+        vi.advanceTimersByTime(10000);
+        const dee = joinRoom(screen, "Ann");
+        expect(errors(dee)).toEqual([]);
+        // A name and a colour that no one else has; no result in the game that finished
+        expect(last(dee, "joined").id).toBe(3);
+        expect(state(screen).players.map((player) => player.name)).toEqual(["Ann", "Bob", "Cid", "Ann 2"]);
+        expect(state(screen)).toMatchObject({ phase: "finished", again: { chosen: [0, 3], joined: [3], full: false } });
+        expect(state(dee).again?.time).toBeLessThanOrEqual(AGAIN_TIME - 10000);
+        rooms.handle(dee, { type: "again" });
+        expect(state(screen).again?.chosen).toEqual([0, 3]);
+
+        vi.advanceTimersByTime(AGAIN_TIME - 10000);
+        expect(errors(bob).pop()).toEqual({ type: "error", code: "left-out" });
+        // The new player starts the next game as everyone does in a new game
+        expect(state(screen)).toMatchObject({ phase: "playing", round: 1, again: null });
+        expect(state(screen).players.map(({ name, wins, money }) => ({ name, wins, money }))).toEqual([
+          { name: "Ann", wins: 0, money: 10000 },
+          { name: "Ann 2", wins: 0, money: 10000 }
+        ]);
+        expect(last(screen, "field").field.tanks.map((tank) => tank.id)).toEqual([0, 3]);
+        expect(errors(dee)).toEqual([]);
+      });
+
+      it("starts the next game at once when everyone else has chosen", () => {
+        const { screen, players } = finishGame();
+        const [ann, bob, cid] = players;
+        rooms.handle(ann, { type: "again" });
+        rooms.handle(bob, { type: "again" });
+        joinRoom(screen, "Dee");
+        expect(state(screen).phase).toBe("finished");
+        rooms.handle(cid, { type: "again" });
+        expect(state(screen)).toMatchObject({ phase: "playing", round: 1 });
+        expect(state(screen).players.map((player) => player.name)).toEqual(["Ann", "Bob", "Cid", "Dee"]);
+      });
+
+      it("refuses a new player once the next game is full, not counting those who left", () => {
+        const { screen, players } = finishGame(4);
+        rooms.handle(players[1], { type: "leave" });
+        expect(state(screen).again?.full).toBe(false);
+        const dee = joinRoom(screen, "Dee");
+        expect(errors(dee)).toEqual([]);
+        expect(state(screen).again?.full).toBe(false);
+        const eve = joinRoom(screen, "Eve");
+        expect(errors(eve)).toEqual([]);
+        expect(state(screen).again?.full).toBe(true);
+        const fay = joinRoom(screen, "Fay");
+        expect(errors(fay)).toEqual([{ type: "error", code: "room-full", re: "join" }]);
+        // One who joined and leaves has no result to keep: the place is free again
+        rooms.handle(eve, { type: "leave" });
+        expect(state(screen).players.map((player) => player.name)).toEqual(["Ann", "Bob", "Cid", "Dee"]);
+        expect(state(screen).again).toMatchObject({ chosen: [3], joined: [3], full: false });
+      });
+
+      it("refuses a new player after the countdown, once the next game has started", () => {
+        const { screen, players } = finishGame();
+        for (const who of players.slice(0, 2)) rooms.handle(who, { type: "again" });
+        vi.advanceTimersByTime(AGAIN_TIME);
+        expect(state(screen).phase).toBe("playing");
+        const dee = joinRoom(screen, "Dee");
+        expect(errors(dee)).toEqual([{ type: "error", code: "wrong-phase", re: "join" }]);
+      });
+
+      it("goes to the lobby with the new player when too few chose", () => {
+        const { screen } = finishGame();
+        joinRoom(screen, "Dee");
+        vi.advanceTimersByTime(AGAIN_TIME);
+        expect(state(screen)).toMatchObject({ phase: "lobby", again: null, players: [{ name: "Dee" }] });
+      });
     });
   });
 

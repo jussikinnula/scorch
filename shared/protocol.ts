@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 49;
+export const PROTOCOL_VERSION = 50;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -495,8 +495,12 @@ export interface RoomState {
    * When a hotseat game has finished: how long the players still have to choose to play again, in milliseconds,
    * and the ids of those who have chosen, in the order they chose. When the time is out, or everyone has chosen,
    * the next game starts with them. Otherwise null, and always in an online room.
+   *
+   * New players can join the next game during the time, while it is not full (issue 264): they are among those who
+   * chose, and also in joined, as they have no result in the game that finished. full: the next game has as many
+   * players as it can have, so nobody more can join.
    */
-  again: { time: number; chosen: number[] } | null;
+  again: { time: number; chosen: number[]; joined: number[]; full: boolean } | null;
 }
 
 /** An online room in the list of public games. */

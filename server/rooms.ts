@@ -254,9 +254,10 @@ interface Room<Member> {
   removeTimer: ReturnType<typeof setTimeout> | null;
   /**
    * After a hotseat game has finished: the ids of the players who chose to play again, when the next game starts
-   * at the latest, and the timer that starts it. Null otherwise.
+   * at the latest, and the timer that starts it. Those who joined during the time (issue 264) are among those who
+   * chose, and also in joined: they have no result in the game that finished. Null otherwise.
    */
-  again: { chosen: Set<number>; endsAt: number; timer: ReturnType<typeof setTimeout> } | null;
+  again: { chosen: Set<number>; joined: Set<number>; endsAt: number; timer: ReturnType<typeof setTimeout> } | null;
 }
 
 /** What a player who is ready in the synchronous mode fires with, as its "fire" told. */
@@ -748,17 +749,35 @@ class Rooms<Member> {
   private join(member: Member, token: string, name: string, tank?: TankType, team?: number) {
     const room = this.roomOfCode(member, token, "join");
     if (!room) return;
-    // Nobody new comes in once the game has started: not during a round, and not in the shop between two
-    if (room.phase !== "lobby") return this.refuse(member, "wrong-phase", "join");
-    if (room.players.length >= room.settings.maxPlayers) return this.refuse(member, "room-full", "join");
+    // Nobody new comes in once the game has started: not during a round, and not in the shop between two. After a
+    // hotseat game, new players can join the next one while its players choose to play again (issue 264)
+    const again = room.phase === "finished" ? room.again : null;
+    if (room.phase !== "lobby" && !again) return this.refuse(member, "wrong-phase", "join");
+    if (this.places(room) >= room.settings.maxPlayers) return this.refuse(member, "room-full", "join");
     this.disconnect(member);
 
     const player = this.addPlayer(room, member, name, tank, team);
     this.send(member, { type: "joined", room: room.id, id: player.id, playerKey: player.key });
+    if (again) {
+      // One who joins now has chosen to play the next game, and starts it as everyone else does: the countdown goes
+      // on as it was, and the game starts at once if everyone else has chosen too
+      again.chosen.add(player.id);
+      again.joined.add(player.id);
+      if (!this.playAgainIfAllChose(room)) this.announce(room);
+      return;
+    }
     if (room.mode === "online") this.sendToken(room, member);
     this.startIfFull(room);
     this.announce(room);
     this.sendField(room);
+  }
+
+  /**
+   * How many places of the room are taken: by its players, but not by those who left a finished game, who are kept
+   * only for its result.
+   */
+  private places(room: Room<Member>) {
+    return room.players.filter((player) => !player.gone).length;
   }
 
   /** Makes a member a new player of a room. */
@@ -982,7 +1001,12 @@ class Rooms<Member> {
   private startAgain(room: Room<Member>) {
     this.stopAgain(room);
     const endsAt = Date.now() + this.againTime;
-    room.again = { chosen: new Set(), endsAt, timer: setTimeout(() => this.playAgain(room), this.againTime) };
+    room.again = {
+      chosen: new Set(),
+      joined: new Set(),
+      endsAt,
+      timer: setTimeout(() => this.playAgain(room), this.againTime)
+    };
   }
 
   private stopAgain(room: Room<Member>) {
@@ -2092,6 +2116,14 @@ class Rooms<Member> {
   }
 
   private removePlayer(room: Room<Member>, player: Player<Member>) {
+    if (room.phase === "finished" && room.again?.joined.has(player.id)) {
+      // One who joined after the game and leaves before the next has no result to keep: it is gone at once
+      room.again.chosen.delete(player.id);
+      room.again.joined.delete(player.id);
+      room.players = room.players.filter((candidate) => candidate !== player);
+      if (this.playAgainIfAllChose(room)) return;
+      return this.announce(room);
+    }
     if (room.phase === "finished") {
       // A game that is over stays as it ended: the one who leaves is not taken from its result
       player.gone = true;
@@ -2318,7 +2350,12 @@ class Rooms<Member> {
           : null,
       again:
         room.phase === "finished" && room.again
-          ? { time: Math.max(0, room.again.endsAt - Date.now()), chosen: [...room.again.chosen] }
+          ? {
+              time: Math.max(0, room.again.endsAt - Date.now()),
+              chosen: [...room.again.chosen],
+              joined: [...room.again.joined],
+              full: this.places(room) >= room.settings.maxPlayers
+            }
           : null
     };
   }

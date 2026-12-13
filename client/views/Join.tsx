@@ -32,6 +32,8 @@ export default function Join({ api, token }: Props) {
   const [tank, setTank] = useState(loadTank);
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Whether the game cannot be joined now: it is full, or it has started (also after the time to play again)
+  const [closed, setClosed] = useState(false);
   // Whether the server is being asked if this device already is a player of the game
   const [known] = useState(loadLastPlayer);
   const [checking, setChecking] = useState(known !== null);
@@ -60,6 +62,7 @@ export default function Join({ api, token }: Props) {
     } else if (message.type === "error" && message.re === "join") {
       setJoining(false);
       setError(ERRORS[message.code] ?? "Joining did not work. Try again.");
+      setClosed(message.code === "room-full" || message.code === "wrong-phase");
     }
   });
 
@@ -101,6 +104,12 @@ export default function Join({ api, token }: Props) {
       {error && (
         <p className="error" role="alert">
           {error}
+        </p>
+      )}
+      {/* A game that cannot be joined now is no use waiting on: the way out is at hand */}
+      {closed && (
+        <p>
+          <a href="#/">Back to the front page</a>
         </p>
       )}
       {!api.connected && (

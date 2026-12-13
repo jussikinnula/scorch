@@ -70,7 +70,7 @@ In the original the simultaneous mode is a reduced game, because everyone shares
 3. A round: played until one tank is left (or none).
 4. The results of the round: points, money and interest.
 5. Steps 2–4 are repeated for the agreed number of rounds (10 by default, 1–1000 in the original), then the final results.
-6. In a hotseat game, each phone then has Play again for 30 seconds, which the big screen counts down too (issue 263). The next game starts with those who chose, when the time is out or everyone has chosen: a new game with the same settings, in the same room, so nobody joins again and a cast TV goes on. Those who did not choose are taken from the room, and with fewer than two who chose the room goes back to its lobby. The big screen's New game still takes everyone to the lobby at once. An online game goes back to its lobby by its host, as before.
+6. In a hotseat game, each phone then has Play again for 30 seconds, which the big screen counts down too (issue 263). The next game starts with those who chose, when the time is out or everyone has chosen: a new game with the same settings, in the same room, so nobody joins again and a cast TV goes on. Those who did not choose are taken from the room, and with fewer than two who chose the room goes back to its lobby. The big screen's New game still takes everyone to the lobby at once. An online game goes back to its lobby by its host, as before. During the same 30 seconds the results show the QR code and the join code, and new players can join the next game from them until it is full (issue 264).
 
 "Choosing the weapons before the game" is the shop before the first round. As in the original, there is one only if the cash at start is not zero.
 

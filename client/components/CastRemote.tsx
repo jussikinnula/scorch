@@ -5,11 +5,12 @@ import { teamsInPlay } from "../../shared/teams";
 import type { CastCommand } from "../cast";
 import { formatCode } from "../code";
 import { toUrl } from "../routes";
+import AgainJoin from "./AgainJoin";
 import AgainStatus from "./AgainStatus";
 import { CastIcon } from "./Icons";
 import PlayerList from "./PlayerList";
 import QrCode from "./QrCode";
-import Standings, { gameOutcome } from "./Standings";
+import Standings, { gameOutcome, resultPlayers } from "./Standings";
 import { TeamName } from "./TeamMark";
 import SystemMenu from "./SystemMenu";
 import ViewTop from "./ViewTop";
@@ -62,7 +63,7 @@ export default function CastRemote({ state, token, connected, problem, onCommand
 
   const status = remoteStatus(state);
   // At the end, the same as the TV says: the winner, the team that won, or a draw
-  const outcome = state && phase === "finished" ? gameOutcome(players, state.settings) : null;
+  const outcome = state && phase === "finished" ? gameOutcome(resultPlayers(state), state.settings) : null;
   const ending =
     outcome && outcome.team !== null ? (
       <>
@@ -123,9 +124,15 @@ export default function CastRemote({ state, token, connected, problem, onCommand
           />
         )}
         {state && phase !== "lobby" && phase !== "playing" && (
-          <Standings players={players} scoring={state.settings.scoring} money={phase === "shop"} teams={teams} />
+          <Standings
+            players={resultPlayers(state)}
+            scoring={state.settings.scoring}
+            money={phase === "shop"}
+            teams={teams}
+          />
         )}
         {state && phase === "finished" && <AgainStatus state={state} />}
+        {state && <AgainJoin state={state} token={token} />}
         <div className="screen__controls">
           {phase === "lobby" && (
             <button

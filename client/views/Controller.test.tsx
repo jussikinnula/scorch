@@ -471,7 +471,7 @@ describe("the choice to play again on the phone of a hotseat game", () => {
       }
     };
     const tell = (message: ServerMessage) => act(() => listeners.forEach((listener) => listener(message)));
-    const state = (chosen: number[]): RoomState => ({
+    const state = (chosen: number[], joined: number[] = []): RoomState => ({
       room: "test",
       mode: "hotseat",
       phase: "finished",
@@ -489,7 +489,7 @@ describe("the choice to play again on the phone of a hotseat game", () => {
       host: null,
       public: false,
       startsIn: null,
-      again: { time: 25000, chosen }
+      again: { time: 25000, chosen, joined, full: false }
     });
     // The phone joined the room from its QR code: it has the key of its player
     savePlayerKey("test", "key");
@@ -516,6 +516,20 @@ describe("the choice to play again on the phone of a hotseat game", () => {
     expect(screen.getByRole("status", { name: "Play again" })).toHaveTextContent(
       "You are in the next game. It starts in 25 s, or when everyone has chosen."
     );
+    expect(screen.queryByRole("button", { name: "Play again" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Leave the game" })).toBeInTheDocument();
+  });
+
+  it("tells a player who joined during the countdown that it is in the next game, without a result of the last", () => {
+    const { tell, state } = finished();
+    // Ann joined from the QR code on the results: Bob won the game before her
+    tell({ type: "room", state: { ...state([0], [0]), players: [player(0, "Ann", 0), player(1, "Bob", 1)] } });
+    expect(screen.getByRole("status", { name: "Play again" })).toHaveTextContent(
+      "You joined the next game. It starts in 25 s, or when everyone has chosen."
+    );
+    expect(screen.queryByText("Bob wins the game!")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Ann" })).toBeInTheDocument();
+    expect(screen.queryByRole("list")).toBeNull();
     expect(screen.queryByRole("button", { name: "Play again" })).toBeNull();
     expect(screen.getByRole("button", { name: "Leave the game" })).toBeInTheDocument();
   });
