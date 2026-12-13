@@ -31,6 +31,7 @@ import Shop from "../components/Shop";
 import DefenseNotice from "../components/DefenseNotice";
 import Standings, { gameOutcome, rankOf, resultPlayers } from "../components/Standings";
 import { TeamName, TeamPicker } from "../components/TeamMark";
+import { isHurried } from "../components/TurnClock";
 import WeaponControl from "../components/WeaponControl";
 import Wind from "../components/Wind";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
@@ -172,6 +173,13 @@ export default function Controller({
     // The phone tells that the turn has come, also to one who is looking at the big screen
     if (acting || defending) window.navigator.vibrate?.(200);
   }, [acting, defending]);
+  // The seconds left of the player's own turn, which the lists that cover the bar show too (issue 265)
+  const myTime = acting ? turnTime : null;
+  const hurried = isHurried(myTime);
+  useEffect(() => {
+    // And once more, twice, when its last seconds begin: the turn is not lost by surprise
+    if (hurried) window.navigator.vibrate?.([120, 80, 120]);
+  }, [hurried]);
   // The reload of the tank that is going on, as the server told it
   const [reload, setReload] = useState({ until: 0, time: 0 });
   /** The weapons of the player and the one the tank fires next, once the server has told them. */
@@ -688,7 +696,14 @@ export default function Controller({
                 disabled={energy <= 0 || result !== null || amReady}
                 onChange={changeAim}
               />
-              {weapons && <WeaponControl selected={weapons.selected} counts={weapons.counts} onSelect={chooseWeapon} />}
+              {weapons && (
+                <WeaponControl
+                  selected={weapons.selected}
+                  counts={weapons.counts}
+                  onSelect={chooseWeapon}
+                  time={myTime}
+                />
+              )}
               {weapons && (
                 <GuidanceControl
                   compact
@@ -717,6 +732,7 @@ export default function Controller({
                   opener={openInventory}
                   closer={closeInventory}
                   notice={defending ? defenseNotice("inventory") : undefined}
+                  time={myTime}
                   onOpenChange={setInventoryOpen}
                 />
               )}
@@ -733,7 +749,7 @@ export default function Controller({
           )}
           {state.settings.turns === "classic" && (
             <p
-              className={`bar__turn${myTurn || defending ? " bar__turn--mine" : ""}`}
+              className={`bar__turn${myTurn || defending ? " bar__turn--mine" : ""}${hurried ? " bar__turn--hurry" : ""}`}
               role="status"
               aria-label="Turn"
               hidden={(!turn && !defense) || result !== null}
@@ -751,7 +767,7 @@ export default function Controller({
           )}
           {synchronous && (
             <p
-              className={`bar__turn${setting || defending ? " bar__turn--mine" : ""}`}
+              className={`bar__turn${setting || defending ? " bar__turn--mine" : ""}${hurried ? " bar__turn--hurry" : ""}`}
               role="status"
               aria-label="Turn"
               hidden={state.phase !== "playing" || result !== null}
@@ -870,7 +886,11 @@ export default function Controller({
           {/* In the Auto Defense turn the shields of an owner are in the prompt, first on the phone: they are what is done now */}
           {defenseNotice("phone", defending && gear)}
           {turn && (
-            <p className={`controller__turn${myTurn ? " controller__turn--mine" : ""}`} role="status" aria-label="Turn">
+            <p
+              className={`controller__turn${myTurn ? " controller__turn--mine" : ""}${hurried ? " controller__turn--hurry" : ""}`}
+              role="status"
+              aria-label="Turn"
+            >
               {myTurn
                 ? `Your turn${turnTime ? ` · ${turnTime}` : ""}`
                 : turn.player === me.id
@@ -880,7 +900,7 @@ export default function Controller({
           )}
           {synchronous && !defense && (
             <p
-              className={`controller__turn${setting ? " controller__turn--mine" : ""}`}
+              className={`controller__turn${setting ? " controller__turn--mine" : ""}${hurried ? " controller__turn--hurry" : ""}`}
               role="status"
               aria-label="Turn"
             >
@@ -904,7 +924,9 @@ export default function Controller({
             color={playerColor(me.id)}
             onChange={changeAim}
           />
-          {weapons && <WeaponControl selected={weapons.selected} counts={weapons.counts} onSelect={chooseWeapon} />}
+          {weapons && (
+            <WeaponControl selected={weapons.selected} counts={weapons.counts} onSelect={chooseWeapon} time={myTime} />
+          )}
           {weapons && (
             <GuidanceControl
               counts={weapons.counts}

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 
 import { ACCESSORIES } from "../../shared/accessories";
 import { MAX_PARACHUTE_THRESHOLD, MIN_PARACHUTE_THRESHOLD } from "../../shared/protocol";
+import TurnClock from "./TurnClock";
 
 interface Props {
   /** How many the player has of each item, by its id. */
@@ -32,6 +33,8 @@ interface Props {
   closer?: React.MutableRefObject<(() => void) | null>;
   /** Shown at the top of the list when it is open, e.g. the prompt of the Auto Defense turn. */
   notice?: React.ReactNode;
+  /** The seconds left of the player's own turn, shown at the top of the open list, which covers where they are told. */
+  time?: number | null;
   /** Told whether the list is open. */
   onOpenChange?: (open: boolean) => void;
 }
@@ -58,6 +61,7 @@ export default function GearControl({
   opener,
   closer,
   notice,
+  time = null,
   onOpenChange
 }: Props) {
   const owned = ACCESSORIES.filter(
@@ -210,6 +214,7 @@ export default function GearControl({
             onClick={(event) => event.stopPropagation()}
           >
             <h2 id="inventory-title">Inventory</h2>
+            <TurnClock seconds={time} />
             {notice}
             <div className="gear__list">
               {worn}

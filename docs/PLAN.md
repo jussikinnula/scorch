@@ -50,7 +50,7 @@ The creator of the room is the host (starts the game, changes the settings, remo
 
 ### 2.2 Turns
 
-**Classic.** The Sequential mode of the original. One player at a time aims and fires, the projectile flies to the end, the dirt falls, the tanks fall and the turn passes on. An addition is a turn clock (45 s by default), so that the game cannot get stuck: when the time runs out, the turn is skipped. The play order is as in the original: Random, Losers-first, Winners-first or Round-robin.
+**Classic.** The Sequential mode of the original. One player at a time aims and fires, the projectile flies to the end, the dirt falls, the tanks fall and the turn passes on. An addition is a turn clock (45 s by default), so that the game cannot get stuck: when the time runs out, the turn is skipped. The time left is shown in the bar and at the top of the weapon list and the inventory, which cover the bar on a phone, and in its last 10 seconds it turns red and the phone vibrates; it never stops while a list is open. The play order is as in the original: Random, Losers-first, Winners-first or Round-robin.
 
 **Live.** The Simultaneous mode of the original, with reload times. Everyone aims and fires at the same time.
 

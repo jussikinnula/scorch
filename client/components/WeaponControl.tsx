@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 
 import { WEAPONS } from "../../shared/weapons";
+import TurnClock from "./TurnClock";
 import WeaponIcon from "./WeaponIcon";
 
 interface Props {
@@ -9,6 +10,8 @@ interface Props {
   /** How many the player has of each weapon, by its id. The weapons there is no end of are not among them. */
   counts: Record<string, number>;
   onSelect: (weapon: string) => void;
+  /** The seconds left of the player's own turn, shown at the top of the open list, which covers where they are told. */
+  time?: number | null;
 }
 
 /**
@@ -16,7 +19,7 @@ interface Props {
  * weapon with its icon, as the status bar of the original does, and opens a list of them. The list is
  * a group of radio buttons, so the arrows move in it as in any such group.
  */
-export default function WeaponControl({ selected, counts, onSelect }: Props) {
+export default function WeaponControl({ selected, counts, onSelect, time = null }: Props) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -77,6 +80,7 @@ export default function WeaponControl({ selected, counts, onSelect }: Props) {
               close(true);
             }}
           >
+            <TurnClock seconds={time} />
             {owned.map((weapon) => (
               <label
                 key={weapon.id}
