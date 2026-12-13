@@ -82,7 +82,7 @@ describe("the remote control of a cast", () => {
           phase: "finished",
           settings: { ...defaultSettings(), rounds: 1 },
           players: [player(1, "Ann", 1), player(2, "Bob", 0)],
-          again: { time: 12000, chosen: [2] }
+          again: { time: 12000, chosen: [2], joined: [], full: false }
         })}
         token="abcdef"
         connected
@@ -97,5 +97,42 @@ describe("the remote control of a cast", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "New game" }));
     expect(onCommand).toHaveBeenCalledWith({ type: "lobby" });
+  });
+
+  it("shows the QR code for joining the next game during the countdown, as the TV does, until it is full", () => {
+    const player = (id: number, name: string, wins: number) => ({
+      id,
+      name,
+      connected: true,
+      wins,
+      money: 0,
+      score: 0,
+      interest: 0,
+      tank: "tank" as const,
+      team: 0
+    });
+    const state = (full: boolean) =>
+      room({
+        phase: "finished",
+        settings: { ...defaultSettings(), rounds: 1 },
+        // Dee joined during the countdown: she is in the next game, but not in the result of the last
+        players: [player(1, "Ann", 1), player(2, "Bob", 0), player(3, "Dee", 0)],
+        again: { time: 12000, chosen: [3], joined: [3], full }
+      });
+    const remote = (full: boolean) => (
+      <CastRemote state={state(full)} token="abcdef" connected problem={null} onCommand={() => {}} onStop={() => {}} />
+    );
+    const { rerender } = render(remote(false));
+    const code = screen.getByRole("img", { name: "QR code for joining the next game" });
+    expect(code.getAttribute("data-value")).toMatch(/#\/join\/abcdef$/);
+    expect(screen.getByText(/New players can join the next game/)).toHaveTextContent("ABC DEF");
+    expect(screen.getByRole("status", { name: "Play again" })).toHaveTextContent("In it: Dee.");
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      expect.stringContaining("Ann"),
+      expect.stringContaining("Bob")
+    ]);
+    rerender(remote(true));
+    expect(screen.queryByRole("img", { name: "QR code for joining the next game" })).toBeNull();
+    expect(screen.getByText("The next game is full.")).toBeInTheDocument();
   });
 });

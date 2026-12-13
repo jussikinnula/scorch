@@ -564,7 +564,7 @@ describe("a hotseat game", () => {
       expect(await shownToken()).toHaveLength(6);
     });
 
-    it("counts down Play again on the results, and starts the next game with the players who chose it", async () => {
+    it("counts down Play again on the results, takes in a new player from its QR code, and starts the next game", async () => {
       await start(false, () => {
         for (let rounds = 10; rounds > 1; rounds--)
           fireEvent.click(screen.getByRole("button", { name: "Fewer rounds" }));
@@ -594,12 +594,24 @@ describe("a hotseat game", () => {
       bob.send({ type: "again" });
       await vi.waitFor(() => expect(status).toHaveTextContent("In it: Ann, Bob."), FIND);
 
+      // A new player joins the next game from the QR code on the results, and is in it at once, with no result
+      const code = screen.getByRole("img", { name: "QR code for joining the next game" });
+      const route = parseRoute(new URL(code.getAttribute("data-value")!).hash);
+      if (route.view !== "join") throw new Error("The QR code is not for joining");
+      const dee = await openController(backend, route.token, "Dee");
+      clients.push(dee);
+      await vi.waitFor(() => expect(status).toHaveTextContent("In it: Ann, Bob, Dee."), FIND);
+      expect(screen.getAllByRole("listitem").map((item) => item.textContent)).not.toContainEqual(
+        expect.stringContaining("Dee")
+      );
+
       // Cid leaves: everyone who is left has chosen, and the next game starts with them on the same screen
       cid.send({ type: "leave" });
       await screen.findByRole("img", { name: "The playing field" }, FIND);
       expect(screen.queryByRole("heading", { name: "Ann wins the game" })).toBeNull();
       expect(screen.getByLabelText("Energy of Ann")).toHaveTextContent("100");
       expect(screen.getByLabelText("Energy of Bob")).toHaveTextContent("100");
+      expect(screen.getByLabelText("Energy of Dee")).toHaveTextContent("100");
       expect(screen.queryByLabelText("Energy of Cid")).toBeNull();
     });
 

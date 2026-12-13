@@ -1,6 +1,6 @@
 import React from "react";
 
-import { PlayerInfo, RoomSettings, ScoringMode } from "../../shared/protocol";
+import { PlayerInfo, RoomSettings, RoomState, ScoringMode } from "../../shared/protocol";
 import { teamsInPlay } from "../../shared/teams";
 import { playerColor } from "../colors";
 import { formatMoney } from "../money";
@@ -17,6 +17,15 @@ interface Props {
   /** Whether the game is played in teams: the team of each player is marked. */
   teams?: boolean;
 }
+
+/**
+ * The players of the game that the room has played: not those who joined the next one while its players chose to
+ * play again (issue 264), who have no result in it.
+ */
+export const resultPlayers = (state: RoomState) => {
+  const joined = state.again?.joined ?? [];
+  return joined.length > 0 ? state.players.filter((player) => !joined.includes(player.id)) : state.players;
+};
 
 /**
  * What the players are ranked by: the rounds they have won, as the original does with Basic and

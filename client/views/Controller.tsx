@@ -29,7 +29,7 @@ import PlayerList from "../components/PlayerList";
 import SayControl from "../components/SayControl";
 import Shop from "../components/Shop";
 import DefenseNotice from "../components/DefenseNotice";
-import Standings, { gameOutcome, rankOf } from "../components/Standings";
+import Standings, { gameOutcome, rankOf, resultPlayers } from "../components/Standings";
 import { TeamName, TeamPicker } from "../components/TeamMark";
 import WeaponControl from "../components/WeaponControl";
 import Wind from "../components/Wind";
@@ -153,6 +153,8 @@ export default function Controller({
   const again = state?.phase === "finished" ? state.again : null;
   const againTime = useCountdown(again ? again.time : null, state);
   const chosen = again !== null && self !== null && again.chosen.includes(self);
+  // One who joined from the QR on the results is waiting for the next game, and had no part in the last
+  const newcomer = again !== null && self !== null && again.joined.includes(self);
   // Ready in the shop, once an ad that may come before it is over: told only if the shop is still open then
   const phase = useRef(state?.phase);
   phase.current = state?.phase;
@@ -568,7 +570,7 @@ export default function Controller({
 
   const me = state?.players.find((player) => player.id === self);
   const scoring = state?.settings.scoring ?? "standard";
-  const outcome = state?.phase === "finished" ? gameOutcome(state.players, state.settings) : null;
+  const outcome = state?.phase === "finished" ? gameOutcome(resultPlayers(state), state.settings) : null;
   const winner = outcome?.winner ?? null;
   // Whether the game is played in teams: not when everyone is in the same one
   const teams = state ? teamsInPlay(state.settings.teams, state.players) !== "none" : false;
@@ -829,8 +831,8 @@ export default function Controller({
       <div className="controller__top">
         <h2 className="controller__name">
           <span className="players__color" style={{ background: playerColor(me.id) }} />
-          {/* At the end of a game the heading tells how it went */}
-          {state.phase === "finished" ? ENDINGS[ending] : me.name}
+          {/* At the end of a game the heading tells how it went: not to one who joined after it, who has the name */}
+          {state.phase === "finished" && !newcomer ? ENDINGS[ending] : me.name}
         </h2>
         {state.phase === "playing" && <Wind wind={state.wind} className="controller__wind" />}
       </div>
@@ -976,7 +978,12 @@ export default function Controller({
           onKick={online && state.host === me.id ? (player) => api.send({ type: "kick", id: player.id }) : undefined}
         />
       )}
-      {state.phase === "finished" && (
+      {state.phase === "finished" && newcomer && (
+        <p className="controller__again" role="status" aria-label="Play again">
+          You joined the next game. It starts {againTime ? `in ${againTime} s` : "now"}, or when everyone has chosen.
+        </p>
+      )}
+      {state.phase === "finished" && !newcomer && (
         <>
           <p className="controller__status" role="status">
             {outcome?.byTeam ? (
@@ -999,7 +1006,7 @@ export default function Controller({
               "Nobody won more rounds than the others."
             )}
           </p>
-          <Standings players={state.players} scoring={scoring} self={me.id} teams={teams} />
+          <Standings players={resultPlayers(state)} scoring={scoring} self={me.id} teams={teams} />
           {again && (
             <p className="controller__again" role="status" aria-label="Play again">
               {chosen

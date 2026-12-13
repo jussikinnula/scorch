@@ -976,6 +976,37 @@ a.button {
   font-weight: 700;
 }
 
+/* The QR code for joining the next game, beside how to join without it: small enough to leave the results in view */
+.again-join {
+  display: flex;
+  gap: 1.5rem;
+  align-items: center;
+  margin: 0 0 2rem;
+  text-align: left;
+}
+
+.again-join .qr {
+  flex: 0 0 9rem;
+  width: 9rem;
+  margin: 0;
+}
+
+.again-join__code {
+  max-width: none;
+  font-size: 1.1rem;
+}
+
+.again-join__code strong {
+  font-size: 1.4em;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.again-join__full {
+  margin: 0 0 2rem;
+  font-size: 1.1rem;
+}
+
 /* The fire button, on the phone */
 
 .fire {

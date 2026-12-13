@@ -130,7 +130,7 @@ When the controller is opened again, or its connection returns, it sends `resume
 
 **A device is one player.** The server knows a device by its player key, and what the player chose before the game (the name, later the tank and the equipment) is kept on the server with the player, not on the device. A device that opens the address of the QR code first asks whether it already is a player of that room: `rejoin { token, playerKey }`, with the key it got last. If it is, the answer is `joined` for the player it is, and the device is not asked for a name; if not, the error `no-session`, and the device shows the form for joining as a new player. So the same device cannot be in a game twice or under another name. A player who wants to change something leaves the game and joins again.
 
-**Nobody new joins once the game has started.** A `join` after that is refused with `wrong-phase`, during a round and in the shop between two rounds alike, and the screen does not show the QR code then. Those who are players return with `resume` or `rejoin` at any time. The front page of the site offers a device a way back to the game it was last in, for when its page was closed.
+**Nobody new joins once the game has started.** A `join` after that is refused with `wrong-phase`, during a round and in the shop between two rounds alike, and the screen does not show the QR code then. The one exception is the time to play again after a hotseat game (see "Playing again"), when new players join the next game. Those who are players return with `resume` or `rejoin` at any time. The front page of the site offers a device a way back to the game it was last in, for when its page was closed.
 
 If a second connection takes over a screen or a player with the right key, the first one gets the error `replaced` and is closed. That is what happens when the same phone opens the page in two tabs.
 
@@ -154,16 +154,23 @@ Joining is open again between the rounds, once the game has rounds.
 
 ### Playing again
 
-When a hotseat game has finished, its players choose on their phones whether to play the next game (issue 263; version 49 of the protocol).
+When a hotseat game has finished, its players choose on their phones whether to play the next game (issue 263; version 49 of the protocol). Version 50 adds `joined` and `full` to `again`, for new players who join during the time (see "Joining the next game").
 
-- **The time to choose** is `AGAIN_TIME`, 30 seconds from the moment the final results are shown. The state of the room tells it while it runs: `again { time, chosen }`, how long is left in milliseconds and the ids of those who have chosen, in the order they chose. It is null in every other phase, and always in an online room, whose host takes the room back to the lobby (`lobby`, then `start`) as before. The screen, a TV it is cast to and the phones all count down the time of the server, so they agree.
+- **The time to choose** is `AGAIN_TIME`, 30 seconds from the moment the final results are shown. The state of the room tells it while it runs: `again { time, chosen, joined, full }`, how long is left in milliseconds and the ids of those who have chosen, in the order they chose. It is null in every other phase, and always in an online room, whose host takes the room back to the lobby (`lobby`, then `start`) as before. The screen, a TV it is cast to and the phones all count down the time of the server, so they agree.
 - **A player chooses** with `again`. There is no undoing it: a player who does not want to play leaves (`leave`), or lets the time run out.
 - **The next game starts** when the time is out, or at once when everyone who is still in the room has chosen. A player whose phone is away is waited for until the time is out; one who leaves (`leave`, or `kick` from the screen) is not, and its result stays on the screen until then, as after any game. The next game is a new game with the settings of the last one: everyone has the money of the start and no weapons, and no wins or points. The room, its code, its screen and the keys of those who chose stay the same, so nobody joins again, and a cast TV goes on without a break.
 - **Those who did not choose** are taken from the room when the next game starts. A phone that is connected gets the error `left-out`, and its key stops working.
 - **With fewer than two who chose**, the room goes back to its lobby with them, where others can join with the QR code as before; with nobody, the lobby is empty.
 - **The screen's `lobby`** still works while the time runs: it stops the time, and everyone who is still in the room goes to the lobby, whether they chose or not.
 
-Later (issue 264) new players can join during the same time: `join` is to be accepted while `again` runs, a new player counting as one who chose.
+### Joining the next game
+
+During the same time new players can join the next game, from the QR code and the join code that the screen (and a TV it is cast to, and the cast remote) shows on the results (issue 264; version 50 of the protocol).
+
+- **A `join`** is accepted while `again` runs, as in the lobby: the player gets a name and a number, so a colour, that no one in the room has, and is answered `joined`. The new player counts as one who chose (it is in `again.chosen`), and is also in `again.joined`: it has no result in the game that finished, so the screen and the phones leave it out of the standings and of who won. Its phone tells that it is in the next game, and when it starts.
+- **The time to choose does not start again** when someone joins, and the next game starts at once when everyone in the room has chosen, also when the room could take more. A new player starts the next game as everyone does: the money of the start, no weapons, no wins or points.
+- **The room is full** when the players who are still in it (not those who left the game that finished, whose result is only kept until the next) are as many as the maximum: `again.full` tells it, the screen shows "The next game is full." instead of the QR code, and a `join` is refused with `room-full`. A new player who leaves before the next game is taken from the room at once, and its place is free again.
+- **After the time**, the next game has started, and a `join` is refused with `wrong-phase` as during any game; with fewer than two who chose, the room is in its lobby and a `join` is accepted there. The page of joining tells both plainly, with a link back to the front page.
 
 ### Losing a connection
 

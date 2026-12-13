@@ -12,6 +12,17 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.88.0 – 2026-12-13
+
+### Added
+
+- The results of a hotseat game show the QR code and the join code during the Play again countdown, on the big screen, on a TV it is cast to and on the remote control of the cast.
+- New players can join the next game from them until the countdown ends or the game is full, and start it as everyone else does.
+
+### Changed
+
+- A phone that opens the link of a game that is full or has already started is told so plainly, with a link back to the front page.
+
 ## 0.87.0 – 2026-12-13
 
 ### Added

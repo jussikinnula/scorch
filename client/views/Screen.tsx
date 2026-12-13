@@ -4,11 +4,12 @@ import { MIN_PLAYERS } from "../../shared/protocol";
 import { teamsInPlay } from "../../shared/teams";
 import Field from "../components/Field";
 import FullScreenButton from "../components/FullScreenButton";
+import AgainJoin from "../components/AgainJoin";
 import AgainStatus from "../components/AgainStatus";
 import PlayerList from "../components/PlayerList";
 import QrCode from "../components/QrCode";
 import Wind from "../components/Wind";
-import Standings, { gameOutcome } from "../components/Standings";
+import Standings, { gameOutcome, resultPlayers } from "../components/Standings";
 import { TeamName } from "../components/TeamMark";
 import TestPhoneButton from "../components/TestPhoneButton";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
@@ -78,7 +79,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
   useGameAnalytics(state, !onTv);
   // The big screen plays the music of the game for everyone in the room
   // At the end of a game the big screen celebrates the winner, or plays the music of a draw when there is none
-  const outcome = state ? gameOutcome(state.players, state.settings) : null;
+  const outcome = state ? gameOutcome(resultPlayers(state), state.settings) : null;
   const drawn = state?.phase === "finished" && !outcome?.winner && outcome?.team === null;
   // While casting, the music is played on the TV
   useMusic(onTv ? null : trackOf(state?.phase, drawn ? "draw" : "won", field?.scenery?.sky === "storm"));
@@ -278,8 +279,9 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
         <p className="note">
           {state.round} {state.round === 1 ? "round" : "rounds"} played
         </p>
-        <Standings players={players} scoring={settings.scoring} teams={teams} />
+        <Standings players={resultPlayers(state)} scoring={settings.scoring} teams={teams} />
         <AgainStatus state={state} />
+        <AgainJoin state={state} token={token} />
         {/* New game takes everyone who is still in the room to the lobby at once, whether they chose or not */}
         {!receiver && (
           <button className="button button--primary" onClick={() => api.send({ type: "lobby" })}>
