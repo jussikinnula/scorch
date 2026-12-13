@@ -105,7 +105,7 @@ export default function GearControl({
   // In the bar the shield is a window as the angle and the power are, which takes less room
   const wornInBar = shield > 0 && (
     <span className="bar__value" aria-label="Shield">
-      <small>Shield</small> {shield}
+      <small>Shield</small> <span className="bar__digits bar__digits--3">{shield}</span>
     </span>
   );
   const items = owned.map((accessory) =>
@@ -140,7 +140,7 @@ export default function GearControl({
                 aria-label="Safety threshold"
                 title="A parachute opens when the fall would do more damage than this"
               >
-                <small>Opens above</small> {parachutes.threshold}
+                <small>Opens above</small> <span className="bar__digits bar__digits--2">{parachutes.threshold}</span>
               </output>
               <button
                 type="button"

@@ -96,7 +96,10 @@ export default function AimBar({ angle, power, maxPower, disabled = false, onCha
         </HoldButton>
         <span className="bar__value">
           <small>Power</small>
-          <output aria-label="Power value">{power}</output>
+          {/* The numbers keep their width, so that the bar does not move as they change */}
+          <output aria-label="Power value" className="bar__digits bar__digits--4">
+            {power}
+          </output>
         </span>
         <HoldButton disabled={disabled} label="More power" onStep={(held) => push(powerStep(held))}>
           +
@@ -109,7 +112,8 @@ export default function AimBar({ angle, power, maxPower, disabled = false, onCha
         <span className="bar__value">
           <small>Angle</small>
           <output aria-label="Angle">
-            {elevation}°{angle === 90 ? "" : angle < 90 ? " →" : " ←"}
+            <span className="bar__digits bar__digits--2">{elevation}</span>°
+            <span className="bar__side">{angle === 90 ? "" : angle < 90 ? " →" : " ←"}</span>
           </output>
         </span>
         <HoldButton disabled={disabled} label="Turn the turret right" onStep={() => turn(-1)}>
