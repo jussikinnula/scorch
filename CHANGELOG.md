@@ -12,6 +12,13 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.81.2 – 2026-12-13
+
+### Fixed
+
+- When the victory, defeat or draw music at the end of a game is over, the title music fades in instead of silence.
+- The music fades in and out as quickly when the game is in a tab in the background.
+
 ## 0.81.1 – 2026-12-13
 
 ### Fixed
