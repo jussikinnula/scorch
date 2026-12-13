@@ -39,6 +39,7 @@ import { Layer, metalLayers, Paint, shade } from "../emblemMetal";
 import { findWeapon, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
 import { drawBarrels, drawTankBody } from "../tanks";
+import { drawFlash, Flash, followFlash } from "./nukeFlash";
 import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
 import { windText } from "./Wind";
 import { Bubbles } from "../hooks/useBubbles";
@@ -2368,6 +2369,7 @@ function useCanvasSize(canvas: React.RefObject<HTMLCanvasElement | null>, boxed:
 const PHONE_SIDEWAYS = "(orientation: landscape) and (max-height: 500px) and (min-width: 520px)";
 
 /** The playing field: the terrain, the tanks and what flies, drawn on a canvas that covers the whole window. */
+
 export default function Field({
   field,
   players,
@@ -2396,6 +2398,8 @@ export default function Field({
   // How long ago each bar that is being bitten was bitten, in seconds
   const bites = useRef(new Map<number, number>());
   const drawnAt = useRef(performance.now());
+  // The flash of a nuke that is shown, or was last shown
+  const flashed = useRef<Flash | null>(null);
   const { width, height } = useCanvasSize(canvas, boxed);
   // What to draw is kept where the drawing of each frame finds the latest of it
   const scene = useRef({ field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams });
@@ -2419,6 +2423,7 @@ export default function Field({
     if (!context) return;
 
     const landscape = window.matchMedia?.(PHONE_SIDEWAYS);
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)");
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
@@ -2427,6 +2432,7 @@ export default function Field({
       if (action !== lastAction) {
         tails.current.clear();
         shown.current.clear();
+        flashed.current = null;
         lastAction = action;
       }
 
@@ -2450,6 +2456,9 @@ export default function Field({
       context.rect(0, 0, field.width, field.height);
       context.clip();
       const now = performance.now();
+      // The flash of a nuke lights the sky and the ground under what is on them, much softer when less motion is asked for
+      flashed.current = followFlash(flashed.current, action?.explosions ?? [], now);
+      drawFlash(context, flashed.current, now, field, !!still?.matches);
       // The tanks as they are shown: one whose ground went is on its way down
       const seconds = Math.min(0.1, (now - drawnAt.current) / 1000);
       drawnAt.current = now;
