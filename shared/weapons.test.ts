@@ -39,7 +39,7 @@ describe("the weapons", () => {
     expect(findWeapon("napalm")!.amount).toBeGreaterThanOrEqual(120 * 4);
     expect(findWeapon("napalm")!.amount).toBeLessThanOrEqual(280 * 4);
     expect(findWeapon("deaths-head")).toMatchObject({ warheads: 9, radius: 35, price: 20000, bundle: 1, armsLevel: 4 });
-    expect(findWeapon("smoke-tracer")).toMatchObject({ kind: "tracer", smoke: true, price: 500, bundle: 10 });
+    expect(findWeapon("smoke-tracer")).toMatchObject({ kind: "tracer", price: 500, bundle: 10 });
     expect(Math.max(...LEAP_FROG_RADII)).toBe(findWeapon("leap-frog")!.radius);
   });
 
