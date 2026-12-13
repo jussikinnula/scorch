@@ -5,9 +5,10 @@ import type { SoundSettings } from "./sound/sound";
 import type { Theme } from "./theme";
 
 /**
- * Casting the big screen of a hotseat game to a TV with the Presentation API (a trial for issue 248).
+ * Casting the big screen of a hotseat game to a TV with the Presentation API (issue 248).
  *
- * A computer that is the screen asks the browser for a Cast device (a Chromecast, for example) and has its own
+ * Chrome on a computer can present any page: it draws the page itself and sends it to the Cast device as a video, so
+ * nothing has to be registered with Google and the TV needs nothing of ours. A computer that is the screen asks the browser for a Cast device (a Chromecast, for example) and has its own
  * screen page opened there. The page on the TV has a storage of its own, so it does not know the host key: the
  * computer sends it over the connection of the presentation, never in the address. With the key the page on the
  * TV takes the room over as its screen (`host`), and the computer is told `replaced`.
