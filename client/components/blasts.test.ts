@@ -2,15 +2,19 @@ import { describe, expect, it } from "vitest";
 
 import { EXPLOSION_SCALES } from "../../shared/protocol";
 import { EXPLOSION_GROWTH, explosionTime } from "../../shared/sim/shots";
+import { carve, type Terrain } from "../../shared/sim/terrain";
 import {
   ballTime,
+  CRATER_EDGE,
   blastKind,
   drawBlast,
   FUNKY_WAVES,
   hash,
   HOT,
   lingerOf,
+  plasmaBall,
   plasmaColor,
+  plasmaOpacity,
   REDS,
   SHOCK_TIME,
   SMOKE_LINGER,
@@ -29,6 +33,7 @@ const lastBall = { x: 300, y: 400, radius: 80, weapon: "funky-bomb", at };
 function recorder() {
   const calls: string[] = [];
   const arcs: number[] = [];
+  const gradients: { radius: number; stops: [number, string][] }[] = [];
   const context = {
     globalAlpha: 1,
     fillStyle: "",
@@ -42,9 +47,13 @@ function recorder() {
     fill: () => calls.push("fill"),
     stroke: () => calls.push("stroke"),
     drawImage: () => calls.push("image"),
-    createRadialGradient: () => ({ addColorStop: () => {} })
+    createRadialGradient: (_x: number, _y: number, _inner: number, _x1: number, _y1: number, radius: number) => {
+      const gradient = { radius, stops: [] as [number, string][] };
+      gradients.push(gradient);
+      return { addColorStop: (at: number, color: string) => gradient.stops.push([at, color]) };
+    }
   };
-  return { context: context as unknown as CanvasRenderingContext2D, calls, arcs };
+  return { context: context as unknown as CanvasRenderingContext2D, calls, arcs, gradients };
 }
 
 describe("the looks of the explosions", () => {
@@ -79,19 +88,64 @@ describe("the looks of the explosions", () => {
     expect(lingerOf(lastBall, "normal")).toBe(SMOKE_LINGER);
   });
 
-  it("grows the ball to the radius of the explosion as the game does, and no further", () => {
-    for (const explosion of [missile, bomb]) {
-      const lasts = ballTime(explosion, "normal");
-      const grown = recorder();
-      drawBlast(grown.context, explosion, at + lasts * EXPLOSION_GROWTH, "normal", 1, false);
-      expect(Math.max(...grown.arcs)).toBeCloseTo(explosion.radius);
-      const half = recorder();
-      drawBlast(half.context, explosion, at + (lasts * EXPLOSION_GROWTH) / 2, "normal", 1, false);
-      expect(Math.max(...half.arcs)).toBeCloseTo(explosion.radius / 2);
-      const late = recorder();
-      drawBlast(late.context, explosion, at + lasts * 0.9, "normal", 1, false);
-      expect(Math.max(...late.arcs)).toBeCloseTo(explosion.radius);
+  it("grows the ball to the radius of the explosion as the game does, solid out to the edge of its crater", () => {
+    // The ball covers its crater to the edge: a soft edge inside the radius showed a ring of sky around it
+    const pixel = 0.5;
+    const solidTo = (gradient: { radius: number; stops: [number, string][] }) =>
+      Math.max(...gradient.stops.filter(([, color]) => color.endsWith(", 1)")).map(([stop]) => stop * gradient.radius));
+    for (const explosion of [missile, bomb, { ...nuke, radius: 300 }]) {
+      const scale = explosion === missile || explosion === bomb ? "normal" : "medium";
+      const lasts = ballTime(explosion, scale);
+      for (const [time, size] of [
+        [lasts * EXPLOSION_GROWTH, 1],
+        [(lasts * EXPLOSION_GROWTH) / 2, 0.5],
+        [lasts * 0.5, 1]
+      ]) {
+        const drawn = recorder();
+        drawBlast(drawn.context, explosion, at + time, scale, pixel, false);
+        const ball = drawn.gradients.at(-1)!;
+        const radius = explosion.radius * size;
+        const margin = CRATER_EDGE * size + pixel;
+        expect(solidTo(ball)).toBeCloseTo(radius + margin);
+        expect(Math.max(...drawn.arcs)).toBeLessThanOrEqual(radius * 1.05 + margin + 1 + 1e-9);
+      }
     }
+  });
+
+  it("covers every bit of land that its crater takes", () => {
+    for (const radius of [12, 40, 80, 150]) {
+      const [x, y] = [300, 400];
+      const terrain: Terrain = Array.from({ length: 600 }, () => [0, 800]);
+      carve(terrain, x, y, radius);
+      let farthest = 0;
+      terrain.forEach((column, at) => {
+        // The column is a unit wide; what it lost is between its runs
+        const gone = column.length === 4 ? [column[1], column[2]] : null;
+        if (!gone) return;
+        for (const [cornerX, cornerY] of [
+          [at, gone[0]],
+          [at + 1, gone[0]],
+          [at, gone[1]],
+          [at + 1, gone[1]]
+        ])
+          farthest = Math.max(farthest, Math.hypot(cornerX - x, cornerY - y));
+      });
+      expect(farthest).toBeGreaterThan(radius);
+      expect(farthest).toBeLessThanOrEqual(radius + CRATER_EDGE);
+    }
+  });
+
+  it("draws the plasma solid out to its radius and a pixel more until it breaks up, and soft only outside that", () => {
+    const ball = plasmaBall(50, 0.4);
+    for (const shreds of [0, 100, 255]) {
+      for (const distance of [0, 25, 49, 50, 50.9]) expect(plasmaOpacity(ball, distance, shreds, 0)).toBe(1);
+      expect(plasmaOpacity(ball, 51.5, shreds, 0)).toBeGreaterThan(0);
+      expect(plasmaOpacity(ball, 51.5, shreds, 0)).toBeLessThan(1);
+      expect(plasmaOpacity(ball, 53, shreds, 0)).toBe(0);
+      // Gone at the end, the edge first
+      expect(plasmaOpacity(ball, 0, shreds, 1)).toBe(0);
+    }
+    expect(plasmaOpacity(ball, 45, 128, 0.45)).toBeLessThan(plasmaOpacity(ball, 10, 128, 0.45));
   });
 
   it("draws nothing before it goes off and after it is over", () => {

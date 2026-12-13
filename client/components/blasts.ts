@@ -192,7 +192,14 @@ export function waveColor(
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 }
 
-/** A ball of smooth bands: the colours of the waves at each band, blended into each other, with a soft edge. */
+/** How many units of the field past its radius a crater can reach: see `margin` in `drawBlast`. */
+export const CRATER_EDGE = 2;
+
+/**
+ * A ball of smooth bands: the colours of the waves at each band, blended into each other. It is solid out to its radius
+ * and the margin, and its soft edge lies outside that: an edge that faded inside the radius would let the sky of the
+ * crater show through as a thin ring around the ball.
+ */
 function drawWaves(
   context: CanvasRenderingContext2D,
   x: number,
@@ -203,20 +210,23 @@ function drawWaves(
   now: number,
   pace: number,
   first: number,
-  alpha: number
+  alpha: number,
+  margin: number
 ) {
   if (radius <= 0.5 || alpha <= 0) return;
-  const fill = context.createRadialGradient(x, y, 0, x, y, radius);
+  const solid = radius + margin;
+  const outer = solid + Math.max(1, radius * 0.05);
+  const fill = context.createRadialGradient(x, y, 0, x, y, outer);
   // Two stops a band, so that the blend follows the waves; at most 64
   const steps = Math.min(64, Math.max(4, Math.ceil((2 * radius) / width)));
   for (let step = 0; step <= steps; step++) {
-    const at = step / steps;
-    const edge = at > 0.94 ? fallOff(at, 0.94, 1) : 1;
-    fill.addColorStop(at, css(waveColor(palette, at * radius, width, now, pace, first), alpha * edge));
+    const at = (step / steps) * solid;
+    fill.addColorStop(at / outer, css(waveColor(palette, at, width, now, pace, first), alpha));
   }
+  fill.addColorStop(1, css(waveColor(palette, solid, width, now, pace, first), 0));
   context.fillStyle = fill;
   context.beginPath();
-  context.arc(x, y, radius, 0, 2 * Math.PI);
+  context.arc(x, y, outer, 0, 2 * Math.PI);
   context.fill();
 }
 
@@ -260,6 +270,32 @@ export function plasmaColor(value: number, now: number): Rgb {
   return [255 * Math.pow(heat, 0.5), 150 * heat ** 3.2, 40 * heat ** 6];
 }
 
+/**
+ * The edge of a ball of plasma in its picture: solid out to its radius, the margin and half a pixel of the picture more
+ * (which the smoothing blurs), and soft only outside that.
+ *
+ * @param radius The radius of the ball in pixels of the picture.
+ * @param margin How far past the radius it is solid, in pixels of the picture.
+ */
+export function plasmaBall(radius: number, margin: number) {
+  return { radius, solid: radius + margin + 0.5, soft: Math.max(1, radius * 0.03) };
+}
+
+/**
+ * How solid the plasma is at a pixel of its picture.
+ *
+ * @param distance How far the pixel is from the centre, in pixels of the picture.
+ * @param shreds The noise of the shreds at the pixel, from 0 to 255.
+ * @param shred How far the ball has broken up, from 0 (whole: no pixel of it is missing) to 1 (gone).
+ */
+export function plasmaOpacity(ball: ReturnType<typeof plasmaBall>, distance: number, shreds: number, shred: number) {
+  const { radius, solid, soft } = ball;
+  if (distance >= solid + soft) return 0;
+  const edge = clamp((solid + soft - distance) / soft);
+  const left = clamp((shreds * 0.75 + (1 - Math.min(distance, radius) / radius) * 64 - (shred * 300 - 20)) / 20);
+  return edge * left;
+}
+
 let plasmaCanvas: HTMLCanvasElement | null = null;
 let plasmaImage: ImageData | null = null;
 
@@ -277,7 +313,8 @@ function drawPlasma(
   radius: number,
   full: number,
   now: number,
-  shred: number
+  shred: number,
+  margin: number
 ) {
   const { clouds: values, shreds, distances } = plasmaClouds();
   plasmaCanvas ??= canvasOf(PLASMA_SIZE);
@@ -290,19 +327,21 @@ function drawPlasma(
     const [red, green, blue] = plasmaColor(value, now);
     return (Math.round(blue) << 16) | (Math.round(green) << 8) | Math.round(red);
   });
-  const side = Math.max(2 * full, 160);
+  // The picture is a little larger than the ball, so that its soft edge can lie outside the radius: an edge that
+  // faded inside it would let the sky of the crater show through as a thin ring around the ball
+  const side = Math.max(2 * (full * 1.04 + 4 * margin), 160);
   const inPicture = (radius / side) * PLASMA_SIZE;
-  const soft = Math.max(1.2, inPicture * 0.06);
-  const cut = shred * 280;
+  const ball = plasmaBall(inPicture, (margin / side) * PLASMA_SIZE);
+  const outside = ball.solid + ball.soft;
   for (let index = 0; index < pixels.length; index++) {
     const distance = distances[index];
-    if (distance > inPicture) {
-      pixels[index] = 0;
-      continue;
+    // Most of the picture is either outside the ball or solid inside it, and needs nothing worked out
+    if (distance >= outside) pixels[index] = 0;
+    else if (shred === 0 && distance <= ball.solid) pixels[index] = (0xff000000 | palette[values[index]]) >>> 0;
+    else {
+      const opacity = plasmaOpacity(ball, distance, shreds[index], shred);
+      pixels[index] = ((Math.round(255 * opacity) << 24) | palette[values[index]]) >>> 0;
     }
-    const edge = clamp((inPicture - distance) / soft);
-    const left = clamp((shreds[index] * 0.75 + (1 - distance / inPicture) * 64 - cut) / 20);
-    pixels[index] = ((Math.round(255 * edge * left) << 24) | palette[values[index]]) >>> 0;
   }
   picture.putImageData(plasmaImage, 0, 0);
   context.imageSmoothingEnabled = true;
@@ -430,13 +469,17 @@ export function drawBlast(
   const radius = Math.max(1, explosion.radius * Math.min(1, age / EXPLOSION_GROWTH));
   const { x, y } = explosion;
   const calm = soft ? CALM : 1;
+  // How far past its radius the ball is solid: the crater is cut in columns a unit wide that reach a unit past the
+  // radius, and its edge is smoothed by another, and a pixel of the screen more. Without it, a thin ring of the sky
+  // of the crater showed around the ball.
+  const margin = CRATER_EDGE * (radius / explosion.radius) + pixel;
   context.save();
 
   if (kind === "plain" && shown) {
     // The original's ball: rings of reds that run outwards, solid nearly until it is gone
     const fade = clamp((1 - age) / 0.12);
     drawGlow(context, x, y, radius * 1.9, RED_LIGHT, 0.35 * fade);
-    drawWaves(context, x, y, radius, REDS, Math.max(1.5, explosion.radius / 20), now, RED_PACE * calm, 0, fade);
+    drawWaves(context, x, y, radius, REDS, Math.max(1.5, explosion.radius / 20), now, RED_PACE * calm, 0, fade, margin);
   }
 
   if (kind === "nuke") {
@@ -447,8 +490,8 @@ export function drawBlast(
       drawGlow(context, x, y, radius * 1.6, NUKE_LIGHT, 0.7 * (1 - shred));
       // At Medium and Large the original's nukes are rings and not plasma; the Plasma Blast stays plasma
       if (scale === "normal" || explosion.weapon === "plasma-blast")
-        drawPlasma(context, x, y, radius, explosion.radius, now / calm, shred);
-      else drawWaves(context, x, y, radius, HOT, explosion.radius / 20, now, RED_PACE * calm, 0, 1 - shred);
+        drawPlasma(context, x, y, radius, explosion.radius, now / calm, shred, margin);
+      else drawWaves(context, x, y, radius, HOT, explosion.radius / 20, now, RED_PACE * calm, 0, 1 - shred, margin);
     }
   }
 
@@ -459,7 +502,7 @@ export function drawBlast(
     const fade = clamp((1 - age) / 0.1);
     const light = waveColor(FUNKY_WAVES, radius * 0.7, FUNKY_BAND, now, pace, first);
     drawGlow(context, x, y, radius * 2, light, 0.35 * fade);
-    drawWaves(context, x, y, radius, FUNKY_WAVES, FUNKY_BAND, now, pace, first, fade);
+    drawWaves(context, x, y, radius, FUNKY_WAVES, FUNKY_BAND, now, pace, first, fade, margin);
   }
 
   context.restore();
