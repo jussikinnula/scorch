@@ -1,7 +1,14 @@
 import { IncomingMessage, Server } from "http";
 import { WebSocket, WebSocketServer } from "ws";
 
-import { isClientMessage, PROTOCOL_PARAMETER, PROTOCOL_VERSION, ServerMessage, SOCKET_PATH } from "../shared/protocol";
+import {
+  isClientMessage,
+  PROTOCOL_PARAMETER,
+  PROTOCOL_VERSION,
+  RESTART_CLOSE_CODE,
+  ServerMessage,
+  SOCKET_PATH
+} from "../shared/protocol";
 import Rooms, { RoomsOptions } from "./rooms";
 
 /** The largest message a client can send, in bytes. The messages of the API are small. */
@@ -55,6 +62,15 @@ export function addressOf(request: IncomingMessage, trustProxy: boolean) {
   const forwarded = trustProxy ? String(request.headers["x-forwarded-for"] ?? "") : "";
   const first = forwarded.split(",")[0].trim();
   return first || request.socket.remoteAddress || "unknown";
+}
+
+/**
+ * Closes the connection of every client with RESTART_CLOSE_CODE, before the server is stopped to be
+ * updated. The rooms cannot be kept: they are in the memory of the server alone. A client that is told
+ * why can say that the game was lost to an update rather than only that it has ended.
+ */
+export function closeForRestart(sockets: WebSocketServer) {
+  sockets.clients.forEach((client) => client.close(RESTART_CLOSE_CODE, "The server is being updated"));
 }
 
 /**

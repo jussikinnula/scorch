@@ -31,13 +31,6 @@ import {
   fallTanks,
   Shown,
   layoutField,
-  LIGHTNING_COLOR,
-  LIGHTNING_SLANT,
-  LIGHTNING_SPLIT,
-  LIGHTNING_STEP,
-  lightningPath,
-  lightningShown,
-  lightningStrands,
   PLASMA_SIZE,
   plasmaClouds,
   plasmaColor,
@@ -275,7 +268,7 @@ describe("sinkTanks", () => {
 });
 
 describe("eraseTraces", () => {
-  const line = (points: [number, number][]) => ({ owner: 0, smoke: true, points: points.map(([x, y]) => ({ x, y })) });
+  const line = (points: [number, number][]) => ({ owner: 0, points: points.map(([x, y]) => ({ x, y })) });
 
   it("takes away the points an explosion covers, and the trace goes on after a gap", () => {
     const traces = new Map([
@@ -400,13 +393,11 @@ describe("traceLines", () => {
 });
 
 describe("traceLook", () => {
-  it("draws the trace of a shot as a thin solid line, and only smoke as a thick one that shows through", () => {
+  it("draws the trace of a shot as a thin solid line", () => {
     expect(traceLook({ owner: 1 }, 1)).toMatchObject({ width: 2, alpha: 1 });
     // On a big screen a pixel of the original is more than two of the field
     expect(traceLook({ owner: 1 }, 3)).toMatchObject({ width: 3, alpha: 1 });
-    expect(traceLook({ owner: 1, smoke: true }, 1)).toMatchObject({ width: 5, alpha: 0.55 });
     expect(traceLook({ owner: 1, part: 2 }, 1)).toMatchObject({ width: 2, alpha: 1 });
-    expect(traceLook({ owner: 1 }, 1).color).toBe(traceLook({ owner: 1, smoke: true }, 1).color);
   });
 });
 
@@ -673,101 +664,6 @@ describe("the plasma", () => {
     // A moment later each value has the colour that another one had
     expect(plasmaColor(100, 500)).toEqual(plasmaColor(150, 0));
     expect(plasmaColor(100, 500)).not.toEqual(plasmaColor(100, 0));
-  });
-});
-
-describe("lightningPath", () => {
-  const strike = { x1: 400, y1: 0, x2: 400, y2: 500 };
-
-  it("goes from the top of the field to where it strikes, in one piece and always downwards", () => {
-    const path = lightningPath(strike);
-    expect(path[0]).toEqual({ x: 400, y: 0 });
-    expect(path.at(-1)).toEqual({ x: 400, y: 500 });
-    for (let i = 1; i < path.length; i++) {
-      const down = path[i].y - path[i - 1].y;
-      expect(down).toBeGreaterThanOrEqual(LIGHTNING_STEP[0]);
-      // The last step also takes what would have been left of the way
-      expect(down).toBeLessThanOrEqual(LIGHTNING_STEP[0] + LIGHTNING_STEP[1]);
-    }
-  });
-
-  it("zigzags in steps to either side, and stays near the line straight down", () => {
-    const path = lightningPath(strike);
-    const steps = path
-      .slice(1)
-      .map((point, index) => ({ aside: point.x - path[index].x, down: point.y - path[index].y }));
-    expect(steps.length).toBeGreaterThan(5);
-    expect(steps.some((step) => step.aside < 0)).toBe(true);
-    expect(steps.some((step) => step.aside > 0)).toBe(true);
-    // Steeper than it is slanted, even with what is taken from each step to end where it strikes
-    for (const step of steps.slice(0, -1)) expect(Math.abs(step.aside)).toBeLessThan(2 * LIGHTNING_SLANT * step.down);
-    for (const point of path) expect(Math.abs(point.x - 400)).toBeLessThan(80);
-  });
-
-  it("is the same every time for one strike, and another for another strike", () => {
-    expect(lightningPath(strike)).toEqual(lightningPath({ ...strike }));
-    const other = lightningPath({ x1: 700, y1: 0, x2: 700, y2: 500 });
-    expect(other.map((point) => point.x - 700)).not.toEqual(lightningPath(strike).map((point) => point.x - 400));
-  });
-
-  it("is a line of two points when the strike is very short", () => {
-    expect(lightningPath({ x1: 10, y1: 0, x2: 10, y2: 2 })).toEqual([
-      { x: 10, y: 0 },
-      { x: 10, y: 2 }
-    ]);
-    expect(lightningPath({ x1: 10, y1: 0, x2: 10, y2: 0 })).toEqual([
-      { x: 10, y: 0 },
-      { x: 10, y: 0 }
-    ]);
-  });
-});
-
-describe("lightningStrands", () => {
-  const strike = { x1: 400, y1: 0, x2: 400, y2: 500 };
-
-  it("is the bolt itself and strands that leave it lower down and meet it where it strikes", () => {
-    const [bolt, ...others] = lightningStrands(strike);
-    expect(bolt).toEqual(lightningPath(strike));
-    expect(others.length).toBeGreaterThan(0);
-    for (const strand of others) {
-      // It leaves the bolt at one of its corners, not above where the bolt frays, and ends where the bolt does
-      expect(bolt).toContainEqual(strand[0]);
-      expect(strand[0].y).toBeGreaterThanOrEqual(500 * LIGHTNING_SPLIT);
-      expect(strand.at(-1)).toEqual({ x: 400, y: 500 });
-      expect(strand.length).toBeGreaterThan(2);
-      // In between it goes its own way, beside the bolt
-      expect(strand.slice(1, -1).some((point) => !bolt.some((corner) => corner.x === point.x))).toBe(true);
-      for (let i = 1; i < strand.length; i++) expect(strand[i].y).toBeGreaterThan(strand[i - 1].y);
-    }
-    expect(lightningStrands(strike)).toEqual(lightningStrands({ ...strike }));
-  });
-
-  it("is only the bolt when the strike is short", () => {
-    expect(lightningStrands({ x1: 10, y1: 0, x2: 10, y2: 30 })).toEqual([
-      lightningPath({ x1: 10, y1: 0, x2: 10, y2: 30 })
-    ]);
-  });
-});
-
-describe("LIGHTNING_COLOR", () => {
-  it("is the yellow measured in the original", () => {
-    expect(LIGHTNING_COLOR).toBe("#ffff28");
-  });
-});
-
-describe("lightningShown", () => {
-  it("grows from the top down, is whole for a while, and goes from the top down", () => {
-    expect(lightningShown(0)).toEqual([0, 0]);
-    const growing = lightningShown(0.05);
-    expect(growing[0]).toBe(0);
-    expect(growing[1]).toBeGreaterThan(0);
-    expect(growing[1]).toBeLessThan(1);
-    expect(lightningShown(0.4)).toEqual([0, 1]);
-    const going = lightningShown(0.9);
-    expect(going[0]).toBeGreaterThan(0);
-    expect(going[0]).toBeLessThan(1);
-    expect(going[1]).toBe(1);
-    expect(lightningShown(1)).toEqual([1, 1]);
   });
 });
 

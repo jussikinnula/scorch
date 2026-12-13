@@ -1,19 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import { Scenery, SKIES } from "../../shared/protocol";
-import { createRandom } from "../../shared/sim/random";
 import {
   bandStops,
   CAVE_DARKEST,
   caveBands,
   caveStops,
-  cloudLumps,
   DIRT_COLORS,
   dirtColor,
   drawScenery,
-  smoothStops,
-  stormDepth,
-  stormEdge
+  smoothStops
 } from "./Scenery";
 import { windText } from "./Wind";
 
@@ -78,13 +74,11 @@ describe("the scenery of a round", () => {
     expect(at(sunset, (282 + 298) / 2)).toBe("rgb(255, 81, 81)");
     expect(at(sunset, (345 + 360) / 2)).toBe("rgb(255, 150, 44)");
     expect(sunset.at(-1)![1]).toBe("rgb(255, 227, 4)");
-    // A storm has a cloud shaded from black at the top of a blue that darkens downwards
+    // A storm has a blue that darkens downwards; its cloud is our own (stormCloud.test.ts)
     const storm = draw("storm");
     expect(storm.gradients[0][0][1]).toBe("rgb(32, 32, 154)");
     expect(at(storm.gradients[0], 49 * 1.5)).toBe("rgb(28, 28, 150)");
     expect(storm.gradients[0].at(-1)![1]).toBe("rgb(0, 0, 122)");
-    expect(storm.gradients[1][0][1]).toBe("#000");
-    expect(storm.gradients[1].at(-1)![1]).toBe("rgb(97, 97, 97)");
     // The cave in the colour of the dirt, darkest in the middle
     const cave = draw("cavern").gradients[0];
     const bands = caveBands(dirtColor({ seed: 3 }));
@@ -122,26 +116,6 @@ describe("the wind", () => {
     expect(windText(0)).toBe("No Wind");
     expect(windText(88)).toBe("Wind: 88 ▶");
     expect(windText(-45)).toBe("◀ Wind: 45");
-  });
-});
-
-describe("stormEdge", () => {
-  it("is a gentle wave as that of the original: 17 to 28 rows deep, and never a step of more than a row", () => {
-    for (const seed of [1, 2, 3, 4, 5]) {
-      const edge = stormEdge(createRandom(seed));
-      expect(edge).toHaveLength(635);
-      expect(Math.min(...edge)).toBeGreaterThanOrEqual(17);
-      expect(Math.max(...edge)).toBeLessThanOrEqual(28);
-      edge.forEach((depth, i) => {
-        if (i > 0) expect(Math.abs(depth - edge[i - 1])).toBeLessThanOrEqual(1);
-      });
-      // It does wave: not one level line
-      expect(Math.max(...edge) - Math.min(...edge)).toBeGreaterThanOrEqual(4);
-    }
-  });
-
-  it("is the same for the same round", () => {
-    expect(stormEdge(createRandom(7))).toEqual(stormEdge(createRandom(7)));
   });
 });
 
@@ -233,24 +207,5 @@ describe("the skies smoothed (issue 234)", () => {
       color.match(/\d+/g)!.forEach((value, k) => expect(Math.abs(drawn[k] - Number(value))).toBeLessThan(2));
     }
     expect(smooth[middle][1][0]).toBeLessThanOrEqual(Math.min(...smooth.map(([, [red]]) => red)));
-  });
-
-  it("draw the measured wave of the storm cloud as a curve", () => {
-    // The edge is the measured wave before it is rounded to whole rows
-    const knots = Array.from({ length: 18 }, (_, i) => 17 + (i % 3) * 5);
-    expect(stormDepth(knots, 0)).toBe(17);
-    expect(stormDepth(knots, 42)).toBe(22);
-    expect(stormDepth(knots, 21)).toBeCloseTo(19.5);
-    const random = createRandom(5);
-    const edge = stormEdge(createRandom(5));
-    const smooth = Array.from({ length: 18 }, () => 17 + random() * 11);
-    edge.forEach((depth, x) => expect(Math.abs(depth - stormDepth(smooth, x))).toBeLessThanOrEqual(0.5));
-  });
-
-  it("texture the edge of the cloud with a ripple of a row at most, the same for the same round", () => {
-    const lumps = cloudLumps(3);
-    expect(lumps).toHaveLength(636);
-    expect(Math.max(...lumps.map(Math.abs))).toBeLessThanOrEqual(1);
-    expect(cloudLumps(3)).toEqual(lumps);
   });
 });

@@ -102,7 +102,7 @@ export function useFieldView(api: Api, room: string) {
         if (shot.landed) continue;
         let trace = action.current.traces.get(shot.id);
         if (!trace) {
-          trace = { owner: shot.owner, smoke: weapon?.smoke, part: shot.part, points: [] };
+          trace = { owner: shot.owner, part: shot.part, points: [] };
           // The trace of a bomb that a weapon threw starts from where the weapon went off
           const from = shot.part === undefined ? undefined : thrownFrom(shot.weapon);
           if (from) trace.points.push(from);

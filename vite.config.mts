@@ -93,8 +93,13 @@ export default ({ mode }: { mode: string }) => {
     test: {
       globals: true,
       environment: "jsdom",
-      // The root is the frontend; the tests of the backend and of the shared code are next to it
-      include: ["**/*.{test,spec}.?(c|m)[jt]s?(x)", "../server/**/*.test.ts", "../shared/**/*.test.ts"],
+      // The root is the frontend; the tests of the backend, the shared code and the tools are next to them
+      include: [
+        "**/*.{test,spec}.?(c|m)[jt]s?(x)",
+        "../server/**/*.test.ts",
+        "../shared/**/*.test.ts",
+        "../tools/**/*.test.mjs"
+      ],
       setupFiles: fileURLToPath(new URL("./test/setup.ts", import.meta.url)),
       css: false
     }

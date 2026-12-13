@@ -808,15 +808,11 @@ a.button {
   touch-action: none;
 }
 
-/* Whose turn it is, in the classic mode */
+/* Whose turn it is, in the classic mode: at the end of the bar of the round, under the field */
 
 .game__turn {
-  position: fixed;
-  z-index: 11;
-  top: 1rem;
-  left: 50%;
-  transform: translateX(-50%);
-  margin: 0;
+  margin: 0 0 0 auto;
+  white-space: nowrap;
   padding: 0.4rem 1.25rem;
   border-radius: 2rem;
   background: rgba(16, 16, 24, 0.7);
@@ -2203,15 +2199,62 @@ input::placeholder {
   margin-right: 1rem;
 }
 
-.game__sound {
+/* A round on the big screen: the field and under it a bar of its own, so that the bar covers nothing of the field
+   and the turn on it covers no switch (#255). The page header gives its room to them, as in a round of an online
+   game: hidden, its switches are out of the order of the Tab key too, and they are on the bar instead */
+.app:has(.game.big-screen) .app__header {
+  display: none;
+}
+
+.game.big-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+.game.big-screen .field--boxed {
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+
+/* On a TV that a computer casts to, the field fills the screen: it is 16:9, as the TV is. The bar has nothing to
+   press there (the computer has the switches), only the turn, which is written over the top right of the field */
+.game.big-screen.game--cast {
+  gap: 0;
+  padding-bottom: 0;
+}
+
+.game--cast .game__bar {
+  position: absolute;
+  top: 1rem;
+  right: 0;
+  min-height: 0;
+}
+
+/* The switches on the left and the turn at the right end: in the middle, the turn would leave the switches only half
+   of the width, and they would break into rows */
+.game__bar {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  /* As high as the turn on it, also while there is none (the result of a round): the field does not jump */
+  min-height: calc(2.3rem + 4px);
   gap: 0.5rem;
-  position: fixed;
-  z-index: 11;
-  bottom: 1rem;
-  left: 1rem;
-  opacity: 0.85;
+  padding: 0 1rem;
+}
+
+.game__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 .online__rest .sound {

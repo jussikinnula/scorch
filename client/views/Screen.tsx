@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { MIN_PLAYERS } from "../../shared/protocol";
 import { teamsInPlay } from "../../shared/teams";
 import Field from "../components/Field";
+import FullScreenButton from "../components/FullScreenButton";
 import PlayerList from "../components/PlayerList";
 import QrCode from "../components/QrCode";
 import Wind from "../components/Wind";
@@ -18,6 +19,7 @@ import { setSound, useMusic, useSound } from "../sound/sound";
 import SoundControls from "../components/SoundControls";
 import TornCorner from "../components/TornCorner";
 import SystemMenu from "../components/SystemMenu";
+import ThemeButton from "../components/ThemeButton";
 import { formatCode } from "../code";
 import { toUrl } from "../routes";
 import {
@@ -36,6 +38,7 @@ import {
 import CastRemote from "../components/CastRemote";
 import { CastIcon } from "../components/Icons";
 import AdBanner from "../components/AdBanner";
+import { RESTARTED } from "../notice";
 import { loadHostKey, saveHostKey } from "../session";
 import ViewTop from "../components/ViewTop";
 
@@ -47,11 +50,12 @@ interface Props {
 }
 
 /** Why this device cannot be the screen of the room. */
-type Problem = "not-host" | "no-room" | "replaced";
+type Problem = "not-host" | "no-room" | "restarted" | "replaced";
 
 const PROBLEMS: Record<Problem, string> = {
   "not-host": "This device is not the screen of this game.",
   "no-room": "This game has ended.",
+  restarted: RESTARTED,
   replaced: "This game is now shown on another screen or in another tab."
 };
 
@@ -165,7 +169,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
       else if (message.re === "host" && message.code === "no-session") stop("not-host");
       else if (message.re === "host" && message.code === "no-room") {
         saveHostKey(room, null);
-        stop("no-room");
+        stop(api.restarted ? "restarted" : "no-room");
       }
     }
   });
@@ -256,9 +260,10 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
 
   if (phase === "playing") {
     return (
-      <section className="game big-screen">
+      <section className={`game big-screen${receiver ? " game--cast" : ""}`}>
         {field ? (
           <Field
+            boxed
             field={field}
             players={players}
             bubbles={bubbles}
@@ -301,32 +306,42 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
         </ul>
         {/* The wind is written in the corner of the field, as in the original */}
         <Wind wind={state.wind} className="visually-hidden" />
-        {/* On a TV nothing can be pressed: the computer that cast it has these (CastRemote) */}
-        {!receiver && (
-          <div className="game__sound">
-            {/* The host of a hotseat game is its screen: Clear Screen and Mass Kill are here */}
-            <SystemMenu onClear={clearTraces} onMassKill={result ? undefined : () => api.send({ type: "massKill" })} />
-            <SoundControls />
-          </div>
-        )}
-        {state.defense && !result && (
-          <p className="game__turn" role="status" aria-label="Auto Defense">
-            Auto Defense
-            {turnTime !== null && turnTime > 0 && <span>{turnTime}</span>}
-          </p>
-        )}
-        {state.turn && !result && (
-          <p className="game__turn" role="status" aria-label="Turn">
-            {players.find((player) => player.id === state.turn?.player)?.name}
-            {turnTime !== null && turnTime > 0 && <span>{turnTime}</span>}
-          </p>
-        )}
-        {state.volley && !result && (
-          <p className="game__turn" role="status" aria-label="Ready">
-            {state.volley.ready.length} of {state.alive.length} ready
-            {turnTime !== null && turnTime > 0 && <span>{turnTime}</span>}
-          </p>
-        )}
+        {/* The bar of the round is a row of its own under the field, so that nothing on it covers the field: the
+            page header is hidden in a round (index.css), and its switches are here once, with whose turn it is */}
+        <div className="game__bar">
+          {/* On a TV nothing can be pressed: the computer that cast it has these (CastRemote) */}
+          {!receiver && (
+            <div className="game__tools">
+              {/* The host of a hotseat game is its screen: Clear Screen and Mass Kill are here */}
+              <SystemMenu
+                className="button--small"
+                onClear={clearTraces}
+                onMassKill={result ? undefined : () => api.send({ type: "massKill" })}
+              />
+              <SoundControls />
+              <ThemeButton labelled />
+              <FullScreenButton labelled />
+            </div>
+          )}
+          {state.defense && !result && (
+            <p className="game__turn" role="status" aria-label="Auto Defense">
+              Auto Defense
+              {turnTime !== null && turnTime > 0 && <span>{turnTime}</span>}
+            </p>
+          )}
+          {state.turn && !result && (
+            <p className="game__turn" role="status" aria-label="Turn">
+              {players.find((player) => player.id === state.turn?.player)?.name}
+              {turnTime !== null && turnTime > 0 && <span>{turnTime}</span>}
+            </p>
+          )}
+          {state.volley && !result && (
+            <p className="game__turn" role="status" aria-label="Ready">
+              {state.volley.ready.length} of {state.alive.length} ready
+              {turnTime !== null && turnTime > 0 && <span>{turnTime}</span>}
+            </p>
+          )}
+        </div>
         {result && (
           <div className="game__result" role="alert">
             <span>

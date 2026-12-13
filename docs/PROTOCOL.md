@@ -50,6 +50,10 @@ client                              server
   │ ◀──────────────────────── pong ──── │
 ```
 
+**When the server is updated.** The rooms are in the memory of the server alone, so a new deploy ends every game in progress. When Render stops the old server (with SIGTERM), it closes every connection with the code 1012, "Service Restart" of RFC 6455 (`RESTART_CLOSE_CODE`), before it exits. The client connects again, to the new server, and its room is not there (`no-room`): having been closed with 1012, it says "The server was updated, and this game could not be kept." instead of only that the game has ended. The server does not wait for the games to end: they last much longer than Render waits.
+
+The close code is not a message, and the version was not raised for it: a client that does not know it sees a lost connection as before, and a client that knows it does not need a server that sends it.
+
 ### Join codes
 
 Protocol 18 makes the code of every room six characters long and keeps it for the life of the room,
@@ -298,7 +302,7 @@ controller                          server
   - Earth Disrupter: where it lands, all the dirt that hangs in the air falls, everywhere on the field (`terrain` with only `settle`). It destroys nothing. It matters in a game with `suspendDirt` above 0.
   - Dirt Charge: as a Riot Charge, but it throws a wedge of dirt where the turret points instead of destroying one. The dirt then falls. With `extraDirt` in the `field` the wedge reaches half as far again.
   - Riot Charge, Riot Blast: not a projectile. It destroys a wedge of dirt from the end of the turret, the way the turret points, for digging oneself out. It is in `shots` for one telling, at the turret, and the change comes as `terrain` at once; the power of the shot does not matter.
-  - Tracer, Smoke Tracer: flies and does nothing. Both leave a trace on the field for the round; that of a Tracer is a thin line, that of a Smoke Tracer a thick one that shows what is behind it.
+  - Tracer, Smoke Tracer: flies and does nothing. Both leave a trace on the field for the round, a thin line in the colour of the tank, as any other trace.
   - Baby Roller, Roller, Heavy Roller: where it lands it starts to roll like a ball, faster downhill and slower uphill, and explodes when it reaches a tank or stops in a valley (or after six seconds). One that comes down on a tank explodes at once. A rolling projectile is in `shots` like one in the air.
 
 ### Money and the shop
