@@ -1,20 +1,18 @@
 /**
- * The generative clouds of the Stormy sky (issue 243), our own: the original draws its storm cloud as a band of
- * greys from black down to a wavy edge (docs/ORIGINAL.md, "Stormy"), which Scenery.ts draws as "now". These draw a
- * cloud of soft, lit billows instead, from the seed of the round, so that it is the same on every screen. A cloud is
- * painted once for a round and the size of the screen, with the pictures of the light that a flash inside it gives.
+ * The cloud of the Stormy sky (issue 243), our own: the original draws its storm cloud as a band of greys from black
+ * down to a wavy edge (docs/ORIGINAL.md, "Stormy"). This one is generated from the seed of the round, so that it is
+ * the same on every screen: great round billows, each bulging with smaller ones, under a dark top, lit from below,
+ * the underside of a cumulonimbus. It is painted once for a round and the size of the screen, with the pictures of
+ * the light that a flash inside it gives (storm.ts).
  */
 import { createRandom } from "../../shared/sim/random";
 
-/** The looks of the cloud to choose from: "now" is the present cloud, measured from the original. */
-export type CloudLook = "now" | "billows" | "shelf" | "mammatus" | "veil";
-
-/** How many rows of the original's 440 the picture of a cloud covers from the top of the field, with its soft edges. */
+/** How many rows of the original's 440 the picture of the cloud covers from the top of the field, with its soft edges. */
 export const CLOUD_BAND = 96;
 /**
- * How much larger than its shape a generative cloud is drawn: the shapes are made in rows of the original, and drawn
- * half as large again, so that the cloud has room for its billows. It reaches about 55 rows down, where the measured
- * cloud of the original reaches 17 to 28.
+ * How much larger than its shape the cloud is drawn: the shape is made in rows of the original, and drawn half as
+ * large again, so that the cloud has room for its billows. It reaches about 55 rows down, where the measured cloud
+ * of the original reaches 17 to 28.
  */
 export const CLOUD_SIZE = 1.5;
 /** How many places a flash inside the cloud can light, each a picture of its own. */
@@ -72,27 +70,19 @@ interface Puff {
   squash: number;
 }
 
-/** The shape of a look. */
-interface Shape {
-  /** How deep the solid top of the cloud is at a column, in rows, and over how many rows it thins out there. */
-  mass: (x: number) => number;
-  thins: number;
-  puffs: Puff[];
-  /** Anything else that is cloud: how far inside it a point is, above 0 inside. */
-  more?: (x: number, y: number) => number;
-  /** How strongly the texture moves the edges, how much it streaks sideways, and how dark the thick parts are. */
-  fluff: number;
-  streak: number;
-  absorb: number;
-  /** How softly the billows grow into each other. */
-  soft?: number;
-}
+/** How deep the solid top of the cloud is, in rows of its shape, and over how many rows it thins out under that. */
+const MASS = 19;
+const MASS_WAVE = 4;
+const THINS = 6;
+/** How strongly the texture moves the edges of the billows, and how dark the thick parts are. */
+const FLUFF = 0.28;
+const ABSORB = 0.12;
 
 /**
  * Billows in a row across the field, each with smaller ones bulging from its lower half and some of those with
  * smaller ones again: the cauliflower of a growing cloud.
  */
-function billows(
+export function billows(
   random: () => number,
   columns: number,
   {
@@ -107,8 +97,7 @@ function billows(
     r: [number, number];
     squash?: number;
     children?: [number, number];
-  },
-  keep: (x: number) => boolean = () => true
+  }
 ) {
   const puffs: Puff[] = [];
   const grow = (parent: Puff, depth: number) => {
@@ -131,68 +120,18 @@ function billows(
   };
   for (let x = -step[1] * random(); x < columns + step[1]; x += step[0] + random() * (step[1] - step[0])) {
     const puff = { x, y: y[0] + random() * (y[1] - y[0]), r: r[0] + random() * (r[1] - r[0]), squash };
-    if (!keep(x)) continue;
     puffs.push(puff);
     grow(puff, 1);
   }
   return puffs;
 }
 
-function shapeOf(look: Exclude<CloudLook, "now">, seed: number, columns: number): Shape {
+/** The billows of the cloud of a round across a number of columns (rows of its shape), and the depth of its top. */
+export function cloudShape(seed: number, columns: number) {
   const random = createRandom(seed ^ 0x570a);
-  const wave =
-    (base: number, deep: number, wide: number, salt = 0x3a55) =>
-    (x: number) =>
-      base + deep * (fbm(seed ^ salt, x / wide, 0.5, 3) - 0.5) * 2;
-  if (look === "billows") {
-    // Great round billows, each bulging with smaller ones, under a dark top: the underside of a cumulonimbus
-    return {
-      mass: wave(19, 4, 50),
-      thins: 6,
-      fluff: 0.28,
-      streak: 0,
-      absorb: 0.12,
-      puffs: billows(random, columns, { step: [22, 34], y: [16, 22], r: [13, 19], children: [1, 3] })
-    };
-  }
-  if (look === "shelf") {
-    // A dark, streaky layer, and under it a long roll with a lit underside, the shelf before a storm
-    const roll = wave(31, 7, 80, 0x5e1f);
-    const thick = wave(6, 3.5, 30, 0x7c1c);
-    return {
-      mass: wave(17, 3, 60),
-      thins: 7,
-      fluff: 0.24,
-      streak: 1,
-      absorb: 0.11,
-      puffs: billows(random, columns, { step: [26, 40], y: [12, 16], r: [9, 13], squash: 0.6, children: [1, 3] }),
-      more: (x, y) => 1 - Math.abs(y - roll(x)) / thick(x)
-    };
-  }
-  if (look === "mammatus") {
-    // A heavy, flat base with patches of round pouches hanging under it
-    const patches = (x: number) => fbm(seed ^ 0x77aa, x / 34, 1.5, 2) > 0.36;
-    const pouches: Puff[] = [];
-    for (const [offset, y] of [
-      [0, 25],
-      [0.5, 29]
-    ] as const) {
-      for (let x = -10 + offset * 13; x < columns + 10; x += 11 + random() * 4) {
-        if (!patches(x) || random() < 0.15) continue;
-        pouches.push({ x: x + random() * 3, y: y + random() * 2, r: 6 + random() * 3, squash: 0.85 });
-      }
-    }
-    return { mass: wave(24, 3, 60), thins: 4, fluff: 0.14, streak: 0.3, absorb: 0.06, puffs: pouches, soft: 0.45 };
-  }
-  // A veil: a streaky layer with a ragged, torn underside
-  const deep = wave(26, 8, 45);
   return {
-    mass: (x: number) => deep(x) + 6 * (fbm(seed ^ 0x1f1f, x / 8, 0.5, 3) - 0.5),
-    thins: 7,
-    fluff: 0.4,
-    streak: 1,
-    absorb: 0.1,
-    puffs: []
+    mass: (x: number) => MASS + MASS_WAVE * (fbm(seed ^ 0x3a55, x / 50, 0.5, 3) - 0.5) * 2,
+    puffs: billows(random, columns, { step: [22, 34], y: [16, 22], r: [13, 19], children: [1, 3] })
   };
 }
 
@@ -207,7 +146,7 @@ function cloudColor(tone: number): [number, number, number] {
   return [53 + 92 * k, 53 + 95 * k, 69 + 106 * k];
 }
 
-/** A generative cloud, painted: the cloud and the pictures of the light of a flash at each of its places. */
+/** The cloud, painted: the cloud and the pictures of the light of a flash at each of its places. */
 export interface CloudPicture {
   cloud: HTMLCanvasElement;
   flashes: HTMLCanvasElement[];
@@ -220,17 +159,16 @@ const LIGHT_SLANT = -0.35;
 const [LIGHT_X, LIGHT_Y] = [LIGHT_SLANT / Math.hypot(LIGHT_SLANT, 1), 1 / Math.hypot(LIGHT_SLANT, 1)];
 
 /**
- * Paints a generative cloud for a field width pixels wide on the screen, with unit pixels of the screen to a row of
- * the original, CLOUD_BAND rows high. How much cloud there is at each point comes from its billows and a texture of
- * noise; how light it is, from how much cloud the light has gone through to reach it from below, so that the
- * undersides of the billows are lit and the folds between them dark. It is worked out on a grid of half a row, about
- * as fine as the eye can tell in a soft cloud, and scaled up smoothly: on a 4K screen it takes tens of milliseconds,
- * once for a round.
+ * The pixels of the cloud of a round for a field `fieldColumns` rows of the original wide, CLOUD_BAND rows high, on a
+ * grid: its colours and how much it covers (RGBA), and the light of a flash at each of FLASH_PLACES places. How much
+ * cloud there is at each point comes from its billows and a texture of noise; how light it is, from how much cloud
+ * the light has gone through to reach it from below, so that the undersides of the billows are lit and the folds
+ * between them dark. The grid is of half a row of the shape, about as fine as the eye can tell in a soft cloud.
  */
-export function paintCloud(look: Exclude<CloudLook, "now">, seed: number, width: number, unit: number): CloudPicture {
+export function cloudPixels(seed: number, fieldColumns: number) {
   // In rows of the shape, which are CLOUD_SIZE rows of the field each
-  const columns = width / unit / CLOUD_SIZE;
-  const shape = shapeOf(look, seed, columns);
+  const columns = fieldColumns / CLOUD_SIZE;
+  const shape = cloudShape(seed, columns);
   const grid = Math.max(0.5, columns / 1400);
   const across = Math.ceil(columns / grid) + 1;
   const down = Math.ceil(CLOUD_BAND / CLOUD_SIZE / grid) + 1;
@@ -254,17 +192,16 @@ export function paintCloud(look: Exclude<CloudLook, "now">, seed: number, width:
       const x = gx * grid;
       const wx = x + 7 * (fbm(warp, x / 18, y / 9, 2) - 0.5);
       const wy = y + 4 * (fbm(warp + 77, x / 18, y / 9, 2) - 0.5);
-      let inside = (masses[gx] - wy) / shape.thins;
+      let inside = (masses[gx] - wy) / THINS;
       for (const puff of reach[gx]) {
         const away = Math.hypot((wx - puff.x) / puff.r, (wy - puff.y) / (puff.r * puff.squash));
-        inside = blend(inside, 1 - away, shape.soft);
+        inside = blend(inside, 1 - away);
       }
-      if (shape.more) inside = blend(inside, shape.more(wx, wy));
-      const fine = fbm(texture, wx / (6 + 22 * shape.streak), wy / 4, 4);
-      // The shape without its fine texture tells which way the billow faces: with it, it would look like rock
+      const fine = fbm(texture, wx / 6, wy / 4, 4);
+      // The shape without its fine texture tells which way the billow faces (with it, it would look like rock), and
       // the deep inside of the cloud faces nowhere
       insides[gy * across + gx] = Math.min(0.45, inside);
-      inside += (fine - 0.5) * shape.fluff;
+      inside += (fine - 0.5) * FLUFF;
       density[gy * across + gx] = smooth(-0.03, 0.2, inside);
       grains[gy * across + gx] = fbm(grain, x / 3, y / 2, 2);
     }
@@ -277,8 +214,9 @@ export function paintCloud(look: Exclude<CloudLook, "now">, seed: number, width:
     wide: 26 + random() * 26,
     high: 14 + random() * 8
   }));
-  const image = new ImageData(across, down);
-  const lights = places.map(() => new ImageData(across, down));
+  const pixels = (): Uint8ClampedArray<ArrayBuffer> => new Uint8ClampedArray(across * down * 4);
+  const image = { data: pixels() };
+  const lights = places.map(() => ({ data: pixels() }));
   const step = LIGHT_STEP / grid;
   for (let gy = 0; gy < down; gy++) {
     const y = gy * grid;
@@ -296,7 +234,7 @@ export function paintCloud(look: Exclude<CloudLook, "now">, seed: number, width:
         const row = sy * across;
         through += density[row + ix] + (density[row + ix + 1] - density[row + ix]) * (sx - ix);
       }
-      const lit = Math.exp(-shape.absorb * through * LIGHT_STEP);
+      const lit = Math.exp(-ABSORB * through * LIGHT_STEP);
       // Which way the surface of the billow faces, from how fast the cloud thickens: the sides that face the light
       // below are lighter, so that each billow is round
       const [left, right] = [insides[at - (gx > 0 ? 1 : 0)], insides[at + (gx < across - 1 ? 1 : 0)]];
@@ -330,11 +268,19 @@ export function paintCloud(look: Exclude<CloudLook, "now">, seed: number, width:
       });
     }
   }
+  return { across, down, grid, image: image.data, lights: lights.map((light) => light.data) };
+}
+
+/**
+ * Paints the cloud of a round for a field width pixels wide on the screen, with unit pixels of the screen to a row of
+ * the original. On a 4K screen it takes tens of milliseconds, once for a round.
+ */
+export function paintCloud(seed: number, width: number, unit: number): CloudPicture {
+  const { across, down, grid, image, lights } = cloudPixels(seed, width / unit);
   const height = Math.ceil(CLOUD_BAND * unit);
-  return {
-    cloud: scaledUp(image, width, height, grid * unit * CLOUD_SIZE),
-    flashes: lights.map((light) => scaledUp(light, width, height, grid * unit * CLOUD_SIZE))
-  };
+  const picture = (data: Uint8ClampedArray<ArrayBuffer>) =>
+    scaledUp(new ImageData(data, across, down), width, height, grid * unit * CLOUD_SIZE);
+  return { cloud: picture(image), flashes: lights.map(picture) };
 }
 
 /** A canvas of a size with a picture of the grid drawn on it, smoothly scaled up by a factor. */

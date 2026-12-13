@@ -2,7 +2,7 @@ import { Scenery } from "../../shared/protocol";
 import { createRandom } from "../../shared/sim/random";
 import { dirtPalette, dirtShades } from "./dirtTexture";
 import { MOUNTAIN_PALETTES, mountainShades } from "./mountainPicture";
-import { CLOUD_BAND, CloudLook, CloudPicture, FLASH_PLACES, paintCloud } from "./stormCloud";
+import { CloudPicture, paintCloud } from "./stormCloud";
 
 /** The height of the playing area of the original in 640x480, to which its skies were measured. */
 const ORIGINAL_HEIGHT = 440;
@@ -195,150 +195,8 @@ export function caveStops(dirt: string): [number, string][] {
   return bandStops(caveBands(dirt)).filter((_, i) => i !== middle && i !== middle + 2);
 }
 
-/** How wide the field of the original is, in its pixels. */
-const ORIGINAL_WIDTH = 635;
-/** How far apart the crests and the hollows of the edge of the storm cloud are, in pixels of the original: 35 to 50 there. */
-const CLOUD_WAVE = 42;
-
-/** The knots of the edge of a storm cloud: how many rows deep it is at every CLOUD_WAVE columns of the original. */
-function stormKnots(random: () => number, columns = ORIGINAL_WIDTH) {
-  return Array.from({ length: Math.ceil(columns / CLOUD_WAVE) + 2 }, () => 17 + random() * 11);
-}
-
-/** How deep the edge of a storm cloud is at a column of the original (or between two), in rows of it, not rounded. */
-export function stormDepth(knots: number[], x: number) {
-  const at = Math.max(0, x) / CLOUD_WAVE;
-  const i = Math.min(Math.floor(at), knots.length - 2);
-  // Eased from one knot to the next, so that the edge is level at each of them
-  const ease = (1 - Math.cos((at - i) * Math.PI)) / 2;
-  return knots[i] + (knots[i + 1] - knots[i]) * ease;
-}
-
 /**
- * How many rows deep the cloud of a storm is at each column of the original's field. As measured from
- * the original, the edge is a gentle wave between 17 and 28 rows down, with a crest or a hollow every
- * 35 to 50 pixels, and it never steps more than a row from a column to the next.
- */
-export function stormEdge(random: () => number, columns = ORIGINAL_WIDTH): number[] {
-  const knots = stormKnots(random, columns);
-  return Array.from({ length: columns }, (_, x) => Math.round(stormDepth(knots, x)));
-}
-
-/** The grey of the cloud of a storm at a row of the original: black at the top, 8 lighter every 2 rows, as measured. */
-const CLOUD_LIGHTEST = 0x61;
-/** How far the soft edge of the cloud fades, in rows of the original, half above the measured edge and half below. */
-const CLOUD_SOFTNESS = 3;
-/** How many layers the fade of the soft edge is made of: enough that no step shows at 4K. */
-const CLOUD_FADE_LAYERS = 24;
-
-/**
- * The texture of the edge of a cloud: a ripple smaller than the measured wave, of up to a row up or down, eased
- * between knots 8 to 14 columns of the original apart, which adds to the depth at each column. Drawn from a generator
- * of its own, so that the measured wave stays as it is.
- */
-export function cloudLumps(seed: number, columns = ORIGINAL_WIDTH): number[] {
-  const random = createRandom(seed ^ 0xc10d);
-  const knots: [number, number][] = [];
-  for (let x = -random() * 8; x < columns + 15; x += 8 + random() * 6) knots.push([x, random() * 2 - 1]);
-  return Array.from({ length: columns + 1 }, (_, x) => {
-    const i = knots.findIndex(([at]) => at > x);
-    const [[from, before], [to, after]] = [knots[i - 1], knots[i]];
-    const ease = (1 - Math.cos(((x - from) / (to - from)) * Math.PI)) / 2;
-    return before + (after - before) * ease;
-  });
-}
-
-/**
- * Draws the cloud of a storm: the measured wave as a curve with a light ripple (cloudLumps), shaded from black at the
- * top through the measured greys, with an edge that fades over CLOUD_SOFTNESS rows and a light mottle. The original
- * draws it in steps of whole pixels and greys: smoothing it is our own (issue 234).
- */
-function drawCloud(
-  context: CanvasRenderingContext2D,
-  left: number,
-  top: number,
-  width: number,
-  unit: number,
-  knots: number[],
-  seed: number
-) {
-  const column = width / ORIGINAL_WIDTH;
-  const lumps = cloudLumps(seed);
-  const depth = (x: number) => stormDepth(knots, x) + lumps[x];
-  /** The outline of the cloud, its edge moved down by a number of rows. */
-  const outline = (target: CanvasRenderingContext2D, x0: number, y0: number, lower: number) => {
-    target.beginPath();
-    target.moveTo(x0, y0);
-    for (let x = 0; x <= ORIGINAL_WIDTH; x++) target.lineTo(x0 + x * column, y0 + (depth(x) + lower) * unit);
-    target.lineTo(x0 + width, y0);
-    target.closePath();
-  };
-  const deepest = 32 + CLOUD_SOFTNESS;
-  const shade = (target: CanvasRenderingContext2D, y0: number) => {
-    // Through the grey of the middle of each band of 2 rows of the original: black down to its first row
-    const gradient = target.createLinearGradient(0, y0, 0, y0 + deepest * unit);
-    gradient.addColorStop(0, "#000");
-    gradient.addColorStop(1 / deepest, "#000");
-    gradient.addColorStop(
-      Math.min(1, (1 + CLOUD_LIGHTEST / 4) / deepest),
-      hex(CLOUD_LIGHTEST, CLOUD_LIGHTEST, CLOUD_LIGHTEST)
-    );
-    return gradient;
-  };
-
-  // The soft edge is made on a canvas of its own in pixels of the screen: a fade of many layers of the outline, each
-  // a little lower and adding as much to how much is cloud, which is then filled with the shade of the cloud. Where
-  // there is no such canvas (in the tests), the edge is hard
-  const [across, down] = deviceScale(context);
-  const canvas = typeof document === "undefined" ? null : document.createElement("canvas");
-  const cloud = canvas?.getContext("2d");
-  if (!canvas || !cloud) {
-    outline(context, left, top, 0);
-    context.fillStyle = shade(context, top);
-    context.fill();
-    return;
-  }
-  canvas.width = Math.max(1, Math.ceil(width * across));
-  canvas.height = Math.max(1, Math.ceil(deepest * unit * down));
-  cloud.scale(across, down);
-  cloud.globalCompositeOperation = "lighter";
-  cloud.fillStyle = `rgba(0, 0, 0, ${1 / CLOUD_FADE_LAYERS})`;
-  for (let layer = 0; layer < CLOUD_FADE_LAYERS; layer++) {
-    outline(cloud, 0, 0, ((layer + 0.5) / CLOUD_FADE_LAYERS - 0.5) * CLOUD_SOFTNESS);
-    cloud.fill();
-  }
-  cloud.globalCompositeOperation = "source-in";
-  cloud.fillStyle = shade(cloud, 0);
-  cloud.fillRect(0, 0, width, deepest * unit);
-  // A light mottle, lighter and darker by a little, in patches of about 8 columns by 3 rows of the original
-  const random = createRandom(seed ^ 0x3077);
-  const mottle = document.createElement("canvas");
-  mottle.width = Math.ceil(ORIGINAL_WIDTH / 8) + 1;
-  mottle.height = Math.ceil(deepest / 3) + 1;
-  const patches = mottle.getContext("2d");
-  if (patches) {
-    for (let y = 0; y < mottle.height; y++) {
-      for (let x = 0; x < mottle.width; x++) {
-        const light = random();
-        patches.fillStyle =
-          light < 0.5 ? `rgba(0, 0, 0, ${(0.5 - light) * 0.3})` : `rgba(255, 255, 255, ${(light - 0.5) * 0.16})`;
-        patches.fillRect(x, y, 1, 1);
-      }
-    }
-    cloud.globalCompositeOperation = "source-atop";
-    cloud.imageSmoothingEnabled = true;
-    cloud.imageSmoothingQuality = "high";
-    cloud.drawImage(mottle, 0, 0, mottle.width * 8 * column, mottle.height * 3 * unit);
-  }
-  context.save();
-  context.translate(left, top);
-  context.scale(1 / across, 1 / down);
-  context.drawImage(canvas, 0, 0);
-  context.restore();
-}
-
-/**
- * Draws the sky of the round in the colours of the original, smoothed (see bandStops and drawCloud), and returns the
+ * Draws the sky of the round in the colours of the original, smoothed (see bandStops), with the cloud of a storm (stormCloud.ts),, and returns the
  * colour of its dirt.
  */
 export function drawScenery(
@@ -347,8 +205,7 @@ export function drawScenery(
   top: number,
   width: number,
   height: number,
-  scenery: Scenery = { sky: "sunset", ground: "earth", seed: 0 },
-  cloud: CloudLook = "now"
+  scenery: Scenery = { sky: "sunset", ground: "earth", seed: 0 }
 ) {
   const { sky, seed } = scenery;
   const random = createRandom(seed);
@@ -401,65 +258,36 @@ export function drawScenery(
     const bands: [number, string][] = [];
     for (let i = 0; i * 49 < ORIGINAL_HEIGHT; i++) bands.push([i * 49, hex(32 - i * 4, 32 - i * 4, 154 - i * 4)]);
     drawGradient(context, left, top, width, height, bandStops(bands));
-    // A band of cloud at the top, black at the edge of the field and lighter down to its edge, a gentle wave; or a
-    // generative cloud of our own (issue 243)
+    // A cloud of our own at the top (issue 243), where there is a canvas to paint it on
     const [across, down] = deviceScale(context);
-    const painted = cloud === "now" ? null : cloudPicture(seed, cloud, width * across, height * down);
+    const painted = cloudPicture(seed, width * across, height * down);
     if (painted) {
       context.save();
       context.translate(left, top);
       context.scale(1 / across, 1 / down);
       context.drawImage(painted.cloud, 0, 0);
       context.restore();
-    } else drawCloud(context, left, top, width, unit, stormKnots(random), seed);
+    }
   }
   return dirtColor(scenery);
 }
 
-/** The clouds that were painted, by their seed, look and size: a cloud is painted once for a round. */
+/** The clouds that were painted, by their seed and size: a cloud is painted once for a round. */
 const clouds = new Map<string, CloudPicture>();
 
 /**
  * The picture of the cloud of a storm for a field of a size in pixels of the screen, and of the light of a flash
- * inside it at each of FLASH_PLACES places, or null where there is no canvas. Painted once for a round and size: the
- * sky and the flashes of the field share it.
+ * inside it at each of its places, or null where there is no canvas. Painted once for a round and size: the sky and
+ * the flashes of the field share it.
  */
-export function cloudPicture(seed: number, look: CloudLook, width: number, height: number): CloudPicture | null {
+export function cloudPicture(seed: number, width: number, height: number): CloudPicture | null {
   if (typeof document === "undefined" || typeof ImageData === "undefined") return null;
   const [wide, high] = [Math.round(width), Math.round(height)];
-  const key = `${seed} ${look} ${wide} ${high}`;
+  const key = `${seed} ${wide} ${high}`;
   const made = clouds.get(key);
   if (made) return made;
-  const unit = high / ORIGINAL_HEIGHT;
-  let painted: CloudPicture;
-  if (look === "now") {
-    // The measured cloud, with the light of a flash made from its shape
-    const cloud = document.createElement("canvas");
-    cloud.width = Math.max(1, wide);
-    cloud.height = Math.max(1, Math.ceil(CLOUD_BAND * unit));
-    const context = cloud.getContext("2d");
-    if (!context) return null;
-    drawCloud(context, 0, 0, wide, unit, stormKnots(createRandom(seed)), seed);
-    const random = createRandom(seed ^ 0xf1a5);
-    const flashes = Array.from({ length: FLASH_PLACES }, (_, k) => {
-      const light = document.createElement("canvas");
-      light.width = cloud.width;
-      light.height = cloud.height;
-      const paint = light.getContext("2d")!;
-      paint.drawImage(cloud, 0, 0);
-      paint.globalCompositeOperation = "source-in";
-      const [x, y] = [((k + 0.2 + random() * 0.6) / FLASH_PLACES) * wide, (8 + random() * 10) * unit];
-      const glow = paint.createRadialGradient(x, y, 0, x, y, 45 * unit);
-      glow.addColorStop(0, "rgb(220, 215, 255)");
-      glow.addColorStop(0.45, "rgba(170, 165, 230, 0.45)");
-      glow.addColorStop(1, "rgba(120, 120, 200, 0)");
-      paint.fillStyle = glow;
-      paint.fillRect(0, 0, light.width, light.height);
-      return light;
-    });
-    painted = { cloud, flashes };
-  } else painted = paintCloud(look, seed, wide, unit);
-  if (clouds.size > 6) clouds.delete(clouds.keys().next().value!);
+  const painted = paintCloud(seed, wide, high / ORIGINAL_HEIGHT);
+  if (clouds.size > 4) clouds.delete(clouds.keys().next().value!);
   clouds.set(key, painted);
   return painted;
 }

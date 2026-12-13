@@ -3,7 +3,19 @@ import { describe, expect, it } from "vitest";
 import { createField } from "../../shared/sim/field";
 import { createRandom } from "../../shared/sim/random";
 import { DEFAULT_LAND } from "../../shared/sim/terrain";
-import { boltLevel, boltLines, cloudFlash, RAIN_LEAN_MOST, rainDrops, rainLean, rainLevel } from "./storm";
+import { LIGHTNING_TIME } from "./Field";
+import {
+  boltLevel,
+  boltLines,
+  cloudFlash,
+  LEADER,
+  RAIN_LEAN_MOST,
+  rainDrops,
+  rainLean,
+  rainLevel,
+  SOFT_LIGHT,
+  STRIKE_LIGHT
+} from "./storm";
 
 const field = createField([0, 1], createRandom(243), 0, "none", {}, "large", DEFAULT_LAND, {
   sky: "storm",
@@ -42,7 +54,7 @@ describe("the flashes inside the storm cloud", () => {
     }
   });
 
-  it("are dimmer and rarer when less motion is asked for", () => {
+  it("are dimmer when less motion is asked for", () => {
     let [loud, soft] = [0, 0];
     for (let time = 0; time < 120000; time += 10) {
       loud = Math.max(loud, cloudFlash(9, time)?.level ?? 0);
@@ -50,7 +62,7 @@ describe("the flashes inside the storm cloud", () => {
     }
     expect(soft).toBeGreaterThan(0);
     expect(soft).toBeLessThanOrEqual(0.3);
-    expect(lit(9, 0, 120000, true).length).toBeLessThan(lit(9, 0, 120000).length * 2);
+    expect(loud).toBeGreaterThan(soft);
   });
 });
 
@@ -64,64 +76,77 @@ describe("the rain", () => {
   });
 
   it("falls only in the air, never into the dirt, the same on every screen", () => {
-    const { drops } = rainDrops(field, "steady", 123456, 80, 1);
+    const { drops } = rainDrops(field, 123456, 80, 1);
     expect(drops.length).toBeGreaterThan(50);
     for (const drop of drops) {
       expect(drop.x).toBeGreaterThanOrEqual(0);
       expect(drop.x).toBeLessThan(field.width);
       expect(drop.y).toBeLessThanOrEqual(field.terrain[Math.floor(drop.x)][0]);
     }
-    expect(rainDrops(field, "steady", 123456, 80, 1)).toEqual(rainDrops(field, "steady", 123456, 80, 1));
+    expect(rainDrops(field, 123456, 80, 1)).toEqual(rainDrops(field, 123456, 80, 1));
   });
 
-  it("is light: a few hundred drops at most, fewer when it comes and goes and when calmer", () => {
-    const count = (look: "drizzle" | "light" | "steady", level = 1, soft = false) =>
-      rainDrops(field, look, 5000, 0, level, soft).drops.length;
-    expect(count("drizzle")).toBeLessThan(count("light"));
-    expect(count("light")).toBeLessThan(count("steady"));
-    expect(count("steady")).toBeLessThan(800);
-    expect(count("light", 0.5)).toBeLessThan(count("light"));
-    expect(count("light", 1, true)).toBeLessThan(count("light"));
+  it("is a drizzle: a couple of hundred drops at most, fewer between showers and when calmer", () => {
+    const count = (level: number, soft = false) => rainDrops(field, 5000, 0, level, soft).drops.length;
+    expect(count(1)).toBeLessThan(250);
+    expect(count(0.5)).toBeLessThan(count(1));
+    expect(count(1, true)).toBeLessThan(count(1));
+    expect(count(0)).toBe(0);
   });
 
-  it("comes and goes in showers, or falls all the time", () => {
-    const levels = Array.from({ length: 300 }, (_, i) => rainLevel(3, i * 1000, true));
+  it("comes and goes in showers, falling some of the time", () => {
+    const levels = Array.from({ length: 3000 }, (_, i) => rainLevel(3, i * 1000));
     expect(levels.some((level) => level === 0)).toBe(true);
     expect(levels.some((level) => level === 1)).toBe(true);
-    expect(rainLevel(3, 12345, false)).toBe(1);
+    const raining = levels.filter((level) => level > 0).length / levels.length;
+    expect(raining).toBeGreaterThan(0.15);
+    expect(raining).toBeLessThan(0.6);
   });
 });
 
 describe("the bolt of a strike", () => {
   const beam = { x1: 400, y1: 0, x2: 400, y2: 500 };
 
-  it("runs from the top of the field to where it strikes, branching on the way, the same every time", () => {
-    for (const look of ["branching", "forked"] as const) {
-      const lines = boltLines(beam, look);
-      expect(lines).toEqual(boltLines(beam, look));
-      const channel = lines[0];
-      expect(channel.level).toBe(0);
-      expect(channel.points[0]).toEqual({ x: 400, y: 0 });
-      expect(channel.points.at(-1)).toEqual({ x: 400, y: 500 });
-      const branches = lines.filter((line) => line.level === 1);
-      expect(branches.length).toBeGreaterThanOrEqual(4);
-      // Each branch leaves the channel, and goes down from there
-      for (const branch of branches) {
-        expect(channel.points).toContainEqual(branch.points[0]);
-        expect(branch.points.at(-1)!.y).toBeGreaterThan(branch.points[0].y);
-      }
+  it("runs from the top of the field to where it strikes, forking on the way, the same every time", () => {
+    const lines = boltLines(beam);
+    expect(lines).toEqual(boltLines({ ...beam }));
+    const channel = lines[0];
+    expect(channel.level).toBe(0);
+    expect(channel.points[0]).toEqual({ x: 400, y: 0 });
+    expect(channel.points.at(-1)).toEqual({ x: 400, y: 500 });
+    const branches = lines.filter((line) => line.level === 1);
+    expect(branches.length).toBeGreaterThanOrEqual(7);
+    // Each branch leaves the channel, and goes down from there
+    for (const branch of branches) {
+      expect(channel.points).toContainEqual(branch.points[0]);
+      expect(branch.points.at(-1)!.y).toBeGreaterThan(branch.points[0].y);
     }
+    // Another strike has a bolt of its own
+    const other = boltLines({ x1: 700, y1: 0, x2: 700, y2: 500 })[0].points.map((point) => point.x - 700);
+    expect(other).not.toEqual(channel.points.map((point) => point.x - 400));
   });
 
-  it("is shown only while a strike is, and flickers but not when calmer", () => {
-    expect(boltLevel(-1, 450, "branching", 3)).toBe(0);
-    expect(boltLevel(450, 450, "branching", 3)).toBe(0);
-    const levels = Array.from({ length: 450 }, (_, i) => boltLevel(i, 450, "branching", 3));
+  it("is shown only while a strike is, with a faint leader and then a flicker", () => {
+    expect(boltLevel(-1, LIGHTNING_TIME, 3)).toBe(0);
+    expect(boltLevel(LIGHTNING_TIME, LIGHTNING_TIME, 3)).toBe(0);
+    expect(boltLevel(LEADER / 2, LIGHTNING_TIME, 3)).toBeLessThan(0.5);
+    const levels = Array.from({ length: LIGHTNING_TIME }, (_, age) => boltLevel(age, LIGHTNING_TIME, 3));
     expect(Math.max(...levels)).toBeCloseTo(1, 1);
-    // Down and up again: a flicker
-    const rises = levels.filter((level, i) => i > 60 && level > levels[i - 1] + 0.05).length;
+    // Down and up again after the first stroke: a flicker
+    const rises = levels.filter((level, age) => age > LEADER + 5 && level > levels[age - 1] + 0.05).length;
     expect(rises).toBeGreaterThan(0);
-    const soft = Array.from({ length: 40 }, (_, i) => boltLevel(60 + i * 10, 450, "branching", 3, true));
+  });
+
+  it("does not flicker when less motion is asked for, and lights the sky less", () => {
+    const soft = Array.from({ length: 300 }, (_, i) => boltLevel(LEADER + 1 + i, LIGHTNING_TIME, 3, true));
     expect(soft.every((level, i) => i === 0 || level <= soft[i - 1] + 1e-9)).toBe(true);
+    expect(SOFT_LIGHT).toBeLessThan(0.5);
+  });
+
+  it("lights the sky by the amounts measured in the original", () => {
+    // #6161db for #20209a at the top, #3030aa for #10108a at row 200 of 440
+    expect(STRIKE_LIGHT[0]).toEqual([0, 0x61 - 0x20]);
+    expect(STRIKE_LIGHT[1][0]).toBeCloseTo(200 / 440, 2);
+    expect(STRIKE_LIGHT[1][1]).toBe(0x30 - 0x10);
   });
 });

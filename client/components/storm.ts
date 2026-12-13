@@ -1,40 +1,28 @@
 /**
- * The weather of the Stormy sky as it is drawn (issue 243): flashes inside the cloud, rain now and then that leans
- * with the wind, and the look of a strike of lightning. All of it is only drawn, never simulated: where, when and
+ * The weather of the Stormy sky as it is drawn (issue 243), our own, chosen on a trial page among other looks:
+ * flashes inside the cloud now and then, a drizzle in showers that leans with the wind, and a strike of lightning
+ * that forks as real lightning does and lights the sky. All of it is only drawn, never simulated: where, when and
  * how hard lightning strikes is decided by the rules (shared/sim/weather.ts) and does not change here. What is drawn
- * comes from the seed of the round and the clock, so it is the same on every screen whose clock is right.
- *
- * The looks are tried on the page #/storm; the game draws the present ones ("now", no rain, no flashes) until
- * they are chosen.
+ * comes from the seed of the round, the place of the strike and the clock, so it is the same on every screen whose
+ * clock is right.
  */
 import type { FieldState } from "../../shared/protocol";
 import { createRandom } from "../../shared/sim/random";
 import { cloudPicture } from "./Scenery";
-import { CloudLook, FLASH_PLACES, hash, noise } from "./stormCloud";
-
-export type { CloudLook } from "./stormCloud";
-export type RainLook = "none" | "drizzle" | "light" | "steady";
-export type BoltLook = "now" | "branching" | "forked" | "yellow";
-
-/** How the storm is drawn. soft is the calmer storm of prefers-reduced-motion, which the page can show without it. */
-export interface StormLook {
-  cloud: CloudLook;
-  rain: RainLook;
-  bolt: BoltLook;
-  /** Whether lightning flickers inside the cloud now and then. */
-  flashes: boolean;
-  /** Whether the rain comes and goes in showers; without it, it rains all the time. */
-  showers: boolean;
-  soft?: boolean;
-}
-
-/** The storm as the game draws it now: the cloud and the bolt as before, no rain and no flashes. */
-export const STORM_NOW: StormLook = { cloud: "now", rain: "none", bolt: "now", flashes: false, showers: true };
+import { FLASH_PLACES, hash, noise } from "./stormCloud";
 
 type Point = { x: number; y: number };
+type Beam = { x1: number; y1: number; x2: number; y2: number };
 
 /** The rows of the original's 440 in the height of a field: the sizes below are in them, so that any field looks alike. */
 const rows = (field: { height: number }) => field.height / 440;
+
+/** A pulse of light at an age in milliseconds: up in rise, then fading by about two thirds every fade, gone by 4 fades. */
+function pulse(age: number, rise: number, fade: number) {
+  if (age < 0 || age > rise + 4 * fade) return 0;
+  if (age < rise) return age / rise;
+  return Math.max(0, (Math.exp(-(age - rise) / fade) - Math.exp(-4)) / (1 - Math.exp(-4)));
+}
 
 // The flashes inside the cloud
 
@@ -74,24 +62,16 @@ export function cloudFlash(seed: number, time: number, soft = false): { place: n
   return null;
 }
 
-/** A pulse of light at an age in milliseconds: up in rise, then fading by about two thirds every fade, gone by 4 fades. */
-function pulse(age: number, rise: number, fade: number) {
-  if (age < 0 || age > rise + 4 * fade) return 0;
-  if (age < rise) return age / rise;
-  return Math.max(0, (Math.exp(-(age - rise) / fade) - Math.exp(-4)) / (1 - Math.exp(-4)));
-}
-
 /** Draws the light of a flash at one of the places of the cloud, added to it, in pixels of the field. */
 function drawCloudLight(
   context: CanvasRenderingContext2D,
   field: FieldState,
-  look: CloudLook,
   scale: number,
   place: number,
   level: number
 ) {
   if (level <= 0.003) return;
-  const painted = cloudPicture(field.scenery?.seed ?? 0, look, field.width * scale, field.height * scale);
+  const painted = cloudPicture(field.scenery?.seed ?? 0, field.width * scale, field.height * scale);
   const light = painted?.flashes[place];
   if (!light) return;
   context.save();
@@ -103,15 +83,11 @@ function drawCloudLight(
 
 // The rain
 
-/** How each rain looks: drops in a square of 100 rows, how long a drop is and how fast it falls, in rows, and how clear. */
-export const RAINS: Record<
-  Exclude<RainLook, "none">,
-  { drops: number; length: number; speed: number; alpha: number }
-> = {
-  drizzle: { drops: 5, length: 6, speed: 300, alpha: 0.2 },
-  light: { drops: 10, length: 9, speed: 360, alpha: 0.24 },
-  steady: { drops: 20, length: 12, speed: 430, alpha: 0.28 }
-};
+/**
+ * How the rain looks: how many drops fall in a square of 100 rows of the original, how long a drop is and how fast
+ * it falls, in rows, and how clear it is. A drizzle: a few short, faint drops, so that it never hides anything.
+ */
+export const RAIN = { drops: 5, length: 6, speed: 300, alpha: 0.2 };
 /** How far the rain leans for each point of wind, sideways for each row down, and how far it leans at most. */
 export const RAIN_LEAN = 1 / 450;
 export const RAIN_LEAN_MOST = 0.4;
@@ -121,37 +97,33 @@ const SHOWER_TIME = 14000;
 /** How far the rain leans in a wind: sideways for each row down, to the side the wind blows. */
 export const rainLean = (wind: number) => Math.max(-RAIN_LEAN_MOST, Math.min(RAIN_LEAN_MOST, wind * RAIN_LEAN));
 
-/** How much of the rain falls at a time, from 0 to 1: in showers that come and go, or all of it. */
-export function rainLevel(seed: number, time: number, showers: boolean) {
-  if (!showers) return 1;
-  const t = time / SHOWER_TIME;
-  const level = noise(seed ^ 0x5a1d, t, 0.5);
+/** How much of the rain falls at a time, from 0 to 1: it comes and goes in showers. */
+export function rainLevel(seed: number, time: number) {
+  const level = noise(seed ^ 0x5a1d, time / SHOWER_TIME, 0.5);
   return Math.min(1, Math.max(0, (level - 0.5) / 0.2));
 }
 
 /**
  * Where the drops of the rain are at a time: the lower end of each, in pixels of the field, from under the cloud
  * down to the dirt, leaning with the wind. Each drop is where the clock and the seed put it, so nothing is kept from
- * a frame to the next. With soft, half the drops, falling slower.
+ * a frame to the next. level is how much of the rain falls (rainLevel); with soft, half the drops, falling slower.
  */
 export function rainDrops(
   field: Pick<FieldState, "width" | "height" | "terrain" | "scenery">,
-  look: Exclude<RainLook, "none">,
   time: number,
   wind: number,
   level: number,
   soft = false
 ) {
-  const rain = RAINS[look];
   const row = rows(field);
   const lean = rainLean(wind);
   const top = 30 * row;
-  const length = rain.length * row;
-  const speed = rain.speed * row * (soft ? 0.6 : 1);
+  const length = RAIN.length * row;
+  const speed = RAIN.speed * row * (soft ? 0.6 : 1);
   const span = field.height - top + length;
   const wide = field.width + Math.abs(lean) * span;
   const shift = lean > 0 ? lean * span : 0;
-  const count = Math.round(((field.width * field.height) / (100 * row) ** 2) * rain.drops * level * (soft ? 0.5 : 1));
+  const count = Math.round(((field.width * field.height) / (100 * row) ** 2) * RAIN.drops * level * (soft ? 0.5 : 1));
   const seed = field.scenery?.seed ?? 0;
   const seconds = time / 1000;
   const drops: Point[] = [];
@@ -172,24 +144,24 @@ export function rainDrops(
  * Draws the rain: thin, pale streaks under the cloud, leaning with the wind (rainDrops), as one path. Drawn under the
  * tanks, the shots and the traces, and faint, so that it never hides them.
  */
-export function drawRain(
+function drawRain(
   context: CanvasRenderingContext2D,
   field: FieldState,
-  look: RainLook,
   time: number,
   wind: number,
   scale: number,
-  level: number,
-  soft = false
+  soft: boolean
 ) {
-  if (look === "none" || level <= 0) return;
-  const { drops, length, lean } = rainDrops(field, look, time, wind, level, soft);
+  const level = rainLevel(field.scenery?.seed ?? 0, time);
+  if (level <= 0) return;
+  const { drops, length, lean } = rainDrops(field, time, wind, level, soft);
+  if (drops.length === 0) return;
   context.beginPath();
   for (const drop of drops) {
     context.moveTo(drop.x - lean * length, drop.y - length);
     context.lineTo(drop.x, drop.y);
   }
-  context.strokeStyle = `rgba(185, 198, 235, ${RAINS[look].alpha})`;
+  context.strokeStyle = `rgba(185, 198, 235, ${RAIN.alpha})`;
   // A pixel of the screen wide, a little wider on a dense one
   context.lineWidth = Math.max(1, (typeof window === "undefined" ? 1 : window.devicePixelRatio || 1) * 0.6) / scale;
   context.lineCap = "butt";
@@ -197,8 +169,6 @@ export function drawRain(
 }
 
 // The bolt
-
-type Beam = { x1: number; y1: number; x2: number; y2: number };
 
 /** A line of a bolt: the channel itself (level 0), a branch of it (1) or a branch of a branch (2), and how wide. */
 export interface BoltLine {
@@ -225,101 +195,91 @@ function jagged(random: () => number, from: Point, to: Point, rough: number, dep
   return points;
 }
 
-/** How many branches each look of a bolt has, and how far they reach, as a share of its height. */
-const BRANCHING: Record<
-  "branching" | "forked",
-  { branches: [number, number]; reach: [number, number]; rough: number }
-> = {
-  branching: { branches: [4, 7], reach: [0.12, 0.32], rough: 0.2 },
-  forked: { branches: [7, 11], reach: [0.06, 0.22], rough: 0.26 }
-};
+/** How many branches a bolt has, how far they reach, as a share of its height, and how jagged it is. */
+const BRANCHES: [number, number] = [7, 11];
+const REACH: [number, number] = [0.06, 0.22];
+const ROUGH = 0.26;
 
 /**
- * The lines of a branching bolt from the top of the field down to where it strikes: a jagged channel, with branches
- * that leave it downwards and end in the air, and some of them branching again. Made from the place of the strike,
- * as the bolt of the original is, so that it is the same on every frame and every screen.
+ * The lines of a bolt from the top of the field down to where it strikes: a jagged channel, with many fine branches
+ * that leave it downwards and end in the air, and some of them forking again. Made from the place of the strike, as
+ * the bolt of the original is, so that it is the same on every frame and every screen.
  */
-export function boltLines(beam: Beam, look: "branching" | "forked"): BoltLine[] {
-  const { branches, reach, rough } = BRANCHING[look];
+export function boltLines(beam: Beam): BoltLine[] {
   const random = createRandom(Math.round(beam.x2 * 7919 + beam.y2 * 104729) ^ 0xb017);
   const height = beam.y2 - beam.y1;
-  const channel = jagged(random, { x: beam.x1, y: beam.y1 }, { x: beam.x2, y: beam.y2 }, rough, 7);
+  const channel = jagged(random, { x: beam.x1, y: beam.y1 }, { x: beam.x2, y: beam.y2 }, ROUGH, 7);
   const lines: BoltLine[] = [{ points: channel, level: 0, width: 1 }];
-  const count = branches[0] + Math.floor(random() * (branches[1] - branches[0] + 1));
+  const count = BRANCHES[0] + Math.floor(random() * (BRANCHES[1] - BRANCHES[0] + 1));
   for (let branch = 0; branch < count; branch++) {
     const share = 0.06 + random() * 0.66;
     const start = channel[Math.min(channel.length - 2, Math.floor(share * channel.length))];
     const side = random() < 0.5 ? -1 : 1;
     const angle = (0.3 + random() * 0.6) * side;
-    const length = height * (reach[0] + random() * (reach[1] - reach[0])) * (1 - share * 0.5);
+    const length = height * (REACH[0] + random() * (REACH[1] - REACH[0])) * (1 - share * 0.5);
     const end = { x: start.x + Math.sin(angle) * length, y: start.y + Math.cos(angle) * length };
-    const points = jagged(random, start, end, rough * 1.2, 5);
+    const points = jagged(random, start, end, ROUGH * 1.2, 5);
     lines.push({ points, level: 1, width: 0.55 });
     if (random() < 0.6) {
       const from = points[Math.floor(points.length * (0.3 + random() * 0.4))];
       const turn = angle + (random() < 0.5 ? -1 : 1) * (0.3 + random() * 0.4);
       const far = length * (0.3 + random() * 0.3);
       const to = { x: from.x + Math.sin(turn) * far, y: from.y + Math.cos(turn) * far };
-      lines.push({ points: jagged(random, from, to, rough * 1.3, 4), level: 2, width: 0.35 });
+      lines.push({ points: jagged(random, from, to, ROUGH * 1.3, 4), level: 2, width: 0.35 });
     }
   }
   return lines;
 }
 
 /** How long the leader takes to reach the ground, in milliseconds, before the bright return stroke. */
-const LEADER: Record<Exclude<BoltLook, "now">, number> = { branching: 50, forked: 100, yellow: 40 };
+export const LEADER = 100;
+
+/** How many strokes a strike flickers with: two or three, from its place. */
+const strokesOf = (beam: Beam) => 2 + Math.floor(hash(Math.round(beam.x2), Math.round(beam.y2), 7) * 2);
 
 /**
  * How bright a bolt is at an age in milliseconds, from 0 to 1, for a strike shown for `time`: a faint leader that
  * creeps down, then a bright return stroke and one or two more as the channel flickers, gone by the end. With soft,
  * one stroke that fades, without flicker.
  */
-export function boltLevel(age: number, time: number, look: Exclude<BoltLook, "now">, strokes: number, soft = false) {
-  const leader = LEADER[look];
+export function boltLevel(age: number, time: number, strokes: number, soft = false) {
   if (age < 0 || age >= time) return 0;
-  if (age < leader) return 0.35;
+  if (age < LEADER) return 0.35;
   const end = 1 - Math.min(1, Math.max(0, (age - 0.8 * time) / (0.2 * time)));
-  if (soft) return pulse(age - leader, 1, 140) * end;
-  const after = age - leader;
+  const after = age - LEADER;
+  if (soft) return pulse(after, 1, 140) * end;
   let level = 0.25 * Math.exp(-after / 200);
-  for (let stroke = 0; stroke < strokes; stroke++)
+  for (let stroke = 0; stroke < strokes; stroke++) {
     level = Math.max(level, (1 - 0.25 * stroke) * pulse(after - stroke * 120, 1, 40));
+  }
   return level * end;
 }
 
-/** The colours of each look: the glow around the channel, and its core. */
-const BOLT_COLORS: Record<Exclude<BoltLook, "now">, { glow: string; core: string; halo: boolean }> = {
-  branching: { glow: "150, 140, 255", core: "255, 255, 255", halo: true },
-  forked: { glow: "175, 195, 255", core: "235, 242, 255", halo: false },
-  yellow: { glow: "255, 220, 60", core: "255, 255, 40", halo: true }
-};
+/** The pale blue of the glow around the channel, and the near white of its core. */
+const BOLT_GLOW = "175, 195, 255";
+const BOLT_CORE = "235, 242, 255";
 
 /**
  * Draws a bolt of lightning at an age in milliseconds: its lines from the top down as the leader reaches them, a glow
  * of a few wide, faint strokes and a bright core. The glow is drawn by stroking, not by the shadow of the canvas,
- * which costs much more on a large screen. yellow is the bolt of the original, its strands as before, with a glow.
+ * which costs much more on a large screen. pixel is a pixel of the screen in pixels of the field.
  */
 export function drawBolt(
   context: CanvasRenderingContext2D,
   beam: Beam,
   age: number,
   time: number,
-  look: Exclude<BoltLook, "now">,
-  lines: BoltLine[],
   pixel: number,
   field: { width: number; height: number },
   soft = false
 ) {
-  const strokes = 2 + Math.floor(hash(Math.round(beam.x2), Math.round(beam.y2), 7) * 2);
-  const level = boltLevel(age, time, look, strokes, soft);
+  const level = boltLevel(age, time, strokesOf(beam), soft);
   if (level <= 0) return;
-  const height = beam.y2 - beam.y1;
-  const reached = beam.y1 + height * Math.min(1, age / LEADER[look]);
-  const row = rows(field);
-  const core = Math.max(1.5 * pixel, 0.9 * row);
-  const { glow, core: white, halo } = BOLT_COLORS[look];
+  const lines = boltLines(beam);
+  const reached = beam.y1 + (beam.y2 - beam.y1) * Math.min(1, age / LEADER);
+  const core = Math.max(1.5 * pixel, 0.9 * rows(field));
   // The branches shine with the first stroke and then fade, while the channel flickers on
-  const branchLevel = level * (age < LEADER[look] + 90 ? 1 : 0.4);
+  const branchLevel = level * (age < LEADER + 90 ? 1 : 0.4);
   context.save();
   context.beginPath();
   context.rect(0, 0, field.width, reached + core);
@@ -338,10 +298,9 @@ export function drawBolt(
       context.stroke();
     }
   };
-  if (halo) stroke((line) => line.level < 2, core * 9, glow, 0.08);
-  stroke((line) => line.level < 2, core * 4, glow, 0.2);
-  stroke(() => true, core * 1.8, glow, 0.5);
-  stroke(() => true, core * (look === "forked" ? 0.8 : 1), white, 1);
+  stroke((line) => line.level < 2, core * 4, BOLT_GLOW, 0.2);
+  stroke(() => true, core * 1.8, BOLT_GLOW, 0.5);
+  stroke(() => true, core * 0.8, BOLT_CORE, 1);
   context.restore();
 }
 
@@ -349,14 +308,23 @@ export function drawBolt(
 let skyLight: HTMLCanvasElement | null = null;
 
 /**
- * Draws the light a strike gives the sky and the cloud for a moment, as the original's does: added most at the top,
- * where it measured #6161db for #20209a, half of that two fifths of the way down, and little lower. The light of a
- * flash inside the cloud is added at the top of the bolt.
+ * The light a strike adds to the sky, as the original's lightning adds it, by the share of the height of the field:
+ * at the top of the sky #6161db for #20209a, and #3030aa for #10108a at row 200 of 440, 0.45 of the way down. Little
+ * is added further down.
  */
-export function drawStrikeLight(
+export const STRIKE_LIGHT: [number, number][] = [
+  [0, 0x41],
+  [0.45, 0x20],
+  [1, 6]
+];
+
+/**
+ * Draws the light a strike gives the sky and the cloud for a moment (STRIKE_LIGHT), and the light of a flash inside
+ * the cloud where the bolt leaves it.
+ */
+function drawStrikeLight(
   context: CanvasRenderingContext2D,
   field: FieldState,
-  cloud: CloudLook,
   scale: number,
   x: number,
   level: number
@@ -369,9 +337,7 @@ export function drawStrikeLight(
     const paint = skyLight.getContext("2d");
     if (paint) {
       const light = paint.createLinearGradient(0, 0, 0, 128);
-      light.addColorStop(0, "rgb(65, 65, 65)");
-      light.addColorStop(0.45, "rgb(32, 32, 32)");
-      light.addColorStop(1, "rgb(6, 6, 6)");
+      for (const [at, add] of STRIKE_LIGHT) light.addColorStop(at, `rgb(${add}, ${add}, ${add})`);
       paint.fillStyle = light;
       paint.fillRect(0, 0, 1, 128);
     }
@@ -383,20 +349,21 @@ export function drawStrikeLight(
   context.drawImage(skyLight, 0, 0, field.width, field.height);
   context.restore();
   const place = Math.min(FLASH_PLACES - 1, Math.max(0, Math.floor((x / field.width) * FLASH_PLACES)));
-  drawCloudLight(context, field, cloud, scale, place, level);
+  drawCloudLight(context, field, scale, place, level);
 }
 
 /** How strong the light of a strike is in the sky: a fifth of it when calmer, as the flash of a nuke is. */
 export const SOFT_LIGHT = 0.2;
 
 /**
- * Draws what moves in the storm under the tanks: the flashes inside the cloud, the light of the strikes, and the
- * rain. time is Date.now(), so that every screen sees the same; now is performance.now(), the clock of the beams.
+ * Draws what moves in a storm under the tanks: the flashes inside the cloud, the light of the strikes, and the rain.
+ * time is Date.now(), so that every screen sees the same; now is performance.now(), the clock of the beams. With
+ * soft (prefers-reduced-motion) the flashes are dim and rare, the rain sparse and slow, and the light of a strike a
+ * fifth as strong, without flicker.
  */
 export function drawStorm(
   context: CanvasRenderingContext2D,
   field: FieldState,
-  look: StormLook,
   time: number,
   now: number,
   beams: readonly (Beam & { at: number; lightning?: boolean })[],
@@ -406,20 +373,13 @@ export function drawStorm(
   soft: boolean
 ) {
   if (field.scenery?.sky !== "storm") return;
-  const seed = field.scenery.seed;
-  if (look.flashes) {
-    const flash = cloudFlash(seed, time, soft);
-    if (flash) drawCloudLight(context, field, look.cloud, scale, flash.place, flash.level);
+  const flash = cloudFlash(field.scenery.seed, time, soft);
+  if (flash) drawCloudLight(context, field, scale, flash.place, flash.level);
+  for (const beam of beams) {
+    // The sky is lit by the return stroke, not by the faint leader before it
+    if (!beam.lightning || now - beam.at < LEADER) continue;
+    const level = boltLevel(now - beam.at, strikeTime, strokesOf(beam), soft) * (soft ? SOFT_LIGHT : 0.9);
+    drawStrikeLight(context, field, scale, beam.x1, level);
   }
-  if (look.bolt !== "now") {
-    for (const beam of beams) {
-      if (!beam.lightning) continue;
-      // The sky is lit by the return stroke, not by the faint leader before it
-      if (now - beam.at < LEADER[look.bolt]) continue;
-      const strokes = 2 + Math.floor(hash(Math.round(beam.x2), Math.round(beam.y2), 7) * 2);
-      const level = boltLevel(now - beam.at, strikeTime, look.bolt, strokes, soft) * (soft ? SOFT_LIGHT : 0.9);
-      drawStrikeLight(context, field, look.cloud, scale, beam.x1, level);
-    }
-  }
-  drawRain(context, field, look.rain, time, wind, scale, rainLevel(seed, time, look.showers), soft);
+  drawRain(context, field, time, wind, scale, soft);
 }

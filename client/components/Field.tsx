@@ -42,7 +42,7 @@ import { drawBarrels, drawTankBody } from "../tanks";
 import { drawFlash, Flash, followFlash } from "./nukeFlash";
 import { drawFlames, LINGER } from "./flames";
 import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
-import { boltLines, BoltLook, drawBolt, drawStorm, STORM_NOW, StormLook } from "./storm";
+import { drawBolt, drawStorm } from "./storm";
 import { windText } from "./Wind";
 import { Bubbles } from "../hooks/useBubbles";
 
@@ -462,11 +462,6 @@ interface Props {
    * system: the field is then something to point at.
    */
   onPoint?: (point: FieldPoint) => void;
-  /**
-   * How the Stormy sky is drawn (issue 243), while its looks are tried on the page #/storm: the game draws the
-   * present cloud and bolt, with no rain and no flashes, until they are chosen.
-   */
-  storm?: StormLook;
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -543,9 +538,9 @@ const skies = new Map<string, { picture: HTMLCanvasElement; dirt: string }>();
  * The sky of a round on a canvas of its own, drawn once for the round and the size of the canvas: the terrain changes
  * with each explosion, and the background with it, but the sky does not, and its soft cloud is not cheap to draw.
  */
-function skyLayer(field: FieldState, width: number, height: number, layout: Layout, cloud: StormLook["cloud"]) {
+function skyLayer(field: FieldState, width: number, height: number, layout: Layout) {
   const { scale, left, top } = layout;
-  const key = `${JSON.stringify(field.scenery ?? null)} ${cloud} ${field.width} ${field.height} ${width} ${height} ${scale} ${left} ${top}`;
+  const key = `${JSON.stringify(field.scenery ?? null)} ${field.width} ${field.height} ${width} ${height} ${scale} ${left} ${top}`;
   const made = skies.get(key);
   if (made) return made;
   const picture = document.createElement("canvas");
@@ -560,7 +555,7 @@ function skyLayer(field: FieldState, width: number, height: number, layout: Layo
     context.clip();
   }
   const dirt = context
-    ? drawScenery(context, left, top, fieldWidth, fieldHeight, field.scenery, cloud)
+    ? drawScenery(context, left, top, fieldWidth, fieldHeight, field.scenery)
     : dirtColor(field.scenery ?? { seed: 0 });
   if (skies.size > 3) skies.delete(skies.keys().next().value!);
   const layer = { picture, dirt };
@@ -569,7 +564,7 @@ function skyLayer(field: FieldState, width: number, height: number, layout: Layo
 }
 
 /** Draws the sky and the terrain, which change rarely, to a canvas of their own to be copied on each redraw. */
-function drawBackground(field: FieldState, width: number, height: number, layout: Layout, cloud: StormLook["cloud"]) {
+function drawBackground(field: FieldState, width: number, height: number, layout: Layout) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -582,7 +577,7 @@ function drawBackground(field: FieldState, width: number, height: number, layout
   context.beginPath();
   context.rect(left, top, right - left, bottom - top);
   context.clip();
-  const sky = skyLayer(field, width, height, layout, cloud);
+  const sky = skyLayer(field, width, height, layout);
   context.drawImage(sky.picture, 0, 0);
   const dirt = sky.dirt;
 
@@ -1752,106 +1747,18 @@ function drawDeathBeam(context: CanvasRenderingContext2D, beam: Action["beams"][
  * the screen for well under a tenth of a second, which is too short to see where it struck.
  */
 export const LIGHTNING_TIME = 450;
-/** The yellow of a strike of lightning, as measured in the original. */
-export const LIGHTNING_COLOR = "#ffff28";
-/**
- * How far down one step of a strike goes, at least and at most, in pixels, and how far to a side it
- * goes for each pixel down, at most. In the original a bolt keeps to one side for 10 to 45 rows, a pixel
- * aside every 2 to 7 rows.
- */
-export const LIGHTNING_STEP = [20, 80] as const;
-export const LIGHTNING_SLANT = 0.4;
-/** How far down a bolt its other strands leave it, as a share of its height: about 0.4 in the original. */
-export const LIGHTNING_SPLIT = 0.4;
-/** How many other strands a bolt has, and how far to a side of it they go at most, in pixels: our own values. */
-const LIGHTNING_STRANDS = 3;
-const LIGHTNING_SPREAD = 16;
 
 /**
- * The points a strike of lightning is drawn through, from the top of the field down to where it
- * strikes: a step to either side for each step down, by chance, so that the bolt wanders a little but
- * goes mainly straight down. The chance is that of the place of the strike: a bolt is the same on
- * every frame and on every screen.
+ * Draws the beams that are shown now, lightning among them. field is the size of the field, pixel a pixel of the
+ * screen in pixels of the field, and soft whether less motion is asked for.
  */
-export function lightningPath(beam: { x1: number; y1: number; x2: number; y2: number }) {
-  const height = beam.y2 - beam.y1;
-  const seed = beam.x2 * 0.37 + beam.y2 * 0.11;
-  const [least, most] = LIGHTNING_STEP;
-  // How far down each step ends. A last step that would be shorter than any other is left out: the one
-  // before it goes all the way.
-  const downs: number[] = [];
-  for (let step = 0, down = 0; down < height; step++) {
-    down += least + chance(seed + step * 7.3) * (most - least);
-    if (height - down < least) down = height;
-    downs.push(down);
-  }
-  if (downs.length === 0) downs.push(height);
-  const asides: number[] = [];
-  downs.forEach((down, step) => {
-    const slant = (chance(seed + step * 3.1 + 0.5) * 2 - 1) * LIGHTNING_SLANT;
-    asides.push((asides[step - 1] ?? 0) + slant * (down - (downs[step - 1] ?? 0)));
-  });
-  // What the steps drift to a side in all is taken evenly from the way down: the bolt ends where it strikes
-  const drift = asides[asides.length - 1];
-  return [
-    { x: beam.x1, y: beam.y1 },
-    ...downs.map((down, step) => {
-      const share = height > 0 ? down / height : 1;
-      return {
-        x: beam.x1 + (beam.x2 - beam.x1) * share + (step === downs.length - 1 ? 0 : asides[step] - drift * share),
-        y: beam.y1 + down
-      };
-    })
-  ];
-}
-
-/**
- * The lines a strike of lightning is drawn as. The first is the bolt itself (lightningPath). As in the
- * original, the bolt is one line at the top and frays lower down: other strands leave it there, run
- * beside it and across it, and meet it again where it strikes.
- */
-export function lightningStrands(beam: { x1: number; y1: number; x2: number; y2: number }) {
-  const bolt = lightningPath(beam);
-  const height = beam.y2 - beam.y1;
-  const seed = beam.x2 * 0.53 + beam.y2 * 0.29;
-  const strands = [bolt];
-  for (let strand = 0; strand < LIGHTNING_STRANDS; strand++) {
-    // Each strand leaves the bolt at a corner of its own, none above where the bolt frays
-    const from = bolt.findIndex(
-      (point) => point.y - beam.y1 >= height * (LIGHTNING_SPLIT + 0.12 * strand * chance(seed + strand))
-    );
-    // A strand needs corners of its own between where it leaves the bolt and where it strikes
-    if (from < 1 || bolt.length - 1 - from < 2) continue;
-    strands.push(
-      bolt
-        .slice(from)
-        .map((point, index, points) =>
-          index === 0 || index === points.length - 1
-            ? point
-            : { x: point.x + (chance(seed + strand * 17.7 + index * 5.9) * 2 - 1) * LIGHTNING_SPREAD, y: point.y }
-        )
-    );
-  }
-  return strands;
-}
-
-/**
- * How much of a strike of lightning is shown at an age from 0 to 1, as the shares of its height from
- * and to which it is drawn. As in the original, it grows from the top down and goes the same way: it
- * is whole in between. How long each takes is our own.
- */
-export function lightningShown(age: number): [number, number] {
-  const part = Math.min(1, Math.max(0, age));
-  return [Math.min(1, Math.max(0, (part - 0.7) / 0.3)), Math.min(1, part / 0.15)];
-}
-
 function drawBeams(
   context: CanvasRenderingContext2D,
   action: Action,
   now: number,
-  minDot: number,
-  fieldWidth = FIELD_WIDTH,
-  bolt?: { look: BoltLook; soft: boolean; pixel: number; field: { width: number; height: number } }
+  field: { width: number; height: number },
+  pixel: number,
+  soft: boolean
 ) {
   action.beams = action.beams.filter(
     (beam) => now - beam.at < (beam.death ? DEATH_BEAM_TIME : beam.lightning ? LIGHTNING_TIME : BEAM_TIME)
@@ -1861,36 +1768,9 @@ function drawBeams(
       drawDeathBeam(context, beam, now);
       continue;
     }
-    if (beam.lightning && bolt && bolt.look !== "now") {
-      const lines =
-        bolt.look === "yellow"
-          ? lightningStrands(beam).map((points, strand) => ({ points, level: strand === 0 ? 0 : 1, width: 0.7 }))
-          : boltLines(beam, bolt.look);
-      drawBolt(context, beam, now - beam.at, LIGHTNING_TIME, bolt.look, lines, bolt.pixel, bolt.field, bolt.soft);
-      continue;
-    }
     if (beam.lightning) {
-      // Thin yellow lines with no glow, as in the original: as thin as a trace, and as easy to see on a
-      // small screen
-      const width = Math.max(2, minDot);
-      const [from, to] = lightningShown((now - beam.at) / LIGHTNING_TIME);
-      const height = beam.y2 - beam.y1;
-      context.save();
-      context.beginPath();
-      context.rect(0, beam.y1 + height * from, fieldWidth, height * (to - from) + width / 2);
-      context.clip();
-      context.strokeStyle = LIGHTNING_COLOR;
-      context.lineWidth = width;
-      context.lineCap = "butt";
-      context.lineJoin = "miter";
-      context.beginPath();
-      for (const strand of lightningStrands(beam)) {
-        strand.forEach((point, index) =>
-          index === 0 ? context.moveTo(point.x, point.y) : context.lineTo(point.x, point.y)
-        );
-      }
-      context.stroke();
-      context.restore();
+      // A forked bolt with a glow, which flickers (issue 243): the original's is a thin yellow line
+      drawBolt(context, beam, now - beam.at, LIGHTNING_TIME, pixel, field, soft);
       continue;
     }
     // A red glow that fades around a white line that thins
@@ -2269,15 +2149,13 @@ export default function Field({
   boxed = false,
   teams = false,
   mark = null,
-  onPoint,
-  storm = STORM_NOW
+  onPoint
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
     of: number[][];
     width: number;
     height: number;
-    cloud: StormLook["cloud"];
     picture: HTMLCanvasElement;
   } | null>(null);
   const tails = useRef(new Map<number, { x: number; y: number }[]>());
@@ -2291,22 +2169,8 @@ export default function Field({
   const flashed = useRef<Flash | null>(null);
   const { width, height } = useCanvasSize(canvas, boxed);
   // What to draw is kept where the drawing of each frame finds the latest of it
-  const scene = useRef({
-    field,
-    players,
-    bubbles,
-    action,
-    turn,
-    ready,
-    wind,
-    walls,
-    width,
-    height,
-    mark,
-    teams,
-    storm
-  });
-  scene.current = { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, storm };
+  const scene = useRef({ field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams });
+  scene.current = { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
   const point = (event: React.MouseEvent<HTMLCanvasElement>) => {
@@ -2330,8 +2194,7 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, storm } =
-        scene.current;
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams } = scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
         tails.current.clear();
@@ -2342,19 +2205,12 @@ export default function Field({
 
       // The background is drawn again only when the terrain or the size of the window has changed
       const drawn = background.current;
-      if (
-        !drawn ||
-        drawn.of !== field.terrain ||
-        drawn.width !== width ||
-        drawn.height !== height ||
-        drawn.cloud !== storm.cloud
-      ) {
+      if (!drawn || drawn.of !== field.terrain || drawn.width !== width || drawn.height !== height) {
         background.current = {
           of: field.terrain,
           width,
           height,
-          cloud: storm.cloud,
-          picture: drawBackground(field, width, height, layout, storm.cloud)
+          picture: drawBackground(field, width, height, layout)
         };
       }
 
@@ -2367,12 +2223,11 @@ export default function Field({
       context.rect(0, 0, field.width, field.height);
       context.clip();
       const now = performance.now();
-      const soft = !!storm.soft || !!still?.matches;
+      const soft = !!still?.matches;
       // The storm's flashes, the light of its strikes and its rain, under everything that is on the field
       drawStorm(
         context,
         field,
-        storm,
         Date.now(),
         now,
         action?.beams ?? [],
@@ -2407,12 +2262,7 @@ export default function Field({
       const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;
       if (action) {
         drawBurns(context, action, field.terrain, field.height, now, hasCeiling(field), !!still?.matches);
-        drawBeams(context, action, now, minDot, field.width, {
-          look: storm.bolt,
-          soft,
-          pixel: 1 / layout.scale,
-          field
-        });
+        drawBeams(context, action, now, field, 1 / layout.scale, soft);
         drawAction(context, action, tails.current, now, minDot, field.bombIcon, field.scale, field.width);
       }
       if (mark) drawMark(context, mark, now, minDot);
