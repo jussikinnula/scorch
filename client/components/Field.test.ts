@@ -50,6 +50,7 @@ import {
   dirtOutline,
   deflectorBars,
   labelLift,
+  LABEL_GAP,
   RING_INSIDE,
   RING_MIDDLE,
   shieldRing,
@@ -600,7 +601,8 @@ describe("the look of a shield", () => {
 
   it("lifts the name and the energy bar over the ring, as clear of it as of the turret", () => {
     const none = labelLift({ shield: 0, shieldMax: 0 }, false);
-    expect(none).toBe(TANK_HEIGHT + TURRET_LENGTH);
+    // The bar stands clear of the tip of the turret, not almost on it
+    expect(none).toBe(TANK_HEIGHT + TURRET_LENGTH + LABEL_GAP);
     // The bar is 3 high: its bottom is as far over the top of the ring as it is over the tip of the turret
     const clear = none + 3 - (TANK_HEIGHT + TURRET_LENGTH + 1.5);
     const thin = labelLift({ shield: 100, shieldMax: 100 }, false);
