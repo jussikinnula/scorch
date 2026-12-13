@@ -26,6 +26,8 @@ describe("the routes", () => {
     expect(parseRoute("#/ui")).toEqual({ view: "home" });
     // Nor is the trial page of the tanks (issue 229): the tanks are in the game
     expect(parseRoute("#/tanks")).toEqual({ view: "home" });
+    // Nor is the trial page of the skies (issue 234): the smooth skies are in the game
+    expect(parseRoute("#/skies")).toEqual({ view: "home" });
     expect(parseRoute("#/online/old")).toEqual({ view: "home" });
     expect(parseRoute("#/changelog/1.0.0")).toEqual({ view: "home" });
     expect(parseRoute("#/online/new/extra")).toEqual({ view: "home" });

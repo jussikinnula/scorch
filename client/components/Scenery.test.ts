@@ -2,13 +2,26 @@ import { describe, expect, it } from "vitest";
 
 import { Scenery, SKIES } from "../../shared/protocol";
 import { createRandom } from "../../shared/sim/random";
-import { CAVE_DARKEST, caveBands, DIRT_COLORS, dirtColor, drawScenery, stormEdge } from "./Scenery";
+import {
+  bandStops,
+  CAVE_DARKEST,
+  caveBands,
+  caveStops,
+  cloudLumps,
+  DIRT_COLORS,
+  dirtColor,
+  drawScenery,
+  smoothStops,
+  stormDepth,
+  stormEdge
+} from "./Scenery";
 import { windText } from "./Wind";
 
 /** A canvas that only remembers what was filled, and with what. */
 function recorder() {
   const rects: { style: string; x: number; y: number; width: number; height: number }[] = [];
   const fills: string[] = [];
+  const gradients: [number, string][][] = [];
   const context = {
     fillStyle: "",
     fillRect(x: number, y: number, width: number, height: number) {
@@ -17,12 +30,18 @@ function recorder() {
     fill() {
       fills.push(String(this.fillStyle));
     },
+    createLinearGradient() {
+      const stops: [number, string][] = [];
+      gradients.push(stops);
+      return { addColorStop: (at: number, color: string) => stops.push([at, color]) };
+    },
     beginPath() {},
     moveTo() {},
     lineTo() {},
+    closePath() {},
     arc() {}
   };
-  return { context: context as unknown as CanvasRenderingContext2D, rects, fills };
+  return { context: context as unknown as CanvasRenderingContext2D, rects, fills, gradients };
 }
 
 const draw = (sky: Scenery["sky"], ground: Scenery["ground"] = "earth") => {
@@ -42,21 +61,35 @@ describe("the scenery of a round", () => {
     for (const sky of SKIES) expect(draw(sky).dirt).toBe(dirtColor({ seed: 3 }));
   });
 
-  it("draws each sky with the colours measured from the original", () => {
+  it("draws each sky with the colours measured from the original, at the middles of their bands", () => {
     expect(draw("plain").rects[0]).toMatchObject({ style: "#24247d", width: 635, height: 440 });
+    /** The colour of the gradient of a sky at a row of the original. */
+    const at = (gradient: [number, string][], row: number) =>
+      gradient.find(([place]) => Math.abs(place - row / 440) < 1e-9)?.[1];
     // Shaded goes from pure blue at the top to a light blue at the bottom
-    const shaded = draw("shaded").rects;
-    expect(shaded[0].style).toBe("rgb(0, 0, 255)");
-    expect(shaded.at(-1)!.style).toBe("rgb(112, 112, 255)");
-    // Sunset is in bands from dark blue through red to yellow
-    const sunset = draw("sunset");
-    expect(sunset.rects[0].style).toBe("#2c2c8a");
-    expect(sunset.rects.find((rect) => rect.y >= 282)?.style).toBe("#ff5151");
-    expect(sunset.rects.at(-1)!.style).toBe("#ffe304");
-    // A storm has a black band of cloud at the top of a blue that darkens downwards
+    const shaded = draw("shaded").gradients[0];
+    expect(shaded[0][1]).toBe("rgb(0, 0, 255)");
+    expect(at(shaded, 15.5 * 1.5)).toBe("rgb(4, 4, 255)");
+    expect(shaded.at(-1)![1]).toBe("rgb(112, 112, 255)");
+    // Sunset goes from dark blue through red to yellow
+    const sunset = draw("sunset").gradients[0];
+    expect(sunset[0][1]).toBe("rgb(44, 44, 138)");
+    expect(at(sunset, (126 + 141) / 2)).toBe("rgb(117, 117, 255)");
+    expect(at(sunset, (282 + 298) / 2)).toBe("rgb(255, 81, 81)");
+    expect(at(sunset, (345 + 360) / 2)).toBe("rgb(255, 150, 44)");
+    expect(sunset.at(-1)![1]).toBe("rgb(255, 227, 4)");
+    // A storm has a cloud shaded from black at the top of a blue that darkens downwards
     const storm = draw("storm");
-    expect(storm.rects[0].style).toBe("rgb(32, 32, 154)");
-    expect(storm.fills[0]).toBe("rgb(0, 0, 0)");
+    expect(storm.gradients[0][0][1]).toBe("rgb(32, 32, 154)");
+    expect(at(storm.gradients[0], 49 * 1.5)).toBe("rgb(28, 28, 150)");
+    expect(storm.gradients[0].at(-1)![1]).toBe("rgb(0, 0, 122)");
+    expect(storm.gradients[1][0][1]).toBe("#000");
+    expect(storm.gradients[1].at(-1)![1]).toBe("rgb(97, 97, 97)");
+    // The cave in the colour of the dirt, darkest in the middle
+    const cave = draw("cavern").gradients[0];
+    const bands = caveBands(dirtColor({ seed: 3 }));
+    expect(at(cave, 220)).toBe(bands[28][1]);
+    expect(at(cave, bands[0][0] + 220 / 57)).toBe(bands[0][1]);
   });
 
   it("has a yellow sun in some of the sunsets only, as the original", () => {
@@ -136,5 +169,88 @@ describe("the cave of the Cavern sky", () => {
     const [red, green, blue] = color.match(/\d+/g)!.map(Number);
     expect(red / 0xdb).toBeCloseTo(green / 0x92, 1);
     expect(red / 0xdb).toBeCloseTo(blue / 0x71, 1);
+  });
+});
+
+describe("the skies smoothed (issue 234)", () => {
+  it("go through the colour of each band at its middle, and keep the first and the last at the ends", () => {
+    const stops = bandStops([
+      [0, "#000000"],
+      [110, "#646464"],
+      [330, "#c8c8c8"]
+    ]);
+    expect(stops).toEqual([
+      [0, "#000000"],
+      [0.125, "#000000"],
+      [0.5, "#646464"],
+      [0.875, "#c8c8c8"],
+      [1, "#c8c8c8"]
+    ]);
+  });
+
+  it("go through the stops smoothly, straight where they are and with no corner where the colours turn", () => {
+    const smooth = smoothStops([
+      [0, "#000000"],
+      [0.25, "#404040"],
+      [0.5, "#808080"],
+      [0.75, "#404040"],
+      [1, "#000000"]
+    ]);
+    // Through every stop, with the colour of the stop
+    for (const [place, grey] of [
+      [0, 0],
+      [0.25, 64],
+      [0.5, 128],
+      [0.75, 64],
+      [1, 0]
+    ]) {
+      expect(smooth.find(([at]) => at === place)![1]).toEqual([grey, grey, grey]);
+    }
+    // Straight between stops in a line, and level at the top of the turn, where a straight gradient has a corner
+    expect(smooth.find(([at]) => at === 0.125)![1][0]).toBeCloseTo(32);
+    const top = smooth.findIndex(([at]) => at === 0.5);
+    // (a straight gradient changes by 8 in a step of the curve there)
+    expect(128 - smooth[top - 1][1][0]).toBeLessThan(2);
+    expect(128 - smooth[top + 1][1][0]).toBe(128 - smooth[top - 1][1][0]);
+    // And never past a stop
+    for (const [, [grey]] of smooth) expect(grey).toBeLessThanOrEqual(128);
+  });
+
+  it("have no seam in the darkest middle of the cave", () => {
+    const smooth = smoothStops(caveStops("#9a6545"));
+    const middle = smooth.findIndex(([at]) => Math.abs(at - 0.5) < 1e-9);
+    // How fast the red changes from a stop of the curve to the next
+    const change = (i: number) => (smooth[i + 1][1][0] - smooth[i][1][0]) / (smooth[i + 1][0] - smooth[i][0]);
+    // The colour turns gradually: the steps on either side of the middle are as small as each other, and far smaller
+    // than those of the straight part beyond the band of the middle, where a straight gradient would turn at once
+    expect(Math.abs(change(middle) + change(middle - 1))).toBeLessThan(1);
+    expect(change(middle)).toBeLessThan(change(middle + 24) / 3);
+    // The colours of the two bands beside the middle, which the curve is left to, stay within 2 levels of the measured
+    const bands = bandStops(caveBands("#9a6545"));
+    for (const i of [28, 30]) {
+      const [place, color] = bands[i];
+      const drawn = smooth.find(([at]) => Math.abs(at - place) < 1e-9)![1];
+      color.match(/\d+/g)!.forEach((value, k) => expect(Math.abs(drawn[k] - Number(value))).toBeLessThan(2));
+    }
+    expect(smooth[middle][1][0]).toBeLessThanOrEqual(Math.min(...smooth.map(([, [red]]) => red)));
+  });
+
+  it("draw the measured wave of the storm cloud as a curve", () => {
+    // The edge is the measured wave before it is rounded to whole rows
+    const knots = Array.from({ length: 18 }, (_, i) => 17 + (i % 3) * 5);
+    expect(stormDepth(knots, 0)).toBe(17);
+    expect(stormDepth(knots, 42)).toBe(22);
+    expect(stormDepth(knots, 21)).toBeCloseTo(19.5);
+    const random = createRandom(5);
+    const edge = stormEdge(createRandom(5));
+    const smooth = Array.from({ length: 18 }, () => 17 + random() * 11);
+    edge.forEach((depth, x) => expect(Math.abs(depth - stormDepth(smooth, x))).toBeLessThanOrEqual(0.5));
+  });
+
+  it("texture the edge of the cloud with a ripple of a row at most, the same for the same round", () => {
+    const lumps = cloudLumps(3);
+    expect(lumps).toHaveLength(636);
+    expect(Math.max(...lumps.map(Math.abs))).toBeLessThanOrEqual(1);
+    expect(cloudLumps(3)).toEqual(lumps);
   });
 });
