@@ -40,6 +40,7 @@ import { findWeapon, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
 import { drawBarrels, drawTankBody } from "../tanks";
 import { drawFlash, Flash, followFlash } from "./nukeFlash";
+import { drawFlames, FlameLook, LINGER } from "./flames";
 import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
 import { windText } from "./Wind";
 import { Bubbles } from "../hooks/useBubbles";
@@ -460,6 +461,11 @@ interface Props {
    * system: the field is then something to point at.
    */
   onPoint?: (point: FieldPoint) => void;
+  /**
+   * How the flames of Napalm look (issue 244), while the looks are tried on the page #/flames: those of now in the
+   * game until one is chosen. calm is the calm fire of prefers-reduced-motion, which the page can show without it.
+   */
+  flames?: { look: FlameLook; calm?: boolean };
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -1989,15 +1995,25 @@ const fireOf = (weapon: string) => (weapon === "hot-napalm" ? HOT_FIRE : FIRE);
 /** Over how many columns to each side the depth of what burns is evened out, so that the fire has no steps. */
 const FLAME_SMOOTH = 4;
 
+/** The flames the game has now, until a look is chosen on the page #/flames. */
+const NOW_FLAMES = { look: "now" } as const;
+
 function drawBurns(
   context: CanvasRenderingContext2D,
   action: Action,
   terrain: Terrain,
   height: number,
   now: number,
-  ceiling: boolean
+  ceiling: boolean,
+  flames: { look: FlameLook; calm?: boolean } = NOW_FLAMES,
+  still = false
 ) {
-  action.burns = action.burns.filter((burn) => now - burn.at < BURN_TIME);
+  // The smoke of the look "embers" drifts on a moment after the fire
+  action.burns = action.burns.filter((burn) => now - burn.at < BURN_TIME + (flames.look === "embers" ? LINGER : 0));
+  if (flames.look !== "now") {
+    drawFlames(context, action.burns, terrain, height, now, ceiling, flames.look, !!flames.calm || still);
+    return;
+  }
   for (const burn of action.burns) {
     const age = (now - burn.at) / BURN_TIME;
     // The top of the fire over each column, and the ground under it
@@ -2382,7 +2398,8 @@ export default function Field({
   boxed = false,
   teams = false,
   mark = null,
-  onPoint
+  onPoint,
+  flames = NOW_FLAMES
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2402,8 +2419,22 @@ export default function Field({
   const flashed = useRef<Flash | null>(null);
   const { width, height } = useCanvasSize(canvas, boxed);
   // What to draw is kept where the drawing of each frame finds the latest of it
-  const scene = useRef({ field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams });
-  scene.current = { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams };
+  const scene = useRef({
+    field,
+    players,
+    bubbles,
+    action,
+    turn,
+    ready,
+    wind,
+    walls,
+    width,
+    height,
+    mark,
+    teams,
+    flames
+  });
+  scene.current = { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, flames };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
   const point = (event: React.MouseEvent<HTMLCanvasElement>) => {
@@ -2427,7 +2458,8 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams } = scene.current;
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, flames } =
+        scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
         tails.current.clear();
@@ -2481,7 +2513,7 @@ export default function Field({
       if (teams) drawTeamPower(context, seen, players, actual, bites.current);
       const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;
       if (action) {
-        drawBurns(context, action, field.terrain, field.height, now, hasCeiling(field));
+        drawBurns(context, action, field.terrain, field.height, now, hasCeiling(field), flames, !!still?.matches);
         drawBeams(context, action, now, minDot, field.width);
         drawAction(context, action, tails.current, now, minDot, field.bombIcon, field.scale, field.width);
       }
