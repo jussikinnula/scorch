@@ -252,11 +252,62 @@ describe("a hotseat game", () => {
       expect(sent.at(-1)).toEqual({ type: "scorch-command", command: { type: "start" } });
       bob.close();
 
+      // The TV tells when it lost the server, and when the game is gone (e.g. the server was restarted): the
+      // computer does not keep showing the room as it was
+      const tellComputer = (data: unknown) =>
+        act(() => {
+          tvConnection.dispatchEvent(Object.assign(new Event("message"), { data: JSON.stringify(data) }));
+        });
+      await tellComputer({ type: "scorch-state", state: shown, token, connected: false, problem: null });
+      expect(
+        await screen.findByText("The TV lost its connection to the server. Reconnecting…", {}, FIND)
+      ).toBeInTheDocument();
+      await tellComputer({
+        type: "scorch-state",
+        state: shown,
+        token,
+        connected: true,
+        problem: "This game has ended."
+      });
+      expect(await screen.findByRole("heading", { name: "This game has ended." }, FIND)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Start the game" })).toBeNull();
+      await tellComputer({ type: "scorch-state", state: shown, token, connected: true, problem: null });
+
       // Stopping the cast closes the page on the TV, and this computer is the screen again
       fireEvent.click(screen.getByRole("button", { name: "Stop casting" }));
       expect(terminated).toBe(1);
       expect(await screen.findByRole("heading", { name: "Waiting for players" }, FIND)).toBeInTheDocument();
       expect((await tv.next("error")).code).toBe("replaced");
+    });
+
+    it("on the TV, tells the computer that cast it when the game is gone, e.g. after the server was restarted", async () => {
+      const caster = Object.assign(new EventTarget(), { state: "connected", sent: [] as string[] });
+      Object.assign(caster, { send: (message: string) => caster.sent.push(message), terminate: () => {} });
+      const list = Object.assign(new EventTarget(), { connections: [caster] });
+      Object.defineProperty(navigator, "presentation", {
+        configurable: true,
+        value: { receiver: { connectionList: Promise.resolve(list) } }
+      });
+      try {
+        // The server knows no such room: as when it was restarted, and the rooms that were in its memory are gone
+        window.location.hash = "#/screen/gone";
+        render(<App apiUrl={backend.url} />);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        act(() => {
+          caster.dispatchEvent(
+            Object.assign(new Event("message"), {
+              data: JSON.stringify({ type: "scorch-host", room: "gone", hostKey: "a".repeat(22) })
+            })
+          );
+        });
+        expect(await screen.findByRole("heading", { name: "This game has ended." }, FIND)).toBeInTheDocument();
+        await vi.waitFor(
+          () => expect(JSON.parse(caster.sent.at(-1)!)).toMatchObject({ problem: "This game has ended." }),
+          FIND
+        );
+      } finally {
+        Reflect.deleteProperty(navigator, "presentation");
+      }
     });
 
     it("on the TV, shows nothing to press, and does what the computer that cast it asks", async () => {

@@ -9,7 +9,8 @@ import { CastIcon } from "./Icons";
 import PlayerList from "./PlayerList";
 import QrCode from "./QrCode";
 import SoundControls from "./SoundControls";
-import Standings from "./Standings";
+import Standings, { gameOutcome } from "./Standings";
+import { TeamName } from "./TeamMark";
 import SystemMenu from "./SystemMenu";
 import ViewTop from "./ViewTop";
 
@@ -18,6 +19,10 @@ interface Props {
   state: RoomState | null;
   /** The token of joining the room. */
   token: string | null;
+  /** Whether the TV is connected to the server. */
+  connected: boolean;
+  /** Why the TV is no longer the screen of the room, e.g. the game has ended. */
+  problem: string | null;
   /** Asks the TV to do something, as the screen of the room. */
   onCommand: (command: CastCommand) => void;
   onStop: () => void;
@@ -27,7 +32,7 @@ interface Props {
  * The computer that casts the big screen to a TV, while it casts: nobody can press anything on the TV, so all that
  * the big screen has to press is here. The computer does not play: the players join with their phones.
  */
-export default function CastRemote({ state, token, onCommand, onStop }: Props) {
+export default function CastRemote({ state, token, connected, problem, onCommand, onStop }: Props) {
   const joinUrl = token && toUrl({ view: "join", token });
   const players = state?.players ?? [];
   const teams = state ? teamsInPlay(state.settings.teams, players) !== "none" : false;
@@ -41,7 +46,35 @@ export default function CastRemote({ state, token, onCommand, onStop }: Props) {
         ? `Round ${state.round} of ${state.settings.rounds}`
         : phase === "shop"
           ? `The shop is open. Round ${state.round + 1} of ${state.settings.rounds} starts when everyone is ready.`
-          : "The game is over.";
+          : null;
+  // At the end, the same as the TV says: the winner, the team that won, or a draw
+  const outcome = state && phase === "finished" ? gameOutcome(players, state.settings) : null;
+  const ending =
+    outcome && outcome.team !== null ? (
+      <>
+        <TeamName team={outcome.team} /> wins the game
+      </>
+    ) : outcome?.winner ? (
+      `${outcome.winner.name} wins the game`
+    ) : (
+      "It's a draw!"
+    );
+
+  // The TV shows the same: the remote control has nothing left to do but stop casting
+  if (problem) {
+    return (
+      <section className="view">
+        <h2>{problem}</h2>
+        <p>
+          <a href="#/">Start a new game</a>
+        </p>
+        <button className="button button--pictured" onClick={onStop}>
+          <CastIcon connected />
+          Stop casting
+        </button>
+      </section>
+    );
+  }
 
   return (
     <section className="view screen big-screen">
@@ -64,7 +97,7 @@ export default function CastRemote({ state, token, onCommand, onStop }: Props) {
           }
         />
         <p className="note" role="status">
-          {status}
+          {connected ? (status ?? ending) : "The TV lost its connection to the server. Reconnecting…"}
         </p>
         {state && phase === "lobby" && (
           <PlayerList

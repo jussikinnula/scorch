@@ -48,7 +48,7 @@ describe("casting the screen", () => {
     const state = { phase: "lobby" } as RoomState;
     started.dispatchEvent(message({ type: "scorch-state", state, token: "tok" }));
     started.dispatchEvent(Object.assign(new Event("message"), { data: "not json" }));
-    expect(onState.mock.calls).toEqual([[{ state, token: "tok" }]]);
+    expect(onState.mock.calls).toEqual([[{ state, token: "tok", connected: true, problem: null }]]);
 
     sendToTv({ type: "kick", id: 2 });
     expect(started.sent[1]).toEqual({ type: "scorch-command", command: { type: "kick", id: 2 } });
@@ -83,9 +83,10 @@ describe("casting the screen", () => {
 
     // The room is told to every computer that is connected
     const state = { phase: "playing" } as RoomState;
-    sendToCaster({ state, token: null });
-    expect(first.sent).toEqual([{ type: "scorch-state", state, token: null }]);
-    expect(later.sent).toEqual([{ type: "scorch-state", state, token: null }]);
+    const told = { state, token: null, connected: false, problem: "This game has ended." };
+    sendToCaster(told);
+    expect(first.sent).toEqual([{ type: "scorch-state", ...told }]);
+    expect(later.sent).toEqual([{ type: "scorch-state", ...told }]);
 
     stop();
     later.dispatchEvent(message({ type: "scorch-command", command: { type: "lobby" } }));

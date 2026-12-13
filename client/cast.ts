@@ -54,8 +54,13 @@ type ToTv = { type: "scorch-host"; room: string; hostKey: string } | { type: "sc
 
 /** What the TV tells the computer: the room as it shows it, for the remote control. */
 export interface CastState {
-  state: RoomState;
+  /** Null before the TV has the room. */
+  state: RoomState | null;
   token: string | null;
+  /** Whether the TV is connected to the server. */
+  connected: boolean;
+  /** Why the TV cannot be the screen of the room, in the words it shows, e.g. when the game has ended. */
+  problem: string | null;
 }
 
 type ToComputer = { type: "scorch-state" } & CastState;
@@ -115,8 +120,13 @@ export async function castScreen(screenUrl: string, room: string, hostKey: strin
   });
   connection.addEventListener("message", (event) => {
     const message = parse<ToComputer>(event);
-    if (message?.type === "scorch-state" && message.state)
-      handlers.onState({ state: message.state, token: message.token ?? null });
+    if (message?.type === "scorch-state")
+      handlers.onState({
+        state: message.state ?? null,
+        token: message.token ?? null,
+        connected: message.connected !== false,
+        problem: message.problem ?? null
+      });
   });
   const send = () => connection.send(JSON.stringify({ type: "scorch-host", room, hostKey } satisfies ToTv));
   if (connection.state === "connected") send();

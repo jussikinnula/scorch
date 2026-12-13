@@ -111,10 +111,11 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
       onCommand: (wanted) => command.current(wanted)
     });
   }, [room, receiver]);
-  // On the TV: the computer that cast this page is told how the room is, for its remote control
+  // On the TV: the computer that cast this page is told how the room is, for its remote control. That includes a
+  // lost connection and a game that has ended, e.g. when the server was restarted: the computer cannot see the TV
   useEffect(() => {
-    if (receiver && state) sendToCaster({ state, token });
-  }, [receiver, state, token]);
+    if (receiver) sendToCaster({ state, token, connected: api.connected, problem: problem ? PROBLEMS[problem] : null });
+  }, [receiver, state, token, api.connected, problem]);
 
   // While casting, the sound of this computer is played on the TV: its choices are sent there when they change
   const sound = useSound();
@@ -174,6 +175,8 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
       <CastRemote
         state={remote?.state ?? state}
         token={remote?.token ?? token}
+        connected={remote?.connected ?? true}
+        problem={remote?.problem ?? null}
         onCommand={sendToTv}
         onStop={() => {
           stopCasting();
