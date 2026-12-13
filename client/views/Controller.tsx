@@ -38,7 +38,7 @@ import { useBubbles } from "../hooks/useBubbles";
 import { useCountdown } from "../hooks/useCountdown";
 import { useThrottled } from "../hooks/useThrottled";
 import { useForAWhile } from "../hooks/useForAWhile";
-import { leaveNotice } from "../notice";
+import { leaveNotice, RESTARTED } from "../notice";
 import { navigate } from "../routes";
 import { Ending, trackOf } from "../sound/music";
 import { useMusic } from "../sound/sound";
@@ -91,11 +91,12 @@ export interface Targeting {
 const SHIELDS = ACCESSORIES.filter((accessory) => accessory.kind === "shield");
 
 /** Why this device cannot be a controller of the room. */
-type Problem = "not-player" | "no-room" | "replaced";
+type Problem = "not-player" | "no-room" | "restarted" | "replaced";
 
 const PROBLEMS: Record<Problem, string> = {
   "not-player": "You are not in this game.",
   "no-room": "This game has ended.",
+  restarted: RESTARTED,
   replaced: "You are playing in another tab or on another device."
 };
 
@@ -219,8 +220,8 @@ export default function Controller({
     stopped.current = true;
     if (forget && !localPlayerKey) savePlayerKey(room, null);
     // An online game that is gone leaves nothing to look at: back to where the games are chosen
-    if (online && reason === "no-room") {
-      leaveNotice("That game has ended.");
+    if (online && (reason === "no-room" || reason === "restarted")) {
+      leaveNotice(reason === "restarted" ? RESTARTED : "That game has ended.");
       return navigate({ view: "online" }, true);
     }
     setProblem(reason);
@@ -279,7 +280,7 @@ export default function Controller({
       showBubble(message.id, message.text);
     } else if (message.type === "error") {
       if (message.code === "replaced") stop("replaced", false);
-      else if (message.code === "no-room") stop("no-room");
+      else if (message.code === "no-room") stop(api.restarted ? "restarted" : "no-room");
       else if (message.code === "no-session") stop("not-player");
     }
   });

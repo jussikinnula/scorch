@@ -23,6 +23,7 @@ import ThemeButton from "../components/ThemeButton";
 import { formatCode } from "../code";
 import { toUrl } from "../routes";
 import AdBanner from "../components/AdBanner";
+import { RESTARTED } from "../notice";
 import { loadHostKey, saveHostKey } from "../session";
 import ViewTop from "../components/ViewTop";
 
@@ -34,11 +35,12 @@ interface Props {
 }
 
 /** Why this device cannot be the screen of the room. */
-type Problem = "not-host" | "no-room" | "replaced";
+type Problem = "not-host" | "no-room" | "restarted" | "replaced";
 
 const PROBLEMS: Record<Problem, string> = {
   "not-host": "This device is not the screen of this game.",
   "no-room": "This game has ended.",
+  restarted: RESTARTED,
   replaced: "This game is now shown on another screen or in another tab."
 };
 
@@ -85,7 +87,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
       else if (message.re === "host" && message.code === "no-session") stop("not-host");
       else if (message.re === "host" && message.code === "no-room") {
         saveHostKey(room, null);
-        stop("no-room");
+        stop(api.restarted ? "restarted" : "no-room");
       }
     }
   });

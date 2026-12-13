@@ -80,7 +80,7 @@ The frontend and the backend are deployed separately: the frontend is a static s
 - `.github/workflows/ci.yml` runs lint, format, typecheck and the tests.
 - `.github/workflows/deploy-frontend.yml` builds the frontend of production from `main` and publishes it by GitHub Pages of this repository straight from the build (the environment `github-pages`).
 - `.github/workflows/deploy-preview.yml` builds the preview of each pull request and pushes it to `pr-N/` of the repository `jussikinnula/scorch-previews`, whose own Pages publishes it at `https://previews.scorch.mobile/pr-N/`; it is removed when the pull request closes. The workflow tells GitHub of each preview (the environment `preview`), so that a pull request shows its preview with a link.
-- `.github/workflows/deploy-api.yml` deploys the backend to Render.com from `main`, when the backend has changed (`server`, `shared`, the dependencies, `render.yaml` or the workflow itself).
+- `.github/workflows/deploy-api.yml` deploys the backend to Render.com from `main`, when what the server runs has changed since the commit that is live there (`server` and `shared` without their tests, the dependencies, `tsconfig.server.json`, `.node-version` or `render.yaml`; see `tools/server-changed.mjs`). The version in `package.json` alone is not a change: every pull request raises it, and a deploy ends the games in progress. Starting the workflow by hand always deploys.
 
 To set them up:
 

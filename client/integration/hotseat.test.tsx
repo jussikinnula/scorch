@@ -15,6 +15,7 @@ import App from "../App";
 import { defaultSettings, ROUND_PAUSE } from "../../shared/protocol";
 import { parseRoute } from "../routes";
 import { loadHostKey, loadPlayerKey, loadTank } from "../session";
+import { RESTARTED } from "../notice";
 
 // These tests run the real backend. The frontend is one end of a hotseat game, and bare clients
 // of the WebSocket API are the others.
@@ -397,6 +398,22 @@ describe("a hotseat game", () => {
         "href",
         `#/screen/${room}`
       );
+    });
+
+    it("tells that the game was lost to an update when the server is restarted for one", async () => {
+      await start();
+      const { port } = backend;
+      await backend.restart();
+      backend = await startBackend({ port, allowedOrigins: [window.location.origin, "http://localhost"] });
+      expect(await screen.findByRole("heading", { name: RESTARTED }, FIND)).toBeInTheDocument();
+    });
+
+    it("tells only that the game has ended when the server goes down without telling why", async () => {
+      await start();
+      const { port } = backend;
+      await backend.stop();
+      backend = await startBackend({ port, allowedOrigins: [window.location.origin, "http://localhost"] });
+      expect(await screen.findByRole("heading", { name: "This game has ended." }, FIND)).toBeInTheDocument();
     });
 
     it("tells when the device is not the screen of the room", async () => {
@@ -936,6 +953,14 @@ describe("a hotseat game", () => {
       await vi.waitFor(() => expect(parseRoute(window.location.hash)).toEqual({ view: "home" }), FIND);
       expect(loadPlayerKey(room)).toBeNull();
       await vi.waitFor(async () => expect((await host.next("room")).state.players).toEqual([]), FIND);
+    });
+
+    it("tells that the game was lost to an update when the server is restarted for one", async () => {
+      await joinAs("Ann");
+      const { port } = backend;
+      await backend.restart();
+      backend = await startBackend({ port, allowedOrigins: [window.location.origin, "http://localhost"] });
+      expect(await screen.findByRole("heading", { name: RESTARTED }, FIND)).toBeInTheDocument();
     });
 
     it("tells when there is no key for the room", async () => {

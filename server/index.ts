@@ -5,7 +5,7 @@ import path from "path";
 
 import { SOCKET_PATH } from "../shared/protocol";
 import { createApp } from "./app";
-import { parseOrigins } from "./socket";
+import { closeForRestart, parseOrigins } from "./socket";
 
 const port = process.env.PORT || 4101;
 // The frontend is deployed separately. The server can still serve a build of it, e.g. to try the whole app locally.
@@ -17,7 +17,7 @@ const limit = (name: string) => {
   return Number.isInteger(value) && value >= 1 ? value : undefined;
 };
 
-export const { server } = createApp({
+export const { server, sockets } = createApp({
   allowedOrigins: parseOrigins(process.env.ALLOWED_ORIGINS),
   // Behind the proxy of a host like Render, the address of a client is in a header the proxy writes
   trustProxy: process.env.TRUST_PROXY === "true",
@@ -39,4 +39,16 @@ server.listen(port, () => {
   console.info(`[server] Server is running at http://localhost:${port}`);
   console.info(`[server] WebSocket API is at ws://localhost:${port}${SOCKET_PATH}`);
   if (frontend) console.info(`[server] Serving the frontend from ${frontend}`);
+});
+
+/** How long the connections are given to close before the server stops anyway, in milliseconds. */
+const SHUTDOWN_TIME = 5000;
+
+// Render stops the old server with SIGTERM when a new one is live. Waiting for the games to end is no use: a
+// game lasts much longer than Render waits. The clients are told why instead, and connect to the new server.
+process.once("SIGTERM", () => {
+  console.info("[server] Stopping: the clients are told that the server is being updated");
+  closeForRestart(sockets);
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), SHUTDOWN_TIME).unref();
 });
