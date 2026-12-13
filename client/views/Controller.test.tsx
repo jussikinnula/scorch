@@ -542,3 +542,128 @@ describe("the choice to play again on the phone of a hotseat game", () => {
     expect(screen.queryByRole("button", { name: "Play again" })).toBeNull();
   });
 });
+
+describe("the time of one's own turn while a list covers the bar (issue 265)", () => {
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const player = (id: number, name: string): PlayerInfo => ({
+    id,
+    name,
+    connected: true,
+    wins: 0,
+    money: 5000,
+    score: 0,
+    interest: 0,
+    tank: "tank",
+    team: 0
+  });
+
+  /** Ann's page in a round, on her turn or on Bob's, with 30 s of it left: what it sent, and how it vibrated. */
+  const round = (mode: "online" | "hotseat", turn: number) => {
+    vi.useFakeTimers();
+    const vibrate = vi.fn();
+    vi.stubGlobal("navigator", { ...window.navigator, vibrate });
+    const listeners = new Set<(message: ServerMessage) => void>();
+    const sent: ClientMessage[] = [];
+    const api: Api = {
+      connected: true,
+      mismatch: null,
+      send: (message) => {
+        sent.push(message);
+        return true;
+      },
+      subscribe: (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      }
+    };
+    const state: RoomState = {
+      room: "test",
+      mode,
+      phase: "playing",
+      settings: defaultSettings(),
+      players: [player(0, "Ann"), player(1, "Bob")],
+      screen: mode === "hotseat",
+      round: 1,
+      turn: { player: turn, time: 30000 },
+      volley: null,
+      defense: null,
+      wind: 0,
+      walls: "none",
+      alive: [0, 1],
+      shop: null,
+      host: 0,
+      public: false,
+      startsIn: null,
+      again: null
+    };
+    render(<Controller api={api} room="test" online={mode === "online"} localPlayerKey="key" />);
+    const tell = (message: ServerMessage) => listeners.forEach((listener) => listener(message));
+    act(() => {
+      tell({ type: "joined", room: "test", id: 0, playerKey: "key" });
+      tell({ type: "room", state });
+      tell({ type: "aim", id: 0, angle: 90, power: 500 });
+      tell({ type: "energy", energy: 80, shield: 0 });
+      tell({
+        type: "weapons",
+        selected: "baby-missile",
+        counts: { missile: 2, battery: 1 },
+        parachutes: { deployed: true, threshold: 5 }
+      });
+    });
+    return { sent, vibrate };
+  };
+
+  it("shows the time left at the top of the open weapon list, and warns in red in the last ten seconds", () => {
+    for (const mode of ["online", "hotseat"] as const) {
+      const { vibrate } = round(mode, 0);
+      fireEvent.click(screen.getByRole("button", { name: "Weapon" }));
+      const list = screen.getByRole("radiogroup", { name: "Weapons" });
+      expect(screen.getByRole("timer", { name: "Time left" })).toHaveTextContent("Your turn · 30 s");
+      expect(list).toContainElement(screen.getByRole("timer", { name: "Time left" }));
+      expect(screen.getByRole("timer", { name: "Time left" })).not.toHaveClass("clock--hurry");
+      // Once for the turn that came; the warning has not come yet
+      expect(vibrate).toHaveBeenCalledTimes(1);
+      act(() => vi.advanceTimersByTime(20500));
+      const clock = screen.getByRole("timer", { name: "Time left" });
+      expect(clock).toHaveTextContent("Hurry! 10 s left");
+      expect(clock).toHaveClass("clock--hurry");
+      expect(screen.getByRole("status", { name: "Turn" })).toHaveClass(
+        mode === "online" ? "bar__turn--hurry" : "controller__turn--hurry"
+      );
+      // And the phone is felt once more, once
+      expect(vibrate).toHaveBeenCalledTimes(2);
+      act(() => vi.advanceTimersByTime(3000));
+      expect(vibrate).toHaveBeenCalledTimes(2);
+      cleanup();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("shows the time left at the top of the open inventory of an online game", () => {
+    round("online", 0);
+    fireEvent.click(screen.getByRole("button", { name: "Inventory" }));
+    const inventory = screen.getByRole("dialog", { name: "Inventory" });
+    expect(inventory).toContainElement(screen.getByRole("timer", { name: "Time left" }));
+    expect(screen.getByRole("timer", { name: "Time left" })).toHaveTextContent("Your turn · 30 s");
+  });
+
+  it("shows no time in the lists on someone else's turn", () => {
+    round("online", 1);
+    fireEvent.click(screen.getByRole("button", { name: "Weapon" }));
+    expect(screen.queryByRole("timer")).toBeNull();
+  });
+
+  it("sends a weapon chosen in the list at once, not when the list closes: one chosen at the last moment is not lost", () => {
+    const { sent } = round("hotseat", 0);
+    act(() => vi.advanceTimersByTime(29500));
+    fireEvent.click(screen.getByRole("button", { name: "Weapon" }));
+    fireEvent.click(screen.getByText("Missile"), { detail: 1 });
+    expect(sent.filter((message) => message.type === "weapon")).toEqual([{ type: "weapon", weapon: "missile" }]);
+  });
+});

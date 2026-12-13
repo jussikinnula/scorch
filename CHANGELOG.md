@@ -12,6 +12,13 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.88.1 – 2026-12-13
+
+### Fixed
+
+- The time left of your turn is shown at the top of the weapon list and the inventory, which cover the bar on a phone, so the turn no longer runs out unseen.
+- In the last 10 seconds of your turn the time turns red and the phone vibrates once more.
+
 ## 0.88.0 – 2026-12-13
 
 ### Added

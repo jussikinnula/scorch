@@ -5202,6 +5202,41 @@ body {
   }
 }
 
+/* The time left of one's own turn at the top of the weapons and the inventory, which cover the bar that tells it.
+   It stays at the top while the list scrolls, and spans both columns of the list on a phone held sideways. */
+.clock {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  grid-column: 1 / -1;
+  margin: 0 0 2px;
+  padding: 0.35em 0.6em;
+  border-radius: var(--ui-radius-small);
+  background: var(--ui-turn);
+  color: var(--ui-turn-text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.ask__plate .clock {
+  position: static;
+  margin-bottom: 0.6rem;
+}
+
+/* The last seconds of one's own turn are red, in the lists and in the lamp of the turn, in both looks */
+:root .clock--hurry,
+:root
+  :is(
+    .bar .bar__turn--mine.bar__turn--hurry,
+    .online .bar .bar__turn--mine.bar__turn--hurry,
+    .controller__turn--mine.controller__turn--hurry
+  ) {
+  background: #d12a1f;
+  color: #fff;
+}
+
 /* The icons of the weapons are drawn in black, as in the original: on a dark face each has a chip of the grey of
    the original under it */
 :root[data-theme="night"] :is(.shop__items li > .icon, .arms__button > .icon, .arms__option > .icon, .gear .icon) {
