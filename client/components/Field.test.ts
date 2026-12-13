@@ -267,7 +267,7 @@ describe("sinkTanks", () => {
 });
 
 describe("eraseTraces", () => {
-  const line = (points: [number, number][]) => ({ owner: 0, smoke: true, points: points.map(([x, y]) => ({ x, y })) });
+  const line = (points: [number, number][]) => ({ owner: 0, points: points.map(([x, y]) => ({ x, y })) });
 
   it("takes away the points an explosion covers, and the trace goes on after a gap", () => {
     const traces = new Map([
@@ -392,13 +392,11 @@ describe("traceLines", () => {
 });
 
 describe("traceLook", () => {
-  it("draws the trace of a shot as a thin solid line, and only smoke as a thick one that shows through", () => {
+  it("draws the trace of a shot as a thin solid line", () => {
     expect(traceLook({ owner: 1 }, 1)).toMatchObject({ width: 2, alpha: 1 });
     // On a big screen a pixel of the original is more than two of the field
     expect(traceLook({ owner: 1 }, 3)).toMatchObject({ width: 3, alpha: 1 });
-    expect(traceLook({ owner: 1, smoke: true }, 1)).toMatchObject({ width: 5, alpha: 0.55 });
     expect(traceLook({ owner: 1, part: 2 }, 1)).toMatchObject({ width: 2, alpha: 1 });
-    expect(traceLook({ owner: 1 }, 1).color).toBe(traceLook({ owner: 1, smoke: true }, 1).color);
   });
 });
 

@@ -80,8 +80,6 @@ export interface Action {
 
 export interface Trace {
   owner: number;
-  /** The thick trace of a Smoke Tracer. */
-  smoke?: boolean;
   /** Which of the bombs that a weapon threw this is the trace of, if it is of one. */
   part?: number;
   /** When its projectile was first seen to be gone, on the clock of performance.now(). */
@@ -1698,12 +1696,11 @@ export function sweepPartTraces(action: Pick<Action, "traces" | "explosions">, f
  */
 /**
  * How a trace is drawn: its colour, its width in pixels of the field and how much shows through it.
- * Smoke is thick and thin at once: easy to see, and what is behind it shows through. The trace of a
- * thrown bomb is a thin pale line. Any other trace is a thin line in the colour of the one who fired:
- * in the original it is a dot for each step of the flight, which make a line a pixel wide.
+ * The trace of a thrown bomb is a thin pale line. Any other trace, that of a Smoke Tracer too, is a
+ * thin line in the colour of the one who fired: in the original it is a dot for each step of the
+ * flight, which make a line a pixel wide.
  */
-export function traceLook(trace: Pick<Trace, "owner" | "smoke" | "part">, minDot: number) {
-  if (trace.smoke) return { color: playerColor(trace.owner), width: 5, alpha: 0.55 };
+export function traceLook(trace: Pick<Trace, "owner" | "part">, minDot: number) {
   if (trace.part !== undefined) return { color: PART_TRACE_COLOR, width: 2, alpha: 1 };
   return { color: playerColor(trace.owner), width: Math.max(2, minDot), alpha: 1 };
 }

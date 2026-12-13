@@ -298,7 +298,7 @@ controller                          server
   - Earth Disrupter: where it lands, all the dirt that hangs in the air falls, everywhere on the field (`terrain` with only `settle`). It destroys nothing. It matters in a game with `suspendDirt` above 0.
   - Dirt Charge: as a Riot Charge, but it throws a wedge of dirt where the turret points instead of destroying one. The dirt then falls. With `extraDirt` in the `field` the wedge reaches half as far again.
   - Riot Charge, Riot Blast: not a projectile. It destroys a wedge of dirt from the end of the turret, the way the turret points, for digging oneself out. It is in `shots` for one telling, at the turret, and the change comes as `terrain` at once; the power of the shot does not matter.
-  - Tracer, Smoke Tracer: flies and does nothing. Both leave a trace on the field for the round; that of a Tracer is a thin line, that of a Smoke Tracer a thick one that shows what is behind it.
+  - Tracer, Smoke Tracer: flies and does nothing. Both leave a trace on the field for the round, a thin line in the colour of the tank, as any other trace.
   - Baby Roller, Roller, Heavy Roller: where it lands it starts to roll like a ball, faster downhill and slower uphill, and explodes when it reaches a tank or stops in a valley (or after six seconds). One that comes down on a tank explodes at once. A rolling projectile is in `shots` like one in the air.
 
 ### Money and the shop
