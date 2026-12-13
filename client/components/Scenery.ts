@@ -2,6 +2,7 @@ import { Scenery } from "../../shared/protocol";
 import { createRandom } from "../../shared/sim/random";
 import { dirtPalette, dirtShades } from "./dirtTexture";
 import { MOUNTAIN_PALETTES, mountainShades } from "./mountainPicture";
+import { CLOUD_BAND, CloudLook, CloudPicture, FLASH_PLACES, paintCloud } from "./stormCloud";
 
 /** The height of the playing area of the original in 640x480, to which its skies were measured. */
 const ORIGINAL_HEIGHT = 440;
@@ -346,7 +347,8 @@ export function drawScenery(
   top: number,
   width: number,
   height: number,
-  scenery: Scenery = { sky: "sunset", ground: "earth", seed: 0 }
+  scenery: Scenery = { sky: "sunset", ground: "earth", seed: 0 },
+  cloud: CloudLook = "now"
 ) {
   const { sky, seed } = scenery;
   const random = createRandom(seed);
@@ -399,10 +401,67 @@ export function drawScenery(
     const bands: [number, string][] = [];
     for (let i = 0; i * 49 < ORIGINAL_HEIGHT; i++) bands.push([i * 49, hex(32 - i * 4, 32 - i * 4, 154 - i * 4)]);
     drawGradient(context, left, top, width, height, bandStops(bands));
-    // A band of cloud at the top, black at the edge of the field and lighter down to its edge, a gentle wave
-    drawCloud(context, left, top, width, unit, stormKnots(random), seed);
+    // A band of cloud at the top, black at the edge of the field and lighter down to its edge, a gentle wave; or a
+    // generative cloud of our own (issue 243)
+    const [across, down] = deviceScale(context);
+    const painted = cloud === "now" ? null : cloudPicture(seed, cloud, width * across, height * down);
+    if (painted) {
+      context.save();
+      context.translate(left, top);
+      context.scale(1 / across, 1 / down);
+      context.drawImage(painted.cloud, 0, 0);
+      context.restore();
+    } else drawCloud(context, left, top, width, unit, stormKnots(random), seed);
   }
   return dirtColor(scenery);
+}
+
+/** The clouds that were painted, by their seed, look and size: a cloud is painted once for a round. */
+const clouds = new Map<string, CloudPicture>();
+
+/**
+ * The picture of the cloud of a storm for a field of a size in pixels of the screen, and of the light of a flash
+ * inside it at each of FLASH_PLACES places, or null where there is no canvas. Painted once for a round and size: the
+ * sky and the flashes of the field share it.
+ */
+export function cloudPicture(seed: number, look: CloudLook, width: number, height: number): CloudPicture | null {
+  if (typeof document === "undefined" || typeof ImageData === "undefined") return null;
+  const [wide, high] = [Math.round(width), Math.round(height)];
+  const key = `${seed} ${look} ${wide} ${high}`;
+  const made = clouds.get(key);
+  if (made) return made;
+  const unit = high / ORIGINAL_HEIGHT;
+  let painted: CloudPicture;
+  if (look === "now") {
+    // The measured cloud, with the light of a flash made from its shape
+    const cloud = document.createElement("canvas");
+    cloud.width = Math.max(1, wide);
+    cloud.height = Math.max(1, Math.ceil(CLOUD_BAND * unit));
+    const context = cloud.getContext("2d");
+    if (!context) return null;
+    drawCloud(context, 0, 0, wide, unit, stormKnots(createRandom(seed)), seed);
+    const random = createRandom(seed ^ 0xf1a5);
+    const flashes = Array.from({ length: FLASH_PLACES }, (_, k) => {
+      const light = document.createElement("canvas");
+      light.width = cloud.width;
+      light.height = cloud.height;
+      const paint = light.getContext("2d")!;
+      paint.drawImage(cloud, 0, 0);
+      paint.globalCompositeOperation = "source-in";
+      const [x, y] = [((k + 0.2 + random() * 0.6) / FLASH_PLACES) * wide, (8 + random() * 10) * unit];
+      const glow = paint.createRadialGradient(x, y, 0, x, y, 45 * unit);
+      glow.addColorStop(0, "rgb(220, 215, 255)");
+      glow.addColorStop(0.45, "rgba(170, 165, 230, 0.45)");
+      glow.addColorStop(1, "rgba(120, 120, 200, 0)");
+      paint.fillStyle = glow;
+      paint.fillRect(0, 0, light.width, light.height);
+      return light;
+    });
+    painted = { cloud, flashes };
+  } else painted = paintCloud(look, seed, wide, unit);
+  if (clouds.size > 6) clouds.delete(clouds.keys().next().value!);
+  clouds.set(key, painted);
+  return painted;
 }
 
 /** The pictures of the dirt that were made, by their mountain or colour, seed and size: a picture is made once for a round. */

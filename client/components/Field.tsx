@@ -41,6 +41,7 @@ import { playerColor } from "../colors";
 import { drawBarrels, drawTankBody } from "../tanks";
 import { drawFlash, Flash, followFlash } from "./nukeFlash";
 import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
+import { boltLines, BoltLook, drawBolt, drawStorm, STORM_NOW, StormLook } from "./storm";
 import { windText } from "./Wind";
 import { Bubbles } from "../hooks/useBubbles";
 
@@ -460,6 +461,11 @@ interface Props {
    * system: the field is then something to point at.
    */
   onPoint?: (point: FieldPoint) => void;
+  /**
+   * How the Stormy sky is drawn (issue 243), while its looks are tried on the page #/storm: the game draws the
+   * present cloud and bolt, with no rain and no flashes, until they are chosen.
+   */
+  storm?: StormLook;
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -536,9 +542,9 @@ const skies = new Map<string, { picture: HTMLCanvasElement; dirt: string }>();
  * The sky of a round on a canvas of its own, drawn once for the round and the size of the canvas: the terrain changes
  * with each explosion, and the background with it, but the sky does not, and its soft cloud is not cheap to draw.
  */
-function skyLayer(field: FieldState, width: number, height: number, layout: Layout) {
+function skyLayer(field: FieldState, width: number, height: number, layout: Layout, cloud: StormLook["cloud"]) {
   const { scale, left, top } = layout;
-  const key = `${JSON.stringify(field.scenery ?? null)} ${field.width} ${field.height} ${width} ${height} ${scale} ${left} ${top}`;
+  const key = `${JSON.stringify(field.scenery ?? null)} ${cloud} ${field.width} ${field.height} ${width} ${height} ${scale} ${left} ${top}`;
   const made = skies.get(key);
   if (made) return made;
   const picture = document.createElement("canvas");
@@ -553,7 +559,7 @@ function skyLayer(field: FieldState, width: number, height: number, layout: Layo
     context.clip();
   }
   const dirt = context
-    ? drawScenery(context, left, top, fieldWidth, fieldHeight, field.scenery)
+    ? drawScenery(context, left, top, fieldWidth, fieldHeight, field.scenery, cloud)
     : dirtColor(field.scenery ?? { seed: 0 });
   if (skies.size > 3) skies.delete(skies.keys().next().value!);
   const layer = { picture, dirt };
@@ -562,7 +568,7 @@ function skyLayer(field: FieldState, width: number, height: number, layout: Layo
 }
 
 /** Draws the sky and the terrain, which change rarely, to a canvas of their own to be copied on each redraw. */
-function drawBackground(field: FieldState, width: number, height: number, layout: Layout) {
+function drawBackground(field: FieldState, width: number, height: number, layout: Layout, cloud: StormLook["cloud"]) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -575,7 +581,7 @@ function drawBackground(field: FieldState, width: number, height: number, layout
   context.beginPath();
   context.rect(left, top, right - left, bottom - top);
   context.clip();
-  const sky = skyLayer(field, width, height, layout);
+  const sky = skyLayer(field, width, height, layout, cloud);
   context.drawImage(sky.picture, 0, 0);
   const dirt = sky.dirt;
 
@@ -1833,7 +1839,8 @@ function drawBeams(
   action: Action,
   now: number,
   minDot: number,
-  fieldWidth = FIELD_WIDTH
+  fieldWidth = FIELD_WIDTH,
+  bolt?: { look: BoltLook; soft: boolean; pixel: number; field: { width: number; height: number } }
 ) {
   action.beams = action.beams.filter(
     (beam) => now - beam.at < (beam.death ? DEATH_BEAM_TIME : beam.lightning ? LIGHTNING_TIME : BEAM_TIME)
@@ -1841,6 +1848,14 @@ function drawBeams(
   for (const beam of action.beams) {
     if (beam.death) {
       drawDeathBeam(context, beam, now);
+      continue;
+    }
+    if (beam.lightning && bolt && bolt.look !== "now") {
+      const lines =
+        bolt.look === "yellow"
+          ? lightningStrands(beam).map((points, strand) => ({ points, level: strand === 0 ? 0 : 1, width: 0.7 }))
+          : boltLines(beam, bolt.look);
+      drawBolt(context, beam, now - beam.at, LIGHTNING_TIME, bolt.look, lines, bolt.pixel, bolt.field, bolt.soft);
       continue;
     }
     if (beam.lightning) {
@@ -2382,13 +2397,15 @@ export default function Field({
   boxed = false,
   teams = false,
   mark = null,
-  onPoint
+  onPoint,
+  storm = STORM_NOW
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
     of: number[][];
     width: number;
     height: number;
+    cloud: StormLook["cloud"];
     picture: HTMLCanvasElement;
   } | null>(null);
   const tails = useRef(new Map<number, { x: number; y: number }[]>());
@@ -2402,8 +2419,22 @@ export default function Field({
   const flashed = useRef<Flash | null>(null);
   const { width, height } = useCanvasSize(canvas, boxed);
   // What to draw is kept where the drawing of each frame finds the latest of it
-  const scene = useRef({ field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams });
-  scene.current = { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams };
+  const scene = useRef({
+    field,
+    players,
+    bubbles,
+    action,
+    turn,
+    ready,
+    wind,
+    walls,
+    width,
+    height,
+    mark,
+    teams,
+    storm
+  });
+  scene.current = { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, storm };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
   const point = (event: React.MouseEvent<HTMLCanvasElement>) => {
@@ -2427,7 +2458,8 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams } = scene.current;
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, storm } =
+        scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
         tails.current.clear();
@@ -2438,12 +2470,19 @@ export default function Field({
 
       // The background is drawn again only when the terrain or the size of the window has changed
       const drawn = background.current;
-      if (!drawn || drawn.of !== field.terrain || drawn.width !== width || drawn.height !== height) {
+      if (
+        !drawn ||
+        drawn.of !== field.terrain ||
+        drawn.width !== width ||
+        drawn.height !== height ||
+        drawn.cloud !== storm.cloud
+      ) {
         background.current = {
           of: field.terrain,
           width,
           height,
-          picture: drawBackground(field, width, height, layout)
+          cloud: storm.cloud,
+          picture: drawBackground(field, width, height, layout, storm.cloud)
         };
       }
 
@@ -2456,6 +2495,20 @@ export default function Field({
       context.rect(0, 0, field.width, field.height);
       context.clip();
       const now = performance.now();
+      const soft = !!storm.soft || !!still?.matches;
+      // The storm's flashes, the light of its strikes and its rain, under everything that is on the field
+      drawStorm(
+        context,
+        field,
+        storm,
+        Date.now(),
+        now,
+        action?.beams ?? [],
+        LIGHTNING_TIME,
+        wind ?? field.wind,
+        layout.scale,
+        soft
+      );
       // The flash of a nuke lights the sky and the ground under what is on them, much softer when less motion is asked for
       flashed.current = followFlash(flashed.current, action?.explosions ?? [], now);
       drawFlash(context, flashed.current, now, field, !!still?.matches);
@@ -2482,7 +2535,12 @@ export default function Field({
       const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;
       if (action) {
         drawBurns(context, action, field.terrain, field.height, now, hasCeiling(field));
-        drawBeams(context, action, now, minDot, field.width);
+        drawBeams(context, action, now, minDot, field.width, {
+          look: storm.bolt,
+          soft,
+          pixel: 1 / layout.scale,
+          field
+        });
         drawAction(context, action, tails.current, now, minDot, field.bombIcon, field.scale, field.width);
       }
       if (mark) drawMark(context, mark, now, minDot);
