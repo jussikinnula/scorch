@@ -49,6 +49,7 @@ import {
   burntShade,
   dirtOutline,
   deflectorBars,
+  FIELD_FONT,
   labelLift,
   RING_INSIDE,
   RING_MIDDLE,
@@ -1263,5 +1264,11 @@ describe("the surface of the dirt", () => {
     expect(Number.isInteger(ys[0])).toBe(true);
     // The two columns of a slope meet at the same height
     expect(ys[1]).toBe(ys[4]);
+  });
+});
+
+describe("the font of the field", () => {
+  it("is Oxanium, as on the pages, with the font of the original behind it for the arrows it lacks", () => {
+    expect(FIELD_FONT).toBe('"Oxanium", "IBM VGA", ui-monospace, monospace');
   });
 });
