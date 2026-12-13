@@ -28,6 +28,16 @@ export const PROTOCOL_PARAMETER = "protocol";
 /** The path a client of this version connects to, e.g. /ws?protocol=2. */
 export const socketPath = () => `${SOCKET_PATH}?${PROTOCOL_PARAMETER}=${PROTOCOL_VERSION}`;
 
+/**
+ * The code the server closes every WebSocket with when it is stopped to be updated: "Service Restart" of
+ * RFC 6455. The rooms are in its memory alone, so the games are gone when the clients connect again, and
+ * a client that was closed with this code can say why instead of only that the game has ended.
+ *
+ * It is not a message, and the version is not raised for it: a client that does not know it sees a lost
+ * connection, as it did before, and a server that does not send it is not waited for.
+ */
+export const RESTART_CLOSE_CODE = 1012;
+
 // Limits. The server enforces them, and the frontend uses them to not send what would be refused.
 
 export const MIN_PLAYERS = 2;

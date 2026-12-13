@@ -3,6 +3,7 @@ import { AddressInfo } from "node:net";
 import WebSocket from "ws";
 
 import { AppOptions, createApp } from "../server/app";
+import { closeForRestart } from "../server/socket";
 import { ClientMessage, ServerMessage, socketPath } from "../shared/protocol";
 
 export interface Backend {
@@ -13,6 +14,8 @@ export interface Backend {
   connections: () => number;
   /** Stops the backend and cuts the connections to it, like a server that goes down. */
   stop: () => Promise<void>;
+  /** Stops the backend as Render stops it for an update: the clients are told why before the connections are cut. */
+  restart: () => Promise<void>;
 }
 
 /**
@@ -27,17 +30,24 @@ export async function startBackend(options: AppOptions & { port?: number } = {})
     server.listen(port, "127.0.0.1", resolve);
   });
   const listening = (server.address() as AddressInfo).port;
+  const stop = () =>
+    new Promise<void>((resolve) => {
+      sockets.clients.forEach((client) => client.terminate());
+      server.close(() => resolve());
+      server.closeAllConnections();
+    });
 
   return {
     url: `http://127.0.0.1:${listening}`,
     port: listening,
     connections: () => sockets.clients.size,
-    stop: () =>
-      new Promise<void>((resolve) => {
-        sockets.clients.forEach((client) => client.terminate());
-        server.close(() => resolve());
-        server.closeAllConnections();
-      })
+    stop,
+    restart: async () => {
+      closeForRestart(sockets);
+      // The closing handshake is waited for, so that the clients get the code before the connections are cut
+      while (sockets.clients.size > 0) await new Promise((resolve) => setTimeout(resolve, 5));
+      await stop();
+    }
   };
 }
 

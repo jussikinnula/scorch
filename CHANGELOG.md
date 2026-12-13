@@ -12,6 +12,16 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.84.3 – 2026-12-13
+
+### Changed
+
+- When the server is updated in the middle of a game, the screen and the phones say so, instead of only that the game has ended.
+
+### Fixed
+
+- Games are no longer ended by updates of the game that do not change the server: the server is restarted only when it has changed.
+
 ## 0.84.2 – 2026-12-13
 
 ### Fixed

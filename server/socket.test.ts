@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 
-import { PROTOCOL_VERSION, socketPath } from "../shared/protocol";
+import { PROTOCOL_VERSION, RESTART_CLOSE_CODE, socketPath } from "../shared/protocol";
 import { Backend, startBackend } from "../test/backend";
 import { IncomingMessage } from "http";
 
@@ -157,6 +157,17 @@ describe("the WebSocket API", () => {
         { type: "pong" }
       ]);
     }
+  });
+
+  it("tells the clients that it is being updated when it is stopped for that", async () => {
+    backend = await startBackend();
+    const socket = new WebSocket(`${backend.url.replace("http", "ws")}${socketPath()}`, { origin: ORIGIN });
+    await new Promise((resolve) => socket.once("message", resolve));
+    const closed = new Promise<[number, string]>((resolve) =>
+      socket.once("close", (code, reason) => resolve([code, String(reason)]))
+    );
+    await backend.restart();
+    expect(await closed).toEqual([RESTART_CLOSE_CODE, "The server is being updated"]);
   });
 
   it("refuses other origins and other paths", async () => {
