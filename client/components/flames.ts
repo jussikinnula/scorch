@@ -2,18 +2,12 @@ import { BURN_TIME } from "../../shared/sim/shots";
 import { groundAt, Terrain } from "../../shared/sim/terrain";
 
 /**
- * The looks of the flames of Napalm and Hot Napalm that are tried on the page #/flames (issue 244), beside the
- * flames the game has now ("now", drawn in Field.tsx). Each of them is lower than now: about as high over a pool as
- * the flames of the original, 13 to 21 of its pixels (docs/ORIGINAL.md, "Napalm").
- *
- * - lower: the flames of now, only lower, and calmer.
- * - tongues: tongues of flame side by side, each with a hot core and cooler tips, that flicker and lick upwards
- *   over the burning liquid, and die down at the end.
- * - embers: the tongues, with sparks that fly up, darker smoke that drifts on a moment after the fire, and the
- *   glow of the fire on what is around it.
- * - steady: the tongues standing still as in the original: they rise and then only shimmer.
+ * How Napalm and Hot Napalm burn (issue 244, look C of the trial "Embers", which Jussi chose): tongues of flame over
+ * the burning liquid, with a hot core and cooler tips, that flicker and lick upwards and die down at the end; sparks
+ * that fly up; the glow of the fire on what is around it; and dark smoke that drifts on a moment after the fire is
+ * out. The flames are about as high as those of the original over a pool, 13 to 21 of its pixels (docs/ORIGINAL.md,
+ * "Napalm"). Everything follows from the fire as it is told and the time since, so it is the same on every screen.
  */
-export type FlameLook = "now" | "lower" | "tongues" | "embers" | "steady";
 
 /** What burns, as the field is told it (Action.burns in Field.tsx). */
 export interface Burn {
@@ -28,7 +22,7 @@ export interface Burn {
 const RISE = 200;
 /** From what part of its time the fire dies down, to nothing at its end. Our own value. */
 const DIE_FROM = 0.6;
-/** How long the smoke and the sparks of the look "embers" are seen after the fire is out, in milliseconds. */
+/** How long the smoke is seen after the fire is out, in milliseconds. Our own value: the burning itself ends as before. */
 export const LINGER = 900;
 
 /** A number from 0 up to 1 that looks like chance but is always the same for the same number. */
@@ -198,7 +192,7 @@ function glowPicture(palette: Palette) {
 
 /**
  * How a tongue flickers right now, from about 0 to 1: two waves of its own pace and moment, and now and then a lick
- * that stretches it. In a calm fire (less motion asked for, or the look "steady") it only breathes, slowly.
+ * that stretches it. In a calm fire (less motion asked for) it only breathes, slowly.
  */
 export function flicker(seed: number, time: number, calm: boolean) {
   const pace = 0.006 + 0.008 * chance(seed * 1.3);
@@ -230,7 +224,7 @@ function standing(burn: Burn, terrain: Terrain, height: number, ceiling: boolean
 }
 
 /**
- * Draws what burns on the ground in one of the looks other than that of now.
+ * Draws what burns on the ground.
  *
  * @param calm Less motion: the flames only breathe, and nothing flies from them.
  */
@@ -241,7 +235,6 @@ export function drawFlames(
   height: number,
   now: number,
   ceiling: boolean,
-  look: Exclude<FlameLook, "now">,
   calm: boolean
 ) {
   for (const burn of burns) {
@@ -249,67 +242,20 @@ export function drawFlames(
     const columns = standing(burn, terrain, height, ceiling);
     if (columns.length === 0) continue;
     const palette = paletteOf(burn.weapon);
-    if (look === "lower") {
-      if (time < BURN_TIME) drawLower(context, columns, burn, time, palette, calm);
-      continue;
-    }
     const strength = fireStrength(time);
-    const still = calm || look === "steady";
-    if (look === "embers" && strength > 0) drawGlow(context, columns, palette, strength);
     if (strength > 0) {
-      drawBed(context, columns, palette, strength, time, still);
-      drawTongues(context, columns, burn, palette, strength, time, still);
+      drawGlow(context, columns, palette, strength);
+      drawBed(context, columns, palette, strength, time, calm);
+      drawTongues(context, columns, burn, palette, strength, time, calm);
     }
-    if (look === "embers" && !calm) {
+    if (!calm) {
       drawSparks(context, columns, burn, time);
-      drawSmoke(context, columns, burn, palette, time, true);
-    } else if (look === "tongues" && !calm && strength > 0) drawSmoke(context, columns, burn, palette, time, false);
+      drawSmoke(context, columns, burn, palette, time);
+    }
   }
 }
 
 type Column = ReturnType<typeof standing>[number];
-
-/** The look "lower": the layers of the flames of now, lower and with a calmer flicker, and no smoke. */
-function drawLower(
-  context: CanvasRenderingContext2D,
-  columns: Column[],
-  burn: Burn,
-  time: number,
-  palette: Palette,
-  calm: boolean
-) {
-  const rise = Math.min(1, time / RISE);
-  const end = Math.min(1, ((BURN_TIME - time) / BURN_TIME) * 10);
-  const tops = columns.map(({ x, even }) => {
-    // Tongues of about 13 columns, each its own flicker, smoothly from a column to the next
-    const place = x / 13;
-    const tongue = Math.floor(place);
-    const shape = 0.55 + 0.45 * Math.sin(Math.PI * (place - tongue)) ** 2;
-    const a = flicker(tongue * 7 + burn.id, time, calm);
-    const b = flicker(tongue * 7 + 7 + burn.id, time, calm);
-    const sway = a + (b - a) * (place - tongue);
-    return lowFlame(even) * shape * (0.65 + 0.4 * sway) * Math.min(rise, end);
-  });
-  const layers: [number, string][] = [
-    [1, palette.outer],
-    [0.62, palette.middle],
-    [0.3, palette.core]
-  ];
-  for (const [part, colour] of layers) {
-    context.fillStyle = colour;
-    context.globalAlpha = 0.92;
-    context.beginPath();
-    context.moveTo(columns[0].x, columns[0].ground + 1);
-    columns.forEach(({ x, ground, surface }, index) =>
-      context.lineTo(x + 0.5, ground + (surface - ground - tops[index]) * part)
-    );
-    for (let index = columns.length - 1; index >= 0; index--)
-      context.lineTo(columns[index].x + 1, columns[index].ground + 1);
-    context.closePath();
-    context.fill();
-  }
-  context.globalAlpha = 1;
-}
 
 /** The burning liquid itself: deep orange as deep as it lies, with a hot bright skin on top that flickers a little. */
 function drawBed(
@@ -414,30 +360,41 @@ function drawGlow(context: CanvasRenderingContext2D, columns: Column[], palette:
 }
 
 /**
- * Sparks that fly up from the fire, each from a place and at a moment of its own, and go out as they rise. No new
- * ones start as the fire dies, and the last are gone a moment after it.
+ * Where a spark of a fire is at a time since the fire was told (in milliseconds): how far through its life it is
+ * (from 0 to 1), how high it has risen and how far it has drifted, in pixels, and from what part of the fire (from 0
+ * to 1) it flew. Null when it is not in the air. Each spark starts again and again while the fire is strong, from a
+ * place and at a moment of its own; none starts as the fire dies, and the last are gone a moment after it.
  */
+export function sparkAt(seed: number, time: number) {
+  const life = 450 + 450 * chance(seed * 1.9);
+  const period = life + 200 * chance(seed * 2.3);
+  const offset = period * chance(seed * 3.7);
+  const start = Math.floor((time - offset) / period) * period + offset;
+  if (start < 0 || start > BURN_TIME * 0.7) return null;
+  const age = (time - start) / life;
+  if (age < 0 || age >= 1) return null;
+  return {
+    age,
+    rise: (25 + 45 * chance(seed * 5.1)) * age * (2 - age),
+    drift: Math.sin(age * 6 + seed) * 3 + (chance(seed * 6.7) - 0.5) * 12 * age,
+    from: chance(seed * 4.3 + Math.floor(start))
+  };
+}
+
+/** The sparks that fly up from a fire: one for every 6 columns of it. */
 function drawSparks(context: CanvasRenderingContext2D, columns: Column[], burn: Burn, time: number) {
   const count = Math.ceil(columns.length / 6);
   context.globalCompositeOperation = "lighter";
   for (let spark = 0; spark < count; spark++) {
-    const seed = burn.id * 31 + spark;
-    const life = 450 + 450 * chance(seed * 1.9);
-    // When this spark last started: it starts again and again while the fire is strong
-    const period = life + 200 * chance(seed * 2.3);
-    const start = Math.floor((time - period * chance(seed * 3.7)) / period) * period + period * chance(seed * 3.7);
-    if (start < 0 || start > BURN_TIME * 0.7) continue;
-    const age = (time - start) / life;
-    if (age < 0 || age >= 1) continue;
-    const from = columns[Math.floor(chance(seed * 4.3 + Math.floor(start)) * columns.length)];
+    const at = sparkAt(burn.id * 31 + spark, time);
+    if (!at) continue;
+    const from = columns[Math.floor(at.from * columns.length)];
     if (from.depth <= 0) continue;
-    const rise = (25 + 45 * chance(seed * 5.1)) * age * (2 - age);
-    const drift = Math.sin(age * 6 + seed) * 3 + (chance(seed * 6.7) - 0.5) * 12 * age;
-    const x = from.x + drift;
-    const y = from.surface - lowFlame(from.even) * 0.5 - rise;
-    context.globalAlpha = 1 - age;
-    context.fillStyle = age < 0.35 ? "#fff2a0" : age < 0.7 ? "#ff9a2a" : "#c8401a";
-    const size = 1.2 - 0.6 * age;
+    const x = from.x + at.drift;
+    const y = from.surface - lowFlame(from.even) * 0.5 - at.rise;
+    context.globalAlpha = 1 - at.age;
+    context.fillStyle = at.age < 0.35 ? "#fff2a0" : at.age < 0.7 ? "#ff9a2a" : "#c8401a";
+    const size = 1.2 - 0.6 * at.age;
     context.fillRect(x - size / 2, y - size / 2, size, size);
   }
   context.globalCompositeOperation = "source-over";
@@ -447,39 +404,48 @@ function drawSparks(context: CanvasRenderingContext2D, columns: Column[], burn: 
 /** A wisp of smoke rises from every this many columns of a fire. */
 const SMOKE_EVERY = 22;
 
+/** How many times a wisp of smoke is drawn along its way: where it is and where it was a moment ago, a curl. */
+const SMOKE_TRAIL = 5;
+
 /**
- * Smoke that rises from the tips of the flames, curls and thins out. Thick, it rises higher and drifts on a moment
- * after the fire is out.
+ * Where a wisp of smoke is at a time since the fire was told (in milliseconds), for each of its places along its
+ * trail: how high it has risen over the tips of the flames and how far it has curled aside, in pixels, how large it
+ * is and how thick. It rises, curls, grows and thins out, and then starts again; a wisp that would start after the
+ * fire is out does not, and what is left fades away in LINGER after it.
  */
-function drawSmoke(
-  context: CanvasRenderingContext2D,
-  columns: Column[],
-  burn: Burn,
-  palette: Palette,
-  time: number,
-  thick: boolean
-) {
-  context.fillStyle = palette.smoke;
+export function smokeAt(seed: number, time: number) {
+  const life = 1100 + 900 * chance(seed * 5.9);
   const left = Math.min(1, Math.max(0, 1 - (time - BURN_TIME) / LINGER));
+  const puffs: { rise: number; curl: number; radius: number; thickness: number }[] = [];
+  for (let trail = 0; trail < SMOKE_TRAIL; trail++) {
+    const since = time - trail * 80 - life * 0.25 * chance(seed * 9.1);
+    if (since < 0) continue;
+    const age = (since % life) / life;
+    if (since - age * life > BURN_TIME * 0.9) continue;
+    const thickness = 0.32 * (1 - age) * left;
+    if (thickness <= 0) continue;
+    puffs.push({
+      rise: age * 70,
+      curl: Math.sin(age * (4 + 4 * chance(seed * 2.3)) + seed) * (3 + 8 * age),
+      radius: 2 + 7 * age,
+      thickness
+    });
+  }
+  return puffs;
+}
+
+/** The smoke of a fire: a wisp from every SMOKE_EVERY columns of it, from the tips of the flames. */
+function drawSmoke(context: CanvasRenderingContext2D, columns: Column[], burn: Burn, palette: Palette, time: number) {
+  context.fillStyle = palette.smoke;
   for (let place = 0; place * SMOKE_EVERY < columns.length; place++) {
     const seed = burn.id * 17 + place;
     const column = columns[Math.min(columns.length - 1, Math.floor((place + chance(seed)) * SMOKE_EVERY))];
     if (column.depth <= 0) continue;
-    const life = 1100 + 900 * chance(seed * 5.9);
     const top = column.surface - lowFlame(column.even) * 0.9;
-    // Each wisp is drawn where it is and where it was a moment ago: a curl, not a ball
-    for (let trail = 0; trail < 5; trail++) {
-      const since = time - trail * 80 - life * 0.25 * chance(seed * 9.1);
-      if (since < 0) continue;
-      const age = (since % life) / life;
-      // A wisp that starts after the fire is out is not there
-      if (since - age * life > BURN_TIME * (thick ? 0.9 : 0.75)) continue;
-      const rise = age * (thick ? 70 : 45);
-      const curl = Math.sin(age * (4 + 4 * chance(seed * 2.3)) + seed) * (3 + 8 * age);
-      context.globalAlpha = (thick ? 0.32 : 0.2) * (1 - age) * left;
-      if (context.globalAlpha <= 0) continue;
+    for (const puff of smokeAt(seed, time)) {
+      context.globalAlpha = puff.thickness;
       context.beginPath();
-      context.arc(column.x + curl, top - rise, 2 + (thick ? 7 : 5) * age, 0, 2 * Math.PI);
+      context.arc(column.x + puff.curl, top - puff.rise, puff.radius, 0, 2 * Math.PI);
       context.fill();
     }
   }
