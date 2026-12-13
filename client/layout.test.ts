@@ -156,6 +156,16 @@ describe("the layout of the pages", () => {
     expect(rule(".home")).toMatch(/justify-content: safe center;/);
   });
 
+  it("fills a TV with the field, and writes the turn over its top left, clear of the wind at the top right (#248)", () => {
+    const cast = rule(".game.big-screen.game--cast");
+    expect(cast).toMatch(/gap: 0;/);
+    expect(cast).toMatch(/padding-bottom: 0;/);
+    const bar = rule(".game--cast .game__bar");
+    expect(bar).toMatch(/position: absolute;/);
+    expect(bar).toMatch(/left: 0;/);
+    expect(bar).not.toMatch(/right:/);
+  });
+
   it("gives the big screen in a round one row of switches under the field, with the turn on it (#255)", () => {
     // The page header is gone, its switches with it: not twice on screen, and none hidden behind the field
     expect(rule(".app:has(.game.big-screen) .app__header")).toMatch(/display: none;/);

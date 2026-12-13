@@ -2233,7 +2233,8 @@ input::placeholder {
 }
 
 /* On a TV that a computer casts to, the field fills the screen: it is 16:9, as the TV is. The bar has nothing to
-   press there (the computer has the switches), only the turn, which is written over the top right of the field */
+   press there (the computer has the switches), only the turn. It is written over the top left of the field: the top
+   right has the wind, which the field writes there as the original does (drawWind) */
 .game.big-screen.game--cast {
   gap: 0;
   padding-bottom: 0;
@@ -2242,7 +2243,7 @@ input::placeholder {
 .game--cast .game__bar {
   position: absolute;
   top: 1rem;
-  right: 0;
+  left: 0;
   min-height: 0;
 }
 
