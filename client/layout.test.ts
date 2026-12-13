@@ -187,4 +187,10 @@ describe("the layout of the pages", () => {
     // As high as the turn also while there is none, so that the field keeps its size
     expect(bar).toMatch(/min-height: calc\(2\.3rem \+ 4px\);/);
   });
+
+  it("writes the result of a round on the phone in a sunken box of the look, not a brown one of its own", () => {
+    expect(rule(".controller__result")).not.toMatch(/background/);
+    const wells = /:root\n {2}:is\(\n([^)]*)\),\n:root :is\(\.stepper/.exec(css);
+    expect(wells?.[1]).toContain(".controller__result,");
+  });
 });
