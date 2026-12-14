@@ -247,6 +247,19 @@ describe("a hotseat game", () => {
       // The sound chosen here is played on the TV
       await vi.waitFor(() => expect(sent.find((message) => message.type === "scorch-command")).toBeDefined(), FIND);
       expect(sent.find((message) => message.type === "scorch-command")?.command).toMatchObject({ type: "sound" });
+      // At the volume of casting, louder than a desktop, while this computer keeps its own (issue 270)
+      const lastSound = () =>
+        sent.filter((message) => (message.command as { type: string })?.type === "sound").at(-1)?.command as {
+          settings: { volume: string };
+        };
+      expect(lastSound().settings.volume).toBe("tv");
+      fireEvent.click(within(screen.getByRole("group", { name: "Volume" })).getByRole("button", { name: "Loud" }));
+      await vi.waitFor(() => expect(lastSound().settings.volume).toBe("loud"), FIND);
+      expect(JSON.parse(window.localStorage.getItem("scorch.sound") ?? "{}")).toMatchObject({
+        volume: "desktop",
+        castVolume: "loud"
+      });
+      fireEvent.click(within(screen.getByRole("group", { name: "Volume" })).getByRole("button", { name: "TV" }));
 
       // The TV tells how the room is, and what is pressed here is asked of the TV
       const ann = await join("Ann");

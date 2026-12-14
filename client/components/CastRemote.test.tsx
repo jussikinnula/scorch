@@ -1,8 +1,9 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { defaultSettings, RoomState } from "../../shared/protocol";
+import { setSound, soundSettings } from "../sound/sound";
 import CastRemote, { remoteStatus } from "./CastRemote";
 
 // Only what the status reads: the rest of the room does not matter to it
@@ -134,5 +135,49 @@ describe("the remote control of a cast", () => {
     rerender(remote(true));
     expect(screen.queryByRole("img", { name: "QR code for joining the next game" })).toBeNull();
     expect(screen.getByText("The next game is full.")).toBeInTheDocument();
+  });
+
+  it("has Stop casting and the volume of the TV in the bar at the top in every phase, before the rest of the remote", () => {
+    for (const phase of ["lobby", "playing", "shop", "finished"] as const) {
+      const onStop = vi.fn();
+      const { container, unmount } = render(
+        <CastRemote state={room({ phase })} token="abc" connected problem={null} onCommand={() => {}} onStop={onStop} />
+      );
+      const bar = container.querySelector(".cast-bar") as HTMLElement;
+      expect(bar).not.toBeNull();
+      // The bar comes first, so that it is in view at the top, and it is the only Stop casting
+      expect(container.firstElementChild?.firstElementChild).toBe(bar);
+      expect(screen.getAllByRole("button", { name: "Stop casting" })).toHaveLength(1);
+      fireEvent.click(within(bar).getByRole("button", { name: "Stop casting" }));
+      expect(onStop).toHaveBeenCalledTimes(1);
+      expect(within(bar).getByRole("group", { name: "Volume" })).toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it("sets the volume of the TV, which is TV at first, and leaves the volume of this computer as it is", () => {
+    setSound({ volume: "desktop", castVolume: "tv" });
+    render(<CastRemote state={room({})} token="abc" connected problem={null} onCommand={() => {}} onStop={() => {}} />);
+    const volume = screen.getByRole("group", { name: "Volume" });
+    expect(within(volume).getByRole("button", { name: "TV" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(volume).getByRole("button", { name: "Quiet" }));
+    expect(soundSettings()).toMatchObject({ volume: "desktop", castVolume: "quiet" });
+    setSound({ castVolume: "tv" });
+  });
+
+  it("keeps Stop casting in the bar when the game is gone", () => {
+    const onStop = vi.fn();
+    render(
+      <CastRemote
+        state={null}
+        token={null}
+        connected
+        problem="This game has ended."
+        onCommand={() => {}}
+        onStop={onStop}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Stop casting" }));
+    expect(onStop).toHaveBeenCalledTimes(1);
   });
 });

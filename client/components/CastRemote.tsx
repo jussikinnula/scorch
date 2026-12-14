@@ -14,6 +14,8 @@ import Standings, { gameOutcome, resultPlayers } from "./Standings";
 import { TeamName } from "./TeamMark";
 import SystemMenu from "./SystemMenu";
 import ViewTop from "./ViewTop";
+import VolumeControl from "./VolumeControl";
+import { setSound, useSound } from "../sound/sound";
 
 interface Props {
   /** The room as the TV shows it. */
@@ -61,6 +63,7 @@ export default function CastRemote({ state, token, connected, problem, onCommand
   const teams = state ? teamsInPlay(state.settings.teams, players) !== "none" : false;
   const phase = state?.phase;
 
+  const { castVolume } = useSound();
   const status = remoteStatus(state);
   // At the end, the same as the TV says: the winner, the team that won, or a draw
   const outcome = state && phase === "finished" ? gameOutcome(resultPlayers(state), state.settings) : null;
@@ -75,93 +78,108 @@ export default function CastRemote({ state, token, connected, problem, onCommand
       "It's a draw!"
     );
 
+  // Stop casting and the volume of the TV are in a bar of their own at the top, which stays in view however long the
+  // rest is (issue 270): at the end of a game of many, the bottom of the remote is below the window of a laptop
+  const bar = (
+    <div className="cast-bar">
+      <span className="cast-bar__what">
+        <CastIcon connected /> Casting to the TV
+      </span>
+      {/* The sound is played on the TV: this is its volume, which is sent there with the other sound settings */}
+      <VolumeControl volume={castVolume} onChange={(volume) => setSound({ castVolume: volume })} />
+      <button type="button" className="button button--pictured cast-stop" onClick={onStop}>
+        <CastIcon connected />
+        Stop casting
+      </button>
+    </div>
+  );
+
   // The TV shows the same: the remote control has nothing left to do but stop casting
   if (problem) {
     return (
-      <section className="view">
-        <h2>{problem}</h2>
-        <p>
-          {/* A new game is not cast by itself: the TV, which shows only the end of this one, is let go */}
-          <a href="#/" onClick={onStop}>
-            Start a new game
-          </a>
-        </p>
-        <button className="button button--pictured" onClick={onStop}>
-          <CastIcon connected />
-          Stop casting
-        </button>
-      </section>
+      <div className="cast-remote">
+        {bar}
+        <section className="view">
+          <h2>{problem}</h2>
+          <p>
+            {/* A new game is not cast by itself: the TV, which shows only the end of this one, is let go */}
+            <a href="#/" onClick={onStop}>
+              Start a new game
+            </a>
+          </p>
+        </section>
+      </div>
     );
   }
 
   return (
-    <section className="view screen big-screen">
-      {/* Only the lobby has the way to join: later the column would stand empty beside the rest */}
-      {joinUrl && phase === "lobby" && (
-        <div className="screen__join">
-          <QrCode value={joinUrl} label="QR code for joining the game" />
-          <p className="screen__code">
-            Join at {new URL(document.baseURI).host} with the code <strong>{formatCode(token)}</strong>
+    <div className="cast-remote">
+      {bar}
+      <section className="view screen big-screen">
+        {/* Only the lobby has the way to join: later the column would stand empty beside the rest */}
+        {joinUrl && phase === "lobby" && (
+          <div className="screen__join">
+            <QrCode value={joinUrl} label="QR code for joining the game" />
+            <p className="screen__code">
+              Join at {new URL(document.baseURI).host} with the code <strong>{formatCode(token)}</strong>
+            </p>
+          </div>
+        )}
+        <div className="screen__room">
+          <ViewTop
+            title={
+              <>
+                <CastIcon connected /> Casting to the TV
+              </>
+            }
+          />
+          <p className="note" role="status">
+            {connected ? (status ?? ending) : "The TV lost its connection to the server. Reconnecting…"}
           </p>
-        </div>
-      )}
-      <div className="screen__room">
-        <ViewTop
-          title={
-            <>
-              <CastIcon connected /> Casting to the TV
-            </>
-          }
-        />
-        <p className="note" role="status">
-          {connected ? (status ?? ending) : "The TV lost its connection to the server. Reconnecting…"}
-        </p>
-        {state && phase === "lobby" && (
-          <PlayerList
-            players={players}
-            teams={state.settings.teams !== "none"}
-            onKick={(player) => onCommand({ type: "kick", id: player.id })}
-          />
-        )}
-        {state && phase !== "lobby" && phase !== "playing" && (
-          <Standings
-            players={resultPlayers(state)}
-            scoring={state.settings.scoring}
-            money={phase === "shop"}
-            teams={teams}
-          />
-        )}
-        {state && phase === "finished" && <AgainStatus state={state} />}
-        {state && <AgainJoin state={state} token={token} />}
-        <div className="screen__controls">
-          {phase === "lobby" && (
-            <button
-              className="button button--primary"
-              onClick={() => onCommand({ type: "start" })}
-              disabled={players.length < MIN_PLAYERS}
-            >
-              Start the game
-            </button>
-          )}
-          {phase === "finished" && (
-            <button className="button button--primary" onClick={() => onCommand({ type: "lobby" })}>
-              New game
-            </button>
-          )}
-          {/* The System menu of the big screen: Clear Screen is done on the TV, where the field is drawn */}
-          {phase === "playing" && (
-            <SystemMenu
-              onClear={() => onCommand({ type: "clear" })}
-              onMassKill={() => onCommand({ type: "massKill" })}
+          {state && phase === "lobby" && (
+            <PlayerList
+              players={players}
+              teams={state.settings.teams !== "none"}
+              onKick={(player) => onCommand({ type: "kick", id: player.id })}
             />
           )}
-          {/* The sound is played on the TV, by the switches in the header of this page (Screen sends them there) */}
-          <button className="button button--pictured" onClick={onStop}>
-            <CastIcon connected />
-            Stop casting
-          </button>
+          {state && phase !== "lobby" && phase !== "playing" && (
+            <Standings
+              players={resultPlayers(state)}
+              scoring={state.settings.scoring}
+              money={phase === "shop"}
+              teams={teams}
+            />
+          )}
+          {state && phase === "finished" && <AgainStatus state={state} />}
+          {state && <AgainJoin state={state} token={token} />}
+          <div className="screen__controls">
+            {phase === "lobby" && (
+              <button
+                className="button button--primary"
+                onClick={() => onCommand({ type: "start" })}
+                disabled={players.length < MIN_PLAYERS}
+              >
+                Start the game
+              </button>
+            )}
+            {phase === "finished" && (
+              <button className="button button--primary" onClick={() => onCommand({ type: "lobby" })}>
+                New game
+              </button>
+            )}
+            {/* The System menu of the big screen: Clear Screen is done on the TV, where the field is drawn */}
+            {/* Its sound switches and volume are the TV's: the TV plays the sound (Screen sends them there) */}
+            {phase === "playing" && (
+              <SystemMenu
+                onClear={() => onCommand({ type: "clear" })}
+                onMassKill={() => onCommand({ type: "massKill" })}
+                volumeOf="castVolume"
+              />
+            )}
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
   );
 }
