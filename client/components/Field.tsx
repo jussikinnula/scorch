@@ -43,6 +43,7 @@ import { drawFlash, Flash, followFlash } from "./nukeFlash";
 import { drawFlames, LINGER } from "./flames";
 import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
 import { drawBlast, lingerOf } from "./blasts";
+import { drawSkyMotion } from "./skyBodies";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
 import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
 import { windText } from "./Wind";
@@ -542,7 +543,9 @@ const skies = new Map<string, { picture: HTMLCanvasElement; dirt: string }>();
  */
 function skyLayer(field: FieldState, width: number, height: number, layout: Layout) {
   const { scale, left, top } = layout;
-  const key = `${JSON.stringify(field.scenery ?? null)} ${field.width} ${field.height} ${width} ${height} ${scale} ${left} ${top}`;
+  // The moon is in the phase of its day, so the sky of a Stars round is drawn again on a new day
+  const day = field.scenery?.sky === "stars" ? Math.floor(Date.now() / 86_400_000) : 0;
+  const key = `${JSON.stringify(field.scenery ?? null)} ${day} ${field.width} ${field.height} ${width} ${height} ${scale} ${left} ${top}`;
   const made = skies.get(key);
   if (made) return made;
   const picture = document.createElement("canvas");
@@ -2125,6 +2128,8 @@ export default function Field({
         soft,
         followed.current
       );
+      // The shooting stars of a night sky
+      drawSkyMotion(context, field, Date.now(), 1 / layout.scale, soft);
       // The flash of a nuke lights the sky and the ground under what is on them, much softer when less motion is asked for
       flashed.current = followFlash(flashed.current, action?.explosions ?? [], now);
       drawFlash(context, flashed.current, now, field, !!still?.matches);

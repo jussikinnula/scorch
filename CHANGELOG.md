@@ -12,6 +12,17 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.94.0 – 2026-12-14
+
+### Added
+
+- Some night skies have a moon, with seas and craters, in the phase of the real moon of the day.
+- Shooting stars cross the night sky now and then, sometimes several at once.
+
+### Changed
+
+- The sun of a sunset now glows white in the middle and darkens to orange at its edge, like a real sun.
+
 ## 0.93.0 – 2026-12-14
 
 ### Added
