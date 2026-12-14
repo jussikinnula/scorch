@@ -305,6 +305,7 @@ export function drawBarrels(
  * and treads in the dark shade. As in the original, the tank faces the way its barrel points.
  *
  * @param angle The angle of the barrel, in degrees: over 90 the tank faces left.
+ * @param marks Draws what is on the body, such as its dents, with the body as the clip.
  */
 export function drawTankBody(
   context: CanvasRenderingContext2D,
@@ -312,7 +313,8 @@ export function drawTankBody(
   x: number,
   y: number,
   color: string,
-  angle = 90
+  angle = 90,
+  marks?: (context: CanvasRenderingContext2D) => void
 ) {
   const rows = planFacing(type, angle);
   const tones = tankTones(color);
@@ -338,5 +340,6 @@ export function drawTankBody(
   context.clip();
   context.fillStyle = tones.base;
   context.fillRect(left, top, width, H);
+  marks?.(context);
   context.restore();
 }
