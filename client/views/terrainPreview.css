@@ -1,0 +1,145 @@
+/* The trial of the looks of the storm (issue 275, the page #/terrain). Loaded only with that page: every rule is under
+   .terrain, so the game does not change. */
+
+.terrain {
+  align-self: center;
+  width: 100%;
+  max-width: 110rem;
+  margin: 0 auto;
+  padding: 0 0.5rem 4rem;
+}
+
+.terrain > h2 {
+  margin: 0 0 0.5rem;
+  color: #e8a020;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.terrain__note,
+.terrain__about {
+  max-width: 60rem;
+  margin: 0 0 0.75rem;
+  color: var(--dim);
+  line-height: 1.5;
+}
+
+.terrain__about {
+  padding-left: 1.2rem;
+}
+
+.terrain__about strong {
+  color: var(--text);
+  font-weight: 400;
+}
+
+.terrain__controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0.75rem 0;
+}
+
+.terrain__choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.terrain__label {
+  min-width: 3.5rem;
+  color: var(--dim);
+}
+
+.terrain__button {
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--dim);
+  border-radius: 0.3rem;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.terrain__button--on {
+  border-color: #e8a020;
+  background: #e8a020;
+  color: #000;
+}
+
+.terrain__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-right: 0.6rem;
+}
+
+.terrain__rate {
+  margin-left: 0.75rem;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.terrain__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.terrain__pane {
+  margin: 0;
+}
+
+.terrain__pane figcaption {
+  margin-bottom: 0.25rem;
+  color: var(--dim);
+}
+
+.terrain__back {
+  position: fixed;
+  z-index: 11;
+  top: 0.5rem;
+  left: 0.5rem;
+  background: #000;
+}
+
+.terrain__grid--1 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 50rem) {
+  .terrain__grid,
+  .terrain__grid--1 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.terrain__strips {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  margin-top: 0.15rem;
+  color: var(--dim);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.terrain__float {
+  position: fixed;
+  z-index: 11;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.terrain__float .terrain__button {
+  background: #000;
+}
+
+.terrain__float .terrain__rate {
+  color: #fff;
+  text-shadow: 0 0 3px #000;
+}

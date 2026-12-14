@@ -44,6 +44,7 @@ import { drawFlames, LINGER } from "./flames";
 import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
 import { drawBlast, lingerOf } from "./blasts";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
+import { burntShadeIn, drawRelief, groundPicture, GroundStrip, lightSide, TerrainLook } from "./terrainLook";
 import { drawWetGround, RainAt, wetness, WetLook } from "./wetGround";
 import { windText } from "./Wind";
 import { Bubbles } from "../hooks/useBubbles";
@@ -466,6 +467,17 @@ interface Props {
   onPoint?: (point: FieldPoint) => void;
   /** The wet ground of a storm (issue 274), while its looks are tried on the page #/storm: none in the game until chosen. */
   storm?: StormTrial;
+  /** The look of the ground (issue 275), while its looks are tried on the page #/terrain: as now in the game. */
+  terrain?: TerrainTrial;
+}
+
+/**
+ * How the ground is tried on the page #/terrain (issue 275): its look, and the grounds side by side, each from a
+ * column on, in place of the ground of the round.
+ */
+export interface TerrainTrial {
+  look: TerrainLook;
+  strips?: GroundStrip[];
 }
 
 /**
@@ -592,7 +604,7 @@ function skyLayer(field: FieldState, width: number, height: number, layout: Layo
 }
 
 /** Draws the sky and the terrain, which change rarely, to a canvas of their own to be copied on each redraw. */
-function drawBackground(field: FieldState, width: number, height: number, layout: Layout) {
+function drawBackground(field: FieldState, width: number, height: number, layout: Layout, trial?: TerrainTrial) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -610,28 +622,47 @@ function drawBackground(field: FieldState, width: number, height: number, layout
   const dirt = sky.dirt;
 
   // The dirt is the picture of the round where there is dirt: its scanned mountain or the texture of its colour
-  const picture = field.scenery ? dirtPicture(field.scenery, field.width, field.height) : null;
+  const seed = field.scenery?.seed ?? 0;
+  const strips: GroundStrip[] | undefined =
+    trial &&
+    (trial.strips ??
+      (field.scenery
+        ? [
+            {
+              from: 0,
+              ground: field.scenery.mountain ? { mountain: field.scenery.mountain } : { color: dirt },
+              seed
+            }
+          ]
+        : undefined));
+  const picture = strips
+    ? groundPicture(strips, field.width, field.height, trial!.look)
+    : field.scenery
+      ? dirtPicture(field.scenery, field.width, field.height)
+      : null;
+  // A picture of a trial has a pixel of the field to each of its own, that of the game one of the original
+  const pixel = strips ? 1 : 2;
   context.save();
   context.beginPath();
   dirtOutline(context, field.terrain, layout);
   if (picture) {
     context.clip();
     context.imageSmoothingEnabled = false;
-    context.drawImage(picture, left, top, picture.width * 2 * scale, picture.height * 2 * scale);
+    context.drawImage(picture, left, top, picture.width * pixel * scale, picture.height * pixel * scale);
   } else {
     context.fillStyle = dirt;
     context.fill();
   }
-  context.restore();
 
   // The dirt that Napalm has blackened: speckled pixels of the dirt in five darker shades of it
   const shades = Array.from({ length: BURNT_SHADES }, (_, k) => `rgba(0, 0, 0, ${1 - (k + 1) / (BURNT_SHADES + 1)})`);
+  const look = trial?.look ?? "now";
   field.burnt?.forEach((marks, x) => {
     const from = Math.floor(left + x * scale);
     const columnWidth = Math.ceil(left + (x + 1) * scale) - from;
     for (let i = 0; i + 1 < marks.length; i += 2) {
       for (let y = marks[i]; y < marks[i + 1]; y++) {
-        const shade = burntShade(x, y);
+        const shade = burntShadeIn(look, x, y, y - marks[i], burntShade);
         if (shade === 0) continue;
         context.fillStyle = shades[shade - 1];
         const at = Math.round(top + y * scale);
@@ -639,6 +670,18 @@ function drawBackground(field: FieldState, width: number, height: number, layout
       }
     }
   });
+  // The light and the shade of a look that is tried, inside the outline of the dirt
+  if (trial && strips)
+    drawRelief(
+      context,
+      field.terrain,
+      field,
+      layout,
+      trial.look,
+      field.scenery?.sky ?? "plain",
+      lightSide(strips[0].ground, strips[0].seed)
+    );
+  context.restore();
   return canvas;
 }
 
@@ -2019,13 +2062,15 @@ export default function Field({
   cast = false,
   mark = null,
   onPoint,
-  storm
+  storm,
+  terrain
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
     of: number[][];
     width: number;
     height: number;
+    look: string;
     picture: HTMLCanvasElement;
   } | null>(null);
   // Where the drifting cloud of a storm and the lean of its rain were in the last frame
@@ -2055,7 +2100,8 @@ export default function Field({
     mark,
     teams,
     cast,
-    storm
+    storm,
+    terrain
   });
   scene.current = {
     field,
@@ -2071,7 +2117,8 @@ export default function Field({
     mark,
     teams,
     cast,
-    storm
+    storm,
+    terrain
   };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
@@ -2096,8 +2143,23 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast, storm } =
-        scene.current;
+      const {
+        field,
+        players,
+        bubbles,
+        action,
+        turn,
+        ready,
+        wind,
+        walls,
+        width,
+        height,
+        mark,
+        teams,
+        cast,
+        storm,
+        terrain
+      } = scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
         tails.current.clear();
@@ -2108,12 +2170,20 @@ export default function Field({
 
       // The background is drawn again only when the terrain or the size of the window has changed
       const drawn = background.current;
-      if (!drawn || drawn.of !== field.terrain || drawn.width !== width || drawn.height !== height) {
+      const look = terrain ? JSON.stringify(terrain) : "";
+      if (
+        !drawn ||
+        drawn.of !== field.terrain ||
+        drawn.width !== width ||
+        drawn.height !== height ||
+        drawn.look !== look
+      ) {
         background.current = {
           of: field.terrain,
           width,
           height,
-          picture: drawBackground(field, width, height, layout)
+          look,
+          picture: drawBackground(field, width, height, layout, terrain)
         };
       }
 
