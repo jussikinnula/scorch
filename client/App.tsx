@@ -26,7 +26,6 @@ import Play from "./views/Play";
 import Screen from "./views/Screen";
 
 const Solo = lazy(() => import("./views/Solo"));
-const StormPreview = lazy(() => import("./views/StormPreview"));
 const WindPreview = lazy(() => import("./views/WindPreview"));
 
 interface Props {
@@ -120,11 +119,6 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         {route.view === "home" && <Home api={api} />}
         {route.view === "changelog" && <Changelog />}
         {route.view === "symbols" && <Symbols />}
-        {route.view === "storm" && (
-          <Suspense fallback={<p role="status">Loading the storm…</p>}>
-            <StormPreview />
-          </Suspense>
-        )}
         {route.view === "wind" && (
           <Suspense fallback={<p role="status">Loading the wind…</p>}>
             <WindPreview />

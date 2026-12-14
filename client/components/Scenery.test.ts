@@ -18,8 +18,10 @@ function recorder() {
   const rects: { style: string; x: number; y: number; width: number; height: number }[] = [];
   const fills: string[] = [];
   const gradients: [number, string][][] = [];
+  const radials: [number, string][][] = [];
   const context = {
     fillStyle: "",
+    globalCompositeOperation: "source-over",
     fillRect(x: number, y: number, width: number, height: number) {
       rects.push({ style: String(this.fillStyle), x, y, width, height });
     },
@@ -31,13 +33,20 @@ function recorder() {
       gradients.push(stops);
       return { addColorStop: (at: number, color: string) => stops.push([at, color]) };
     },
+    createRadialGradient() {
+      const stops: [number, string][] = [];
+      radials.push(stops);
+      return { addColorStop: (at: number, color: string) => stops.push([at, color]) };
+    },
+    save() {},
+    restore() {},
     beginPath() {},
     moveTo() {},
     lineTo() {},
     closePath() {},
     arc() {}
   };
-  return { context: context as unknown as CanvasRenderingContext2D, rects, fills, gradients };
+  return { context: context as unknown as CanvasRenderingContext2D, rects, fills, gradients, radials };
 }
 
 const draw = (sky: Scenery["sky"], ground: Scenery["ground"] = "earth") => {
@@ -86,14 +95,19 @@ describe("the scenery of a round", () => {
     expect(at(cave, bands[0][0] + 220 / 57)).toBe(bands[0][1]);
   });
 
-  it("has a yellow sun in some of the sunsets only, as the original", () => {
+  it("has a sun in some of the sunsets only, as the original, but one that looks real (issue 276)", () => {
     const suns = Array.from({ length: 40 }, (_, seed) => {
       const canvas = recorder();
       drawScenery(canvas.context, 0, 0, 635, 440, { sky: "sunset", ground: "earth", seed });
-      return canvas.fills.includes("#ffff00");
+      return canvas;
     });
-    expect(suns.filter(Boolean).length).toBeGreaterThan(5);
-    expect(suns.filter((sun) => !sun).length).toBeGreaterThan(5);
+    const drawn = suns.filter((canvas) => canvas.fills.length > 0);
+    expect(drawn.length).toBeGreaterThan(5);
+    expect(suns.length - drawn.length).toBeGreaterThan(5);
+    // Its disc is white in the middle and darkens to orange at its edge, not the flat yellow of the original
+    const face = drawn[0].radials.at(-1)!;
+    expect(face[0][1]).toBe("#ffffff");
+    expect(face.at(-1)![1]).toBe("#ff9e30");
   });
 
   it("scatters stars thicker at the top of the sky than at the bottom", () => {

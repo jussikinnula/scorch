@@ -16,14 +16,10 @@ describe("the trial of the wind in the sky", () => {
     window.location.hash = "";
   });
 
-  it("is the page of its address, though nothing links to it, and the trial of the storm stays", async () => {
+  it("is the page of its address, though nothing links to it", async () => {
     window.location.hash = "#/wind";
     render(<App apiUrl="" />);
     expect(await screen.findByRole("heading", { name: "The wind in the sky" })).toBeTruthy();
-    cleanup();
-    window.location.hash = "#/storm";
-    render(<App apiUrl="" />);
-    expect(await screen.findByRole("heading", { name: "The wet ground" })).toBeTruthy();
     cleanup();
     window.location.hash = "#/";
     const { container } = render(<App apiUrl="" />);

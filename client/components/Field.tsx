@@ -33,7 +33,7 @@ import {
   STEPS_PER_SECOND,
   TUNNEL_DEPTH
 } from "../../shared/sim/shots";
-import { groundBelow, hasCeiling, isDirt, standBelow, Terrain } from "../../shared/sim/terrain";
+import { groundBelow, hasCeiling, isDirt, SCORCH_REACH, standBelow, Terrain } from "../../shared/sim/terrain";
 import { EMBLEM_SIZE, powerScale, Team, TEAM_LIST, teamPower } from "../../shared/teams";
 import { Layer, metalLayers, Paint, shade } from "../emblemMetal";
 import { findWeapon, WeaponKind } from "../../shared/weapons";
@@ -43,8 +43,10 @@ import { drawFlash, Flash, followFlash } from "./nukeFlash";
 import { drawFlames, LINGER } from "./flames";
 import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
 import { drawBlast, lingerOf } from "./blasts";
+import { drawSkyMotion } from "./skyBodies";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
-import { drawWetGround, RainAt, wetness, WetLook } from "./wetGround";
+import { hash } from "./dirtTexture";
+import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
 import { drawSmokes, followSmoke, SmokeLook, SmokeSource, SMOKE } from "./smoke";
 import { followSkyWind, SkyWindFollow } from "./skyWind";
 import { CloudAmount, CloudLook, drawThinClouds, hasThinClouds } from "./thinClouds";
@@ -467,8 +469,6 @@ interface Props {
    * system: the field is then something to point at.
    */
   onPoint?: (point: FieldPoint) => void;
-  /** The wet ground of a storm (issue 274), while its looks are tried on the page #/storm: none in the game until chosen. */
-  storm?: StormTrial;
   /** The smoke and the thin clouds that show the wind (issues 278, 282), while their looks are tried on the page #/wind. */
   windSky?: WindSkyTrial;
 }
@@ -483,30 +483,6 @@ export interface WindSkyTrial {
   clouds: CloudLook;
   amount: CloudAmount;
   soft?: boolean;
-}
-
-/**
- * How the wet ground of a storm is tried on the page #/storm (issue 274): its look, and the rain that wets it: the
- * showers of the round, or one strength all the time, stopped from a time to see the ground dry, and pace times
- * faster to see a shower come and go.
- */
-export interface StormTrial {
-  wet: WetLook;
-  rain: "showers" | "light" | "medium" | "heavy";
-  dryFrom: number | null;
-  pace: number;
-}
-
-const STRENGTH_OF = { light: 0, medium: 1, heavy: 2 };
-
-/** The rain of a trial (StormTrial) for a round, by the clock of its weather, or the showers of the round. */
-function trialRain(seed: number, trial: StormTrial | undefined): RainAt {
-  const base = showers(seed);
-  if (!trial) return base;
-  return (time) => {
-    if (trial.dryFrom !== null && time >= trial.dryFrom) return { level: 0, strength: 0 };
-    return trial.rain === "showers" ? base(time) : { level: 1, strength: STRENGTH_OF[trial.rain] };
-  };
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -585,7 +561,9 @@ const skies = new Map<string, { picture: HTMLCanvasElement; dirt: string }>();
  */
 function skyLayer(field: FieldState, width: number, height: number, layout: Layout) {
   const { scale, left, top } = layout;
-  const key = `${JSON.stringify(field.scenery ?? null)} ${field.width} ${field.height} ${width} ${height} ${scale} ${left} ${top}`;
+  // The moon is in the phase of its day, so the sky of a Stars round is drawn again on a new day
+  const day = field.scenery?.sky === "stars" ? Math.floor(Date.now() / 86_400_000) : 0;
+  const key = `${JSON.stringify(field.scenery ?? null)} ${day} ${field.width} ${field.height} ${width} ${height} ${scale} ${left} ${top}`;
   const made = skies.get(key);
   if (made) return made;
   const picture = document.createElement("canvas");
@@ -637,12 +615,11 @@ function drawBackground(field: FieldState, width: number, height: number, layout
   if (picture) {
     context.clip();
     context.imageSmoothingEnabled = false;
-    context.drawImage(picture, left, top, picture.width * 2 * scale, picture.height * 2 * scale);
+    context.drawImage(picture, left, top, picture.width * scale, picture.height * scale);
   } else {
     context.fillStyle = dirt;
     context.fill();
   }
-  context.restore();
 
   // The dirt that Napalm has blackened: speckled pixels of the dirt in five darker shades of it
   const shades = Array.from({ length: BURNT_SHADES }, (_, k) => `rgba(0, 0, 0, ${1 - (k + 1) / (BURNT_SHADES + 1)})`);
@@ -651,7 +628,7 @@ function drawBackground(field: FieldState, width: number, height: number, layout
     const columnWidth = Math.ceil(left + (x + 1) * scale) - from;
     for (let i = 0; i + 1 < marks.length; i += 2) {
       for (let y = marks[i]; y < marks[i + 1]; y++) {
-        const shade = burntShade(x, y);
+        const shade = burntShade(x, y, y - marks[i]);
         if (shade === 0) continue;
         context.fillStyle = shades[shade - 1];
         const at = Math.round(top + y * scale);
@@ -659,6 +636,7 @@ function drawBackground(field: FieldState, width: number, height: number, layout
       }
     }
   });
+  context.restore();
   return canvas;
 }
 
@@ -667,22 +645,33 @@ function drawBackground(field: FieldState, width: number, height: number, layout
  * four sixths and so on down to a sixth (docs/ORIGINAL.md, "Napalm").
  */
 const BURNT_SHADES = 5;
-/** How many of the pixels of burnt dirt are darkened, the others being left as they were: our own value. */
-const BURNT_SPECKLE = 0.75;
-
 /**
- * The shade of a pixel of burnt dirt, from 1, the darkest, to 5, the lightest, or 0 when it is left as it was. It
- * is the same for the same pixel every time it is drawn, and on every device, but looks random, as the speckles
- * of the original do. The speckles are as large as the pixels of the original.
+ * The shade of a pixel of burnt dirt, from 1, the darkest, to 5, the lightest, or 0 when it is left as it was, by how
+ * deep it lies under the top of its mark, in pixels of the field. Our own (issue 275): the dirt is charred in patches
+ * at the pixels of the field, nearly all of it and darkest at the surface, as measured, and less of it and lighter
+ * deeper in, half at the depth of a mark (SCORCH_REACH). It is the same for the same pixel every time it is drawn,
+ * and on every device.
  */
-export function burntShade(x: number, y: number) {
-  const [column, row] = [Math.floor(x / ORIGINAL_SCALE), Math.floor(y / ORIGINAL_SCALE)];
-  let hash = Math.imul(column, 0x27d4eb2d) ^ Math.imul(row, 0x165667b1);
-  hash = Math.imul(hash ^ (hash >>> 15), 0x85ebca6b);
-  hash ^= hash >>> 13;
-  const value = (hash >>> 0) / 0x100000000;
-  if (value >= BURNT_SPECKLE) return 0;
-  return 1 + Math.floor((value / BURNT_SPECKLE) * BURNT_SHADES);
+export function burntShade(x: number, y: number, depth: number) {
+  const value = charPatch(x, y) * 0.6 + hash(x, y, 32) * 0.4;
+  const left = 0.95 - Math.min(1, depth / SCORCH_REACH) * 0.45;
+  if (value >= left) return 0;
+  return Math.min(BURNT_SHADES, 1 + Math.floor((value / left) * 2 + depth / 4));
+}
+
+/** How large the patches of the char of burnt dirt are, in pixels of the field: our own value. */
+const CHAR_PATCH = 5;
+
+/** Smooth noise from 0 to 1 in patches of CHAR_PATCH, for the char of burnt dirt. */
+function charPatch(x: number, y: number) {
+  const [fx, fy] = [x / CHAR_PATCH, y / CHAR_PATCH];
+  const [ix, iy] = [Math.floor(fx), Math.floor(fy)];
+  const [u, v] = [fx - ix, fy - iy];
+  const [su, sv] = [u * u * (3 - 2 * u), v * v * (3 - 2 * v)];
+  const corner = (dx: number, dy: number) => hash(ix + dx, iy + dy, 31);
+  const top = corner(0, 0) + (corner(1, 0) - corner(0, 0)) * su;
+  const bottom = corner(0, 1) + (corner(1, 1) - corner(0, 1)) * su;
+  return top + (bottom - top) * sv;
 }
 
 /**
@@ -2040,7 +2029,6 @@ export default function Field({
   cast = false,
   mark = null,
   onPoint,
-  storm,
   windSky
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -2053,6 +2041,9 @@ export default function Field({
     land: HTMLCanvasElement | null;
     highest: number;
   } | null>(null);
+  // The background with the blue specks of the rain of a storm on it, and the specks that are seen
+  const wetted = useRef<WetLayer | null>(null);
+  const specks = useRef<SpeckMemo>({ specks: [] });
   // How far the wind has blown the smoke and drifted the thin clouds in the last frame, and the smoke it blows
   const windFollowed = useRef<SkyWindFollow | null>(null);
   const smokes = useRef<{ seed: number; sources: SmokeSource[]; seen: WeakSet<object> }>({
@@ -2087,7 +2078,6 @@ export default function Field({
     mark,
     teams,
     cast,
-    storm,
     windSky
   });
   scene.current = {
@@ -2104,7 +2094,6 @@ export default function Field({
     mark,
     teams,
     cast,
-    storm,
     windSky
   };
 
@@ -2130,23 +2119,8 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const {
-        field,
-        players,
-        bubbles,
-        action,
-        turn,
-        ready,
-        wind,
-        walls,
-        width,
-        height,
-        mark,
-        teams,
-        cast,
-        storm,
-        windSky
-      } = scene.current;
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast, windSky } =
+        scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
         tails.current.clear();
@@ -2177,9 +2151,20 @@ export default function Field({
       const blown = windSky
         ? (windFollowed.current = followSkyWind(windFollowed.current, field, wind ?? field.wind, Date.now(), soft))
         : null;
+      // In the rain of a storm, drops tint the top of the dirt bluish here and there, fading: the background with
+      // the specks on it, of which a strip is drawn anew in each tick of their clock
+      let ground = background.current!.picture;
+      if (field.scenery?.sky === "storm") {
+        const { seed } = field.scenery;
+        const seen = specksAt(seed, showers(seed), Date.now(), speckColumns(field.width), specks.current);
+        const over = wetGroundOver(ground, wetted.current, field, layout, seen.specks, seen.tick, smoothedTop);
+        ground = over.picture;
+        wetted.current = over.layer;
+      } else wetted.current = null;
+
       context.setTransform(1, 0, 0, 1, 0, 0);
       context.clearRect(0, 0, width, height);
-      context.drawImage(background.current!.picture, 0, 0);
+      context.drawImage(ground, 0, 0);
       const land = background.current!.land;
       if (cloudy && blown && land) {
         // The clouds over the sky, and the land again over them, only as far down as the clouds reach
@@ -2200,12 +2185,7 @@ export default function Field({
       context.beginPath();
       context.rect(0, 0, field.width, field.height);
       context.clip();
-      // The ground of a storm gets wet in the rain, and the storm's drifting cloud, its flashes, the light of its
-      // strikes and its rain are drawn, under everything on the field
-      const rainAt = trialRain(field.scenery?.seed ?? 0, storm);
-      const weather = Date.now() * (storm?.pace ?? 1);
-      if (field.scenery?.sky === "storm" && storm)
-        drawWetGround(context, field, wetness(rainAt, weather), storm.wet, 1 / layout.scale, smoothedTop);
+      // The storm's drifting cloud, its flashes, the light of its strikes and its rain, under everything on the field
       followed.current = drawStorm(
         context,
         field,
@@ -2216,8 +2196,7 @@ export default function Field({
         wind ?? field.wind,
         layout.scale,
         soft,
-        followed.current,
-        rainAt(weather)
+        followed.current
       );
       // The smoke of the explosions blown by the wind, under everything on the field but the weather
       if (windSky && blown && windSky.smoke !== "none") {
@@ -2236,6 +2215,8 @@ export default function Field({
         );
         drawSmokes(context, field, windSky.smoke, smokes.current.sources, blown, now, soft);
       }
+      // The shooting stars of a night sky
+      drawSkyMotion(context, field, Date.now(), 1 / layout.scale, soft);
       // The flash of a nuke lights the sky and the ground under what is on them, much softer when less motion is asked for
       flashed.current = followFlash(flashed.current, action?.explosions ?? [], now);
       drawFlash(context, flashed.current, now, field, !!still?.matches);

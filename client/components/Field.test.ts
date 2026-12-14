@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { SHOTS_INTERVAL } from "../../shared/protocol";
 import { createField } from "../../shared/sim/field";
+import { SCORCH_REACH } from "../../shared/sim/terrain";
 import {
   DEATH_KINDS,
   deathShot,
@@ -620,17 +621,22 @@ describe("the look of a shield", () => {
 });
 
 describe("the burnt dirt", () => {
-  it("is speckled in five darker shades, the same on every drawing, with some of it left as it was", () => {
-    const shades = Array.from({ length: 4000 }, (_, i) => burntShade(2 * (i % 40), 2 * Math.floor(i / 40)));
-    const count = (shade: number) => shades.filter((value) => value === shade).length;
-    // About three of four are darkened, in shades from 1, the darkest, to 5
-    expect(count(0) / shades.length).toBeGreaterThan(0.2);
-    expect(count(0) / shades.length).toBeLessThan(0.3);
-    for (let shade = 1; shade <= 5; shade++) expect(count(shade)).toBeGreaterThan(400);
-    expect(shades.every((shade) => Number.isInteger(shade) && shade >= 0 && shade <= 5)).toBe(true);
-    expect(burntShade(611, 333)).toBe(burntShade(611, 333));
-    // A speckle is a pixel of the original, two of the field each way
-    expect(burntShade(610, 332)).toBe(burntShade(611, 333));
+  it("is charred in five darker shades, the same on every drawing, most and darkest at the surface", () => {
+    const shades = (depth: number) =>
+      Array.from({ length: 4000 }, (_, i) => burntShade(i % 200, 300 + Math.floor(i / 200), depth));
+    const darkened = (all: number[]) => all.filter((shade) => shade > 0);
+    const surface = shades(0);
+    const deep = shades(SCORCH_REACH);
+    // Nearly all of the surface is darkened, about half at the depth of a mark
+    expect(darkened(surface).length / surface.length).toBeGreaterThan(0.85);
+    expect(darkened(deep).length / deep.length).toBeGreaterThan(0.3);
+    expect(darkened(deep).length / deep.length).toBeLessThan(0.65);
+    const mean = (all: number[]) => all.reduce((a, b) => a + b, 0) / all.length;
+    expect(mean(darkened(surface))).toBeLessThan(mean(darkened(deep)));
+    expect([...surface, ...deep].every((shade) => Number.isInteger(shade) && shade >= 0 && shade <= 5)).toBe(true);
+    // Deeper in a mark that reaches under a pool, the lightest shade too
+    expect(new Set(darkened([...surface, ...deep, ...shades(12)])).size).toBe(5);
+    expect(burntShade(611, 333, 2)).toBe(burntShade(611, 333, 2));
   });
 });
 
