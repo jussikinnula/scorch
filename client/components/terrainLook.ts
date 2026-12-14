@@ -123,6 +123,8 @@ const HOLLOW_REACH = 60;
 const NEAR_REACH = 32;
 /** How much of the light is added to the dirt where it is the strongest: the rest would wash the colour out. */
 const LIGHT_ADDED = 0.55;
+/** How many pixels of the field each way a pixel of the layers of light and shade is: one of the original. */
+const RELIEF_PIXEL = 2;
 
 /** A number from 0 to 1 that looks random, for a point and a seed. */
 function hash(x: number, y: number, seed: number) {
@@ -359,7 +361,7 @@ let layers: {
  */
 export function drawRelief(
   context: CanvasRenderingContext2D,
-  terrain: Terrain,
+  fieldTerrain: Terrain,
   size: { width: number; height: number },
   layout: { scale: number; left: number; top: number },
   look: TerrainLook,
@@ -368,7 +370,21 @@ export function drawRelief(
 ) {
   if (look === "now" || typeof document === "undefined") return;
   const recipe = RECIPES[look];
-  const { width, height } = size;
+  // The light and the shade are soft, and drawn smoothed: they are worked out at the pixels of the original, a
+  // quarter as many as of the field, which keeps the redraw after a crater quick on a phone
+  const S = RELIEF_PIXEL;
+  const [width, height] = [Math.ceil(size.width / S), Math.ceil(size.height / S)];
+  const terrain: Terrain = [];
+  for (let x = 0; x < width; x++) {
+    const column: number[] = [];
+    const whole = fieldTerrain[x * S] ?? [];
+    for (let i = 0; i + 1 < whole.length; i += 2) {
+      const top = Math.round(whole[i] / S);
+      const bottom = whole[i + 1] >= size.height ? height : Math.round(whole[i + 1] / S);
+      if (top < bottom) column.push(top, bottom);
+    }
+    terrain.push(column);
+  }
   if (!layers || layers.shade.width !== width || layers.shade.height !== height) {
     const [shade, light] = [0, 1].map(() => {
       const canvas = document.createElement("canvas");
@@ -404,14 +420,14 @@ export function drawRelief(
   const occlusionAt = (x: number) => {
     const here = land[x];
     let [left, right] = [0, 0];
-    for (let d = 2; d <= HOLLOW_REACH; d += 2) {
+    for (let d = 1; d <= HOLLOW_REACH / S; d++) {
       if (x - d >= 0) left = Math.max(left, (here - land[x - d]) / d);
       if (x + d < width) right = Math.max(right, (here - land[x + d]) / d);
     }
     return (Math.atan(left) + Math.atan(right)) / Math.PI;
   };
   // How deep the land lies at most a reach to each side of a column: deeper than that no wall of air is near
-  const reach = Math.max(recipe.bandDepth, NEAR_REACH);
+  const reach = Math.ceil(Math.max(recipe.bandDepth, NEAR_REACH) / S);
   const deepest = new Float32Array(width);
   for (let x = 0; x < width; x++) {
     let most = 0;
@@ -454,29 +470,37 @@ export function drawRelief(
       // A hollow is darker, and so is the top of dirt under other dirt
       const ground = i === 0 || (column[0] === 0 && i === 2);
       let hollow = ground ? occlusionAt(x) * 2 : 0;
-      if (i > 0 && column[i - 1] > 0) hollow = Math.max(hollow, 1 - (top - column[i - 1]) / 80);
+      if (i > 0 && column[i - 1] > 0) hollow = Math.max(hollow, 1 - ((top - column[i - 1]) * S) / 80);
       const occlusion = recipe.occlusion * Math.min(1, hollow);
       // The rows near enough to air: under the top, beside the walls of the land near, and over the bottom
       const last = Math.min(bottom, Math.max(top + reach, ground ? deepest[x] + reach : 0));
-      const rows: [number, number][] = [[top, last]];
-      if (bottom < height && last < bottom) rows.push([Math.max(last, bottom - reach), bottom]);
+      // The top of the field is no surface: a ceiling is only lit from below
+      const rows: [number, number][] = top > 0 ? [[top, last]] : [];
+      if (bottom < height) rows.push([Math.max(top > 0 ? last : top, bottom - reach), bottom]);
       for (const [from, to] of rows) {
         for (let y = Math.max(0, from); y < to; y++) {
           // The nearest air, and the way to it, which is the way the surface faces
           const here = vertical(x, y);
           let best = Math.abs(here);
-          let [nx, ny] = [0, Math.sign(here)];
+          let nx = 0;
+          let ny = Math.sign(here);
           for (let dx = 1; dx < best && dx <= reach; dx++) {
-            for (const way of [-1, 1]) {
-              const v = vertical(x + way * dx, y);
-              const d = Math.sqrt(dx * dx + v * v);
-              if (d < best) [best, nx, ny] = [d, way * dx, v];
+            const left = vertical(x - dx, y);
+            const right = vertical(x + dx, y);
+            const v = Math.abs(left) < Math.abs(right) ? left : right;
+            const d = Math.sqrt(dx * dx + v * v);
+            if (d < best) {
+              best = d;
+              nx = v === left ? -dx : dx;
+              ny = v;
             }
           }
           if (best > reach || best === 0) continue;
           const length = Math.sqrt(nx * nx + ny * ny) || 1;
-          [nx, ny] = [nx / length, ny / length];
-          const d = best - 1;
+          nx /= length;
+          ny /= length;
+          // How deep under the surface, in pixels of the field
+          const d = (best - 1) * S;
           const near = Math.exp(-d / 10);
           const facing = nx * lx + ny * ly;
           const turn = facing - flat;
@@ -515,7 +539,7 @@ export function drawRelief(
 
   context.save();
   context.imageSmoothingEnabled = true;
-  const place = [layout.left, layout.top, width * layout.scale, height * layout.scale] as const;
+  const place = [layout.left, layout.top, width * S * layout.scale, height * S * layout.scale] as const;
   context.drawImage(shade, ...place);
   context.globalCompositeOperation = "lighter";
   context.drawImage(layers.light, ...place);
