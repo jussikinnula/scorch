@@ -159,8 +159,8 @@ const CONTRAST = 1.25;
  * index of its colour in the palette of its kind. The picture is fixed to the field, as in the original, where dirt
  * that falls takes the colour of the picture where it lands.
  */
-export function mountainShades(kind: MountainKind, seed: number, columns: number, rows: number) {
-  // The heights of the face of the mountain, a pixel more each way for the slopes at the edges
+/** The heights of the face of a mountain, a pixel more each way than the picture for the slopes at its edges. */
+function faceHeights(seed: number, columns: number, rows: number) {
   const [width, height] = [columns + 1, rows + 1];
   const heights = new Float32Array(width * height);
   const warpSeed = seed + 1000;
@@ -171,6 +171,12 @@ export function mountainShades(kind: MountainKind, seed: number, columns: number
       heights[y * width + x] = layered(x + bend, (y + bend) * TALL, seed, FACE_SIZE, true);
     }
   }
+  return heights;
+}
+
+export function mountainShades(kind: MountainKind, seed: number, columns: number, rows: number) {
+  const width = columns + 1;
+  const heights = faceHeights(seed, columns, rows);
   // The light comes from the left or the right, by the seed
   const side = hash(1, 2, seed) < 0.5 ? -1 : 1;
   const light = [side * Math.sqrt(1 - LIGHT_UP * LIGHT_UP - LIGHT_TOWARDS * LIGHT_TOWARDS), -LIGHT_UP, LIGHT_TOWARDS];
@@ -243,4 +249,171 @@ function dither(tones: Float32Array, snowy: Uint8Array, kind: MountainKind, colu
     }
   }
   return shades;
+}
+
+/** The mean of the values around each point of a grid, as far as `reach` each way (a box blur, both ways). */
+function blur(values: Float32Array, width: number, height: number, reach: number) {
+  const across = new Float32Array(values.length);
+  const out = new Float32Array(values.length);
+  const span = 2 * reach + 1;
+  for (let y = 0; y < height; y++) {
+    let sum = 0;
+    for (let x = -reach; x <= reach; x++) sum += values[y * width + Math.min(width - 1, Math.max(0, x))];
+    for (let x = 0; x < width; x++) {
+      across[y * width + x] = sum / span;
+      sum += values[y * width + Math.min(width - 1, x + reach + 1)] - values[y * width + Math.max(0, x - reach)];
+    }
+  }
+  for (let x = 0; x < width; x++) {
+    let sum = 0;
+    for (let y = -reach; y <= reach; y++) sum += across[Math.min(height - 1, Math.max(0, y)) * width + x];
+    for (let y = 0; y < height; y++) {
+      out[y * width + x] = sum / span;
+      sum += across[Math.min(height - 1, y + reach + 1) * width + x] - across[Math.max(0, y - reach) * width + x];
+    }
+  }
+  return out;
+}
+
+/**
+ * How much of each point of the face is in the shadow of the face itself, from 0 to 1: each row is swept from the side
+ * of the light, keeping the height of the highest point so far as it sinks towards the point at the slant of the light.
+ */
+function castShadows(heights: Float32Array, width: number, height: number, side: number) {
+  const shadow = new Float32Array(width * height);
+  // How much the light sinks over a pixel, in heights of the face: its slant, over how steep the relief is drawn
+  const sink = LIGHT_TOWARDS / Math.sqrt(1 - LIGHT_UP * LIGHT_UP - LIGHT_TOWARDS * LIGHT_TOWARDS) / (RELIEF * 8);
+  for (let y = 0; y < height; y++) {
+    let top = -Infinity;
+    for (let k = 0; k < width; k++) {
+      const x = side < 0 ? k : width - 1 - k;
+      const here = heights[y * width + x];
+      top = Math.max(top - sink, here);
+      shadow[y * width + x] = Math.min(1, (top - here) / 0.02);
+    }
+  }
+  return shadow;
+}
+
+/**
+ * Trial of issue 275: the picture of a scanned mountain in tones from 0 to 1 instead of the 16 colours, at the pixels
+ * of the field, with how much of each is snow. The face is the face of now, eased between the original's pixels and
+ * given the fine relief `detail` (from 0 to 1 for each pixel of the field); its light is worked out at every pixel of
+ * the field, so its folds stay sharp. Look 1 is the light of now; look 2 adds deeper gullies, cracks in the rock, snow
+ * on the ledges and glints on the ice; look 3 adds the shadows that the ridges cast.
+ */
+export function mountainTones(
+  kind: MountainKind,
+  seed: number,
+  width: number,
+  height: number,
+  look: number,
+  detail: Float32Array
+) {
+  const [columns, rows] = [Math.ceil(width / 2) + 1, Math.ceil(height / 2) + 1];
+  // The face, and what changes slowly over it, at the original's pixels: how much each point is lit apart from its
+  // own slope (its large shadows, its layer of rock, its gully, the shadow cast on it, its cracks), and for snow how
+  // much the drifts add to its snow
+  const heights = faceHeights(seed, columns, rows);
+  const grid = columns + 1;
+  const weathered = look >= 2;
+  const side = hash(1, 2, seed) < 0.5 ? -1 : 1;
+  const around = weathered ? blur(heights, grid, rows + 1, 8) : null;
+  const shadows = look >= 3 ? castShadows(heights, grid, rows + 1, side) : null;
+  const factors = new Float32Array(grid * (rows + 1));
+  const drifts = new Float32Array(grid * (rows + 1));
+  for (let y = 0; y <= rows; y++) {
+    for (let x = 0; x <= columns; x++) {
+      const at = y * grid + x;
+      let factor = 0.55 + layered(x, y, seed + 4000, 256, false) * 0.75;
+      if (kind === "rock") {
+        const layerAt = (y + x * LAYER_SLANT + layered(x, y, seed + 2000, 96, false) * 30) / LAYER;
+        const edge = layerAt - Math.floor(layerAt);
+        factor *= 0.72 + hash(Math.floor(layerAt), 7, seed) * 0.42 - (edge < 0.15 ? 0.12 : 0);
+      } else if (kind === "snow") drifts[at] = (layered(x, y, seed + 3000, 32, false) - 0.5) * 0.5;
+      if (shadows) factor *= 1 - 0.55 * shadows[at];
+      if (around) {
+        // Darker deep in the gullies, where less of the sky reaches
+        factor *= 1 - Math.min(0.45, Math.max(0, (around[at] - heights[at]) * 3.5));
+        // Thin cracks, more of them where the face is steep (two noises together, so that the cracks do not run
+        // through the points of the grid of either)
+        const crack =
+          1 - Math.abs(noise(x / 20, y / 6, seed + 5000) + noise(x / 15.5 + 0.5, y / 8.5 + 0.5, seed + 5001) - 1);
+        const dx = (heights[at + (x < columns ? 1 : 0)] - heights[at]) * RELIEF * 8;
+        const steep = 1 - 1 / Math.sqrt(dx * dx + 1);
+        factor *= 1 - 0.4 * Math.max(0, (crack - 0.92) / 0.08) ** 2 * (0.4 + steep);
+      }
+      factors[at] = factor;
+    }
+  }
+  const light = [side * Math.sqrt(1 - LIGHT_UP * LIGHT_UP - LIGHT_TOWARDS * LIGHT_TOWARDS), -LIGHT_UP, LIGHT_TOWARDS];
+  const half = [light[0], light[1], light[2] + 1];
+  const halfLength = Math.hypot(half[0], half[1], half[2]);
+  // The face at the pixels of the field: eased between the original's pixels, with its fine relief, and one more
+  // each way for the slopes. A pixel of the field is half one of the original's, so it is at a point or half-way.
+  const stride = width + 1;
+  const face = new Float32Array(stride * (height + 1));
+  const fineness = weathered ? 0.008 : 0.005;
+  for (let y = 0; y <= height; y++) {
+    const [row, down] = [(y >> 1) * grid, (y & 1) * grid];
+    const fineRow = Math.min(height - 1, y) * width;
+    for (let x = 0; x <= width; x++) {
+      const at = row + (x >> 1);
+      const right = x & 1;
+      const top = right ? (heights[at] + heights[at + 1]) * 0.5 : heights[at];
+      const bottom = down ? (right ? (heights[at + grid] + heights[at + grid + 1]) * 0.5 : heights[at + grid]) : top;
+      face[y * stride + x] = (top + bottom) * 0.5 + (detail[fineRow + Math.min(width - 1, x)] - 0.5) * fineness;
+    }
+  }
+  const tones = new Float32Array(width * height);
+  const covers = kind === "snow" ? new Float32Array(width * height) : null;
+  // A step of a pixel of the field is half one of the original's, so its slope is drawn twice as steep
+  const relief = RELIEF * 16;
+  const contrast = CONTRAST * (look >= 3 ? 1.1 : 1);
+  for (let y = 0; y < height; y++) {
+    const [row, down] = [(y >> 1) * grid, (y & 1) * grid];
+    const below = 1 - (0.25 * y) / height;
+    for (let x = 0; x < width; x++) {
+      const at = y * stride + x;
+      const here = face[at];
+      const dx = (face[at + 1] - here) * relief;
+      const dy = (face[at + stride] - here) * relief;
+      const length = Math.sqrt(dx * dx + dy * dy + 1);
+      const lit = Math.max(0, (-dx * light[0] - dy * light[1] + light[2]) / length);
+      const crest = here - 0.5;
+      // The slow factors, eased the same way as the face
+      const point = row + (x >> 1);
+      const right = x & 1;
+      const top = right ? (factors[point] + factors[point + 1]) * 0.5 : factors[point];
+      const bottom = down
+        ? right
+          ? (factors[point + grid] + factors[point + grid + 1]) * 0.5
+          : factors[point + grid]
+        : top;
+      let tone = (0.1 + lit * 0.85 + crest * 0.5) * (top + bottom) * 0.5 * below;
+      if (covers) {
+        covers[y * width + x] =
+          crest * 1.5 +
+          lit * 0.3 -
+          (1 - 1 / length) * 0.5 +
+          (0.5 - y / height) * 0.4 +
+          drifts[point] +
+          // On the ledges, the faces turned up, more snow lies
+          (weathered ? Math.max(0, dy / length) * 0.35 : 0);
+      } else if (kind === "ice" && weathered) {
+        const facing = Math.max(0, (-dx * half[0] - dy * half[1] + half[2]) / (length * halfLength));
+        tone += facing ** 40 * 0.6;
+      }
+      tones[y * width + x] = 0.5 + (tone - 0.5) * contrast;
+    }
+  }
+  const snow = new Float32Array(covers ? width * height : 0);
+  if (covers) {
+    // As much snow as now, on the snowiest part, with an edge a pixel or two soft
+    const sample = new Float32Array(Math.ceil(covers.length / 7));
+    for (let k = 0; k < sample.length; k++) sample[k] = covers[k * 7];
+    const line = sample.sort()[Math.floor(sample.length * (1 - SNOW_COVER))];
+    for (let at = 0; at < covers.length; at++) snow[at] = Math.min(1, Math.max(0, (covers[at] - line) / 0.05 + 0.5));
+  }
+  return { tones, snow };
 }

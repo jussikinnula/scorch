@@ -465,6 +465,8 @@ interface Props {
    * system: the field is then something to point at.
    */
   onPoint?: (point: FieldPoint) => void;
+  /** Trial of issue 275: the look of the dirt to draw, from the trial page; 0, the look of now, in a game. */
+  look?: number;
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -567,7 +569,7 @@ function skyLayer(field: FieldState, width: number, height: number, layout: Layo
 }
 
 /** Draws the sky and the terrain, which change rarely, to a canvas of their own to be copied on each redraw. */
-function drawBackground(field: FieldState, width: number, height: number, layout: Layout) {
+function drawBackground(field: FieldState, width: number, height: number, layout: Layout, look = 0) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -585,7 +587,7 @@ function drawBackground(field: FieldState, width: number, height: number, layout
   const dirt = sky.dirt;
 
   // The dirt is the picture of the round where there is dirt: its scanned mountain or the texture of its colour
-  const picture = field.scenery ? dirtPicture(field.scenery, field.width, field.height) : null;
+  const picture = field.scenery ? dirtPicture(field.scenery, field.width, field.height, look) : null;
   context.save();
   context.beginPath();
   dirtOutline(context, field.terrain, layout);
@@ -2004,7 +2006,8 @@ export default function Field({
   teams = false,
   cast = false,
   mark = null,
-  onPoint
+  onPoint,
+  look = 0
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2099,7 +2102,7 @@ export default function Field({
           of: field.terrain,
           width,
           height,
-          picture: drawBackground(field, width, height, layout)
+          picture: drawBackground(field, width, height, layout, look)
         };
       }
 

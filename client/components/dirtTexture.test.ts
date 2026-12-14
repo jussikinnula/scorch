@@ -108,3 +108,41 @@ describe("the picture of a scanned mountain", () => {
     }
   });
 });
+
+describe("the looks of the trial page of the greens and the mountains (issue 275)", () => {
+  it("draw the greens the same for the same seed, of the measured colour as a whole", () => {
+    for (const color of ["#248e24", "#51fb51"]) {
+      for (const look of [1, 2, 3]) {
+        const pixels = dirtPixels(color, 7, WIDTH, HEIGHT, look);
+        expect(dirtPixels(color, 7, WIDTH, HEIGHT, look)).toEqual(pixels);
+        expect(dirtPixels(color, 8, WIDTH, HEIGHT, look)).not.toEqual(pixels);
+        // Within 8 in a hundred: the bright green cannot be lit further where it is already near full
+        mean(pixels).forEach((value, k) => {
+          const wanted = rgb(color)[k];
+          expect(Math.abs(value - wanted)).toBeLessThanOrEqual(Math.max(4, wanted * 0.08));
+        });
+      }
+    }
+  });
+
+  it("leave the light green of single grains as it is", () => {
+    expect(dirtPixels("#92db71", 7, WIDTH, HEIGHT, 2)).toEqual(dirtPixels("#92db71", 7, WIDTH, HEIGHT));
+  });
+
+  it("draw the mountains the same for the same seed, in the colours between those of their palette", () => {
+    for (const kind of ["rock", "ice", "snow"] as const) {
+      const palette = MOUNTAIN_PALETTES[kind].map(rgb);
+      for (const look of [1, 2, 3]) {
+        const pixels = mountainPixels(kind, 5, 160, 90, look);
+        expect(mountainPixels(kind, 5, 160, 90, look)).toEqual(pixels);
+        for (let at = 0; at < pixels.length; at += 4) {
+          for (let k = 0; k < 3; k++) {
+            const values = palette.map((color) => color[k]);
+            expect(pixels[at + k]).toBeGreaterThanOrEqual(Math.min(...values) - 6);
+            expect(pixels[at + k]).toBeLessThanOrEqual(Math.max(...values) + 6);
+          }
+        }
+      }
+    }
+  });
+});
