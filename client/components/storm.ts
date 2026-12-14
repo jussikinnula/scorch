@@ -150,6 +150,12 @@ export function showerStrength(seed: number, time: number) {
   return from + (to - from) * t * t * (3 - 2 * t);
 }
 
+/** The showers of a round: how much rain falls at a time (rainLevel) and how hard (showerStrength). */
+export const showers = (seed: number) => (time: number) => ({
+  level: rainLevel(seed, time),
+  strength: showerStrength(seed, time)
+});
+
 /** How many of each kind of drop fall at a strength from 0 (light) to 2 (heavy), as a share of all of that kind. */
 export const dropShares = (strength: number) => [
   1,
@@ -511,7 +517,8 @@ export const SOFT_LIGHT = 0.2;
  * Draws what moves in a storm under the tanks: the cloud as it drifts with the wind, the flashes inside it, the light
  * of the strikes, and the rain in showers that lean with the wind. time is Date.now(), so that every screen sees the
  * same; now is performance.now(), the clock of the beams. follow is where the cloud and the lean of the rain were in
- * the frame before (followStorm), and the new one is given back. With soft (prefers-reduced-motion) the cloud drifts
+ * the frame before (followStorm), and the new one is given back; rain is how much rain falls and how hard, by the
+ * showers of the round. With soft (prefers-reduced-motion) the cloud drifts
  * slower, the flashes are dim and rare, the rain sparse and slow, and the light of a strike a fifth as strong,
  * without flicker.
  */
@@ -525,7 +532,8 @@ export function drawStorm(
   wind: number,
   scale: number,
   soft: boolean,
-  follow: StormFollow | null = null
+  follow: StormFollow | null = null,
+  rain = showers(field.scenery?.seed ?? 0)(time)
 ): StormFollow | null {
   if (field.scenery?.sky !== "storm") return null;
   const seed = field.scenery.seed;
@@ -540,6 +548,6 @@ export function drawStorm(
     const level = boltLevel(now - beam.at, strikeTime, strokesOf(beam), soft) * (soft ? SOFT_LIGHT : 0.9);
     drawStrikeLight(context, field, scale, beam.x1, level, moved.offset);
   }
-  drawRain(context, field, time, moved.lean, rainLevel(seed, time), showerStrength(seed, time), scale, soft);
+  drawRain(context, field, time, moved.lean, rain.level, rain.strength, scale, soft);
   return moved;
 }
