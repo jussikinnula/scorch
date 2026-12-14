@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { ARC_SHARE, AURORA_CHANCE, auroraOf, AURORAS, bandColor, columnLight } from "./aurora";
+import { ARC_SHARE, AURORA_CHANCE, auroraOf, AURORAS, bandColor, columnLight, skyEdge } from "./aurora";
+import { smoothedTop } from "./Field";
 import { MOON_CHANCE } from "./skyBodies";
 
 describe("the aurora", () => {
@@ -42,5 +43,34 @@ describe("the aurora", () => {
       expect(Math.max(...lights) - Math.min(...lights)).toBeGreaterThan(0.15);
       expect(columnLight(look, band, 0.3, 1234, 7, phases)).toBe(columnLight(look, band, 0.3, 1234, 7, phases));
     }
+  });
+
+  it("is cut along the surface of the land as it is drawn, with no steps of its own", () => {
+    // A slope, a peak, a hollow without dirt and a piece hanging in the air, on a field 100 high
+    const terrain = [
+      [60, 100],
+      [52, 100],
+      [41, 100],
+      [30, 100],
+      [38, 100],
+      [50, 100],
+      [],
+      [70, 75, 80, 100],
+      [66, 100]
+    ];
+    const edge = skyEdge(terrain, 100, 45);
+    terrain.forEach((column, x) => {
+      const surface = column.length ? smoothedTop(terrain, x, column[0], column[1]) : [100, 100];
+      expect(edge[x]).toEqual(surface.map((y) => Math.min(45, y)));
+    });
+    // Where two columns of a gentle slope meet, the cut goes on at the same height: no notch of sky beside the land
+    const gentle = [
+      [60, 100],
+      [58, 100],
+      [56.5, 100],
+      [55, 100]
+    ];
+    const slope = skyEdge(gentle, 100, 90);
+    for (let x = 0; x + 1 < gentle.length; x++) expect(slope[x][1]).toBe(slope[x + 1][0]);
   });
 });

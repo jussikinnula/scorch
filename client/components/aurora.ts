@@ -6,6 +6,7 @@
  */
 import type { FieldState } from "../../shared/protocol";
 import type { Terrain } from "../../shared/sim/terrain";
+import { smoothedTop } from "./Field";
 
 /** A number from 0 to 1 for two whole numbers, the same for the same two. */
 function hash2(a: number, b: number) {
@@ -191,27 +192,31 @@ function landTop(terrain: Terrain, height: number) {
   return top;
 }
 
-/** How many columns of the field a step of the outline of its sky takes. */
-const SKY_STEP = 4;
-
 /**
- * The sky over the land of a field down to a depth, as a shape to cut the aurora with, made once for its terrain: in
- * steps of a few columns, each as high as the highest land in it, so that the aurora never shows over the land.
+ * The lower edge of the sky over the land of a field down to a depth, in pixels of the field: for each column the
+ * height at its left and its right edge. It is the surface of the dirt as it is drawn (smoothedTop), so that the
+ * aurora comes down to the land with neither a gap nor a step.
  */
+export function skyEdge(terrain: Terrain, height: number, depth: number): [number, number][] {
+  return terrain.map((column, x) => {
+    if (column.length < 2) return [Math.min(depth, height), Math.min(depth, height)];
+    const [atLeft, atRight] = smoothedTop(terrain, x, column[0], column[1]);
+    return [Math.min(depth, atLeft), Math.min(depth, atRight)];
+  });
+}
+
+/** The sky over the land of a field down to a depth, as a shape to cut the aurora with, made once for its terrain. */
 const skies = new WeakMap<Terrain, { depth: number; shape: Path2D }>();
+
 function skyShape(terrain: Terrain, height: number, depth: number) {
   const made = skies.get(terrain);
   if (made && made.depth === depth) return made.shape;
   const shape = new Path2D();
   shape.moveTo(0, 0);
-  for (let x = 0; x < terrain.length; x += SKY_STEP) {
-    let top = height;
-    for (let k = x; k < Math.min(terrain.length, x + SKY_STEP + 1); k++)
-      if (terrain[k].length > 0) top = Math.min(top, terrain[k][0]);
-    const y = Math.min(depth, top);
-    shape.lineTo(x, y);
-    shape.lineTo(Math.min(terrain.length, x + SKY_STEP), y);
-  }
+  skyEdge(terrain, height, depth).forEach(([atLeft, atRight], x) => {
+    shape.lineTo(x, atLeft);
+    shape.lineTo(x + 1, atRight);
+  });
   shape.lineTo(terrain.length, 0);
   shape.closePath();
   skies.set(terrain, { depth, shape });
