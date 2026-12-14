@@ -43,6 +43,7 @@ import { drawFlash, Flash, followFlash } from "./nukeFlash";
 import { drawFlames, LINGER } from "./flames";
 import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
 import { drawBlast, lingerOf } from "./blasts";
+import { AuroraLook, drawAurora, drawAuroraHaze } from "./aurora";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
 import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
 import { windText } from "./Wind";
@@ -464,6 +465,8 @@ interface Props {
    * system: the field is then something to point at.
    */
   onPoint?: (point: FieldPoint) => void;
+  /** The aurora of a Stars round, while its looks are tried on the page #/aurora (issue 281): none in the game. */
+  aurora?: AuroraLook;
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -540,9 +543,9 @@ const skies = new Map<string, { picture: HTMLCanvasElement; dirt: string }>();
  * The sky of a round on a canvas of its own, drawn once for the round and the size of the canvas: the terrain changes
  * with each explosion, and the background with it, but the sky does not, and its soft cloud is not cheap to draw.
  */
-function skyLayer(field: FieldState, width: number, height: number, layout: Layout) {
+function skyLayer(field: FieldState, width: number, height: number, layout: Layout, aurora?: AuroraLook) {
   const { scale, left, top } = layout;
-  const key = `${JSON.stringify(field.scenery ?? null)} ${field.width} ${field.height} ${width} ${height} ${scale} ${left} ${top}`;
+  const key = `${JSON.stringify(field.scenery ?? null)} ${aurora} ${field.width} ${field.height} ${width} ${height} ${scale} ${left} ${top}`;
   const made = skies.get(key);
   if (made) return made;
   const picture = document.createElement("canvas");
@@ -559,6 +562,9 @@ function skyLayer(field: FieldState, width: number, height: number, layout: Layo
   const dirt = context
     ? drawScenery(context, left, top, fieldWidth, fieldHeight, field.scenery)
     : dirtColor(field.scenery ?? { seed: 0 });
+  // The faint glow an aurora gives the sky stands still
+  if (context && aurora && field.scenery?.sky === "stars")
+    drawAuroraHaze(context, left, top, fieldWidth, fieldHeight, aurora);
   if (skies.size > 3) skies.delete(skies.keys().next().value!);
   const layer = { picture, dirt };
   skies.set(key, layer);
@@ -566,7 +572,7 @@ function skyLayer(field: FieldState, width: number, height: number, layout: Layo
 }
 
 /** Draws the sky and the terrain, which change rarely, to a canvas of their own to be copied on each redraw. */
-function drawBackground(field: FieldState, width: number, height: number, layout: Layout) {
+function drawBackground(field: FieldState, width: number, height: number, layout: Layout, aurora?: AuroraLook) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -579,7 +585,7 @@ function drawBackground(field: FieldState, width: number, height: number, layout
   context.beginPath();
   context.rect(left, top, right - left, bottom - top);
   context.clip();
-  const sky = skyLayer(field, width, height, layout);
+  const sky = skyLayer(field, width, height, layout, aurora);
   context.drawImage(sky.picture, 0, 0);
   const dirt = sky.dirt;
 
@@ -1992,13 +1998,15 @@ export default function Field({
   teams = false,
   cast = false,
   mark = null,
-  onPoint
+  onPoint,
+  aurora
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
     of: number[][];
     width: number;
     height: number;
+    aurora?: AuroraLook;
     picture: HTMLCanvasElement;
   } | null>(null);
   // The background with the blue specks of the rain of a storm on it, and the specks that are seen
@@ -2030,7 +2038,8 @@ export default function Field({
     height,
     mark,
     teams,
-    cast
+    cast,
+    aurora
   });
   scene.current = {
     field,
@@ -2045,7 +2054,8 @@ export default function Field({
     height,
     mark,
     teams,
-    cast
+    cast,
+    aurora
   };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
@@ -2070,7 +2080,7 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast } =
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast, aurora } =
         scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
@@ -2082,12 +2092,19 @@ export default function Field({
 
       // The background is drawn again only when the terrain or the size of the window has changed
       const drawn = background.current;
-      if (!drawn || drawn.of !== field.terrain || drawn.width !== width || drawn.height !== height) {
+      if (
+        !drawn ||
+        drawn.of !== field.terrain ||
+        drawn.width !== width ||
+        drawn.height !== height ||
+        drawn.aurora !== aurora
+      ) {
         background.current = {
           of: field.terrain,
           width,
           height,
-          picture: drawBackground(field, width, height, layout)
+          aurora,
+          picture: drawBackground(field, width, height, layout, aurora)
         };
       }
 
@@ -2125,6 +2142,8 @@ export default function Field({
         soft,
         followed.current
       );
+      // The aurora of a night sky, while its looks are tried on the page #/aurora
+      if (aurora) drawAurora(context, field, aurora, Date.now(), soft);
       // The flash of a nuke lights the sky and the ground under what is on them, much softer when less motion is asked for
       flashed.current = followFlash(flashed.current, action?.explosions ?? [], now);
       drawFlash(context, flashed.current, now, field, !!still?.matches);
