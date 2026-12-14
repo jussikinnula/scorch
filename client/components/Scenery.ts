@@ -2,7 +2,7 @@ import { Scenery } from "../../shared/protocol";
 import { createRandom } from "../../shared/sim/random";
 import { dirtPalette, dirtShades } from "./dirtTexture";
 import { MOUNTAIN_PALETTES, mountainShades } from "./mountainPicture";
-import { drawAuroraHaze, drawMoon, drawSun, hasMoon, moonPhaseOn, SkyTrial } from "./skyBodies";
+import { drawMoon, drawSun, hasMoon, moonPhaseOn } from "./skyBodies";
 import { CloudPicture, paintCloud } from "./stormCloud";
 
 /** The height of the playing area of the original in 640x480, to which its skies were measured. */
@@ -201,7 +201,6 @@ export function drawScenery(
   width: number,
   height: number,
   scenery: Scenery = { sky: "sunset", ground: "earth", seed: 0 },
-  trial?: SkyTrial,
   time = Date.now()
 ) {
   const { sky, seed } = scenery;
@@ -236,10 +235,8 @@ export function drawScenery(
       context.fillStyle = hex(grey, grey, grey);
       context.fillRect(x, Math.floor(top + depth * height), size, size);
     }
-    // The glow of an aurora, while its looks are tried on the page #/skies (issue 281)
-    if (trial?.aurora) drawAuroraHaze(context, left, top, width, height, trial.aurora);
     // The moon of our own in some rounds (issue 277), in the phase of the real one on the day
-    if (trial?.moon ?? hasMoon(seed)) drawMoon(context, left, top, width, height, moonPhaseOn(time), seed);
+    if (hasMoon(seed)) drawMoon(context, left, top, width, height, moonPhaseOn(time), seed);
   } else if (sky === "sunset") {
     drawGradient(context, left, top, width, height, bandStops(SUNSET));
     // A sun half set in the middle of the bottom, as wide as half the field is high. The original has it in some of

@@ -15,7 +15,6 @@ describe("the routes", () => {
     expect(parseRoute("#/privacy")).toEqual({ view: "privacy" });
     expect(parseRoute("#/symbols")).toEqual({ view: "symbols" });
     expect(parseRoute("#/storm")).toEqual({ view: "storm" });
-    expect(parseRoute("#/skies")).toEqual({ view: "skies" });
     expect(parseRoute("#/screen/abc")).toEqual({ view: "screen", room: "abc" });
     expect(parseRoute("#/play/abc")).toEqual({ view: "play", room: "abc" });
     expect(parseRoute("#/controller/abc")).toEqual({ view: "controller", room: "abc" });
@@ -30,6 +29,9 @@ describe("the routes", () => {
     expect(parseRoute("#/tanks")).toEqual({ view: "home" });
     // Nor is the trial page of the flash of a nuke (issue 237): the flash is in the game
     expect(parseRoute("#/flash")).toEqual({ view: "home" });
+    // Nor is the trial page of the skies (issue 234, and of the sun, the moon and shooting stars of issues 276, 277
+    // and 281): they are in the game
+    expect(parseRoute("#/skies")).toEqual({ view: "home" });
     // Nor is the trial page of the flames of Napalm (issue 244): the flames are in the game
     expect(parseRoute("#/flames")).toEqual({ view: "home" });
     expect(parseRoute("#/online/old")).toEqual({ view: "home" });
@@ -50,7 +52,6 @@ describe("the routes", () => {
       { view: "changelog" },
       { view: "privacy" },
       { view: "storm" },
-      { view: "skies" },
       { view: "screen", room: "abc" },
       { view: "play", room: "abc" },
       { view: "controller", room: "abc" },

@@ -1,11 +1,9 @@
 /**
  * The bodies of the sky, our own (issues 276, 277 and 281): a sun of the Sunset sky that looks real, and on the Stars
- * sky a moon, shooting stars and an aurora. The sun and the moon stand still, so they are drawn into the sky layer
- * once for a round and a size of the screen (drawSun, drawMoon); the shooting stars and the aurora move, and are drawn
- * on every frame, cheaply (drawSkyMotion). Everything comes from the seed of the round and the clock, so every screen
- * sees the same. They are only drawn: nothing in the game changes.
- *
- * The looks of the aurora are still tried on the page #/skies: none is in the game until one is chosen.
+ * sky a moon and shooting stars. The sun and the moon stand still, so they are drawn into the sky layer once for a
+ * round and a size of the screen (drawSun, drawMoon); the shooting stars move, and are drawn on every frame, cheaply
+ * (drawSkyMotion). Everything comes from the seed of the round and the clock, so every screen sees the same. They are
+ * only drawn: nothing in the game changes.
  */
 import type { FieldState } from "../../shared/protocol";
 import type { Terrain } from "../../shared/sim/terrain";
@@ -324,7 +322,7 @@ export function drawMoon(
   context.drawImage(picture, x - size / 2, y - size / 2);
 }
 
-// --- What moves: shooting stars and the aurora -----------------------------------------------------------------------
+// --- What moves: the shooting stars -----------------------------------------------------------------------------------
 
 /** The shooting stars are looked for in slots of the clock of this many milliseconds. */
 const METEOR_SLOT = 8000;
@@ -388,14 +386,7 @@ export function meteorsAt(seed: number, time: number): Meteor[] {
   return found.filter((one) => time >= one.start && time <= one.start + one.time);
 }
 
-/** Shooting stars fired at a time by hand, on the page #/skies: a few together. */
-export function firedMeteors(time: number): Meteor[] {
-  const random = numbers(time, 7);
-  const first = meteor(random, time);
-  return [first, meteor(random, time + 250 + 500 * random(), first), meteor(random, time + 900 * random(), first)];
-}
-
-/** The highest point of the land in a field, in its rows: shooting stars and the aurora stay above it. */
+/** The highest point of the land in a field, in its rows: shooting stars stay above it. */
 const highest = new WeakMap<Terrain, number>();
 function landTop(terrain: Terrain, height: number) {
   let top = highest.get(terrain);
@@ -405,33 +396,6 @@ function landTop(terrain: Terrain, height: number) {
     highest.set(terrain, top);
   }
   return top;
-}
-
-/** How many columns of the field a step of the outline of its sky takes. */
-const SKY_STEP = 4;
-
-/**
- * The sky over the land of a field down to a depth, as a shape to cut the aurora with, made once for its terrain: in
- * steps of a few columns, each as high as the highest land in it, so that the aurora never shows over the land.
- */
-const skies = new WeakMap<Terrain, { depth: number; shape: Path2D }>();
-function skyShape(terrain: Terrain, height: number, depth: number) {
-  const made = skies.get(terrain);
-  if (made && made.depth === depth) return made.shape;
-  const shape = new Path2D();
-  shape.moveTo(0, 0);
-  for (let x = 0; x < terrain.length; x += SKY_STEP) {
-    let top = height;
-    for (let k = x; k < Math.min(terrain.length, x + SKY_STEP + 1); k++)
-      if (terrain[k].length > 0) top = Math.min(top, terrain[k][0]);
-    const y = Math.min(depth, top);
-    shape.lineTo(x, y);
-    shape.lineTo(Math.min(terrain.length, x + SKY_STEP), y);
-  }
-  shape.lineTo(terrain.length, 0);
-  shape.closePath();
-  skies.set(terrain, { depth, shape });
-  return shape;
 }
 
 /**
@@ -488,258 +452,14 @@ function drawMeteor(context: CanvasRenderingContext2D, field: FieldState, one: M
   context.restore();
 }
 
-/** How the aurora looks, while its looks are tried. */
-export type AuroraLook = "arc" | "pink" | "ribbons" | "mixed";
-
-/** A colour of a band of the aurora at a height in it: from its base (0) to its top (1), and red, green and blue. */
-type AuroraColor = [number, number, number, number];
-
-/**
- * A band of the aurora: its colours; how bright it is; where its base is and how much it waves, in parts of the height
- * of the aurora; how tall it is; how much of the width it spans; how far its top leans to the side, in parts of the
- * width (a slanted ribbon); and how strong the rays in it are.
- */
-interface AuroraBand {
-  colors: AuroraColor[];
-  level: number;
-  base: number;
-  swing: number;
-  tall: number;
-  span: number;
-  slant: number;
-  rays: number;
-}
-
-const GREEN: AuroraColor[] = [
-  [0, 170, 255, 195],
-  [0.1, 100, 255, 160],
-  [0.45, 40, 205, 115],
-  [1, 20, 110, 120]
-];
-const GREEN_BLUE: AuroraColor[] = [
-  [0, 160, 255, 210],
-  [0.2, 50, 215, 160],
-  [0.6, 35, 120, 190],
-  [1, 25, 60, 170]
-];
-const PINK: AuroraColor[] = [
-  [0, 210, 140, 200],
-  [0.2, 255, 90, 170],
-  [0.6, 215, 50, 130],
-  [1, 150, 30, 110]
-];
-const GREEN_PINK: AuroraColor[] = [
-  [0, 170, 255, 195],
-  [0.12, 100, 255, 160],
-  [0.4, 70, 210, 125],
-  [0.65, 220, 75, 150],
-  [1, 160, 40, 125]
-];
-const TEAL: AuroraColor[] = [
-  [0, 195, 255, 240],
-  [0.15, 75, 245, 205],
-  [0.5, 30, 175, 165],
-  [1, 20, 100, 125]
-];
-
-/** The bands of each look of the aurora, after photographs of it. */
-const AURORA_BANDS: Record<AuroraLook, AuroraBand[]> = {
-  // A broad soft arc, whitish green at its base, with faint blue rays rising from it
-  arc: [
-    { colors: GREEN, level: 1, base: 0.62, swing: 0.1, tall: 0.42, span: 1, slant: 0, rays: 0.35 },
-    { colors: GREEN_BLUE, level: 0.45, base: 0.5, swing: 0.08, tall: 0.5, span: 0.45, slant: 0, rays: 0.8 }
-  ],
-  // Green curtains with pink and red between them and over them
-  pink: [
-    { colors: GREEN, level: 1, base: 0.66, swing: 0.14, tall: 0.36, span: 0.55, slant: 0, rays: 0.6 },
-    { colors: PINK, level: 0.75, base: 0.52, swing: 0.08, tall: 0.45, span: 0.45, slant: 0, rays: 0.7 },
-    { colors: GREEN_PINK, level: 0.8, base: 0.58, swing: 0.12, tall: 0.5, span: 0.5, slant: 0, rays: 0.6 }
-  ],
-  // Broad turquoise ribbons that lean across the sky and swirl
-  ribbons: [
-    { colors: TEAL, level: 1, base: 0.85, swing: 0.06, tall: 0.75, span: 0.16, slant: 0.3, rays: 0.3 },
-    { colors: TEAL, level: 0.55, base: 0.8, swing: 0.05, tall: 0.7, span: 0.2, slant: -0.25, rays: 0.3 },
-    { colors: GREEN, level: 0.35, base: 0.75, swing: 0.05, tall: 0.6, span: 0.3, slant: 0.35, rays: 0.4 }
-  ],
-  // A green arc with pink tops, and a leaning ribbon beside it
-  mixed: [
-    { colors: GREEN_PINK, level: 1, base: 0.64, swing: 0.13, tall: 0.45, span: 0.7, slant: 0, rays: 0.6 },
-    { colors: TEAL, level: 0.6, base: 0.8, swing: 0.05, tall: 0.7, span: 0.15, slant: 0.28, rays: 0.3 }
-  ]
-};
-
-/** The columns and rows of the small picture the aurora is drawn into, before it is spread over the sky. */
-const AURORA_COLUMNS = 200;
-const AURORA_ROWS = 96;
-/** How far down the field the aurora reaches, in parts of its height. */
-const AURORA_DEPTH = 0.6;
-/** How much slower the aurora moves when less motion is asked for. */
-export const SOFT_AURORA = 0.12;
-/** The rows of a column of a band above its base, and under it, where it fades softly out. */
-const STRIP_ABOVE = 52;
-const STRIP_BELOW = 14;
-
-/** A column of a band, drawn once for each set of colours: from its faint top to its bright base, and soft under it. */
-const strips = new Map<AuroraColor[], HTMLCanvasElement>();
-function auroraStrip(colors: AuroraColor[]) {
-  let strip = strips.get(colors);
-  if (!strip) {
-    strip = document.createElement("canvas");
-    strip.width = 1;
-    strip.height = STRIP_ABOVE + STRIP_BELOW;
-    const context = strip.getContext("2d")!;
-    const image = context.createImageData(1, strip.height);
-    for (let row = 0; row < strip.height; row++) {
-      // From 1 at the top to 0 at the base, and under the base how far down the soft edge it is
-      const up = Math.max(0, (STRIP_ABOVE - row) / STRIP_ABOVE);
-      const down = Math.max(0, (row - STRIP_ABOVE) / STRIP_BELOW);
-      const k = colors.findIndex(([at]) => at >= up);
-      const [a, b] = k <= 0 ? [colors[0], colors[0]] : [colors[k - 1], colors[k]];
-      const mix = b[0] > a[0] ? (up - a[0]) / (b[0] - a[0]) : 0;
-      const alpha = down > 0 ? (1 - smooth(down)) ** 1.5 : (1 - up) ** 1.4;
-      image.data.set([1, 2, 3].map((c) => a[c] + (b[c] - a[c]) * mix).concat(255 * alpha), row * 4);
-    }
-    context.putImageData(image, 0, 0);
-    strips.set(colors, strip);
-  }
-  return strip;
-}
-
-let auroraCanvas: HTMLCanvasElement | null = null;
-
-/**
- * Draws the aurora of a round at a time (seconds): bands that wave slowly, with rays in them that brighten and fade,
- * and light that pulses along them. They are drawn into a small picture, faded out at its bottom so that no edge
- * shows, and spread over the top of the field behind the land, so that they are soft and cost little; the stars show
- * through them.
- */
-function drawAurora(
-  context: CanvasRenderingContext2D,
-  field: FieldState,
-  look: AuroraLook,
-  seconds: number,
-  seed: number
-) {
-  if (typeof document === "undefined") return;
-  auroraCanvas ??= document.createElement("canvas");
-  const canvas = auroraCanvas;
-  if (canvas.width !== AURORA_COLUMNS || canvas.height !== AURORA_ROWS)
-    [canvas.width, canvas.height] = [AURORA_COLUMNS, AURORA_ROWS];
-  const small = canvas.getContext("2d");
-  if (!small) return;
-  small.setTransform(1, 0, 0, 1, 0, 0);
-  small.globalCompositeOperation = "source-over";
-  small.clearRect(0, 0, AURORA_COLUMNS, AURORA_ROWS);
-  small.globalCompositeOperation = "lighter";
-  const random = numbers(seed, 281);
-  const t = seconds % 100000;
-  // The whole of it breathes, slowly
-  const breath = 0.7 + 0.3 * Math.sin(t * 0.45 + 6 * random());
-  AURORA_BANDS[look].forEach((band, b) => {
-    const strip = auroraStrip(band.colors);
-    const phases = [0, 1, 2, 3, 4, 5].map(() => 2 * Math.PI * random());
-    const middle = band.span >= 1 ? 0.5 : 0.15 + 0.7 * random();
-    const lean = band.slant * (0.85 + 0.15 * Math.sin(t / 30 + phases[5]));
-    const tall = band.tall * AURORA_ROWS;
-    for (let column = 0; column < AURORA_COLUMNS; column++) {
-      const x = column / AURORA_COLUMNS;
-      // Where along the sky the band is, faded at its ends, and swirling slowly
-      const from = Math.abs(x - middle - 0.06 * Math.sin(t / 25 + phases[4]));
-      const along = band.span >= 1 ? 1 : 1 - smoothstep(band.span * 0.3, band.span * 0.5, from);
-      if (along <= 0) continue;
-      const base =
-        AURORA_ROWS *
-        (band.base +
-          band.swing *
-            (0.6 * Math.sin(2 * Math.PI * (1.1 * x + 0.012 * t) + phases[0]) +
-              0.3 * Math.sin(2 * Math.PI * (2.7 * x - 0.02 * t) + phases[1]) +
-              0.1 * Math.sin(2 * Math.PI * (6.3 * x + 0.05 * t) + phases[2])));
-      // Rays that brighten and fade, and light that pulses along the band
-      const rays =
-        1 -
-        band.rays +
-        band.rays * (0.6 * noise1(x * 30 + t * 0.08, seed + b) + 0.4 * noise1(x * 90 - t * 0.2, seed + 9 + b));
-      const pulse = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(2 * Math.PI * (2.2 * x - 0.16 * t) + phases[3])) ** 2;
-      small.globalAlpha = clamp(band.level * along * rays * pulse * breath);
-      // A leaning band: its column is sheared, so its top is further to the side than its base
-      const shear = (-lean * AURORA_COLUMNS) / tall;
-      small.setTransform(1, 0, shear, 1, column - shear * base, 0);
-      small.drawImage(strip, 0, base - tall, 1, (tall * (STRIP_ABOVE + STRIP_BELOW)) / STRIP_ABOVE);
-    }
-  });
-  small.setTransform(1, 0, 0, 1, 0, 0);
-  small.globalAlpha = 1;
-  // Faded out towards the bottom of the picture, so that no line shows where it ends
-  small.globalCompositeOperation = "destination-in";
-  const fade = small.createLinearGradient(0, 0, 0, AURORA_ROWS);
-  fade.addColorStop(0, "rgba(0, 0, 0, 1)");
-  fade.addColorStop(0.75, "rgba(0, 0, 0, 1)");
-  fade.addColorStop(1, "rgba(0, 0, 0, 0)");
-  small.fillStyle = fade;
-  small.fillRect(0, 0, AURORA_COLUMNS, AURORA_ROWS);
-  small.globalCompositeOperation = "source-over";
-
-  // The land is in front of it: where a hill reaches up into it, the aurora is cut along the land
-  const depth = AURORA_DEPTH * field.height;
-  context.save();
-  if (landTop(field.terrain, field.height) < depth) context.clip(skyShape(field.terrain, field.height, depth));
-  context.globalCompositeOperation = "lighter";
-  context.imageSmoothingEnabled = true;
-  context.drawImage(canvas, 0, 0, field.width, depth);
-  context.restore();
-}
-
-/**
- * The faint glow of an aurora over the whole sky, greenest low down near the land: it stands still, so it is drawn
- * into the sky layer.
- */
-export function drawAuroraHaze(
-  context: CanvasRenderingContext2D,
-  left: number,
-  top: number,
-  width: number,
-  height: number,
-  look: AuroraLook
-) {
-  const color = look === "ribbons" ? "30, 140, 130" : "30, 130, 90";
-  const haze = context.createLinearGradient(0, top, 0, top + height);
-  haze.addColorStop(0, `rgba(${color}, 0.04)`);
-  haze.addColorStop(0.5, `rgba(${color}, 0.12)`);
-  haze.addColorStop(1, `rgba(${color}, 0.2)`);
-  context.save();
-  context.globalCompositeOperation = "screen";
-  context.fillStyle = haze;
-  context.fillRect(left, top, width, height);
-  context.restore();
-}
-
-/**
- * The aurora and the moon while they are tried on the page #/skies: the look of the aurora (none in the game until one
- * is chosen), whether the round has a moon (else as its seed says), and the times at which shooting stars were fired
- * by hand.
- */
-export interface SkyTrial {
-  aurora: AuroraLook | null;
-  moon?: boolean;
-  fired: number[];
-}
-
-/**
- * Draws what moves in the sky of a Stars round, in pixels of the field: the aurora and the shooting stars. With less
- * motion the aurora moves much slower and no shooting stars fly.
- */
+/** Draws what moves in the sky of a Stars round, in pixels of the field: its shooting stars, none when less motion is asked for. */
 export function drawSkyMotion(
   context: CanvasRenderingContext2D,
   field: FieldState,
   time: number,
   pixel: number,
-  soft: boolean,
-  trial?: SkyTrial
+  soft: boolean
 ) {
-  if (field.scenery?.sky !== "stars") return;
-  const seed = field.scenery.seed;
-  if (trial?.aurora) drawAurora(context, field, trial.aurora, (time / 1000) * (soft ? SOFT_AURORA : 1), seed);
-  if (soft) return;
-  for (const one of meteorsAt(seed, time)) drawMeteor(context, field, one, time, pixel);
-  for (const at of trial?.fired ?? []) for (const one of firedMeteors(at)) drawMeteor(context, field, one, time, pixel);
+  if (field.scenery?.sky !== "stars" || soft) return;
+  for (const one of meteorsAt(field.scenery.seed, time)) drawMeteor(context, field, one, time, pixel);
 }
