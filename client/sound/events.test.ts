@@ -180,15 +180,25 @@ describe("the sounds of the field", () => {
     expect(tankSounds([tank(0)], [tank(0, { y: 405 })], true)).toEqual([]);
     expect(tankSounds([tank(0)], [tank(0)], true)).toEqual([]);
     expect(tankSounds([tank(0)], [tank(0, { y: 300 })], false)).toEqual([]);
-    expect(tankSounds([tank(0)], [tank(0, { energy: 0 })], true)).toEqual([{ sound: "destroyed" }]);
-    // Damage that leaves it standing has the sound of the explosion only, and a wreck is destroyed only once
-    expect(tankSounds([tank(0)], [tank(0, { energy: 40 })], true)).toEqual([]);
+    expect(tankSounds([tank(0)], [tank(0, { energy: 0 })], true)).toEqual([
+      { sound: "destroyed" },
+      { sound: "hit", damage: 100 }
+    ]);
+    // A wreck is destroyed only once
     expect(tankSounds([tank(0, { energy: 0 })], [tank(0, { energy: 0 })], true)).toEqual([]);
     // Each tank by its own id, and one that is new is not heard
     expect(tankSounds([tank(1)], [tank(0, { y: 500 }), tank(1, { energy: 0, y: 500 })], true)).toEqual([
       { sound: "destroyed" },
+      { sound: "hit", damage: 100 },
       { sound: "fall", drop: 100, id: 1 }
     ]);
+  });
+
+  it("hear a tank that something going off took energy from, and how much (issue 290)", () => {
+    expect(tankSounds([tank(0)], [tank(0, { energy: 40 })], true)).toEqual([{ sound: "hit", damage: 60 }]);
+    // Energy lost with nothing going off is not a hit: a fall when it moved, or a battery used the other way round
+    expect(tankSounds([tank(0)], [tank(0, { energy: 40 })], false)).toEqual([]);
+    expect(tankSounds([tank(0, { energy: 40 })], [tank(0)], true)).toEqual([]);
   });
 
   it("hear a shield that an explosion hits, and one that is gone", () => {

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Effects } from "./effects";
+import { CLANGS, Effects, HIT_TRIAL_NOW, jitter } from "./effects";
 
 /** A value of a node of the sound, which only remembers what it was told. */
 const param = () => ({
@@ -210,6 +210,62 @@ describe("the sound effects", () => {
     // The deep tone starts lower for a larger explosion
     const pitch = (made: FakeNode) => made.frequency.setValueAtTime.mock.calls[0][0] as number;
     expect(pitch(FakeContext.oscillators[1])).toBeLessThan(pitch(FakeContext.oscillators[0]));
+  });
+
+  it("clang for a tank that is hit only with a clang of the trial, louder the more energy it lost (issue 290)", () => {
+    const effects = new Effects();
+    effects.setEnabled(true);
+    effects.tankHit(40);
+    expect(FakeContext.oscillators).toHaveLength(0);
+    effects.setTrial({ ...HIT_TRIAL_NOW, clang: "bell" });
+    effects.tankHit(10);
+    expect(FakeContext.oscillators).toHaveLength(CLANGS.bell.partials.length);
+    const loudness = (made: FakeNode) => made.gain.setValueAtTime.mock.calls[0][0] as number;
+    const light = loudness(FakeContext.gains[FakeContext.gains.length - 1]);
+    clock += 1000;
+    effects.tankHit(60);
+    expect(loudness(FakeContext.gains[FakeContext.gains.length - 1])).toBeGreaterThan(light);
+    // Many hit at once are one clang
+    effects.tankHit(60);
+    expect(FakeContext.oscillators).toHaveLength(2 * CLANGS.bell.partials.length);
+  });
+
+  it("zap on a shield that holds with a zap of the trial, and ring as before without one (issue 290)", () => {
+    const effects = new Effects();
+    effects.setEnabled(true);
+    effects.shieldHit();
+    expect(FakeContext.oscillators.map((made) => made.type)).toEqual(["sine", "sine"]);
+    effects.setTrial({ ...HIT_TRIAL_NOW, zap: "arc" });
+    clock += 1000;
+    effects.shieldHit();
+    expect(FakeContext.oscillators[2].type).toBe("sawtooth");
+  });
+
+  it("vary each explosion within its range with a variation of the trial, and not without one (issue 290)", () => {
+    const effects = new Effects();
+    effects.setEnabled(true);
+    // The pitch of the deep tone of the last explosion
+    const pitches = () => FakeContext.oscillators.at(-1)!.frequency.setValueAtTime.mock.calls[0][0] as number;
+    effects.explode(40);
+    const plain = pitches();
+    effects.explode(40);
+    expect(pitches()).toBe(plain);
+    effects.setTrial({ ...HIT_TRIAL_NOW, vary: "more" });
+    const heard = Array.from({ length: 40 }, () => {
+      effects.explode(40);
+      return pitches();
+    });
+    expect(new Set(heard).size).toBeGreaterThan(1);
+    for (const pitch of heard) {
+      expect(pitch).toBeGreaterThanOrEqual(plain * 0.85 - 1e-9);
+      expect(pitch).toBeLessThanOrEqual(plain * 1.15 + 1e-9);
+    }
+  });
+
+  it("jitter within its share either way", () => {
+    expect(jitter(0.1, () => 0)).toBeCloseTo(0.9);
+    expect(jitter(0.1, () => 0.5)).toBeCloseTo(1);
+    expect(jitter(0.1, () => 0.999999)).toBeCloseTo(1.1);
   });
 
   it("fire a shot and a heavy missile with a crack and a body, and the other sorts as before", () => {

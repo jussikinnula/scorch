@@ -157,6 +157,8 @@ export type TankSound =
   /** It fell: how far, in pixels. */
   | { sound: "fall"; drop: number; id: number }
   | { sound: "destroyed" }
+  /** Something that went off took some of its energy: how much. */
+  | { sound: "hit"; damage: number }
   /** An explosion took some of its shield. */
   | { sound: "shield-hit" }
   /** Its shield is gone. */
@@ -169,7 +171,7 @@ export type TankSound =
 /**
  * What is heard of the tanks between two tellings of them. The server does not say what happened to a
  * tank, only how the tank is now: so a tank that is lower fell, one that lost its last energy was
- * destroyed, and a shield that is weaker was hit.
+ * destroyed, one that lost energy when something went off was hit, and a shield that is weaker was hit.
  *
  * A shield loses of itself in an explosion, and when it turns a projectile away. The two are told apart
  * by whether something went off since the tanks were last told. A plain shield that grew weaker with
@@ -184,6 +186,7 @@ export function tankSounds(before: TankState[], now: TankState[], blast: boolean
     const was = before.find((candidate) => candidate.id === tank.id);
     if (!was) continue;
     if (was.energy > 0 && tank.energy <= 0) sounds.push({ sound: "destroyed" });
+    if (blast && was.energy > tank.energy) sounds.push({ sound: "hit", damage: was.energy - tank.energy });
     if (tank.y - was.y >= LEAST_FALL) sounds.push({ sound: "fall", drop: tank.y - was.y, id: tank.id });
     // A shield that is weaker and still the same one, or gone. A weaker one put up in its place is not a hit
     const gone = tank.shield <= 0;

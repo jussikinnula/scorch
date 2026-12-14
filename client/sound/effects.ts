@@ -77,6 +77,107 @@ const WHINE_PITCH = 2300;
 const WHINE_VOLUME = 0.06;
 const WHINE_ECHO = [0.09, 0.4] as const;
 
+/**
+ * The trial of the sounds of hits (issue 290, the hidden page #/sounds): which variant of each is heard, in the game
+ * too. "now" is each as it is. It goes with the page once they are chosen.
+ */
+export interface HitTrial {
+  /** A shield that holds: "now" (a ring of metal), or a zap: "arc", "buzz" or "snap". */
+  zap: string;
+  /** A tank that is hit: "now" (nothing of its own), or a clang: "bell", "armour" or "ping". */
+  clang: string;
+  /** How much louder or softer the clang is than as made, as a factor. */
+  clangLevel: number;
+  /** How much each explosion differs from the one before: "now" (not at all), "light" or "more". */
+  vary: string;
+}
+
+export const HIT_TRIAL_NOW: HitTrial = { zap: "now", clang: "now", clangLevel: 1, vary: "now" };
+
+/**
+ * How much an explosion may differ from another of its size, each as a share either way: its pitch, its length, how
+ * many bits of debris it has and how long its echoes wait. With bursts, the debris flies in a few bursts, each in a
+ * band of its own, and not evenly all of it alike.
+ */
+interface Variation {
+  pitch: number;
+  length: number;
+  count: number;
+  echo: number;
+  bursts: boolean;
+}
+
+export const VARIATIONS: Readonly<Record<string, Variation>> = {
+  light: { pitch: 0.08, length: 0.1, count: 0.25, echo: 0.2, bursts: false },
+  more: { pitch: 0.15, length: 0.2, count: 0.4, echo: 0.3, bursts: true }
+};
+
+/** A factor of 1, more or less by at most a share, by chance. */
+export function jitter(share: number, random: () => number = Math.random) {
+  return 1 + (random() * 2 - 1) * share;
+}
+
+/**
+ * A clang of metal: a strike of noise and a few tones that ring out, not in tune with each other, as a plate or a
+ * hull rings. Each tone is a share of the lowest pitch and has a loudness of its own; the higher ones die sooner.
+ */
+interface Clang {
+  pitch: number;
+  /** How much the pitch differs from one clang to another, as a share either way. */
+  spread: number;
+  partials: readonly (readonly [number, number])[];
+  /** How long it rings, in seconds: the least, and how much longer for the hardest hit. */
+  ring: readonly [number, number];
+  /** How loud the strike is, and the lowest pitch of its noise. */
+  strike: readonly [number, number];
+  volume: number;
+}
+
+export const CLANGS: Readonly<Record<string, Clang>> = {
+  // A bell of thin steel: bright, rings the longest
+  bell: {
+    pitch: 380,
+    spread: 0.06,
+    partials: [
+      [1, 0.5],
+      [2.32, 0.35],
+      [4.25, 0.22],
+      [6.63, 0.12]
+    ],
+    ring: [0.25, 0.35],
+    strike: [0.5, 3000],
+    volume: 0.5
+  },
+  // A thick plate of armour: low and hollow, and soon dull
+  armour: {
+    pitch: 170,
+    spread: 0.06,
+    partials: [
+      [1, 0.55],
+      [1.59, 0.4],
+      [2.14, 0.3],
+      [2.65, 0.22],
+      [3.37, 0.15]
+    ],
+    ring: [0.15, 0.25],
+    strike: [0.7, 1200],
+    volume: 0.6
+  },
+  // A bar struck hard: high and short
+  ping: {
+    pitch: 620,
+    spread: 0.08,
+    partials: [
+      [1, 0.45],
+      [2.76, 0.25],
+      [5.4, 0.12]
+    ],
+    ring: [0.12, 0.2],
+    strike: [0.4, 5000],
+    volume: 0.85
+  }
+};
+
 type AudioContextClass = typeof AudioContext;
 
 /** The sounds that go on for as long as what makes them: a roller that rolls, and the heads of a digger that dig. */
@@ -171,6 +272,13 @@ export class Effects {
   private flying: { oscillator: OscillatorNode; gain: GainNode } | null = null;
   /** The sounds that go on now, one of each however many make it. */
   private held = new Map<HeldSound, Held>();
+  /** Which variants of the sounds of hits are heard (issue 290). */
+  private trial: HitTrial = HIT_TRIAL_NOW;
+
+  /** Which variants of the sounds of hits are heard, from the trial page #/sounds. */
+  setTrial(trial: HitTrial) {
+    this.trial = trial;
+  }
 
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
@@ -277,16 +385,100 @@ export class Effects {
     this.tone(context, out, "square", 220, 40, now, 0.45, 0.25);
   }
 
-  /** A shield takes a hit and holds: a short ring, as of metal. */
+  /** A shield takes a hit and holds: a short ring, as of metal, or a zap of the trial (issue 290). */
   shieldHit() {
     if (this.often("shield-hit")) return;
     const audio = this.audio();
     if (!audio) return;
     const { context, out } = audio;
     const now = context.currentTime;
+    const zap = this.trial.zap;
+    if (zap === "arc" || zap === "buzz" || zap === "snap") {
+      this[zap](context, out, now);
+      return;
+    }
     this.tone(context, out, "sine", 1320, 1250, now, 0.2, 0.3);
     this.tone(context, out, "sine", 1980, 1900, now, 0.14, 0.15);
     this.rumble(context, out, 5000, 2000, now, 0.03, 0.2);
+  }
+
+  /** A zap: an arc, bright noise that sparks on and off many times, unevenly, over the buzz of the mains. */
+  private arc(context: AudioContext, out: AudioNode, at: number) {
+    const time = 0.3 * jitter(0.15);
+    const pitch = jitter(0.08);
+    if (this.noise) {
+      const source = context.createBufferSource();
+      source.buffer = this.noise;
+      source.loop = true;
+      const band = context.createBiquadFilter();
+      band.type = "bandpass";
+      band.frequency.value = 3200 * pitch;
+      band.Q.value = 1.5;
+      const gate = context.createGain();
+      gate.gain.setValueAtTime(0, at);
+      for (let moment = 0; moment < time; moment += 0.004 + Math.random() * 0.012) {
+        gate.gain.setValueAtTime(Math.random() < 0.6 ? 0.3 * (1 - moment / time) : 0, at + moment);
+      }
+      gate.gain.setValueAtTime(0, at + time);
+      source.connect(band).connect(gate).connect(out);
+      source.start(at, Math.random() * 0.9);
+      source.stop(at + time + 0.02);
+    }
+    this.tone(context, out, "sawtooth", 120 * pitch, 100 * pitch, at, time, 0.1);
+  }
+
+  /** A zap: a discharge that buzzes, a hard wave that jumps between pitches fast and dies away, with sparks. */
+  private buzz(context: AudioContext, out: AudioNode, at: number) {
+    const time = 0.35 * jitter(0.15);
+    const pitch = jitter(0.1);
+    const oscillator = context.createOscillator();
+    oscillator.type = "square";
+    for (let moment = 0; moment < time; moment += 0.008 + Math.random() * 0.01) {
+      oscillator.frequency.setValueAtTime((90 + Math.random() * 200) * pitch, at + moment);
+    }
+    const band = context.createBiquadFilter();
+    band.type = "bandpass";
+    band.frequency.value = 1800 * pitch;
+    band.Q.value = 0.7;
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(0.45, at);
+    gain.gain.exponentialRampToValueAtTime(0.001, at + time);
+    oscillator.connect(band).connect(gain).connect(out);
+    oscillator.start(at);
+    oscillator.stop(at + time + 0.02);
+    this.crackle(context, out, at, time * 0.8, 0.35);
+  }
+
+  /** A zap: the sharp snap of a spark and a zap that falls fast, with a few sparks after it. */
+  private snap(context: AudioContext, out: AudioNode, at: number) {
+    const pitch = jitter(0.1);
+    this.crack(context, out, at, 0.02, 0.8, 4000);
+    this.tone(context, out, "sawtooth", 2600 * pitch, 300 * pitch, at, 0.12, 0.4);
+    this.tone(context, out, "square", 3900 * pitch, 600 * pitch, at, 0.08, 0.08);
+    this.crackle(context, out, at + 0.02, 0.2, 0.45);
+  }
+
+  /**
+   * A tank is hit: a clang of metal on top of the explosion, louder and longer the more energy it took, and a little
+   * higher or lower each time. Only with a clang of the trial (issue 290); many hit at once are one clang.
+   *
+   * @param damage How much energy the tank lost, from 0 to 100.
+   */
+  tankHit(damage: number) {
+    const clang = CLANGS[this.trial.clang];
+    if (!clang || damage <= 0 || this.often("tank-hit")) return;
+    const audio = this.audio();
+    if (!audio) return;
+    const { context, out } = audio;
+    const now = context.currentTime;
+    const size = Math.min(1, damage / 50);
+    const pitch = clang.pitch * jitter(clang.spread);
+    const level = (0.4 + 0.6 * size) * clang.volume * this.trial.clangLevel;
+    const time = clang.ring[0] + clang.ring[1] * size;
+    this.crack(context, out, now, 0.012, level * clang.strike[0], clang.strike[1]);
+    clang.partials.forEach(([share, loud], i) =>
+      this.tone(context, out, "sine", pitch * share, pitch * share * 0.995, now, time / (1 + 0.35 * i), level * loud)
+    );
   }
 
   /** A shield is gone: a tone that sinks away, with a few sparks. */
@@ -406,14 +598,25 @@ export class Effects {
     const { context, out } = audio;
     const now = context.currentTime;
     const size = Math.min(1, Math.max(0, (radius - 10) / 140));
-    const time = 0.5 + 1.1 * size;
-    const sound = voice(context, out, EXPLOSION_LEVEL, true);
+    // Each a little different from the one before, with a variation of the trial (issue 290)
+    const vary = VARIATIONS[this.trial.vary];
+    const pitch = vary ? jitter(vary.pitch) : 1;
+    const stretch = vary ? jitter(vary.length) : 1;
+    const time = (0.5 + 1.1 * size) * stretch;
+    const echoes = vary ? ECHOES.map(([wait, back]) => [wait * jitter(vary.echo), back] as const) : ECHOES;
+    const sound = voice(context, out, EXPLOSION_LEVEL, true, echoes);
     const input = sound.input;
-    sound.made(this.crack(context, input, now, 0.03, 0.9, 2500), now + 0.03);
-    sound.made(this.body(context, input, 1500, 0.7, now, 0.35 + 0.3 * size, 0.55), now + 0.35 + 0.3 * size);
-    sound.made(this.rumble(context, input, 700, 70, now, time, 0.7), now + time);
-    sound.made(this.tone(context, input, "sine", 60 - 20 * size, 30, now, time * 0.9, 0.7), now + time * 0.9);
-    this.debris(context, sound, now + 0.02, time * 0.8, 10 + Math.round(18 * size), 0.25);
+    const bright = (0.35 + 0.3 * size) * stretch;
+    sound.made(this.crack(context, input, now, 0.03, 0.9, 2500 * pitch), now + 0.03);
+    sound.made(this.body(context, input, 1500 * pitch, 0.7, now, bright, 0.55), now + bright);
+    const from = vary ? Math.random() * 0.9 : 0;
+    sound.made(this.rumble(context, input, 700 * pitch, 70 * pitch, now, time, 0.7, from), now + time);
+    sound.made(
+      this.tone(context, input, "sine", (60 - 20 * size) * pitch, 30 * pitch, now, time * 0.9, 0.7),
+      now + time * 0.9
+    );
+    const count = Math.max(4, Math.round((10 + 18 * size) * (vary ? jitter(vary.count) : 1)));
+    this.debris(context, sound, now + 0.02, time * 0.8, count, 0.25, vary?.bursts);
     sound.done();
   }
 
@@ -913,7 +1116,9 @@ export class Effects {
     to: number,
     at: number,
     time: number,
-    volume: number
+    volume: number,
+    /** Where in the second of noise it starts, in seconds. */
+    offset = 0
   ) {
     if (!this.noise) return;
     const source = context.createBufferSource();
@@ -927,7 +1132,7 @@ export class Effects {
     gain.gain.setValueAtTime(volume, at);
     gain.gain.exponentialRampToValueAtTime(0.001, at + time);
     source.connect(filter).connect(gain).connect(out);
-    source.start(at);
+    source.start(at, offset);
     source.stop(at + time + 0.02);
     return source;
   }
@@ -971,13 +1176,15 @@ export class Effects {
     at: number,
     time: number,
     volume: number,
-    lowest = 2500
+    lowest = 2500,
+    /** A band around that pitch instead of all above it. */
+    band = false
   ): AudioBufferSourceNode | undefined {
     if (!this.noise) return;
     const source = context.createBufferSource();
     source.buffer = this.noise;
     const filter = context.createBiquadFilter();
-    filter.type = "highpass";
+    filter.type = band ? "bandpass" : "highpass";
     filter.frequency.value = lowest;
     const gain = context.createGain();
     gain.gain.setValueAtTime(volume, at);
@@ -1018,14 +1225,31 @@ export class Effects {
 
   /**
    * Debris: a number of cracks at moments chosen by chance, each of its own brightness, softer the later they
-   * come. They are a part of one sound, so its tail lasts until the last of them.
+   * come. They are a part of one sound, so its tail lasts until the last of them. In bursts, they fly in two to four
+   * bursts, each at a moment and in a band of its own.
    */
-  private debris(context: AudioContext, sound: Voice, at: number, time: number, count: number, volume: number) {
+  private debris(
+    context: AudioContext,
+    sound: Voice,
+    at: number,
+    time: number,
+    count: number,
+    volume: number,
+    bursts = false
+  ) {
+    const groups = bursts
+      ? Array.from({ length: 2 + Math.floor(Math.random() * 3) }, () => ({
+          at: Math.random() * time * 0.75,
+          pitch: 1200 + Math.random() * 3800
+        }))
+      : [];
     for (let i = 0; i < count; i++) {
-      const start = at + Math.random() * time * 0.9;
+      const group = groups[i % groups.length];
+      const start = at + (group ? Math.min(time * 0.9, group.at + Math.random() * 0.12) : Math.random() * time * 0.9);
       const length = 0.012 + Math.random() * 0.02;
       const loud = volume * (0.4 + 0.6 * Math.random()) * (1 - (start - at) / time);
-      sound.made(this.crack(context, sound.input, start, length, loud, 1500 + Math.random() * 1500), start + length);
+      const pitch = group ? group.pitch * jitter(0.2) : 1500 + Math.random() * 1500;
+      sound.made(this.crack(context, sound.input, start, length, loud, pitch, !!group), start + length);
     }
   }
 }

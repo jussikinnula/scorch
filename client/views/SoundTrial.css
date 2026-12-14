@@ -1,0 +1,82 @@
+/* The trial of the sounds of hits (issue 290, the page #/sounds). Loaded only with that page, and every rule is under
+   a class that only it has: the game does not change. */
+
+.sound-trial {
+  align-self: center;
+  width: 100%;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 0 0.5rem 4rem;
+}
+
+.sound-trial h3 {
+  margin: 2rem 0 0.5rem;
+  color: #e8a020;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.sound-trial__note {
+  max-width: 56rem;
+}
+
+.sound-trial__warning {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #e8a020;
+}
+
+.sound-trial__levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.sound-trial__list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sound-trial__variant {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #444;
+}
+
+.sound-trial__variant--chosen {
+  border-color: #e8a020;
+}
+
+.sound-trial__about {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.sound-trial__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.sound-trial__levels .button[aria-pressed="true"],
+.sound-trial__buttons .button[aria-pressed="true"] {
+  border-color: #e8a020;
+}
+
+@media (max-width: 40rem) {
+  .sound-trial__variant {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sound-trial__buttons {
+    justify-content: flex-start;
+  }
+}

@@ -21,6 +21,7 @@ const heard = vi.hoisted(() => {
     "funkyBall",
     "fall",
     "destroyed",
+    "tankHit",
     "shieldHit",
     "shieldDown",
     "bounce",
@@ -214,12 +215,15 @@ describe("useFieldView", () => {
     expect(heard.destroyed).toHaveBeenCalledTimes(1);
     expect(heard.fall).toHaveBeenCalledTimes(1);
     expect(heard.fall.mock.calls[0][0]).toBeCloseTo(Math.sqrt(100 / 900));
+    // It was hit, as hard as the energy it lost (issue 290)
+    expect(heard.tankHit.mock.calls).toEqual([[second.energy]]);
     expect(heard.flight).toHaveBeenLastCalledWith(null);
     expect(result.current.field?.tanks[1].energy).toBe(0);
 
     // The same tanks told again are not heard again
     act(() => receive({ type: "terrain", changes: [], tanks: [first, { ...second, energy: 0, y: second.y + 50 }] }));
     expect(heard.destroyed).toHaveBeenCalledTimes(1);
+    expect(heard.tankHit).toHaveBeenCalledTimes(1);
     expect(heard.fall).toHaveBeenCalledTimes(1);
 
     // A tank whose parachute opened is heard for twice as long, and the field is told where it comes down
