@@ -44,20 +44,7 @@ import { drawFlames, LINGER } from "./flames";
 import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
 import { drawBlast, lingerOf } from "./blasts";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
-import {
-  drawWetGround,
-  isSpeckLook,
-  RainAt,
-  wetBand,
-  WetLayer,
-  wetGroundOver,
-  WetMemo,
-  wetness,
-  WetLook,
-  wetShade,
-  WET_SHADES
-} from "./wetGround";
-import { drawSpecks, SPECK_REDRAW, SpeckMemo, specksAt } from "./wetSpecks";
+import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
 import { windText } from "./Wind";
 import { Bubbles } from "../hooks/useBubbles";
 
@@ -477,35 +464,6 @@ interface Props {
    * system: the field is then something to point at.
    */
   onPoint?: (point: FieldPoint) => void;
-  /** The wet ground of a storm (issue 274), while its looks are tried on the page #/storm: none in the game until chosen. */
-  storm?: StormTrial;
-}
-
-/**
- * How the wet ground of a storm is tried on the page #/storm (issue 274): its look, and the rain that wets it: the
- * showers of the round, or one strength all the time, stopped from a time to see the ground dry, and pace times
- * faster to see a shower come and go.
- */
-export interface StormTrial {
-  wet: WetLook;
-  rain: "showers" | "light" | "medium" | "heavy";
-  dryFrom: number | null;
-  pace: number;
-  /** How deep the wet band is, in pixels of the original, and how much darker (and brighter) than the faintest. */
-  depth: number;
-  strength: number;
-}
-
-const STRENGTH_OF = { light: 0, medium: 1, heavy: 2 };
-
-/** The rain of a trial (StormTrial) for a round, by the clock of its weather, or the showers of the round. */
-function trialRain(seed: number, trial: StormTrial | undefined): RainAt {
-  const base = showers(seed);
-  if (!trial) return base;
-  return (time) => {
-    if (trial.dryFrom !== null && time >= trial.dryFrom) return { level: 0, strength: 0 };
-    return trial.rain === "showers" ? base(time) : { level: 1, strength: STRENGTH_OF[trial.rain] };
-  };
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -2034,8 +1992,7 @@ export default function Field({
   teams = false,
   cast = false,
   mark = null,
-  onPoint,
-  storm
+  onPoint
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2044,10 +2001,9 @@ export default function Field({
     height: number;
     picture: HTMLCanvasElement;
   } | null>(null);
-  // The background with the wet ground of a storm on it, and how wet the rain had made the ground
+  // The background with the blue specks of the rain of a storm on it, and the specks that are seen
   const wetted = useRef<WetLayer | null>(null);
-  const wetMemo = useRef<WetMemo>({ key: "" });
-  const speckMemo = useRef<SpeckMemo>({ key: "", specks: [] });
+  const specks = useRef<SpeckMemo>({ specks: [] });
   // Where the drifting cloud of a storm and the lean of its rain were in the last frame
   const followed = useRef<StormFollow | null>(null);
   const tails = useRef(new Map<number, { x: number; y: number }[]>());
@@ -2074,8 +2030,7 @@ export default function Field({
     height,
     mark,
     teams,
-    cast,
-    storm
+    cast
   });
   scene.current = {
     field,
@@ -2090,8 +2045,7 @@ export default function Field({
     height,
     mark,
     teams,
-    cast,
-    storm
+    cast
   };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
@@ -2116,7 +2070,7 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast, storm } =
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast } =
         scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
@@ -2137,73 +2091,16 @@ export default function Field({
         };
       }
 
-      // The ground of a storm gets wet in the rain: the background with the wet layer on it, drawn again only when
-      // the dirt or how wet it is changes
-      const rainAt = trialRain(field.scenery?.seed ?? 0, storm);
-      const weather = Date.now() * (storm?.pace ?? 1);
+      // In the rain of a storm, drops tint the top of the dirt bluish here and there, fading: the background with
+      // the specks on it, of which a strip is drawn anew in each tick of their clock
       let ground = background.current!.picture;
-      if (field.scenery?.sky === "storm" && storm) {
-        wetMemo.current.key = `${field.scenery.seed} ${storm.rain} ${storm.dryFrom} ${storm.pace}`;
-        const wet = wetness(rainAt, weather, wetMemo.current);
-        const look = storm.wet;
-        let stamp: string | null = null;
-        let paint: (context: CanvasRenderingContext2D) => void = () => {};
-        let tick: number | undefined;
-        let paintSince: ((context: CanvasRenderingContext2D, since: number) => void) | undefined;
-        if (isSpeckLook(look)) {
-          // Blue specks where drops landed, fading: the specks of each new tick of their clock are added to the
-          // layer, and the layer is drawn anew, with the specks faded, only every SPECK_REDRAW ticks
-          speckMemo.current.key = wetMemo.current.key;
-          const columns = Math.ceil(field.width / ORIGINAL_SCALE);
-          const now = specksAt(field.scenery.seed, rainAt, weather, columns, speckMemo.current);
-          const damp = look === "soaked" ? Math.round(wetShade(wet) / 4) : 0;
-          if (now.specks.length > 0 || damp > 0)
-            stamp = `${look} ${Math.floor(now.tick / SPECK_REDRAW)} ${damp} ${storm.depth} ${storm.strength}`;
-          tick = now.tick;
-          const band = wetBand(field.terrain, field.height, smoothedTop, storm.depth);
-          paint = (context) =>
-            drawSpecks(
-              context,
-              field,
-              now.specks,
-              now.tick,
-              look,
-              (damp * 4) / WET_SHADES,
-              smoothedTop,
-              band,
-              storm.strength
-            );
-          paintSince = (context, since) =>
-            drawSpecks(
-              context,
-              field,
-              now.specks.filter((speck) => speck.tick > since),
-              now.tick,
-              look,
-              0,
-              smoothedTop,
-              undefined,
-              storm.strength
-            );
-        } else if (look !== "none" && wetShade(wet) > 0) {
-          stamp = `${look} ${wetShade(wet)} ${storm.depth} ${storm.strength}`;
-          paint = (context) =>
-            drawWetGround(
-              context,
-              field,
-              wetShade(wet) / WET_SHADES,
-              look,
-              1 / layout.scale,
-              smoothedTop,
-              storm.depth,
-              storm.strength
-            );
-        }
-        const over = wetGroundOver(ground, wetted.current, field, layout, stamp, paint, tick, paintSince);
+      if (field.scenery?.sky === "storm") {
+        const { seed } = field.scenery;
+        const seen = specksAt(seed, showers(seed), Date.now(), speckColumns(field.width), specks.current);
+        const over = wetGroundOver(ground, wetted.current, field, layout, seen.specks, seen.tick, smoothedTop);
         ground = over.picture;
         wetted.current = over.layer;
-        wetted.current = over.layer;
-      }
+      } else wetted.current = null;
 
       context.setTransform(1, 0, 0, 1, 0, 0);
       context.clearRect(0, 0, width, height);
@@ -2226,8 +2123,7 @@ export default function Field({
         wind ?? field.wind,
         layout.scale,
         soft,
-        followed.current,
-        rainAt(weather)
+        followed.current
       );
       // The flash of a nuke lights the sky and the ground under what is on them, much softer when less motion is asked for
       flashed.current = followFlash(flashed.current, action?.explosions ?? [], now);
