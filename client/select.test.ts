@@ -27,26 +27,33 @@ function customizable() {
 
 describe("the menus (#288)", () => {
   it("draws a solid arrow of its own, in the colour of the text, with room between it and the edge", () => {
+    // One wedge of a cone, pointing down from the middle of the bottom of a box 0.8 wide and 0.5 high
+    const angle = (Math.atan(0.4 / 0.5) * 180) / Math.PI;
+    expect(css).toMatch(
+      `--select-arrow: conic-gradient(from -${angle.toFixed(2)}deg at 50% 100%, currentColor ${(2 * angle).toFixed(2)}deg, transparent ${(2 * angle).toFixed(2)}deg);`
+    );
     const select = rule(":root select");
     expect(select).toMatch(/appearance: none;/);
     // The room of the arrow wins over the paddings that the rules of each menu give
     expect(select).toMatch(/padding-inline-end: 2\.1em !important;/);
-    // Two halves of a square, cut corner to corner, make one triangle that points down
-    expect(select).toMatch(
-      /background-image:\s*linear-gradient\(to top right, transparent [^,]+, currentColor [^)]+\)\),\s*linear-gradient\(to top left, transparent [^,]+, currentColor [^)]+\)\),\s*var\(--select-face, none\) !important;/
-    );
-    expect(select).toMatch(/background-position:\s*right 1\.15em center,\s*right 0\.75em center,\s*0 0 !important;/);
-    expect(select).toMatch(/background-repeat: no-repeat !important;/);
+    expect(select).toMatch(/background-image: var\(--select-arrow\), var\(--select-face, none\) !important;/);
     // The arrow ends before the room does: 0.75em from the edge and 0.8em wide, in 2.1em
-    expect(select).toMatch(/background-size:\s*0\.4em 0\.45em,\s*0\.4em 0\.45em,\s*100% 100% !important;/);
+    expect(select).toMatch(/background-position:\s*right 0\.75em center,\s*0 0 !important;/);
+    expect(select).toMatch(/background-size:\s*0\.8em 0\.5em,\s*100% 100% !important;/);
+    expect(select).toMatch(/background-repeat: no-repeat !important;/);
   });
 
   it("gives the weapon, which opens a list of its own, the same arrow", () => {
     const arrow = rule(".arms__arrow");
-    expect(arrow).toMatch(/linear-gradient\(to top right, transparent [^,]+, currentColor [^)]+\)\) left \/ 50% 100%/);
-    expect(arrow).toMatch(/linear-gradient\(to top left, transparent [^,]+, currentColor [^)]+\)\) right \/ 50% 100%/);
+    expect(arrow).toMatch(/background: var\(--select-arrow\);/);
     expect(arrow).toMatch(/width: 0\.8em;/);
-    expect(arrow).toMatch(/height: 0\.45em;/);
+    expect(arrow).toMatch(/height: 0\.5em;/);
+  });
+
+  it("keeps the menus of Reassign Players sunken boxes, though the System menu is in the bar", () => {
+    const menu = rule(":root .online .bar .reassign__tank .weapon__select");
+    expect(menu).toMatch(/background-color: var\(--ui-well\);/);
+    expect(menu).toMatch(/color: var\(--ui-well-text\);/);
   });
 
   it("keeps the face of a key of the phone under the arrow", () => {

@@ -5200,25 +5200,25 @@ body {
   }
 }
 
-/* The menus (#288): a solid arrow in the colour of their text, with room between it and the edge. The arrow is two
-   halves of a square cut corner to corner, so that it takes the colour of the text in every look and box without
-   a picture for each. The rules above give the menus their faces and paddings at many weights, and those stay as
-   they are: only the room of the arrow and the arrow itself are important here. A face that is a gradient (a key of
-   the panel of a phone) is given in --select-face, and lies under the arrow. */
+/* The menus (#288): a solid arrow in the colour of their text, with room between it and the edge. The arrow is one
+   wedge of a cone with its point at the middle of the bottom, so that it takes the colour of the text in every look
+   and box without a picture for each. The rules above give the menus their faces and paddings at many weights, and
+   those stay as they are: only the room of the arrow and the arrow itself are important here. A face that is a
+   gradient (a key of the panel of a phone) is given in --select-face, and lies under the arrow. */
+:root {
+  /* A box 0.8 wide and 0.5 high: its upper corners are 38.66° to each side of straight up from the point */
+  --select-arrow: conic-gradient(from -38.66deg at 50% 100%, currentColor 77.32deg, transparent 77.32deg);
+}
+
 :root select {
   appearance: none;
   padding-inline-end: 2.1em !important;
-  background-image:
-    linear-gradient(to top right, transparent calc(50% - 0.5px), currentColor calc(50% + 0.5px)),
-    linear-gradient(to top left, transparent calc(50% - 0.5px), currentColor calc(50% + 0.5px)),
-    var(--select-face, none) !important;
+  background-image: var(--select-arrow), var(--select-face, none) !important;
   background-position:
-    right 1.15em center,
     right 0.75em center,
     0 0 !important;
   background-size:
-    0.4em 0.45em,
-    0.4em 0.45em,
+    0.8em 0.5em,
     100% 100% !important;
   background-repeat: no-repeat !important;
   cursor: pointer;
@@ -5226,6 +5226,15 @@ body {
 
 :root select:disabled {
   cursor: default;
+}
+
+/* Reassign Players is a dialog of the System menu, which is in the bar: its menus are sunken boxes, not the plain
+   text of the bar */
+:root .online .bar .reassign__tank .weapon__select {
+  border: 2px solid transparent;
+  background-color: var(--ui-well);
+  box-shadow: var(--ui-well-shadow), var(--ui-ring);
+  color: var(--ui-well-text);
 }
 
 @media (max-width: 600px) and (orientation: portrait),
@@ -5239,13 +5248,9 @@ body {
 .arms__arrow {
   flex: none;
   width: 0.8em;
-  height: 0.45em;
+  height: 0.5em;
   margin-inline-start: 0.2em;
-  background:
-    linear-gradient(to top right, transparent calc(50% - 0.5px), currentColor calc(50% + 0.5px)) left / 50% 100%
-      no-repeat,
-    linear-gradient(to top left, transparent calc(50% - 0.5px), currentColor calc(50% + 0.5px)) right / 50% 100%
-      no-repeat;
+  background: var(--select-arrow);
 }
 
 /* Where the browser lets its list be styled, the list drops down below the menu, as wide as it at the least, and is
