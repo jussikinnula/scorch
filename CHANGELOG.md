@@ -12,6 +12,27 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.92.0 – 2026-12-14
+
+### Added
+
+- A roller now rumbles with a heavy, chugging roll for as long as it rolls, deeper for the heavier rollers.
+- The heads of a digger or a sandhog now scrape with a rasp that bites on and off as they dig.
+- Under the jumping tones of a ball of a Funky Bomb, a high whine swells and rings out with an echo.
+
+### Changed
+
+- Burning Napalm catches with a crack and roars low under a flickering sizzle, with embers popping on top; Hot Napalm sizzles hotter.
+
+## 0.91.0 – 2026-12-14
+
+### Changed
+
+- Explosions sound like real blasts: a sharp crack, a fat middle, a deep rumble and crackling debris that fades, bigger the bigger the explosion.
+- A Baby Nuke and a Nuke go off with a crack, and embers crackle in their roar.
+- A Missile and the nuclear weapons are fired with the crack of a gun, a thump and a whoosh.
+- The new sounds are about as loud as the old ones, so the music and the other sounds keep their balance.
+
 ## 0.90.0 – 2026-12-14
 
 ### Changed
