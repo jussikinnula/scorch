@@ -318,3 +318,30 @@ export function speedPitch(before: ShotState[], now: ShotState[], seconds = SHOT
   const pitch = FLIGHT_START + FLIGHT_PER_SPEED * Math.max(...speeds);
   return Math.min(FLIGHT_MOST, Math.max(FLIGHT_LEAST, pitch));
 }
+
+/**
+ * How heavy a weapon is in its family, from 0 to 1: a Baby one is the lightest, a Heavy one the heaviest, and the one
+ * between them is in the middle. A roller rolls and a digger digs the deeper the heavier it is.
+ */
+export function heaviness(weapon: string) {
+  return weapon.startsWith("baby-") ? 0 : weapon.startsWith("heavy-") ? 1 : 0.5;
+}
+
+/**
+ * Whether anything of some kinds of weapons works on the ground now, by the shots as they are told: a roller that
+ * rolls, or the heads of a digger or a sandhog that dig. How heavy the heaviest of them is (heaviness), or null when
+ * none is: a sound that goes on is heard for as long as this is not null.
+ */
+export function working(shots: ShotState[], kinds: readonly WeaponKind[]): number | null {
+  let heaviest: number | null = null;
+  for (const shot of shots) {
+    const kind = findWeapon(shot.weapon)?.kind;
+    if (!shot.landed || !kind || !kinds.includes(kind)) continue;
+    heaviest = Math.max(heaviest ?? 0, heaviness(shot.weapon));
+  }
+  return heaviest;
+}
+
+/** The weapons that roll, and those whose heads dig: the sandhogs dig as the diggers do, and are heard alike. */
+export const ROLLING: readonly WeaponKind[] = ["roller"];
+export const DIGGING: readonly WeaponKind[] = ["digger", "sandhog"];

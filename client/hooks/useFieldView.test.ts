@@ -27,7 +27,10 @@ const heard = vi.hoisted(() => {
     "push",
     "dirt",
     "thunder",
-    "flight"
+    "flight",
+    "rolling",
+    "digging",
+    "silence"
   ] as const;
   return Object.fromEntries(sounds.map((sound) => [sound, vi.fn()])) as Record<
     (typeof sounds)[number],
@@ -402,5 +405,50 @@ describe("useFieldView", () => {
     expect(traceLook(traces.get(3)!, 1)).toEqual(thin);
     // On a big screen it follows the pixel of the original as the others do
     expect(traceLook(traces.get(3)!, 3)).toEqual(traceLook(traces.get(1)!, 3));
+  });
+
+  it("hears a roller roll and a digger dig while they are on the ground, and silences them when the round is over or the view is left", () => {
+    let receive: (message: ServerMessage) => void = () => {};
+    const api: Api = {
+      connected: true,
+      mismatch: null,
+      send: () => true,
+      subscribe: (listener) => {
+        receive = listener;
+        return () => {};
+      }
+    };
+    const field = createField([0, 1], () => 0.5, 0, "none");
+    const view = renderHook(() => useFieldView(api, "test"));
+    Object.values(heard).forEach((sound) => sound.mockClear());
+    const at = { owner: 0, x: 100, y: 100 };
+    act(() => {
+      receive({ type: "field", field });
+      // In the air a roller is only flying
+      receive({ type: "shots", shots: [{ id: 1, weapon: "heavy-roller", ...at }] });
+    });
+    expect(heard.rolling).toHaveBeenLastCalledWith(null);
+    // On the ground it rolls, and the heads of a digger dig beside it
+    act(() =>
+      receive({
+        type: "shots",
+        shots: [
+          { id: 1, weapon: "heavy-roller", ...at, landed: true },
+          { id: 2, weapon: "baby-digger", ...at, landed: true }
+        ]
+      })
+    );
+    expect(heard.rolling).toHaveBeenLastCalledWith(1);
+    expect(heard.digging).toHaveBeenLastCalledWith(0);
+    // The heads are done, the roller goes off
+    act(() => receive({ type: "shots", shots: [{ id: 1, weapon: "heavy-roller", ...at, landed: true }] }));
+    expect(heard.digging).toHaveBeenLastCalledWith(null);
+    act(() => receive({ type: "shots", shots: [] }));
+    expect(heard.rolling).toHaveBeenLastCalledWith(null);
+
+    act(() => receive({ type: "roundOver", round: 1, winner: 0 }));
+    expect(heard.silence).toHaveBeenCalledTimes(1);
+    view.unmount();
+    expect(heard.silence).toHaveBeenCalledTimes(2);
   });
 });
