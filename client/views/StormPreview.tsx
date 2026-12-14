@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 
-import { FieldState, PlayerInfo, TANK_TYPES } from "../../shared/protocol";
+import { FieldState, Mountain, MOUNTAINS, PlayerInfo, TANK_TYPES } from "../../shared/protocol";
 import { createField } from "../../shared/sim/field";
 import { createRandom } from "../../shared/sim/random";
 import { carve, DEFAULT_LAND, settle } from "../../shared/sim/terrain";
 import Field, { noAction, StormTrial } from "../components/Field";
+import { dirtColor, DIRT_COLORS } from "../components/Scenery";
 import { showers } from "../components/storm";
 import { wetness, WetLook } from "../components/wetGround";
 import "./stormPreview.css";
@@ -18,22 +19,44 @@ const LOOKS: Look<WetLook>[] = [
     id: "dark",
     letter: "A",
     name: "Dark",
-    about: "The top pixel of the original of the dirt darkens, up to about a third darker when it is wettest."
+    about: "The top pixel of the original of the dirt darkens, up to a little over a third darker when it is wettest."
   },
   {
     id: "sheen",
     letter: "B",
     name: "Dark with sheen",
     about:
-      "As A, with a faint pale line of light along its very top, a pixel of the screen thin: the gloss of wet dirt."
+      "As A, with a faint pale line of light along the middle of the wet band, a pixel of the screen thin: the gloss of wet dirt."
   },
   {
     id: "sky",
     letter: "C",
     name: "Sky in it",
     about: "The dark of the wet layer is tinted by the blue of the sky that it mirrors, with the sheen of B."
+  },
+  {
+    id: "specks",
+    letter: "D",
+    name: "Blue specks",
+    about:
+      "Drops tint pixels of the original on the top of the dirt bluish here and there, and each speck fades slowly away: more of them in a heavier rain, fewer in a light one."
+  },
+  {
+    id: "deep",
+    letter: "E",
+    name: "Specks that soak in",
+    about: "As D, and some of the drops soak a pixel deeper, fainter under the speck."
+  },
+  {
+    id: "soaked",
+    letter: "F",
+    name: "Specks on damp dirt",
+    about: "As D, over a faint dark wet band that grows in the rain and dries after it, half as dark as A."
   }
 ];
+
+/** The looks shown side by side: the dry ground of now and the specks. A, B and C are tried one at a time. */
+const SIDE_BY_SIDE: WetLook[] = ["none", "specks", "deep", "soaked"];
 
 const RAINS: { id: StormTrial["rain"]; name: string }[] = [
   { id: "showers", name: "Random showers" },
@@ -60,12 +83,27 @@ const PLAYERS: PlayerInfo[] = ["Ann", "Bo", "Cy", "Di"].map((name, id) => ({
   team: id
 }));
 
-/** A field of four tanks under a storm, the game's own large field: the same land for a seed. */
-function makeField(seed: number): FieldState {
+/** The grounds to try the looks on: the six dirt colours of the original and the three scanned mountains. */
+const COLOUR_NAMES = ["Pale", "Brown", "Green", "Dark green", "Clay", "Light green"];
+const GROUNDS = [
+  { id: "any", name: "Of the round" },
+  ...DIRT_COLORS.map((colour, i) => ({ id: colour, name: COLOUR_NAMES[i] })),
+  ...MOUNTAINS.map((mountain) => ({ id: mountain, name: mountain[0].toUpperCase() + mountain.slice(1) }))
+];
+
+/**
+ * A field of four tanks under a storm, the game's own large field: the same land for a seed. A dirt colour is had
+ * from the first seed from this one on that draws it, as the colour comes from the seed.
+ */
+function makeField(from: number, ground: string): FieldState {
+  const mountain = (MOUNTAINS as readonly string[]).includes(ground) ? (ground as Mountain) : undefined;
+  let seed = from;
+  while (!mountain && ground !== "any" && dirtColor({ seed }) !== ground) seed++;
   return createField([0, 1, 2, 3], createRandom(seed), 0, "none", {}, "large", DEFAULT_LAND, {
     sky: "storm",
     ground: "earth",
-    seed
+    seed,
+    ...(mountain ? { mountain } : {})
   });
 }
 
@@ -132,7 +170,7 @@ const title = (look: Look<WetLook>) => `${look.letter} · ${look.name}`;
  */
 export default function StormPreview() {
   const [view, setView] = useState<View>("looks");
-  const [look, setLook] = useState<WetLook>("sheen");
+  const [look, setLook] = useState<WetLook>("specks");
   const [rain, setRain] = useState<StormTrial["rain"]>("medium");
   const [fast, setFast] = useState(false);
   const [dryFrom, setDryFrom] = useState<number | null>(null);
@@ -140,10 +178,13 @@ export default function StormPreview() {
   const [wind, setWind] = useState(60);
   const [seed, setSeed] = useState(274);
   const [blasts, setBlasts] = useState(0);
+  const [ground, setGround] = useState("any");
   const rate = useFrameRate();
   const pace = fast ? 10 : 1;
 
-  const base = useMemo(() => makeField(seed), [seed]);
+  const base = useMemo(() => makeField(seed, ground), [seed, ground]);
+  // The seed of the round drawn, whose showers wet its ground
+  const roundSeed = base.scenery?.seed ?? seed;
   // Craters blasted in the land, where the dirt above falls, as after a shot
   const field = useMemo(() => {
     const terrain = base.terrain.map((column) => [...column]);
@@ -163,7 +204,10 @@ export default function StormPreview() {
   const trial = (wet: WetLook): StormTrial => ({ wet, rain, dryFrom, pace });
   const panes =
     view === "looks"
-      ? LOOKS.map((each) => ({ title: title(each), storm: trial(each.id) }))
+      ? LOOKS.filter((each) => SIDE_BY_SIDE.includes(each.id)).map((each) => ({
+          title: title(each),
+          storm: trial(each.id)
+        }))
       : [{ title: title(LOOKS.find((each) => each.id === look)!), storm: trial(look) }];
   const actions = useMemo(() => panes.map(() => noAction()), [panes.length, seed]);
 
@@ -172,7 +216,7 @@ export default function StormPreview() {
   useEffect(() => {
     const read = () => {
       const time = Date.now() * pace;
-      const base = showers(seed);
+      const base = showers(roundSeed);
       const at = (t: number) =>
         dryFrom !== null && t >= dryFrom
           ? { level: 0, strength: 0 }
@@ -184,7 +228,7 @@ export default function StormPreview() {
     read();
     const timer = window.setInterval(read, 250);
     return () => window.clearInterval(timer);
-  }, [seed, pace, rain, dryFrom]);
+  }, [roundSeed, pace, rain, dryFrom]);
 
   const strength = now.strength < 0.5 ? "light" : now.strength < 1.5 ? "medium" : "heavy";
 
@@ -206,6 +250,15 @@ export default function StormPreview() {
           onChange={setLook}
         />
         <Choice label="Rain" options={RAINS} value={rain} onChange={setRain} />
+        <Choice
+          label="Ground"
+          options={GROUNDS}
+          value={ground}
+          onChange={(chosen) => {
+            setBlasts(0);
+            setGround(chosen);
+          }}
+        />
         <div className="storm__choice">
           <button
             type="button"
@@ -265,6 +318,10 @@ export default function StormPreview() {
             <strong>{title(each)}:</strong> {each.about}
           </li>
         ))}
+        <li>
+          <strong>Ground:</strong> each of the six dirt colours of the original and the three scanned mountains, to see
+          how each look reads on light and dark dirt.
+        </li>
       </ul>
       {full && (
         <>

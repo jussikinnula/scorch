@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { DRYING, WET_HEAVY, WET_LIGHT, WETTING, wetness, wetTarget } from "./wetGround";
+import {
+  DRYING,
+  WET_HEAVY,
+  WET_LIGHT,
+  WET_SHADES,
+  wetGroundOver,
+  WetMemo,
+  wetShade,
+  WETTING,
+  wetness,
+  wetTarget
+} from "./wetGround";
 
 /** Rain from a time to another, of a strength, and none before or after. */
 const shower = (from: number, to: number, strength: number) => (time: number) =>
@@ -35,5 +46,36 @@ describe("the wet ground of a storm", () => {
       expect(Math.abs(wetness(rain, time + 100) - wetness(rain, time))).toBeLessThan(0.02);
       expect(wetness(rain, time)).toBe(wetness(rain, time));
     }
+  });
+
+  it("follows the minutes of rain once a step and not on every frame, to the same wetness", () => {
+    const base = shower(0, 120000, 1);
+    let asked = 0;
+    const rain = (time: number) => {
+      asked++;
+      return base(time);
+    };
+    const memo: WetMemo = { key: "a round" };
+    for (let time = 50000; time < 51000; time += 16) expect(wetness(rain, time, memo)).toBe(wetness(base, time));
+    // A second of frames follows the minutes before it once, and asks only for the rain of now after that
+    expect(asked).toBeLessThan(250);
+    // Other rain (another round, or a trial of it) is followed anew
+    memo.key = "another round";
+    expect(wetness(() => ({ level: 0, strength: 0 }), 50500, memo)).toBe(0);
+  });
+
+  it("is drawn in shades too close to be seen apart, and none when dry", () => {
+    expect(wetShade(0)).toBe(0);
+    expect(wetShade(0.004)).toBe(0);
+    expect(wetShade(1)).toBe(WET_SHADES);
+    expect(wetShade(2)).toBe(WET_SHADES);
+    expect(WET_SHADES).toBeGreaterThanOrEqual(32);
+  });
+
+  it("copies the background itself when the ground is dry", () => {
+    const background = {} as HTMLCanvasElement;
+    const field = { width: 1, height: 20 };
+    const layout = { scale: 1, left: 0, top: 0 };
+    expect(wetGroundOver(background, null, field, layout, null, () => {}).picture).toBe(background);
   });
 });

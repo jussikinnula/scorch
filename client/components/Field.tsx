@@ -44,7 +44,20 @@ import { drawFlames, LINGER } from "./flames";
 import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
 import { drawBlast, lingerOf } from "./blasts";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
-import { drawWetGround, RainAt, wetness, WetLook } from "./wetGround";
+import {
+  drawWetGround,
+  isSpeckLook,
+  RainAt,
+  wetBand,
+  WetLayer,
+  wetGroundOver,
+  WetMemo,
+  wetness,
+  WetLook,
+  wetShade,
+  WET_SHADES
+} from "./wetGround";
+import { drawSpecks, SPECK_REDRAW, SpeckMemo, specksAt } from "./wetSpecks";
 import { windText } from "./Wind";
 import { Bubbles } from "../hooks/useBubbles";
 
@@ -2028,6 +2041,10 @@ export default function Field({
     height: number;
     picture: HTMLCanvasElement;
   } | null>(null);
+  // The background with the wet ground of a storm on it, and how wet the rain had made the ground
+  const wetted = useRef<WetLayer | null>(null);
+  const wetMemo = useRef<WetMemo>({ key: "" });
+  const speckMemo = useRef<SpeckMemo>({ key: "", specks: [] });
   // Where the drifting cloud of a storm and the lean of its rain were in the last frame
   const followed = useRef<StormFollow | null>(null);
   const tails = useRef(new Map<number, { x: number; y: number }[]>());
@@ -2117,9 +2134,55 @@ export default function Field({
         };
       }
 
+      // The ground of a storm gets wet in the rain: the background with the wet layer on it, drawn again only when
+      // the dirt or how wet it is changes
+      const rainAt = trialRain(field.scenery?.seed ?? 0, storm);
+      const weather = Date.now() * (storm?.pace ?? 1);
+      let ground = background.current!.picture;
+      if (field.scenery?.sky === "storm" && storm) {
+        wetMemo.current.key = `${field.scenery.seed} ${storm.rain} ${storm.dryFrom} ${storm.pace}`;
+        const wet = wetness(rainAt, weather, wetMemo.current);
+        const look = storm.wet;
+        let stamp: string | null = null;
+        let paint: (context: CanvasRenderingContext2D) => void = () => {};
+        let tick: number | undefined;
+        let paintSince: ((context: CanvasRenderingContext2D, since: number) => void) | undefined;
+        if (isSpeckLook(look)) {
+          // Blue specks where drops landed, fading: the specks of each new tick of their clock are added to the
+          // layer, and the layer is drawn anew, with the specks faded, only every SPECK_REDRAW ticks
+          speckMemo.current.key = wetMemo.current.key;
+          const columns = Math.ceil(field.width / ORIGINAL_SCALE);
+          const now = specksAt(field.scenery.seed, rainAt, weather, columns, speckMemo.current);
+          const damp = look === "soaked" ? Math.round(wetShade(wet) / 4) : 0;
+          if (now.specks.length > 0 || damp > 0) stamp = `${look} ${Math.floor(now.tick / SPECK_REDRAW)} ${damp}`;
+          tick = now.tick;
+          const band = wetBand(field.terrain, field.height, smoothedTop);
+          paint = (context) =>
+            drawSpecks(context, field, now.specks, now.tick, look, (damp * 4) / WET_SHADES, smoothedTop, band);
+          paintSince = (context, since) =>
+            drawSpecks(
+              context,
+              field,
+              now.specks.filter((speck) => speck.tick > since),
+              now.tick,
+              look,
+              0,
+              smoothedTop
+            );
+        } else if (look !== "none" && wetShade(wet) > 0) {
+          stamp = `${look} ${wetShade(wet)}`;
+          paint = (context) =>
+            drawWetGround(context, field, wetShade(wet) / WET_SHADES, look, 1 / layout.scale, smoothedTop);
+        }
+        const over = wetGroundOver(ground, wetted.current, field, layout, stamp, paint, tick, paintSince);
+        ground = over.picture;
+        wetted.current = over.layer;
+        wetted.current = over.layer;
+      }
+
       context.setTransform(1, 0, 0, 1, 0, 0);
       context.clearRect(0, 0, width, height);
-      context.drawImage(background.current!.picture, 0, 0);
+      context.drawImage(ground, 0, 0);
       context.save();
       context.setTransform(layout.scale, 0, 0, layout.scale, layout.left, layout.top);
       context.beginPath();
@@ -2127,12 +2190,7 @@ export default function Field({
       context.clip();
       const now = performance.now();
       const soft = !!still?.matches;
-      // The ground of a storm gets wet in the rain, and the storm's drifting cloud, its flashes, the light of its
-      // strikes and its rain are drawn, under everything on the field
-      const rainAt = trialRain(field.scenery?.seed ?? 0, storm);
-      const weather = Date.now() * (storm?.pace ?? 1);
-      if (field.scenery?.sky === "storm" && storm)
-        drawWetGround(context, field, wetness(rainAt, weather), storm.wet, 1 / layout.scale, smoothedTop);
+      // The storm's drifting cloud, its flashes, the light of its strikes and its rain, under everything on the field
       followed.current = drawStorm(
         context,
         field,
