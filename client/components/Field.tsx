@@ -43,6 +43,7 @@ import { drawFlash, Flash, followFlash } from "./nukeFlash";
 import { drawFlames, LINGER } from "./flames";
 import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
 import { drawBlast, lingerOf } from "./blasts";
+import { drawSkyMotion, SkyTrial } from "./skyBodies";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
 import { drawWetGround, RainAt, wetness, WetLook } from "./wetGround";
 import { windText } from "./Wind";
@@ -466,6 +467,8 @@ interface Props {
   onPoint?: (point: FieldPoint) => void;
   /** The wet ground of a storm (issue 274), while its looks are tried on the page #/storm: none in the game until chosen. */
   storm?: StormTrial;
+  /** The sun, the moon, the shooting stars and the aurora, while their looks are tried on the page #/skies. */
+  skies?: SkyTrial;
 }
 
 /**
@@ -566,9 +569,9 @@ const skies = new Map<string, { picture: HTMLCanvasElement; dirt: string }>();
  * The sky of a round on a canvas of its own, drawn once for the round and the size of the canvas: the terrain changes
  * with each explosion, and the background with it, but the sky does not, and its soft cloud is not cheap to draw.
  */
-function skyLayer(field: FieldState, width: number, height: number, layout: Layout) {
+function skyLayer(field: FieldState, width: number, height: number, layout: Layout, trial?: SkyTrial) {
   const { scale, left, top } = layout;
-  const key = `${JSON.stringify(field.scenery ?? null)} ${field.width} ${field.height} ${width} ${height} ${scale} ${left} ${top}`;
+  const key = `${JSON.stringify(field.scenery ?? null)} ${stillSky(trial)} ${field.width} ${field.height} ${width} ${height} ${scale} ${left} ${top}`;
   const made = skies.get(key);
   if (made) return made;
   const picture = document.createElement("canvas");
@@ -583,7 +586,7 @@ function skyLayer(field: FieldState, width: number, height: number, layout: Layo
     context.clip();
   }
   const dirt = context
-    ? drawScenery(context, left, top, fieldWidth, fieldHeight, field.scenery)
+    ? drawScenery(context, left, top, fieldWidth, fieldHeight, field.scenery, trial)
     : dirtColor(field.scenery ?? { seed: 0 });
   if (skies.size > 3) skies.delete(skies.keys().next().value!);
   const layer = { picture, dirt };
@@ -591,8 +594,11 @@ function skyLayer(field: FieldState, width: number, height: number, layout: Layo
   return layer;
 }
 
+/** What of a trial of the bodies of the sky stands still, and is drawn into the sky layer. */
+const stillSky = (trial?: SkyTrial) => (trial ? JSON.stringify([trial.sun, trial.moon, trial.phase]) : "");
+
 /** Draws the sky and the terrain, which change rarely, to a canvas of their own to be copied on each redraw. */
-function drawBackground(field: FieldState, width: number, height: number, layout: Layout) {
+function drawBackground(field: FieldState, width: number, height: number, layout: Layout, trial?: SkyTrial) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -605,7 +611,7 @@ function drawBackground(field: FieldState, width: number, height: number, layout
   context.beginPath();
   context.rect(left, top, right - left, bottom - top);
   context.clip();
-  const sky = skyLayer(field, width, height, layout);
+  const sky = skyLayer(field, width, height, layout, trial);
   context.drawImage(sky.picture, 0, 0);
   const dirt = sky.dirt;
 
@@ -2019,13 +2025,15 @@ export default function Field({
   cast = false,
   mark = null,
   onPoint,
-  storm
+  storm,
+  skies
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
     of: number[][];
     width: number;
     height: number;
+    sky: string;
     picture: HTMLCanvasElement;
   } | null>(null);
   // Where the drifting cloud of a storm and the lean of its rain were in the last frame
@@ -2055,7 +2063,8 @@ export default function Field({
     mark,
     teams,
     cast,
-    storm
+    storm,
+    skies
   });
   scene.current = {
     field,
@@ -2071,7 +2080,8 @@ export default function Field({
     mark,
     teams,
     cast,
-    storm
+    storm,
+    skies
   };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
@@ -2096,8 +2106,23 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast, storm } =
-        scene.current;
+      const {
+        field,
+        players,
+        bubbles,
+        action,
+        turn,
+        ready,
+        wind,
+        walls,
+        width,
+        height,
+        mark,
+        teams,
+        cast,
+        storm,
+        skies
+      } = scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
         tails.current.clear();
@@ -2108,12 +2133,20 @@ export default function Field({
 
       // The background is drawn again only when the terrain or the size of the window has changed
       const drawn = background.current;
-      if (!drawn || drawn.of !== field.terrain || drawn.width !== width || drawn.height !== height) {
+      const sky = stillSky(skies);
+      if (
+        !drawn ||
+        drawn.of !== field.terrain ||
+        drawn.width !== width ||
+        drawn.height !== height ||
+        drawn.sky !== sky
+      ) {
         background.current = {
           of: field.terrain,
           width,
           height,
-          picture: drawBackground(field, width, height, layout)
+          sky,
+          picture: drawBackground(field, width, height, layout, skies)
         };
       }
 
@@ -2146,6 +2179,8 @@ export default function Field({
         followed.current,
         rainAt(weather)
       );
+      // The aurora and the shooting stars of a night sky, while their looks are tried on the page #/skies
+      if (skies) drawSkyMotion(context, field, skies, Date.now(), 1 / layout.scale, soft);
       // The flash of a nuke lights the sky and the ground under what is on them, much softer when less motion is asked for
       flashed.current = followFlash(flashed.current, action?.explosions ?? [], now);
       drawFlash(context, flashed.current, now, field, !!still?.matches);

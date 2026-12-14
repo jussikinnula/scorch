@@ -2,6 +2,7 @@ import { Scenery } from "../../shared/protocol";
 import { createRandom } from "../../shared/sim/random";
 import { dirtPalette, dirtShades } from "./dirtTexture";
 import { MOUNTAIN_PALETTES, mountainShades } from "./mountainPicture";
+import { drawMoon, drawSun, moonPhase, SkyTrial } from "./skyBodies";
 import { CloudPicture, paintCloud } from "./stormCloud";
 
 /** The height of the playing area of the original in 640x480, to which its skies were measured. */
@@ -199,7 +200,8 @@ export function drawScenery(
   top: number,
   width: number,
   height: number,
-  scenery: Scenery = { sky: "sunset", ground: "earth", seed: 0 }
+  scenery: Scenery = { sky: "sunset", ground: "earth", seed: 0 },
+  trial?: SkyTrial
 ) {
   const { sky, seed } = scenery;
   const random = createRandom(seed);
@@ -233,11 +235,16 @@ export function drawScenery(
       context.fillStyle = hex(grey, grey, grey);
       context.fillRect(x, Math.floor(top + depth * height), size, size);
     }
+    // The moon of our own (issue 277), while its looks are tried on the page #/skies
+    if (trial?.moon) drawMoon(context, left, top, width, height, trial.moon, trial.phase ?? moonPhase(seed), seed);
   } else if (sky === "sunset") {
     drawGradient(context, left, top, width, height, bandStops(SUNSET));
     // A yellow sun half set in the middle of the bottom, as wide as half the field is high. The
     // original has it in some of its sunsets only: half of ours have it
-    if (random() < SUN_CHANCE) {
+    const sun = random() < SUN_CHANCE;
+    // The sun of our own (issue 276), while its looks are tried on the page #/skies: every sunset has it there
+    if (trial) drawSun(context, left, top, width, height, trial.sun, seed);
+    else if (sun) {
       context.fillStyle = "#ffff00";
       context.beginPath();
       context.arc(left + width / 2, top + height, 215 * unit, Math.PI, 2 * Math.PI);

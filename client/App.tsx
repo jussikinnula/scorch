@@ -27,6 +27,7 @@ import Screen from "./views/Screen";
 
 const Solo = lazy(() => import("./views/Solo"));
 const StormPreview = lazy(() => import("./views/StormPreview"));
+const SkiesPreview = lazy(() => import("./views/SkiesPreview"));
 
 interface Props {
   /** The address of the backend. The default is the one given in the build. */
@@ -122,6 +123,11 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         {route.view === "storm" && (
           <Suspense fallback={<p role="status">Loading the storm…</p>}>
             <StormPreview />
+          </Suspense>
+        )}
+        {route.view === "skies" && (
+          <Suspense fallback={<p role="status">Loading the skies…</p>}>
+            <SkiesPreview />
           </Suspense>
         )}
         {route.view === "online" && <Online api={api} />}

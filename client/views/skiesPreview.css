@@ -1,0 +1,129 @@
+/* The trial of the bodies of the sky (issues 276, 277 and 281, the page #/skies). Loaded only with that page: every rule is under
+   .skies, so the game does not change. */
+
+.skies {
+  align-self: center;
+  width: 100%;
+  max-width: 110rem;
+  margin: 0 auto;
+  padding: 0 0.5rem 4rem;
+}
+
+.skies > h2 {
+  margin: 0 0 0.5rem;
+  color: #e8a020;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.skies__note,
+.skies__about {
+  max-width: 60rem;
+  margin: 0 0 0.75rem;
+  color: var(--dim);
+  line-height: 1.5;
+}
+
+.skies__about {
+  padding-left: 1.2rem;
+}
+
+.skies__about strong {
+  color: var(--text);
+  font-weight: 400;
+}
+
+.skies__controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0.75rem 0;
+}
+
+.skies__choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.skies__label {
+  min-width: 3.5rem;
+  color: var(--dim);
+}
+
+.skies__button {
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--dim);
+  border-radius: 0.3rem;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.skies__button--on {
+  border-color: #e8a020;
+  background: #e8a020;
+  color: #000;
+}
+
+.skies__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-right: 0.6rem;
+}
+
+.skies__rate {
+  margin-left: 0.75rem;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.skies__panes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 0.75rem;
+}
+
+.skies__panes--1 {
+  grid-template-columns: 1fr;
+}
+
+.skies__pane {
+  margin: 0;
+}
+
+.skies__pane figcaption {
+  margin-bottom: 0.25rem;
+  color: var(--dim);
+}
+
+.skies__back,
+.skies__rate--full {
+  position: fixed;
+  z-index: 11;
+  top: 0.5rem;
+}
+
+.skies__back {
+  left: 0.5rem;
+  background: #000;
+}
+
+.skies__rate--full {
+  right: 0.5rem;
+  margin: 0;
+  color: #fff;
+  text-shadow: 0 0 3px #000;
+}
+
+.skies__fire {
+  position: fixed;
+  z-index: 11;
+  bottom: 0.5rem;
+  left: 0.5rem;
+  background: #000;
+}
