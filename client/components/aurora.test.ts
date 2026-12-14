@@ -1,8 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import { AURORAS, bandColor, columnLight } from "./aurora";
+import { ARC_SHARE, AURORA_CHANCE, auroraOf, AURORAS, bandColor, columnLight } from "./aurora";
+import { MOON_CHANCE } from "./skyBodies";
 
 describe("the aurora", () => {
+  it("is in some Stars rounds, fewer than have a moon, from the seed: the arc about twice as often as the pink", () => {
+    const looks = Array.from({ length: 4000 }, (_, seed) => auroraOf(seed));
+    const arcs = looks.filter((look) => look === "arc").length;
+    const pinks = looks.filter((look) => look === "pink").length;
+    expect(AURORA_CHANCE).toBeLessThan(MOON_CHANCE);
+    expect(Math.abs((arcs + pinks) / looks.length - AURORA_CHANCE)).toBeLessThan(0.03);
+    expect(Math.abs(arcs / (arcs + pinks) - ARC_SHARE)).toBeLessThan(0.06);
+    // The same round has the same aurora on every screen
+    expect(Array.from({ length: 50 }, (_, seed) => auroraOf(seed))).toEqual(looks.slice(0, 50));
+  });
+
   it("has no hard edge: each band fades to nothing at its top and softly out under its base", () => {
     for (const look of Object.values(AURORAS)) {
       for (const band of look.bands) {

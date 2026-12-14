@@ -1,9 +1,8 @@
 /**
  * The aurora of the Stars sky, our own (issue 281): bands of light that hang high in the sky, wave slowly and pulse,
  * with the stars showing through them. It moves from the seed of the round and the clock, so every screen sees the
- * same. It is only drawn: nothing in the game changes.
- *
- * While its looks are tried on the page #/aurora, none is in the game.
+ * same. It is only drawn: nothing in the game changes. Some Stars rounds have one, of one of two looks chosen among
+ * eight tried on a page of their own (PR 291).
  */
 import type { FieldState } from "../../shared/protocol";
 import type { Terrain } from "../../shared/sim/terrain";
@@ -33,8 +32,20 @@ function noise1(x: number, seed: number) {
   return hash2(i, seed) + (hash2(i + 1, seed) - hash2(i, seed)) * smooth(x - i);
 }
 
-/** How the aurora looks, while its looks are tried. */
-export type AuroraLook = "arc" | "pink" | "ribbons" | "mixed" | "curtains" | "double" | "veil" | "dance";
+/** How the aurora of a round looks: a broad arc, or green curtains with pink. */
+export type AuroraLook = "arc" | "pink";
+
+/** How many of the Stars rounds have an aurora: our own value, fewer than have a moon (MOON_CHANCE). */
+export const AURORA_CHANCE = 0.2;
+/** How many of the rounds with an aurora have the arc: the rest have the pink curtains, about one in three. */
+export const ARC_SHARE = 2 / 3;
+
+/** The aurora of the Stars round of a seed, or null when it has none. */
+export function auroraOf(seed: number): AuroraLook | null {
+  const random = numbers(seed, 2810);
+  if (random() >= AURORA_CHANCE) return null;
+  return random() < ARC_SHARE ? "arc" : "pink";
+}
 
 /** A colour of a band of the aurora at a height in it: from its base (0) to its top (1), and red, green and blue. */
 type AuroraColor = [number, number, number, number];
@@ -92,26 +103,6 @@ const GREEN_PINK: AuroraColor[] = [
   [0.65, 220, 75, 150],
   [1, 160, 40, 125]
 ];
-const GREEN_RED: AuroraColor[] = [
-  [0, 190, 255, 190],
-  [0.1, 90, 255, 140],
-  [0.3, 70, 225, 110],
-  [0.5, 255, 70, 110],
-  [1, 220, 40, 90]
-];
-const TEAL: AuroraColor[] = [
-  [0, 195, 255, 240],
-  [0.15, 75, 245, 205],
-  [0.5, 30, 175, 165],
-  [1, 20, 100, 125]
-];
-const VIOLET: AuroraColor[] = [
-  [0, 150, 170, 230],
-  [0.04, 120, 255, 170],
-  [0.3, 60, 220, 130],
-  [0.7, 110, 70, 170],
-  [1, 70, 40, 140]
-];
 
 const band = (colors: AuroraColor[], rest: Omit<AuroraBand, "colors">): AuroraBand => ({ colors, ...rest });
 
@@ -139,73 +130,6 @@ export const AURORAS: Record<AuroraLook, Aurora> = {
     beat: 0.16,
     pace: 1,
     haze: "60, 110, 100"
-  },
-  // Broad turquoise ribbons that lean across the sky and swirl
-  ribbons: {
-    bands: [
-      band(TEAL, { level: 1, base: 0.85, swing: 0.06, tall: 0.75, span: 0.16, slant: 0.3, rays: 0.3 }),
-      band(TEAL, { level: 0.55, base: 0.8, swing: 0.05, tall: 0.7, span: 0.2, slant: -0.25, rays: 0.3 }),
-      band(GREEN, { level: 0.35, base: 0.75, swing: 0.05, tall: 0.6, span: 0.3, slant: 0.35, rays: 0.4 })
-    ],
-    pulse: 0.5,
-    beat: 0.12,
-    pace: 1,
-    haze: "30, 140, 130"
-  },
-  // A green arc with pink tops, and a leaning ribbon beside it
-  mixed: {
-    bands: [
-      band(GREEN_PINK, { level: 1, base: 0.64, swing: 0.13, tall: 0.45, span: 0.7, slant: 0, rays: 0.6 }),
-      band(TEAL, { level: 0.6, base: 0.8, swing: 0.05, tall: 0.7, span: 0.15, slant: 0.28, rays: 0.3 })
-    ],
-    pulse: 0.6,
-    beat: 0.16,
-    pace: 1,
-    haze: "30, 130, 100"
-  },
-  // Bright, folded green curtains, dense with rays, their tops red
-  curtains: {
-    bands: [
-      band(GREEN_RED, { level: 1, base: 0.72, swing: 0.2, tall: 0.5, span: 0.8, slant: 0, rays: 0.85 }),
-      band(GREEN_RED, { level: 0.7, base: 0.62, swing: 0.16, tall: 0.45, span: 0.5, slant: 0, rays: 0.85 })
-    ],
-    pulse: 0.7,
-    beat: 0.2,
-    pace: 1.2,
-    haze: "40, 120, 80"
-  },
-  // Two arcs, one over the other, the lower brighter, with a violet fringe under it
-  double: {
-    bands: [
-      band(VIOLET, { level: 1, base: 0.7, swing: 0.07, tall: 0.32, span: 1, slant: 0, rays: 0.45 }),
-      band(GREEN, { level: 0.55, base: 0.42, swing: 0.06, tall: 0.3, span: 1, slant: 0, rays: 0.45 })
-    ],
-    pulse: 0.55,
-    beat: 0.14,
-    pace: 0.8,
-    haze: "40, 120, 110"
-  },
-  // A faint, wide veil of green that breathes slowly, with hardly any rays: a quiet night
-  veil: {
-    bands: [
-      band(GREEN, { level: 0.65, base: 0.7, swing: 0.08, tall: 0.6, span: 1, slant: 0, rays: 0.15 }),
-      band(GREEN_BLUE, { level: 0.35, base: 0.55, swing: 0.06, tall: 0.55, span: 0.6, slant: 0.1, rays: 0.15 })
-    ],
-    pulse: 0.45,
-    beat: 0.07,
-    pace: 0.6,
-    haze: "30, 120, 90"
-  },
-  // A lively aurora: curtains that fold faster and flare, light racing along them
-  dance: {
-    bands: [
-      band(GREEN_PINK, { level: 1, base: 0.68, swing: 0.18, tall: 0.48, span: 0.75, slant: 0.05, rays: 0.8 }),
-      band(GREEN, { level: 0.7, base: 0.58, swing: 0.15, tall: 0.42, span: 0.45, slant: -0.08, rays: 0.8 })
-    ],
-    pulse: 0.85,
-    beat: 0.35,
-    pace: 2.2,
-    haze: "40, 130, 100"
   }
 };
 
@@ -315,21 +239,17 @@ export function columnLight(look: Aurora, band: AuroraBand, x: number, t: number
 let canvas: HTMLCanvasElement | null = null;
 
 /**
- * Draws the aurora of a round at a time (milliseconds of the clock), in pixels of the field. Its bands are drawn into
+ * Draws the aurora of a round, if it has one, at a time (milliseconds of the clock), in pixels of the field. Its bands are drawn into
  * a small picture, faded out at the bottom so that no edge shows, and spread over the top of the field, so that they
  * are soft and cost little; they are added to the light of the sky, so the stars show through them, and the land is
  * in front of them. With less motion it moves much slower.
  */
-export function drawAurora(
-  context: CanvasRenderingContext2D,
-  field: FieldState,
-  look: AuroraLook,
-  time: number,
-  soft: boolean
-) {
+export function drawAurora(context: CanvasRenderingContext2D, field: FieldState, time: number, soft: boolean) {
   if (typeof document === "undefined" || field.scenery?.sky !== "stars") return;
-  const aurora = AURORAS[look];
   const seed = field.scenery.seed;
+  const look = auroraOf(seed);
+  if (!look) return;
+  const aurora = AURORAS[look];
   canvas ??= document.createElement("canvas");
   if (canvas.width !== COLUMNS || canvas.height !== ROWS) [canvas.width, canvas.height] = [COLUMNS, ROWS];
   const small = canvas.getContext("2d");
