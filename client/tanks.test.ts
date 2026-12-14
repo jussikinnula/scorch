@@ -276,3 +276,39 @@ describe("drawBarrels", () => {
     expect(edges[1].from[0]).toBeGreaterThan(100);
   });
 });
+
+describe("a barrel on its tank", () => {
+  /** Whether a point is inside the outlines, counted by the crossings of a line from it to the right. */
+  function inside(loops: [number, number][][], x: number, y: number) {
+    let crossings = 0;
+    for (const loop of loops) {
+      loop.forEach(([x1, y1], i) => {
+        const [x2, y2] = loop[(i + 1) % loop.length];
+        if (y1 > y !== y2 > y && x < x1 + ((x2 - x1) * (y - y1)) / (y2 - y1)) crossings++;
+      });
+    }
+    return crossings % 2 === 1;
+  }
+
+  it("turns on the body of every type, facing either way, and does not float over it", () => {
+    for (const type of TANK_TYPES) {
+      for (const angle of [30, 90, 150]) {
+        const rows = planFacing(type, angle);
+        const [width, height] = [TANK_WIDTHS[type] / rows[0].length, TANK_HEIGHT / rows.length];
+        // The smooth outline in pixels of the field, with the middle of the bottom of the tank at (0, 0)
+        const loops = outlines(rows)
+          .map(smooth)
+          .map((loop) =>
+            loop.map(([column, row]): [number, number] => [
+              -TANK_WIDTHS[type] / 2 + column * width,
+              row * height - TANK_HEIGHT
+            ])
+          );
+        for (const barrel of type === "triple" ? [...SIDE_BARRELS, MIDDLE_BARREL] : [MIDDLE_BARREL]) {
+          // A pixel under its root, well within the reach of the round end of the tube, is body
+          expect(inside(loops, barrel.dx, -TANK_HEIGHT + 1), `${type} at ${angle}°, ${barrel.dx}`).toBe(true);
+        }
+      }
+    }
+  });
+});

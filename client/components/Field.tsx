@@ -43,6 +43,7 @@ import { drawFlash, Flash, followFlash } from "./nukeFlash";
 import { drawFlames, LINGER } from "./flames";
 import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
 import { drawBlast, lingerOf } from "./blasts";
+import { auroraOf, drawAurora, drawAuroraHaze } from "./aurora";
 import { drawSkyMotion } from "./skyBodies";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
 import { hash } from "./dirtTexture";
@@ -566,6 +567,9 @@ function skyLayer(field: FieldState, width: number, height: number, layout: Layo
   const dirt = context
     ? drawScenery(context, left, top, fieldWidth, fieldHeight, field.scenery)
     : dirtColor(field.scenery ?? { seed: 0 });
+  // The faint glow that the aurora of a night round gives the sky stands still
+  const aurora = field.scenery?.sky === "stars" ? auroraOf(field.scenery.seed) : null;
+  if (context && aurora) drawAuroraHaze(context, left, top, fieldWidth, fieldHeight, aurora);
   if (skies.size > 3) skies.delete(skies.keys().next().value!);
   const layer = { picture, dirt };
   skies.set(key, layer);
@@ -2187,7 +2191,10 @@ export default function Field({
         soft,
         followed.current
       );
-      // The smoke of the explosions blown by the wind, under everything on the field but the weather
+      // The aurora of a night sky in some rounds, and its shooting stars over it
+      drawAurora(context, field, Date.now(), soft);
+      drawSkyMotion(context, field, Date.now(), 1 / layout.scale, soft);
+      // The smoke of the explosions blown by the wind, over the sky and under everything on the field
       if (smoky) {
         const seed = field.scenery?.seed ?? 0;
         if (smokes.current.seed !== seed) smokes.current = { seed, sources: [], seen: new WeakSet() };
@@ -2202,8 +2209,6 @@ export default function Field({
         );
         drawSmokes(context, field, smokes.current.sources, blown, now, soft);
       }
-      // The shooting stars of a night sky
-      drawSkyMotion(context, field, Date.now(), 1 / layout.scale, soft);
       // The flash of a nuke lights the sky and the ground under what is on them, much softer when less motion is asked for
       flashed.current = followFlash(flashed.current, action?.explosions ?? [], now);
       drawFlash(context, flashed.current, now, field, !!still?.matches);
