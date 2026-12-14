@@ -5568,3 +5568,98 @@ body {
     animation: none;
   }
 }
+
+/* The remote control of a cast: Stop casting and the volume of the TV are in a bar at the top, which stays in view
+   when the rest scrolls (issue 270) */
+.cast-remote {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  width: 100%;
+  max-width: 60rem;
+  margin: 0 auto;
+}
+
+.cast-remote .view:not(.home) {
+  max-width: none;
+}
+
+.cast-bar {
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  padding: 0.75rem 1.25rem;
+  border-radius: var(--ui-radius);
+  background: var(--ui-face);
+  box-shadow: var(--ui-face-shadow);
+  color: var(--ui-text);
+  color-scheme: light;
+}
+
+.cast-bar__what {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+}
+
+.cast-bar__what svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+/* Stop casting at the right end of the bar, where it is found in every phase */
+.cast-stop {
+  margin-left: auto;
+}
+
+/* The volume: its name and its four choices */
+.volume {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.volume__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-right: 0.2rem;
+  font-weight: 700;
+}
+
+.volume__name svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+
+.volume .button {
+  min-width: 0;
+}
+
+/* In the System menu, a row of its own among the switches of the sound */
+.system__volume {
+  padding: 0.35rem 0.25rem;
+}
+
+/* On a phone the name of the volume is over its choices, two by two: four in a row would not fit their words */
+@media (max-width: 600px) {
+  .system__volume {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .system__volume .volume__name {
+    grid-column: 1 / -1;
+  }
+
+  :root .gear__list .system__volume .button {
+    padding-inline: 0.75rem;
+    text-align: center;
+  }
+}

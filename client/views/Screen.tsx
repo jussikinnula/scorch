@@ -134,7 +134,8 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
   // While casting, the sound and the look of this computer are those of the TV: they are sent there when they change
   const sound = useSound();
   useEffect(() => {
-    if (onTv) sendToTv({ type: "sound", settings: sound });
+    // The TV plays at the volume of casting, which this computer keeps apart from its own (issue 270)
+    if (onTv) sendToTv({ type: "sound", settings: { ...sound, volume: sound.castVolume } });
   }, [onTv, sound]);
   const { theme } = useTheme();
   useEffect(() => {

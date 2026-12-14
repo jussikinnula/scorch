@@ -7,6 +7,7 @@ import "./sound";
 describe("the sound settings", () => {
   afterEach(() => {
     window.localStorage.clear();
+    vi.restoreAllMocks();
     vi.resetModules();
   });
 
@@ -29,5 +30,27 @@ describe("the sound settings", () => {
   it("has the flight sounds off when nothing or something unknown was saved", async () => {
     expect((await loaded({})).flightSounds).toBe("off");
     expect((await loaded({ flightSounds: "loud" })).flightSounds).toBe("off");
+  });
+
+  it("keeps the volume of this device and of a TV it casts to apart: Desktop and TV at first", async () => {
+    expect(await loaded({})).toMatchObject({ volume: "desktop", castVolume: "tv" });
+    expect(await loaded({ volume: "quiet", castVolume: "loud" })).toMatchObject({
+      volume: "quiet",
+      castVolume: "loud"
+    });
+    expect(await loaded({ volume: 11, castVolume: "max" })).toMatchObject({ volume: "desktop", castVolume: "tv" });
+  });
+
+  it("plays at the volume of this device, and changes it when it is chosen", async () => {
+    window.localStorage.setItem("scorch.sound", JSON.stringify({ volume: "quiet" }));
+    vi.resetModules();
+    const { mixer, setSound } = await import("./sound");
+    const { Mixer } = await import("./mixer");
+    const setVolume = vi.spyOn(Mixer.prototype, "setVolume");
+    setSound({ castVolume: "loud" });
+    expect(setVolume).toHaveBeenLastCalledWith("quiet");
+    setSound({ volume: "tv" });
+    expect(setVolume).toHaveBeenLastCalledWith("tv");
+    expect(mixer).toBeInstanceOf(Mixer);
   });
 });

@@ -1,12 +1,14 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 import { Effects } from "./effects";
+import { Mixer, Volume, VOLUMES } from "./mixer";
 import { Music, Track, tracksOf } from "./music";
 
 /**
  * The sound of this device: the music and the effects, each on or off as the user has chosen, and
  * the flight sounds of the original, which are one of the effects. The choices are remembered on the
- * device. The music and the flight sounds are off until they are turned on; the effects are on.
+ * device. The music and the flight sounds are off until they are turned on; the effects are on. The volume lifts or
+ * lowers all of it together (mixer.ts): a device has its own, and a TV that it casts to has another.
  */
 
 /**
@@ -33,10 +35,22 @@ export interface SoundSettings {
   effects: boolean;
   /** The flight sounds of the original. They are one of the effects. */
   flightSounds: FlightSounds;
+  /** How loud this device plays. */
+  volume: Volume;
+  /** How loud a TV plays that this device casts to: louder than a desktop, as a TV is listened to from afar. */
+  castVolume: Volume;
 }
 
 const KEY = "scorch.sound";
-const DEFAULTS: SoundSettings = { music: false, effects: true, flightSounds: "off" };
+const DEFAULTS: SoundSettings = {
+  music: false,
+  effects: true,
+  flightSounds: "off",
+  volume: "desktop",
+  castVolume: "tv"
+};
+
+const isVolume = (value: unknown): value is Volume => VOLUMES.includes(value as Volume);
 
 function load(): SoundSettings {
   try {
@@ -51,7 +65,9 @@ function load(): SoundSettings {
       effects: typeof saved.effects === "boolean" ? saved.effects : DEFAULTS.effects,
       flightSounds: FLIGHT_SOUNDS.includes(saved.flightSounds as FlightSounds)
         ? (saved.flightSounds as FlightSounds)
-        : (older ?? DEFAULTS.flightSounds)
+        : (older ?? DEFAULTS.flightSounds),
+      volume: isVolume(saved.volume) ? saved.volume : DEFAULTS.volume,
+      castVolume: isVolume(saved.castVolume) ? saved.castVolume : DEFAULTS.castVolume
     };
   } catch {
     return DEFAULTS;
@@ -64,8 +80,10 @@ const files = import.meta.glob<string>("../assets/music/*.mp3", { eager: true, q
 let settings = load();
 const listeners = new Set<() => void>();
 
-export const music = new Music(tracksOf(files), (url) => new Audio(url));
-export const effects = new Effects();
+export const mixer = new Mixer();
+export const music = new Music(tracksOf(files), (url) => mixer.player(new Audio(url)));
+export const effects = new Effects(() => mixer.bus());
+mixer.setVolume(settings.volume);
 music.setEnabled(settings.music);
 effects.setEnabled(settings.effects);
 effects.setFlightTone(settings.flightSounds !== "off");
@@ -76,6 +94,7 @@ effects.setFlightTone(settings.flightSounds !== "off");
 if (typeof window !== "undefined") {
   for (const event of ["pointerdown", "pointerup", "touchend", "click", "keydown"] as const) {
     window.addEventListener(event, () => {
+      mixer.touched();
       music.touched();
       effects.touched();
     });
@@ -89,6 +108,7 @@ export function setSound(changed: Partial<SoundSettings>) {
   } catch {
     // The choice is not remembered, but it holds for now
   }
+  mixer.setVolume(settings.volume);
   music.setEnabled(settings.music);
   effects.setEnabled(settings.effects);
   effects.setFlightTone(settings.flightSounds !== "off");
