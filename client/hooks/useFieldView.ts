@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { FieldState, RoomState } from "../../shared/protocol";
 import { EXPLOSION_GROWTH, explosionTime, isFunkyLast } from "../../shared/sim/shots";
@@ -10,6 +10,7 @@ import { effects, soundSettings } from "../sound/sound";
 import {
   absorbed,
   chirp,
+  DIGGING,
   explosionSound,
   fallTime,
   flightPitch,
@@ -17,10 +18,12 @@ import {
   launched,
   launchSound,
   leftFrom,
+  ROLLING,
   settleDirt,
   speedPitch,
   tankSounds,
-  thrown
+  thrown,
+  working
 } from "../sound/events";
 import { Api, useApiMessages } from "./useApiConnection";
 import { useBubbles } from "./useBubbles";
@@ -68,6 +71,9 @@ export function useFieldView(api: Api, room: string) {
   const funkyField = (weapon: string) =>
     findWeapon(weapon)?.kind === "funky" ? (fieldNow.current ?? undefined) : undefined;
 
+  // What goes on falls silent when the view is left
+  useEffect(() => () => effects.silence(), []);
+
   useApiMessages(api, (message) => {
     if (message.type === "room" && message.state.room === room) {
       setState(message.state);
@@ -77,7 +83,7 @@ export function useFieldView(api: Api, room: string) {
         wentOff.current = 0;
         blasted.current = false;
         leftAt.current = null;
-        effects.flight(null);
+        effects.silence();
         setFlying(0);
         setResult(null);
         clear();
@@ -90,9 +96,10 @@ export function useFieldView(api: Api, room: string) {
       setField(message.field);
       // A new field is a new round: the result of the old one has been seen
       setResult(null);
-    } else if (message.type === "roundOver")
+    } else if (message.type === "roundOver") {
+      effects.silence();
       setResult({ round: message.round, winner: message.winner, team: message.team });
-    else if (message.type === "say") say(message.id, message.text);
+    } else if (message.type === "say") say(message.id, message.text);
     else if (message.type === "shots") {
       // A Tracer and a Smoke Tracer leave a trace of its path, and with Trace Paths on everything does
       for (const shot of message.shots) {
@@ -132,6 +139,9 @@ export function useFieldView(api: Api, room: string) {
         const pitch = speedPitch(before, message.shots);
         if (pitch !== undefined) effects.flight(pitch);
       } else effects.flight(leftAt.current === null ? null : flightPitch(message.shots, leftAt.current));
+      // A roller rolls and the heads of a digger dig for as long as they are told on the ground, each heard once
+      effects.rolling(working(message.shots, ROLLING));
+      effects.digging(working(message.shots, DIGGING));
       // Each bomb that a Funky Bomb throws chirps as it flies, the longer the higher it is thrown: by how high the
       // Funky Bomb went off. It is a sound of the effects and not of the flight tone, as in the original
       for (const bomb of thrown(before, message.shots)) {

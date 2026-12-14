@@ -46,8 +46,58 @@ const ECHOES: readonly (readonly [number, number])[] = [
  */
 const EXPLOSION_LEVEL = 0.64;
 const NUKE_LEVEL = 0.88;
+/**
+ * The one echo of the tail of burning Napalm, as on the page the sound was made on (issue 236): longer than those of
+ * an explosion, and it gives back a quarter, so that it dies away.
+ */
+const FLAME_ECHO: readonly (readonly [number, number])[] = [[0.05, 0.25]];
+/**
+ * How loud burning Napalm, a roller that rolls and a digger that digs are, before the volume of all the effects:
+ * measured after the limiter as the explosions were, against the burn that was before, an explosion and the rest of
+ * the effects (PR of the second round of issue 236).
+ */
+const BURN_LEVEL = 0.7;
+const ROLL_LEVEL = 0.4;
+const DIG_LEVEL = 0.7;
+/** How long a sound that goes on goes on after it was last told, in seconds: it never hangs when the telling stops. */
+const HELD_HOLD = 0.3;
+/** How long a roller and a digger take to fall silent when they are done, in seconds: not a click. */
+const ROLL_RELEASE = 0.25;
+const DIG_RELEASE = 0.2;
+/**
+ * The least that a digger digs to the ear, in seconds. Its heads are done in about a tenth of a second, as in the
+ * original, and are told on the ground once or twice: so short a rasp would be only a tick, with no bite in it.
+ */
+const DIG_LEAST = 0.5;
+/**
+ * The high whine under the jumping tones of a ball of a Funky Bomb: its pitch, how loud it swells, and its echo (how
+ * long it waits, and how much it gives back). Our own, from the page the sound was made on (issue 236).
+ */
+const WHINE_PITCH = 2300;
+const WHINE_VOLUME = 0.06;
+const WHINE_ECHO = [0.09, 0.4] as const;
 
 type AudioContextClass = typeof AudioContext;
+
+/** The sounds that go on for as long as what makes them: a roller that rolls, and the heads of a digger that dig. */
+type HeldSound = "roll" | "dig";
+
+/**
+ * A sound that goes on: what is heard goes through its envelope, and its sources run until it is let go. The sources
+ * all stop at the same moment, so the first of them tells when all of it can be let go.
+ */
+interface Held {
+  envelope: GainNode;
+  level: number;
+  /** How long it takes to fall silent, in seconds. */
+  release: number;
+  /** Until when it is heard at least, on the clock of the sound, when it is let go by being told to stop. */
+  least: number;
+  sources: AudioScheduledSourceNode[];
+  nodes: AudioNode[];
+  /** Lets it go when it has not been told for a while: the telling can stop without a word, as when a view is left. */
+  timer: ReturnType<typeof setTimeout> | null;
+}
 
 /** Takes away what was set to happen to a value, without a jump where the browser can hold it. */
 function hold(param: AudioParam, at: number) {
@@ -67,14 +117,20 @@ interface Voice {
   done(): void;
 }
 
-function voice(context: AudioContext, out: AudioNode, level: number, tail: boolean): Voice {
+function voice(
+  context: AudioContext,
+  out: AudioNode,
+  level: number,
+  tail: boolean,
+  echoes: readonly (readonly [number, number])[] = ECHOES
+): Voice {
   const input = context.createGain();
   input.gain.value = level;
   input.connect(out);
   const nodes: AudioNode[] = [input];
   const loops: GainNode[] = [];
   if (tail) {
-    for (const [wait, back] of ECHOES) {
+    for (const [wait, back] of echoes) {
       const delay = context.createDelay(0.1);
       delay.delayTime.value = wait;
       const feedback = context.createGain();
@@ -113,11 +169,22 @@ export class Effects {
   private flightTone = false;
   /** The one voice of the flight tone, once it has been heard: it is silent between the shots. */
   private flying: { oscillator: OscillatorNode; gain: GainNode } | null = null;
+  /** The sounds that go on now, one of each however many make it. */
+  private held = new Map<HeldSound, Held>();
 
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
     if (enabled) this.touched();
-    else this.flight(null);
+    else this.silence();
+  }
+
+  /**
+   * Silences at once all that goes on: the flight tone, a roll and a dig. For when what makes them is gone: the
+   * round is over, or the field is no longer shown.
+   */
+  silence() {
+    this.flight(null);
+    for (const [kind, sound] of this.held) this.letGo(kind, sound, true);
   }
 
   /** Whether a projectile in flight is heard as a tone (see flight). */
@@ -436,6 +503,32 @@ export class Effects {
     oscillator.connect(gain).connect(out);
     oscillator.start(now);
     oscillator.stop(now + time + 0.02);
+    this.whine(context, out, now, time);
+  }
+
+  /**
+   * The whine under a ball of a Funky Bomb ("ujellus", issue 236): a high, pure tone that swells while the ball grows,
+   * rings out after it, and is heard once more a moment later as an echo. The jumping tones above it stay as measured.
+   */
+  private whine(context: AudioContext, out: AudioNode, at: number, time: number) {
+    const oscillator = context.createOscillator();
+    oscillator.type = "sine";
+    oscillator.frequency.value = WHINE_PITCH;
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(WHINE_VOLUME, at + time * 0.3);
+    gain.gain.exponentialRampToValueAtTime(0.001, at + time + 0.4);
+    // The echo is of the whine as it swells and rings out, so it dies away with it
+    const [wait, back] = WHINE_ECHO;
+    const delay = context.createDelay(0.2);
+    delay.delayTime.value = wait;
+    const echo = context.createGain();
+    echo.gain.value = back;
+    oscillator.connect(gain).connect(out);
+    gain.connect(delay).connect(echo).connect(out);
+    oscillator.start(at);
+    oscillator.stop(at + time + 0.6);
+    oscillator.onended = () => [gain, delay, echo].forEach((node) => node.disconnect());
   }
 
   /** A Plasma Blast: a rising hum of energy that breaks into a crackle. */
@@ -450,18 +543,214 @@ export class Effects {
     this.crackle(context, out, now + time * 0.4, time * 0.9, 0.5);
   }
 
-  /** Napalm burns: the roar and the crackle of flames, for about as long as they are shown. */
+  /**
+   * Napalm burns: the crack as it catches fire, the low roar of the flames, a high sizzle that flickers over them,
+   * the body of the flames, embers that pop on top, and a short tail. Hot Napalm roars louder and sizzles hotter, with
+   * a quicker flicker. It lasts about as long as the flames are shown.
+   */
   burn(hot: boolean) {
     const audio = this.audio();
     if (!audio) return;
     const { context, out } = audio;
     const now = context.currentTime;
-    // The flames burn for 0.9 s, as in the original (BURN_TIME): the roar dies away just after them
-    const time = 1.1;
-    // The whoosh as it catches fire, then the low roar of the flames with crackles on top
-    this.rumble(context, out, 2500, 500, now, 0.5, hot ? 0.6 : 0.45);
-    this.rumble(context, out, hot ? 700 : 500, 200, now + 0.1, time, hot ? 0.5 : 0.35);
-    this.crackle(context, out, now + 0.2, time - 0.4, hot ? 0.5 : 0.35);
+    // The flames burn for 0.9 s, as in the original (BURN_TIME): the roar dies away a little after them
+    const time = 1.4;
+    const sound = voice(context, out, BURN_LEVEL, true, FLAME_ECHO);
+    const input = sound.input;
+    sound.made(this.crack(context, input, now, 0.05, 0.5, 1800), now + 0.05);
+    sound.made(this.rumble(context, input, 800, 120, now, time, hot ? 0.55 : 0.4), now + time);
+    sound.made(this.sizzle(context, input, now + 0.05, time, hot ? 0.5 : 0.35, hot), now + 0.05 + time);
+    sound.made(this.body(context, input, 1200, 0.6, now, time * 0.7, 0.25), now + time * 0.7);
+    this.crackle(context, input, now + 0.15, time - 0.3, hot ? 0.6 : 0.4, sound);
+    sound.done();
+  }
+
+  /**
+   * Rollers roll: a heavy, chugging roll, a low tone that pulses over gravel and a rumble, for as long as it is told.
+   * It has one voice however many roll, and dies away by itself a moment after the last telling.
+   *
+   * @param weight How heavy the heaviest that rolls is, from 0 (a Baby Roller) to 1 (a Heavy Roller): the heavier, the
+   * deeper and slower. Null when none rolls: it falls silent at once.
+   */
+  rolling(weight: number | null) {
+    this.keep("roll", weight);
+  }
+
+  /**
+   * The heads of a digger or a sandhog dig: a scraping rasp that bites on and off, with a low bite as they set off, for
+   * as long as it is told. It has one voice however many dig, and dies away by itself a moment after the last telling.
+   *
+   * @param weight How heavy the heaviest that digs is, from 0 (a Baby Digger) to 1 (a Heavy one): the heavier, the
+   * lower. Null when none digs: it falls silent at once.
+   */
+  digging(weight: number | null) {
+    this.keep("dig", weight);
+  }
+
+  /** Starts a sound that goes on, or keeps it going; or, with null, lets it go. */
+  private keep(kind: HeldSound, weight: number | null) {
+    const held = this.held.get(kind);
+    if (weight === null || !this.enabled) {
+      if (held) this.letGo(kind, held, !this.enabled);
+      return;
+    }
+    const audio = this.audio();
+    if (!audio) return;
+    const { context, out } = audio;
+    const now = context.currentTime;
+    try {
+      let sound = held;
+      if (!sound) {
+        const size = Math.min(1, Math.max(0, weight));
+        sound = kind === "roll" ? this.roll(context, out, now, size) : this.dig(context, out, now, size);
+        this.held.set(kind, sound);
+      }
+      // Up while it is told, and down by itself a moment after the last telling, on the clock of the sound
+      const gain = sound.envelope.gain;
+      hold(gain, now);
+      gain.setTargetAtTime(sound.level, now, 0.02);
+      gain.setTargetAtTime(0, now + HELD_HOLD, sound.release / 4);
+      if (sound.timer) clearTimeout(sound.timer);
+      sound.timer = setTimeout(
+        () => {
+          const now = this.held.get(kind);
+          if (now) this.letGo(kind, now, true);
+        },
+        (HELD_HOLD + sound.release) * 1000 + 100
+      );
+    } catch {
+      // Not heard, then: the game goes on without it
+    }
+  }
+
+  /**
+   * Silences a sound that goes on, and lets all of it go when it has stopped. Told to stop, it is heard for its least
+   * time first; at once, it is silenced now.
+   */
+  private letGo(kind: HeldSound, sound: Held, atOnce = false) {
+    this.held.delete(kind);
+    if (sound.timer) clearTimeout(sound.timer);
+    sound.timer = null;
+    const context = this.context;
+    if (!context) return;
+    try {
+      const now = atOnce ? context.currentTime : Math.max(context.currentTime, sound.least);
+      const gain = sound.envelope.gain;
+      hold(gain, context.currentTime);
+      if (now > context.currentTime) gain.setTargetAtTime(sound.level, context.currentTime, 0.02);
+      gain.setTargetAtTime(0, now, sound.release / 4);
+      const end = now + sound.release;
+      sound.sources.forEach((source) => source.stop(end));
+      sound.sources[0].onended = () => sound.nodes.forEach((node) => node.disconnect());
+    } catch {
+      sound.nodes.forEach((node) => node.disconnect());
+    }
+  }
+
+  /** The beginning of a sound that goes on: its envelope, silent until it is told. */
+  private heldSound(
+    context: AudioContext,
+    out: AudioNode,
+    at: number,
+    level: number,
+    release: number,
+    least = 0
+  ): Held {
+    const envelope = context.createGain();
+    envelope.gain.setValueAtTime(0, at);
+    envelope.connect(out);
+    return { envelope, level, release, least: at + least, sources: [], nodes: [envelope], timer: null };
+  }
+
+  /** Noise that goes on, from anywhere in the second of noise. */
+  private noiseFor(context: AudioContext, sound: Held, at: number) {
+    const source = context.createBufferSource();
+    source.buffer = this.noise;
+    source.loop = true;
+    source.start(at, Math.random() * 0.9);
+    sound.sources.push(source);
+    sound.nodes.push(source);
+    return source;
+  }
+
+  /**
+   * A gain that a wave of its own turns up and down around a middle: for a pulse with a square wave, for a flicker
+   * with a sine.
+   */
+  private pulse(
+    context: AudioContext,
+    sound: Held,
+    at: number,
+    middle: number,
+    depth: number,
+    rate: number,
+    type: OscillatorType
+  ) {
+    const gain = context.createGain();
+    gain.gain.value = middle;
+    const wave = context.createOscillator();
+    wave.type = type;
+    wave.frequency.value = rate;
+    const amount = context.createGain();
+    amount.gain.value = depth;
+    wave.connect(amount).connect(gain.gain);
+    wave.start(at);
+    sound.sources.push(wave);
+    sound.nodes.push(gain, wave, amount);
+    return gain;
+  }
+
+  /** The roll of a roller (see rolling). */
+  private roll(context: AudioContext, out: AudioNode, at: number, weight: number): Held {
+    const sound = this.heldSound(context, out, at, ROLL_LEVEL, ROLL_RELEASE);
+    const { envelope } = sound;
+    // The chug: a low sawtooth, dulled, that a square wave turns on and off
+    const saw = context.createOscillator();
+    saw.type = "sawtooth";
+    saw.frequency.value = 48 - 14 * weight;
+    const dull = context.createBiquadFilter();
+    dull.type = "lowpass";
+    dull.frequency.value = 220;
+    const chug = this.pulse(context, sound, at, 0.3, 0.27, 6.5 - 1.5 * weight, "square");
+    saw.connect(dull).connect(chug).connect(envelope);
+    saw.start(at);
+    sound.sources.push(saw);
+    sound.nodes.push(saw, dull);
+    // The gravel: noise in a low band
+    const gravel = context.createBiquadFilter();
+    gravel.type = "bandpass";
+    gravel.frequency.value = 180;
+    gravel.Q.value = 0.6;
+    const gravelGain = context.createGain();
+    gravelGain.gain.value = 0.24;
+    this.noiseFor(context, sound, at).connect(gravel).connect(gravelGain).connect(envelope);
+    // The rumble under it, which grows dull as the roller gets going
+    const rumble = context.createBiquadFilter();
+    rumble.type = "lowpass";
+    rumble.frequency.setValueAtTime(300, at);
+    rumble.frequency.setTargetAtTime(90, at, 1);
+    const rumbleGain = context.createGain();
+    rumbleGain.gain.value = 0.3;
+    this.noiseFor(context, sound, at).connect(rumble).connect(rumbleGain).connect(envelope);
+    sound.nodes.push(gravel, gravelGain, rumble, rumbleGain);
+    return sound;
+  }
+
+  /** The dig of a digger or a sandhog (see digging). */
+  private dig(context: AudioContext, out: AudioNode, at: number, weight: number): Held {
+    const sound = this.heldSound(context, out, at, DIG_LEVEL, DIG_RELEASE, DIG_LEAST);
+    const { envelope } = sound;
+    // The rasp: noise in a band, that a square wave turns on and off
+    const rasp = context.createBiquadFilter();
+    rasp.type = "bandpass";
+    rasp.frequency.value = 1100 - 250 * weight;
+    rasp.Q.value = 0.8;
+    const bite = this.pulse(context, sound, at, 0.33, 0.22, 9, "square");
+    this.noiseFor(context, sound, at).connect(rasp).connect(bite).connect(envelope);
+    sound.nodes.push(rasp);
+    // The low bite as the heads set off: it ends by itself, and is silenced with the rest when they are done
+    this.tone(context, envelope, "sine", 120 - 30 * weight, 60 - 15 * weight, at, 0.48, 0.165);
+    return sound;
   }
 
   /** A beam: a short tone that falls from high to low. */
@@ -594,7 +883,7 @@ export class Effects {
   }
 
   /** A crackle: many tiny bursts of bright noise at uneven moments, thinning out towards the end. */
-  private crackle(context: AudioContext, out: AudioNode, at: number, time: number, volume: number) {
+  private crackle(context: AudioContext, out: AudioNode, at: number, time: number, volume: number, sound?: Voice) {
     if (!this.noise) return;
     const filter = context.createBiquadFilter();
     filter.type = "highpass";
@@ -611,6 +900,8 @@ export class Effects {
       source.connect(gain).connect(filter);
       source.start(start, Math.random() * 0.9);
       source.stop(start + 0.04);
+      // A part of one sound: its tail lasts until the last of them
+      sound?.made(source, start + 0.04);
     }
   }
 
@@ -638,6 +929,38 @@ export class Effects {
     source.connect(filter).connect(gain).connect(out);
     source.start(at);
     source.stop(at + time + 0.02);
+    return source;
+  }
+
+  /**
+   * A sizzle: noise in a high band that flickers, slowly for a fire and quicker for a hotter one, and dies away. The
+   * flicker is inside the fading, so it fades with it.
+   */
+  private sizzle(context: AudioContext, out: AudioNode, at: number, time: number, volume: number, hot: boolean) {
+    if (!this.noise) return;
+    const source = context.createBufferSource();
+    source.buffer = this.noise;
+    source.loop = true;
+    const filter = context.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = hot ? 4200 : 3200;
+    filter.Q.value = 0.7;
+    const flicker = context.createGain();
+    flicker.gain.value = 0.5;
+    const wave = context.createOscillator();
+    wave.type = "sine";
+    wave.frequency.value = hot ? 7 : 4;
+    const depth = context.createGain();
+    depth.gain.value = 0.4;
+    wave.connect(depth).connect(flicker.gain);
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(volume, at);
+    gain.gain.exponentialRampToValueAtTime(0.001, at + time);
+    source.connect(filter).connect(flicker).connect(gain).connect(out);
+    source.start(at, Math.random() * 0.9);
+    source.stop(at + time + 0.02);
+    wave.start(at);
+    wave.stop(at + time + 0.02);
     return source;
   }
 
