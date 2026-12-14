@@ -28,12 +28,74 @@ const CHIRP_DIP = 4500;
 const BALL_LOW = 150;
 const BALL_HIGH = 3000;
 
+/**
+ * The echoes of the tail of a sound: how long each waits, in seconds, and how much of what it hears it gives
+ * back. Each feeds back into the sound, so it repeats softer and softer; together they give back less than
+ * all of it (0.28 + 0.2), so they always die away. A room of our own, not of the original.
+ */
+const ECHOES: readonly (readonly [number, number])[] = [
+  [0.018, 0.28],
+  [0.041, 0.2]
+];
+/**
+ * How loud an explosion and a nuclear weapon are, before the volume of all the effects. Their sounds have a
+ * crack, a body, debris and a tail besides the rumble and the tone they had alone, and these keep them as loud
+ * as before against the music and the other effects, within about 2 dB (measured after the limiter: the
+ * loudest 0.4 s of each, against the sounds they replaced, from a Baby Missile to a Nuke).
+ */
+const EXPLOSION_LEVEL = 0.64;
+const NUKE_LEVEL = 0.88;
+
 type AudioContextClass = typeof AudioContext;
 
 /** Takes away what was set to happen to a value, without a jump where the browser can hold it. */
 function hold(param: AudioParam, at: number) {
   if (typeof param.cancelAndHoldAtTime === "function") param.cancelAndHoldAtTime(at);
   else param.cancelScheduledValues(at);
+}
+
+/**
+ * One sound made of many parts, which go to its input: a level of its own, and a tail of echoes if it has one.
+ * Each part that is made is told to it (`made`), and when the sound is made (`done`) the echoes are cut off
+ * where the last part ends, and all of the sound is let go when that part has stopped. So the echoes, which
+ * feed back into the sound, never ring on or keep the nodes alive.
+ */
+interface Voice {
+  input: GainNode;
+  made(part: AudioScheduledSourceNode | undefined, end: number): void;
+  done(): void;
+}
+
+function voice(context: AudioContext, out: AudioNode, level: number, tail: boolean): Voice {
+  const input = context.createGain();
+  input.gain.value = level;
+  input.connect(out);
+  const nodes: AudioNode[] = [input];
+  const loops: GainNode[] = [];
+  if (tail) {
+    for (const [wait, back] of ECHOES) {
+      const delay = context.createDelay(0.1);
+      delay.delayTime.value = wait;
+      const feedback = context.createGain();
+      feedback.gain.value = back;
+      input.connect(delay).connect(feedback).connect(input);
+      nodes.push(delay, feedback);
+      loops.push(feedback);
+    }
+  }
+  let last: { part: AudioScheduledSourceNode; end: number } | null = null;
+  const release = () => nodes.forEach((node) => node.disconnect());
+  return {
+    input,
+    made(part, end) {
+      if (part && (!last || end >= last.end)) last = { part, end };
+    },
+    done() {
+      if (!last) return release();
+      for (const loop of loops) loop.gain.setValueAtTime(0, last.end);
+      last.part.onended = release;
+    }
+  };
 }
 
 export class Effects {
@@ -81,9 +143,13 @@ export class Effects {
       this.tone(context, out, "triangle", 520, 170, now, 0.07, 0.5);
       this.rumble(context, out, 3000, 800, now, 0.05, 0.25);
     } else if (sound === "heavy") {
-      this.tone(context, out, "triangle", 120, 32, now, 0.4, 0.9);
-      this.tone(context, out, "sine", 60, 28, now, 0.5, 0.5);
-      this.rumble(context, out, 1200, 150, now, 0.35, 0.6);
+      // The report of a big gun, a deep thump, and the whoosh of the exhaust, with a tail
+      const shot = voice(context, out, 1, true);
+      shot.made(this.crack(context, shot.input, now, 0.04, 0.8, 800), now + 0.04);
+      shot.made(this.tone(context, shot.input, "sine", 45, 26, now, 0.35, 0.8), now + 0.35);
+      shot.made(this.rumble(context, shot.input, 300, 80, now, 0.2, 0.6), now + 0.2);
+      shot.made(this.body(context, shot.input, 900, 0.6, now, 0.45, 0.5), now + 0.45);
+      shot.done();
     } else if (sound === "cluster") {
       this.tone(context, out, "triangle", 200, 60, now, 0.2, 0.7);
       this.rumble(context, out, 1800, 300, now, 0.15, 0.4);
@@ -101,8 +167,12 @@ export class Effects {
     } else if (sound === "tracer") {
       this.tone(context, out, "square", 1400, 700, now, 0.08, 0.18);
     } else {
-      this.tone(context, out, "triangle", 180, 45, now, 0.22, 0.9);
-      this.rumble(context, out, 1800, 300, now, 0.18, 0.5);
+      // A shot: a crack, a short thump and a whoosh, with a tail
+      const shot = voice(context, out, 1, true);
+      shot.made(this.crack(context, shot.input, now, 0.025, 0.7, 1200), now + 0.025);
+      shot.made(this.tone(context, shot.input, "sine", 70, 40, now, 0.16, 0.7), now + 0.16);
+      shot.made(this.body(context, shot.input, 1100, 0.6, now, 0.3, 0.4), now + 0.3);
+      shot.done();
     }
   }
 
@@ -254,21 +324,32 @@ export class Effects {
     }
   }
 
-  /** Something explodes: a rumble that is longer and deeper the larger the explosion. */
+  /**
+   * Something explodes: a sharp crack, a bright body of noise, a dull rumble that closes over a deep tone,
+   * debris that crackles and fades, and a short tail. The larger the explosion, the longer and deeper it is and
+   * the more debris there is.
+   */
   explode(radius: number) {
     const audio = this.audio();
     if (!audio) return;
     const { context, out } = audio;
     const now = context.currentTime;
     const size = Math.min(1, Math.max(0, (radius - 10) / 140));
-    const time = 0.35 + 0.9 * size;
-    this.rumble(context, out, 1400 - 700 * size, 80, now, time, 0.9);
-    this.tone(context, out, "sine", 110 - 50 * size, 30, now, time * 0.8, 0.8);
+    const time = 0.5 + 1.1 * size;
+    const sound = voice(context, out, EXPLOSION_LEVEL, true);
+    const input = sound.input;
+    sound.made(this.crack(context, input, now, 0.03, 0.9, 2500), now + 0.03);
+    sound.made(this.body(context, input, 1500, 0.7, now, 0.35 + 0.3 * size, 0.55), now + 0.35 + 0.3 * size);
+    sound.made(this.rumble(context, input, 700, 70, now, time, 0.7), now + time);
+    sound.made(this.tone(context, input, "sine", 60 - 20 * size, 30, now, time * 0.9, 0.7), now + time * 0.9);
+    this.debris(context, sound, now + 0.02, time * 0.8, 10 + Math.round(18 * size), 0.25);
+    sound.done();
   }
 
   /**
    * A nuclear weapon goes off: a sharp crack, then a low, creaking growl for as long as the ball of
-   * plasma is shown, over a deep roar that rolls on a little after it. The growl is after the PC
+   * plasma is shown, over a deep roar with embers crackling in it that rolls on a little after it, and a
+   * short tail. The growl is after the PC
    * speaker of the original: a square wave that jumps between low pitches. The larger the weapon,
    * the deeper: a Baby Nuke is a small one of these, a Nuke a large one.
    *
@@ -280,12 +361,17 @@ export class Effects {
     const { context, out } = audio;
     const now = context.currentTime;
     const size = Math.min(1, Math.max(0, (radius - 60) / 100));
+    const sound = voice(context, out, NUKE_LEVEL, true);
+    const input = sound.input;
     // The crack of the flash
-    this.rumble(context, out, 6000, 1200, now, 0.12, 0.8);
-    this.growl(context, out, 62 - 14 * size, now + 0.03, time, 0.55);
-    // The roar: noise that grows dull slowly, over a tone that sinks below hearing
-    this.rumble(context, out, 900 - 300 * size, 50, now + 0.05, time * 1.25, 0.9);
-    this.tone(context, out, "sine", 70 - 20 * size, 22, now + 0.05, time * 1.25, 0.9);
+    sound.made(this.crack(context, input, now, 0.12, 1, 3000), now + 0.12);
+    sound.made(this.growl(context, input, 62 - 14 * size, now + 0.03, time, 0.6), now + 0.03 + time);
+    // The roar: noise that grows dull slowly, over a tone that sinks below hearing, with embers crackling in it
+    const roar = time * 1.3;
+    sound.made(this.rumble(context, input, 500 - 150 * size, 50, now + 0.05, roar, 0.8), now + 0.05 + roar);
+    sound.made(this.tone(context, input, "sine", 50 - 15 * size, 22, now + 0.05, roar, 0.7), now + 0.05 + roar);
+    this.debris(context, sound, now + 0.05, time * 0.8, 14, 0.3);
+    sound.done();
   }
 
   /**
@@ -449,6 +535,7 @@ export class Effects {
     oscillator.connect(gain).connect(out);
     oscillator.start(at);
     oscillator.stop(at + time + 0.02);
+    return oscillator;
   }
 
   /** A whistle: a pure tone that comes in softly, slides from one pitch to another and is let go at the end. */
@@ -498,6 +585,7 @@ export class Effects {
     oscillator.connect(filter).connect(gain).connect(out);
     oscillator.start(at);
     oscillator.stop(at + time + 0.02);
+    return oscillator;
   }
 
   /** A crackle: many tiny bursts of bright noise at uneven moments, thinning out towards the end. */
@@ -545,5 +633,71 @@ export class Effects {
     source.connect(filter).connect(gain).connect(out);
     source.start(at);
     source.stop(at + time + 0.02);
+    return source;
+  }
+
+  /** A crack: a short burst of bright noise, the sharp start of a blast or of a shot. */
+  private crack(
+    context: AudioContext,
+    out: AudioNode,
+    at: number,
+    time: number,
+    volume: number,
+    lowest = 2500
+  ): AudioBufferSourceNode | undefined {
+    if (!this.noise) return;
+    const source = context.createBufferSource();
+    source.buffer = this.noise;
+    const filter = context.createBiquadFilter();
+    filter.type = "highpass";
+    filter.frequency.value = lowest;
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(volume, at);
+    gain.gain.exponentialRampToValueAtTime(0.001, at + time);
+    source.connect(filter).connect(gain).connect(out);
+    // From anywhere in the second of noise, so that no two cracks are the same
+    source.start(at, Math.random() * 0.9);
+    source.stop(at + time + 0.02);
+    return source;
+  }
+
+  /** A body: noise through a band around one pitch, the bright middle of a blast or the whoosh of a shot. */
+  private body(
+    context: AudioContext,
+    out: AudioNode,
+    pitch: number,
+    width: number,
+    at: number,
+    time: number,
+    volume: number
+  ): AudioBufferSourceNode | undefined {
+    if (!this.noise) return;
+    const source = context.createBufferSource();
+    source.buffer = this.noise;
+    source.loop = true;
+    const filter = context.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = pitch;
+    filter.Q.value = width;
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(volume, at);
+    gain.gain.exponentialRampToValueAtTime(0.001, at + time);
+    source.connect(filter).connect(gain).connect(out);
+    source.start(at, Math.random() * 0.9);
+    source.stop(at + time + 0.02);
+    return source;
+  }
+
+  /**
+   * Debris: a number of cracks at moments chosen by chance, each of its own brightness, softer the later they
+   * come. They are a part of one sound, so its tail lasts until the last of them.
+   */
+  private debris(context: AudioContext, sound: Voice, at: number, time: number, count: number, volume: number) {
+    for (let i = 0; i < count; i++) {
+      const start = at + Math.random() * time * 0.9;
+      const length = 0.012 + Math.random() * 0.02;
+      const loud = volume * (0.4 + 0.6 * Math.random()) * (1 - (start - at) / time);
+      sound.made(this.crack(context, sound.input, start, length, loud, 1500 + Math.random() * 1500), start + length);
+    }
   }
 }
