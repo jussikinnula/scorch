@@ -78,3 +78,26 @@ describe("the storm cloud", () => {
     expect(Math.min(...puffs.map((puff) => puff.r))).toBeLessThan(8);
   });
 });
+
+describe("a storm cloud that drifts", () => {
+  const columns = 782;
+  const { across, down, grid, image } = cloudPixels(243, columns, true);
+  /** How different two columns of the grid are: the largest difference of a colour or of how much they cover. */
+  const differ = (a: number, b: number) => {
+    let most = 0;
+    for (let row = 0; row < down; row++)
+      for (let c = 0; c < 4; c++)
+        most = Math.max(most, Math.abs(image[(row * across + a) * 4 + c] - image[(row * across + b) * 4 + c]));
+    return most;
+  };
+
+  it("is as wide as the field, so that it wraps round", () => {
+    expect(across * grid * CLOUD_SIZE).toBeCloseTo(columns, 6);
+  });
+
+  it("meets itself where it wraps round, as smoothly as any two columns beside each other", () => {
+    let neighbours = 0;
+    for (let x = 1; x < across; x++) neighbours = Math.max(neighbours, differ(x - 1, x));
+    expect(differ(across - 1, 0)).toBeLessThanOrEqual(neighbours);
+  });
+});

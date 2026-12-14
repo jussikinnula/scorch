@@ -165,12 +165,17 @@ const [LIGHT_X, LIGHT_Y] = [LIGHT_SLANT / Math.hypot(LIGHT_SLANT, 1), 1 / Math.h
  * the light has gone through to reach it from below, so that the undersides of the billows are lit and the folds
  * between them dark. The grid is of half a row of the shape, about as fine as the eye can tell in a soft cloud.
  */
-export function cloudPixels(seed: number, fieldColumns: number) {
+export function cloudPixels(seed: number, fieldColumns: number, wrap = false) {
   // In rows of the shape, which are CLOUD_SIZE rows of the field each
   const columns = fieldColumns / CLOUD_SIZE;
-  const shape = cloudShape(seed, columns);
-  const grid = Math.max(0.5, columns / 1400);
-  const across = Math.ceil(columns / grid) + 1;
+  // A cloud that wraps round is made wider by WRAP_OVERLAP and its two ends blended into each other (wrapped)
+  const made = wrap ? columns + WRAP_OVERLAP : columns;
+  const shape = cloudShape(seed, made);
+  const finest = Math.max(0.5, columns / 1400);
+  // A cloud that wraps round has a whole number of points of the grid across the field
+  const period = Math.ceil(columns / finest);
+  const grid = wrap ? columns / period : finest;
+  const across = wrap ? period + Math.ceil(WRAP_OVERLAP / grid) : Math.ceil(columns / grid) + 1;
   const down = Math.ceil(CLOUD_BAND / CLOUD_SIZE / grid) + 1;
   // The billows that reach each column of the grid
   const reach: Puff[][] = Array.from({ length: across }, () => []);
@@ -268,27 +273,74 @@ export function cloudPixels(seed: number, fieldColumns: number) {
       });
     }
   }
-  return { across, down, grid, image: image.data, lights: lights.map((light) => light.data) };
+  if (!wrap) return { across, down, grid, image: image.data, lights: lights.map((light) => light.data) };
+  return {
+    across: period,
+    down,
+    grid,
+    image: wrapped(image.data, across, down, period),
+    lights: lights.map((light) => wrapped(light.data, across, down, period))
+  };
+}
+
+/** How much wider a cloud that wraps round is made, in rows of its shape: about two of its great billows. */
+export const WRAP_OVERLAP = 60;
+
+/**
+ * The pixels of a cloud that wraps round: the first `period` columns of a wider one, those at the left blended with
+ * those beyond `period`, from all of the latter at the left edge to none at the end of the overlap, so that the last
+ * column meets the first as its neighbour does.
+ */
+function wrapped(data: Uint8ClampedArray<ArrayBuffer>, across: number, down: number, period: number) {
+  const out = new Uint8ClampedArray(period * down * 4);
+  const overlap = across - period;
+  for (let gy = 0; gy < down; gy++) {
+    for (let gx = 0; gx < period; gx++) {
+      const to = (gy * period + gx) * 4;
+      const from = (gy * across + gx) * 4;
+      if (gx >= overlap) {
+        out.set(data.subarray(from, from + 4), to);
+        continue;
+      }
+      const t = smooth(0, 1, gx / overlap);
+      const beyond = (gy * across + gx + period) * 4;
+      // Blended by how much each covers, so that a clear sky does not darken the cloud beside it
+      const [a, b] = [data[beyond + 3] * (1 - t), data[from + 3] * t];
+      const alpha = a + b;
+      out[to + 3] = alpha;
+      if (alpha <= 0) continue;
+      for (let c = 0; c < 3; c++) out[to + c] = (data[beyond + c] * a + data[from + c] * b) / alpha;
+    }
+  }
+  return out;
 }
 
 /**
  * Paints the cloud of a round for a field width pixels wide on the screen, with unit pixels of the screen to a row of
  * the original. On a 4K screen it takes tens of milliseconds, once for a round.
  */
-export function paintCloud(seed: number, width: number, unit: number): CloudPicture {
-  const { across, down, grid, image, lights } = cloudPixels(seed, width / unit);
+export function paintCloud(seed: number, width: number, unit: number, wrap = false): CloudPicture {
+  const { across, down, grid, image, lights } = cloudPixels(seed, width / unit, wrap);
   const height = Math.ceil(CLOUD_BAND * unit);
   const picture = (data: Uint8ClampedArray<ArrayBuffer>) =>
-    scaledUp(new ImageData(data, across, down), width, height, grid * unit * CLOUD_SIZE);
+    scaledUp(new ImageData(data, across, down), width, height, grid * unit * CLOUD_SIZE, wrap);
   return { cloud: picture(image), flashes: lights.map(picture) };
 }
 
-/** A canvas of a size with a picture of the grid drawn on it, smoothly scaled up by a factor. */
-function scaledUp(image: ImageData, width: number, height: number, factor: number) {
+/**
+ * A canvas of a size with a picture of the grid drawn on it, smoothly scaled up by a factor. A picture that wraps
+ * round gets a column of the other edge at each side before it is scaled, so that no seam shows where it meets itself.
+ */
+function scaledUp(image: ImageData, width: number, height: number, factor: number, wrap = false) {
   const small = document.createElement("canvas");
-  small.width = image.width;
+  small.width = image.width + (wrap ? 2 : 0);
   small.height = image.height;
-  small.getContext("2d")?.putImageData(image, 0, 0);
+  const paint = small.getContext("2d");
+  if (wrap) {
+    paint?.putImageData(image, 1, 0);
+    paint?.putImageData(image, 1 - image.width, 0);
+    paint?.putImageData(image, 1 + image.width, 0);
+  } else paint?.putImageData(image, 0, 0);
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.ceil(width));
   canvas.height = Math.max(1, height);
@@ -296,7 +348,8 @@ function scaledUp(image: ImageData, width: number, height: number, factor: numbe
   if (context) {
     context.imageSmoothingEnabled = true;
     context.imageSmoothingQuality = "high";
-    context.drawImage(small, 0, 0, image.width * factor, image.height * factor);
+    const left = wrap ? -factor : 0;
+    context.drawImage(small, left, 0, small.width * factor, image.height * factor);
   }
   return canvas;
 }

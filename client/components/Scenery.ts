@@ -205,7 +205,8 @@ export function drawScenery(
   top: number,
   width: number,
   height: number,
-  scenery: Scenery = { sky: "sunset", ground: "earth", seed: 0 }
+  scenery: Scenery = { sky: "sunset", ground: "earth", seed: 0 },
+  cloud = true
 ) {
   const { sky, seed } = scenery;
   const random = createRandom(seed);
@@ -260,7 +261,8 @@ export function drawScenery(
     drawGradient(context, left, top, width, height, bandStops(bands));
     // A cloud of our own at the top (issue 243), where there is a canvas to paint it on
     const [across, down] = deviceScale(context);
-    const painted = cloudPicture(seed, width * across, height * down);
+    // A cloud that drifts is drawn with the storm, on every frame, instead (storm.ts)
+    const painted = cloud ? cloudPicture(seed, width * across, height * down) : null;
     if (painted) {
       context.save();
       context.translate(left, top);
@@ -280,13 +282,13 @@ const clouds = new Map<string, CloudPicture>();
  * inside it at each of its places, or null where there is no canvas. Painted once for a round and size: the sky and
  * the flashes of the field share it.
  */
-export function cloudPicture(seed: number, width: number, height: number): CloudPicture | null {
+export function cloudPicture(seed: number, width: number, height: number, wrap = false): CloudPicture | null {
   if (typeof document === "undefined" || typeof ImageData === "undefined") return null;
   const [wide, high] = [Math.round(width), Math.round(height)];
-  const key = `${seed} ${wide} ${high}`;
+  const key = `${seed} ${wide} ${high} ${wrap}`;
   const made = clouds.get(key);
   if (made) return made;
-  const painted = paintCloud(seed, wide, high / ORIGINAL_HEIGHT);
+  const painted = paintCloud(seed, wide, high / ORIGINAL_HEIGHT, wrap);
   if (clouds.size > 4) clouds.delete(clouds.keys().next().value!);
   clouds.set(key, painted);
   return painted;
