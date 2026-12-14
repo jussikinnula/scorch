@@ -140,12 +140,6 @@ export function smoothStops(stops: [number, string][]): [number, number[]][] {
   return result;
 }
 
-/** How many pixels of the screen a unit of the context is, across and down: what is drawn pixel by pixel needs it. */
-function deviceScale(context: CanvasRenderingContext2D): [number, number] {
-  const matrix = context.getTransform?.();
-  return matrix ? [Math.hypot(matrix.a, matrix.b) || 1, Math.hypot(matrix.c, matrix.d) || 1] : [1, 1];
-}
-
 /** Fills the sky with a smooth gradient through stops of the colours of the bands of the original (see bandStops). */
 function drawGradient(
   context: CanvasRenderingContext2D,
@@ -196,8 +190,8 @@ export function caveStops(dirt: string): [number, string][] {
 }
 
 /**
- * Draws the sky of the round in the colours of the original, smoothed (see bandStops), with the cloud of a storm (stormCloud.ts),, and returns the
- * colour of its dirt.
+ * Draws the sky of the round in the colours of the original, smoothed (see bandStops), and returns the colour of its
+ * dirt. The cloud of a storm drifts, and is drawn on every frame with the storm (storm.ts).
  */
 export function drawScenery(
   context: CanvasRenderingContext2D,
@@ -258,16 +252,7 @@ export function drawScenery(
     const bands: [number, string][] = [];
     for (let i = 0; i * 49 < ORIGINAL_HEIGHT; i++) bands.push([i * 49, hex(32 - i * 4, 32 - i * 4, 154 - i * 4)]);
     drawGradient(context, left, top, width, height, bandStops(bands));
-    // A cloud of our own at the top (issue 243), where there is a canvas to paint it on
-    const [across, down] = deviceScale(context);
-    const painted = cloudPicture(seed, width * across, height * down);
-    if (painted) {
-      context.save();
-      context.translate(left, top);
-      context.scale(1 / across, 1 / down);
-      context.drawImage(painted.cloud, 0, 0);
-      context.restore();
-    }
+    // The cloud of our own at the top (issue 243) drifts with the wind, so it is drawn with the storm (storm.ts)
   }
   return dirtColor(scenery);
 }
