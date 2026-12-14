@@ -30,12 +30,19 @@ describe("the trial of the wind in the sky", () => {
     expect(container.querySelector('a[href^="#/wind"]')).toBeNull();
   });
 
-  it("shows the looks of the debris side by side beside now, then those of the clouds, then one large", () => {
+  it("shows the looks of the smoke side by side beside now, then those of the clouds, then one large", () => {
     render(<WindPreview />);
-    for (const title of ["0 · Now", "A · Leaves", "C · Dust streaks", "F · Dust motes"])
+    for (const title of [
+      "0 · Now",
+      "A · Drifting",
+      "B · Long trail",
+      "C · Every blast",
+      "D · Rising column",
+      "E · Haze"
+    ])
       expect(screen.getByText(title, { selector: "figcaption" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Clouds side by side" }));
-    for (const title of ["0 · Now", "A · Cirrus", "B · Small cumulus", "C · Thin stratus", "D · Of the round"])
+    for (const title of ["0 · Now", "A · Scattered", "B · A few big", "C · Stretched", "D · Of the round"])
       expect(screen.getByText(title, { selector: "figcaption" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "One large" }));
     expect(screen.getAllByRole("img", { name: "The playing field" })).toHaveLength(1);
@@ -46,5 +53,11 @@ describe("the trial of the wind in the sky", () => {
     const wind = screen.getByRole("slider", { name: "Wind" });
     fireEvent.change(wind, { target: { value: "-250" } });
     expect(screen.getByText(/Wind ← 250/)).toBeTruthy();
+  });
+
+  it("blasts a Missile, a Baby Nuke and a Nuke on the land, only drawn", () => {
+    render(<WindPreview />);
+    for (const name of ["Missile", "Baby Nuke", "Nuke"]) fireEvent.click(screen.getByRole("button", { name }));
+    expect(screen.getAllByRole("img", { name: "The playing field" }).length).toBeGreaterThan(1);
   });
 });

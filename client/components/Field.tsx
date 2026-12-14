@@ -45,7 +45,7 @@ import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
 import { drawBlast, lingerOf } from "./blasts";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
 import { drawWetGround, RainAt, wetness, WetLook } from "./wetGround";
-import { DebrisLook, drawDebris } from "./debris";
+import { drawSmokes, followSmoke, SmokeLook, SmokeSource, SMOKE } from "./smoke";
 import { followSkyWind, SkyWindFollow } from "./skyWind";
 import { CloudAmount, CloudLook, drawThinClouds, hasThinClouds } from "./thinClouds";
 import { windText } from "./Wind";
@@ -469,16 +469,17 @@ interface Props {
   onPoint?: (point: FieldPoint) => void;
   /** The wet ground of a storm (issue 274), while its looks are tried on the page #/storm: none in the game until chosen. */
   storm?: StormTrial;
-  /** The debris and the thin clouds that show the wind (issues 278, 282), while their looks are tried on the page #/wind. */
+  /** The smoke and the thin clouds that show the wind (issues 278, 282), while their looks are tried on the page #/wind. */
   windSky?: WindSkyTrial;
 }
 
 /**
  * How the wind is shown on the skies without a storm while it is tried on the page #/wind (issues 278 and 282): the
- * look of the debris, the look and amount of the thin clouds, and whether to draw them as with less motion.
+ * look of the smoke of the explosions, the look and amount of the thin clouds, and whether to draw them as with less
+ * motion.
  */
 export interface WindSkyTrial {
-  debris: DebrisLook;
+  smoke: SmokeLook;
   clouds: CloudLook;
   amount: CloudAmount;
   soft?: boolean;
@@ -1739,7 +1740,8 @@ function drawAction(
   scale?: ExplosionScale,
   fieldWidth = FIELD_WIDTH,
   pixel = 1,
-  soft = false
+  soft = false,
+  smoke = true
 ) {
   const shots = placeShots(action, now);
   sweepPartTraces(action, shots, now);
@@ -1812,7 +1814,7 @@ function drawAction(
   for (const explosion of action.explosions) {
     if (!showsExplosion(explosion.weapon)) continue;
     // The plain explosions, the nukes and the Funky Bomb (blasts.ts); the others are a ball of fire, as before
-    if (drawBlast(context, explosion, now, scale ?? "normal", pixel, soft)) continue;
+    if (drawBlast(context, explosion, now, scale ?? "normal", pixel, soft, smoke)) continue;
     if (now - explosion.at >= lasts(explosion)) continue;
     // The ball of fire grows fast to its full size and then fades
     const age = (now - explosion.at) / lasts(explosion);
@@ -2051,8 +2053,13 @@ export default function Field({
     land: HTMLCanvasElement | null;
     highest: number;
   } | null>(null);
-  // How far the wind has blown the debris and drifted the thin clouds in the last frame
+  // How far the wind has blown the smoke and drifted the thin clouds in the last frame, and the smoke it blows
   const windFollowed = useRef<SkyWindFollow | null>(null);
+  const smokes = useRef<{ seed: number; sources: SmokeSource[]; seen: WeakSet<object> }>({
+    seed: -1,
+    sources: [],
+    seen: new WeakSet()
+  });
   // Where the drifting cloud of a storm and the lean of its rain were in the last frame
   const followed = useRef<StormFollow | null>(null);
   const tails = useRef(new Map<number, { x: number; y: number }[]>());
@@ -2212,8 +2219,23 @@ export default function Field({
         followed.current,
         rainAt(weather)
       );
-      // Debris blown by the wind, under everything on the field but the weather
-      if (windSky && blown) drawDebris(context, field, windSky.debris, blown, Date.now(), 1 / layout.scale, soft);
+      // The smoke of the explosions blown by the wind, under everything on the field but the weather
+      if (windSky && blown && windSky.smoke !== "none") {
+        const seed = field.scenery?.seed ?? 0;
+        if (smokes.current.seed !== seed) smokes.current = { seed, sources: [], seen: new WeakSet() };
+        const kind = SMOKE[windSky.smoke];
+        const { sources, seen } = smokes.current;
+        smokes.current.sources = followSmoke(
+          sources,
+          seen,
+          action?.explosions ?? [],
+          kind,
+          field.scale ?? "normal",
+          blown,
+          now
+        );
+        drawSmokes(context, field, windSky.smoke, smokes.current.sources, blown, now, soft);
+      }
       // The flash of a nuke lights the sky and the ground under what is on them, much softer when less motion is asked for
       flashed.current = followFlash(flashed.current, action?.explosions ?? [], now);
       drawFlash(context, flashed.current, now, field, !!still?.matches);
@@ -2251,7 +2273,8 @@ export default function Field({
           field.scale,
           field.width,
           1 / layout.scale,
-          soft
+          soft,
+          !windSky || windSky.smoke === "none"
         );
       }
       if (mark) drawMark(context, mark, now, minDot);

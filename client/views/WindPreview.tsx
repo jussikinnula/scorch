@@ -3,55 +3,56 @@ import React, { useEffect, useMemo, useState } from "react";
 import { FieldState, PlayerInfo, Sky, SKIES, TANK_TYPES } from "../../shared/protocol";
 import { createField } from "../../shared/sim/field";
 import { createRandom } from "../../shared/sim/random";
+import { ORIGINAL_SCALE } from "../../shared/sim/shots";
 import { DEFAULT_LAND } from "../../shared/sim/terrain";
+import { findWeapon } from "../../shared/weapons";
 import Field, { noAction, WindSkyTrial } from "../components/Field";
-import { DebrisLook } from "../components/debris";
+import { SmokeLook } from "../components/smoke";
 import { CloudAmount, CloudLook } from "../components/thinClouds";
 import "./windPreview.css";
 
 type Look<T> = { id: T; letter: string; name: string; about: string };
 
-/** The looks of the debris to choose from (issue 278). */
-const DEBRIS_LOOKS: Look<DebrisLook>[] = [
-  { id: "none", letter: "0", name: "Now", about: "No debris, as now." },
+/** The looks of the smoke of the explosions to choose from (issue 278). */
+const SMOKE_LOOKS: Look<SmokeLook>[] = [
   {
-    id: "leaves",
+    id: "none",
+    letter: "0",
+    name: "Now",
+    about: "As now: a nuke leaves a little smoke that rises and is gone in two seconds, whatever the wind."
+  },
+  {
+    id: "drift",
     letter: "A",
-    name: "Leaves",
+    name: "Drifting",
     about:
-      "About 20 leaves in a full wind, tumbling and turning over, hopping over the land up to about a sixth of the field high. They cross the field in about 5 s in a wind of 100."
+      "The smoke of the nukes (Baby Nuke, Nuke, Plasma Blast, the last ball of a Funky Bomb) lingers about 10 s, rises, grows and drifts with the wind, about a third of the field in a wind of 100."
   },
   {
-    id: "grass",
+    id: "trail",
     letter: "B",
-    name: "Grass and seeds",
-    about: "About 40 straws and tufts of seed, smaller and lower than the leaves, spinning as they go."
+    name: "Long trail",
+    about:
+      "The smoke of the nukes lingers about 25 s, and a strong wind pulls it out into a long, thinning trail across the sky."
   },
   {
-    id: "dust",
+    id: "every",
     letter: "C",
-    name: "Dust streaks",
-    about:
-      "Soft streaks of dust in a paler colour of the dirt, low over the ground, fast. They come and go, and show only in a wind over 25, all of them at 150."
+    name: "Every blast",
+    about: "As A, and every explosion of fire leaves some: a Missile a small puff, the larger the blast the more."
   },
   {
-    id: "litter",
+    id: "column",
     letter: "D",
-    name: "Litter",
-    about: "A few bits of paper, flipping over and fluttering high over the land. The fewest of all."
+    name: "Rising column",
+    about: "Smoke keeps rising from the crater of a nuke for about 7 s, in a dark column that bends over with the wind."
   },
   {
-    id: "pollen",
+    id: "haze",
     letter: "E",
-    name: "Pollen",
+    name: "Haze",
     about:
-      "About 80 tiny pale specks drifting free across the whole sky, slowly, bobbing and twinkling, each seen a while and then gone."
-  },
-  {
-    id: "motes",
-    letter: "F",
-    name: "Dust motes",
-    about: "Fainter and slower specks, made for the night (Stars): in the other skies they are as E but quieter."
+      "Every explosion of fire leaves a pale, faint haze that spreads wide and hangs over the field for about 30 s, drifting slowly."
   }
 ];
 
@@ -59,28 +60,29 @@ const DEBRIS_LOOKS: Look<DebrisLook>[] = [
 const CLOUD_LOOKS: Look<CloudLook>[] = [
   { id: "none", letter: "0", name: "Now", about: "No clouds, as now." },
   {
-    id: "cirrus",
+    id: "scattered",
     letter: "A",
-    name: "Cirrus",
-    about: "High thin wisps of many streaks on a gentle curve, now and then with hooks hanging down and back."
+    name: "Scattered",
+    about:
+      "Many fair weather puffs: large and high ones, and smaller, flatter and fainter ones further down towards the horizon."
   },
   {
-    id: "puffs",
+    id: "towers",
     letter: "B",
-    name: "Small cumulus",
-    about: "A few small round puffs on a flat base, middle high, lit from above, and from below at sunset."
+    name: "A few big",
+    about: "Three or four large heaped cumulus with cauliflower tops, sunlit on top and grey underneath."
   },
   {
-    id: "stratus",
+    id: "stretched",
     letter: "C",
-    name: "Thin stratus",
-    about: "Long, flat and very faint bands across the sky."
+    name: "Stretched",
+    about: "Sparse, long, low and softer clouds with torn edges, as if pulled along by the wind."
   },
   {
     id: "mixed",
     letter: "D",
     name: "Of the round",
-    about: "One or two of A, B and C, chosen by the seed: different in each round. Try Another round."
+    about: "One of A, B and C, chosen by the seed: different in each round. Try Another round."
   }
 ];
 
@@ -101,7 +103,7 @@ const SKY_NAMES: Record<Sky, string> = {
 };
 
 const VIEWS = [
-  { id: "debris", name: "Debris side by side" },
+  { id: "smoke", name: "Smoke side by side" },
   { id: "clouds", name: "Clouds side by side" },
   { id: "together", name: "One large" }
 ] as const;
@@ -191,9 +193,10 @@ const named = <T extends string>(looks: Look<T>[]) =>
  * beside the field of now, with a wind from strong left to strong right. Not linked from anywhere.
  */
 export default function WindPreview() {
-  const [view, setView] = useState<View>("debris");
+  const [view, setView] = useState<View>("smoke");
   const [sky, setSky] = useState<Sky>("shaded");
-  const [debris, setDebris] = useState<DebrisLook>("leaves");
+  const [smoke, setSmoke] = useState<SmokeLook>("drift");
+  const [auto, setAuto] = useState(true);
   const [clouds, setClouds] = useState<CloudLook>("mixed");
   const [amount, setAmount] = useState<CloudAmount>("some");
   const [soft, setSoft] = useState(false);
@@ -205,30 +208,48 @@ export default function WindPreview() {
   const base = useMemo(() => makeField(seed, sky), [seed, sky]);
   const field = useMemo(() => ({ ...base, wind }), [base, wind]);
 
-  const trial = (each: Partial<WindSkyTrial>): WindSkyTrial => ({ debris, clouds, amount, soft, ...each });
+  const trial = (each: Partial<WindSkyTrial>): WindSkyTrial => ({ smoke, clouds, amount, soft, ...each });
   const panes =
-    view === "debris"
-      ? DEBRIS_LOOKS.map((each) => ({ title: title(each), windSky: trial({ debris: each.id }) }))
+    view === "smoke"
+      ? SMOKE_LOOKS.map((each) => ({ title: title(each), windSky: trial({ smoke: each.id }) }))
       : view === "clouds"
         ? CLOUD_LOOKS.map((each) => ({ title: title(each), windSky: trial({ clouds: each.id }) }))
-        : [{ title: "Debris and clouds as chosen", windSky: trial({}) }];
+        : [{ title: "Smoke and clouds as chosen", windSky: trial({}) }];
   const actions = useMemo(() => panes.map(() => noAction()), [panes.length, seed]);
+
+  /** An explosion of a weapon on the land, by chance, in every field at once: only drawn, the land stays. */
+  const blast = (weapon: string) => {
+    const x = Math.floor(field.width * (0.1 + 0.8 * Math.random()));
+    const y = field.terrain[x]?.[0] ?? field.height;
+    const radius = (findWeapon(weapon)?.radius ?? 20) * ORIGINAL_SCALE;
+    const explosion = { x, y, radius, weapon, at: performance.now() };
+    for (const action of actions) action.explosions.push(explosion);
+  };
+  // Now and then a Missile, a Baby Nuke or a Nuke, so that there is smoke to see
+  useEffect(() => {
+    if (!auto) return;
+    const timer = window.setInterval(() => {
+      const chance = Math.random();
+      blast(chance < 0.4 ? "missile" : chance < 0.75 ? "baby-nuke" : "nuke");
+    }, 3500);
+    return () => window.clearInterval(timer);
+  });
 
   return (
     <section className="wind">
       <h2>The wind in the sky</h2>
       <p className="wind__note">
-        Issues 278 and 282: on the skies without a storm, the wind could be seen in debris blown across the field and in
-        thin clouds drifting slowly behind the land. Both follow the wind: with no wind there is no debris and the
-        clouds stand still, and a change of the wind is followed in about a second and a half. The clouds drift at the
-        speed of the cloud of a storm. No debris under the Stormy sky, where the rain shows the wind, and no clouds
-        under the Stormy, Stars (a clear night), Black and Cavern skies. Only the look: from the seed and the clock, so
-        every screen sees the same.
+        Issues 278 and 282, a second round: the wind could be seen in the smoke that explosions leave, blown away with
+        the wind, and in fair weather clouds drifting slowly behind the land, after the photographs Jussi chose. Both
+        follow the wind: with no wind the smoke only rises and the clouds stand still, and a change of the wind is
+        followed in about a second and a half. The clouds drift at the speed of the cloud of a storm. No clouds under
+        the Stormy, Stars (a clear night), Black and Cavern skies. Only the look: the explosions, the craters and the
+        damage do not change. The blasts here are only drawn, so the land stays as it is.
       </p>
       <div className="wind__controls">
         <Choice label="View" options={VIEWS} value={view} onChange={setView} />
         <Choice label="Sky" options={SKIES.map((id) => ({ id, name: SKY_NAMES[id] }))} value={sky} onChange={setSky} />
-        <Choice label="Debris" options={named(DEBRIS_LOOKS)} value={debris} onChange={setDebris} />
+        <Choice label="Smoke" options={named(SMOKE_LOOKS)} value={smoke} onChange={setSmoke} />
         <Choice label="Clouds" options={named(CLOUD_LOOKS)} value={clouds} onChange={setClouds} />
         <Choice label="Amount" options={AMOUNTS} value={amount} onChange={setAmount} />
         <div className="wind__choice">
@@ -247,6 +268,19 @@ export default function WindPreview() {
           <label className="wind__check">
             <input type="checkbox" checked={soft} onChange={(event) => setSoft(event.target.checked)} /> Less motion
           </label>
+          <button type="button" className="wind__button" onClick={() => blast("missile")}>
+            Missile
+          </button>
+          <button type="button" className="wind__button" onClick={() => blast("baby-nuke")}>
+            Baby Nuke
+          </button>
+          <button type="button" className="wind__button" onClick={() => blast("nuke")}>
+            Nuke
+          </button>
+          <label className="wind__check">
+            <input type="checkbox" checked={auto} onChange={(event) => setAuto(event.target.checked)} /> Blasts now and
+            then
+          </label>
           <button type="button" className="wind__button" onClick={() => setSeed((n) => n + 1)}>
             Another round
           </button>
@@ -260,9 +294,9 @@ export default function WindPreview() {
       </div>
       <div className="wind__about">
         <ul>
-          {DEBRIS_LOOKS.map((each) => (
+          {SMOKE_LOOKS.map((each) => (
             <li key={each.id}>
-              <strong>Debris {title(each)}:</strong> {each.about}
+              <strong>Smoke {title(each)}:</strong> {each.about}
             </li>
           ))}
         </ul>
