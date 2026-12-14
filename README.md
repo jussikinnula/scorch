@@ -59,7 +59,7 @@ A hotseat game needs a screen and phones that reach the same frontend and backen
 The big screen of a hotseat game can be shown on a TV with Chromecast or Google TV.
 
 - Open the game in Chrome on a computer that is in the same network as the TV, and press Cast (in the lobby, in the shop or on the bar of a round). Chrome asks which device to cast to.
-- The TV shows the game, and the computer becomes its remote control: start the game, remove players, the System Menu, the sound, New game and Stop casting are there. The players join with their phones as before, by the QR code on the TV or on the computer.
+- The TV shows the game, and the computer becomes its remote control: start the game, remove players, the System Menu, the sound and New game are there, and Stop casting and the volume of the TV are in the bar at the top. The TV plays louder than a computer (TV); the volume can be turned down there to Desktop or Quiet, or up to Loud. The players join with their phones as before, by the QR code on the TV or on the computer.
 - It works only from Chrome on a computer, and from an HTTPS page or `localhost`. Chrome on Android cannot cast a page and has no Cast button, and iPhones cannot cast a page at all.
 - Chrome sends the page to the TV as a video, so a flight is not quite as smooth there as on the computer. Keep the computer on and the tab open while the game is cast; a reload of the tab finds the cast again.
 

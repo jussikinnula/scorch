@@ -8,7 +8,6 @@ import { isCastReceiver } from "./cast";
 import FullScreenButton from "./components/FullScreenButton";
 import LogoArt from "./components/LogoArt";
 import SoundControls from "./components/SoundControls";
-import CastTrial from "./views/CastTrial";
 import ThemeButton from "./components/ThemeButton";
 import { useFullScreenChoice } from "./fullScreen";
 import { useRoute } from "./hooks/useRoute";
@@ -119,7 +118,6 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         {route.view === "home" && <Home api={api} />}
         {route.view === "changelog" && <Changelog />}
         {route.view === "symbols" && <Symbols />}
-        {route.view === "castTrial" && <CastTrial key={route.variant} variant={route.variant} />}
         {route.view === "online" && <Online api={api} />}
         {route.view === "new" && <NewGame api={api} />}
         {route.view === "hotseat" && <HotseatSetup api={api} />}

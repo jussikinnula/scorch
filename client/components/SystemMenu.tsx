@@ -13,6 +13,7 @@ import {
   RetreatIcon
 } from "./Icons";
 import ThemeButton from "./ThemeButton";
+import VolumeControl from "./VolumeControl";
 
 /** What the menu can be opened at: its list, one of the questions it asks before it does something, or the list of the tanks. */
 export type MenuStep = "menu" | "retreat" | "massKill" | "reassign";
@@ -38,8 +39,11 @@ interface Props {
   className?: string;
   /** Set to what opens the menu, for the keys that open it (F1 and R of the original). */
   opener?: React.MutableRefObject<((step: MenuStep) => void) | null>;
-  /** More of the sound of this device, after its switches: the volume (issue 270, a trial for now). */
-  children?: React.ReactNode;
+  /**
+   * Which volume the menu sets: this device's own, or, on the remote control of a cast, the TV's (castVolume), which
+   * is the one heard.
+   */
+  volumeOf?: "volume" | "castVolume";
 }
 
 const QUESTIONS: Record<Exclude<MenuStep, "menu" | "reassign">, { title: string; text: string; yes: string }> = {
@@ -59,7 +63,7 @@ const QUESTIONS: Record<Exclude<MenuStep, "menu" | "reassign">, { title: string;
  * The System Menu of the original, as far as SCORCH has it: Clear Screen, which wipes the traces off the field,
  * retreating from the round, for the host Mass Kill, and in single player Reassign Players. What cannot be undone
  * is asked first. The Sound menu of the original is here too: the music, the effects and Flight Sounds, the last
- * of which is not among the switches at the top of the page, as it is changed seldom.
+ * of which is not among the switches at the top of the page, as it is changed seldom, and the volume, which is ours.
  */
 export default function SystemMenu({
   onClear,
@@ -70,10 +74,11 @@ export default function SystemMenu({
   compact = false,
   className,
   opener,
-  children
+  volumeOf = "volume"
 }: Props) {
   const [step, setStep] = useState<MenuStep | null>(null);
-  const { music, effects, flightSounds } = useSound();
+  const sound = useSound();
+  const { music, effects, flightSounds } = sound;
   const safe = useRef<HTMLButtonElement>(null);
   const close = () => setStep(null);
 
@@ -203,7 +208,11 @@ export default function SystemMenu({
               </button>
               {/* The day or the night look of this device. In a round it is only here: a seventh picture in the bar would
                   squeeze the turn beside it */}
-              {children}
+              <VolumeControl
+                className="system__volume"
+                volume={sound[volumeOf]}
+                onChange={(volume) => setSound({ [volumeOf]: volume })}
+              />
               <ThemeButton className="system__theme" row />
             </div>
             <div className="ask__answers">

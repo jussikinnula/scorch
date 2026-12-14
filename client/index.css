@@ -5569,29 +5569,25 @@ body {
   }
 }
 
-/* The trial page of issue 270 (#/cast-trial): where Stop casting goes on the computer that casts, and the volume */
-.cast-trial {
+/* The remote control of a cast: Stop casting and the volume of the TV are in a bar at the top, which stays in view
+   when the rest scrolls (issue 270) */
+.cast-remote {
   display: flex;
   flex-direction: column;
   gap: 1rem;
   width: 100%;
   max-width: 60rem;
-  min-height: 100%;
   margin: 0 auto;
 }
 
-.cast-trial .view:not(.home) {
+.cast-remote .view:not(.home) {
   max-width: none;
-}
-
-/* With Stop casting in a bar of its own, the remote has no second one */
-.cast-trial:is(.cast-trial--a, .cast-trial--b, .cast-trial--c) .screen__controls > .button--pictured:last-child {
-  display: none;
 }
 
 .cast-bar {
   position: sticky;
   z-index: 5;
+  top: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -5602,18 +5598,6 @@ body {
   box-shadow: var(--ui-face-shadow);
   color: var(--ui-text);
   color-scheme: light;
-}
-
-.cast-bar--top {
-  top: 0;
-}
-
-.cast-bar--bottom {
-  bottom: 0;
-  margin-top: auto;
-  box-shadow:
-    var(--ui-face-shadow),
-    0 -6px 14px rgba(0, 0, 0, 0.45);
 }
 
 .cast-bar__what {
@@ -5628,52 +5612,24 @@ body {
   height: 1.5rem;
 }
 
-.cast-bar .cast-stop {
+/* Stop casting at the right end of the bar, where it is found in every phase */
+.cast-stop {
   margin-left: auto;
 }
 
-/* Stop casting is the one way out of the cast: dark, as a switch that is on, so that it is found at once */
-.button.cast-stop {
-  background: #23262d;
-  color: #f4f5f7;
-}
-
-.cast-head {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.cast-head .volume {
-  padding: 0.2rem 0.75rem;
-  border-radius: var(--ui-radius-small);
-  background: var(--ui-face);
-  color: var(--ui-text);
-  color-scheme: light;
-}
-
-.cast-head .volume__track {
-  width: 7rem;
-}
-
-.app:has(.cast-trial--b) .app__tools > :not(.cast-head) {
-  display: none;
-}
-
-.cast-head .button {
-  white-space: nowrap;
-}
-
+/* The volume: its name and its four choices */
 .volume {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.4rem;
 }
 
 .volume__name {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
+  margin-right: 0.2rem;
   font-weight: 700;
 }
 
@@ -5682,66 +5638,28 @@ body {
   height: 1.2em;
 }
 
-.volume__track {
-  position: relative;
-  display: inline-block;
-  width: 12rem;
-  padding-bottom: 1rem;
-}
-
-.volume__track input {
-  width: 100%;
-  margin: 0;
-  accent-color: var(--ui-accent);
-}
-
-.volume__marks span {
-  position: absolute;
-  bottom: 0;
-  transform: translateX(-50%);
-  color: var(--ui-dim);
-  font-size: 0.75rem;
-  line-height: 1;
-}
-
-.volume__value {
-  min-width: 4.5em;
-  font-weight: 700;
-}
-
-.volume--presets .button {
+.volume .button {
   min-width: 0;
 }
 
-.volume--stepper output {
-  min-width: 4.5em;
-  white-space: nowrap;
-}
-
+/* In the System menu, a row of its own among the switches of the sound */
 .system__volume {
-  padding: 0.5rem 0.25rem;
+  padding: 0.35rem 0.25rem;
 }
 
-.system__volume .volume__track {
-  flex: 1;
-}
+/* On a phone the name of the volume is over its choices, two by two: four in a row would not fit their words */
+@media (max-width: 600px) {
+  .system__volume {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
 
-.volume-pop {
-  position: relative;
-}
+  .system__volume .volume__name {
+    grid-column: 1 / -1;
+  }
 
-.volume-pop__plate {
-  position: absolute;
-  z-index: 30;
-  top: calc(100% + 0.5rem);
-  right: 0;
-  padding: 0.75rem 1rem;
-  border-radius: var(--ui-radius);
-  background: var(--ui-face);
-  box-shadow:
-    var(--ui-face-shadow),
-    0 8px 20px rgba(0, 0, 0, 0.5);
-  color: var(--ui-text);
-  color-scheme: light;
-  white-space: nowrap;
+  :root .gear__list .system__volume .button {
+    padding-inline: 0.75rem;
+    text-align: center;
+  }
 }
