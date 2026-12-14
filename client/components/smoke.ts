@@ -1,23 +1,18 @@
 /**
  * Smoke that explosions leave and the wind blows away (issue 278), our own: the original shows the wind only as text
- * in the corner, and its explosions leave no smoke. The nukes already leave a little smoke that rises for two seconds
- * (blasts.ts); these looks, tried on the page #/wind, let it linger and drift with the wind, and some let smaller
- * explosions smoke too. Only the look: the explosions, their craters and their damage do not change. Each puff is
- * where the explosion, the clock and how far the wind has blown since (SkyWindFollow) put it, so a screen that sees
- * the same explosions in the same wind sees the same smoke.
+ * in the corner, and its explosions leave no smoke. Every explosion of fire leaves smoke that lingers and drifts with
+ * the wind, the nukes the most, in place of the nuke's own smoke that rises for two seconds (blasts.ts). Only the
+ * look: the explosions, their craters and their damage do not change. Each puff is where the explosion, the clock and
+ * how far the wind has blown since (SkyWindFollow) put it, so a screen that sees the same explosions in the same wind
+ * sees the same smoke.
  */
 import type { ExplosionScale, FieldState, Sky } from "../../shared/protocol";
 import { ballTime, blastKind, Explosion, hash } from "./blasts";
-import { blownRate, SkyWindFollow } from "./skyWind";
+import type { SkyWindFollow } from "./skyWind";
 import { noise } from "./stormCloud";
 
-export const SMOKE_LOOKS = ["none", "drift", "trail", "every", "column", "haze"] as const;
-export type SmokeLook = (typeof SMOKE_LOOKS)[number];
-
-/** How a look of smoke is made. Times are in seconds, speeds in rows of the original's 440 a second. */
+/** How the smoke is made. Times are in seconds, speeds in rows of the original's 440 a second. */
 export interface SmokeKind {
-  /** Which explosions leave smoke: the nukes alone, or every explosion of fire, the nukes the most. */
-  from: "nukes" | "fire";
   /** How long a puff lingers, and how many puffs a nuke leaves. */
   linger: number;
   puffs: number;
@@ -27,75 +22,27 @@ export interface SmokeKind {
   /** How much larger a puff grows as it lingers, and how far the wind pulls it long in a wind of 100. */
   grow: number;
   shear: number;
-  /** For how long after the explosion new smoke keeps rising from the crater, as a column, or 0. */
-  column: number;
   alpha: number;
   color: [number, number, number];
 }
 
-/** The looks of the smoke to choose from on the page #/wind. */
-export const SMOKE: Record<Exclude<SmokeLook, "none">, SmokeKind> = {
-  drift: {
-    from: "nukes",
-    linger: 10,
-    puffs: 8,
-    rise: 1.3,
-    drift: 22,
-    grow: 1.2,
-    shear: 0.8,
-    column: 0,
-    alpha: 0.55,
-    color: [62, 54, 52]
-  },
-  trail: {
-    from: "nukes",
-    linger: 24,
-    puffs: 10,
-    rise: 1.5,
-    drift: 30,
-    grow: 2,
-    shear: 3,
-    column: 0,
-    alpha: 0.5,
-    color: [70, 64, 62]
-  },
-  every: {
-    from: "fire",
-    linger: 9,
-    puffs: 8,
-    rise: 1.3,
-    drift: 22,
-    grow: 1.2,
-    shear: 0.8,
-    column: 0,
-    alpha: 0.5,
-    color: [66, 60, 58]
-  },
-  column: {
-    from: "nukes",
-    linger: 9,
-    puffs: 16,
-    rise: 3.2,
-    drift: 26,
-    grow: 1.5,
-    shear: 1,
-    column: 7,
-    alpha: 0.45,
-    color: [52, 46, 46]
-  },
-  haze: {
-    from: "fire",
-    linger: 30,
-    puffs: 6,
-    rise: 1.8,
-    drift: 14,
-    grow: 3.5,
-    shear: 2.5,
-    column: 0,
-    alpha: 0.22,
-    color: [150, 146, 150]
-  }
+/**
+ * The smoke that every explosion of fire leaves, the nukes the most: the look "Every blast" that Jussi chose on the
+ * trial page. Fewer and smaller puffs than were tried, so that it costs less where the canvas is drawn without a GPU.
+ */
+export const SMOKE: SmokeKind = {
+  linger: 9,
+  puffs: 6,
+  rise: 1.3,
+  drift: 22,
+  grow: 1,
+  shear: 0.8,
+  alpha: 0.55,
+  color: [66, 60, 58]
 };
+
+/** The skies whose explosions leave smoke that the wind blows: not the Stormy one, where the rain shows the wind. */
+export const hasBlownSmoke = (sky: Sky | undefined) => sky !== "storm";
 
 /** How the light of each sky colours the smoke: darker at night, warmer at sunset. */
 const LIGHT: Record<Sky, [number, number, number]> = {
@@ -115,11 +62,14 @@ export interface SmokeSource {
   blown: number | null;
 }
 
-/** How large a share of a nuke's smoke an explosion leaves: the nukes all of it, smaller explosions less, by radius. */
-export function smokeShare(explosion: Explosion, kind: Pick<SmokeKind, "from">, scale: ExplosionScale = "normal") {
+/**
+ * How large a share of a nuke's smoke an explosion leaves: the nukes all of it, smaller explosions of fire less, by
+ * radius, and the others (dirt, riot weapons, diggers) none.
+ */
+export function smokeShare(explosion: Explosion, scale: ExplosionScale = "normal") {
   const blast = blastKind(explosion, scale);
   if (blast === "nuke") return 1;
-  if (kind.from === "fire" && blast === "plain") return Math.min(1, Math.max(0.45, explosion.radius / 80));
+  if (blast === "plain") return Math.min(1, Math.max(0.45, explosion.radius / 80));
   return 0;
 }
 
@@ -131,16 +81,15 @@ export function followSmoke(
   sources: SmokeSource[],
   seen: WeakSet<object>,
   explosions: readonly Explosion[],
-  kind: SmokeKind,
   scale: ExplosionScale,
   follow: Pick<SkyWindFollow, "blown">,
   now: number
 ): SmokeSource[] {
-  const kept = sources.filter((source) => now < source.start + (kind.column + kind.linger * 1.3) * 1000);
+  const kept = sources.filter((source) => now < source.start + SMOKE.linger * 1.3 * 1000);
   for (const explosion of explosions) {
     if (seen.has(explosion)) continue;
     seen.add(explosion);
-    if (smokeShare(explosion, kind, scale) <= 0) continue;
+    if (smokeShare(explosion, scale) <= 0) continue;
     kept.push({ explosion, start: explosion.at + ballTime(explosion, scale) * 0.7, blown: null });
   }
   for (const source of kept) if (source.blown === null && now >= source.start) source.blown = follow.blown;
@@ -167,7 +116,6 @@ export const puffLevel = (t: number) => (t <= 0 || t >= 1 ? 0 : Math.min(1, t * 
  */
 export function smokePuffs(
   source: SmokeSource,
-  kind: SmokeKind,
   follow: Pick<SkyWindFollow, "blown" | "wind">,
   now: number,
   field: { height: number },
@@ -176,30 +124,25 @@ export function smokePuffs(
 ): Puff[] {
   if (source.blown === null || now < source.start) return [];
   const { explosion } = source;
-  const share = smokeShare(explosion, kind, scale);
+  const kind = SMOKE;
+  const share = smokeShare(explosion, scale);
   const row = field.height / 440;
   const seconds = (now - source.start) / 1000;
   const blown = follow.blown - source.blown;
-  const rate = blownRate(follow.wind, soft);
   const count = Math.max(2, Math.round(kind.puffs * share * (soft ? 0.5 : 1)));
   const seed = hash(Math.round(explosion.x), Math.round(explosion.y), explosion.radius);
   const puffs: Puff[] = [];
   for (let each = 0; each < count; each++) {
     const h = (salt: number) => hash(seed, each, salt);
-    // A column lets its puffs out one after another; the others all at once
-    const born = kind.column > 0 ? (each / count) * kind.column : 0;
-    const age = seconds - born;
     const life = kind.linger * (0.75 + 0.5 * h(1));
-    if (age <= 0 || age >= life) continue;
-    const t = age / life;
+    if (seconds <= 0 || seconds >= life) continue;
+    const t = seconds / life;
     const r = explosion.radius;
-    const up = r * kind.rise * (0.55 + 0.6 * h(2)) * (1 - Math.exp(-age / 2.2)) * (soft ? 0.3 : 1);
-    // The wind has blown a puff born later for less time
-    const since = blown - rate * born;
+    const up = r * kind.rise * (0.55 + 0.6 * h(2)) * (1 - Math.exp(-seconds / 2.2)) * (soft ? 0.3 : 1);
     const aloft = 0.6 + 0.8 * (up / (r * kind.rise + 1));
-    const x = explosion.x + (h(3) - 0.5) * r * 1.1 + since * kind.drift * row * (0.75 + 0.5 * h(4)) * aloft;
+    const x = explosion.x + (h(3) - 0.5) * r * 1.1 + blown * kind.drift * row * (0.75 + 0.5 * h(4)) * aloft;
     const y = explosion.y - r * 0.35 + (h(5) - 0.5) * r * 0.7 - up;
-    const size = r * (0.2 + 0.16 * h(6)) * (0.6 + 0.4 * Math.sqrt(share)) * (1 + kind.grow * t);
+    const size = r * (0.17 + 0.12 * h(6)) * (0.6 + 0.4 * Math.sqrt(share)) * (1 + kind.grow * t);
     const pulled = 1 + kind.shear * Math.min(2.5, Math.abs(follow.wind) / 100) * t;
     const alpha = kind.alpha * puffLevel(t) * (0.7 + 0.3 * share);
     if (alpha <= 0.005) continue;
@@ -246,7 +189,7 @@ function puffPictures(color: [number, number, number]) {
 }
 
 /** How many puffs of smoke are drawn at most. */
-export const SMOKE_MOST = 80;
+export const SMOKE_MOST = 48;
 
 /**
  * Draws the smoke of the explosions in pixels of the field, under the tanks, the shots and the traces. now is
@@ -256,16 +199,15 @@ export const SMOKE_MOST = 80;
 export function drawSmokes(
   context: CanvasRenderingContext2D,
   field: Pick<FieldState, "width" | "height" | "scenery" | "scale">,
-  look: SmokeLook,
   sources: readonly SmokeSource[],
   follow: SkyWindFollow,
   now: number,
   soft: boolean
 ) {
-  if (look === "none" || sources.length === 0 || typeof document === "undefined") return;
-  const kind = SMOKE[look];
+  if (sources.length === 0 || typeof document === "undefined") return;
+  const kind = SMOKE;
   const puffs = sources
-    .flatMap((source) => smokePuffs(source, kind, follow, now, field, soft, field.scale ?? "normal"))
+    .flatMap((source) => smokePuffs(source, follow, now, field, soft, field.scale ?? "normal"))
     .sort((a, b) => b.alpha - a.alpha)
     .slice(0, SMOKE_MOST);
   if (puffs.length === 0) return;

@@ -13,8 +13,6 @@ export type Route =
   | { view: "privacy" }
   /** A trial of the icons of the weapons without pixels, beside the pixels (issue 145). Not linked from anywhere. */
   | { view: "symbols" }
-  /** A trial of the wind shown in the sky by smoke and clouds (issues 278, 282). Not linked from anywhere. */
-  | { view: "wind" }
   /** The lobby of the online games: the public games that wait for players, and the way to a new one. */
   | { view: "online" }
   /** Setting up a new online game. */
@@ -39,7 +37,6 @@ export function parseRoute(hash: string): Route {
   if (view === "changelog" && !id && rest.length === 0) return { view: "changelog" };
   if (view === "privacy" && !id && rest.length === 0) return { view: "privacy" };
   if (view === "symbols" && !id && rest.length === 0) return { view: "symbols" };
-  if (view === "wind" && !id && rest.length === 0) return { view: "wind" };
   if (view === "hotseat" && !id && rest.length === 0) return { view: "hotseat" };
   if (view === "online" && rest.length === 0) {
     if (id === undefined || id === "") return { view: "online" };
@@ -60,7 +57,6 @@ export function toHash(route: Route): string {
   if (route.view === "changelog") return "#/changelog";
   if (route.view === "privacy") return "#/privacy";
   if (route.view === "symbols") return "#/symbols";
-  if (route.view === "wind") return "#/wind";
   if (route.view === "online") return "#/online";
   if (route.view === "new") return "#/online/new";
   if (route.view === "hotseat") return "#/hotseat";

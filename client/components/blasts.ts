@@ -448,7 +448,7 @@ export const SHRED_TIME = 350;
  *
  * @param pixel A pixel of the screen, in pixels of the field.
  * @param soft Calmer, as with prefers-reduced-motion: no shock ring, slower colours, and smoke that does not climb.
- * @param smoke Whether a nuke leaves its own smoke: not while smoke that the wind blows is tried (smoke.ts).
+ * @param smoke Whether a nuke leaves its own smoke: not on the skies where every explosion leaves smoke that the wind blows (smoke.ts).
  */
 export function drawBlast(
   context: CanvasRenderingContext2D,

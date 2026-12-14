@@ -1,24 +1,21 @@
 /**
  * Fair weather clouds that drift slowly with the wind behind the land on the ordinary skies (issue 282), our own: the
- * original's skies have no clouds but the band of its storm. Looks of them are tried on the page #/wind, after
- * photographs of cumulus on a deep blue sky that Jussi chose: puffy tops of round billows, bright where the sun is on
- * them and grey under, on flat bases, smaller and flatter towards the horizon. The clouds of a round are made from
- * its seed and painted once for a round and the size of the screen, on a picture that wraps round across the field;
- * it is drawn where the wind has drifted it (SkyWindFollow), at the speed of the cloud of a storm (driftSpeed in
- * storm.ts), so every screen sees the same.
+ * original's skies have no clouds but the band of its storm. They are after photographs of cumulus on a deep blue sky
+ * that Jussi chose: puffy tops of round billows, bright where the sun is on them and grey under, on flat bases,
+ * smaller and flatter towards the horizon. Each round has one kind of them, from its seed, as the look "Of the round"
+ * that he chose on the trial page, a little clear and soft so that they do not stand out too sharp. The clouds of a
+ * round are made from its seed and painted once for a round and the size of the screen, on a picture that wraps
+ * round across the field; it is drawn where the wind has drifted it (SkyWindFollow), at the speed of the cloud of a
+ * storm (driftSpeed in storm.ts), so every screen sees the same.
  */
 import type { Sky } from "../../shared/protocol";
 import { createRandom } from "../../shared/sim/random";
 import { drawWrapped } from "./storm";
 import { fbm } from "./stormCloud";
 
-export const CLOUD_LOOKS = ["none", "scattered", "towers", "stretched", "mixed"] as const;
-export type CloudLook = (typeof CLOUD_LOOKS)[number];
-export const CLOUD_AMOUNTS = ["few", "some", "many"] as const;
-export type CloudAmount = (typeof CLOUD_AMOUNTS)[number];
-const AMOUNT: Record<CloudAmount, number> = { few: 0.5, some: 1, many: 1.8 };
-
-type Kind = Exclude<CloudLook, "none" | "mixed">;
+/** The kinds of the clouds: many puffs, a few large heaped ones, or a few long and low ones. */
+export const CLOUD_KINDS = ["scattered", "towers", "stretched"] as const;
+export type CloudKind = (typeof CLOUD_KINDS)[number];
 
 /** How far down the field the clouds reach at most, as a share of its height: they stay high in the sky. */
 export const CLOUD_DEPTH = 0.6;
@@ -65,12 +62,9 @@ export interface Cumulus {
   seed: number;
 }
 
-/** The kind of the clouds of a look in a round: the look of the round is one of the three, from the seed. */
-export function cloudKind(look: CloudLook, seed: number): Kind | null {
-  if (look === "none") return null;
-  if (look !== "mixed") return look;
-  const kinds: Kind[] = ["scattered", "towers", "stretched"];
-  return kinds[Math.floor(createRandom(seed ^ 0xc10d)() * kinds.length)];
+/** The kind of the clouds of a round, from its seed. */
+export function cloudKind(seed: number): CloudKind {
+  return CLOUD_KINDS[Math.floor(createRandom(seed ^ 0xc10d)() * CLOUD_KINDS.length)];
 }
 
 /**
@@ -108,19 +102,21 @@ function heap(random: () => number, x: number, base: number, wide: number, tall:
   return billows;
 }
 
-/** How many clouds of a kind there are across the large field with some cloud, about 782 rows wide. */
-const COUNTS: Record<Kind, number> = { scattered: 16, towers: 4, stretched: 6 };
+/**
+ * How many clouds of a kind there are across the large field, about 782 rows wide: as many as the amount "Some" on
+ * the trial page, between "Few" (half of these) and "Many" (nearly twice as many).
+ */
+const COUNTS: Record<CloudKind, number> = { scattered: 16, towers: 4, stretched: 6 };
 
 /**
- * The clouds of a round across a field width rows wide (in rows of the original, 440 high). Scattered: many puffs,
+ * The clouds of a round across a field width rows wide (in rows of the original, 440 high), of a kind (by default
+ * the kind of the round, from its seed). Scattered: many puffs,
  * large and high, and smaller, flatter and fainter towards the horizon. Towers: a few large heaped cumulus. Stretched:
  * a few long, low and soft ones with torn edges. The x of a cloud is anywhere across the width, and the picture wraps.
  */
-export function cumulusClouds(look: CloudLook, amount: CloudAmount, seed: number, width: number): Cumulus[] {
-  const kind = cloudKind(look, seed);
-  if (!kind) return [];
+export function cumulusClouds(seed: number, width: number, kind = cloudKind(seed)): Cumulus[] {
   const random = createRandom(seed ^ 0x7c1d);
-  const count = Math.max(1, Math.round((COUNTS[kind] * AMOUNT[amount] * width) / 782));
+  const count = Math.max(1, Math.round((COUNTS[kind] * width) / 782));
   const clouds: Cumulus[] = [];
   for (let cloud = 0; cloud < count; cloud++) {
     // Spread across the width, each moved a little by chance, so that no place is crowded
@@ -160,6 +156,15 @@ const blend = (a: number, b: number, k = 0.2) => {
   const h = Math.max(0, k - Math.abs(a - b)) / k;
   return Math.max(a, b) + (h * h * k) / 4;
 };
+
+/**
+ * How clear the clouds are, and how many pixels of a picture of a cloud there are to a row at most: painted coarse,
+ * blurred (SOFTEN) and drawn larger, they are soft at their edges, and quick to paint when a round begins.
+ */
+export const CLOUD_ALPHA = 0.78;
+const PAINT_MOST = 1;
+/** How far the picture of a cloud is blurred, in pixels of it: two passes of a box this many pixels each way. */
+const SOFTEN = 1;
 
 /** How far through the cloud the light is traced towards the sun, in rows, and in how many steps. */
 const LIGHT_REACH = 24;
@@ -218,7 +223,7 @@ function paintCumulus(cloud: Cumulus, unit: number, light: CloudLight) {
   for (let j = 0; j < high; j++) {
     for (let i = 0; i < wide; i++) {
       const d = density[j * wide + i];
-      const alpha = smooth(0, edge, d) * cloud.alpha * light.alpha;
+      const alpha = smooth(0, edge, d) * cloud.alpha * light.alpha * CLOUD_ALPHA;
       if (alpha <= 0.004) continue;
       let between = 0;
       for (let k = 1; k <= LIGHT_STEPS; k++) between += at(Math.round(i + di * k), Math.round(j + dj * k));
@@ -232,8 +237,51 @@ function paintCumulus(cloud: Cumulus, unit: number, light: CloudLight) {
       image.data[pixel + 3] = Math.round(255 * Math.min(1, alpha));
     }
   }
+  soften(image.data, wide, high, SOFTEN);
+  soften(image.data, wide, high, SOFTEN);
   context.putImageData(image, 0, 0);
   return { picture, left, top };
+}
+
+/**
+ * Blurs a picture with a box radius pixels each way, across and then down. Its colours are weighed by how much is
+ * there, so that the clear pixels around a cloud do not darken its edge.
+ */
+export function soften(data: Uint8ClampedArray, wide: number, high: number, radius: number) {
+  if (radius <= 0) return;
+  const premultiplied = new Float32Array(data.length);
+  for (let at = 0; at < data.length; at += 4) {
+    const a = data[at + 3] / 255;
+    premultiplied[at] = data[at] * a;
+    premultiplied[at + 1] = data[at + 1] * a;
+    premultiplied[at + 2] = data[at + 2] * a;
+    premultiplied[at + 3] = data[at + 3];
+  }
+  const pass = (from: Float32Array, along: number, count: number, step: number, line: number) => {
+    const to = new Float32Array(from.length);
+    for (let l = 0; l < line; l++) {
+      for (let k = 0; k < count; k++) {
+        for (let c = 0; c < 4; c++) {
+          let sum = 0;
+          for (let d = -radius; d <= radius; d++) {
+            const n = Math.min(count - 1, Math.max(0, k + d));
+            sum += from[(l * along + n * step) * 4 + c];
+          }
+          to[(l * along + k * step) * 4 + c] = sum / (2 * radius + 1);
+        }
+      }
+    }
+    return to;
+  };
+  // Across each row, then down each column
+  const across = pass(premultiplied, wide, wide, 1, high);
+  const down = pass(across, 1, high, wide, wide);
+  for (let at = 0; at < data.length; at += 4) {
+    const a = down[at + 3];
+    data[at + 3] = a;
+    if (a <= 0) continue;
+    for (let c = 0; c < 3; c++) data[at + c] = down[at + c] / (a / 255);
+  }
 }
 
 /** The picture of the clouds of a round, as tall as the rows that have cloud in them, and where its top is, in pixels of the screen. */
@@ -242,27 +290,20 @@ export interface CloudsPicture {
   top: number;
 }
 
-/** The pictures of the clouds that were painted, by their look, amount, sky, seed and size. */
+/** The pictures of the clouds that were painted, by their sky, seed and size. */
 const pictures = new Map<string, CloudsPicture | null>();
 
 /**
  * Paints the clouds of a round on a picture as wide as the field on the screen (width pixels), wrapping round: a
- * cloud near an edge is painted again past the other. Each cloud is painted at no more than 2 pixels to a row, and
- * drawn larger on a larger screen.
+ * cloud near an edge is painted again past the other. Each cloud is painted at no more than PAINT_MOST pixels to a
+ * row, and drawn larger on a larger screen.
  */
-function paintClouds(
-  look: CloudLook,
-  amount: CloudAmount,
-  sky: Sky,
-  seed: number,
-  width: number,
-  height: number
-): CloudsPicture | null {
+function paintClouds(sky: Sky, seed: number, width: number, height: number): CloudsPicture | null {
   const light = LIGHTS[sky];
-  if (!light || look === "none") return null;
+  if (!light) return null;
   const unit = height / 440;
-  const paint = Math.min(unit, 2);
-  const clouds = cumulusClouds(look, amount, seed, width / unit);
+  const paint = Math.min(unit, PAINT_MOST);
+  const clouds = cumulusClouds(seed, width / unit);
   if (clouds.length === 0) return null;
   const top = Math.max(0, Math.floor(Math.min(...clouds.flatMap((c) => c.billows.map((b) => b.y - b.ry - 6))) * unit));
   const bottom = Math.min(height * CLOUD_DEPTH, Math.ceil((Math.max(...clouds.map((c) => c.base)) + 4) * unit));
@@ -287,19 +328,13 @@ function paintClouds(
 }
 
 /** The picture of the clouds of a round for a field of a size in pixels of the screen, or null where there is none. */
-export function thinCloudPicture(
-  look: CloudLook,
-  amount: CloudAmount,
-  sky: Sky,
-  seed: number,
-  width: number,
-  height: number
-) {
+export function thinCloudPicture(sky: Sky, seed: number, width: number, height: number) {
   if (typeof document === "undefined" || typeof ImageData === "undefined") return null;
-  const key = `${look} ${amount} ${sky} ${seed} ${Math.round(width)} ${Math.round(height)}`;
+  const key = `${sky} ${seed} ${Math.round(width)} ${Math.round(height)}`;
   if (pictures.has(key)) return pictures.get(key) ?? null;
-  const painted = paintClouds(look, amount, sky, seed, width, height);
-  if (pictures.size > 12) pictures.delete(pictures.keys().next().value!);
+  const painted = paintClouds(sky, seed, width, height);
+  // Each is as wide as the screen: only those of the round and the one before are kept
+  if (pictures.size > 2) pictures.delete(pictures.keys().next().value!);
   pictures.set(key, painted);
   return painted;
 }
@@ -312,20 +347,11 @@ export function thinCloudPicture(
 export function drawThinClouds(
   context: CanvasRenderingContext2D,
   field: { width: number; height: number; scenery?: { sky: Sky; seed: number } },
-  look: CloudLook,
-  amount: CloudAmount,
   offset: number,
   scale: number
 ) {
   if (!field.scenery || !hasThinClouds(field.scenery.sky)) return 0;
-  const painted = thinCloudPicture(
-    look,
-    amount,
-    field.scenery.sky,
-    field.scenery.seed,
-    field.width * scale,
-    field.height * scale
-  );
+  const painted = thinCloudPicture(field.scenery.sky, field.scenery.seed, field.width * scale, field.height * scale);
   if (!painted) return 0;
   context.save();
   context.translate(0, painted.top / scale);

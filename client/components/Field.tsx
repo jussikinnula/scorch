@@ -47,9 +47,9 @@ import { drawSkyMotion } from "./skyBodies";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
 import { hash } from "./dirtTexture";
 import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
-import { drawSmokes, followSmoke, SmokeLook, SmokeSource, SMOKE } from "./smoke";
+import { drawSmokes, followSmoke, hasBlownSmoke, SmokeSource } from "./smoke";
 import { followSkyWind, SkyWindFollow } from "./skyWind";
-import { CloudAmount, CloudLook, drawThinClouds, hasThinClouds } from "./thinClouds";
+import { drawThinClouds, hasThinClouds } from "./thinClouds";
 import { windText } from "./Wind";
 import { Bubbles } from "../hooks/useBubbles";
 
@@ -469,20 +469,6 @@ interface Props {
    * system: the field is then something to point at.
    */
   onPoint?: (point: FieldPoint) => void;
-  /** The smoke and the thin clouds that show the wind (issues 278, 282), while their looks are tried on the page #/wind. */
-  windSky?: WindSkyTrial;
-}
-
-/**
- * How the wind is shown on the skies without a storm while it is tried on the page #/wind (issues 278 and 282): the
- * look of the smoke of the explosions, the look and amount of the thin clouds, and whether to draw them as with less
- * motion.
- */
-export interface WindSkyTrial {
-  smoke: SmokeLook;
-  clouds: CloudLook;
-  amount: CloudAmount;
-  soft?: boolean;
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -2028,8 +2014,7 @@ export default function Field({
   teams = false,
   cast = false,
   mark = null,
-  onPoint,
-  windSky
+  onPoint
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2077,8 +2062,7 @@ export default function Field({
     height,
     mark,
     teams,
-    cast,
-    windSky
+    cast
   });
   scene.current = {
     field,
@@ -2093,8 +2077,7 @@ export default function Field({
     height,
     mark,
     teams,
-    cast,
-    windSky
+    cast
   };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
@@ -2119,7 +2102,7 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast, windSky } =
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast } =
         scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
@@ -2130,7 +2113,8 @@ export default function Field({
       }
 
       // Thin clouds drift between the sky and the land, so the land is then also a picture of its own
-      const cloudy = !!windSky && windSky.clouds !== "none" && hasThinClouds(field.scenery?.sky);
+      const cloudy = hasThinClouds(field.scenery?.sky);
+      const smoky = hasBlownSmoke(field.scenery?.sky);
       // The background is drawn again only when the terrain or the size of the window has changed
       const drawn = background.current;
       if (!drawn || drawn.of !== field.terrain || drawn.width !== width || drawn.height !== height) {
@@ -2147,10 +2131,15 @@ export default function Field({
         background.current!.land = drawBackground(field, width, height, layout, false);
 
       const now = performance.now();
-      const soft = !!still?.matches || !!windSky?.soft;
-      const blown = windSky
-        ? (windFollowed.current = followSkyWind(windFollowed.current, field, wind ?? field.wind, Date.now(), soft))
-        : null;
+      const soft = !!still?.matches;
+      // How far the wind has blown the smoke and drifted the clouds
+      const blown = (windFollowed.current = followSkyWind(
+        windFollowed.current,
+        field,
+        wind ?? field.wind,
+        Date.now(),
+        soft
+      ));
       // In the rain of a storm, drops tint the top of the dirt bluish here and there, fading: the background with
       // the specks on it, of which a strip is drawn anew in each tick of their clock
       let ground = background.current!.picture;
@@ -2166,14 +2155,14 @@ export default function Field({
       context.clearRect(0, 0, width, height);
       context.drawImage(ground, 0, 0);
       const land = background.current!.land;
-      if (cloudy && blown && land) {
+      if (cloudy && land) {
         // The clouds over the sky, and the land again over them, only as far down as the clouds reach
         context.save();
         context.setTransform(layout.scale, 0, 0, layout.scale, layout.left, layout.top);
         context.beginPath();
         context.rect(0, 0, field.width, field.height);
         context.clip();
-        const reach = drawThinClouds(context, field, windSky.clouds, windSky.amount, blown.clouds, layout.scale);
+        const reach = drawThinClouds(context, field, blown.clouds, layout.scale);
         context.restore();
         // Between the top of the highest hill and the bottom of the clouds
         const from = Math.max(0, Math.floor(layout.top + background.current!.highest * layout.scale) - 1);
@@ -2199,21 +2188,19 @@ export default function Field({
         followed.current
       );
       // The smoke of the explosions blown by the wind, under everything on the field but the weather
-      if (windSky && blown && windSky.smoke !== "none") {
+      if (smoky) {
         const seed = field.scenery?.seed ?? 0;
         if (smokes.current.seed !== seed) smokes.current = { seed, sources: [], seen: new WeakSet() };
-        const kind = SMOKE[windSky.smoke];
         const { sources, seen } = smokes.current;
         smokes.current.sources = followSmoke(
           sources,
           seen,
           action?.explosions ?? [],
-          kind,
           field.scale ?? "normal",
           blown,
           now
         );
-        drawSmokes(context, field, windSky.smoke, smokes.current.sources, blown, now, soft);
+        drawSmokes(context, field, smokes.current.sources, blown, now, soft);
       }
       // The shooting stars of a night sky
       drawSkyMotion(context, field, Date.now(), 1 / layout.scale, soft);
@@ -2255,7 +2242,7 @@ export default function Field({
           field.width,
           1 / layout.scale,
           soft,
-          !windSky || windSky.smoke === "none"
+          !smoky
         );
       }
       if (mark) drawMark(context, mark, now, minDot);
