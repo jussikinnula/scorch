@@ -60,20 +60,23 @@ type Point = [number, number];
  * barrel to the right: '#' is the body, 'o' the wheels and treads, '.' nothing. Each fills the box of its type, a column
  * the width of the type over the columns and a row TANK_HEIGHT over the rows, and is drawn smooth: its steps become
  * slopes. Where the original does not fit the box, the picture follows the box: the barrel turns at the middle of the top,
- * so what holds it is moved under that point (a pixel on the Tank, and from the back to the middle on the Armoured car,
- * two pixels behind it as in the original), and the Bunker (9 pixels in the original, 7/9 of a tank here) and the
+ * so the body reaches up to that point under every barrel, or the barrel would float over it. In the original the barrel
+ * of the Tank and of the Armoured car rises from the hull beside the sloped plate, the two of them a V; here the barrel
+ * turns three rows higher, so the arm of the V under it is body, a post from the hull to the top. The bar of the
+ * Half-track reaches on to the middle, and the turret of the Triple turret is wide enough for all three barrels and
+ * steps up to the back less steeply. The Bunker (9 pixels in the original, 7/9 of a tank here) and the
  * Half-track (7 pixels, a whole tank here) are squeezed and stretched to their widths. Each is drawn after the icon of
  * the original it is most like: Tank 4, Heavy tank 5, Armoured car 3, Half-track 6, Hovercraft 2, Bunker 1 and Triple
  * turret 7, from the left in the player setup of the original.
  */
 export const TANK_PLANS: Record<TankType, readonly string[]> = {
-  tank: ["..#......", "..##.....", "...##....", "########.", "#########", "#o.o.o.o#", ".ooooooo."],
+  tank: ["..#.#....", "..###....", "...##....", "########.", "#########", "#o.o.o.o#", ".ooooooo."],
   heavy: ["..######...", "....###....", "###########", "#o.o.o.o.o#", ".ooooooooo."],
-  car: ["...#.......", "...##......", "....##.....", "###########", "#o.o.o.o.o#", ".ooooooooo."],
-  halftrack: [".##....", "..#....", "..#####", ".##o.o#", "##.ooo."],
+  car: ["...#.#.....", "...###.....", "....##.....", "###########", "#o.o.o.o.o#", ".ooooooooo."],
+  halftrack: [".###...", "..#....", "..#####", ".##o.o#", "##.ooo."],
   hover: ["...###...", "#..###..#", "##.###.##", "#########"],
   bunker: ["...###...", ".#######.", ".#######.", "#########", "#########"],
-  triple: [".###.....", "#####....", "#######..", "#########", "#o.o.o.o#", ".ooooooo."]
+  triple: [".#####...", "#######..", "########.", "#########", "#o.o.o.o#", ".ooooooo."]
 };
 
 /** The rows of the picture of a type, turned to face the way its barrel points, as the original turns its icons. */

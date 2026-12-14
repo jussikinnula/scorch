@@ -12,11 +12,17 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
-## 0.96.0 – 2026-12-14
+## 0.97.0 – 2026-12-14
 
 ### Added
 
 - Some night skies have northern lights: a soft green arc, or green curtains with pink, that wave and pulse slowly with the stars shining through.
+
+## 0.96.1 – 2026-12-14
+
+### Fixed
+
+- The barrels of the Tank, the Armoured car, the Half-track and the Triple turret sit on their tanks again, instead of floating above them.
 
 ## 0.95.0 – 2026-12-14
 
