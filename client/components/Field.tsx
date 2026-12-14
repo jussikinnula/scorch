@@ -45,6 +45,9 @@ import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
 import { drawBlast, lingerOf } from "./blasts";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
 import { drawWetGround, RainAt, wetness, WetLook } from "./wetGround";
+import { DebrisLook, drawDebris } from "./debris";
+import { followSkyWind, SkyWindFollow } from "./skyWind";
+import { CloudAmount, CloudLook, drawThinClouds, hasThinClouds } from "./thinClouds";
 import { windText } from "./Wind";
 import { Bubbles } from "../hooks/useBubbles";
 
@@ -466,6 +469,19 @@ interface Props {
   onPoint?: (point: FieldPoint) => void;
   /** The wet ground of a storm (issue 274), while its looks are tried on the page #/storm: none in the game until chosen. */
   storm?: StormTrial;
+  /** The debris and the thin clouds that show the wind (issues 278, 282), while their looks are tried on the page #/wind. */
+  windSky?: WindSkyTrial;
+}
+
+/**
+ * How the wind is shown on the skies without a storm while it is tried on the page #/wind (issues 278 and 282): the
+ * look of the debris, the look and amount of the thin clouds, and whether to draw them as with less motion.
+ */
+export interface WindSkyTrial {
+  debris: DebrisLook;
+  clouds: CloudLook;
+  amount: CloudAmount;
+  soft?: boolean;
 }
 
 /**
@@ -591,8 +607,11 @@ function skyLayer(field: FieldState, width: number, height: number, layout: Layo
   return layer;
 }
 
-/** Draws the sky and the terrain, which change rarely, to a canvas of their own to be copied on each redraw. */
-function drawBackground(field: FieldState, width: number, height: number, layout: Layout) {
+/**
+ * Draws the sky and the terrain, which change rarely, to a canvas of their own to be copied on each redraw. Without
+ * the sky, the terrain alone, so that what moves in the sky behind it can be drawn between the two.
+ */
+function drawBackground(field: FieldState, width: number, height: number, layout: Layout, withSky = true) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -606,7 +625,7 @@ function drawBackground(field: FieldState, width: number, height: number, layout
   context.rect(left, top, right - left, bottom - top);
   context.clip();
   const sky = skyLayer(field, width, height, layout);
-  context.drawImage(sky.picture, 0, 0);
+  if (withSky) context.drawImage(sky.picture, 0, 0);
   const dirt = sky.dirt;
 
   // The dirt is the picture of the round where there is dirt: its scanned mountain or the texture of its colour
@@ -2019,7 +2038,8 @@ export default function Field({
   cast = false,
   mark = null,
   onPoint,
-  storm
+  storm,
+  windSky
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2027,7 +2047,12 @@ export default function Field({
     width: number;
     height: number;
     picture: HTMLCanvasElement;
+    /** The terrain alone, without the sky, drawn again over the thin clouds behind it, and the top of its highest hill. */
+    land: HTMLCanvasElement | null;
+    highest: number;
   } | null>(null);
+  // How far the wind has blown the debris and drifted the thin clouds in the last frame
+  const windFollowed = useRef<SkyWindFollow | null>(null);
   // Where the drifting cloud of a storm and the lean of its rain were in the last frame
   const followed = useRef<StormFollow | null>(null);
   const tails = useRef(new Map<number, { x: number; y: number }[]>());
@@ -2055,7 +2080,8 @@ export default function Field({
     mark,
     teams,
     cast,
-    storm
+    storm,
+    windSky
   });
   scene.current = {
     field,
@@ -2071,7 +2097,8 @@ export default function Field({
     mark,
     teams,
     cast,
-    storm
+    storm,
+    windSky
   };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
@@ -2096,8 +2123,23 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast, storm } =
-        scene.current;
+      const {
+        field,
+        players,
+        bubbles,
+        action,
+        turn,
+        ready,
+        wind,
+        walls,
+        width,
+        height,
+        mark,
+        teams,
+        cast,
+        storm,
+        windSky
+      } = scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
         tails.current.clear();
@@ -2106,6 +2148,8 @@ export default function Field({
         lastAction = action;
       }
 
+      // Thin clouds drift between the sky and the land, so the land is then also a picture of its own
+      const cloudy = !!windSky && windSky.clouds !== "none" && hasThinClouds(field.scenery?.sky);
       // The background is drawn again only when the terrain or the size of the window has changed
       const drawn = background.current;
       if (!drawn || drawn.of !== field.terrain || drawn.width !== width || drawn.height !== height) {
@@ -2113,20 +2157,42 @@ export default function Field({
           of: field.terrain,
           width,
           height,
-          picture: drawBackground(field, width, height, layout)
+          picture: drawBackground(field, width, height, layout),
+          land: null,
+          highest: Math.min(...field.terrain.map((column) => column[0] ?? field.height))
         };
       }
+      if (cloudy && !background.current!.land)
+        background.current!.land = drawBackground(field, width, height, layout, false);
 
+      const now = performance.now();
+      const soft = !!still?.matches || !!windSky?.soft;
+      const blown = windSky
+        ? (windFollowed.current = followSkyWind(windFollowed.current, field, wind ?? field.wind, Date.now(), soft))
+        : null;
       context.setTransform(1, 0, 0, 1, 0, 0);
       context.clearRect(0, 0, width, height);
       context.drawImage(background.current!.picture, 0, 0);
+      const land = background.current!.land;
+      if (cloudy && blown && land) {
+        // The clouds over the sky, and the land again over them, only as far down as the clouds reach
+        context.save();
+        context.setTransform(layout.scale, 0, 0, layout.scale, layout.left, layout.top);
+        context.beginPath();
+        context.rect(0, 0, field.width, field.height);
+        context.clip();
+        const reach = drawThinClouds(context, field, windSky.clouds, windSky.amount, blown.clouds, layout.scale);
+        context.restore();
+        // Between the top of the highest hill and the bottom of the clouds
+        const from = Math.max(0, Math.floor(layout.top + background.current!.highest * layout.scale) - 1);
+        const to = Math.min(height, Math.ceil(layout.top + reach * layout.scale) + 1);
+        if (to > from) context.drawImage(land, 0, from, width, to - from, 0, from, width, to - from);
+      }
       context.save();
       context.setTransform(layout.scale, 0, 0, layout.scale, layout.left, layout.top);
       context.beginPath();
       context.rect(0, 0, field.width, field.height);
       context.clip();
-      const now = performance.now();
-      const soft = !!still?.matches;
       // The ground of a storm gets wet in the rain, and the storm's drifting cloud, its flashes, the light of its
       // strikes and its rain are drawn, under everything on the field
       const rainAt = trialRain(field.scenery?.seed ?? 0, storm);
@@ -2146,6 +2212,8 @@ export default function Field({
         followed.current,
         rainAt(weather)
       );
+      // Debris blown by the wind, under everything on the field but the weather
+      if (windSky && blown) drawDebris(context, field, windSky.debris, blown, Date.now(), 1 / layout.scale, soft);
       // The flash of a nuke lights the sky and the ground under what is on them, much softer when less motion is asked for
       flashed.current = followFlash(flashed.current, action?.explosions ?? [], now);
       drawFlash(context, flashed.current, now, field, !!still?.matches);

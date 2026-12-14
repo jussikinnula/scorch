@@ -1,0 +1,144 @@
+/* The trial of the wind in the sky (issues 278 and 282, the page #/wind). Loaded only with that page: every rule is
+   under .wind, so the game does not change. */
+
+.wind {
+  align-self: center;
+  width: 100%;
+  max-width: 110rem;
+  margin: 0 auto;
+  padding: 0 0.5rem 4rem;
+}
+
+.wind > h2 {
+  margin: 0 0 0.5rem;
+  color: #e8a020;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.wind__note {
+  max-width: 60rem;
+  margin: 0 0 0.75rem;
+  color: var(--dim);
+  line-height: 1.5;
+}
+
+.wind__controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0.75rem 0;
+}
+
+.wind__choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.wind__label {
+  min-width: 3.5rem;
+  color: var(--dim);
+}
+
+.wind__button {
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--dim);
+  border-radius: 0.3rem;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.wind__button--on {
+  border-color: #e8a020;
+  background: #e8a020;
+  color: #000;
+}
+
+.wind__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-right: 0.6rem;
+}
+
+.wind__rate {
+  margin-left: 0.75rem;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.wind__panes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 0.75rem;
+}
+
+.wind__panes--1 {
+  grid-template-columns: 1fr;
+}
+
+.wind__pane {
+  margin: 0;
+}
+
+.wind__pane figcaption {
+  margin-bottom: 0.25rem;
+  color: var(--dim);
+}
+
+.wind__wind {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 18rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.wind__back,
+.wind__rate--full {
+  position: fixed;
+  z-index: 11;
+}
+
+.wind__back {
+  top: 0.5rem;
+  left: 0.5rem;
+  background: #000;
+}
+
+.wind__rate--full {
+  right: 0.5rem;
+  bottom: 0.5rem;
+  margin: 0;
+  color: #fff;
+  text-shadow: 0 0 3px #000;
+}
+
+.wind__wind input {
+  width: 16rem;
+}
+
+.wind__about {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 2rem;
+}
+
+.wind__about ul {
+  flex: 1 1 26rem;
+  max-width: 50rem;
+  margin: 0 0 0.75rem;
+  padding-left: 1.2rem;
+  color: var(--dim);
+  line-height: 1.5;
+}
+
+.wind__about strong {
+  color: var(--text);
+  font-weight: 400;
+}
