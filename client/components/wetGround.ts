@@ -60,7 +60,7 @@ export function wetness(rainAt: RainAt, time: number, memo?: WetMemo) {
 }
 
 /** How the wet layer looks, while its looks are tried on the page #/storm. */
-export type WetLook = "none" | "dark" | "sheen" | "sky" | SpeckLook;
+export type WetLook = "none" | "dark" | "sheen" | "sky" | "soak" | "glint" | SpeckLook;
 
 /** Whether a look is one of blue specks (wetSpecks.ts) rather than a wet band. */
 export const isSpeckLook = (look: WetLook): look is SpeckLook =>
@@ -74,8 +74,7 @@ export type Surface = (terrain: Terrain, x: number, top: number, bottom: number)
  * smoothed as the dirt is drawn, and no deeper than the dirt. Only the top of the dirt is wet, where the rain falls:
  * not under an overhang. Columns side by side are one shape, so that no seam shows between them.
  */
-function wetOutline(context: Path2D, terrain: Terrain, height: number, surface: Surface) {
-  const depth = ORIGINAL_SCALE;
+function wetOutline(context: Path2D, terrain: Terrain, height: number, surface: Surface, depth: number) {
   let lower: [number, number][] = [];
   const close = () => {
     for (let i = lower.length - 1; i >= 0; i--) context.lineTo(lower[i][0], lower[i][1]);
@@ -122,26 +121,64 @@ const WET_DARK = 0.38;
 const WET_SKY = 0.48;
 const WET_SHEEN = 0.4;
 
-/** The shapes of the wet layer and of its sheen, made once for each terrain: the terrain is new when the dirt changes. */
-const shapes = new WeakMap<Terrain, { band: Path2D; sheen: Path2D }>();
+/**
+ * Where water would stand in puddles: runs of the surface at least PUDDLE_WIDTH pixels of the field wide whose top
+ * does not change by more than half a pixel from a column to the next, as on a flat spot or the bottom of a crater.
+ * The line is half a pixel of the original down, inside the dirt.
+ */
+const PUDDLE_WIDTH = 6;
 
-function shapesOf(terrain: Terrain, height: number, surface: Surface) {
-  const made = shapes.get(terrain);
-  if (made) return made;
-  const [band, sheen] = [new Path2D(), new Path2D()];
-  wetOutline(band, terrain, height, surface);
-  sheenLine(sheen, terrain, height, surface);
-  shapes.set(terrain, { band, sheen });
-  return { band, sheen };
+function puddleLines(context: Path2D, terrain: Terrain, height: number) {
+  let from = -1;
+  const end = (to: number) => {
+    if (from >= 0 && to - from >= PUDDLE_WIDTH) {
+      const y = terrain[from][0] + ORIGINAL_SCALE / 2;
+      context.moveTo(from + 1, y);
+      context.lineTo(to - 1, y);
+    }
+    from = -1;
+  };
+  terrain.forEach((column, x) => {
+    if (column.length < 2 || column[0] >= height) return end(x);
+    if (from >= 0 && Math.abs(column[0] - terrain[x - 1][0]) > 0.5) end(x);
+    if (from < 0) from = x;
+  });
+  end(terrain.length);
 }
 
-/** The outline of the wet band of a terrain, made once for it. */
-export const wetBand = (terrain: Terrain, height: number, surface: Surface) => shapesOf(terrain, height, surface).band;
+/**
+ * The shapes of the wet layer of a depth (in pixels of the field), of its sheen and of its puddles, made once for
+ * each terrain: the terrain is new when the dirt changes.
+ */
+const shapes = new WeakMap<Terrain, Map<number, { band: Path2D; sheen: Path2D; puddles: Path2D }>>();
+
+function shapesOf(terrain: Terrain, height: number, surface: Surface, depth = ORIGINAL_SCALE) {
+  const ofTerrain = shapes.get(terrain) ?? new Map();
+  shapes.set(terrain, ofTerrain);
+  const made = ofTerrain.get(depth);
+  if (made) return made;
+  const [band, sheen, puddles] = [new Path2D(), new Path2D(), new Path2D()];
+  wetOutline(band, terrain, height, surface, depth);
+  sheenLine(sheen, terrain, height, surface);
+  puddleLines(puddles, terrain, height);
+  const shape = { band, sheen, puddles };
+  ofTerrain.set(depth, shape);
+  return shape;
+}
+
+/** The outline of the wet band of a terrain, `depth` pixels of the original deep, made once for it. */
+export const wetBand = (terrain: Terrain, height: number, surface: Surface, depth = 1) =>
+  shapesOf(terrain, height, surface, depth * ORIGINAL_SCALE).band;
+
+/** How many steps the soaked band (looks G and H) fades in towards the dirt under it. */
+const SOAK_STEPS = 4;
 
 /**
  * Draws the wet layer on the top of the dirt, in pixels of the field, as wet as `wet` (0 to 1): darker, as wet dirt
- * is, and with sheen, a faint pale line of light on its very top, or sky, the dark of it tinted by the blue of the
- * sky that it mirrors. pixel is a pixel of the screen in pixels of the field.
+ * is, and with sheen, a faint pale line of light in it, or sky, the dark of it tinted by the blue of the sky that it
+ * mirrors; soak fades from dark on the top into the dirt under it, and glint adds the light of the sky in puddles on
+ * flat spots and in the bottoms of craters. depth is how deep the band is in pixels of the original, and strength
+ * how much darker and brighter than the faintest it is drawn. pixel is a pixel of the screen in pixels of the field.
  */
 export function drawWetGround(
   context: CanvasRenderingContext2D,
@@ -149,19 +186,40 @@ export function drawWetGround(
   wet: number,
   look: WetLook,
   pixel: number,
-  surface: Surface
+  surface: Surface,
+  depth = 1,
+  strength = 1
 ) {
   if (look === "none" || isSpeckLook(look) || wet <= 0.01 || typeof Path2D === "undefined") return;
-  const { band, sheen } = shapesOf(field.terrain, field.height, surface);
+  const deep = depth * ORIGINAL_SCALE;
+  const { band, sheen, puddles } = shapesOf(field.terrain, field.height, surface, deep);
+  const dark = Math.min(0.85, WET_DARK * strength) * wet;
   context.save();
-  context.fillStyle = look === "sky" ? `rgba(8, 8, 70, ${WET_SKY * wet})` : `rgba(0, 0, 0, ${WET_DARK * wet})`;
+  if (look === "soak" || look === "glint") {
+    // Bands from thin to the whole depth over each other: the top is under all of them and darkest
+    for (let step = 1; step <= SOAK_STEPS; step++) {
+      const { band } = shapesOf(field.terrain, field.height, surface, (deep * step) / SOAK_STEPS);
+      context.fillStyle = `rgba(0, 0, 0, ${1 - Math.pow(1 - dark, 1 / SOAK_STEPS)})`;
+      context.fill(band);
+    }
+    if (look === "glint") {
+      context.strokeStyle = `rgba(150, 175, 255, ${Math.min(0.9, 0.55 * strength) * wet})`;
+      context.lineWidth = Math.max(pixel, ORIGINAL_SCALE / 2);
+      context.lineCap = "round";
+      context.stroke(puddles);
+    }
+    context.restore();
+    return;
+  }
+  context.fillStyle =
+    look === "sky" ? `rgba(8, 8, 70, ${Math.min(0.9, WET_SKY * strength) * wet})` : `rgba(0, 0, 0, ${dark})`;
   context.fill(band);
   if (look !== "dark") {
     // In the middle of the band, at least a pixel of the screen down: on its very top the line would melt into the
     // soft edge between the dirt and the dark sky, and read as an outline more than as wet gloss
-    context.translate(0, Math.max(pixel, ORIGINAL_SCALE / 2));
-    context.strokeStyle = `rgba(205, 215, 255, ${WET_SHEEN * wet})`;
-    context.lineWidth = pixel;
+    context.translate(0, Math.max(pixel, Math.min(deep / 2, ORIGINAL_SCALE / 2)));
+    context.strokeStyle = `rgba(205, 215, 255, ${Math.min(0.9, WET_SHEEN * strength) * wet})`;
+    context.lineWidth = Math.max(pixel, strength > 1 ? (pixel * 3) / 2 : pixel);
     context.lineJoin = "round";
     context.stroke(sheen);
   }

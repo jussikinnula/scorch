@@ -137,3 +137,43 @@
 .storm__shower {
   color: var(--text);
 }
+
+.storm__strips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.storm__zoom {
+  margin: 0;
+}
+
+.storm__zoom figcaption {
+  margin-bottom: 0.25rem;
+  color: var(--dim);
+}
+
+.storm__strip {
+  position: relative;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #000;
+}
+
+.storm__zoomed {
+  position: absolute;
+}
+
+/* Magnified pixel for pixel, to see the pixels as the screen draws them */
+.storm__zoomed canvas {
+  image-rendering: pixelated;
+}
+
+/* The field fills its box exactly, so that a point of the field is where the zoom looks */
+.storm__zoomed .field--boxed {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+}

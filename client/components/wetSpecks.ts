@@ -108,7 +108,8 @@ function speckShape(path: Path2D, terrain: Terrain, height: number, column: numb
 
 /**
  * Draws the specks on the top of the dirt, in pixels of the field: each fades from its tick to the tick of now.
- * wet (0 to 1) is how wet the ground is, for the faint band of the look "soaked".
+ * wet (0 to 1) is how wet the ground is, for the faint band of the look "soaked", and strength how much bluer and
+ * darker than the faintest they are drawn.
  */
 export function drawSpecks(
   context: CanvasRenderingContext2D,
@@ -118,11 +119,12 @@ export function drawSpecks(
   look: SpeckLook,
   wet: number,
   surface: Surface,
-  band?: Path2D
+  band?: Path2D,
+  strength = 1
 ) {
   if (typeof Path2D === "undefined") return;
   if (look === "soaked" && band && wet > 0.01) {
-    context.fillStyle = `rgba(0, 0, 0, ${BAND_DARK * wet})`;
+    context.fillStyle = `rgba(0, 0, 0, ${Math.min(0.85, BAND_DARK * strength) * wet})`;
     context.fill(band);
   }
   const shades = Array.from({ length: SHADES }, () => new Path2D());
@@ -137,7 +139,7 @@ export function drawSpecks(
       speckShape(shades[Math.floor(shade / 2)], field.terrain, field.height, speck.column, 1, surface);
   }
   shades.forEach((path, shade) => {
-    context.fillStyle = `rgba(${SPECK_COLOUR}, ${(SPECK_STRONGEST * (shade + 1)) / SHADES})`;
+    context.fillStyle = `rgba(${SPECK_COLOUR}, ${(Math.min(0.95, SPECK_STRONGEST * strength) * (shade + 1)) / SHADES})`;
     context.fill(path);
   });
 }

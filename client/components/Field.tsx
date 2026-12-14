@@ -491,6 +491,9 @@ export interface StormTrial {
   rain: "showers" | "light" | "medium" | "heavy";
   dryFrom: number | null;
   pace: number;
+  /** How deep the wet band is, in pixels of the original, and how much darker (and brighter) than the faintest. */
+  depth: number;
+  strength: number;
 }
 
 const STRENGTH_OF = { light: 0, medium: 1, heavy: 2 };
@@ -2154,11 +2157,22 @@ export default function Field({
           const columns = Math.ceil(field.width / ORIGINAL_SCALE);
           const now = specksAt(field.scenery.seed, rainAt, weather, columns, speckMemo.current);
           const damp = look === "soaked" ? Math.round(wetShade(wet) / 4) : 0;
-          if (now.specks.length > 0 || damp > 0) stamp = `${look} ${Math.floor(now.tick / SPECK_REDRAW)} ${damp}`;
+          if (now.specks.length > 0 || damp > 0)
+            stamp = `${look} ${Math.floor(now.tick / SPECK_REDRAW)} ${damp} ${storm.depth} ${storm.strength}`;
           tick = now.tick;
-          const band = wetBand(field.terrain, field.height, smoothedTop);
+          const band = wetBand(field.terrain, field.height, smoothedTop, storm.depth);
           paint = (context) =>
-            drawSpecks(context, field, now.specks, now.tick, look, (damp * 4) / WET_SHADES, smoothedTop, band);
+            drawSpecks(
+              context,
+              field,
+              now.specks,
+              now.tick,
+              look,
+              (damp * 4) / WET_SHADES,
+              smoothedTop,
+              band,
+              storm.strength
+            );
           paintSince = (context, since) =>
             drawSpecks(
               context,
@@ -2167,12 +2181,23 @@ export default function Field({
               now.tick,
               look,
               0,
-              smoothedTop
+              smoothedTop,
+              undefined,
+              storm.strength
             );
         } else if (look !== "none" && wetShade(wet) > 0) {
-          stamp = `${look} ${wetShade(wet)}`;
+          stamp = `${look} ${wetShade(wet)} ${storm.depth} ${storm.strength}`;
           paint = (context) =>
-            drawWetGround(context, field, wetShade(wet) / WET_SHADES, look, 1 / layout.scale, smoothedTop);
+            drawWetGround(
+              context,
+              field,
+              wetShade(wet) / WET_SHADES,
+              look,
+              1 / layout.scale,
+              smoothedTop,
+              storm.depth,
+              storm.strength
+            );
         }
         const over = wetGroundOver(ground, wetted.current, field, layout, stamp, paint, tick, paintSince);
         ground = over.picture;

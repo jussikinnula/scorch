@@ -26,12 +26,35 @@ describe("the trial of the wet ground of a storm", () => {
     expect(container.querySelector('a[href^="#/storm"]')).toBeNull();
   });
 
-  it("shows the specks side by side beside the dry ground of now, and one of them large", () => {
+  it("opens zoomed in on every look beside the dry ground of now, in heavy rain, and shows them side by side", () => {
     render(<StormPreview />);
-    for (const title of ["0 · Now", "D · Blue specks", "E · Specks that soak in", "F · Specks on damp dirt"])
+    const looks = ["0 · Now", "A · Dark", "B · Dark with sheen", "C · Sky in it", "D · Blue specks"];
+    for (const title of [...looks, "E · Specks that soak in", "F · Specks on damp dirt", "G · Soaked"])
       expect(screen.getByText(title, { selector: "figcaption" })).toBeTruthy();
+    expect(screen.getByText("H · Soaked, with puddles", { selector: "figcaption" })).toBeTruthy();
+    expect(document.querySelectorAll(".storm__zoom")).toHaveLength(9);
+    const pressed = (group: string) =>
+      within(screen.getByRole("group", { name: group }))
+        .getAllByRole("button")
+        .find((button) => button.getAttribute("aria-pressed") === "true")?.textContent;
+    expect(pressed("Rain")).toBe("Heavy");
+    expect(pressed("Depth")).toBe("2 pixels");
+    expect(pressed("Strength")).toBe("Clear");
+    fireEvent.click(screen.getByRole("button", { name: "Side by side" }));
+    expect(document.querySelectorAll(".storm__zoom")).toHaveLength(0);
+    expect(screen.getAllByRole("img", { name: "The playing field" })).toHaveLength(9);
     fireEvent.click(screen.getByRole("button", { name: "One large" }));
     expect(screen.getAllByRole("img", { name: "The playing field" })).toHaveLength(1);
+  });
+
+  it("shows the same spot dry and wet", () => {
+    render(<StormPreview />);
+    fireEvent.click(screen.getByRole("button", { name: "Show it dry (before)" }));
+    expect(screen.getByRole("button", { name: "Showing it dry: show it wet" }).getAttribute("aria-pressed")).toBe(
+      "true"
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Showing it dry: show it wet" }));
+    expect(screen.getByRole("button", { name: "Show it dry (before)" })).toBeTruthy();
   });
 
   it("stops the rain to let the ground dry, and lets it rain again", () => {

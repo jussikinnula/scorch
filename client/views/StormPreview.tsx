@@ -52,11 +52,39 @@ const LOOKS: Look<WetLook>[] = [
     letter: "F",
     name: "Specks on damp dirt",
     about: "As D, over a faint dark wet band that grows in the rain and dries after it, half as dark as A."
+  },
+  {
+    id: "soak",
+    letter: "G",
+    name: "Soaked",
+    about: "The wet band is darkest on the top and fades into the dirt under it, so it reads as soaked, not as a line."
+  },
+  {
+    id: "glint",
+    letter: "H",
+    name: "Soaked, with puddles",
+    about: "As G, and the light of the sky glints in puddles on flat spots and in the bottoms of craters."
   }
 ];
 
-/** The looks shown side by side: the dry ground of now and the specks. A, B and C are tried one at a time. */
-const SIDE_BY_SIDE: WetLook[] = ["none", "specks", "deep", "soaked"];
+/** How deep the wet band is (A, B, C, F, G, H), in pixels of the original. */
+const DEPTHS = [
+  { id: "1", name: "1 pixel" },
+  { id: "2", name: "2 pixels" },
+  { id: "3", name: "3 pixels" }
+] as const;
+
+/** How strong the wet look is: how much darker, bluer and brighter than the faintest (the first trial). */
+const STRENGTHS = [
+  { id: "1", name: "Faint" },
+  { id: "1.8", name: "Clear" },
+  { id: "2.4", name: "Strong" }
+] as const;
+
+/** How many times the zoom view magnifies the field, and the field it magnifies: as large as on a laptop. */
+const ZOOM = 4;
+const ZOOMED_WIDTH = 1200;
+const STRIP = { width: 560, height: 170 };
 
 const RAINS: { id: StormTrial["rain"]; name: string }[] = [
   { id: "showers", name: "Random showers" },
@@ -66,7 +94,8 @@ const RAINS: { id: StormTrial["rain"]; name: string }[] = [
 ];
 
 const VIEWS = [
-  { id: "looks", name: "Looks" },
+  { id: "zoom", name: `Zoom ${ZOOM}×` },
+  { id: "looks", name: "Side by side" },
   { id: "together", name: "One large" }
 ] as const;
 type View = (typeof VIEWS)[number]["id"];
@@ -163,15 +192,65 @@ function Choice<T extends string>({
 const title = (look: Look<WetLook>) => `${look.letter} · ${look.name}`;
 
 /**
+ * A strip of the field magnified: the field drawn as large as on a laptop (ZOOMED_WIDTH), and a part of it around the
+ * top of the dirt at `spot` (a share of the width) shown ZOOM times larger, pixel for pixel, so that the wet layer
+ * of a look can be seen and compared.
+ */
+function ZoomStrip({
+  field,
+  storm,
+  action,
+  spot,
+  caption
+}: {
+  field: FieldState;
+  storm: StormTrial;
+  action: ReturnType<typeof noAction>;
+  spot: number;
+  caption: string;
+}) {
+  const width = ZOOMED_WIDTH;
+  const height = Math.round((width * field.height) / field.width);
+  const scale = width / field.width;
+  const x = Math.min(field.width - 1, Math.max(0, Math.round(spot * field.width)));
+  const top = field.terrain[x]?.[0] ?? field.height / 2;
+  const [px, py] = [x * scale, Math.min(field.height, top) * scale];
+  return (
+    <figure className="storm__zoom">
+      <figcaption>{caption}</figcaption>
+      <div className="storm__strip" style={{ width: STRIP.width, height: STRIP.height }}>
+        <div
+          className="storm__zoomed"
+          style={{
+            width,
+            height,
+            left: STRIP.width / 2 - px,
+            top: STRIP.height / 2 - py,
+            transform: `scale(${ZOOM})`,
+            transformOrigin: `${px}px ${py}px`
+          }}
+        >
+          <Field field={field} players={PLAYERS} action={action} wind={field.wind} boxed storm={storm} />
+        </div>
+      </div>
+    </figure>
+  );
+}
+
+/**
  * A trial of the wet ground of a storm (issue 274): looks of a thin wet layer on the top of the dirt, on the game's
  * own field under the Stormy sky, side by side beside the dry ground of now, in showers or in one strength of rain,
  * with a way to stop the rain to see the ground dry and to blast craters to see the layer follow the dirt. Not linked
  * from anywhere.
  */
 export default function StormPreview() {
-  const [view, setView] = useState<View>("looks");
+  const [view, setView] = useState<View>("zoom");
   const [look, setLook] = useState<WetLook>("specks");
-  const [rain, setRain] = useState<StormTrial["rain"]>("medium");
+  const [rain, setRain] = useState<StormTrial["rain"]>("heavy");
+  const [depth, setDepth] = useState<(typeof DEPTHS)[number]["id"]>("2");
+  const [boost, setBoost] = useState<(typeof STRENGTHS)[number]["id"]>("1.8");
+  const [dry, setDry] = useState(false);
+  const [spot, setSpot] = useState(50);
   const [fast, setFast] = useState(false);
   const [dryFrom, setDryFrom] = useState<number | null>(null);
   const [full, setFull] = useState(false);
@@ -201,14 +280,19 @@ export default function StormPreview() {
   // A new choice of the rain or its pace starts it again
   useEffect(() => setDryFrom(null), [rain, pace]);
 
-  const trial = (wet: WetLook): StormTrial => ({ wet, rain, dryFrom, pace });
+  // Shown dry, every look is the dry ground of now: the same spot before and after
+  const trial = (wet: WetLook): StormTrial => ({
+    wet: dry ? "none" : wet,
+    rain,
+    dryFrom,
+    pace,
+    depth: Number(depth),
+    strength: Number(boost)
+  });
   const panes =
-    view === "looks"
-      ? LOOKS.filter((each) => SIDE_BY_SIDE.includes(each.id)).map((each) => ({
-          title: title(each),
-          storm: trial(each.id)
-        }))
-      : [{ title: title(LOOKS.find((each) => each.id === look)!), storm: trial(look) }];
+    view === "together"
+      ? [{ title: title(LOOKS.find((each) => each.id === look)!), storm: trial(look) }]
+      : LOOKS.map((each) => ({ title: title(each), storm: trial(each.id) }));
   const actions = useMemo(() => panes.map(() => noAction()), [panes.length, seed]);
 
   // How wet the ground is and how it rains, read four times a second
@@ -239,7 +323,8 @@ export default function StormPreview() {
         Issue 274: in the rain the top of the dirt gets a thin wet layer, a pixel of the original deep. It gets wet in a
         shower in about ten seconds, is wetter in a heavier rain, and dries in about a minute or two after it. It
         follows the dirt as it changes. Only the look: nothing in the simulation changes. How wet it is comes from the
-        showers of the round and the clock, so every screen sees the same.
+        showers of the round and the clock, so every screen sees the same. The zoom view shows a part of the field{" "}
+        {ZOOM} times larger, pixel for pixel, for each look; the page opens in heavy rain, with the ground already wet.
       </p>
       <div className="storm__controls">
         <Choice label="View" options={VIEWS} value={view} onChange={setView} />
@@ -250,6 +335,8 @@ export default function StormPreview() {
           onChange={setLook}
         />
         <Choice label="Rain" options={RAINS} value={rain} onChange={setRain} />
+        <Choice label="Depth" options={DEPTHS} value={depth} onChange={setDepth} />
+        <Choice label="Strength" options={STRENGTHS} value={boost} onChange={setBoost} />
         <Choice
           label="Ground"
           options={GROUNDS}
@@ -260,6 +347,14 @@ export default function StormPreview() {
           }}
         />
         <div className="storm__choice">
+          <button
+            type="button"
+            className={dry ? "storm__button storm__button--on" : "storm__button"}
+            aria-pressed={dry}
+            onClick={() => setDry(!dry)}
+          >
+            {dry ? "Showing it dry: show it wet" : "Show it dry (before)"}
+          </button>
           <button
             type="button"
             className="storm__button"
@@ -301,6 +396,17 @@ export default function StormPreview() {
               onChange={(event) => setWind(Number(event.target.value))}
             />
           </label>
+          <label className="storm__wind">
+            Zoomed at {spot} % of the width
+            <input
+              type="range"
+              min={2}
+              max={98}
+              value={spot}
+              aria-label="Where to zoom"
+              onChange={(event) => setSpot(Number(event.target.value))}
+            />
+          </label>
         </div>
         <div className="storm__choice">
           <span className="storm__shower" role="status">
@@ -335,14 +441,29 @@ export default function StormPreview() {
           </span>
         </>
       )}
-      <div className={`storm__panes storm__panes--${panes.length}`}>
-        {panes.map((pane, i) => (
-          <figure key={pane.title} className="storm__pane">
-            <figcaption>{pane.title}</figcaption>
-            <Field field={field} players={PLAYERS} action={actions[i]} wind={wind} boxed storm={pane.storm} />
-          </figure>
-        ))}
-      </div>
+      {view === "zoom" ? (
+        <div className="storm__strips">
+          {panes.map((pane, i) => (
+            <ZoomStrip
+              key={pane.title}
+              field={field}
+              storm={pane.storm}
+              action={actions[i]}
+              spot={spot / 100}
+              caption={pane.title}
+            />
+          ))}
+        </div>
+      ) : (
+        <div className={`storm__panes storm__panes--${panes.length}`}>
+          {panes.map((pane, i) => (
+            <figure key={pane.title} className="storm__pane">
+              <figcaption>{pane.title}</figcaption>
+              <Field field={field} players={PLAYERS} action={actions[i]} wind={wind} boxed storm={pane.storm} />
+            </figure>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
