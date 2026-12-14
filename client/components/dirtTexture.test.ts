@@ -16,12 +16,12 @@ function mean(pixels: Uint8ClampedArray) {
 }
 
 describe("the texture of the dirt of the flat colours", () => {
-  it("is grass for the green and the dark green, and dithered for the others", () => {
+  it("is moss for the green, grass in tufts for the dark green, and dithered for the others", () => {
     expect(DIRT_COLORS.map((color) => DIRT_TEXTURES[color])).toEqual([
       "dither",
       "dither",
-      "blades",
-      "blades",
+      "moss",
+      "tufts",
       "dither",
       "dither"
     ]);
@@ -39,8 +39,9 @@ describe("the texture of the dirt of the flat colours", () => {
   it("is of the measured colour as a whole, so that the round is still of that colour", () => {
     for (const color of DIRT_COLORS) {
       const pixels = dirtPixels(color, 7, WIDTH, HEIGHT);
-      // Grass is darker than its colour by its blades, the dither a little by its grains and stones
-      const most = DIRT_TEXTURES[color] === "blades" ? 0.15 : 0.08;
+      // The dither is a little darker by its grains and stones; the bright green cannot be lit further where it is
+      // already nearly full, so its moss can be a little darker too
+      const most = 0.08;
       mean(pixels).forEach((value, k) => {
         const wanted = rgb(color)[k];
         expect(Math.abs(value - wanted)).toBeLessThanOrEqual(Math.max(4, wanted * most));
@@ -64,7 +65,7 @@ describe("the texture of the dirt of the flat colours", () => {
   });
 
   it("is fixed to the field: a larger field has the same picture where the smaller one is", () => {
-    for (const color of ["#9a6545", "#51fb51"]) {
+    for (const color of ["#9a6545", "#51fb51", "#248e24"]) {
       const small = dirtPixels(color, 9, 100, 60);
       const large = dirtPixels(color, 9, 200, 120);
       for (let y = 0; y < 60; y++) {
@@ -75,74 +76,51 @@ describe("the texture of the dirt of the flat colours", () => {
     }
   });
 
-  it("draws grass as upright blades, not as one stamp repeated", () => {
-    const pixels = dirtPixels("#51fb51", 21, WIDTH, HEIGHT);
-    // A pixel of a blade is darker than the green wanders: another is above or below it far more often than beside
-    const blade = (x: number, y: number) => pixels[(y * WIDTH + x) * 4 + 1] < 0xfb * 0.82;
+  /** How often a lighter pixel of grass has another lighter one above or below it, and beside it. */
+  function neighbours(color: string) {
+    const pixels = dirtPixels(color, 21, WIDTH, HEIGHT);
+    const lighter = (x: number, y: number) => pixels[(y * WIDTH + x) * 4 + 1] > parseInt(color.slice(3, 5), 16);
     let [upright, beside] = [0, 0];
     for (let y = 1; y < HEIGHT - 1; y++) {
       for (let x = 1; x < WIDTH - 1; x++) {
-        if (!blade(x, y)) continue;
-        if (blade(x, y + 1)) upright++;
-        if (blade(x + 1, y)) beside++;
+        if (!lighter(x, y)) continue;
+        if (lighter(x, y + 1)) upright++;
+        if (lighter(x + 1, y)) beside++;
       }
     }
-    expect(upright).toBeGreaterThan(2 * beside);
+    return { upright, beside };
+  }
+
+  it("draws the dark green as blades of grass, lit along their length, more upright than lying", () => {
+    const { upright, beside } = neighbours("#248e24");
+    expect(upright).toBeGreaterThan(1.2 * beside);
+  });
+
+  it("draws the green as round cushions of moss, as wide as they are tall", () => {
+    const { upright, beside } = neighbours("#51fb51");
+    expect(upright / beside).toBeGreaterThan(0.75);
+    expect(upright / beside).toBeLessThan(1.25);
   });
 });
 
 describe("the picture of a scanned mountain", () => {
-  it("keeps the colours of its picture, wandering only a little", () => {
+  it("is the same for the same seed, in smooth tones between the colours of its palette", () => {
     for (const kind of ["rock", "ice", "snow"] as const) {
       const palette = MOUNTAIN_PALETTES[kind].map(rgb);
       const pixels = mountainPixels(kind, 5, 160, 90);
       expect(mountainPixels(kind, 5, 160, 90)).toEqual(pixels);
+      expect(mountainPixels(kind, 6, 160, 90)).not.toEqual(pixels);
+      const reds = new Set<number>();
       for (let at = 0; at < pixels.length; at += 4) {
-        const near = Math.min(
-          ...palette.map((color) =>
-            Math.max(...color.map((value, k) => Math.abs(value - pixels[at + k]) / (value + 8)))
-          )
-        );
-        expect(near).toBeLessThan(0.12);
-      }
-    }
-  });
-});
-
-describe("the looks of the trial page of the greens and the mountains (issue 275)", () => {
-  it("draw the greens the same for the same seed, of the measured colour as a whole", () => {
-    for (const color of ["#248e24", "#51fb51"]) {
-      for (const look of [1, 2, 3]) {
-        const pixels = dirtPixels(color, 7, WIDTH, HEIGHT, look);
-        expect(dirtPixels(color, 7, WIDTH, HEIGHT, look)).toEqual(pixels);
-        expect(dirtPixels(color, 8, WIDTH, HEIGHT, look)).not.toEqual(pixels);
-        // Within 8 in a hundred: the bright green cannot be lit further where it is already near full
-        mean(pixels).forEach((value, k) => {
-          const wanted = rgb(color)[k];
-          expect(Math.abs(value - wanted)).toBeLessThanOrEqual(Math.max(4, wanted * 0.08));
-        });
-      }
-    }
-  });
-
-  it("leave the light green of single grains as it is", () => {
-    expect(dirtPixels("#92db71", 7, WIDTH, HEIGHT, 2)).toEqual(dirtPixels("#92db71", 7, WIDTH, HEIGHT));
-  });
-
-  it("draw the mountains the same for the same seed, in the colours between those of their palette", () => {
-    for (const kind of ["rock", "ice", "snow"] as const) {
-      const palette = MOUNTAIN_PALETTES[kind].map(rgb);
-      for (const look of [1, 2, 3]) {
-        const pixels = mountainPixels(kind, 5, 160, 90, look);
-        expect(mountainPixels(kind, 5, 160, 90, look)).toEqual(pixels);
-        for (let at = 0; at < pixels.length; at += 4) {
-          for (let k = 0; k < 3; k++) {
-            const values = palette.map((color) => color[k]);
-            expect(pixels[at + k]).toBeGreaterThanOrEqual(Math.min(...values) - 6);
-            expect(pixels[at + k]).toBeLessThanOrEqual(Math.max(...values) + 6);
-          }
+        reds.add(pixels[at]);
+        for (let k = 0; k < 3; k++) {
+          const values = palette.map((color) => color[k]);
+          expect(pixels[at + k]).toBeGreaterThanOrEqual(Math.min(...values) - 6);
+          expect(pixels[at + k]).toBeLessThanOrEqual(Math.max(...values) + 6);
         }
       }
+      // Far more than the 16 colours of the palette
+      expect(reds.size).toBeGreaterThan(48);
     }
   });
 });

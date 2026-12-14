@@ -3,27 +3,28 @@
  * flat colours in one colour (docs/ORIGINAL.md, "The dirt is of one flat colour"); SCORCH gives it a texture of its
  * own at the pixels of the field, in the colours of the original: most of the dirt keeps the measured colour of the
  * round, which wanders a little in patches and grains; a few pixels are of the other dirt colour that goes with it
- * and of the darker shades that Napalm darkens dirt to; there are small stones; and the greens are grass of many
- * blades. A scanned mountain keeps its picture (mountainPicture.ts), roughened a little in the same way.
+ * and of the darker shades that Napalm darkens dirt to; and there are small stones. The greens were chosen on a
+ * second trial page: the dark green is grass in tufts, the green is moss, and the light green is dithered as the
+ * others. A scanned mountain is its picture (mountainPicture.ts) in smooth tones along its palette.
  *
  * The picture is fixed to the field: each pixel of it comes from where it is and from the seed of the round, the same
  * on every screen, and it does not move when the dirt is carved or falls.
  */
 import type { Mountain } from "../../shared/protocol";
-import { MOUNTAIN_PALETTES, mountainShades, mountainTones } from "./mountainPicture";
+import { MOUNTAIN_PALETTES, mountainTones } from "./mountainPicture";
 
-/** How the dirt of a colour is textured: single grains at random, or blades of grass. */
-export type DirtTexture = "dither" | "blades";
+/** How the dirt of a colour is textured: single grains at random and stones, grass in tufts, or moss. */
+export type DirtTexture = "dither" | "tufts" | "moss";
 
 /**
  * The texture of each of the flat colours of the original (DIRT_COLORS in Scenery.ts), as chosen by comparing the
- * ways side by side: the green and the dark green are grass, the others are dithered.
+ * ways side by side: the dark green is grass in tufts, the green is moss, the others are dithered.
  */
 export const DIRT_TEXTURES: Record<string, DirtTexture> = {
   "#d7d7be": "dither",
   "#9a6545": "dither",
-  "#51fb51": "blades",
-  "#248e24": "blades",
+  "#51fb51": "moss",
+  "#248e24": "tufts",
   "#db9271": "dither",
   "#92db71": "dither"
 };
@@ -55,7 +56,7 @@ export function dirtPalette(color: string): Rgb[] {
   return [base, rgb(DIRT_ACCENTS[color] ?? color), sixths(5), sixths(4)];
 }
 
-/** How much the colour wanders over patches of two sizes and from pixel to pixel (a mountain half as much). */
+/** How much the colour of dithered dirt wanders over patches of two sizes and from pixel to pixel. */
 export const MOTTLE = 0.07;
 export const GRAIN = 0.05;
 /** Stones: by chance one in a square of this many pixels of the field, this often, and how large at most. */
@@ -64,9 +65,6 @@ export const STONE_CHANCE = 0.28;
 const STONE_SIZE = 2.4;
 /** The side the stones are lit from: the left. */
 const STONE_LIGHT = -1;
-/** Grass: each column has a place for a blade every this many pixels, which has one this often. */
-const BLADE_ROOM = 7;
-const BLADE_CHANCE = 0.42;
 
 /** A whole number that looks random, for a point and a seed. */
 function hash32(x: number, y: number, seed: number) {
@@ -104,6 +102,16 @@ function noiseField(width: number, height: number, cell: number, seed: number) {
   return field;
 }
 
+/** The noise of noiseField at a point, also outside a picture: for things that grow there into the picture. */
+function noiseAt(x: number, y: number, cell: number, seed: number) {
+  const [column, row] = [Math.floor(x / cell), Math.floor(y / cell)];
+  const ease = (t: number) => t * t * (3 - 2 * t);
+  const [u, v] = [ease(x / cell - column), ease(y / cell - row)];
+  const top = hash(column, row, seed) + (hash(column + 1, row, seed) - hash(column, row, seed)) * u;
+  const bottom = hash(column, row + 1, seed) + (hash(column + 1, row + 1, seed) - hash(column, row + 1, seed)) * u;
+  return top + (bottom - top) * v;
+}
+
 /**
  * Lets the colour of each pixel wander a little: over large and small patches, and from pixel to pixel. The noise of
  * the patches is drawn for the whole field, so the picture of a part of a field is that part of the whole picture.
@@ -119,38 +127,6 @@ function roughen(pixels: Uint8ClampedArray, width: number, height: number, seed:
       pixels[at * 4] *= tone;
       pixels[at * 4 + 1] *= tone;
       pixels[at * 4 + 2] *= tone;
-    }
-  }
-}
-
-/**
- * Grass of many blades: 1 to 6 pixels of the field long, in shades between five and three sixths of the green, some
- * with a tip of the other green and some leaning. Each column has places for blades, shifted by chance so that
- * neighbouring columns do not line up.
- */
-function paintGrass(pixels: Uint8ClampedArray, width: number, height: number, palette: Rgb[], seed: number) {
-  const put = (x: number, y: number, color: Rgb) => {
-    if (x < 0 || x >= width || y < 0 || y >= height) return;
-    const at = (y * width + x) * 4;
-    for (let k = 0; k < 3; k++) pixels[at + k] = pixels[at + k] * 0.15 + color[k] * 0.85;
-  };
-  const [base, accent] = palette;
-  for (let x = -1; x <= width; x++) {
-    const shift = Math.floor(hash(x, 7, seed + 4) * BLADE_ROOM);
-    for (let room = -1; room * BLADE_ROOM < height + BLADE_ROOM; room++) {
-      const roll = hash(x, room, seed + 5);
-      if (roll >= BLADE_CHANCE) continue;
-      const length = 1 + Math.floor((roll / BLADE_CHANCE) * 6);
-      const start = room * BLADE_ROOM - shift + Math.floor(hash(x, room, seed + 6) * (BLADE_ROOM - 1));
-      const darkness = 1 / 6 + hash(x, room, seed + 8) * (2 / 6);
-      const dark = base.map((value) => value * (1 - darkness)) as Rgb;
-      const lean = hash(x, room, seed + 9) < 0.3 ? (hash(x, room, seed + 10) < 0.5 ? -1 : 1) : 0;
-      const tipped = length > 1 && hash(x, room, seed + 7) < 0.3;
-      for (let along = 0; along < length; along++) {
-        // The tip is at the top; a leaning blade bends over in its upper half
-        const bend = lean !== 0 && along < length / 2 ? lean : 0;
-        put(x + bend, start + along, along === 0 && tipped ? accent : dark);
-      }
     }
   }
 }
@@ -198,16 +174,17 @@ function paintStones(
 /**
  * The picture of the dirt of a flat colour (#rrggbb) for a field of a size, a pixel of it to one of the field, as
  * red, green, blue and alpha, row by row. Grains of the other colours are single pixels at random: 5 in a hundred of
- * five sixths of the colour, 2 of the other colour and 1 of four sixths; the greens are grass instead.
+ * five sixths of the colour, 2 of the other colour and 1 of four sixths; the dark green and the green are grass and
+ * moss instead (grassPixels).
  */
-export function dirtPixels(color: string, seed: number, width: number, height: number, look = 0) {
+export function dirtPixels(color: string, seed: number, width: number, height: number) {
   const palette = dirtPalette(color);
-  const grass = DIRT_TEXTURES[color] === "blades";
-  if (grass && look > 0) return grassPixels(palette[0], seed, width, height, look);
+  const texture = DIRT_TEXTURES[color] ?? "dither";
+  if (texture !== "dither") return grassPixels(palette[0], seed, width, height, texture === "moss");
   const pixels = new Uint8ClampedArray(width * height * 4);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const grain = grass ? 1 : hash32(x, y, seed) / 4294967296;
+      const grain = hash32(x, y, seed) / 4294967296;
       const [r, g, b] = palette[grain < 0.05 ? 2 : grain < 0.07 ? 1 : grain < 0.08 ? 3 : 0];
       const at = (y * width + x) * 4;
       pixels[at] = r;
@@ -217,78 +194,60 @@ export function dirtPixels(color: string, seed: number, width: number, height: n
     }
   }
   roughen(pixels, width, height, seed, MOTTLE);
-  if (grass) paintGrass(pixels, width, height, palette, seed);
   paintStones(pixels, width, height, palette, seed, STONE_LIGHT);
   return pixels;
 }
 
+/** How many steps from 0 to 1 the tones of a mountain are coloured in: too many to be seen apart. */
+const TONE_STEPS = 1024;
+
 /**
- * The picture of a scanned mountain for a field of a size, a pixel of it to one of the field: the picture of the
- * original's pixels (mountainShades), two of the field each way, its colour wandering half as much as dirt's.
+ * The colours of the tones from 0 to 1 along a palette, from its colour `low` to its colour `high`, each between its
+ * two nearest colours: red, green and blue for each of TONE_STEPS + 1 steps.
  */
-export function mountainPixels(kind: Mountain, seed: number, width: number, height: number, look = 0) {
-  const [columns, rows] = [Math.ceil(width / 2), Math.ceil(height / 2)];
-  if (look > 0) return mountainTonePixels(kind, seed, width, height, look);
-  const shades = mountainShades(kind, seed, columns, rows);
-  const palette = MOUNTAIN_PALETTES[kind].map(rgb);
-  const pixels = new Uint8ClampedArray(width * height * 4);
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const [r, g, b] = palette[shades[(y >> 1) * columns + (x >> 1)]];
-      const at = (y * width + x) * 4;
-      pixels[at] = r;
-      pixels[at + 1] = g;
-      pixels[at + 2] = b;
-      pixels[at + 3] = 255;
-    }
+function alongPalette(palette: Rgb[], low: number, high: number) {
+  const colors = new Float32Array((TONE_STEPS + 1) * 3);
+  for (let step = 0; step <= TONE_STEPS; step++) {
+    const at = low + (step / TONE_STEPS) * (high - low);
+    const below = Math.min(high - 1, Math.floor(at));
+    const part = at - below;
+    for (let k = 0; k < 3; k++)
+      colors[step * 3 + k] = palette[below][k] + (palette[below + 1][k] - palette[below][k]) * part;
   }
-  roughen(pixels, width, height, seed, MOTTLE / 2);
-  return pixels;
-}
-
-/** The colour of a tone from 0 to 1 along a palette, between its two nearest colours, from `low` to `high`, into `to`. */
-function along(palette: Rgb[], tone: number, low: number, high: number, to: number[]) {
-  const at = low + Math.min(1, Math.max(0, tone)) * (high - low);
-  const below = Math.min(high - 1, Math.floor(at));
-  const part = at - below;
-  const [a, b] = [palette[below], palette[below + 1]];
-  to[0] = a[0] + (b[0] - a[0]) * part;
-  to[1] = a[1] + (b[1] - a[1]) * part;
-  to[2] = a[2] + (b[2] - a[2]) * part;
+  return colors;
 }
 
 /**
- * Trial of issue 275: a scanned mountain in smooth tones at the pixels of the field. The picture of the original's
- * pixels (mountainRelief) is eased between its pixels, given a fine relief of its own lit from the same side, and
- * coloured along the palette instead of in its 16 colours.
+ * The picture of a scanned mountain for a field of a size, a pixel of it to one of the field (chosen on the trial page
+ * of issue 275 as "Smooth"): the face of the mountain (mountainTones), with a fine relief of grains and small knobs,
+ * coloured along its palette between its 16 colours, as a photograph rather than a picture of 16 colours.
  */
-function mountainTonePixels(kind: Mountain, seed: number, width: number, height: number, look: number) {
+export function mountainPixels(kind: Mountain, seed: number, width: number, height: number) {
   // The fine relief: grains and small knobs of rock, a little of each
   const fine = noiseField(width, height, 2, seed + 14);
   const middle = noiseField(width, height, 7, seed + 15);
-  const detail = new Float32Array(width * height);
-  for (let at = 0; at < detail.length; at++) detail[at] = fine[at] * 0.4 + middle[at] * 0.6;
-  const { tones, snow } = mountainTones(kind, seed, width, height, look, detail);
+  for (let at = 0; at < fine.length; at++) fine[at] = fine[at] * 0.4 + middle[at] * 0.6;
+  const { tones, snow } = mountainTones(kind, seed, width, height, fine);
   const palette = MOUNTAIN_PALETTES[kind].map(rgb);
   const top = palette.length - 1;
+  // Under snow the rock takes the darker colours and the snow the lighter ones, so its shadows are blue-grey
+  const rock = alongPalette(palette, 0, kind === "snow" ? 10 : top);
+  const cover = alongPalette(palette, 5, top);
   const pixels = new Uint8ClampedArray(width * height * 4);
-  const [rock, cover] = [
-    [0, 0, 0],
-    [0, 0, 0]
-  ];
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const at = y * width + x;
       const tone = tones[at] + (hash32(x, y, seed + 13) / 4294967296 - 0.5) * 0.04;
-      if (kind === "snow") {
-        along(palette, tone, 0, 10, rock);
-        along(palette, tone, 5, top, cover);
-        const white = snow[at];
-        for (let k = 0; k < 3; k++) pixels[at * 4 + k] = rock[k] + (cover[k] - rock[k]) * white;
-      } else {
-        along(palette, tone, 0, top, rock);
-        for (let k = 0; k < 3; k++) pixels[at * 4 + k] = rock[k];
-      }
+      const step = Math.round(Math.min(1, Math.max(0, tone)) * TONE_STEPS) * 3;
+      // Rock, snow, or between the two at the edge of the snow
+      const white = kind === "snow" ? snow[at] : 0;
+      for (let k = 0; k < 3; k++)
+        pixels[at * 4 + k] =
+          white <= 0
+            ? rock[step + k]
+            : white >= 1
+              ? cover[step + k]
+              : rock[step + k] + (cover[step + k] - rock[step + k]) * white;
       pixels[at * 4 + 3] = 255;
     }
   }
@@ -308,21 +267,55 @@ function toned(color: Rgb, by: number, to: number[]) {
   for (let k = 0; k < 3; k++) to[k] = color[k] + (255 - color[k]) * towards;
 }
 
+/** How far the colours of grass are moved so that it is of its measured colour as a whole, by its colour and kind. */
+const grassShifts = new Map<string, number[]>();
+
 /**
- * Trial of issue 275: grass without the dashes and the stones of now. Look 1 is a dense lawn of short fine blades;
- * look 2 is tufts of longer, bent blades over a short lawn; look 3 is a soft moss of small clumps. Each is drawn over
- * a darker ground of the colour, lit at the tips, and its mean is brought back to the measured colour.
+ * The picture of grass of a colour, chosen on the trial page of issue 275: of the dark green, a short lawn with tufts
+ * of longer, bent blades; of the green, moss of small round cushions. Either is lighter and darker in large patches,
+ * and lit from the upper left and at the tips. Its colours are then moved so that its mean is the measured colour:
+ * by as much as the mean of a small picture of it is off, the same for every field, so that the picture of a part of
+ * a field is that part of the picture of the whole.
  */
-function grassPixels(base: Rgb, seed: number, width: number, height: number, look: number) {
+function grassPixels(base: Rgb, seed: number, width: number, height: number, moss: boolean) {
+  const key = `${base} ${moss}`;
+  let shift = grassShifts.get(key);
+  if (!shift) {
+    const [r, g, b] = grassColors(base, 0, 160, 90, moss);
+    const mean = [0, 0, 0];
+    for (let at = 0; at < r.length; at++) {
+      mean[0] += r[at];
+      mean[1] += g[at];
+      mean[2] += b[at];
+    }
+    shift = mean.map((sum, k) => base[k] - sum / r.length);
+    grassShifts.set(key, shift);
+  }
+  const [r, g, b] = grassColors(base, seed, width, height, moss);
+  const pixels = new Uint8ClampedArray(width * height * 4);
+  for (let at = 0; at < r.length; at++) {
+    pixels[at * 4] = r[at] + shift[0];
+    pixels[at * 4 + 1] = g[at] + shift[1];
+    pixels[at * 4 + 2] = b[at] + shift[2];
+    pixels[at * 4 + 3] = 255;
+  }
+  return pixels;
+}
+
+/** The colours of grass (grassPixels) before they are moved to the measured colour: red, green and blue. */
+function grassColors(base: Rgb, seed: number, width: number, height: number, moss: boolean) {
   const size = width * height;
   const [r, g, b] = [new Float32Array(size), new Float32Array(size), new Float32Array(size)];
   const patches = noiseField(width, height, 26, seed + 11);
-  const small = noiseField(width, height, 6, seed + 12);
-  // The ground under the blades: darker, and wandering in patches
-  const color = [0, 0, 0];
+  // The ground under the blades or between the cushions: darker, and wandering in patches (small ones too under
+  // the blades; between the cushions it is too little seen for them)
+  const small = moss ? null : noiseField(width, height, 6, seed + 12);
   for (let at = 0; at < size; at++) {
-    toned(base, 0.58 + (patches[at] - 0.5) * 0.25 + (small[at] - 0.5) * 0.15, color);
-    [r[at], g[at], b[at]] = color;
+    // Always darker than the colour, so only towards black
+    const by = 0.58 + (patches[at] - 0.5) * 0.25 + (small ? (small[at] - 0.5) * 0.15 : 0);
+    r[at] = base[0] * by;
+    g[at] = base[1] * by;
+    b[at] = base[2] * by;
   }
   const put = (x: number, y: number, red: number, green: number, blue: number, cover: number) => {
     if (x < 0 || x >= width || y < 0 || y >= height) return;
@@ -360,30 +353,24 @@ function grassPixels(base: Rgb, seed: number, width: number, height: number, loo
     }
   };
   const random = (x: number, y: number, n: number) => hash(x, y, seed + 40 + n);
-  if (look === 1 || look === 2) {
-    // A lawn of short blades: two or three of them for every few pixels, row by row from the top, so that the lower
-    // ones cover the roots of those above
-    const [cellX, cellY, many] = look === 1 ? [2, 3, 2] : [3, 3, 1];
-    for (let cy = -2; cy * cellY < height + 6; cy++) {
-      for (let cx = -2; cx * cellX < width + 2; cx++) {
-        for (let k = 0; k < many; k++) {
-          const n = k * 8;
-          const x = cx * cellX + random(cx, cy, n) * cellX;
-          const y = cy * cellY + random(cx, cy, n + 1) * cellY;
-          const patch =
-            patches[
-              Math.min(height - 1, Math.max(0, Math.round(y))) * width + Math.min(width - 1, Math.max(0, Math.round(x)))
-            ];
-          const length = (look === 1 ? 2 : 1.5) + random(cx, cy, n + 2) * (look === 1 ? 3.5 : 2.5) + patch * 1.5;
-          const lean = (random(cx, cy, n + 3) - 0.5) * 0.9;
-          const bend = (random(cx, cy, n + 4) - 0.5) * 0.8;
-          const tone = 0.75 + random(cx, cy, n + 5) * 0.5 + (patch - 0.5) * 0.4;
-          blade(x, y, length, lean, bend, tone, random(cx, cy, n + 6) - 0.5);
-        }
+  // The patch where a blade or a cushion grows from, which may be outside the picture
+  const patchAt = (x: number, y: number) => noiseAt(x, y, 26, seed + 11);
+  if (!moss) {
+    // A lawn of short blades, one for every few pixels, row by row from the top, so that the lower ones cover the
+    // roots of those above
+    const room = 3;
+    for (let cy = -2; cy * room < height + 6; cy++) {
+      for (let cx = -2; cx * room < width + 2; cx++) {
+        const x = cx * room + random(cx, cy, 0) * room;
+        const y = cy * room + random(cx, cy, 1) * room;
+        const patch = patchAt(x, y);
+        const length = 1.5 + random(cx, cy, 2) * 2.5 + patch * 1.5;
+        const lean = (random(cx, cy, 3) - 0.5) * 0.9;
+        const bend = (random(cx, cy, 4) - 0.5) * 0.8;
+        const tone = 0.75 + random(cx, cy, 5) * 0.5 + (patch - 0.5) * 0.4;
+        blade(x, y, length, lean, bend, tone, random(cx, cy, 6) - 0.5);
       }
     }
-  }
-  if (look === 2) {
     // Tufts: a few longer blades fanning out of one root, over a shadow where they grow
     const cell = 10;
     for (let cy = -1; cy * cell < height + 12; cy++) {
@@ -413,8 +400,7 @@ function grassPixels(base: Rgb, seed: number, width: number, height: number, loo
         }
       }
     }
-  }
-  if (look === 3) {
+  } else {
     // Moss: small round cushions close together, row by row from the top, each lit from the upper left and darker
     // where it meets the next, with a few bright tips
     const cell = 3;
@@ -423,36 +409,41 @@ function grassPixels(base: Rgb, seed: number, width: number, height: number, loo
         const mx = cx * cell + random(cx, cy, 60) * cell;
         const my = cy * cell + random(cx, cy, 61) * cell;
         const radius = 1.4 + random(cx, cy, 62) * 1.8;
-        const patch =
-          patches[
-            Math.min(height - 1, Math.max(0, Math.round(my))) * width + Math.min(width - 1, Math.max(0, Math.round(mx)))
-          ];
+        const patch = patchAt(mx, my);
         const tone = 0.8 + random(cx, cy, 63) * 0.35 + (patch - 0.5) * 0.4;
         const tint = random(cx, cy, 64) - 0.5;
-        for (let y = Math.floor(my - radius); y <= my + radius; y++) {
-          for (let x = Math.floor(mx - radius); x <= mx + radius; x++) {
-            const [u, v] = [(x + 0.5 - mx) / radius, (y + 0.5 - my) / radius];
+        const top = Math.max(0, Math.floor(my - radius));
+        const bottom = Math.min(height - 1, Math.floor(my + radius));
+        for (let y = top; y <= bottom; y++) {
+          const v = (y + 0.5 - my) / radius;
+          // Only the pixels of the row inside the cushion
+          const half = Math.sqrt(Math.max(0, 1 - v * v)) * radius;
+          const left = Math.max(0, Math.ceil(mx - half - 0.5));
+          const right = Math.min(width - 1, Math.floor(mx + half - 0.5));
+          for (let x = left; x <= right; x++) {
+            const u = (x + 0.5 - mx) / radius;
             const inside = u * u + v * v;
             if (inside > 1) continue;
             const lit = 1 + (-u * 0.5 - v * 0.6) * 0.35 - inside * 0.3;
             // One number for the grain and for whether this is a bright tip
             const roll = hash32(x, y, seed + 17);
-            const bright = roll >>> 16 < 0.02 * 65536 ? 0.3 : 0;
-            toned(base, tone * lit + ((roll & 0xffff) / 65536 - 0.5) * 0.1 + bright, color);
-            put(x, y, color[0] + tint * 16, color[1], color[2] - tint * 8, 0.9);
+            const by = tone * lit + ((roll & 0xffff) / 65536 - 0.5) * 0.1 + (roll >>> 16 < 0.02 * 65536 ? 0.3 : 0);
+            const at = y * width + x;
+            // Lit and darkened by a part (as toned): towards black below one, towards white above it
+            if (by <= 1) {
+              r[at] += (base[0] * by + tint * 16 - r[at]) * 0.9;
+              g[at] += (base[1] * by - g[at]) * 0.9;
+              b[at] += (base[2] * by - tint * 8 - b[at]) * 0.9;
+            } else {
+              const towards = Math.min(1, (by - 1) * 0.8);
+              r[at] += (base[0] + (255 - base[0]) * towards + tint * 16 - r[at]) * 0.9;
+              g[at] += (base[1] + (255 - base[1]) * towards - g[at]) * 0.9;
+              b[at] += (base[2] + (255 - base[2]) * towards - tint * 8 - b[at]) * 0.9;
+            }
           }
         }
       }
     }
   }
-  // The mean back to the measured colour, so that the round is still of that colour
-  const mean = [r, g, b].map((channel) => channel.reduce((sum, value) => sum + value, 0) / size);
-  const pixels = new Uint8ClampedArray(size * 4);
-  for (let at = 0; at < size; at++) {
-    pixels[at * 4] = r[at] + base[0] - mean[0];
-    pixels[at * 4 + 1] = g[at] + base[1] - mean[1];
-    pixels[at * 4 + 2] = b[at] + base[2] - mean[2];
-    pixels[at * 4 + 3] = 255;
-  }
-  return pixels;
+  return [r, g, b];
 }
