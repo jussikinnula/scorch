@@ -5200,6 +5200,152 @@ body {
   }
 }
 
+/* The menus (#288): a solid arrow in the colour of their text, with room between it and the edge. The arrow is two
+   halves of a square cut corner to corner, so that it takes the colour of the text in every look and box without
+   a picture for each. The rules above give the menus their faces and paddings at many weights, and those stay as
+   they are: only the room of the arrow and the arrow itself are important here. A face that is a gradient (a key of
+   the panel of a phone) is given in --select-face, and lies under the arrow. */
+:root select {
+  appearance: none;
+  padding-inline-end: 2.1em !important;
+  background-image:
+    linear-gradient(to top right, transparent calc(50% - 0.5px), currentColor calc(50% + 0.5px)),
+    linear-gradient(to top left, transparent calc(50% - 0.5px), currentColor calc(50% + 0.5px)),
+    var(--select-face, none) !important;
+  background-position:
+    right 1.15em center,
+    right 0.75em center,
+    0 0 !important;
+  background-size:
+    0.4em 0.45em,
+    0.4em 0.45em,
+    100% 100% !important;
+  background-repeat: no-repeat !important;
+  cursor: pointer;
+}
+
+:root select:disabled {
+  cursor: default;
+}
+
+@media (max-width: 600px) and (orientation: portrait),
+  (orientation: landscape) and (max-height: 500px) and (min-width: 520px) {
+  :root .controller.online .bar .guidance .weapon__select {
+    --select-face: var(--ui-key);
+  }
+}
+
+/* The weapon opens a list of its own (client/components/WeaponControl.tsx): its arrow is the arrow of the menus */
+.arms__arrow {
+  flex: none;
+  width: 0.8em;
+  height: 0.45em;
+  margin-inline-start: 0.2em;
+  background:
+    linear-gradient(to top right, transparent calc(50% - 0.5px), currentColor calc(50% + 0.5px)) left / 50% 100%
+      no-repeat,
+    linear-gradient(to top left, transparent calc(50% - 0.5px), currentColor calc(50% + 0.5px)) right / 50% 100%
+      no-repeat;
+}
+
+/* Where the browser lets its list be styled, the list drops down below the menu, as wide as it at the least, and is
+   the list of the weapons: rows on the face, with the arrow of the original in the accent at the chosen one. Elsewhere the browser keeps its own list, which on a phone is the
+   picker of the phone. */
+@supports (appearance: base-select) {
+  :root select {
+    appearance: base-select;
+  }
+
+  /* The arrow is the one drawn above, in every browser alike */
+  :root select::picker-icon {
+    display: none;
+  }
+
+  /* Such a menu is as wide as the choice it shows. The words of all its choices (client/components/menuLabels.ts),
+     laid in a line of no height over it, keep it as wide as the widest, as a menu of the browser is, so that what is
+     beside it does not move when another is chosen */
+  :root select[data-labels] {
+    flex-direction: column;
+    row-gap: 0;
+  }
+
+  :root select[data-labels]::before {
+    display: block;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    white-space: pre;
+    content: attr(data-labels);
+  }
+
+  /* Where the whole list does not fit below, it stays below as high as the room there, if that is room for a few rows
+     at the least (a phone held sideways). Only then does it open above, and where it fits on neither side it is as
+     high as the room above: it is never pushed over the menu it opens from. The browser takes the first that fits. */
+  @position-try --select-below-short {
+    position-area: block-end span-inline-end;
+    min-height: 6.5rem;
+    max-height: calc(100% - 4px);
+  }
+
+  @position-try --select-above-short {
+    position-area: block-start span-inline-end;
+    max-height: calc(100% - 4px);
+  }
+
+  :root select::picker(select) {
+    appearance: base-select;
+    max-height: min(60dvh, 26rem);
+    margin: 2px 0;
+    padding: 2px;
+    overflow-y: auto;
+    border: 0;
+    border-radius: var(--ui-radius-small);
+    background: var(--ui-face);
+    box-shadow:
+      var(--ui-face-shadow),
+      0 6px 16px rgba(0, 0, 0, 0.45);
+    color: var(--ui-text);
+    font: inherit;
+    position-try-order: normal;
+    position-try-fallbacks: --select-below-short, flip-block, --select-above-short;
+    scrollbar-color: var(--ui-line) transparent;
+    scrollbar-width: thin;
+  }
+
+  :root :is(select option, .weapon__select option) {
+    gap: 0.4em;
+    padding: 0.3em 0.6em 0.3em 0.2em;
+    border-radius: calc(var(--ui-radius-small) - 2px);
+    background: transparent;
+    color: var(--ui-text);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  :root select option::checkmark {
+    width: 0.7em;
+    color: var(--ui-accent);
+    content: "▸";
+  }
+
+  :root :is(select, .weapon__select) option:checked {
+    background: var(--ui-row);
+    box-shadow: inset 0 0 0 1px var(--ui-line-soft);
+    font-weight: 700;
+  }
+
+  :root :is(select, .weapon__select) option:is(:hover, :focus-visible) {
+    outline: 0;
+    background: var(--ui-row-hover);
+  }
+
+  :root :is(select, .weapon__select) option:disabled {
+    background: transparent;
+    color: var(--ui-dim);
+    cursor: default;
+  }
+}
+
 /* The time left of one's own turn at the top of the weapons and the inventory, which cover the bar that tells it.
    It stays at the top while the list scrolls, and spans both columns of the list on a phone held sideways. */
 .clock {

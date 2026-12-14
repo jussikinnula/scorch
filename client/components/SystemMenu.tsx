@@ -12,6 +12,7 @@ import {
   ReassignIcon,
   RetreatIcon
 } from "./Icons";
+import { menuLabels } from "./menuLabels";
 import ThemeButton from "./ThemeButton";
 import VolumeControl from "./VolumeControl";
 
@@ -244,6 +245,7 @@ export default function SystemMenu({
                   {/* It changes at once: the list stays open, so that several tanks can be set */}
                   <select
                     className="weapon__select"
+                    data-labels={menuLabels(tank.choices.map((choice) => choice.name))}
                     value={tank.control}
                     onChange={(event) => reassign.onAssign(tank.id, event.target.value)}
                   >

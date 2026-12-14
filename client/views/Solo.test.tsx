@@ -48,3 +48,20 @@ describe("the teams of single player", () => {
     expect(screen.getByLabelText("Computer 1")).toHaveValue("moron");
   });
 });
+
+describe("the menus of single player", () => {
+  afterEach(cleanup);
+
+  it("carry the words of all their choices, which keep a styled menu as wide as its widest (#288)", () => {
+    render(<Solo />);
+    fireEvent.click(screen.getByRole("tab", { name: "Play options" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Teams" })).getByRole("button", { name: "Standard" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Game" }));
+    const selects = [...document.querySelectorAll("select")];
+    expect(selects.length).toBeGreaterThan(0);
+    for (const select of selects) {
+      const words = [...select.options].map((option) => option.textContent);
+      expect(select.dataset.labels?.split("\n")).toEqual(words);
+    }
+  });
+});
