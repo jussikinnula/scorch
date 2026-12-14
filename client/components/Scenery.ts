@@ -2,6 +2,7 @@ import { Scenery } from "../../shared/protocol";
 import { createRandom } from "../../shared/sim/random";
 import { dirtPixels, mountainPixels } from "./dirtTexture";
 import { drawMoon, drawSun, hasMoon, moonPhaseOn } from "./skyBodies";
+import { drawStars, starLookOf } from "./stars";
 import { CloudPicture, paintCloud } from "./stormCloud";
 
 /** The height of the playing area of the original in 640x480, to which its skies were measured. */
@@ -223,7 +224,10 @@ export function drawScenery(
     context.fillRect(left, top, width, height);
     // Grey points of any shade, as in the original: 35 in a thousand pixels at the top, and fewer down
     // to a quarter of that at the bottom
-    const candidates = Math.round(((width * height) / unit ** 2) * 0.035);
+    const look = starLookOf(scenery);
+    const ratio = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
+    if (look !== "now") drawStars(context, left, top, width, height, seed, look, ratio);
+    const candidates = look === "now" ? Math.round(((width * height) / unit ** 2) * 0.035) : 0;
     const size = Math.max(1, Math.round(unit));
     for (let i = 0; i < candidates; i++) {
       const x = Math.floor(left + random() * width);

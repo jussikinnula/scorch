@@ -45,6 +45,7 @@ import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
 import { drawBlast, lingerOf } from "./blasts";
 import { auroraOf, drawAurora, drawAuroraHaze } from "./aurora";
 import { drawSkyMotion } from "./skyBodies";
+import { drawTwinkles } from "./stars";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
 import { hash } from "./dirtTexture";
 import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
@@ -2147,6 +2148,7 @@ export default function Field({
       // The aurora of a night sky in some rounds, and its shooting stars over it
       drawAurora(context, field, Date.now(), soft);
       drawSkyMotion(context, field, Date.now(), 1 / layout.scale, soft);
+      drawTwinkles(context, field, Date.now(), 1 / layout.scale, soft);
       // The flash of a nuke lights the sky and the ground under what is on them, much softer when less motion is asked for
       flashed.current = followFlash(flashed.current, action?.explosions ?? [], now);
       drawFlash(context, flashed.current, now, field, !!still?.matches);
