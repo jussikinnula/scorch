@@ -1,4 +1,5 @@
 import type { LaunchSound } from "./events";
+import type { Bus } from "./mixer";
 
 /**
  * The sound effects, made in the browser: a sound for a shot by the sort of the weapon, a rumble for
@@ -37,6 +38,9 @@ function hold(param: AudioParam, at: number) {
 }
 
 export class Effects {
+  /** @param bus The master bus of the device (mixer.ts), which the effects go through. Without it they go to the speakers. */
+  constructor(private readonly bus?: () => Bus | null) {}
+
   private enabled = false;
   private context: AudioContext | null = null;
   private out: GainNode | null = null;
@@ -407,15 +411,16 @@ export class Effects {
     if (!this.enabled) return null;
     try {
       if (!this.context) {
+        const bus = this.bus?.() ?? null;
         const Context: AudioContextClass | undefined =
           window.AudioContext ?? (window as unknown as { webkitAudioContext?: AudioContextClass }).webkitAudioContext;
-        if (!Context) return null;
-        this.context = new Context();
+        if (!bus && !Context) return null;
+        this.context = bus ? bus.context : new (Context as AudioContextClass)();
         this.out = this.context.createGain();
         this.out.gain.value = EFFECTS_VOLUME;
         // Loud sounds on top of each other are pressed together and not let through as they are
         const limiter = this.context.createDynamicsCompressor();
-        this.out.connect(limiter).connect(this.context.destination);
+        this.out.connect(limiter).connect(bus ? bus.input : this.context.destination);
         // A second of noise, to cut the rumbles from
         this.noise = this.context.createBuffer(1, this.context.sampleRate, this.context.sampleRate);
         const samples = this.noise.getChannelData(0);

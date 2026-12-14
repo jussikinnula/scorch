@@ -12,6 +12,17 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.89.0 – 2026-12-14
+
+### Added
+
+- A volume in the System menu: Quiet, Desktop, TV or Loud. Desktop is as loud as the game has always been.
+- While a game is cast to a TV, the TV plays louder than a computer, and its volume can be changed in the bar at the top of the computer's screen.
+
+### Changed
+
+- Stop casting is in a bar at the top of the computer's screen while casting, where it is always in view, also at the end of a game of many players.
+
 ## 0.88.2 – 2026-12-13
 
 ### Fixed

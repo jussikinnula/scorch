@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { setSound } from "../sound/sound";
+import { setSound, soundSettings } from "../sound/sound";
 import SystemMenu, { MenuStep } from "./SystemMenu";
 
 describe("SystemMenu", () => {
@@ -186,5 +186,24 @@ describe("SystemMenu", () => {
     fireEvent.click(within(menu).getByRole("button", { name: "Look: Day or night as the device" }));
     expect(within(menu).getByRole("button", { name: "Look: Day" })).toHaveTextContent("Look: day");
     vi.unstubAllGlobals();
+  });
+
+  it("sets the volume of this device, or on the remote control of a cast the volume of the TV", () => {
+    setSound({ volume: "desktop", castVolume: "tv" });
+    const { unmount } = render(<SystemMenu />);
+    fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+    let volume = within(screen.getByRole("dialog", { name: "System menu" })).getByRole("group", { name: "Volume" });
+    expect(within(volume).getByRole("button", { name: "Desktop" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(volume).getByRole("button", { name: "Loud" }));
+    expect(soundSettings()).toMatchObject({ volume: "loud", castVolume: "tv" });
+    unmount();
+
+    render(<SystemMenu volumeOf="castVolume" />);
+    fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+    volume = within(screen.getByRole("dialog", { name: "System menu" })).getByRole("group", { name: "Volume" });
+    expect(within(volume).getByRole("button", { name: "TV" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(volume).getByRole("button", { name: "Quiet" }));
+    expect(soundSettings()).toMatchObject({ volume: "loud", castVolume: "quiet" });
+    setSound({ volume: "desktop", castVolume: "tv" });
   });
 });
