@@ -12,6 +12,14 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.90.0 – 2026-12-14
+
+### Changed
+
+- Under the Stormy sky the clouds drift slowly to the side the wind blows, a little faster in a strong wind.
+- The rain slants clearly with the wind, and falls straight down when there is no wind.
+- Rain under the Stormy sky now comes in light, medium and heavy showers by chance; heavy rain is the rarest.
+
 ## 0.89.0 – 2026-12-14
 
 ### Added
