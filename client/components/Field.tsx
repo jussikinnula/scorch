@@ -45,7 +45,7 @@ import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
 import { drawBlast, lingerOf } from "./blasts";
 import { drawSkyMotion } from "./skyBodies";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
-import { drawWetGround, RainAt, wetness, WetLook } from "./wetGround";
+import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
 import { windText } from "./Wind";
 import { Bubbles } from "../hooks/useBubbles";
 
@@ -465,32 +465,6 @@ interface Props {
    * system: the field is then something to point at.
    */
   onPoint?: (point: FieldPoint) => void;
-  /** The wet ground of a storm (issue 274), while its looks are tried on the page #/storm: none in the game until chosen. */
-  storm?: StormTrial;
-}
-
-/**
- * How the wet ground of a storm is tried on the page #/storm (issue 274): its look, and the rain that wets it: the
- * showers of the round, or one strength all the time, stopped from a time to see the ground dry, and pace times
- * faster to see a shower come and go.
- */
-export interface StormTrial {
-  wet: WetLook;
-  rain: "showers" | "light" | "medium" | "heavy";
-  dryFrom: number | null;
-  pace: number;
-}
-
-const STRENGTH_OF = { light: 0, medium: 1, heavy: 2 };
-
-/** The rain of a trial (StormTrial) for a round, by the clock of its weather, or the showers of the round. */
-function trialRain(seed: number, trial: StormTrial | undefined): RainAt {
-  const base = showers(seed);
-  if (!trial) return base;
-  return (time) => {
-    if (trial.dryFrom !== null && time >= trial.dryFrom) return { level: 0, strength: 0 };
-    return trial.rain === "showers" ? base(time) : { level: 1, strength: STRENGTH_OF[trial.rain] };
-  };
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -2021,8 +1995,7 @@ export default function Field({
   teams = false,
   cast = false,
   mark = null,
-  onPoint,
-  storm
+  onPoint
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2031,6 +2004,9 @@ export default function Field({
     height: number;
     picture: HTMLCanvasElement;
   } | null>(null);
+  // The background with the blue specks of the rain of a storm on it, and the specks that are seen
+  const wetted = useRef<WetLayer | null>(null);
+  const specks = useRef<SpeckMemo>({ specks: [] });
   // Where the drifting cloud of a storm and the lean of its rain were in the last frame
   const followed = useRef<StormFollow | null>(null);
   const tails = useRef(new Map<number, { x: number; y: number }[]>());
@@ -2057,8 +2033,7 @@ export default function Field({
     height,
     mark,
     teams,
-    cast,
-    storm
+    cast
   });
   scene.current = {
     field,
@@ -2073,8 +2048,7 @@ export default function Field({
     height,
     mark,
     teams,
-    cast,
-    storm
+    cast
   };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
@@ -2099,7 +2073,7 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast, storm } =
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast } =
         scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
@@ -2120,9 +2094,20 @@ export default function Field({
         };
       }
 
+      // In the rain of a storm, drops tint the top of the dirt bluish here and there, fading: the background with
+      // the specks on it, of which a strip is drawn anew in each tick of their clock
+      let ground = background.current!.picture;
+      if (field.scenery?.sky === "storm") {
+        const { seed } = field.scenery;
+        const seen = specksAt(seed, showers(seed), Date.now(), speckColumns(field.width), specks.current);
+        const over = wetGroundOver(ground, wetted.current, field, layout, seen.specks, seen.tick, smoothedTop);
+        ground = over.picture;
+        wetted.current = over.layer;
+      } else wetted.current = null;
+
       context.setTransform(1, 0, 0, 1, 0, 0);
       context.clearRect(0, 0, width, height);
-      context.drawImage(background.current!.picture, 0, 0);
+      context.drawImage(ground, 0, 0);
       context.save();
       context.setTransform(layout.scale, 0, 0, layout.scale, layout.left, layout.top);
       context.beginPath();
@@ -2130,12 +2115,7 @@ export default function Field({
       context.clip();
       const now = performance.now();
       const soft = !!still?.matches;
-      // The ground of a storm gets wet in the rain, and the storm's drifting cloud, its flashes, the light of its
-      // strikes and its rain are drawn, under everything on the field
-      const rainAt = trialRain(field.scenery?.seed ?? 0, storm);
-      const weather = Date.now() * (storm?.pace ?? 1);
-      if (field.scenery?.sky === "storm" && storm)
-        drawWetGround(context, field, wetness(rainAt, weather), storm.wet, 1 / layout.scale, smoothedTop);
+      // The storm's drifting cloud, its flashes, the light of its strikes and its rain, under everything on the field
       followed.current = drawStorm(
         context,
         field,
@@ -2146,8 +2126,7 @@ export default function Field({
         wind ?? field.wind,
         layout.scale,
         soft,
-        followed.current,
-        rainAt(weather)
+        followed.current
       );
       // The shooting stars of a night sky
       drawSkyMotion(context, field, Date.now(), 1 / layout.scale, soft);
