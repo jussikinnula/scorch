@@ -94,6 +94,8 @@ describe("SystemMenu", () => {
     expect(own.value).toBe("human");
     // Only the tank of the player can be the player's
     expect([...other.options].map((option) => option.value)).toEqual(["moron", "cyborg"]);
+    // The words of its choices keep a styled menu as wide as its widest (#288)
+    expect(own.dataset.labels).toBe("You\nMoron\nCyborg");
     fireEvent.change(own, { target: { value: "cyborg" } });
     expect(onAssign).toHaveBeenCalledWith(0, "cyborg");
     fireEvent.change(other, { target: { value: "cyborg" } });
