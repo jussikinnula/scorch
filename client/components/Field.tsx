@@ -467,7 +467,7 @@ interface Props {
   onPoint?: (point: FieldPoint) => void;
   /** The wet ground of a storm (issue 274), while its looks are tried on the page #/storm: none in the game until chosen. */
   storm?: StormTrial;
-  /** The sun, the moon, the shooting stars and the aurora, while their looks are tried on the page #/skies. */
+  /** The aurora and the moon, while the looks of the aurora are tried on the page #/skies. */
   skies?: SkyTrial;
 }
 
@@ -571,7 +571,9 @@ const skies = new Map<string, { picture: HTMLCanvasElement; dirt: string }>();
  */
 function skyLayer(field: FieldState, width: number, height: number, layout: Layout, trial?: SkyTrial) {
   const { scale, left, top } = layout;
-  const key = `${JSON.stringify(field.scenery ?? null)} ${stillSky(trial)} ${field.width} ${field.height} ${width} ${height} ${scale} ${left} ${top}`;
+  // The moon is in the phase of its day, so the sky of a Stars round is drawn again on a new day
+  const day = field.scenery?.sky === "stars" ? Math.floor(Date.now() / 86_400_000) : 0;
+  const key = `${JSON.stringify(field.scenery ?? null)} ${stillSky(trial)} ${day} ${field.width} ${field.height} ${width} ${height} ${scale} ${left} ${top}`;
   const made = skies.get(key);
   if (made) return made;
   const picture = document.createElement("canvas");
@@ -594,8 +596,8 @@ function skyLayer(field: FieldState, width: number, height: number, layout: Layo
   return layer;
 }
 
-/** What of a trial of the bodies of the sky stands still, and is drawn into the sky layer. */
-const stillSky = (trial?: SkyTrial) => (trial ? JSON.stringify([trial.sun, trial.moon, trial.phase]) : "");
+/** What of a trial of the aurora stands still, and is drawn into the sky layer. */
+const stillSky = (trial?: SkyTrial) => (trial ? JSON.stringify([trial.aurora, trial.moon]) : "");
 
 /** Draws the sky and the terrain, which change rarely, to a canvas of their own to be copied on each redraw. */
 function drawBackground(field: FieldState, width: number, height: number, layout: Layout, trial?: SkyTrial) {
@@ -2179,8 +2181,8 @@ export default function Field({
         followed.current,
         rainAt(weather)
       );
-      // The aurora and the shooting stars of a night sky, while their looks are tried on the page #/skies
-      if (skies) drawSkyMotion(context, field, skies, Date.now(), 1 / layout.scale, soft);
+      // The shooting stars of a night sky, and its aurora while its looks are tried on the page #/skies
+      drawSkyMotion(context, field, Date.now(), 1 / layout.scale, soft, skies);
       // The flash of a nuke lights the sky and the ground under what is on them, much softer when less motion is asked for
       flashed.current = followFlash(flashed.current, action?.explosions ?? [], now);
       drawFlash(context, flashed.current, now, field, !!still?.matches);
