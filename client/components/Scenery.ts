@@ -2,6 +2,7 @@ import { Scenery } from "../../shared/protocol";
 import { createRandom } from "../../shared/sim/random";
 import { dirtPalette, dirtShades } from "./dirtTexture";
 import { MOUNTAIN_PALETTES, mountainShades } from "./mountainPicture";
+import { drawMoon, drawSun, hasMoon, moonPhaseOn } from "./skyBodies";
 import { CloudPicture, paintCloud } from "./stormCloud";
 
 /** The height of the playing area of the original in 640x480, to which its skies were measured. */
@@ -199,7 +200,8 @@ export function drawScenery(
   top: number,
   width: number,
   height: number,
-  scenery: Scenery = { sky: "sunset", ground: "earth", seed: 0 }
+  scenery: Scenery = { sky: "sunset", ground: "earth", seed: 0 },
+  time = Date.now()
 ) {
   const { sky, seed } = scenery;
   const random = createRandom(seed);
@@ -233,16 +235,13 @@ export function drawScenery(
       context.fillStyle = hex(grey, grey, grey);
       context.fillRect(x, Math.floor(top + depth * height), size, size);
     }
+    // The moon of our own in some rounds (issue 277), in the phase of the real one on the day
+    if (hasMoon(seed)) drawMoon(context, left, top, width, height, moonPhaseOn(time), seed);
   } else if (sky === "sunset") {
     drawGradient(context, left, top, width, height, bandStops(SUNSET));
-    // A yellow sun half set in the middle of the bottom, as wide as half the field is high. The
-    // original has it in some of its sunsets only: half of ours have it
-    if (random() < SUN_CHANCE) {
-      context.fillStyle = "#ffff00";
-      context.beginPath();
-      context.arc(left + width / 2, top + height, 215 * unit, Math.PI, 2 * Math.PI);
-      context.fill();
-    }
+    // A sun half set in the middle of the bottom, as wide as half the field is high. The original has it in some of
+    // its sunsets only: half of ours have it. The original's is flat yellow; ours looks real (issue 276)
+    if (random() < SUN_CHANCE) drawSun(context, left, top, width, height);
   } else if (sky === "cavern") {
     // The cave between the ceiling and the ground, in the colour of the dirt
     const dirt = dirtColor(scenery);

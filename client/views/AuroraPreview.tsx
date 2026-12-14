@@ -6,6 +6,7 @@ import { createRandom } from "../../shared/sim/random";
 import { DEFAULT_LAND } from "../../shared/sim/terrain";
 import { AuroraLook } from "../components/aurora";
 import Field, { noAction } from "../components/Field";
+import { hasMoon } from "../components/skyBodies";
 import "./auroraPreview.css";
 
 type Look = { id: AuroraLook | "none"; letter: string; name: string; about: string };
@@ -108,6 +109,13 @@ function useFrameRate() {
   return rate;
 }
 
+/** The next round from a seed on that has a moon, or that has none. */
+function nextRound(seed: number, moon: boolean) {
+  let next = seed;
+  while (hasMoon(next) !== moon) next++;
+  return next;
+}
+
 const title = (look: Look) => `${look.letter} · ${look.name}`;
 const lookOf = (id: Look["id"]) => (id === "none" ? undefined : id);
 
@@ -118,7 +126,8 @@ const lookOf = (id: Look["id"]) => (id === "none" ? undefined : id);
 export default function AuroraPreview() {
   const [chosen, setChosen] = useState<AuroraLook>("pink");
   const [full, setFull] = useState(false);
-  const [seed, setSeed] = useState(281);
+  const [moon, setMoon] = useState(true);
+  const [seed, setSeed] = useState(() => nextRound(281, true));
   const rate = useFrameRate();
   const field = useMemo(() => makeField(seed), [seed]);
   const actions = useMemo(() => LOOKS.map(() => noAction()), [seed]);
@@ -130,7 +139,8 @@ export default function AuroraPreview() {
         Issue 281: an aurora in some Stars rounds, our own. Soft bands with no hard edge, the stars showing through
         them, rays that fade up into the dark, light that pulses along them and flares up, and a faint glow over the
         sky. The land is in front of it. It moves from the seed and the clock, so every screen sees the same. With less
-        motion asked for, it moves eight times slower.
+        motion asked for, it moves eight times slower. The moon (in the phase of the day) and the shooting stars (about
+        one every half a minute) are as in the game.
       </p>
       <div className="aurora__controls">
         <div className="aurora__choice" role="group" aria-label="Aurora">
@@ -148,7 +158,18 @@ export default function AuroraPreview() {
           ))}
         </div>
         <div className="aurora__choice">
-          <button type="button" className="aurora__button" onClick={() => setSeed((n) => n + 1)}>
+          <label className="aurora__check">
+            <input
+              type="checkbox"
+              checked={moon}
+              onChange={(event) => {
+                setMoon(event.target.checked);
+                setSeed((n) => nextRound(n, event.target.checked));
+              }}
+            />{" "}
+            With the moon
+          </label>
+          <button type="button" className="aurora__button" onClick={() => setSeed((n) => nextRound(n + 1, moon))}>
             Another round
           </button>
           <button type="button" className="aurora__button" onClick={() => setFull(true)}>
