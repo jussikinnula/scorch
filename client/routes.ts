@@ -13,6 +13,8 @@ export type Route =
   | { view: "privacy" }
   /** A trial of the icons of the weapons without pixels, beside the pixels (issue 145). Not linked from anywhere. */
   | { view: "symbols" }
+  /** A trial of where Stop casting and the volume go (issue 270), with rooms recorded from a game. Not linked from anywhere. */
+  | { view: "castTrial"; variant: string }
   /** The lobby of the online games: the public games that wait for players, and the way to a new one. */
   | { view: "online" }
   /** Setting up a new online game. */
@@ -38,6 +40,8 @@ export function parseRoute(hash: string): Route {
   if (view === "privacy" && !id && rest.length === 0) return { view: "privacy" };
   if (view === "symbols" && !id && rest.length === 0) return { view: "symbols" };
   if (view === "hotseat" && !id && rest.length === 0) return { view: "hotseat" };
+  if (view === "cast-trial" && rest.length === 0 && (!id || ID.test(id)))
+    return { view: "castTrial", variant: id ?? "" };
   if (view === "online" && rest.length === 0) {
     if (id === undefined || id === "") return { view: "online" };
     if (id === "new") return { view: "new" };
@@ -60,6 +64,7 @@ export function toHash(route: Route): string {
   if (route.view === "online") return "#/online";
   if (route.view === "new") return "#/online/new";
   if (route.view === "hotseat") return "#/hotseat";
+  if (route.view === "castTrial") return route.variant ? `#/cast-trial/${route.variant}` : "#/cast-trial";
   return `#/${route.view}/${route.view === "join" ? route.token : route.room}`;
 }
 

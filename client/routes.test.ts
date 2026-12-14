@@ -14,6 +14,8 @@ describe("the routes", () => {
     expect(parseRoute("#/changelog")).toEqual({ view: "changelog" });
     expect(parseRoute("#/privacy")).toEqual({ view: "privacy" });
     expect(parseRoute("#/symbols")).toEqual({ view: "symbols" });
+    expect(parseRoute("#/cast-trial")).toEqual({ view: "castTrial", variant: "" });
+    expect(parseRoute("#/cast-trial/a1-results")).toEqual({ view: "castTrial", variant: "a1-results" });
     expect(parseRoute("#/screen/abc")).toEqual({ view: "screen", room: "abc" });
     expect(parseRoute("#/play/abc")).toEqual({ view: "play", room: "abc" });
     expect(parseRoute("#/controller/abc")).toEqual({ view: "controller", room: "abc" });

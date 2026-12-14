@@ -38,6 +38,8 @@ interface Props {
   className?: string;
   /** Set to what opens the menu, for the keys that open it (F1 and R of the original). */
   opener?: React.MutableRefObject<((step: MenuStep) => void) | null>;
+  /** More of the sound of this device, after its switches: the volume (issue 270, a trial for now). */
+  children?: React.ReactNode;
 }
 
 const QUESTIONS: Record<Exclude<MenuStep, "menu" | "reassign">, { title: string; text: string; yes: string }> = {
@@ -67,7 +69,8 @@ export default function SystemMenu({
   reassign,
   compact = false,
   className,
-  opener
+  opener,
+  children
 }: Props) {
   const [step, setStep] = useState<MenuStep | null>(null);
   const { music, effects, flightSounds } = useSound();
@@ -200,6 +203,7 @@ export default function SystemMenu({
               </button>
               {/* The day or the night look of this device. In a round it is only here: a seventh picture in the bar would
                   squeeze the turn beside it */}
+              {children}
               <ThemeButton className="system__theme" row />
             </div>
             <div className="ask__answers">
