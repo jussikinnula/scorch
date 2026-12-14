@@ -10,20 +10,24 @@ import {
   explosionSound,
   fallTime,
   chirp,
+  DIGGING,
   FLIGHT_LEAST,
   FLIGHT_MOST,
   FLIGHT_PER_PIXEL,
   FLIGHT_START,
   FLIGHT_PER_SPEED,
   flightPitch,
+  heaviness,
   landed,
   launched,
   launchSound,
   leftFrom,
+  ROLLING,
   settleDirt,
   speedPitch,
   tankSounds,
-  thrown
+  thrown,
+  working
 } from "./events";
 
 const shot = (id: number, x: number, y: number, part?: number) => ({ id, owner: 0, weapon: "missile", x, y, part });
@@ -324,5 +328,25 @@ describe("the sounds of the field", () => {
     expect(speedPitch([shot(1, 0, 300)], [shot(1, 1200, 300)])).toBeUndefined();
     // What has landed and the bombs a weapon threw have no tone
     expect(speedPitch([shot(1, 0, 0)], [{ ...shot(1, 5, 0), landed: true as const }, shot(2, 5, 0, 0)])).toBeNull();
+  });
+
+  it("hear a roller roll and the heads of a digger or a sandhog dig while they are on the ground, by the heaviest", () => {
+    const on = (weapon: string, landed = true) => ({
+      ...shot(1, 0, 0),
+      weapon,
+      ...(landed ? { landed: true as const } : {})
+    });
+    expect(heaviness("baby-roller")).toBe(0);
+    expect(heaviness("roller")).toBe(0.5);
+    expect(heaviness("heavy-digger")).toBe(1);
+    // In the air it is only flying; on the ground it rolls
+    expect(working([on("roller", false)], ROLLING)).toBeNull();
+    expect(working([on("baby-roller"), on("heavy-roller")], ROLLING)).toBe(1);
+    expect(working([on("roller")], DIGGING)).toBeNull();
+    expect(working([on("baby-digger")], DIGGING)).toBe(0);
+    expect(working([on("sandhog")], DIGGING)).toBe(0.5);
+    // What else is on the ground (napalm that spills, liquid dirt) neither rolls nor digs
+    expect(working([on("napalm"), on("liquid-dirt")], [...ROLLING, ...DIGGING])).toBeNull();
+    expect(working([], ROLLING)).toBeNull();
   });
 });
