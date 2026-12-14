@@ -33,7 +33,7 @@ import {
   STEPS_PER_SECOND,
   TUNNEL_DEPTH
 } from "../../shared/sim/shots";
-import { groundBelow, hasCeiling, isDirt, standBelow, Terrain } from "../../shared/sim/terrain";
+import { groundBelow, hasCeiling, isDirt, SCORCH_REACH, standBelow, Terrain } from "../../shared/sim/terrain";
 import { EMBLEM_SIZE, powerScale, Team, TEAM_LIST, teamPower } from "../../shared/teams";
 import { Layer, metalLayers, Paint, shade } from "../emblemMetal";
 import { findWeapon, WeaponKind } from "../../shared/weapons";
@@ -45,6 +45,7 @@ import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
 import { drawBlast, lingerOf } from "./blasts";
 import { drawSkyMotion } from "./skyBodies";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
+import { hash } from "./dirtTexture";
 import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
 import { windText } from "./Wind";
 import { Bubbles } from "../hooks/useBubbles";
@@ -594,12 +595,11 @@ function drawBackground(field: FieldState, width: number, height: number, layout
   if (picture) {
     context.clip();
     context.imageSmoothingEnabled = false;
-    context.drawImage(picture, left, top, picture.width * 2 * scale, picture.height * 2 * scale);
+    context.drawImage(picture, left, top, picture.width * scale, picture.height * scale);
   } else {
     context.fillStyle = dirt;
     context.fill();
   }
-  context.restore();
 
   // The dirt that Napalm has blackened: speckled pixels of the dirt in five darker shades of it
   const shades = Array.from({ length: BURNT_SHADES }, (_, k) => `rgba(0, 0, 0, ${1 - (k + 1) / (BURNT_SHADES + 1)})`);
@@ -608,7 +608,7 @@ function drawBackground(field: FieldState, width: number, height: number, layout
     const columnWidth = Math.ceil(left + (x + 1) * scale) - from;
     for (let i = 0; i + 1 < marks.length; i += 2) {
       for (let y = marks[i]; y < marks[i + 1]; y++) {
-        const shade = burntShade(x, y);
+        const shade = burntShade(x, y, y - marks[i]);
         if (shade === 0) continue;
         context.fillStyle = shades[shade - 1];
         const at = Math.round(top + y * scale);
@@ -616,6 +616,7 @@ function drawBackground(field: FieldState, width: number, height: number, layout
       }
     }
   });
+  context.restore();
   return canvas;
 }
 
@@ -624,22 +625,33 @@ function drawBackground(field: FieldState, width: number, height: number, layout
  * four sixths and so on down to a sixth (docs/ORIGINAL.md, "Napalm").
  */
 const BURNT_SHADES = 5;
-/** How many of the pixels of burnt dirt are darkened, the others being left as they were: our own value. */
-const BURNT_SPECKLE = 0.75;
-
 /**
- * The shade of a pixel of burnt dirt, from 1, the darkest, to 5, the lightest, or 0 when it is left as it was. It
- * is the same for the same pixel every time it is drawn, and on every device, but looks random, as the speckles
- * of the original do. The speckles are as large as the pixels of the original.
+ * The shade of a pixel of burnt dirt, from 1, the darkest, to 5, the lightest, or 0 when it is left as it was, by how
+ * deep it lies under the top of its mark, in pixels of the field. Our own (issue 275): the dirt is charred in patches
+ * at the pixels of the field, nearly all of it and darkest at the surface, as measured, and less of it and lighter
+ * deeper in, half at the depth of a mark (SCORCH_REACH). It is the same for the same pixel every time it is drawn,
+ * and on every device.
  */
-export function burntShade(x: number, y: number) {
-  const [column, row] = [Math.floor(x / ORIGINAL_SCALE), Math.floor(y / ORIGINAL_SCALE)];
-  let hash = Math.imul(column, 0x27d4eb2d) ^ Math.imul(row, 0x165667b1);
-  hash = Math.imul(hash ^ (hash >>> 15), 0x85ebca6b);
-  hash ^= hash >>> 13;
-  const value = (hash >>> 0) / 0x100000000;
-  if (value >= BURNT_SPECKLE) return 0;
-  return 1 + Math.floor((value / BURNT_SPECKLE) * BURNT_SHADES);
+export function burntShade(x: number, y: number, depth: number) {
+  const value = charPatch(x, y) * 0.6 + hash(x, y, 32) * 0.4;
+  const left = 0.95 - Math.min(1, depth / SCORCH_REACH) * 0.45;
+  if (value >= left) return 0;
+  return Math.min(BURNT_SHADES, 1 + Math.floor((value / left) * 2 + depth / 4));
+}
+
+/** How large the patches of the char of burnt dirt are, in pixels of the field: our own value. */
+const CHAR_PATCH = 5;
+
+/** Smooth noise from 0 to 1 in patches of CHAR_PATCH, for the char of burnt dirt. */
+function charPatch(x: number, y: number) {
+  const [fx, fy] = [x / CHAR_PATCH, y / CHAR_PATCH];
+  const [ix, iy] = [Math.floor(fx), Math.floor(fy)];
+  const [u, v] = [fx - ix, fy - iy];
+  const [su, sv] = [u * u * (3 - 2 * u), v * v * (3 - 2 * v)];
+  const corner = (dx: number, dy: number) => hash(ix + dx, iy + dy, 31);
+  const top = corner(0, 0) + (corner(1, 0) - corner(0, 0)) * su;
+  const bottom = corner(0, 1) + (corner(1, 1) - corner(0, 1)) * su;
+  return top + (bottom - top) * sv;
 }
 
 /**

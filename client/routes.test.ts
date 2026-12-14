@@ -35,6 +35,10 @@ describe("the routes", () => {
     expect(parseRoute("#/skies")).toEqual({ view: "home" });
     // Nor is the trial page of the flames of Napalm (issue 244): the flames are in the game
     expect(parseRoute("#/flames")).toEqual({ view: "home" });
+    // Nor is the trial page of the ground (issue 275): the ground of grains and stones is in the game
+    expect(parseRoute("#/terrain")).toEqual({ view: "home" });
+    // Nor that of the greens and the mountains: tufts, moss and smooth mountains are in the game
+    expect(parseRoute("#/ground")).toEqual({ view: "home" });
     expect(parseRoute("#/online/old")).toEqual({ view: "home" });
     expect(parseRoute("#/changelog/1.0.0")).toEqual({ view: "home" });
     expect(parseRoute("#/online/new/extra")).toEqual({ view: "home" });
