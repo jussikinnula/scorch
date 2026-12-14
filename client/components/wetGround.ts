@@ -1,135 +1,216 @@
 /**
- * The wet ground of a storm (issue 274), our own: in the rain the top of the dirt gets a thin wet layer, a pixel of
- * the original deep, that grows in a shower, is wetter in a heavier rain and dries slowly after it. It is only drawn:
- * no water collects, and the dirt, the tanks and the shots are as before. How wet the ground is comes from the
- * showers (storm.ts), which come from the seed of the round and the clock, so every screen sees the same; where it is
- * wet is read from the terrain on every frame, so it follows new craters, falling dirt and digging.
+ * The wet ground of a storm (issue 274), our own: under the Stormy sky, drops of rain tint pixels of the original on
+ * the top of the dirt bluish here and there, and each speck fades slowly away. A heavier shower makes more of them, a
+ * light one fewer, and none fall between the showers. It is only drawn: no water collects, and the dirt, the tanks
+ * and the shots are as before. Where and when a drop lands comes from the seed of the round and the clock, in ticks of
+ * a quarter of a second, so every screen sees the same specks. A speck keeps its column and is drawn on the top of
+ * the dirt there as it is now, so it follows new craters, falling dirt and digging.
  */
 import type { FieldState } from "../../shared/protocol";
+import { createRandom } from "../../shared/sim/random";
 import { ORIGINAL_SCALE } from "../../shared/sim/shots";
 import type { Terrain } from "../../shared/sim/terrain";
-
-/** How wet the ground gets in a light, a medium and a heavy shower, from 0 to 1, by the strength of the rain. */
-export const WET_LIGHT = 0.45;
-export const WET_HEAVY = 1;
-/** How fast the ground gets wet in the rain and dries after it: about two thirds of the way in this many seconds. */
-export const WETTING = 8;
-export const DRYING = 45;
-/** How far back the clock is followed to tell how wet the ground is, and in steps of how many seconds. */
-const MEMORY = 4 * DRYING;
-const STEP = 1;
 
 /** How much rain falls at a time and how hard, as the showers of storm.ts give them. */
 export type RainAt = (time: number) => { level: number; strength: number };
 
-/** How wet the rain at a moment would make the ground, from 0 to 1. */
-export const wetTarget = ({ level, strength }: { level: number; strength: number }) =>
-  level * (WET_LIGHT + ((WET_HEAVY - WET_LIGHT) * Math.min(2, Math.max(0, strength))) / 2);
-
-/**
- * How wet the ground is at a time (milliseconds), from 0 to 1: the rain of the last few minutes followed in steps of
- * a second, at the same points of the clock on every screen, getting wetter quickly towards how wet the rain makes it
- * and drying slowly when the rain eases.
- */
-export function wetness(rainAt: RainAt, time: number) {
-  const seconds = time / 1000;
-  const last = Math.floor(seconds / STEP) * STEP;
-  let wet = 0;
-  const towards = (wet: number, target: number, span: number) =>
-    wet + (target - wet) * (1 - Math.exp(-span / (target > wet ? WETTING : DRYING)));
-  for (let at = last - MEMORY; at < last; at += STEP) wet = towards(wet, wetTarget(rainAt(at * 1000)), STEP);
-  // The part of a step since the last whole one, so that it changes smoothly from a frame to the next
-  return towards(wet, wetTarget(rainAt(last * 1000)), seconds - last);
-}
-
-/** How the wet layer looks, while its looks are tried on the page #/storm. */
-export type WetLook = "none" | "dark" | "sheen" | "sky";
-
 /** The heights of the top of a piece of dirt at the edges of its column, as the dirt is drawn (Field.tsx). */
-type Surface = (terrain: Terrain, x: number, top: number, bottom: number) => [number, number];
+export type Surface = (terrain: Terrain, x: number, top: number, bottom: number) => [number, number];
 
+/** The clock of the specks: drops land in ticks of this many milliseconds. */
+export const SPECK_TICK = 250;
+/** How fast a speck fades: to about a third in this many seconds. It is no longer drawn after a few times this. */
+export const SPECK_FADE = 12;
+const SPECK_LIFE = 4 * SPECK_FADE;
 /**
- * The outline of the wet layer: a band a pixel of the original deep under the top of the dirt of each column, as
- * smoothed as the dirt is drawn, and no deeper than the dirt. Only the top of the dirt is wet, where the rain falls:
- * not under an overhang. Columns side by side are one shape, so that no seam shows between them.
+ * How many drops land on each pixel of the original of the top of the dirt in a second, in full light and in full
+ * heavy rain: with SPECK_FADE, about a tenth of the surface is speckled in a light shower and nearly half in a heavy
+ * one.
  */
-function wetOutline(context: Path2D, terrain: Terrain, height: number, surface: Surface) {
-  const depth = ORIGINAL_SCALE;
-  let lower: [number, number][] = [];
-  const close = () => {
-    for (let i = lower.length - 1; i >= 0; i--) context.lineTo(lower[i][0], lower[i][1]);
-    context.closePath();
-    lower = [];
-  };
-  terrain.forEach((column, x) => {
-    if (column.length < 2 || column[0] >= height) {
-      if (lower.length > 0) close();
-      return;
-    }
-    const [top, bottom] = [column[0], column[1]];
-    const [left, right] = surface(terrain, x, top, bottom);
-    if (lower.length === 0) context.moveTo(x, left);
-    else context.lineTo(x, left);
-    context.lineTo(x + 1, right);
-    lower.push([x, Math.min(bottom, left + depth)], [x + 1, Math.min(bottom, right + depth)]);
-  });
-  if (lower.length > 0) close();
+export const SPECKS_LIGHT = 0.008;
+export const SPECKS_HEAVY = 0.05;
+
+/** A speck: its column of pixels of the original, and the tick it landed in. */
+export interface Speck {
+  column: number;
+  tick: number;
 }
 
-/** The top edge of the wet layer alone, for its sheen. */
-function sheenLine(context: Path2D, terrain: Terrain, height: number, surface: Surface) {
-  let drawing = false;
-  terrain.forEach((column, x) => {
-    if (column.length < 2 || column[0] >= height) {
-      drawing = false;
-      return;
-    }
-    const [left, right] = surface(terrain, x, column[0], column[1]);
-    if (drawing) context.lineTo(x, left);
-    else context.moveTo(x, left);
-    context.lineTo(x + 1, right);
-    drawing = true;
-  });
+/** How many columns of pixels of the original a field has for specks. */
+export const speckColumns = (width: number) => Math.ceil(width / ORIGINAL_SCALE);
+
+/** How many drops land on a pixel of the original in a second, by how much rain falls and how hard. */
+export const speckRate = ({ level, strength }: { level: number; strength: number }) =>
+  level * (SPECKS_LIGHT + ((SPECKS_HEAVY - SPECKS_LIGHT) * Math.min(2, Math.max(0, strength))) / 2);
+
+/** The drops of a tick: the same for a round and a tick on every screen. */
+export function specksOf(seed: number, rainAt: RainAt, tick: number, columns: number): Speck[] {
+  const random = createRandom(Math.imul(seed, 0x9e3779b1) ^ Math.imul(tick, 0x85ebca6b));
+  const expected = (speckRate(rainAt(tick * SPECK_TICK)) * columns * SPECK_TICK) / 1000;
+  const count = Math.floor(expected) + (random() < expected % 1 ? 1 : 0);
+  return Array.from({ length: count }, () => ({ column: Math.floor(random() * columns), tick }));
 }
 
-/** The shapes of the wet layer and of its sheen, made once for each terrain: the terrain is new when the dirt changes. */
-const shapes = new WeakMap<Terrain, { band: Path2D; sheen: Path2D }>();
-
-function shapesOf(terrain: Terrain, height: number, surface: Surface) {
-  const made = shapes.get(terrain);
-  if (made) return made;
-  const [band, sheen] = [new Path2D(), new Path2D()];
-  wetOutline(band, terrain, height, surface);
-  sheenLine(sheen, terrain, height, surface);
-  shapes.set(terrain, { band, sheen });
-  return { band, sheen };
+/** The specks that are still seen, kept between frames, and the round (its seed) and the tick they are of. */
+export interface SpeckMemo {
+  seed?: number;
+  last?: number;
+  specks: Speck[];
 }
 
 /**
- * Draws the wet layer on the top of the dirt, in pixels of the field, as wet as `wet` (0 to 1): darker, as wet dirt
- * is, and with sheen, a faint pale line of light on its very top, or sky, the dark of it tinted by the blue of the
- * sky that it mirrors. pixel is a pixel of the screen in pixels of the field.
+ * The specks still seen at a time (milliseconds), and its tick. The ticks since the last frame are added and those
+ * faded away dropped, so a frame follows only what is new; a screen that just came in follows the last SPECK_LIFE
+ * seconds, and sees the same specks as one that watched all along.
  */
-export function drawWetGround(
+export function specksAt(seed: number, rainAt: RainAt, time: number, columns: number, memo: SpeckMemo) {
+  const tick = Math.floor(time / SPECK_TICK);
+  const first = tick - Math.ceil((SPECK_LIFE * 1000) / SPECK_TICK);
+  const known = memo.seed === seed && memo.last !== undefined && memo.last <= tick;
+  const from = known ? Math.max(first, memo.last! + 1) : first;
+  if (!known || from === first) memo.specks = [];
+  for (let at = from; at <= tick; at++) memo.specks.push(...specksOf(seed, rainAt, at, columns));
+  if (memo.specks.length > 0 && memo.specks[0].tick < first)
+    memo.specks = memo.specks.filter((speck) => speck.tick >= first);
+  memo.seed = seed;
+  memo.last = tick;
+  return { tick, specks: memo.specks };
+}
+
+/** How many shades of fading the specks are drawn in, a shape for each, so that only a few shapes are filled. */
+const SHADES = 12;
+/** The blue of a fresh speck laid over the dirt, and how much of it: our own values, chosen on a trial page. */
+const SPECK_COLOUR = "70, 110, 255";
+const SPECK_STRONGEST = 0.95;
+
+/** How much of its blue a speck has left when it is `age` seconds old, in a shade from 0 (none) to SHADES. */
+export const speckShade = (age: number) => Math.round(Math.exp(-age / SPECK_FADE) * SHADES);
+
+/** Adds a pixel of the original under the top of the dirt of the columns of a speck. */
+function speckShape(path: Path2D, terrain: Terrain, height: number, column: number, surface: Surface) {
+  for (let x = column * ORIGINAL_SCALE; x < (column + 1) * ORIGINAL_SCALE; x++) {
+    const pieces = terrain[x];
+    if (!pieces || pieces.length < 2 || pieces[0] >= height) continue;
+    const [left, right] = surface(terrain, x, pieces[0], pieces[1]);
+    const below = (y: number) => Math.min(pieces[1], y + ORIGINAL_SCALE);
+    path.moveTo(x, left);
+    path.lineTo(x + 1, right);
+    path.lineTo(x + 1, below(right));
+    path.lineTo(x, below(left));
+    path.closePath();
+  }
+}
+
+/** Draws specks on the top of the dirt, in pixels of the field, each faded from its tick to the tick of now. */
+export function drawSpecks(
   context: CanvasRenderingContext2D,
   field: Pick<FieldState, "terrain" | "height">,
-  wet: number,
-  look: WetLook,
-  pixel: number,
+  specks: Speck[],
+  tick: number,
   surface: Surface
 ) {
-  if (look === "none" || wet <= 0.01 || typeof Path2D === "undefined") return;
-  const { band, sheen } = shapesOf(field.terrain, field.height, surface);
-  context.save();
-  context.fillStyle = look === "sky" ? `rgba(8, 8, 70, ${0.42 * wet})` : `rgba(0, 0, 0, ${0.32 * wet})`;
-  context.fill(band);
-  if (look !== "dark") {
-    // Half a pixel of the screen down, so that the line lies on the dirt and not on the sky
-    context.translate(0, pixel / 2);
-    context.strokeStyle = `rgba(205, 215, 255, ${0.3 * wet})`;
-    context.lineWidth = pixel;
-    context.lineJoin = "round";
-    context.stroke(sheen);
+  if (typeof Path2D === "undefined") return;
+  const shades = Array.from({ length: SHADES }, () => new Path2D());
+  for (const speck of specks) {
+    const shade = speckShade(((tick - speck.tick) * SPECK_TICK) / 1000) - 1;
+    if (shade >= 0) speckShape(shades[shade], field.terrain, field.height, speck.column, surface);
   }
+  shades.forEach((path, shade) => {
+    context.fillStyle = `rgba(${SPECK_COLOUR}, ${(SPECK_STRONGEST * (shade + 1)) / SHADES})`;
+    context.fill(path);
+  });
+}
+
+/**
+ * How many strips the field is cut into across for fading the specks: each tick, one strip is drawn anew with its
+ * specks as faded as they now are, so every strip is drawn anew every STRIPS ticks (two seconds). A speck so fades in
+ * steps of two seconds, which cannot be told from a smooth fade as slow as SPECK_FADE, and no frame draws all of them.
+ */
+export const STRIPS = 8;
+
+/** The columns of a strip, from the first to before the last. */
+export const stripColumns = (strip: number, columns: number) =>
+  [Math.floor((strip * columns) / STRIPS), Math.floor(((strip + 1) * columns) / STRIPS)] as const;
+
+/**
+ * What the layer of the specks drawn at tick `last` needs to be brought to tick `tick`: drawn whole ("whole"), when
+ * it is new or more than a round of the strips behind, or the ticks to bring it through, a strip each.
+ */
+export function wetSteps(last: number | null, tick: number): "whole" | number[] {
+  if (last === null || tick < last || tick - last >= STRIPS) return "whole";
+  return Array.from({ length: tick - last }, (_, i) => last + 1 + i);
+}
+
+/** The background with the specks on it, kept for a canvas, the background it was drawn on and the tick it is of. */
+export interface WetLayer {
+  picture: HTMLCanvasElement;
+  of: HTMLCanvasElement;
+  tick: number;
+}
+
+/**
+ * The background of the field (the sky and the dirt) with the specks drawn on it, or the background itself where
+ * there are none. Drawing the specks on every frame would cost a phone that draws without its graphics chip frames, so
+ * they are drawn into a canvas of their own (layer, given back), copied in the place of the background: each tick
+ * the new specks are added to it and one strip of it is drawn anew to fade its specks (wetSteps), and it is drawn
+ * whole only when the dirt or the size of the canvas changes.
+ */
+export function wetGroundOver(
+  background: HTMLCanvasElement,
+  layer: WetLayer | null,
+  field: Pick<FieldState, "terrain" | "width" | "height">,
+  layout: { scale: number; left: number; top: number },
+  specks: Speck[],
+  tick: number,
+  surface: Surface
+): { picture: HTMLCanvasElement; layer: WetLayer | null } {
+  if (specks.length === 0 || typeof document === "undefined") return { picture: background, layer: null };
+  const steps = layer && layer.of === background ? wetSteps(layer.tick, tick) : "whole";
+  if (steps !== "whole" && steps.length === 0) return { picture: layer!.picture, layer };
+  const picture = layer?.picture ?? document.createElement("canvas");
+  if (picture.width !== background.width || picture.height !== background.height) {
+    picture.width = background.width;
+    picture.height = background.height;
+  }
+  const context = picture.getContext("2d");
+  if (!context) return { picture: background, layer: null };
+  const inField = () => context.setTransform(layout.scale, 0, 0, layout.scale, layout.left, layout.top);
+  context.save();
+  if (steps === "whole") {
+    context.globalCompositeOperation = "copy";
+    context.drawImage(background, 0, 0);
+    context.globalCompositeOperation = "source-over";
+    inField();
+    drawSpecks(context, field, specks, tick, surface);
+    context.restore();
+    return { picture, layer: { picture, of: background, tick } };
+  }
+  const columns = speckColumns(field.width);
+  const drawn: (readonly [number, number])[] = [];
+  for (const step of steps) {
+    // The strip of this tick drawn anew, at whole pixels of the canvas, from the background up
+    const [from, to] = stripColumns(step % STRIPS, columns);
+    const x = (column: number) => Math.round(layout.left + column * ORIGINAL_SCALE * layout.scale);
+    const [left, width] = [x(from), x(to) - x(from)];
+    context.save();
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    if (width > 0) context.drawImage(background, left, 0, width, picture.height, left, 0, width, picture.height);
+    context.beginPath();
+    context.rect(left, 0, width, picture.height);
+    context.clip();
+    inField();
+    // With the specks of the columns beside it too, whose soft edges reach into it
+    const near = specks.filter((speck) => speck.column >= from - 1 && speck.column <= to);
+    drawSpecks(context, field, near, tick, surface);
+    context.restore();
+    drawn.push([from, to]);
+  }
+  // The specks that landed since, outside the strips just drawn
+  inField();
+  const fresh = specks.filter(
+    (speck) => speck.tick > layer!.tick && !drawn.some(([from, to]) => speck.column >= from && speck.column < to)
+  );
+  drawSpecks(context, field, fresh, tick, surface);
   context.restore();
+  return { picture, layer: { picture, of: background, tick } };
 }

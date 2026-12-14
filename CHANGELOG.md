@@ -12,13 +12,19 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
-## 0.93.0 – 2026-12-14
+## 0.94.0 – 2026-12-14
 
 ### Changed
 
 - The ground looks a step more real, in its old colours: its colour varies a little, it has grains and small stones, and the green ground is grass of many blades.
 - The rock, ice and snow of the mountains get a finer grain.
 - Dirt burnt by Napalm is charred in patches, darkest at the surface.
+
+## 0.93.0 – 2026-12-14
+
+### Added
+
+- Under the Stormy sky the rain wets the ground: drops tint the top of the dirt bluish here and there, more in a heavier shower, and each speck fades slowly away.
 
 ## 0.92.0 – 2026-12-14
 
