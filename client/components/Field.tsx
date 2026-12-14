@@ -33,7 +33,7 @@ import {
   STEPS_PER_SECOND,
   TUNNEL_DEPTH
 } from "../../shared/sim/shots";
-import { groundBelow, hasCeiling, isDirt, standBelow, Terrain } from "../../shared/sim/terrain";
+import { groundBelow, hasCeiling, isDirt, SCORCH_REACH, standBelow, Terrain } from "../../shared/sim/terrain";
 import { EMBLEM_SIZE, powerScale, Team, TEAM_LIST, teamPower } from "../../shared/teams";
 import { Layer, metalLayers, Paint, shade } from "../emblemMetal";
 import { findWeapon, WeaponKind } from "../../shared/weapons";
@@ -44,7 +44,7 @@ import { drawFlames, LINGER } from "./flames";
 import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
 import { drawBlast, lingerOf } from "./blasts";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
-import { burntShadeIn, drawRelief, groundPicture, GroundStrip, lightSide, TerrainLook } from "./terrainLook";
+import { hash } from "./dirtTexture";
 import { drawWetGround, RainAt, wetness, WetLook } from "./wetGround";
 import { windText } from "./Wind";
 import { Bubbles } from "../hooks/useBubbles";
@@ -467,17 +467,6 @@ interface Props {
   onPoint?: (point: FieldPoint) => void;
   /** The wet ground of a storm (issue 274), while its looks are tried on the page #/storm: none in the game until chosen. */
   storm?: StormTrial;
-  /** The look of the ground (issue 275), while its looks are tried on the page #/terrain: as now in the game. */
-  terrain?: TerrainTrial;
-}
-
-/**
- * How the ground is tried on the page #/terrain (issue 275): its look, and the grounds side by side, each from a
- * column on, in place of the ground of the round.
- */
-export interface TerrainTrial {
-  look: TerrainLook;
-  strips?: GroundStrip[];
 }
 
 /**
@@ -604,7 +593,7 @@ function skyLayer(field: FieldState, width: number, height: number, layout: Layo
 }
 
 /** Draws the sky and the terrain, which change rarely, to a canvas of their own to be copied on each redraw. */
-function drawBackground(field: FieldState, width: number, height: number, layout: Layout, trial?: TerrainTrial) {
+function drawBackground(field: FieldState, width: number, height: number, layout: Layout) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -622,33 +611,14 @@ function drawBackground(field: FieldState, width: number, height: number, layout
   const dirt = sky.dirt;
 
   // The dirt is the picture of the round where there is dirt: its scanned mountain or the texture of its colour
-  const seed = field.scenery?.seed ?? 0;
-  const strips: GroundStrip[] | undefined =
-    trial &&
-    (trial.strips ??
-      (field.scenery
-        ? [
-            {
-              from: 0,
-              ground: field.scenery.mountain ? { mountain: field.scenery.mountain } : { color: dirt },
-              seed
-            }
-          ]
-        : undefined));
-  const picture = strips
-    ? groundPicture(strips, field.width, field.height, trial!.look)
-    : field.scenery
-      ? dirtPicture(field.scenery, field.width, field.height)
-      : null;
-  // A picture of a trial has a pixel of the field to each of its own, that of the game one of the original
-  const pixel = strips ? 1 : 2;
+  const picture = field.scenery ? dirtPicture(field.scenery, field.width, field.height) : null;
   context.save();
   context.beginPath();
   dirtOutline(context, field.terrain, layout);
   if (picture) {
     context.clip();
     context.imageSmoothingEnabled = false;
-    context.drawImage(picture, left, top, picture.width * pixel * scale, picture.height * pixel * scale);
+    context.drawImage(picture, left, top, picture.width * scale, picture.height * scale);
   } else {
     context.fillStyle = dirt;
     context.fill();
@@ -656,13 +626,12 @@ function drawBackground(field: FieldState, width: number, height: number, layout
 
   // The dirt that Napalm has blackened: speckled pixels of the dirt in five darker shades of it
   const shades = Array.from({ length: BURNT_SHADES }, (_, k) => `rgba(0, 0, 0, ${1 - (k + 1) / (BURNT_SHADES + 1)})`);
-  const look = trial?.look ?? "now";
   field.burnt?.forEach((marks, x) => {
     const from = Math.floor(left + x * scale);
     const columnWidth = Math.ceil(left + (x + 1) * scale) - from;
     for (let i = 0; i + 1 < marks.length; i += 2) {
       for (let y = marks[i]; y < marks[i + 1]; y++) {
-        const shade = burntShadeIn(look, x, y, y - marks[i], burntShade);
+        const shade = burntShade(x, y, y - marks[i]);
         if (shade === 0) continue;
         context.fillStyle = shades[shade - 1];
         const at = Math.round(top + y * scale);
@@ -670,17 +639,6 @@ function drawBackground(field: FieldState, width: number, height: number, layout
       }
     }
   });
-  // The light and the shade of a look that is tried, inside the outline of the dirt
-  if (trial && strips)
-    drawRelief(
-      context,
-      field.terrain,
-      field,
-      layout,
-      trial.look,
-      field.scenery?.sky ?? "plain",
-      lightSide(strips[0].ground, strips[0].seed)
-    );
   context.restore();
   return canvas;
 }
@@ -690,22 +648,33 @@ function drawBackground(field: FieldState, width: number, height: number, layout
  * four sixths and so on down to a sixth (docs/ORIGINAL.md, "Napalm").
  */
 const BURNT_SHADES = 5;
-/** How many of the pixels of burnt dirt are darkened, the others being left as they were: our own value. */
-const BURNT_SPECKLE = 0.75;
-
 /**
- * The shade of a pixel of burnt dirt, from 1, the darkest, to 5, the lightest, or 0 when it is left as it was. It
- * is the same for the same pixel every time it is drawn, and on every device, but looks random, as the speckles
- * of the original do. The speckles are as large as the pixels of the original.
+ * The shade of a pixel of burnt dirt, from 1, the darkest, to 5, the lightest, or 0 when it is left as it was, by how
+ * deep it lies under the top of its mark, in pixels of the field. Our own (issue 275): the dirt is charred in patches
+ * at the pixels of the field, nearly all of it and darkest at the surface, as measured, and less of it and lighter
+ * deeper in, half at the depth of a mark (SCORCH_REACH). It is the same for the same pixel every time it is drawn,
+ * and on every device.
  */
-export function burntShade(x: number, y: number) {
-  const [column, row] = [Math.floor(x / ORIGINAL_SCALE), Math.floor(y / ORIGINAL_SCALE)];
-  let hash = Math.imul(column, 0x27d4eb2d) ^ Math.imul(row, 0x165667b1);
-  hash = Math.imul(hash ^ (hash >>> 15), 0x85ebca6b);
-  hash ^= hash >>> 13;
-  const value = (hash >>> 0) / 0x100000000;
-  if (value >= BURNT_SPECKLE) return 0;
-  return 1 + Math.floor((value / BURNT_SPECKLE) * BURNT_SHADES);
+export function burntShade(x: number, y: number, depth: number) {
+  const value = charPatch(x, y) * 0.6 + hash(x, y, 32) * 0.4;
+  const left = 0.95 - Math.min(1, depth / SCORCH_REACH) * 0.45;
+  if (value >= left) return 0;
+  return Math.min(BURNT_SHADES, 1 + Math.floor((value / left) * 2 + depth / 4));
+}
+
+/** How large the patches of the char of burnt dirt are, in pixels of the field: our own value. */
+const CHAR_PATCH = 5;
+
+/** Smooth noise from 0 to 1 in patches of CHAR_PATCH, for the char of burnt dirt. */
+function charPatch(x: number, y: number) {
+  const [fx, fy] = [x / CHAR_PATCH, y / CHAR_PATCH];
+  const [ix, iy] = [Math.floor(fx), Math.floor(fy)];
+  const [u, v] = [fx - ix, fy - iy];
+  const [su, sv] = [u * u * (3 - 2 * u), v * v * (3 - 2 * v)];
+  const corner = (dx: number, dy: number) => hash(ix + dx, iy + dy, 31);
+  const top = corner(0, 0) + (corner(1, 0) - corner(0, 0)) * su;
+  const bottom = corner(0, 1) + (corner(1, 1) - corner(0, 1)) * su;
+  return top + (bottom - top) * sv;
 }
 
 /**
@@ -2062,15 +2031,13 @@ export default function Field({
   cast = false,
   mark = null,
   onPoint,
-  storm,
-  terrain
+  storm
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
     of: number[][];
     width: number;
     height: number;
-    look: string;
     picture: HTMLCanvasElement;
   } | null>(null);
   // Where the drifting cloud of a storm and the lean of its rain were in the last frame
@@ -2100,8 +2067,7 @@ export default function Field({
     mark,
     teams,
     cast,
-    storm,
-    terrain
+    storm
   });
   scene.current = {
     field,
@@ -2117,8 +2083,7 @@ export default function Field({
     mark,
     teams,
     cast,
-    storm,
-    terrain
+    storm
   };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
@@ -2143,23 +2108,8 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const {
-        field,
-        players,
-        bubbles,
-        action,
-        turn,
-        ready,
-        wind,
-        walls,
-        width,
-        height,
-        mark,
-        teams,
-        cast,
-        storm,
-        terrain
-      } = scene.current;
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast, storm } =
+        scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
         tails.current.clear();
@@ -2170,20 +2120,12 @@ export default function Field({
 
       // The background is drawn again only when the terrain or the size of the window has changed
       const drawn = background.current;
-      const look = terrain ? JSON.stringify(terrain) : "";
-      if (
-        !drawn ||
-        drawn.of !== field.terrain ||
-        drawn.width !== width ||
-        drawn.height !== height ||
-        drawn.look !== look
-      ) {
+      if (!drawn || drawn.of !== field.terrain || drawn.width !== width || drawn.height !== height) {
         background.current = {
           of: field.terrain,
           width,
           height,
-          look,
-          picture: drawBackground(field, width, height, layout, terrain)
+          picture: drawBackground(field, width, height, layout)
         };
       }
 

@@ -1,7 +1,6 @@
 import { Scenery } from "../../shared/protocol";
 import { createRandom } from "../../shared/sim/random";
-import { dirtPalette, dirtShades } from "./dirtTexture";
-import { MOUNTAIN_PALETTES, mountainShades } from "./mountainPicture";
+import { dirtPixels, mountainPixels } from "./dirtTexture";
 import { CloudPicture, paintCloud } from "./stormCloud";
 
 /** The height of the playing area of the original in 640x480, to which its skies were measured. */
@@ -281,28 +280,24 @@ export function cloudPicture(seed: number, width: number, height: number): Cloud
 const pictures = new Map<string, HTMLCanvasElement>();
 
 /**
- * The picture of the dirt of a round, a pixel of the original to two of the field, or null where it cannot be drawn:
- * the scanned mountain of the round, or else the texture of its flat colour. It is drawn where there is dirt.
+ * The picture of the dirt of a round, a pixel of it to one of the field, or null where it cannot be drawn: the scanned
+ * mountain of the round, or else the texture of its flat colour (dirtTexture.ts). It is drawn where there is dirt.
  */
-export function dirtPicture(scenery: Pick<Scenery, "mountain" | "seed">, width: number, height: number) {
+export function dirtPicture(scenery: Pick<Scenery, "mountain" | "seed">, fieldWidth: number, fieldHeight: number) {
   if (typeof document === "undefined") return null;
-  const [columns, rows] = [Math.ceil(width / 2), Math.ceil(height / 2)];
+  const [width, height] = [Math.ceil(fieldWidth), Math.ceil(fieldHeight)];
   const { mountain, seed } = scenery;
   const color = mountain ? "" : dirtColor(scenery);
-  const key = `${mountain ?? color} ${seed} ${columns} ${rows}`;
+  const key = `${mountain ?? color} ${seed} ${width} ${height}`;
   const made = pictures.get(key);
   if (made) return made;
   const canvas = document.createElement("canvas");
-  canvas.width = columns;
-  canvas.height = rows;
+  canvas.width = width;
+  canvas.height = height;
   const context = canvas.getContext("2d");
   if (!context) return null;
-  const palette = mountain
-    ? MOUNTAIN_PALETTES[mountain].map((color) => [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16)))
-    : dirtPalette(color);
-  const shades = mountain ? mountainShades(mountain, seed, columns, rows) : dirtShades(color, seed, columns, rows);
-  const image = context.createImageData(columns, rows);
-  for (let at = 0; at < shades.length; at++) image.data.set([...palette[shades[at]], 255], at * 4);
+  const image = context.createImageData(width, height);
+  image.data.set(mountain ? mountainPixels(mountain, seed, width, height) : dirtPixels(color, seed, width, height));
   context.putImageData(image, 0, 0);
   // Only the picture of the latest rounds is kept
   if (pictures.size > 4) pictures.delete(pictures.keys().next().value!);

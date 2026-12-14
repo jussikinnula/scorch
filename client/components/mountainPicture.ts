@@ -154,9 +154,6 @@ const SNOW_COVER = 0.4;
 /** How much stronger the light and the shadow are made than the relief gives them. */
 const CONTRAST = 1.25;
 
-/** The side the light of the picture of a mountain comes from, by the seed: -1 from the left, 1 from the right. */
-export const mountainLightSide = (seed: number) => (hash(1, 2, seed) < 0.5 ? -1 : 1);
-
 /**
  * The picture of a scanned mountain: for each pixel of the original (two of the field each way), row by row, the
  * index of its colour in the palette of its kind. The picture is fixed to the field, as in the original, where dirt
@@ -175,7 +172,7 @@ export function mountainShades(kind: MountainKind, seed: number, columns: number
     }
   }
   // The light comes from the left or the right, by the seed
-  const side = mountainLightSide(seed);
+  const side = hash(1, 2, seed) < 0.5 ? -1 : 1;
   const light = [side * Math.sqrt(1 - LIGHT_UP * LIGHT_UP - LIGHT_TOWARDS * LIGHT_TOWARDS), -LIGHT_UP, LIGHT_TOWARDS];
   const tones = new Float32Array(columns * rows);
   const covers = new Float32Array(columns * rows);
