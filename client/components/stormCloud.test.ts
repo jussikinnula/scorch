@@ -70,10 +70,17 @@ describe("the storm cloud", () => {
     }
   });
 
-  it("is made of billows that bulge from great ones, all across the field", () => {
-    const { puffs } = cloudShape(243, columns / CLOUD_SIZE);
-    expect(Math.min(...puffs.map((puff) => puff.x))).toBeLessThan(0);
-    expect(Math.max(...puffs.map((puff) => puff.x))).toBeGreaterThan(columns / CLOUD_SIZE);
+  it("is made of billows that bulge from great ones, all across the field and round past its edge", () => {
+    const width = columns / CLOUD_SIZE;
+    const { puffs } = cloudShape(243, width);
+    // The great billows, 13 rows of the shape and larger, are spaced alike, also from the last round to the first
+    const great = puffs
+      .filter((puff) => puff.r >= 13)
+      .map((puff) => puff.x)
+      .sort((a, b) => a - b);
+    const steps = [...great.slice(1).map((x, i) => x - great[i]), great[0] + width - great[great.length - 1]];
+    expect(Math.min(...steps)).toBeGreaterThan(15);
+    expect(Math.max(...steps)).toBeLessThan(45);
     expect(Math.max(...puffs.map((puff) => puff.r))).toBeGreaterThan(13);
     expect(Math.min(...puffs.map((puff) => puff.r))).toBeLessThan(8);
   });
@@ -81,13 +88,19 @@ describe("the storm cloud", () => {
 
 describe("a storm cloud that drifts", () => {
   const columns = 782;
-  const { across, down, grid, image } = cloudPixels(243, columns, true);
-  /** How different two columns of the grid are: the largest difference of a colour or of how much they cover. */
-  const differ = (a: number, b: number) => {
+  const { across, down, grid, image, lights } = cloudPixels(243, columns);
+  /** How different two columns of a picture of the grid are: the largest difference of a colour or of the cover. */
+  const differ = (picture: Uint8ClampedArray, a: number, b: number) => {
     let most = 0;
     for (let row = 0; row < down; row++)
       for (let c = 0; c < 4; c++)
-        most = Math.max(most, Math.abs(image[(row * across + a) * 4 + c] - image[(row * across + b) * 4 + c]));
+        most = Math.max(most, Math.abs(picture[(row * across + a) * 4 + c] - picture[(row * across + b) * 4 + c]));
+    return most;
+  };
+  /** The largest difference between two columns beside each other, away from where the cloud wraps round. */
+  const neighbours = (picture: Uint8ClampedArray) => {
+    let most = 0;
+    for (let x = 1; x < across; x++) most = Math.max(most, differ(picture, x - 1, x));
     return most;
   };
 
@@ -96,8 +109,20 @@ describe("a storm cloud that drifts", () => {
   });
 
   it("meets itself where it wraps round, as smoothly as any two columns beside each other", () => {
-    let neighbours = 0;
-    for (let x = 1; x < across; x++) neighbours = Math.max(neighbours, differ(x - 1, x));
-    expect(differ(across - 1, 0)).toBeLessThanOrEqual(neighbours);
+    expect(differ(image, across - 1, 0)).toBeLessThanOrEqual(neighbours(image));
+    for (const light of lights) expect(differ(light, across - 1, 0)).toBeLessThanOrEqual(neighbours(light));
+  });
+
+  it("is as thick where it wraps round as elsewhere: no thin strip shows", () => {
+    /** How much of the band of the cloud a few columns cover, from 0 to 1. */
+    const cover = (from: number) => {
+      let sum = 0;
+      for (let x = from; x < from + 40; x++)
+        for (let row = 0; row < down; row++) sum += image[(row * across + ((x + across) % across)) * 4 + 3];
+      return sum / 40 / down / 255;
+    };
+    const covers = Array.from({ length: Math.floor(across / 40) }, (_, i) => cover(i * 40));
+    const seam = cover(-20);
+    expect(seam).toBeGreaterThanOrEqual(Math.min(...covers) - 0.02);
   });
 });

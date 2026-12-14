@@ -43,7 +43,7 @@ import { drawFlash, Flash, followFlash } from "./nukeFlash";
 import { drawFlames, LINGER } from "./flames";
 import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
 import { drawBlast, lingerOf } from "./blasts";
-import { drawBolt, drawStorm, STORM_NOW, StormFollow, StormMotion } from "./storm";
+import { drawBolt, drawStorm, StormFollow } from "./storm";
 import { windText } from "./Wind";
 import { Bubbles } from "../hooks/useBubbles";
 
@@ -463,13 +463,6 @@ interface Props {
    * system: the field is then something to point at.
    */
   onPoint?: (point: FieldPoint) => void;
-  /**
-   * How the storm moves (issues 272 and 273), while its looks are tried on the page #/storm: the game keeps the
-   * storm of 0.84 until they are chosen.
-   */
-  storm?: StormMotion;
-  /** Less motion, as prefers-reduced-motion asks for: for the page #/storm, where it can be tried without it. */
-  soft?: boolean;
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -546,9 +539,9 @@ const skies = new Map<string, { picture: HTMLCanvasElement; dirt: string }>();
  * The sky of a round on a canvas of its own, drawn once for the round and the size of the canvas: the terrain changes
  * with each explosion, and the background with it, but the sky does not, and its soft cloud is not cheap to draw.
  */
-function skyLayer(field: FieldState, width: number, height: number, layout: Layout, cloud: boolean) {
+function skyLayer(field: FieldState, width: number, height: number, layout: Layout) {
   const { scale, left, top } = layout;
-  const key = `${JSON.stringify(field.scenery ?? null)} ${cloud} ${field.width} ${field.height} ${width} ${height} ${scale} ${left} ${top}`;
+  const key = `${JSON.stringify(field.scenery ?? null)} ${field.width} ${field.height} ${width} ${height} ${scale} ${left} ${top}`;
   const made = skies.get(key);
   if (made) return made;
   const picture = document.createElement("canvas");
@@ -563,7 +556,7 @@ function skyLayer(field: FieldState, width: number, height: number, layout: Layo
     context.clip();
   }
   const dirt = context
-    ? drawScenery(context, left, top, fieldWidth, fieldHeight, field.scenery, cloud)
+    ? drawScenery(context, left, top, fieldWidth, fieldHeight, field.scenery)
     : dirtColor(field.scenery ?? { seed: 0 });
   if (skies.size > 3) skies.delete(skies.keys().next().value!);
   const layer = { picture, dirt };
@@ -572,7 +565,7 @@ function skyLayer(field: FieldState, width: number, height: number, layout: Layo
 }
 
 /** Draws the sky and the terrain, which change rarely, to a canvas of their own to be copied on each redraw. */
-function drawBackground(field: FieldState, width: number, height: number, layout: Layout, cloud = true) {
+function drawBackground(field: FieldState, width: number, height: number, layout: Layout) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -585,7 +578,7 @@ function drawBackground(field: FieldState, width: number, height: number, layout
   context.beginPath();
   context.rect(left, top, right - left, bottom - top);
   context.clip();
-  const sky = skyLayer(field, width, height, layout, cloud);
+  const sky = skyLayer(field, width, height, layout);
   context.drawImage(sky.picture, 0, 0);
   const dirt = sky.dirt;
 
@@ -1998,19 +1991,16 @@ export default function Field({
   teams = false,
   cast = false,
   mark = null,
-  onPoint,
-  storm = STORM_NOW,
-  soft: calmer
+  onPoint
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
     of: number[][];
     width: number;
     height: number;
-    still: boolean;
     picture: HTMLCanvasElement;
   } | null>(null);
-  // Where the drifting cloud and the lean of the rain were in the last frame
+  // Where the drifting cloud of a storm and the lean of its rain were in the last frame
   const followed = useRef<StormFollow | null>(null);
   const tails = useRef(new Map<number, { x: number; y: number }[]>());
   const shown = useRef(new Map<number, Shown>());
@@ -2023,40 +2013,8 @@ export default function Field({
   const flashed = useRef<Flash | null>(null);
   const { width, height } = useCanvasSize(canvas, boxed);
   // What to draw is kept where the drawing of each frame finds the latest of it
-  const scene = useRef({
-    field,
-    players,
-    bubbles,
-    action,
-    turn,
-    ready,
-    wind,
-    walls,
-    width,
-    height,
-    mark,
-    teams,
-    cast,
-    storm,
-    calmer
-  });
-  scene.current = {
-    field,
-    players,
-    bubbles,
-    action,
-    turn,
-    ready,
-    wind,
-    walls,
-    width,
-    height,
-    mark,
-    teams,
-    cast,
-    storm,
-    calmer
-  };
+  const scene = useRef({ field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast });
+  scene.current = { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
   const point = (event: React.MouseEvent<HTMLCanvasElement>) => {
@@ -2080,23 +2038,8 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const {
-        field,
-        players,
-        bubbles,
-        action,
-        turn,
-        ready,
-        wind,
-        walls,
-        width,
-        height,
-        mark,
-        teams,
-        cast,
-        storm,
-        calmer
-      } = scene.current;
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast } =
+        scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
         tails.current.clear();
@@ -2107,21 +2050,12 @@ export default function Field({
 
       // The background is drawn again only when the terrain or the size of the window has changed
       const drawn = background.current;
-      // A cloud that drifts is drawn on every frame, with the storm, and not with the sky
-      const stillCloud = storm.drift <= 0;
-      if (
-        !drawn ||
-        drawn.of !== field.terrain ||
-        drawn.width !== width ||
-        drawn.height !== height ||
-        drawn.still !== stillCloud
-      ) {
+      if (!drawn || drawn.of !== field.terrain || drawn.width !== width || drawn.height !== height) {
         background.current = {
           of: field.terrain,
           width,
           height,
-          still: stillCloud,
-          picture: drawBackground(field, width, height, layout, stillCloud)
+          picture: drawBackground(field, width, height, layout)
         };
       }
 
@@ -2134,8 +2068,8 @@ export default function Field({
       context.rect(0, 0, field.width, field.height);
       context.clip();
       const now = performance.now();
-      const soft = calmer ?? !!still?.matches;
-      // The storm's flashes, the light of its strikes and its rain, under everything that is on the field
+      const soft = !!still?.matches;
+      // The storm's drifting cloud, its flashes, the light of its strikes and its rain, under everything on the field
       followed.current = drawStorm(
         context,
         field,
@@ -2146,7 +2080,6 @@ export default function Field({
         wind ?? field.wind,
         layout.scale,
         soft,
-        storm,
         followed.current
       );
       // The flash of a nuke lights the sky and the ground under what is on them, much softer when less motion is asked for

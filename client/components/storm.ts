@@ -63,8 +63,8 @@ export function cloudFlash(seed: number, time: number, soft = false): { place: n
 }
 
 /**
- * Draws the light of a flash at one of the places of the cloud, added to it, in pixels of the field. offset is how
- * far a drifting cloud has drifted (StormFollow), or null for a still one.
+ * Draws the light of a flash at one of the places of the cloud, added to it, in pixels of the field, where the cloud
+ * has drifted to (offset, StormFollow).
  */
 function drawCloudLight(
   context: CanvasRenderingContext2D,
@@ -72,17 +72,16 @@ function drawCloudLight(
   scale: number,
   place: number,
   level: number,
-  offset: number | null = null
+  offset: number
 ) {
   if (level <= 0.003) return;
-  const painted = cloudPicture(field.scenery?.seed ?? 0, field.width * scale, field.height * scale, offset !== null);
+  const painted = cloudPicture(field.scenery?.seed ?? 0, field.width * scale, field.height * scale);
   const light = painted?.flashes[place];
   if (!light) return;
   context.save();
   context.globalCompositeOperation = "lighter";
   context.globalAlpha = Math.min(1, level);
-  if (offset === null) context.drawImage(light, 0, 0, light.width / scale, light.height / scale);
-  else drawWrapped(context, light, offset, scale);
+  drawWrapped(context, light, offset, scale);
   context.restore();
 }
 
@@ -110,21 +109,23 @@ export const DROPS: DropLook[] = [
 /** The drizzle, the first kind of drop. */
 export const RAIN = DROPS[0];
 
-/** How hard it rains: light, medium or heavy (issue 273), as a strength of 0, 1 or 2 and anything between. */
-export type RainStrength = "light" | "medium" | "heavy";
-export const STRENGTHS: Record<RainStrength, number> = { light: 0, medium: 1, heavy: 2 };
-/** How often a shower is light and medium; the rest are heavy, the rarest. */
+/**
+ * How often a shower is light and medium; the rest are heavy, the rarest. How hard it rains is a strength of 0
+ * (light), 1 (medium) or 2 (heavy), and anything between as one shower eases into the next.
+ */
 export const SHOWER_CHANCES: [number, number] = [0.5, 0.35];
 
-/** How far the rain leans for each point of wind, sideways for each row down, and how far it leans at most. */
-export const RAIN_LEAN = 1 / 450;
-export const RAIN_LEAN_MOST = 0.4;
+/**
+ * How far the rain leans for each point of wind, sideways for each row down, and how far it leans at most (issue
+ * 272): about 22 degrees in a wind of 100, and 35 at most, so that it is clearly blown but never wild.
+ */
+export const RAIN_LEAN = 1 / 250;
+export const RAIN_LEAN_MOST = 0.7;
 /** How long a shower takes to come and go, in milliseconds: rain is seen about a third of the time. */
 const SHOWER_TIME = 14000;
 
 /** How far the rain leans in a wind: sideways for each row down, to the side the wind blows. */
-export const rainLean = (wind: number, each = RAIN_LEAN, most = RAIN_LEAN_MOST) =>
-  Math.max(-most, Math.min(most, wind * each));
+export const rainLean = (wind: number) => Math.max(-RAIN_LEAN_MOST, Math.min(RAIN_LEAN_MOST, wind * RAIN_LEAN));
 
 /** How much of the rain falls at a time, from 0 to 1: it comes and goes in showers. */
 export function rainLevel(seed: number, time: number) {
@@ -236,22 +237,14 @@ function drawRain(
 // How the storm moves (issue 272)
 
 /**
- * How the storm moves, while its looks are tried on the page #/storm: how fast the cloud drifts with the wind, in
- * rows of the original a second at a wind of 100 (0: still, painted with the sky, as in 0.84), how far the rain
- * leans with it (rainLean), and how hard it rains: in showers of drizzle as in 0.84 ("now"), always at one strength,
- * or in showers of each strength by chance. pace makes the showers come and go faster, to see them on the page.
+ * How fast the cloud drifts, in rows of the original a second for a wind of 100: slowly in a light wind (up to
+ * DRIFT_CALM), and faster in a wind of 100 and more, rising smoothly between them, so that it crosses a large field in
+ * about five minutes in a light wind and in about two in a strong one.
  */
-export interface StormMotion {
-  drift: number;
-  lean: number;
-  leanMost: number;
-  rain: "now" | RainStrength | "showers";
-  pace?: number;
-}
-
-/** The storm as it moves in 0.84: a still cloud, a drizzle in showers, leaning a little. */
-export const STORM_NOW: StormMotion = { drift: 0, lean: RAIN_LEAN, leanMost: RAIN_LEAN_MOST, rain: "now" };
-
+export const DRIFT_SLOW = 2;
+export const DRIFT_FAST = 5;
+export const DRIFT_CALM = 50;
+export const DRIFT_STRONG = 100;
 /** The cloud drifts at most as fast as in this wind, so that a strong wind does not tear it across the sky. */
 export const DRIFT_WIND_MOST = 250;
 /** How slowly the drift and the lean follow a change of the wind: about two thirds of the way in this many seconds. */
@@ -275,8 +268,10 @@ export interface StormFollow {
 }
 
 /** How fast the cloud drifts in a wind, in pixels of the field a second, to the side the wind blows. */
-export function driftSpeed(field: { height: number }, wind: number, drift: number, soft = false) {
+export function driftSpeed(field: { height: number }, wind: number, soft = false) {
   const blown = Math.max(-DRIFT_WIND_MOST, Math.min(DRIFT_WIND_MOST, wind));
+  const t = Math.min(1, Math.max(0, (Math.abs(blown) - DRIFT_CALM) / (DRIFT_STRONG - DRIFT_CALM)));
+  const drift = DRIFT_SLOW + (DRIFT_FAST - DRIFT_SLOW) * t * t * (3 - 2 * t);
   return (drift * rows(field) * blown * (soft ? SOFT_DRIFT : 1)) / 100;
 }
 
@@ -285,13 +280,12 @@ export function followStorm(
   follow: StormFollow | null,
   field: Pick<FieldState, "width" | "height" | "scenery">,
   wind: number,
-  motion: StormMotion,
   time: number,
   soft: boolean
 ): StormFollow {
   const seed = field.scenery?.seed ?? 0;
-  const speed = driftSpeed(field, wind, motion.drift, soft);
-  const lean = rainLean(wind, motion.lean, motion.leanMost);
+  const speed = driftSpeed(field, wind, soft);
+  const lean = rainLean(wind);
   if (!follow || follow.seed !== seed) {
     const offset = hash(seed, 0, 31) * field.width + (speed * time) / 1000;
     return { seed, offset: ((offset % field.width) + field.width) % field.width, speed, lean, at: time };
@@ -483,7 +477,7 @@ function drawStrikeLight(
   scale: number,
   x: number,
   level: number,
-  offset: number | null
+  offset: number
 ) {
   if (level <= 0.003 || typeof document === "undefined") return;
   if (!skyLight) {
@@ -505,7 +499,7 @@ function drawStrikeLight(
   context.drawImage(skyLight, 0, 0, field.width, field.height);
   context.restore();
   // The place of the cloud over the strike, where it has drifted to
-  const across = (((x - (offset ?? 0)) % field.width) + field.width) % field.width;
+  const across = (((x - offset) % field.width) + field.width) % field.width;
   const place = Math.min(FLASH_PLACES - 1, Math.max(0, Math.floor((across / field.width) * FLASH_PLACES)));
   drawCloudLight(context, field, scale, place, level, offset);
 }
@@ -514,11 +508,12 @@ function drawStrikeLight(
 export const SOFT_LIGHT = 0.2;
 
 /**
- * Draws what moves in a storm under the tanks: the cloud as it drifts, the flashes inside it, the light of the
- * strikes, and the rain. time is Date.now(), so that every screen sees the same; now is performance.now(), the clock
- * of the beams. follow is where the cloud and the lean were in the frame before (followStorm), and the new one is
- * given back. With soft (prefers-reduced-motion) the cloud drifts slower, the flashes are dim and rare, the rain
- * sparse and slow, and the light of a strike a fifth as strong, without flicker.
+ * Draws what moves in a storm under the tanks: the cloud as it drifts with the wind, the flashes inside it, the light
+ * of the strikes, and the rain in showers that lean with the wind. time is Date.now(), so that every screen sees the
+ * same; now is performance.now(), the clock of the beams. follow is where the cloud and the lean of the rain were in
+ * the frame before (followStorm), and the new one is given back. With soft (prefers-reduced-motion) the cloud drifts
+ * slower, the flashes are dim and rare, the rain sparse and slow, and the light of a strike a fifth as strong,
+ * without flicker.
  */
 export function drawStorm(
   context: CanvasRenderingContext2D,
@@ -530,32 +525,21 @@ export function drawStorm(
   wind: number,
   scale: number,
   soft: boolean,
-  motion: StormMotion = STORM_NOW,
   follow: StormFollow | null = null
 ): StormFollow | null {
   if (field.scenery?.sky !== "storm") return null;
   const seed = field.scenery.seed;
-  const moved = followStorm(follow, field, wind, motion, time, soft);
-  const offset = motion.drift > 0 ? moved.offset : null;
-  if (offset !== null) {
-    const painted = cloudPicture(seed, field.width * scale, field.height * scale, true);
-    if (painted) drawWrapped(context, painted.cloud, offset, scale);
-  }
+  const moved = followStorm(follow, field, wind, time, soft);
+  const painted = cloudPicture(seed, field.width * scale, field.height * scale);
+  if (painted) drawWrapped(context, painted.cloud, moved.offset, scale);
   const flash = cloudFlash(seed, time, soft);
-  if (flash) drawCloudLight(context, field, scale, flash.place, flash.level, offset);
+  if (flash) drawCloudLight(context, field, scale, flash.place, flash.level, moved.offset);
   for (const beam of beams) {
     // The sky is lit by the return stroke, not by the faint leader before it
     if (!beam.lightning || now - beam.at < LEADER) continue;
     const level = boltLevel(now - beam.at, strikeTime, strokesOf(beam), soft) * (soft ? SOFT_LIGHT : 0.9);
-    drawStrikeLight(context, field, scale, beam.x1, level, offset);
+    drawStrikeLight(context, field, scale, beam.x1, level, moved.offset);
   }
-  const showers = time * (motion.pace ?? 1);
-  const [level, strength] =
-    motion.rain === "now"
-      ? [rainLevel(seed, time), 0]
-      : motion.rain === "showers"
-        ? [rainLevel(seed, showers), showerStrength(seed, showers)]
-        : [1, STRENGTHS[motion.rain]];
-  drawRain(context, field, time, moved.lean, level, strength, scale, soft);
+  drawRain(context, field, time, moved.lean, rainLevel(seed, time), showerStrength(seed, time), scale, soft);
   return moved;
 }
