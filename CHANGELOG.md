@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.112.0 – 2026-12-15
+
+### Changed
+
+- The pale ground is now limestone in beds and blocks, the brown ground earth full of stones, and the salmon ground sand with the ripples of the wind, each still in its colour of the original and lit by the sky. They sharpen in the first second of a round. The greens, the mountains and the Cavern are as before.
+
 ## 0.111.0 – 2026-12-15
 
 ### Changed
