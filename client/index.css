@@ -4173,49 +4173,239 @@ select option,
   }
 }
 
-/* Held sideways: the panel is narrow and as high as the screen. The name of a value is above the value, and the
-   rows are as low as a thumb allows, so that as much as can be is in sight at once. */
+/* The two pages of the panel of a phone held sideways, and the Say that is a button there: nowhere else */
+.bar__pages,
+.say__button {
+  display: none;
+}
+
+.bar__armed {
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: 0.4em;
+  border-radius: 50%;
+  background: var(--ui-accent);
+}
+
+/* Held sideways: the panel is narrow and as high as the screen, and has two pages (#325): the aim, the weapon and FIRE,
+   or everything else. The name, the turn and the keys of the pages are on both. So all there is to own has its place
+   without a scroll, down to 320 px of height. */
 @media (orientation: landscape) and (max-height: 500px) and (min-width: 520px) {
   .controller.online {
-    --touch: 2.75rem;
+    --touch: clamp(2.75rem, 11.5dvh, 3rem);
   }
 
   .controller.online .bar {
-    gap: 0.3rem;
-    padding-top: max(0.3rem, env(safe-area-inset-top));
-    padding-right: calc(0.35rem + var(--solo-right));
-    font-size: 0.9375rem;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    padding-top: max(0.25rem, env(safe-area-inset-top));
+    padding-right: calc(0.25rem + var(--solo-right));
+    border-bottom: 0;
+    font-size: 0.875rem;
   }
 
-  .controller.online .bar .fire {
-    min-height: calc(var(--touch) + 0.125rem);
+  /* What is on the other page. Its dialogs stay: the Inventory opens by itself in the Auto Defense turn, and is not
+     closed by a page that turns back */
+  .controller.online .bar:not(.bar--more) .bar__aim > :is(.move, .guidance, .button:not(.fire)),
+  .controller.online .bar:not(.bar--more) .bar__aim > .gear > :not(.ask),
+  .controller.online .bar:not(.bar--more) > .bar__tools > :not(.ask),
+  .controller.online .bar--more .bar__aim > :is(.bar__group:not(.move), .arms, .fire) {
+    display: none;
   }
 
-  .controller.online .bar .button--small,
-  .controller.online .bar .guidance .weapon__select,
-  .controller.online .bar__tools .button {
-    min-height: 2.125rem;
-  }
-
-  .controller.online .bar .move .bar__step {
-    min-height: 2.25rem;
-  }
-
-  .controller.online .bar .gear .bar__value {
-    flex: none;
-    font-size: 0.8125rem;
+  .controller.online .bar:not(.bar--more) :is(.gear, .bar__tools) {
+    display: contents;
   }
 
   .controller.online .bar > .bar__status,
   .controller.online .bar > .bar__turn {
+    grid-column: 1 / -1;
     line-height: 1.15;
+  }
+
+  .controller.online .bar > .bar__status {
+    justify-content: space-between;
+  }
+
+  /* As high with one line as with two: a long text goes on to the next line, and the keys under it stay where they are */
+  .controller.online .bar > .bar__turn {
+    display: block;
+    align-content: center;
+    min-height: 2.5rem;
+    padding: 0.25rem;
+    overflow: visible;
+    line-height: 1.1;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .controller.online .bar__group {
+    gap: 0.25rem;
+  }
+
+  .controller.online .bar .bar__step {
+    width: 2.75rem;
   }
 
   .controller.online .bar .bar__value {
     flex-direction: column;
+    justify-content: center;
     gap: 0;
     line-height: 1.15;
   }
+
+  /* The weapon on two lines: its picture and how many there are, and under them its name, which is never cut */
+  .controller.online .bar .arms__button {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.1rem 0.25rem;
+    min-height: 3.25rem;
+    padding: 0.2rem 0.5rem;
+  }
+
+  .controller.online .bar .arms__button .arms__name {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    text-align: center;
+  }
+
+  .controller.online .bar .arms__button .arms__left {
+    text-align: left;
+  }
+
+  .controller.online .bar .fire {
+    min-height: 3.5rem;
+  }
+
+  /* FIRE tells on it why it cannot be pressed, e.g. "Choose a target" */
+  .controller.online .bar .fire:disabled {
+    font-size: 0.9375rem;
+    line-height: 1.1;
+    white-space: normal;
+  }
+
+  .controller.online .bar--more .move {
+    order: 2;
+  }
+
+  .controller.online .bar--more .guidance {
+    order: 3;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  /* Contact and the Inventory share a row, with what is left of the shield over the Inventory */
+  .controller.online .bar--more .bar__aim > .button,
+  .controller.online .bar--more .bar__aim > .gear {
+    order: 4;
+    align-self: end;
+  }
+
+  .controller.online .bar--more .bar__aim > .button:has(+ .gear),
+  .controller.online .bar--more .bar__aim > .button + .gear {
+    grid-column: auto;
+  }
+
+  .controller.online .bar--more .bar__aim > .button + .gear {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.125rem;
+  }
+
+  .controller.online .bar .gear .bar__value {
+    flex: none;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 0.35em;
+    font-size: 0.8125rem;
+  }
+
+  .controller.online .bar :is(.bar__aim, .bar__aim > .gear, .bar__tools) > .button--small,
+  .controller.online .bar .guidance .weapon__select,
+  .controller.online .bar__tools > .button,
+  .controller.online .bar__pages > .button {
+    min-height: 2.125rem;
+    padding: 0.15rem 0.25rem;
+    font-size: 0.875rem;
+  }
+
+  /* "Contact × 25" in half a row */
+  .controller.online .bar--more .bar__aim > .button:has(+ .gear) {
+    padding-inline: 0;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+
+  /* The small keys are one row. The sound is in the System menu */
+  .controller.online .bar--more > .bar__tools {
+    grid-template-columns: none;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 0.25rem;
+  }
+
+  .controller.online .bar__tools .sound {
+    display: none;
+  }
+
+  .controller.online .bar__tools .say__button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* What is said is written over the round, from Say among the small keys */
+  .controller.online .online__rest {
+    display: none;
+  }
+
+  .controller.online .bar__pages {
+    display: flex;
+    grid-column: 2;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    padding-right: calc(0.25rem + var(--solo-right));
+    padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
+    background: var(--ui-face-flat);
+  }
+
+  .controller.online .bar__pages > .button {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+  }
+}
+
+/* On the lowest phones the rows are closer together, so that the guidance and its target fit with the rest */
+@media (orientation: landscape) and (max-height: 345px) and (min-width: 520px) {
+  .controller.online .bar {
+    gap: 0.1875rem;
+    padding-block: max(0.1875rem, env(safe-area-inset-top)) 0;
+  }
+
+  .controller.online .bar :is(.bar__aim, .bar__aim > .gear, .bar__tools) > .button--small,
+  .controller.online .bar .guidance .weapon__select,
+  .controller.online .bar__tools > .button,
+  .controller.online .bar__pages > .button {
+    min-height: 2rem;
+  }
+
+  .controller.online .bar .fire {
+    min-height: 3.125rem;
+  }
+}
+
+/* Written at the top of the screen: the keyboard of a phone takes the rest */
+.ask--top {
+  align-items: flex-start;
+}
+
+.ask--top .say {
+  max-width: none;
+  margin: 0;
 }
 
 /* Held sideways there is little height: the list of the weapons takes nearly all of it, in two columns */
@@ -4380,6 +4570,35 @@ select option,
 
   .view.controller--playing > .say {
     margin-top: 0.5rem;
+  }
+}
+
+/* On the lowest of them FIRE ended under the edge of the screen (#325): the rows are closer together */
+@media (orientation: landscape) and (max-height: 345px) and (min-width: 520px) {
+  .app:has(.controller--playing) {
+    padding-block: 0.25rem;
+  }
+
+  .view.controller--playing {
+    row-gap: 0.15rem;
+    padding-block: 0.25rem;
+  }
+
+  .view.controller--playing .fire {
+    padding: 0.4rem;
+  }
+}
+
+/* In half of a narrow screen the name of the weapon has the room of the word before it, and is not cut */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 520px) and (max-width: 700px) {
+  .view.controller--playing .arms > .weapon__label {
+    display: none;
+  }
+
+  /* And the name of the one who aims stays on one row */
+  .view.controller--playing .controller__turn {
+    padding-inline: 0.4rem;
+    font-size: 0.875rem;
   }
 }
 
@@ -4732,6 +4951,167 @@ select option,
     grid-area: settings;
     min-height: 0;
     margin-top: 0;
+  }
+}
+
+/* Held sideways the settings were a box as high as their tabs, with the button that starts the game over them (#325).
+   The page is as high as the screen: the name, the tanks and the button are a column at the left, and the settings have
+   the height beside it and scroll inside themselves */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 520px) {
+  .app:has(.settings__page) {
+    padding: max(0.4rem, env(safe-area-inset-top)) max(0.5rem, env(safe-area-inset-right))
+      max(0.4rem, env(safe-area-inset-bottom)) max(0.5rem, env(safe-area-inset-left));
+    gap: 0.4rem;
+  }
+
+  .view:has(.settings__page) {
+    display: flex;
+    flex-flow: row wrap;
+    align-content: flex-start;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    box-sizing: border-box;
+    max-width: none;
+    height: 100%;
+    margin: 0;
+    padding: 0.5rem;
+  }
+
+  .view:has(.settings__page) > * {
+    flex: 1 1 100%;
+    margin: 0;
+  }
+
+  .view:has(.settings__page) > h2,
+  .view:has(.settings__page) > .view__back {
+    flex: none;
+  }
+
+  .view:has(.settings__page) h2 {
+    margin: 0;
+    font-size: 1.1rem;
+  }
+
+  .view:has(.settings__page) .lobby__top .view__back,
+  .view:has(.settings__page) > .view__back .button {
+    padding: 0.3rem 0.6rem;
+    font-size: 0.875rem;
+  }
+
+  /* It is the last in its page, and beside the name of the page here */
+  .view:has(.settings__page) > form {
+    display: grid;
+    flex: 1 1 100%;
+    grid-template-areas:
+      "choices settings"
+      "start settings";
+    grid-template-columns: minmax(11.5rem, 15rem) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    order: 1;
+    gap: 0.5rem 0.75rem;
+    max-width: none;
+    /* What the name of the page leaves */
+    height: calc(100% - 2.4rem);
+  }
+
+  .view:has(.settings__page) > .ad {
+    display: none;
+  }
+
+  .view:has(.settings__page) .setup__choices {
+    grid-area: choices;
+    gap: 0.4rem;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  :root .view:has(.settings__page) .setup__start {
+    position: static;
+    grid-area: start;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .view:has(.settings__page) .setup__start .note {
+    font-size: 0.6875rem;
+  }
+
+  .view:has(.settings__page) .setup__start .button--primary {
+    width: 100%;
+    padding: 0.6rem 0.4rem;
+    font-size: 0.9375rem;
+  }
+
+  .view:has(.settings__page) .screen__controls {
+    display: flex;
+    flex-direction: column;
+    grid-area: settings;
+    gap: 0.4rem;
+    min-height: 0;
+    margin: 0;
+  }
+
+  .view:has(.settings__page) .settings {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+    max-width: none;
+  }
+
+  .view:has(.settings__page) .settings__tabs {
+    flex: none;
+    gap: 0 0.1rem;
+    padding: 0;
+  }
+
+  .view:has(.settings__page) .settings__tab {
+    padding: 0.35rem 0.5rem;
+    font-size: 0.8125rem;
+  }
+
+  .view:has(.settings__page) .settings__page {
+    flex: 1 1 0;
+    gap: 0.6rem;
+    min-height: 0;
+    padding: 0.6rem;
+    overflow-y: auto;
+    scrollbar-color: var(--metal-dark) transparent;
+    scrollbar-width: thin;
+  }
+
+  .view:has(.settings__page) .setup__choices > input {
+    padding: 0.35rem 0.6rem;
+  }
+
+  /* Three tanks on a row, small enough for the two rows to be in sight */
+  .view:has(.settings__page) .tank-picker {
+    gap: 0.3rem;
+    margin: 0;
+  }
+
+  .view:has(.settings__page) .tank-picker .tank-picker__types {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.25rem;
+  }
+
+  .view:has(.settings__page) .tank-picker .tank-picker__type {
+    min-width: 0;
+    padding: 0.2rem 0.1rem;
+    font-size: 0.6875rem;
+  }
+
+  .view:has(.settings__page) .tank-picker .tank-picker__type canvas {
+    max-width: 100%;
+    height: 1.75rem;
   }
 }
 

@@ -45,8 +45,6 @@ interface Props {
    * is the one heard.
    */
   volumeOf?: "volume" | "castVolume";
-  /** More to do, after the rest of the list. */
-  children?: React.ReactNode;
 }
 
 const QUESTIONS: Record<Exclude<MenuStep, "menu" | "reassign">, { title: string; text: string; yes: string }> = {
@@ -77,8 +75,7 @@ export default function SystemMenu({
   compact = false,
   className,
   opener,
-  volumeOf = "volume",
-  children
+  volumeOf = "volume"
 }: Props) {
   const [step, setStep] = useState<MenuStep | null>(null);
   const sound = useSound();
@@ -219,7 +216,6 @@ export default function SystemMenu({
                 onChange={(volume) => setSound({ [volumeOf]: volume })}
               />
               <ThemeButton className="system__theme" row />
-              {children}
             </div>
             <div className="ask__answers">
               <button type="button" className="button" ref={safe} onClick={close}>

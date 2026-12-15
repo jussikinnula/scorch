@@ -26,7 +26,7 @@ import FullScreenButton from "../components/FullScreenButton";
 import LeaveButton from "../components/LeaveButton";
 import MoveControl from "../components/MoveControl";
 import PlayerList from "../components/PlayerList";
-import SayControl from "../components/SayControl";
+import SayControl, { SayButton } from "../components/SayControl";
 import Shop from "../components/Shop";
 import DefenseNotice from "../components/DefenseNotice";
 import Standings, { gameOutcome, rankOf, resultPlayers } from "../components/Standings";
@@ -39,8 +39,6 @@ import { useBubbles } from "../hooks/useBubbles";
 import { useCountdown } from "../hooks/useCountdown";
 import { useThrottled } from "../hooks/useThrottled";
 import { useForAWhile } from "../hooks/useForAWhile";
-import { useSidewaysLayout } from "../sidewaysTrial";
-import SidewaysRound, { SidewaysSwitch } from "./SidewaysRound";
 import { leaveNotice, RESTARTED } from "../notice";
 import { navigate } from "../routes";
 import { Ending, trackOf } from "../sound/music";
@@ -137,7 +135,6 @@ export default function Controller({
     barHeight?: number;
   } | null>(null);
   const aimBar = useRef<HTMLDivElement>(null);
-  const sideways = useSidewaysLayout();
   // The turns of the classic mode: whose it is, and how long that player still has
   const turn = state?.turn ?? null;
   const myTurn = turn !== null && turn.player === self && turn.time > 0;
@@ -150,6 +147,13 @@ export default function Controller({
   const acting = myTurn || setting;
   // The Auto Defense turn at the start of a round: its owners put up their shields, all at once, before the first shot
   const defense = state?.defense ?? null;
+  // Held sideways the panel of a round has two pages (#325): the aim, the weapon and FIRE, or everything else. It turns
+  // back by itself when the turn of the player is over, and with a new round. Not when the turn begins: a key would
+  // come under the finger of a player who is choosing something on the other page
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    if (!acting) setMore(false);
+  }, [acting, state?.round]);
   const defending = defense !== null && self !== null && defense.owners.includes(self) && !defense.done.includes(self);
   const turnTime = useCountdown(defense ? defense.time : turn ? turn.time : volley ? volley.time : null, state);
   const shopTime = useCountdown(state?.shop ? state.shop.time : null, state);
@@ -678,198 +682,29 @@ export default function Controller({
     // A round of an online game, as in the original: a narrow bar with what the player needs to aim
     // and fire, and the playing field under it with the rest of the window
     const name = (id: number) => state.players.find((player) => player.id === id)?.name ?? "?";
-    const statusPart = (
-      <div className="bar__status">
-        <h2 className="bar__name" style={{ color: playerColor(me.id) }}>
-          {me.name}
-        </h2>
-        <p className="bar__max">
-          Max: <span className="bar__digits bar__digits--4">{energy * 10}</span>
-          <span className="visually-hidden" aria-label="Energy">
-            {energy}
-          </span>
-        </p>
-        <Wind wind={state.wind} className="visually-hidden" />
-      </div>
-    );
-    const weaponPart = weapons && (
-      <WeaponControl selected={weapons.selected} counts={weapons.counts} onSelect={chooseWeapon} time={myTime} />
-    );
-    const guidancePart = weapons && (
-      <GuidanceControl
-        compact
-        pointing
-        counts={weapons.counts}
-        selected={armed}
-        target={aimedAt}
-        targets={targets}
-        onSelect={chooseGuidance}
-        onTarget={setTarget}
-      />
-    );
-    const gearPart = weapons && (
-      <GearControl
-        compact
-        counts={weapons.counts}
-        energy={energy}
-        shield={shield}
-        onUse={useItem}
-        onLower={lowerShield}
-        parachutes={weapons.parachutes}
-        onParachutes={setParachutes}
-        disabled={!canUseNow}
-        opener={openInventory}
-        closer={closeInventory}
-        notice={defending ? defenseNotice("inventory") : undefined}
-        time={myTime}
-        onOpenChange={setInventoryOpen}
-      />
-    );
-    const movePart = mobile && fuel > 0 && (
-      <MoveControl fuel={fuel} disabled={!canMoveNow} active={isMoving} onMove={moveTank} />
-    );
-    const firePart = (
-      <FireControl
-        reloadedAt={reload.until}
-        reloadTime={reload.time}
-        waiting={waiting}
-        {...(defending ? { label: "Done", onFire: done } : { onFire: fire })}
-      />
-    );
-    const turnPart = (
-      <>
-        {state.settings.turns === "classic" && (
-          <p
-            className={`bar__turn${myTurn || defending ? " bar__turn--mine" : ""}${hurried ? " bar__turn--hurry" : ""}`}
-            role="status"
-            aria-label="Turn"
-            hidden={(!turn && !defense) || result !== null}
-          >
-            {defense ? (
-              defenseText
-            ) : turn && myTurn ? (
-              withClock("Your turn")
-            ) : (
-              <span className="bar__turn-text">
-                {turn
-                  ? turn.player === me.id
-                    ? "Your shot is on its way"
-                    : `${name(turn.player)} is aiming`
-                  : "\u00a0"}
-              </span>
-            )}
-          </p>
-        )}
-        {synchronous && (
-          <p
-            className={`bar__turn${setting || defending ? " bar__turn--mine" : ""}${hurried ? " bar__turn--hurry" : ""}`}
-            role="status"
-            aria-label="Turn"
-            hidden={state.phase !== "playing" || result !== null}
-          >
-            {defense ? defenseText : volleyText}
-          </p>
-        )}
-        {/* The live mode has no turns: only the Auto Defense turn is told */}
-        {state.settings.turns === "live" && defense && (
-          <p
-            className={`bar__turn${defending ? " bar__turn--mine" : ""}`}
-            role="status"
-            aria-label="Turn"
-            hidden={result !== null}
-          >
-            {defenseText}
-          </p>
-        )}
-      </>
-    );
-    const fieldPart = (
-      <div className="online__field">
-        {field?.(targeting)}
-        <SidewaysSwitch layout={sideways} />
-        {/* The open inventory of an owner has the prompt of the Auto Defense turn itself */}
-        {!result && energy > 0 && !(defending && inventoryOpen) && defenseNotice("field")}
-        {notice !== null && (
-          <p className="online__notice" role="status">
-            {notice}
-          </p>
-        )}
-        {destroyedNote && (
-          <p className="online__eliminated" role="status">
-            Your tank was destroyed.{fastForward && " Fast-forwarding the rest of the round."}
-          </p>
-        )}
-        {result && (
-          <div className="online__result" role="alert">
-            <p>
-              {roundResult(result)}{" "}
-              {state.round < state.settings.rounds ? "The next round starts in a moment." : "That was the last round."}
-            </p>
-            <Standings players={state.players} scoring={scoring} self={me.id} teams={teams} />
-          </div>
-        )}
-      </div>
-    );
-    // The trial of the layouts of a phone held sideways (issue 325)
-    if (sideways > 0 && aim) {
-      const aimPart = (part: "power" | "angle") => (
-        <AimBar
-          part={part}
-          angle={aim.angle}
-          power={aim.power}
-          maxPower={energy * 10}
-          disabled={energy <= 0 || result !== null || amReady}
-          onChange={changeAim}
-        />
-      );
-      return (
-        <SidewaysRound
-          layout={sideways}
-          solo={Boolean(localPlayerKey)}
-          inert={energy <= 0 || result !== null}
-          acting={acting || defending}
-          status={statusPart}
-          turn={turnPart}
-          power={aimPart("power")}
-          angle={aimPart("angle")}
-          weapon={weaponPart}
-          guidance={guidancePart}
-          contact={<ContactControl count={triggers} armed={triggered} onArm={setContact} />}
-          gear={gearPart}
-          move={movePart}
-          fire={firePart}
-          field={fieldPart}
-          menu={(children) => (
-            <SystemMenu
-              compact
-              onClear={onClear}
-              onRetreat={retreat}
-              canRetreat={canRetreat}
-              onMassKill={massKill}
-              reassign={reassign}
-              opener={openMenu}
-            >
-              {children}
-            </SystemMenu>
-          )}
-          onLeave={leave}
-          onSay={(text) => api.send({ type: "say", text })}
-        />
-      );
-    }
     return (
       <section className={`controller online${localPlayerKey ? " online--solo" : ""}`}>
         <div
           ref={aimBar}
-          className="bar"
+          className={`bar${more ? " bar--more" : ""}`}
           style={
             result?.barHeight ? ({ "--round-bar-height": `${result.barHeight}px` } as React.CSSProperties) : undefined
           }
         >
           {/* As in the status bar of the original: the name in the colour of the tank, and the most power
               it can fire with, which is ten times its energy. The wind is written on the field. */}
-          {statusPart}
-
+          <div className="bar__status">
+            <h2 className="bar__name" style={{ color: playerColor(me.id) }}>
+              {me.name}
+            </h2>
+            <p className="bar__max">
+              Max: <span className="bar__digits bar__digits--4">{energy * 10}</span>
+              <span className="visually-hidden" aria-label="Energy">
+                {energy}
+              </span>
+            </p>
+            <Wind wind={state.wind} className="visually-hidden" />
+          </div>
           {aim && (
             <div className="bar__aim" inert={energy <= 0 || result !== null}>
               <AimBar
@@ -879,16 +714,100 @@ export default function Controller({
                 disabled={energy <= 0 || result !== null || amReady}
                 onChange={changeAim}
               />
-              {weaponPart}
-              {guidancePart}
+              {weapons && (
+                <WeaponControl
+                  selected={weapons.selected}
+                  counts={weapons.counts}
+                  onSelect={chooseWeapon}
+                  time={myTime}
+                />
+              )}
+              {weapons && (
+                <GuidanceControl
+                  compact
+                  pointing
+                  counts={weapons.counts}
+                  selected={armed}
+                  target={aimedAt}
+                  targets={targets}
+                  onSelect={chooseGuidance}
+                  onTarget={setTarget}
+                />
+              )}
               <ContactControl count={triggers} armed={triggered} onArm={setContact} />
               {/* Behind one button, as the inventory of the original: the bar stays a row */}
-              {gearPart}
-              {movePart}
-              {firePart}
+              {weapons && (
+                <GearControl
+                  compact
+                  counts={weapons.counts}
+                  energy={energy}
+                  shield={shield}
+                  onUse={useItem}
+                  onLower={lowerShield}
+                  parachutes={weapons.parachutes}
+                  onParachutes={setParachutes}
+                  disabled={!canUseNow}
+                  opener={openInventory}
+                  closer={closeInventory}
+                  notice={defending ? defenseNotice("inventory") : undefined}
+                  time={myTime}
+                  onOpenChange={setInventoryOpen}
+                />
+              )}
+              {mobile && fuel > 0 && (
+                <MoveControl fuel={fuel} disabled={!canMoveNow} active={isMoving} onMove={moveTank} />
+              )}
+              <FireControl
+                reloadedAt={reload.until}
+                reloadTime={reload.time}
+                waiting={waiting}
+                {...(defending ? { label: "Done", onFire: done } : { onFire: fire })}
+              />
             </div>
           )}
-          {turnPart}
+          {state.settings.turns === "classic" && (
+            <p
+              className={`bar__turn${myTurn || defending ? " bar__turn--mine" : ""}${hurried ? " bar__turn--hurry" : ""}`}
+              role="status"
+              aria-label="Turn"
+              hidden={(!turn && !defense) || result !== null}
+            >
+              {defense ? (
+                defenseText
+              ) : turn && myTurn ? (
+                withClock("Your turn")
+              ) : (
+                <span className="bar__turn-text">
+                  {turn
+                    ? turn.player === me.id
+                      ? "Your shot is on its way"
+                      : `${name(turn.player)} is aiming`
+                    : "\u00a0"}
+                </span>
+              )}
+            </p>
+          )}
+          {synchronous && (
+            <p
+              className={`bar__turn${setting || defending ? " bar__turn--mine" : ""}${hurried ? " bar__turn--hurry" : ""}`}
+              role="status"
+              aria-label="Turn"
+              hidden={state.phase !== "playing" || result !== null}
+            >
+              {defense ? defenseText : volleyText}
+            </p>
+          )}
+          {/* The live mode has no turns: only the Auto Defense turn is told */}
+          {state.settings.turns === "live" && defense && (
+            <p
+              className={`bar__turn${defending ? " bar__turn--mine" : ""}`}
+              role="status"
+              aria-label="Turn"
+              hidden={result !== null}
+            >
+              {defenseText}
+            </p>
+          )}
           {/* Leaving, the whole screen and the sound: small pictures at the end of the bar, so that no
               bar under the field takes its room */}
           <div className="bar__tools">
@@ -904,10 +823,54 @@ export default function Controller({
             <LeaveButton compact onLeave={leave} />
             <FullScreenButton />
             <SoundControls compact />
+            {!localPlayerKey && <SayButton onSay={(text) => api.send({ type: "say", text })} />}
           </div>
         </div>
+        {/* Only on a phone held sideways (index.css) */}
+        <div className="bar__pages" role="group" aria-label="Page of the controls">
+          {[false, true].map((page) => (
+            <button
+              key={String(page)}
+              type="button"
+              className={`button button--small${more === page ? " button--chosen" : ""}`}
+              aria-pressed={more === page}
+              onClick={() => setMore(page)}
+            >
+              {page ? "More" : "Aim"}
+              {/* What is armed for the next shot is on the other page */}
+              {page && !more && (armed !== null || triggered) && (
+                <span className="bar__armed" role="img" aria-label="Something is armed for the next shot" />
+              )}
+            </button>
+          ))}
+        </div>
         {/* The standings of a round that is over are laid over the field: nothing under it moves */}
-        {fieldPart}
+        <div className="online__field">
+          {field?.(targeting)}
+          {/* The open inventory of an owner has the prompt of the Auto Defense turn itself */}
+          {!result && energy > 0 && !(defending && inventoryOpen) && defenseNotice("field")}
+          {notice !== null && (
+            <p className="online__notice" role="status">
+              {notice}
+            </p>
+          )}
+          {destroyedNote && (
+            <p className="online__eliminated" role="status">
+              Your tank was destroyed.{fastForward && " Fast-forwarding the rest of the round."}
+            </p>
+          )}
+          {result && (
+            <div className="online__result" role="alert">
+              <p>
+                {roundResult(result)}{" "}
+                {state.round < state.settings.rounds
+                  ? "The next round starts in a moment."
+                  : "That was the last round."}
+              </p>
+              <Standings players={state.players} scoring={scoring} self={me.id} teams={teams} />
+            </div>
+          )}
+        </div>
         {/* What is said goes under the field in an online game; single player has no one to talk to */}
         {!localPlayerKey && (
           <div className="online__rest">

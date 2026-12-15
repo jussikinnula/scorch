@@ -93,6 +93,62 @@ describe("a phone held upright (#324)", () => {
   });
 });
 
+describe("a phone held sideways (#325)", () => {
+  const LOW = "@media (orientation: landscape) and (max-height: 500px)";
+  const SIDEWAYS = `${LOW} and (min-width: 520px)`;
+  const hidden = /display: none;/;
+
+  it("gives the panel of a round two pages: the shot, or everything else", () => {
+    const aim = ".controller.online .bar:not(.bar--more)";
+    // On the page of the shot only the dialogs of the rest are there: the Inventory opens by itself in Auto Defense
+    expect(ruleIn(SIDEWAYS, `${aim} .bar__aim > :is(.move, .guidance, .button:not(.fire))`)).toMatch(hidden);
+    expect(ruleIn(SIDEWAYS, `${aim} .bar__aim > .gear > :not(.ask)`)).toMatch(hidden);
+    expect(ruleIn(SIDEWAYS, `${aim} > .bar__tools > :not(.ask)`)).toMatch(hidden);
+    expect(
+      ruleIn(SIDEWAYS, ".controller.online .bar--more .bar__aim > :is(.bar__group:not(.move), .arms, .fire)")
+    ).toMatch(hidden);
+    // The keys of the pages are under the panel and not in it: they never scroll away
+    expect(ruleIn(SIDEWAYS, ".controller.online .bar__pages")).toMatch(/display: flex;/);
+    // Nowhere else are there pages, and what is said has a row of its own
+    expect(css).toMatch(/^\.bar__pages,\n\.say__button \{\s*display: none;/m);
+    expect(ruleIn(SIDEWAYS, ".controller.online .online__rest")).toMatch(hidden);
+  });
+
+  it("lets the text of the turn go on to a second line, over nothing else and with room for it always", () => {
+    const turn = ruleIn(SIDEWAYS, ".controller.online .bar > .bar__turn");
+    expect(turn).toMatch(/white-space: normal;/);
+    // A row that cuts may be squeezed flat when the panel is full: it was, and covered Max and Power
+    expect(turn).toMatch(/overflow: visible;/);
+    // Two lines of 0.875rem and the padding
+    expect(Number(/min-height: ([\d.]+)rem;/.exec(turn)![1])).toBeGreaterThanOrEqual(2 * 0.875 * 1.1 + 0.5);
+  });
+
+  it("writes the name of the weapon on a line of its own, so that it is not cut", () => {
+    expect(ruleIn(SIDEWAYS, ".controller.online .bar .arms__button .arms__name")).toMatch(
+      /grid-row: 2;\s*grid-column: 1 \/ -1;/
+    );
+  });
+
+  it("keeps the keys of the aim large enough for a thumb", () => {
+    expect(ruleIn(SIDEWAYS, ".controller.online")).toMatch(/--touch: clamp\(2\.75rem, /);
+  });
+
+  it("never lets a dialog be higher than the screen: it scrolls inside itself", () => {
+    const plate = ruleIn(LOW, ".ask__plate");
+    expect(plate).toMatch(/max-height: 100%;/);
+    expect(plate).toMatch(/overflow-y: auto;/);
+  });
+
+  it("puts the settings of a game beside the button that starts it, which covers none of them", () => {
+    const form = ruleIn(SIDEWAYS, ".view:has(.settings__page) > form");
+    expect(form).toMatch(/"choices settings"\s*"start settings"/);
+    expect(ruleIn(SIDEWAYS, ":root .view:has(.settings__page) .setup__start")).toMatch(/position: static;/);
+    const page = ruleIn(SIDEWAYS, ".view:has(.settings__page) .settings__page");
+    expect(page).toMatch(/min-height: 0;/);
+    expect(page).toMatch(/overflow-y: auto;/);
+  });
+});
+
 describe("the layout of the pages", () => {
   it("writes the pages in Oxanium, with the font of the original behind it for the arrows it lacks", () => {
     const root = /:root \{[^}]*font-family: ([^;]*);/g;

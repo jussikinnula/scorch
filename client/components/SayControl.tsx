@@ -1,4 +1,4 @@
-import React, { FormEvent, useEffect, useState } from "react";
+import React, { FormEvent, useEffect, useRef, useState } from "react";
 
 import { MAX_SAY_LENGTH, SAY_INTERVAL } from "../../shared/protocol";
 
@@ -41,5 +41,60 @@ export default function SayControl({ onSay }: Props) {
         Say
       </button>
     </form>
+  );
+}
+
+/**
+ * Say behind a button, for where there is no room to write: it opens over the round, and closes when the text has been
+ * said. At the top of the screen, as the keyboard of a phone takes the rest.
+ */
+export function SayButton({ onSay }: Props) {
+  const [open, setOpen] = useState(false);
+  const plate = useRef<HTMLDivElement>(null);
+
+  // While it is open the keys of the game do nothing, and Escape closes it
+  useEffect(() => {
+    if (!open) return;
+    plate.current?.querySelector("input")?.focus({ preventScroll: true });
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      setOpen(false);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [open]);
+
+  return (
+    <>
+      <button
+        type="button"
+        className="button button--small say__button"
+        aria-label="Say something to the others"
+        onClick={() => setOpen(true)}
+      >
+        Say
+      </button>
+      {open && (
+        <div className="ask ask--top" onClick={() => setOpen(false)}>
+          <div
+            ref={plate}
+            className="ask__plate"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Say something to the others"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <SayControl
+              onSay={(text) => {
+                const said = onSay(text);
+                if (said) setOpen(false);
+                return said;
+              }}
+            />
+          </div>
+        </div>
+      )}
+    </>
   );
 }
