@@ -77,6 +77,38 @@ const WHINE_PITCH = 2300;
 const WHINE_VOLUME = 0.06;
 const WHINE_ECHO = [0.09, 0.4] as const;
 
+/**
+ * The trial of explosions that are not alike (issue 290, the hidden page #/sounds): what is drawn by chance for each.
+ * - now: nothing, as it is.
+ * - crackle: one of the crackles, over the blast as it is.
+ * - blast: one of the crackles and one of the blasts.
+ * - mixed: two of the crackles, one after the other, and one of the blasts.
+ */
+export type ExplosionTrial = "now" | "crackle" | "blast" | "mixed";
+
+/** The crackles that can follow a blast, and how loud each is: made about as loud as each other (measured). */
+export const CRACKLES = { gravel: 0.3, stones: 1.5, pops: 0.45, shards: 0.75, rain: 0.22 };
+export type Crackle = keyof typeof CRACKLES;
+
+/** The blasts, and how loud each is: made about as loud as each other (measured). */
+export const BLASTS = { plain: 0.92, sharp: 1.02, deep: 0.62, double: 0.5, rolling: 0.92 };
+export type Blast = keyof typeof BLASTS;
+
+/** What was drawn for an explosion, for the trial page to tell. */
+export interface Drawn {
+  blast: Blast;
+  crackles: Crackle[];
+}
+
+/** One of some things by chance, but not one that was just drawn: so that no two in a row are alike. */
+export function draw<Thing>(things: readonly Thing[], not: readonly Thing[] = [], random: () => number = Math.random) {
+  const left = things.filter((thing) => !not.includes(thing));
+  return left[Math.min(left.length - 1, Math.floor(random() * left.length))];
+}
+
+/** A number between two, by chance. */
+const between = (least: number, most: number) => least + (most - least) * Math.random();
+
 type AudioContextClass = typeof AudioContext;
 
 /** The sounds that go on for as long as what makes them: a roller that rolls, and the heads of a digger that dig. */
@@ -171,6 +203,14 @@ export class Effects {
   private flying: { oscillator: OscillatorNode; gain: GainNode } | null = null;
   /** The sounds that go on now, one of each however many make it. */
   private held = new Map<HeldSound, Held>();
+  /** What is drawn by chance for each explosion (issue 290), and what was drawn for the last one. */
+  private trial: ExplosionTrial = "now";
+  private drawn: Drawn = { blast: "plain", crackles: [] };
+
+  /** Which trial of explosions that are not alike is heard, from the page #/sounds. */
+  setTrial(trial: ExplosionTrial) {
+    this.trial = trial;
+  }
 
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
@@ -401,6 +441,13 @@ export class Effects {
    * the more debris there is.
    */
   explode(radius: number) {
+    if (this.trial !== "now") {
+      const blast = this.trial === "crackle" ? "plain" : draw(Object.keys(BLASTS) as Blast[], [this.drawn.blast]);
+      const first = draw(Object.keys(CRACKLES) as Crackle[], this.drawn.crackles);
+      const crackles = this.trial === "mixed" ? [first, draw(Object.keys(CRACKLES) as Crackle[], [first])] : [first];
+      this.explodeAs(radius, { blast, crackles });
+      return;
+    }
     const audio = this.audio();
     if (!audio) return;
     const { context, out } = audio;
@@ -415,6 +462,197 @@ export class Effects {
     sound.made(this.tone(context, input, "sine", 60 - 20 * size, 30, now, time * 0.9, 0.7), now + time * 0.9);
     this.debris(context, sound, now + 0.02, time * 0.8, 10 + Math.round(18 * size), 0.25);
     sound.done();
+  }
+
+  /** What was drawn for the last explosion of a trial. */
+  lastDrawn(): Drawn {
+    return this.drawn;
+  }
+
+  /**
+   * An explosion with a blast and crackles that are told (issue 290). The blast has the tail of echoes, and the crackles
+   * do not: so short echoes ring each bit of them at the same pitch, and make them all sound alike.
+   */
+  explodeAs(radius: number, drawn: Drawn) {
+    this.drawn = drawn;
+    const audio = this.audio();
+    if (!audio) return;
+    const { context, out } = audio;
+    const now = context.currentTime;
+    const size = Math.min(1, Math.max(0, (radius - 10) / 140));
+    const blast = voice(context, out, EXPLOSION_LEVEL * BLASTS[drawn.blast], true);
+    this.blast(context, blast, drawn.blast, now, size);
+    blast.done();
+    let at = now + 0.06;
+    for (const crackle of drawn.crackles) {
+      const time = (0.55 + 0.75 * size) * between(0.8, 1.25);
+      // The larger the explosion, the louder, as its blast is; and of two, each a little softer
+      const level = CRACKLES[crackle] * (0.75 + 1.1 * size) * (drawn.crackles.length > 1 ? 0.85 : 1);
+      const sound = voice(context, out, EXPLOSION_LEVEL * level, false);
+      this[crackle](context, sound, at, time, size);
+      sound.done();
+      at += time * 0.45;
+    }
+  }
+
+  /** The blast of an explosion, without its crackle: one of BLASTS. */
+  private blast(context: AudioContext, sound: Voice, kind: Blast, at: number, size: number) {
+    const { input } = sound;
+    const crack = (start: number, length: number, volume: number, lowest: number) =>
+      sound.made(this.crack(context, input, start, length, volume, lowest), start + length);
+    const body = (start: number, pitch: number, length: number, volume: number) =>
+      sound.made(this.body(context, input, pitch, 0.7, start, length, volume), start + length);
+    const rumble = (start: number, from: number, to: number, length: number, volume: number) =>
+      sound.made(this.rumble(context, input, from, to, start, length, volume, Math.random() * 0.9), start + length);
+    const tone = (start: number, from: number, to: number, length: number, volume: number) =>
+      sound.made(this.tone(context, input, "sine", from, to, start, length, volume), start + length);
+    const time = 0.5 + 1.1 * size;
+    const low = 60 - 20 * size;
+    if (kind === "sharp") {
+      // Near and dry: a hard, bright bang that is soon over
+      crack(at, 0.06, 1, 1800);
+      body(at, 2600, 0.22 + 0.2 * size, 0.9);
+      rumble(at, 1600, 150, time * 0.55, 0.6);
+      tone(at, low * 2.2, 45, time * 0.4, 0.8);
+    } else if (kind === "deep") {
+      // Dull and heavy: hardly a crack, and a boom that goes on
+      body(at, 420, 0.5 + 0.4 * size, 0.8);
+      rumble(at, 380, 55, time * 1.45, 0.95);
+      tone(at, low * 1.1, 26, time * 1.3, 0.9);
+    } else if (kind === "double") {
+      // Two bangs close together, the second duller
+      const second = at + between(0.11, 0.19);
+      crack(at, 0.03, 0.9, 2500);
+      body(at, 1700, 0.14, 0.7);
+      tone(at, low * 1.5, 40, 0.14, 0.7);
+      crack(second, 0.04, 0.8, 1500);
+      body(second, 900, 0.35 + 0.3 * size, 0.7);
+      rumble(second, 700, 70, time, 0.75);
+      tone(second, low, 30, time * 0.9, 0.7);
+    } else if (kind === "rolling") {
+      // A bang that rolls away in waves, as thunder does
+      crack(at, 0.03, 0.8, 2500);
+      body(at, 1200, 0.2, 0.55);
+      let start = at;
+      for (let wave = 0; wave < 4; wave++) {
+        rumble(start, between(450, 1000), 80, time * 0.5, 0.8 * (1 - wave * 0.19));
+        start += time * between(0.16, 0.32);
+      }
+      tone(at, low, 30, time, 0.6);
+    } else {
+      crack(at, 0.03, 0.9, 2500);
+      body(at, 1500, 0.35 + 0.3 * size, 0.55);
+      rumble(at, 700, 70, time, 0.7);
+      tone(at, low, 30, time * 0.9, 0.7);
+    }
+  }
+
+  /** A crackle: fine gravel that patters down fast, dense at first and thinner later. */
+  private gravel(context: AudioContext, sound: Voice, at: number, time: number) {
+    const pitch = between(4200, 6500);
+    this.gated(context, sound, pitch, 0.9, at, time, (part) =>
+      Math.random() < 0.55 * (1 - part) + 0.08
+        ? { volume: between(0.4, 1) * (1 - 0.7 * part), length: 0.004 }
+        : { volume: 0, length: between(0.003, 0.014) }
+    );
+  }
+
+  /** A crackle: a few heavy stones that knock as they land, one by one, further and further apart. */
+  private stones(context: AudioContext, sound: Voice, at: number, time: number, size: number) {
+    const count = 4 + Math.round(between(0, 2) + 3 * size);
+    for (let i = 0; i < count; i++) {
+      const start = at + 0.08 + time * 1.2 * ((i + between(0, 0.8)) / count) ** 1.3;
+      const loud = 1 - 0.55 * (i / count);
+      const pitch = between(380, 1000);
+      sound.made(this.body(context, sound.input, pitch, 7, start, 0.09, 2.2 * loud), start + 0.09);
+      sound.made(
+        this.tone(context, sound.input, "triangle", pitch, pitch * 0.8, start, 0.05, 0.3 * loud),
+        start + 0.05
+      );
+    }
+  }
+
+  /** A crackle: loud pops in a few clumps with silence between them, as of firecrackers. */
+  private pops(context: AudioContext, sound: Voice, at: number, time: number, size: number) {
+    const clumps = 2 + Math.round(between(0, 1) + size);
+    for (let clump = 0; clump < clumps; clump++) {
+      let start = at + 0.05 + time * ((clump + between(0, 0.5)) / clumps);
+      const count = 2 + Math.floor(between(0, 4));
+      for (let i = 0; i < count; i++) {
+        const length = between(0.012, 0.03);
+        const loud = between(0.7, 1.1) * (1 - 0.4 * (clump / clumps));
+        sound.made(this.crack(context, sound.input, start, length, loud, between(900, 2200)), start + length);
+        start += between(0.018, 0.05);
+      }
+    }
+  }
+
+  /** A crackle: shards of metal and glass that tinkle as they come down, each with a pitch of its own. */
+  private shards(context: AudioContext, sound: Voice, at: number, time: number, size: number) {
+    const count = 8 + Math.round(between(0, 4) + 8 * size);
+    for (let i = 0; i < count; i++) {
+      const start = at + 0.04 + time * 1.1 * Math.random();
+      const pitch = between(2200, 6800);
+      const length = between(0.05, 0.16);
+      const loud = between(0.1, 0.22) * (1 - (0.6 * (start - at)) / (time * 1.2));
+      sound.made(this.tone(context, sound.input, "sine", pitch, pitch * 0.99, start, length, loud), start + length);
+    }
+  }
+
+  /** A crackle: earth that rains down in gusts, a rushing noise that comes and goes and sinks. */
+  private rain(context: AudioContext, sound: Voice, at: number, time: number) {
+    this.gated(
+      context,
+      sound,
+      between(1600, 2600),
+      0.6,
+      at + 0.05,
+      time * 1.25,
+      (part) => ({
+        volume: between(0.1, 1) * Math.sin(Math.PI * Math.min(1, 0.25 + part)),
+        length: between(0.03, 0.09)
+      }),
+      0.35
+    );
+  }
+
+  /**
+   * Noise in a band that is made louder and softer piece by piece, as told for each part of the time (from 0 to 1): for
+   * what is too many to make one by one.
+   *
+   * @param sinks How low the band ends, as a share of where it starts.
+   */
+  private gated(
+    context: AudioContext,
+    sound: Voice,
+    pitch: number,
+    width: number,
+    at: number,
+    time: number,
+    piece: (part: number) => { volume: number; length: number },
+    sinks = 1
+  ) {
+    if (!this.noise) return;
+    const source = context.createBufferSource();
+    source.buffer = this.noise;
+    source.loop = true;
+    const band = context.createBiquadFilter();
+    band.type = "bandpass";
+    band.frequency.setValueAtTime(pitch, at);
+    band.frequency.exponentialRampToValueAtTime(pitch * sinks, at + time);
+    band.Q.value = width;
+    const gate = context.createGain();
+    gate.gain.setValueAtTime(0, at);
+    for (let moment = 0; moment < time;) {
+      const { volume, length } = piece(moment / time);
+      gate.gain.setTargetAtTime(volume, at + moment, Math.min(0.012, length / 4));
+      moment += length;
+    }
+    gate.gain.setTargetAtTime(0, at + time, 0.01);
+    source.connect(band).connect(gate).connect(sound.input);
+    source.start(at, Math.random() * 0.9);
+    source.stop(at + time + 0.06);
+    sound.made(source, at + time + 0.06);
   }
 
   /**
@@ -913,7 +1151,9 @@ export class Effects {
     to: number,
     at: number,
     time: number,
-    volume: number
+    volume: number,
+    /** Where in the second of noise it starts, in seconds. */
+    offset = 0
   ) {
     if (!this.noise) return;
     const source = context.createBufferSource();
@@ -927,7 +1167,7 @@ export class Effects {
     gain.gain.setValueAtTime(volume, at);
     gain.gain.exponentialRampToValueAtTime(0.001, at + time);
     source.connect(filter).connect(gain).connect(out);
-    source.start(at);
+    source.start(at, offset);
     source.stop(at + time + 0.02);
     return source;
   }

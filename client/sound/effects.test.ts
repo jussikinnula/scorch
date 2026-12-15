@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Effects } from "./effects";
+import { Blast, BLASTS, Crackle, CRACKLES, draw, Effects } from "./effects";
 
 /** A value of a node of the sound, which only remembers what it was told. */
 const param = () => ({
@@ -210,6 +210,61 @@ describe("the sound effects", () => {
     // The deep tone starts lower for a larger explosion
     const pitch = (made: FakeNode) => made.frequency.setValueAtTime.mock.calls[0][0] as number;
     expect(pitch(FakeContext.oscillators[1])).toBeLessThan(pitch(FakeContext.oscillators[0]));
+  });
+
+  it("draw another crackle, and another blast, for each explosion of a trial (issue 290)", () => {
+    const effects = new Effects();
+    effects.setEnabled(true);
+    for (const trial of ["crackle", "blast", "mixed"] as const) {
+      effects.setTrial(trial);
+      effects.explode(40);
+      let before = effects.lastDrawn();
+      const crackles = new Set<string>();
+      const blasts = new Set<string>();
+      for (let i = 0; i < 200; i++) {
+        effects.explode(40);
+        const now = effects.lastDrawn();
+        expect(now.crackles).toHaveLength(trial === "mixed" ? 2 : 1);
+        expect(new Set(now.crackles).size).toBe(now.crackles.length);
+        // The first crackle is none of those just heard
+        expect(before.crackles).not.toContain(now.crackles[0]);
+        if (trial !== "crackle") expect(now.blast).not.toBe(before.blast);
+        now.crackles.forEach((crackle) => crackles.add(crackle));
+        blasts.add(now.blast);
+        before = now;
+      }
+      expect(crackles.size).toBe(Object.keys(CRACKLES).length);
+      expect(blasts.size).toBe(trial === "crackle" ? 1 : Object.keys(BLASTS).length);
+    }
+  });
+
+  it("let all of each blast and crackle go when it has stopped, and start none in the past", () => {
+    const effects = new Effects();
+    effects.setEnabled(true);
+    for (const radius of [10, 40, 150]) {
+      for (const blast of Object.keys(BLASTS) as Blast[]) {
+        for (const crackle of Object.keys(CRACKLES) as Crackle[]) {
+          FakeContext.sources = [];
+          FakeContext.oscillators = [];
+          effects.explodeAs(radius, { blast, crackles: [crackle] });
+          const made = [...FakeContext.sources, ...FakeContext.oscillators];
+          for (const part of made) {
+            expect(part.start.mock.calls[0][0]).toBeGreaterThanOrEqual(10);
+            expect(stopsAt(part)).toBeGreaterThan(part.start.mock.calls[0][0] as number);
+            // Over in a few seconds, also the largest
+            expect(stopsAt(part)).toBeLessThan(14);
+          }
+          // The blast and the crackle are each let go with their last part
+          expect(made.filter((part) => part.onended)).toHaveLength(2);
+        }
+      }
+    }
+  });
+
+  it("draw one of some things, but none of those just drawn", () => {
+    expect(draw(["a", "b", "c"], [], () => 0)).toBe("a");
+    expect(draw(["a", "b", "c"], ["a"], () => 0)).toBe("b");
+    expect(draw(["a", "b", "c"], ["c"], () => 1)).toBe("b");
   });
 
   it("fire a shot and a heavy missile with a crack and a body, and the other sorts as before", () => {
