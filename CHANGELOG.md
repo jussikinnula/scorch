@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.115.3 – 2026-12-15
+
+### Fixed
+
+- On a computer the bar of a round goes on to a second row when you own more than fits on one, so that Fire, the turn with its clock and the buttons at the end are always in view.
+
 ## 0.115.2 – 2026-12-15
 
 ### Fixed

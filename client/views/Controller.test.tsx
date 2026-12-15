@@ -645,6 +645,14 @@ describe("the time of one's own turn while a list covers the bar (issue 265)", (
     }
   });
 
+  it("has the clock of the turn in a part of its own in the bar, so that a narrow bar cuts only the text (#321)", () => {
+    round("online", 0);
+    const turn = screen.getByRole("status", { name: "Turn" });
+    expect(turn).toHaveTextContent("Your turn · 30");
+    expect(turn.querySelector(".bar__turn-text")).toHaveTextContent(/^Your turn$/);
+    expect(turn.querySelector(".bar__turn-clock")).toHaveTextContent(/^· 30$/);
+  });
+
   it("shows the time left at the top of the open inventory of an online game", () => {
     round("online", 0);
     fireEvent.click(screen.getByRole("button", { name: "Inventory" }));
