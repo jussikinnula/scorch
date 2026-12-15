@@ -11,7 +11,8 @@ import {
   ShotState,
   SHOTS_INTERVAL,
   TankState,
-  WallMode
+  WallMode,
+  Sky
 } from "../../shared/protocol";
 import { findAccessory } from "../../shared/accessories";
 import { FIELD_WIDTH, TANK_HEIGHT, TURRET_LENGTH, widthOf } from "../../shared/sim/field";
@@ -38,13 +39,13 @@ import { EMBLEM_SIZE, powerScale, Team, TEAM_LIST, teamPower } from "../../share
 import { Layer, metalLayers, Paint, shade } from "../emblemMetal";
 import { findWeapon, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
-import { drawBarrels, drawTankBody } from "../tanks";
+import { Allowance, drawBarrels, drawTankBody } from "../tankPaint";
 import { dentCount, dentsOf, drawDents, drawTankSmoke, smokeLevel } from "./damage";
 import { drawFlash, Flash, followFlash } from "./nukeFlash";
 import { drawFlames, LINGER } from "./flames";
 import { materialPicture } from "./materialPicture";
 import { dirtColor, drawScenery } from "./Scenery";
-import { drawBlast, lingerOf } from "./blasts";
+import { drawBlast, lingerOf, prepareBlasts } from "./blasts";
 import { auroraOf, drawAurora, drawAuroraHaze } from "./aurora";
 import { drawSkyMotion } from "./skyBodies";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
@@ -52,7 +53,7 @@ import { hash } from "./dirtTexture";
 import { drawBurnt, groundPicture, pictureScale } from "./groundPicture";
 import { lightUp } from "./skyLight";
 import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
-import { drawSmokes, followSmoke, hasBlownSmoke, SmokeSource } from "./smoke";
+import { drawSmokes, followSmoke, hasBlownSmoke, smokeColor, SmokeSource } from "./smoke";
 import { followSkyWind, SkyWindFollow } from "./skyWind";
 import { drawThinClouds, hasThinClouds } from "./thinClouds";
 import { windText } from "./Wind";
@@ -1248,7 +1249,8 @@ function drawTanks(
   ready?: readonly number[],
   teams = false,
   actual?: ReadonlyMap<number, number>,
-  bites?: ReadonlyMap<number, number>
+  bites?: ReadonlyMap<number, number>,
+  allowance?: Allowance
 ) {
   for (const tank of field.tanks) {
     const player = players.find((candidate) => candidate.id === tank.id);
@@ -1307,8 +1309,15 @@ function drawTanks(
 
     // The dents of a tank that is hurt, from its id and the seed of the round, so every screen shows the same (issue 289)
     const dents = dentsOf(type, tank.id, field.scenery?.seed ?? 0).slice(0, dentCount(tank.energy / MAX_ENERGY));
-    drawTankBody(context, type, tank.x, tank.y, color, tank.angle, (inside) =>
-      drawDents(inside, type, tank.x, tank.y, color, tank.angle, dents)
+    drawTankBody(
+      context,
+      type,
+      tank.x,
+      tank.y,
+      color,
+      tank.angle,
+      (inside) => drawDents(inside, type, tank.x, tank.y, color, tank.angle, dents),
+      allowance
     );
     if (hangs) drawParachute(context, tank);
 
@@ -1732,7 +1741,8 @@ function drawAction(
   fieldWidth = FIELD_WIDTH,
   pixel = 1,
   soft = false,
-  smoke = true
+  smoke = true,
+  sky?: Sky
 ) {
   const shots = placeShots(action, now);
   sweepPartTraces(action, shots, now);
@@ -1805,7 +1815,7 @@ function drawAction(
   for (const explosion of action.explosions) {
     if (!showsExplosion(explosion.weapon)) continue;
     // The plain explosions, the nukes and the Funky Bomb (blasts.ts); the others are a ball of fire, as before
-    if (drawBlast(context, explosion, now, scale ?? "normal", pixel, soft, smoke)) continue;
+    if (drawBlast(context, explosion, now, scale ?? "normal", pixel, soft, smoke, smokeColor(sky))) continue;
     if (now - explosion.at >= lasts(explosion)) continue;
     // The ball of fire grows fast to its full size and then fades
     const age = (now - explosion.at) / lasts(explosion);
@@ -2112,6 +2122,21 @@ export default function Field({
     if (chosen) onPoint(chosen);
   };
 
+  // The pictures of the explosions are made before the first shot, and again when another sky or size needs others
+  const sky = field.scenery?.sky;
+  const sideways = boxed && !!window.matchMedia?.(PHONE_SIDEWAYS)?.matches;
+  const { scale: pixels } = layoutField(field, width, height, sideways);
+  const blastScale = field.scale ?? "normal";
+  useEffect(() => {
+    let stop = () => {};
+    // A window that is being made larger or smaller settles first
+    const wait = setTimeout(() => (stop = prepareBlasts(blastScale, smokeColor(sky), pixels)), 300);
+    return () => {
+      clearTimeout(wait);
+      stop();
+    };
+  }, [blastScale, sky, pixels]);
+
   useEffect(() => {
     const context = canvas.current?.getContext("2d");
     if (!context) return;
@@ -2263,7 +2288,8 @@ export default function Field({
           level: smokeLevel(tank.energy / MAX_ENERGY)
         }));
       drawTankSmoke(context, smokers, Date.now() / 1000, blown.wind, field.scenery?.sky, soft);
-      drawTanks(context, seen, players, turn, now, hanging, ready, teams, actual, bites.current);
+      // One new picture of a tank is painted in a frame, so that no frame waits for all of them
+      drawTanks(context, seen, players, turn, now, hanging, ready, teams, actual, bites.current, { left: 1 });
       if (teams) drawTeamPower(context, seen, players, actual, bites.current);
       const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;
       if (action) {
@@ -2280,7 +2306,8 @@ export default function Field({
           field.width,
           1 / layout.scale,
           soft,
-          !smoky
+          !smoky,
+          field.scenery?.sky
         );
       }
       if (mark) drawMark(context, mark, now, minDot);

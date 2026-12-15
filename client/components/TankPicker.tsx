@@ -2,7 +2,8 @@ import React, { useEffect, useRef } from "react";
 
 import { PLAYER_TANK_TYPES, TankType } from "../../shared/protocol";
 import { TANK_HEIGHT, TANK_WIDTHS, TURRET_LENGTH } from "../../shared/sim/field";
-import { drawBarrels, drawTankBody, TANK_NAMES } from "../tanks";
+import { drawBarrels, drawTankBody } from "../tankPaint";
+import { TANK_NAMES } from "../tanks";
 import { useTheme } from "../theme";
 
 /** How much bigger a tank is drawn in the picker than on the field. */
@@ -14,19 +15,21 @@ const HEIGHT = (TANK_HEIGHT + TURRET_LENGTH + 2) * SCALE;
 /** A tank of a type, drawn as on the field with its barrel up at an angle. */
 export function TankIcon({ type, color = "#d8d8e6" }: { type: TankType; color?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  // As sharp as the screen is
+  const sharp = Math.ceil(window.devicePixelRatio || 1);
   useEffect(() => {
     const context = canvas.current?.getContext("2d");
     if (!context) return;
-    context.clearRect(0, 0, WIDTH, HEIGHT);
+    context.clearRect(0, 0, WIDTH * sharp, HEIGHT * sharp);
     context.save();
-    context.scale(SCALE, SCALE);
+    context.scale(SCALE * sharp, SCALE * sharp);
     const x = WIDTH / SCALE / 2;
     const y = HEIGHT / SCALE - 1;
     drawBarrels(context, type, x, y, 60, color);
     drawTankBody(context, type, x, y, color, 60);
     context.restore();
-  }, [type, color]);
-  return <canvas ref={canvas} width={WIDTH} height={HEIGHT} aria-hidden="true" />;
+  }, [type, color, sharp]);
+  return <canvas ref={canvas} width={WIDTH * sharp} height={HEIGHT * sharp} aria-hidden="true" />;
 }
 
 interface Props {
