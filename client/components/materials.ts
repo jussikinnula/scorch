@@ -1,15 +1,12 @@
 /**
- * The materials of the ground (issue 305): what the dirt of each colour of the original, the scanned mountains and
- * the cave could be made of, painted so that it looks like the real thing. Our own: the original paints dirt in one
- * flat colour and a mountain as a photograph in 16 colours (docs/ORIGINAL.md). What is kept of the original is the
- * colour: a material of a flat colour is of that measured colour as a whole, and a mountain is in the colours of its
- * palette.
+ * The materials of the ground (issue 305): what the dirt of a colour of the original could be made of, painted so
+ * that it looks like the real thing (materialDirt.ts). Our own: the original paints dirt in one flat colour
+ * (docs/ORIGINAL.md). What is kept of the original is the colour: a material is of the measured colour as a whole.
  *
  * A material is painted for a patch of the field at the points of a grid (materialNoise.ts), from where each point
  * is on the field and the seed of the round, so the ground is the same on every screen, as fine as the screen shows
  * it, and it does not move when the dirt is carved or falls.
  */
-import type { Mountain } from "../../shared/protocol";
 import type { Grid, Rgb } from "./materialNoise";
 
 /** A patch of the field to paint: its grid, the round, the size of the field, and the colours to fill in. */
@@ -25,22 +22,6 @@ export interface Patch {
 
 /** Paints a patch in a material of a colour. */
 export type Painter = (patch: Patch, base: Rgb) => void;
-
-/** A look of a kind of ground on the trial page. The first of a kind is the ground as it is now, with no painter. */
-export interface Look {
-  name: string;
-  about: string;
-  paint?: Painter;
-  /** A mountain's colours come from its palette, and are not moved to a mean. */
-  mountain?: Mountain;
-}
-
-/** What is chosen on the trial page: the look of each kind of ground, and how far it may go from the flat colour. */
-export interface MaterialChoice {
-  looks: Record<string, number>;
-  /** How far the colours go from the measured one, against how the material is painted: 1 unless told. */
-  strength?: number;
-}
 
 export const rgbOf = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)) as Rgb;
 
@@ -105,11 +86,11 @@ function shiftOf(paint: Painter, base: Rgb): Rgb {
 }
 
 /**
- * The picture of a part of the ground in a look: `width` by `height` pixels from (left, top), `detail` of them to a
- * pixel of the field each way, as red, green, blue and alpha, row by row.
+ * The picture of a part of the ground in a material: `width` by `height` pixels from (left, top), `detail` of them to
+ * a pixel of the field each way, as red, green, blue and alpha, row by row.
  */
 export function materialPixels(
-  look: Look,
+  paint: Painter,
   base: Rgb,
   seed: number,
   fieldWidth: number,
@@ -118,8 +99,7 @@ export function materialPixels(
   left: number,
   top: number,
   width: number,
-  height: number,
-  strength = 1
+  height: number
 ) {
   const step = 1 / detail;
   const grid: Grid = {
@@ -130,23 +110,17 @@ export function materialPixels(
     rows: height + 2 * MARGIN
   };
   const patch = patchOf(seed, fieldWidth, fieldHeight, grid);
-  look.paint!(patch, base);
-  const shift = look.mountain ? [0, 0, 0] : shiftOf(look.paint!, base);
+  paint(patch, base);
+  const shift = shiftOf(paint, base);
   const pixels = new Uint8ClampedArray(width * height * 4);
   const { r, g, b } = patch;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const from = (y + MARGIN) * grid.cols + x + MARGIN;
       const to = (y * width + x) * 4;
-      if (look.mountain || strength === 1) {
-        pixels[to] = r[from] + shift[0];
-        pixels[to + 1] = g[from] + shift[1];
-        pixels[to + 2] = b[from] + shift[2];
-      } else {
-        pixels[to] = base[0] + (r[from] + shift[0] - base[0]) * strength;
-        pixels[to + 1] = base[1] + (g[from] + shift[1] - base[1]) * strength;
-        pixels[to + 2] = base[2] + (b[from] + shift[2] - base[2]) * strength;
-      }
+      pixels[to] = r[from] + shift[0];
+      pixels[to + 1] = g[from] + shift[1];
+      pixels[to + 2] = b[from] + shift[2];
       pixels[to + 3] = 255;
     }
   }
@@ -160,38 +134,4 @@ export function materialPixels(
 export function lit(value: number, light: number) {
   const bright = light <= 1 ? value * light : value * light + (light - 1) * 40;
   return bright <= 190 ? bright : 190 + ((bright - 190) * 65) / (bright - 190 + 65);
-}
-
-/**
- * Paints a soft dot on a patch at a place of the field (in pixels of the field): what blades, roots and leaves are
- * drawn with. Its edge is softened over a point of the grid, and a dot thinner than a point covers as much of the
- * point as it is wide, so that a coarse picture of thin blades is as light as a fine one.
- */
-export function dab(
-  patch: Patch,
-  x: number,
-  y: number,
-  radius: number,
-  red: number,
-  green: number,
-  blue: number,
-  cover: number
-) {
-  const { grid, r, g, b } = patch;
-  const [gx, gy, size] = [(x - grid.x0) / grid.step, (y - grid.y0) / grid.step, radius / grid.step];
-  const reach = (size < 0.5 ? 0.5 : size) + 0.5;
-  if (size < 0.5) cover *= size * 2;
-  const [fromX, toX] = [Math.max(0, Math.ceil(gx - reach)), Math.min(grid.cols - 1, Math.floor(gx + reach))];
-  const [fromY, toY] = [Math.max(0, Math.ceil(gy - reach)), Math.min(grid.rows - 1, Math.floor(gy + reach))];
-  for (let j = fromY; j <= toY; j++) {
-    for (let i = fromX; i <= toX; i++) {
-      const away = Math.sqrt((i - gx) * (i - gx) + (j - gy) * (j - gy));
-      const part = (reach - away < 1 ? reach - away : 1) * cover;
-      if (part <= 0) continue;
-      const at = j * grid.cols + i;
-      r[at] += (red - r[at]) * part;
-      g[at] += (green - g[at]) * part;
-      b[at] += (blue - b[at]) * part;
-    }
-  }
 }

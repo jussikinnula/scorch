@@ -1,12 +1,12 @@
 /**
- * The picture of the ground of a round in a material (issue 305, materials.ts), as fine as the screen shows it. A
+ * The picture of the ground of a round whose dirt has a material (issue 305, materials.ts), as fine as the screen
+ * shows it, in place of that of groundPicture.ts. The light of the sky is laid on it where it is drawn (Field.tsx). A
  * fine picture takes long to paint, so it is painted coarsely at once, which is quick, and then finely piece by
  * piece between the frames, a few milliseconds at a time, so that the start of a round does not stutter.
  */
 import type { Scenery } from "../../shared/protocol";
-import { LOOKS } from "./materialLooks";
+import { MATERIALS } from "./materialDirt";
 import { materialPixels, rgbOf } from "./materials";
-import type { Look, MaterialChoice } from "./materials";
 import type { Rgb } from "./materialNoise";
 import { dirtColor } from "./Scenery";
 
@@ -25,22 +25,21 @@ const COARSE_POINTS = 60_000;
 /** The size of the pieces the fine picture is painted in, in its points, and how long a frame may paint them for. */
 const [PIECE_WIDTH, PIECE_HEIGHT, FRAME_TIME] = [256, 128, 7];
 
-/** The look a round is painted in by what is chosen, and the colour of its dirt, or null for the ground of now. */
-export function lookOf(scenery: Pick<Scenery, "mountain" | "seed" | "sky">, choice: MaterialChoice) {
+/**
+ * The material the ground of a round is painted in and the colour of its dirt, or null for a round that has none: a
+ * scanned mountain, dirt of a colour without one, and all dirt under the Cavern, which was chosen to stay as it was.
+ */
+export function materialOf(scenery: Pick<Scenery, "mountain" | "seed" | "sky">) {
+  if (scenery.mountain || scenery.sky === "cavern") return null;
   const color = dirtColor(scenery);
-  const cave = !scenery.mountain && scenery.sky === "cavern" ? (choice.looks.cavern ?? 0) : 0;
-  const kind = cave ? "cavern" : (scenery.mountain ?? color);
-  const number = cave || (choice.looks[kind] ?? 0);
-  const look: Look | undefined = LOOKS[kind]?.[number];
-  if (!look?.paint) return null;
-  return { look, base: rgbOf(color) as Rgb, kind, number, key: `${kind} ${number} ${color}` };
+  const paint = MATERIALS[color];
+  return paint ? { paint, color, base: rgbOf(color) as Rgb } : null;
 }
 
 /** A piece of a picture for a worker to paint, and the piece painted. */
 export interface PieceOrder {
   id: number;
-  kind: string;
-  number: number;
+  color: string;
   base: Rgb;
   seed: number;
   fieldWidth: number;
@@ -50,7 +49,6 @@ export interface PieceOrder {
   top: number;
   wide: number;
   high: number;
-  strength: number;
 }
 export interface PiecePainted {
   id: number;
@@ -114,29 +112,27 @@ function hand() {
   }
 }
 
-/** The pictures that were made, by their look, seed and size: only those of the latest rounds are kept. */
+/** The pictures that were made, by their colour, seed and size: only those of the latest rounds are kept. */
 const pictures = new Map<string, GroundPicture>();
 
 /**
- * The picture of the ground of a round in the look chosen for it, for a field drawn `scale` pixels of the screen to
- * one of the field, or null where the round is drawn as now or there is no canvas. It covers the whole field, and is
- * drawn where there is dirt.
+ * The picture of the ground of a round in its material, for a field drawn `scale` pixels of the screen to one of the
+ * field, or null where the round has none (materialOf) or there is no canvas. It covers the whole field, and is drawn
+ * where there is dirt.
  */
 export function materialPicture(
   scenery: Pick<Scenery, "mountain" | "seed" | "sky">,
   fieldWidth: number,
   fieldHeight: number,
-  scale: number,
-  choice: MaterialChoice
+  scale: number
 ): GroundPicture | null {
   if (typeof document === "undefined" || typeof ImageData === "undefined") return null;
-  const found = lookOf(scenery, choice);
+  const found = materialOf(scenery);
   if (!found) return null;
-  const { look, base } = found;
-  const strength = choice.strength ?? 1;
+  const { paint: material, base } = found;
   // As fine as the screen, in steps, so that a window that is being resized does not paint a picture for every size
   const detail = Math.min(FINEST, Math.max(0.5, Math.round(scale * 8) / 8));
-  const key = `${found.key} ${scenery.seed} ${fieldWidth} ${fieldHeight} ${detail} ${strength}`;
+  const key = `${found.color} ${scenery.seed} ${fieldWidth} ${fieldHeight} ${detail}`;
   const made = pictures.get(key);
   if (made) return made;
   const [width, height] = [Math.ceil(fieldWidth * detail), Math.ceil(fieldHeight * detail)];
@@ -148,7 +144,7 @@ export function materialPicture(
   const picture: GroundPicture = { canvas, version: 0, done: false, dropped: false };
   const paint = (at: number, left: number, top: number, wide: number, high: number) =>
     new ImageData(
-      materialPixels(look, base, scenery.seed, fieldWidth, fieldHeight, at, left, top, wide, high, strength) as never,
+      materialPixels(material, base, scenery.seed, fieldWidth, fieldHeight, at, left, top, wide, high) as never,
       wide,
       high
     );
@@ -203,8 +199,7 @@ export function materialPicture(
           waiting.push({
             order: {
               id,
-              kind: found.kind,
-              number: found.number,
+              color: found.color,
               base,
               seed: scenery.seed,
               fieldWidth,
@@ -213,8 +208,7 @@ export function materialPicture(
               left: x,
               top: y,
               wide,
-              high,
-              strength
+              high
             },
             of: picture
           });

@@ -2,7 +2,7 @@
  * Paints pieces of the picture of the ground in a material (materialPicture.ts) beside the page, in a worker, so that
  * the game goes on while a fine picture is painted.
  */
-import { LOOKS } from "./materialLooks";
+import { MATERIALS } from "./materialDirt";
 import type { PieceOrder, PiecePainted } from "./materialPicture";
 import { materialPixels } from "./materials";
 
@@ -12,9 +12,8 @@ const scope = self as unknown as {
 };
 
 scope.onmessage = ({ data }) => {
-  const look = LOOKS[data.kind][data.number];
   const pixels = materialPixels(
-    look,
+    MATERIALS[data.color]!,
     data.base,
     data.seed,
     data.fieldWidth,
@@ -23,8 +22,7 @@ scope.onmessage = ({ data }) => {
     data.left,
     data.top,
     data.wide,
-    data.high,
-    data.strength
+    data.high
   );
   scope.postMessage({ id: data.id, pixels }, [pixels.buffer]);
 };

@@ -164,16 +164,6 @@ export function layers(grid: Grid, cell: number, seed: number, options: Layers =
   return out;
 }
 
-/** Noise of many sizes at one point (as layers, without the folding). */
-export function layersAt(x: number, y: number, cell: number, seed: number, octaves = 3) {
-  let [size, amplitude, total, sum] = [cell, 1, 0, 0];
-  for (let octave = 0; octave < octaves; octave++, size /= 2, amplitude *= 0.5) {
-    sum += amplitude * noiseAt(x / size, y / size, seed + octave * 31);
-    total += amplitude;
-  }
-  return sum / total;
-}
-
 /** For each point of a grid, the cell it is in: see cells. */
 export interface Cells {
   /** How far the point is from the middle of its cell, and from the nearest edge of the cell, in cells. */

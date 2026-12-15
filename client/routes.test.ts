@@ -14,7 +14,6 @@ describe("the routes", () => {
     expect(parseRoute("#/changelog")).toEqual({ view: "changelog" });
     expect(parseRoute("#/privacy")).toEqual({ view: "privacy" });
     expect(parseRoute("#/symbols")).toEqual({ view: "symbols" });
-    expect(parseRoute("#/materials")).toEqual({ view: "materials" });
     expect(parseRoute("#/screen/abc")).toEqual({ view: "screen", room: "abc" });
     expect(parseRoute("#/play/abc")).toEqual({ view: "play", room: "abc" });
     expect(parseRoute("#/controller/abc")).toEqual({ view: "controller", room: "abc" });
@@ -46,6 +45,8 @@ describe("the routes", () => {
     expect(parseRoute("#/terrain")).toEqual({ view: "home" });
     // Nor that of the greens and the mountains: tufts, moss and smooth mountains are in the game
     expect(parseRoute("#/ground")).toEqual({ view: "home" });
+    // Nor is that of the materials of the ground (issue 305): those that were chosen are in the game
+    expect(parseRoute("#/materials")).toEqual({ view: "home" });
     // Nor is the trial page of the sounds of hits (issue 290)
     expect(parseRoute("#/sounds")).toEqual({ view: "home" });
     expect(parseRoute("#/online/old")).toEqual({ view: "home" });

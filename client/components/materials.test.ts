@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { LOOKS } from "./materialLooks";
-import { lightSide } from "./materialMountain";
-import { lookOf } from "./materialPicture";
+import { MATERIALS } from "./materialDirt";
+import { materialOf } from "./materialPicture";
 import { materialPixels, rgbOf } from "./materials";
-import { MOUNTAIN_PALETTES } from "./mountainPicture";
 import { DIRT_COLORS, dirtColor } from "./Scenery";
 
 /** The mean of each of red, green and blue over a picture. */
@@ -14,37 +12,33 @@ function mean(pixels: Uint8ClampedArray) {
   return sum.map((value) => value / (pixels.length / 4));
 }
 
-/** The looks that are painted, with the colour each is tried in. */
-const painted = Object.entries(LOOKS).flatMap(([kind, looks]) =>
-  looks
-    .filter((look) => look.paint)
-    .map((look) => ({ kind, look, base: rgbOf(kind.startsWith("#") ? kind : "#9a6545") }))
-);
+/** The materials, each with the colour of the dirt it is painted in. */
+const materials = Object.entries(MATERIALS).map(([color, paint]) => ({ color, paint: paint!, base: rgbOf(color) }));
+
+/** A seed of a round whose dirt is of a colour. */
+const seedOf = (color: string) => {
+  for (let seed = 0; seed < 1000; seed++) if (dirtColor({ seed }) === color) return seed;
+  throw new Error(`no round has dirt of ${color}`);
+};
 
 /** The tests that paint every material take longer than a test usually may. */
 const LONG = 60_000;
 
 describe("the materials of the ground", () => {
-  it("has the ground of now first for every kind of ground, and two to four looks after it", () => {
-    expect(Object.keys(LOOKS)).toEqual([...new Set([...Object.keys(LOOKS), ...DIRT_COLORS])]);
-    for (const kind of [...DIRT_COLORS, "rock", "ice", "snow", "cavern"]) {
-      expect(LOOKS[kind][0].paint).toBeUndefined();
-      expect(LOOKS[kind].length).toBeGreaterThanOrEqual(3);
-      expect(LOOKS[kind].length).toBeLessThanOrEqual(5);
-      for (const look of LOOKS[kind].slice(1)) expect(look.paint).toBeDefined();
-    }
+  it("are those of the pale, the brown and the salmon dirt of the original", () => {
+    expect(Object.keys(MATERIALS).sort()).toEqual(["#9a6545", "#d7d7be", "#db9271"]);
+    for (const color of Object.keys(MATERIALS)) expect(DIRT_COLORS).toContain(color);
   });
 
   it(
-    "is of the measured colour of the dirt as a whole, in every material of a colour",
+    "is of the measured colour of the dirt as a whole, in every material",
     () => {
-      for (const { kind, look, base } of painted) {
-        if (look.mountain) continue;
+      for (const { color, paint, base } of materials) {
         // Squares all over a field of another round, a pixel of the picture to one of the field
         const sum = [0, 0, 0];
         for (let n = 0; n < 12; n++) {
           const pixels = materialPixels(
-            look,
+            paint,
             base,
             11,
             1280,
@@ -58,7 +52,8 @@ describe("the materials of the ground", () => {
           mean(pixels).forEach((value, k) => (sum[k] += value / 12));
         }
         sum.forEach((value, k) => {
-          expect(Math.abs(value - base[k]), `${kind} ${look.name}`).toBeLessThanOrEqual(Math.max(5, base[k] * 0.04));
+          const most = Math.max(5, base[k] * 0.04);
+          expect(Math.abs(value - base[k]), `${color}, channel ${k}: ${value}`).toBeLessThanOrEqual(most);
         });
       }
     },
@@ -66,108 +61,69 @@ describe("the materials of the ground", () => {
   );
 
   it(
-    "paints a mountain in the colours of its palette",
+    "is the same for the same round, and another for another round",
     () => {
-      for (const { look } of painted) {
-        if (!look.mountain) continue;
-        const palette = MOUNTAIN_PALETTES[look.mountain].map(rgbOf);
-        const pixels = materialPixels(look, [0, 0, 0], 5, 320, 180, 1, 0, 0, 320, 180);
+      for (const { paint, base } of materials) {
+        const first = materialPixels(paint, base, 5, 1280, 720, 1, 100, 100, 48, 48);
+        expect(materialPixels(paint, base, 5, 1280, 720, 1, 100, 100, 48, 48)).toEqual(first);
+        expect(materialPixels(paint, base, 6, 1280, 720, 1, 100, 100, 48, 48)).not.toEqual(first);
+      }
+    },
+    LONG
+  );
+
+  it(
+    "is painted in pieces that fit: a piece is that part of the whole picture",
+    () => {
+      for (const { color, paint, base } of materials) {
+        for (const detail of [1, 2.5]) {
+          const whole = materialPixels(paint, base, 9, 1280, 720, detail, 300, 200, 96, 64);
+          const piece = materialPixels(paint, base, 9, 1280, 720, detail, 340, 220, 32, 24);
+          for (let y = 0; y < 24; y++) {
+            const from = ((y + 20) * 96 + 40) * 4;
+            expect([...piece.subarray(y * 32 * 4, (y + 1) * 32 * 4)], `${color}, row ${y}`).toEqual([
+              ...whole.subarray(from, from + 32 * 4)
+            ]);
+          }
+        }
+      }
+    },
+    LONG
+  );
+
+  it(
+    "has a relief: lighter and darker than the flat colour, and every pixel of it is opaque",
+    () => {
+      for (const { color, paint, base } of materials) {
+        const pixels = materialPixels(paint, base, 3, 1280, 720, 2, 400, 300, 128, 128);
+        const brightness: number[] = [];
         for (let at = 0; at < pixels.length; at += 4) {
-          for (let k = 0; k < 3; k++) {
-            const values = palette.map((color) => color[k]);
-            expect(pixels[at + k]).toBeGreaterThanOrEqual(Math.min(...values) - 1);
-            expect(pixels[at + k]).toBeLessThanOrEqual(Math.max(...values) + 1);
-          }
+          brightness.push(pixels[at] + pixels[at + 1] + pixels[at + 2]);
+          expect(pixels[at + 3]).toBe(255);
         }
+        const flat = base[0] + base[1] + base[2];
+        expect(Math.min(...brightness), color).toBeLessThan(flat * 0.85);
+        expect(Math.max(...brightness), color).toBeGreaterThan(flat * 1.03);
       }
     },
     LONG
   );
 
-  it(
-    "is the same for the same seed, on every screen, and differs from round to round",
-    () => {
-      for (const { look, base } of painted) {
-        const pixels = materialPixels(look, base, 42, 320, 180, 1, 40, 30, 96, 64);
-        expect(materialPixels(look, base, 42, 320, 180, 1, 40, 30, 96, 64)).toEqual(pixels);
-        expect(materialPixels(look, base, 43, 320, 180, 1, 40, 30, 96, 64)).not.toEqual(pixels);
-      }
-    },
-    LONG
-  );
-
-  it(
-    "is fixed to the field: a picture painted in pieces is the picture painted whole",
-    () => {
-      for (const { kind, look, base } of painted) {
-        const whole = materialPixels(look, base, 9, 320, 180, 2, 100, 60, 120, 80);
-        const piece = materialPixels(look, base, 9, 320, 180, 2, 150, 90, 50, 40);
-        let off = 0;
-        for (let y = 0; y < 40; y++) {
-          for (let x = 0; x < 50; x++) {
-            for (let k = 0; k < 3; k++)
-              off = Math.max(off, Math.abs(piece[(y * 50 + x) * 4 + k] - whole[((y + 30) * 120 + x + 50) * 4 + k]));
-          }
-        }
-        expect(off, `${kind} ${look.name}`).toBe(0);
-      }
-    },
-    LONG
-  );
-
-  it(
-    "is not one flat colour",
-    () => {
-      for (const { look, base } of painted) {
-        const pixels = materialPixels(look, base, 3, 320, 180, 1, 0, 0, 160, 90);
-        const values = new Set<number>();
-        for (let at = 0; at < pixels.length; at += 4) values.add(pixels[at] + pixels[at + 2] * 256);
-        expect(values.size).toBeGreaterThan(40);
-      }
-    },
-    LONG
-  );
-
-  it("goes less far from the flat colour at a lower strength", () => {
-    const look = LOOKS["#9a6545"][1];
-    const base = rgbOf("#9a6545");
-    const spread = (strength: number) => {
-      const pixels = materialPixels(look, base, 3, 320, 180, 1, 0, 0, 160, 90, strength);
-      let sum = 0;
-      for (let at = 0; at < pixels.length; at += 4) sum += Math.abs(pixels[at] - base[0]);
-      return sum;
-    };
-    expect(spread(0.6)).toBeLessThan(spread(1) * 0.75);
-  });
-});
-
-describe("the look of a round", () => {
-  const seedOf = (color: string) => {
-    let seed = 0;
-    while (dirtColor({ seed }) !== color) seed++;
-    return seed;
-  };
-
-  it("is the ground of now where nothing is chosen for its kind", () => {
-    expect(lookOf({ seed: 1, sky: "plain" }, { looks: {} })).toBeNull();
-    expect(lookOf({ seed: 1, sky: "plain", mountain: "ice" }, { looks: { rock: 1 } })).toBeNull();
+  it("paints the pale, the brown and the salmon dirt, and no other ground", () => {
+    for (const color of DIRT_COLORS) {
+      const found = materialOf({ seed: seedOf(color), sky: "plain" });
+      if (MATERIALS[color]) expect(found).toMatchObject({ color, base: rgbOf(color), paint: MATERIALS[color] });
+      else expect(found).toBeNull();
+    }
+    const brown = seedOf("#9a6545");
+    for (const sky of ["shaded", "sunset", "stars", "black", "storm"] as const)
+      expect(materialOf({ seed: brown, sky })?.color).toBe("#9a6545");
+    // A scanned mountain is its own picture, whatever the colour of the dirt of its seed
+    for (const mountain of ["rock", "ice", "snow"] as const)
+      expect(materialOf({ seed: brown, sky: "plain", mountain })).toBeNull();
   });
 
-  it("is the look chosen for the colour of its dirt, for its mountain, or under the Cavern for the cave", () => {
-    const seed = seedOf("#248e24");
-    const looks = { "#248e24": 2, snow: 1, cavern: 2 };
-    expect(lookOf({ seed, sky: "plain" }, { looks })?.look).toBe(LOOKS["#248e24"][2]);
-    expect(lookOf({ seed, sky: "plain", mountain: "snow" }, { looks })?.look).toBe(LOOKS.snow[1]);
-    expect(lookOf({ seed, sky: "cavern" }, { looks })?.look).toBe(LOOKS.cavern[2]);
-    expect(lookOf({ seed, sky: "cavern" }, { looks })?.base).toEqual(rgbOf("#248e24"));
-    // A cave for which nothing is chosen is of the material of its colour
-    expect(lookOf({ seed, sky: "cavern" }, { looks: { "#248e24": 2 } })?.look).toBe(LOOKS["#248e24"][2]);
-  });
-});
-
-describe("the light on the fine relief of a mountain", () => {
-  it("comes from the left in some rounds and from the right in others", () => {
-    const sides = new Set(Array.from({ length: 20 }, (_, seed) => lightSide(seed)));
-    expect([...sides].sort()).toEqual([-1, 1]);
+  it("leaves all dirt of the Cavern as it was", () => {
+    for (let seed = 0; seed < 40; seed++) expect(materialOf({ seed, sky: "cavern" })).toBeNull();
   });
 });
