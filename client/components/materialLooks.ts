@@ -4,7 +4,7 @@
  */
 import { caveWall, crackedClay, gravel, sand, soil, strata } from "./materialDirt";
 import { blockRock, carvedSnow, glacierIce, layerRock, powderSnow, shatteredIce } from "./materialMountain";
-import { grass, leaves, lichen, moss } from "./materialPlants";
+import { grass, leaves, moss } from "./materialPlants";
 import type { Look } from "./materials";
 
 const NOW: Look = { name: "Now", about: "The ground as it is in the game now." };
@@ -120,11 +120,6 @@ export const LOOKS: Record<string, Look[]> = {
       name: "Pale moss",
       about: "Smaller, drier cushions of moss, some of them faded to straw.",
       paint: moss({ cushion: 10, tuft: 2, lumps: 2.5, dry: 0.25 })
-    },
-    {
-      name: "Lichen",
-      about: "Crusts of lichen with raised rims, cracked into small scales, over stone that shows between them.",
-      paint: lichen()
     }
   ],
   rock: [

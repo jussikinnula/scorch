@@ -179,7 +179,7 @@ function brokenRock(patch: Patch, block: number, tall: number, layered: number) 
       // The face of a block and of a chip of it lean their own way
       const lean = (bits(id, 0) - 0.5) * blocks.dx[n] + (bits(id, 8) - 0.5) * blocks.dy[n];
       const small = (bits(chips.id[n], 0) - 0.5) * chips.dx[n] + (bits(chips.id[n], 8) - 0.5) * chips.dy[n];
-      heights[n] = lean * block * 2.4 + small * block * 0.5 + smooth(0, 1.2, edge) * 0.6 + pits[n] * 1.1;
+      heights[n] = lean * block * 1.1 + small * block * 0.4 + smooth(0, 1.2, edge) * 0.6 + pits[n] * 1.1;
       // A crack shows only here and there: elsewhere the blocks are told apart by their light
       const open = clamp01(pits[n] * 1.2 + bendX[n] * 0.12 + 0.15);
       tone[n] = (bits(id, 16) - 0.5) * 0.08 - (1 - smooth(0.1, 0.8, edge)) * 0.15 * open;
@@ -196,7 +196,7 @@ function brokenRock(patch: Patch, block: number, tall: number, layered: number) 
   for (let j = 0; j < grid.rows; j++) {
     for (let i = 0; i < grid.cols; i++) {
       const n = j * grid.cols + i;
-      tone[n] += (light[n] - 1) * 0.26 + grainAt(patch, i, j) * 0.02;
+      tone[n] += (light[n] - 1) * 0.17 + grainAt(patch, i, j) * 0.02;
     }
   }
   return tone;
@@ -238,7 +238,7 @@ function ice(patch: Patch, shattered: boolean) {
     if (shards) {
       // Each shard is a flat face that leans its own way, with a bright line where two meet
       const id = shards.id[n];
-      heights[n] += ((bits(id, 0) - 0.5) * shards.dx[n] + (bits(id, 8) - 0.5) * shards.dy[n]) * 14;
+      heights[n] += ((bits(id, 0) - 0.5) * shards.dx[n] + (bits(id, 8) - 0.5) * shards.dy[n]) * 7;
       const edge = shards.edge[n] * 26;
       tone[n] += (bits(id, 16) - 0.5) * 0.05 - (1 - smooth(0, 0.7, edge)) * 0.12 * clamp01(0.4 + waves[n] * 2);
     }
