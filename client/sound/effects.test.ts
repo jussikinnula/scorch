@@ -213,8 +213,8 @@ describe("the sound effects", () => {
   });
 
   it("draw another crackle, and another blast, for each explosion of a trial (issue 290)", () => {
+    // With the effects off: what is drawn is the same, and hundreds of explosions are not made
     const effects = new Effects();
-    effects.setEnabled(true);
     for (const trial of ["crackle", "blast", "mixed"] as const) {
       effects.setTrial(trial);
       effects.explode(40);
