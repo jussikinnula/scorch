@@ -40,12 +40,20 @@ const ECHOES: readonly (readonly [number, number])[] = [
 ];
 /**
  * How loud an explosion and a nuclear weapon are, before the volume of all the effects. Their sounds have a
- * crack, a body, debris and a tail besides the rumble and the tone they had alone, and these keep them as loud
+ * crack and a body, and a nuclear weapon a tail, besides the rumble and the tone they had alone, and these keep them as loud
  * as before against the music and the other effects, within about 2 dB (measured after the limiter: the
  * loudest 0.4 s of each, against the sounds they replaced, from a Baby Missile to a Nuke).
  */
 const EXPLOSION_LEVEL = 0.64;
 const NUKE_LEVEL = 0.88;
+/**
+ * How bright an explosion can be, as a share of the pitch of its noise: an octave or more apart from one explosion to
+ * the next. It moves what is heard between about 300 and 8,000 Hz, which small speakers play too (issue 304).
+ */
+const BLAST_BRIGHT = [0.45, 0.67, 1, 1.5, 2.2] as const;
+const BRIGHT_APART = 2;
+/** How long an explosion can be, as a share of its usual length. */
+const BLAST_LONG = [0.55, 1, 1.8] as const;
 /**
  * The one echo of the tail of burning Napalm, as on the page the sound was made on (issue 236): longer than those of
  * an explosion, and it gives back a quarter, so that it dies away.
@@ -97,6 +105,19 @@ const CLANG_FULL = 50;
 /** A factor of 1, more or less by at most a share, by chance: so that a sound is not the same every time. */
 export function jitter(share: number, random: () => number = Math.random) {
   return 1 + (random() * 2 - 1) * share;
+}
+
+/**
+ * Draws one of a number of steps in order, by chance, but none nearer than this to the one drawn before: so that two
+ * in a row are never alike.
+ *
+ * @param before The step that was drawn before, or null when none was.
+ */
+export function drawApart(count: number, before: number | null, apart = 1, random: () => number = Math.random) {
+  const left = Array.from({ length: count }, (_, step) => step).filter(
+    (step) => before === null || Math.abs(step - before) >= apart
+  );
+  return left[Math.min(left.length - 1, Math.floor(random() * left.length))];
 }
 
 type AudioContextClass = typeof AudioContext;
@@ -193,6 +214,8 @@ export class Effects {
   private flying: { oscillator: OscillatorNode; gain: GainNode } | null = null;
   /** The sounds that go on now, one of each however many make it. */
   private held = new Map<HeldSound, Held>();
+  /** How bright and how long the last explosion was, as steps of BLAST_BRIGHT and BLAST_LONG: the next one is not near it. */
+  private blast: { bright: number; long: number } | null = null;
 
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
@@ -446,9 +469,9 @@ export class Effects {
   }
 
   /**
-   * Something explodes: a sharp crack, a bright body of noise, a dull rumble that closes over a deep tone,
-   * debris that crackles and fades, and a short tail. The larger the explosion, the longer and deeper it is and
-   * the more debris there is.
+   * Something explodes: a sharp crack, a bright body of noise and a dull rumble that closes over a deep tone, and
+   * nothing after them. The larger the explosion, the longer and deeper it is. Each is brighter or duller, and shorter
+   * or longer, than the one before it.
    */
   explode(radius: number) {
     const audio = this.audio();
@@ -456,21 +479,31 @@ export class Effects {
     const { context, out } = audio;
     const now = context.currentTime;
     const size = Math.min(1, Math.max(0, (radius - 10) / 140));
+    this.blast = {
+      bright: drawApart(BLAST_BRIGHT.length, this.blast?.bright ?? null, BRIGHT_APART),
+      long: drawApart(BLAST_LONG.length, this.blast?.long ?? null)
+    };
+    const bright = BLAST_BRIGHT[this.blast.bright];
+    const long = BLAST_LONG[this.blast.long];
+    // A short one is louder while it lasts and a bright one softer, so that all are about as loud to the ear (measured)
+    const even = Math.pow(long, -0.35);
     const time = 0.5 + 1.1 * size;
-    const sound = voice(context, out, EXPLOSION_LEVEL, true);
+    const bang = (0.35 + 0.3 * size) * long;
+    const roll = time * long;
+    const sound = voice(context, out, EXPLOSION_LEVEL, false);
     const input = sound.input;
-    sound.made(this.crack(context, input, now, 0.03, 0.9, 2500), now + 0.03);
-    sound.made(this.body(context, input, 1500, 0.7, now, 0.35 + 0.3 * size, 0.55), now + 0.35 + 0.3 * size);
-    sound.made(this.rumble(context, input, 700, 70, now, time, 0.7), now + time);
+    sound.made(this.crack(context, input, now, 0.03, 0.9, 2500 * Math.sqrt(bright)), now + 0.03);
+    const loud = (even * 0.75) / Math.pow(bright, 0.65);
+    sound.made(this.body(context, input, 1500 * bright, 0.7, now, bang, loud, 1100 * bright), now + bang);
+    const dull = (even * 0.7) / Math.pow(bright, 0.45);
+    sound.made(this.rumble(context, input, 700 * bright, 70 * bright, now, roll, dull, true), now + roll);
     sound.made(this.tone(context, input, "sine", 60 - 20 * size, 30, now, time * 0.9, 0.7), now + time * 0.9);
-    this.debris(context, sound, now + 0.02, time * 0.8, 10 + Math.round(18 * size), 0.25);
     sound.done();
   }
 
   /**
    * A nuclear weapon goes off: a sharp crack, then a low, creaking growl for as long as the ball of
-   * plasma is shown, over a deep roar with embers crackling in it that rolls on a little after it, and a
-   * short tail. The growl is after the PC
+   * plasma is shown, over a deep roar that rolls on a little after it, and a short tail. The growl is after the PC
    * speaker of the original: a square wave that jumps between low pitches. The larger the weapon,
    * the deeper: a Baby Nuke is a small one of these, a Nuke a large one.
    *
@@ -487,11 +520,10 @@ export class Effects {
     // The crack of the flash
     sound.made(this.crack(context, input, now, 0.12, 1, 3000), now + 0.12);
     sound.made(this.growl(context, input, 62 - 14 * size, now + 0.03, time, 0.6), now + 0.03 + time);
-    // The roar: noise that grows dull slowly, over a tone that sinks below hearing, with embers crackling in it
+    // The roar: noise that grows dull slowly, over a tone that sinks below hearing
     const roar = time * 1.3;
     sound.made(this.rumble(context, input, 500 - 150 * size, 50, now + 0.05, roar, 0.8), now + 0.05 + roar);
     sound.made(this.tone(context, input, "sine", 50 - 15 * size, 22, now + 0.05, roar, 0.7), now + 0.05 + roar);
-    this.debris(context, sound, now + 0.05, time * 0.8, 14, 0.3);
     sound.done();
   }
 
@@ -985,7 +1017,9 @@ export class Effects {
     to: number,
     at: number,
     time: number,
-    volume: number
+    volume: number,
+    /** Whether it is cut from anywhere in the second of noise, so that no two are the same, and not from its start. */
+    anywhere = false
   ) {
     if (!this.noise) return;
     const source = context.createBufferSource();
@@ -999,7 +1033,7 @@ export class Effects {
     gain.gain.setValueAtTime(volume, at);
     gain.gain.exponentialRampToValueAtTime(0.001, at + time);
     source.connect(filter).connect(gain).connect(out);
-    source.start(at);
+    source.start(at, anywhere ? Math.random() * 0.9 : 0);
     source.stop(at + time + 0.02);
     return source;
   }
@@ -1069,7 +1103,9 @@ export class Effects {
     width: number,
     at: number,
     time: number,
-    volume: number
+    volume: number,
+    /** The pitch it slides to. */
+    to = pitch
   ): AudioBufferSourceNode | undefined {
     if (!this.noise) return;
     const source = context.createBufferSource();
@@ -1077,7 +1113,8 @@ export class Effects {
     source.loop = true;
     const filter = context.createBiquadFilter();
     filter.type = "bandpass";
-    filter.frequency.value = pitch;
+    filter.frequency.setValueAtTime(pitch, at);
+    if (to !== pitch) filter.frequency.exponentialRampToValueAtTime(to, at + time);
     filter.Q.value = width;
     const gain = context.createGain();
     gain.gain.setValueAtTime(volume, at);
@@ -1086,18 +1123,5 @@ export class Effects {
     source.start(at, Math.random() * 0.9);
     source.stop(at + time + 0.02);
     return source;
-  }
-
-  /**
-   * Debris: a number of cracks at moments chosen by chance, each of its own brightness, softer the later they
-   * come. They are a part of one sound, so its tail lasts until the last of them.
-   */
-  private debris(context: AudioContext, sound: Voice, at: number, time: number, count: number, volume: number) {
-    for (let i = 0; i < count; i++) {
-      const start = at + Math.random() * time * 0.9;
-      const length = 0.012 + Math.random() * 0.02;
-      const loud = volume * (0.4 + 0.6 * Math.random()) * (1 - (start - at) / time);
-      sound.made(this.crack(context, sound.input, start, length, loud, 1500 + Math.random() * 1500), start + length);
-    }
   }
 }
