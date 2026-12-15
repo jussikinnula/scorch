@@ -39,7 +39,7 @@ import { EMBLEM_SIZE, powerScale, Team, TEAM_LIST, teamPower } from "../../share
 import { Layer, metalLayers, Paint, shade } from "../emblemMetal";
 import { findWeapon, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
-import { drawBarrels, drawTankBody } from "../tanks";
+import { Allowance, drawBarrels, drawTankBody } from "../tankPaint";
 import { dentCount, dentsOf, drawDents, drawTankSmoke, smokeLevel } from "./damage";
 import { drawFlash, Flash, followFlash } from "./nukeFlash";
 import { drawFlames, LINGER } from "./flames";
@@ -1237,7 +1237,8 @@ function drawTanks(
   ready?: readonly number[],
   teams = false,
   actual?: ReadonlyMap<number, number>,
-  bites?: ReadonlyMap<number, number>
+  bites?: ReadonlyMap<number, number>,
+  allowance?: Allowance
 ) {
   for (const tank of field.tanks) {
     const player = players.find((candidate) => candidate.id === tank.id);
@@ -1296,8 +1297,15 @@ function drawTanks(
 
     // The dents of a tank that is hurt, from its id and the seed of the round, so every screen shows the same (issue 289)
     const dents = dentsOf(type, tank.id, field.scenery?.seed ?? 0).slice(0, dentCount(tank.energy / MAX_ENERGY));
-    drawTankBody(context, type, tank.x, tank.y, color, tank.angle, (inside) =>
-      drawDents(inside, type, tank.x, tank.y, color, tank.angle, dents)
+    drawTankBody(
+      context,
+      type,
+      tank.x,
+      tank.y,
+      color,
+      tank.angle,
+      (inside) => drawDents(inside, type, tank.x, tank.y, color, tank.angle, dents),
+      allowance
     );
     if (hangs) drawParachute(context, tank);
 
@@ -2259,7 +2267,8 @@ export default function Field({
           level: smokeLevel(tank.energy / MAX_ENERGY)
         }));
       drawTankSmoke(context, smokers, Date.now() / 1000, blown.wind, field.scenery?.sky, soft);
-      drawTanks(context, seen, players, turn, now, hanging, ready, teams, actual, bites.current);
+      // One new picture of a tank is painted in a frame, so that no frame waits for all of them
+      drawTanks(context, seen, players, turn, now, hanging, ready, teams, actual, bites.current, { left: 1 });
       if (teams) drawTeamPower(context, seen, players, actual, bites.current);
       const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;
       if (action) {

@@ -589,17 +589,17 @@ So two of our widths look swapped against the original (the Bunker and the Half-
 
 **No wreck.** A destroyed tank of the original has no picture of its own: it flickers in its colour and explodes, and then it is gone (see "Death explosions"). SCORCH draws a dark heap until the tank explodes, which is our own.
 
-**SCORCH draws its tanks after these icons** (issue 229, `TANK_PLANS` and `drawTankBody` in `client/tanks.ts`), chosen from four ways on a trial page: each type in the outline of its icon, with the barrel to the right, filling the box of the type and turning, as the original does, to face the way the barrel points. Our own, and not as in the original:
+**SCORCH draws its tanks after these icons** (issue 229, `TANK_PLANS` in `client/tanks.ts`, `drawTankBody` in `client/tankPaint.ts`), chosen from four ways on a trial page: each type in the outline of its icon, with the barrel to the right, filling the box of the type and turning, as the original does, to face the way the barrel points. Our own, and not as in the original:
 
 - The outline is drawn smooth at the resolution of the screen: a stair of single pixels becomes a slope, and the corners of the long sides are rounded a little (`smooth`).
-- It is lit from above, in shades of the colour of the player (`tankTones`): a light edge where the outline faces up, a darker one where it faces down, and the wheels and treads, each wheel with a hub, in the dark shade. The barrels are the tubes they were before.
+- Inside the outline it is a machine (issue 303, `client/tankPaint.ts`), a look chosen among four on a trial page (PR 307). Each point has a height and a material, and is lit from them by one light from above, a little from the left whichever way the tank faces: plates with seams, rivets, hatches and louvres, wheels with tyres and hubs in their tracks, a skirt on the Hovercraft and cast concrete on the Bunker. The paint is worn (`WEAR`, `GRIME` and `GLEAM`): a little dull and streaked, and chipped down to the metal on its edges. The barrels are tubes in the same light, as wide and as long as they were.
+- Every part is in the hue of the player, only darker, lighter or a little greyer, the wheels and the tracks too: the original draws those in one grey for every player (above).
+- Between the wheels is the dark inside of the tracks, and not the sky as in the original, so that the tanks look solid. Nothing is drawn outside the outline, and where a tank is hit is as before.
 - Where the original does not fit our box, the picture follows the box: the picture of each type is stretched to its height; the gun mount of the Armoured car is moved from the back to the middle and that of the Tank a pixel, so that the barrel turns over them as in the original; the Bunker is squeezed to its 7/9 and the Half-track stretched to its whole width.
 - The triple turret keeps its three barrels, as its missiles leave from their tips.
 - A destroyed tank is still a dark heap until it explodes.
 
 The captures are not in the repository, as the icons are the original's, and the pictures are not its pixels: they are drawn from the outlines, at another resolution and in other colours.
-
-SCORCH draws the treads and the wheels of a tank in a solid, darker shade of the colour of the tank (`darkPart` in `client/tanks.ts`). The shade (`DARK_PART`, 55 % of the light of the colour) is our own value: the original draws its wheels and treads in one grey for every player (above).
 
 ### Moving with fuel
 
