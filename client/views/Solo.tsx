@@ -8,7 +8,6 @@ import { TeamPicker } from "../components/TeamMark";
 import { loadTank, saveTank } from "../session";
 import AdBanner from "../components/AdBanner";
 import { useMusic } from "../sound/sound";
-import { takeTrialRound } from "../sound/wreck";
 import { COMPUTER_KINDS, ComputerChoice, KIND_NAMES } from "../solo/aim";
 import {
   Assignment,
@@ -77,23 +76,6 @@ export default function Solo() {
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   useEffect(() => () => current.current?.close(), []);
   useMusic("title", !match);
-
-  const start = () => {
-    current.current = createSoloMatch(wanted.current, kinds, {
-      tank,
-      ...computers,
-      ...(wanted.current.teams === "none" ? {} : { teams })
-    });
-    setAssignments(current.current.assignments());
-    setMatch(current.current);
-  };
-  // The trial of the sounds of the tanks that blow up (issue 315) starts a round with many tanks at once
-  useEffect(() => {
-    if (!takeTrialRound()) return;
-    wanted.current = { ...wanted.current, maxPlayers: 8 };
-    setSettings(wanted.current);
-    start();
-  }, []);
 
   const changeSettings = () => {
     current.current?.close();
@@ -211,7 +193,13 @@ export default function Solo() {
           event.preventDefault();
           if (current.current || uneven) return;
           saveTank(tank);
-          start();
+          current.current = createSoloMatch(wanted.current, kinds, {
+            tank,
+            ...computers,
+            ...(wanted.current.teams === "none" ? {} : { teams })
+          });
+          setAssignments(current.current.assignments());
+          setMatch(current.current);
         }}
       >
         <div className="setup__choices">

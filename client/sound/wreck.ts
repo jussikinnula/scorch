@@ -1,7 +1,7 @@
 /**
- * The trial of the sounds of a tank that blows up (issue 315, the hidden page #/tank-sounds): metal that is torn, crushed
- * or burst open as the tank breaks up, and its plates and its turret as they land. All of it is our own. "now" is as the
- * game is: a crunch as the energy runs out, and nothing when the tank is seen to blow up.
+ * The sound of a tank that blows up (issue 315), all of it our own. Its steel creaks from when its energy runs out until it
+ * bursts. Then it is torn, crushed, burst open or thrown away in splinters, two of them for each tank, and its plates and
+ * its turret clatter down when they are seen to land.
  *
  * The metal is struck, not recorded: a few plates are made once, each a handful of tones out of tune with each other that
  * die away, and everything is made of strikes on them at other pitches. What tells one tank from the next is between about
@@ -9,106 +9,6 @@
  */
 
 import { drawApart, jitter } from "./chance";
-
-/** What is heard as the tank breaks up. */
-export type BlowSound = "now" | "torn" | "crushed" | "hull" | "shrapnel" | "scrap";
-/** What is heard as its energy runs out, 1.2 seconds before that. */
-export type EndSound = "now" | "strain" | "silent";
-export interface WreckChoice {
-  blow: BlowSound;
-  end: EndSound;
-}
-export const NOW: WreckChoice = { blow: "now", end: "now" };
-
-export const BLOW_SOUNDS: readonly { id: BlowSound; name: string; about: string }[] = [
-  {
-    id: "now",
-    name: "0 · Now",
-    about: "Only the weapon it goes up in is heard, if it has one. Nothing breaks, and nothing lands."
-  },
-  {
-    id: "torn",
-    name: "A · Torn steel",
-    about: "Sheet steel is ripped open with a screech that slides up or down. The plates land dry."
-  },
-  {
-    id: "crushed",
-    name: "B · Crushed",
-    about: "The tank buckles: a tumble of dull knocks of metal that come slower and slower, over a groan."
-  },
-  {
-    id: "hull",
-    name: "C · Burst hull",
-    about: "The hull is struck as a great sheet that booms and wobbles, and everything rings on as it lands."
-  },
-  {
-    id: "shrapnel",
-    name: "D · Shrapnel",
-    about: "A sharp clang, splinters that whirr away through the air, and bright, small pieces that land."
-  },
-  {
-    id: "scrap",
-    name: "E · Scrapyard",
-    about:
-      "Two of the four above are drawn for each tank, one after the other and never the same first one twice, with nuts and bolts that rain down. The most different from tank to tank."
-  }
-];
-
-export const END_SOUNDS: readonly { id: EndSound; name: string; about: string }[] = [
-  { id: "now", name: "0 · Now", about: "A short crunch and a buzz that sinks." },
-  {
-    id: "strain",
-    name: "A · Strain",
-    about: "The crunch without the buzz, and steel that creaks tighter until it bursts."
-  },
-  { id: "silent", name: "B · Silent", about: "Nothing until the tank blows up." }
-];
-
-const KEY = "scorch.trial.wreck";
-
-/** What was chosen on the page, for the game in the same tab. */
-export function loadWreck(): WreckChoice {
-  try {
-    const saved = JSON.parse(window.sessionStorage.getItem(KEY) ?? "{}") as Partial<Record<keyof WreckChoice, string>>;
-    return {
-      blow: BLOW_SOUNDS.find(({ id }) => id === saved.blow)?.id ?? NOW.blow,
-      end: END_SOUNDS.find(({ id }) => id === saved.end)?.id ?? NOW.end
-    };
-  } catch {
-    return NOW;
-  }
-}
-
-export function saveWreck(choice: WreckChoice) {
-  try {
-    window.sessionStorage.setItem(KEY, JSON.stringify(choice));
-  } catch {
-    // Not kept, then: the page still uses them
-  }
-}
-
-let round = false;
-/** The page asks for a round of single player to start at once, with many tanks in it. */
-export const startTrialRound = () => {
-  round = true;
-};
-/** Whether such a round was asked for: it is told once. */
-export function takeTrialRound() {
-  const asked = round;
-  round = false;
-  return asked;
-}
-
-/** A tank that is seen to blow up. */
-export interface Blow {
-  /** Whether it has a ball of fire of its own: what it goes up in is none, so nothing else bangs. */
-  ball: boolean;
-  /** How many plates fly from it, and whether its turret does. */
-  plates: number;
-  turret: boolean;
-  /** Whether what flies is seen, and told as it lands. With less motion asked for nothing flies, and the sound lands it. */
-  seen: boolean;
-}
 
 /** A plate or a turret that touches the ground. */
 export interface Landing {
@@ -121,15 +21,13 @@ export interface Landing {
   first: boolean;
 }
 
-/** How loud the parts are, before the volume of all the effects (measured after the limiter, beside the explosions). */
-const BLOW_LEVEL: Record<Exclude<BlowSound, "now">, number> = {
-  torn: 0.45,
-  crushed: 0.45,
-  hull: 0.4,
-  shrapnel: 0.35,
-  scrap: 0.35
-};
+/**
+ * How loud a tank that breaks up and a part that lands are, before the volume of all the effects. The break-up is between an
+ * explosion and a hit on a tank, and what lands about 5 dB softer (measured after the limiter).
+ */
+const BLOW_LEVEL = 0.35;
 const LAND_LEVEL = 0.56;
+/** The creak before it blows up is about 3 dB softer than a plain explosion, and leads up to what breaks. */
 const STRAIN_LEVEL = 0.42;
 
 /** How high a tank sounds as it breaks, and how long it takes: each tank is two steps and one step from the one before. */
@@ -447,7 +345,7 @@ function bolts(kit: Kit, steel: Steel, at: number, long: number, volume = 1) {
 }
 
 /** What the last tank that blew up sounded like, so that the next is not like it. */
-export interface Last {
+export interface Breakup {
   pitch: number;
   long: number;
   opening: number;
@@ -460,15 +358,14 @@ export interface Last {
  * @returns What was drawn, for the next one.
  */
 export function blowUp(
-  sound: Exclude<BlowSound, "now">,
   context: AudioContext,
   out: AudioNode,
   noise: AudioBuffer,
   steel: Steel,
-  last: Last | null,
+  last: Breakup | null,
   share: number
-): Last {
-  const drawn: Last = {
+): Breakup {
+  const drawn: Breakup = {
     pitch: drawApart(PITCHES.length, last?.pitch ?? null, PITCH_APART),
     long: drawApart(LENGTHS.length, last?.long ?? null),
     opening: drawApart(OPENINGS.length, last?.opening ?? null)
@@ -478,40 +375,27 @@ export function blowUp(
     long: LENGTHS[drawn.long],
     up: Math.random() < 0.5
   };
-  const kit = new Kit(context, out, noise, BLOW_LEVEL[sound] * share);
+  const kit = new Kit(context, out, noise, BLOW_LEVEL * share);
   // Just after the crack of what it goes up in, which would cover the start of it
   const at = context.currentTime + 0.035;
-  if (sound === "torn") tear(kit, steel, at, draw);
-  else if (sound === "crushed") crush(kit, steel, at, draw);
-  else if (sound === "hull") burst(kit, steel, at, draw);
-  else if (sound === "shrapnel") splinters(kit, steel, at, draw);
-  else {
-    const second = drawApart(OPENINGS.length, drawn.opening);
-    OPENINGS[drawn.opening](kit, steel, at, draw);
-    OPENINGS[second](
-      kit,
-      steel,
-      at + between(0.16, 0.34),
-      { ...draw, pitch: pick(PITCHES), long: draw.long * 0.8 },
-      0.6
-    );
-    bolts(kit, steel, at, draw.long);
-  }
+  OPENINGS[drawn.opening](kit, steel, at, draw);
+  const second = OPENINGS[drawApart(OPENINGS.length, drawn.opening)];
+  second(kit, steel, at + between(0.16, 0.34), { ...draw, pitch: pick(PITCHES), long: draw.long * 0.8 }, 0.6);
+  bolts(kit, steel, at, draw.long);
   kit.done();
   return drawn;
 }
 
-/** How long a plate rings in each variant, in seconds, and how much higher it is. */
-const LANDS: Record<Exclude<BlowSound, "now" | "scrap">, { ring: number; high: number }> = {
-  torn: { ring: 0.13, high: 1 },
-  crushed: { ring: 0.09, high: 0.75 },
-  hull: { ring: 0.4, high: 0.9 },
-  shrapnel: { ring: 0.22, high: 1.7 }
-};
+/** How long what lands rings, in seconds, and how much higher it is: dry, dull, ringing or bright, drawn for each landing. */
+const LANDS = [
+  { ring: 0.13, high: 1 },
+  { ring: 0.09, high: 0.75 },
+  { ring: 0.4, high: 0.9 },
+  { ring: 0.22, high: 1.7 }
+] as const;
 
 /** A plate or a turret lands: a strike, and a rattle that runs out as it comes to lie. */
 export function land(
-  sound: Exclude<BlowSound, "now">,
   context: AudioContext,
   out: AudioNode,
   noise: AudioBuffer,
@@ -520,7 +404,7 @@ export function land(
   share: number,
   at = context.currentTime
 ) {
-  const { ring, high } = LANDS[sound === "scrap" ? pick(["torn", "crushed", "hull", "shrapnel"] as const) : sound];
+  const { ring, high } = pick(LANDS);
   const kit = new Kit(context, out, noise, LAND_LEVEL * share);
   const volume = (0.35 + 0.65 * hard) * (first ? 1 : 0.55);
   if (turret) {
@@ -544,7 +428,12 @@ export function land(
   kit.done();
 }
 
-/** Steel creaks as the fire in it presses outwards: it gives in small jerks, closer and higher until it bursts. */
+/**
+ * The energy of a tank runs out: a short crunch, and then its steel creaks as the fire in it presses outwards, in small
+ * jerks that come closer and higher until it bursts.
+ *
+ * @param time How long it is until it bursts, in seconds.
+ */
 export function strain(context: AudioContext, out: AudioNode, noise: AudioBuffer, steel: Steel, time: number) {
   const kit = new Kit(context, out, noise, STRAIN_LEVEL);
   const at = context.currentTime;

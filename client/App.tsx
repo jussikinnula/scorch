@@ -26,7 +26,6 @@ import Play from "./views/Play";
 import Screen from "./views/Screen";
 
 const Solo = lazy(() => import("./views/Solo"));
-const TankSounds = lazy(() => import("./views/TankSounds"));
 
 interface Props {
   /** The address of the backend. The default is the one given in the build. */
@@ -119,11 +118,6 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         {route.view === "home" && <Home api={api} />}
         {route.view === "changelog" && <Changelog />}
         {route.view === "symbols" && <Symbols />}
-        {route.view === "tank-sounds" && (
-          <Suspense fallback={<p role="status">Loading…</p>}>
-            <TankSounds />
-          </Suspense>
-        )}
         {route.view === "online" && <Online api={api} />}
         {route.view === "new" && <NewGame api={api} />}
         {route.view === "hotseat" && <HotseatSetup api={api} />}

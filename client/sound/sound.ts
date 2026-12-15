@@ -3,7 +3,6 @@ import { useEffect, useSyncExternalStore } from "react";
 import { Effects } from "./effects";
 import { Mixer, Volume, VOLUMES } from "./mixer";
 import { Music, Track, tracksOf } from "./music";
-import { loadWreck } from "./wreck";
 
 /**
  * The sound of this device: the music and the effects, each on or off as the user has chosen, and
@@ -88,7 +87,6 @@ mixer.setVolume(settings.volume);
 music.setEnabled(settings.music);
 effects.setEnabled(settings.effects);
 effects.setFlightTone(settings.flightSounds !== "off");
-effects.setWreck(loadWreck());
 
 // A browser lets a page make sound only after the user has touched it. Which event counts as a touch
 // differs: the press of a mouse does, but of a finger only its lifting, and some browsers want the

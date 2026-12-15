@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { BLOW_SOUNDS, blowUp, END_SOUNDS, Last, loadWreck, NOW, saveWreck, Steel } from "./wreck";
+import { blowUp, Breakup, land, Steel, strain } from "./wreck";
 
 const param = () => ({
   value: 0,
@@ -36,36 +36,49 @@ function fakeContext() {
 }
 const buffer = { duration: 0.5 } as AudioBuffer;
 const steel: Steel = { plates: [buffer, buffer], hulls: [buffer] };
-const SOUNDS = BLOW_SOUNDS.flatMap(({ id }) => (id === "now" ? [] : [id]));
 
-describe("the trial of the sounds of a tank that blows up", () => {
-  afterEach(() => window.sessionStorage.clear());
-
-  it("is as the game is until something is chosen, and is kept for the tab", () => {
-    expect(BLOW_SOUNDS[0].id).toBe("now");
-    expect(END_SOUNDS[0].id).toBe("now");
-    expect(loadWreck()).toEqual(NOW);
-    saveWreck({ blow: "hull", end: "strain" });
-    expect(loadWreck()).toEqual({ blow: "hull", end: "strain" });
-    window.sessionStorage.setItem("scorch.trial.wreck", '{"blow":"nothing known"}');
-    expect(loadWreck()).toEqual(NOW);
-  });
-
-  it.each(SOUNDS)("draws another pitch and another length than for the tank before (%s)", (sound) => {
-    let last: Last | null = null;
-    for (let i = 0; i < 60; i++) {
+describe("the steel of a tank that blows up", () => {
+  it("breaks in another way, at another pitch and for another time than that of the tank before", () => {
+    let last: Breakup | null = null;
+    const openings = new Set<number>();
+    for (let i = 0; i < 100; i++) {
       const { context, sources } = fakeContext();
-      const drawn = blowUp(sound, context, {} as AudioNode, buffer, steel, last, 1);
+      const drawn = blowUp(context, {} as AudioNode, buffer, steel, last, 1);
       if (last) {
         expect(Math.abs(drawn.pitch - last.pitch)).toBeGreaterThanOrEqual(2);
         expect(drawn.long).not.toBe(last.long);
         expect(drawn.opening).not.toBe(last.opening);
       }
       last = drawn;
+      openings.add(drawn.opening);
       // It ends by itself: every part is stopped, and the last of them lets all of it go
-      expect(sources.length).toBeGreaterThan(2);
       for (const made of sources) expect(made.stop.mock.calls[0][0]).toBeLessThan(10 + 3.5);
       expect(sources.filter((made) => made.onended)).toHaveLength(1);
     }
+    expect(openings.size).toBe(4);
+  });
+
+  it("creaks from when the energy runs out, closer and closer, and is done when it breaks", () => {
+    const { context, sources } = fakeContext();
+    strain(context, {} as AudioNode, buffer, steel, 1.15);
+    const starts = sources.map((made) => made.start.mock.calls[0][0] as number);
+    expect(starts[0]).toBe(10);
+    expect(Math.max(...starts)).toBeGreaterThan(10.9);
+    expect(Math.max(...starts)).toBeLessThan(11.15);
+    const within = (from: number, to: number) => starts.filter((at) => at >= from && at < to).length;
+    expect(within(10.75, 11.15)).toBeGreaterThan(within(10.1, 10.5));
+    for (const made of sources) expect(made.stop.mock.calls[0][0]).toBeLessThan(11.4);
+  });
+
+  it("clatters as a part of it lands, the turret with a thud under it", () => {
+    const made = (turret: boolean) => {
+      const { context, sources } = fakeContext();
+      land(context, {} as AudioNode, buffer, steel, { turret, size: 0.5, hard: 1, first: true }, 1);
+      expect(sources.filter((source) => source.onended)).toHaveLength(1);
+      return sources.length;
+    };
+    // A strike and one to three rattles
+    for (let i = 0; i < 20; i++) expect([2, 3, 4]).toContain(made(false));
+    expect(made(true)).toBeGreaterThanOrEqual(5);
   });
 });

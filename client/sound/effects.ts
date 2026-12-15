@@ -3,7 +3,7 @@ import { drawApart, jitter } from "./chance";
 import { ENGINE_RELEASE, makeEngine } from "./engine";
 import type { LaunchSound } from "./events";
 import type { Bus } from "./mixer";
-import * as wreck from "./wreck";
+import { blowUp, Breakup, land, Landing, makeSteel, Steel, strain } from "./wreck";
 
 /**
  * The sound effects, made in the browser: a sound for a shot by the sort of the weapon, a rumble for
@@ -126,6 +126,8 @@ const CLANG_LEVEL = 0.5;
 const CLANG_FULL = 50;
 /** How large the explosion of a tank is that goes up in nothing of its own, in pixels: as large as its ball of fire is drawn. */
 const TANK_BLAST = 17;
+/** How long the steel of a tank creaks before it blows up, in seconds: until just before it, 1.2 seconds (DEATH_DELAY). */
+const STRAIN_TIME = 1.15;
 /** Tanks that blow up, and parts that land, so soon after each other that each is softer than the one before, in milliseconds. */
 const BLOWS_TOGETHER = 900;
 const LANDS_TOGETHER = 400;
@@ -246,17 +248,11 @@ export class Effects {
   private driver: TankType = "tank";
   /** How bright and how long the last explosion was, as steps of BLAST_BRIGHT and BLAST_LONG: the next one is not near it. */
   private blast: { bright: number; long: number } | null = null;
-  /** The trial of the sounds of a tank that blows up (issue 315): what is heard, the steel it is made of, and what was last. */
-  private wreck: wreck.WreckChoice = wreck.NOW;
-  private steel: wreck.Steel | null = null;
-  private broke: wreck.Last | null = null;
+  /** The steel of the tanks that blow up, what the last of them sounded like, and when tanks blew up and parts landed. */
+  private steel: Steel | null = null;
+  private broke: Breakup | null = null;
   private blows: number[] = [];
   private lands: number[] = [];
-
-  /** Which variants are heard, from the page #/tank-sounds. */
-  setWreck(choice: wreck.WreckChoice) {
-    this.wreck = choice;
-  }
 
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
@@ -352,56 +348,49 @@ export class Effects {
     this.rumble(context, out, 500, 100, now + long, 0.12, 0.25 + 0.25 * size);
   }
 
-  /** A tank is destroyed: a crunch and a buzz that sinks. The explosion of the tank comes a moment later. */
+  /** The energy of a tank runs out: a crunch, and its steel creaks tighter and tighter until it blows up (`tankBlows`). */
   destroyed() {
     if (this.often("destroyed")) return;
     const audio = this.audio();
-    if (!audio) return;
-    const { context, out } = audio;
-    const now = context.currentTime;
-    // The steel is made here, a second before it is heard to break
-    if (this.wreck.blow !== "now" || this.wreck.end !== "now") this.steel ??= wreck.makeSteel(context);
-    if (this.wreck.end === "silent") return;
-    if (this.wreck.end === "strain" && this.noise && this.steel) {
-      wreck.strain(context, out, this.noise, this.steel, 1.15);
-      return;
-    }
-    this.rumble(context, out, 3000, 200, now, 0.25, 0.6);
-    this.tone(context, out, "square", 220, 40, now, 0.45, 0.25);
+    if (!audio || !this.noise) return;
+    this.steel ??= makeSteel(audio.context);
+    strain(audio.context, audio.out, this.noise, this.steel, STRAIN_TIME);
   }
 
-  /** A destroyed tank is seen to blow up: it bangs, if what it goes up in does not, and its steel breaks. */
-  tankBlows(blow: wreck.Blow) {
-    const sound = this.wreck.blow;
-    if (sound === "now" || this.often("tank-blows")) return;
+  /**
+   * A destroyed tank is seen to blow up: its steel breaks, in two of four ways drawn by chance, and unlike that of the tank
+   * before it. It is told by what shows the field (`followDead`). Tanks that blow up at once are one.
+   *
+   * @param ball Whether it has a ball of fire of its own, as what it goes up in has none: then it bangs too.
+   * @param seen Whether what flies is seen, and told as it lands. With less motion asked for it is not, and lands by chance.
+   */
+  tankBlows({ ball, plates, turret, seen }: { ball: boolean; plates: number; turret: boolean; seen: boolean }) {
+    if (this.often("tank-blows")) return;
     const audio = this.audio();
     if (!audio || !this.noise) return;
     const { context, out } = audio;
-    if (blow.ball) this.explode(TANK_BLAST);
-    this.steel ??= wreck.makeSteel(context);
+    if (ball) this.explode(TANK_BLAST);
+    this.steel ??= makeSteel(context);
     const share = this.together(this.blows, BLOWS_TOGETHER, 1);
-    this.broke = wreck.blowUp(sound, context, out, this.noise, this.steel, this.broke, share);
-    if (blow.seen) return;
-    // Nothing is seen to fly, so nothing is told to land: it is heard to, by chance
-    for (let part = 0; part < blow.plates + (blow.turret ? 1 : 0); part++) {
-      const turret = part === blow.plates;
-      const landing = { turret, size: Math.random(), hard: 0.5 + 0.5 * Math.random(), first: true };
+    this.broke = blowUp(context, out, this.noise, this.steel, this.broke, share);
+    if (seen) return;
+    for (let part = 0; part < plates + (turret ? 1 : 0); part++) {
+      const landing = { turret: part === plates, size: Math.random(), hard: 0.5 + 0.5 * Math.random(), first: true };
       const at = context.currentTime + 0.6 + 0.6 * Math.random();
-      wreck.land(sound, context, out, this.noise, this.steel, landing, share, at);
+      land(context, out, this.noise, this.steel, landing, share, at);
     }
   }
 
-  /** A plate or a turret of a tank that blew up touches the ground. */
-  partLands(landing: wreck.Landing) {
-    const sound = this.wreck.blow;
-    if (sound === "now" || !this.enabled) return;
-    const now = performance.now();
-    if (!landing.turret && now - (this.lands[this.lands.length - 1] ?? -Infinity) < LAND_GAP) return;
+  /** A plate or a turret of a tank that blew up comes down on the ground: it clatters, the harder the louder. */
+  partLands(landing: Landing) {
+    if (!this.enabled) return;
+    const last = this.lands[this.lands.length - 1] ?? -Infinity;
+    if (!landing.turret && performance.now() - last < LAND_GAP) return;
     const audio = this.audio();
     if (!audio || !this.noise) return;
-    const { context, out } = audio;
-    this.steel ??= wreck.makeSteel(context);
-    wreck.land(sound, context, out, this.noise, this.steel, landing, this.together(this.lands, LANDS_TOGETHER, 0.5));
+    this.steel ??= makeSteel(audio.context);
+    const share = this.together(this.lands, LANDS_TOGETHER, 0.5);
+    land(audio.context, audio.out, this.noise, this.steel, landing, share);
   }
 
   /** How loud one more of a sound is, from 0 to 1: the more of them there were just now, the softer. It counts as made now. */

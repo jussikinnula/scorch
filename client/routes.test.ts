@@ -53,6 +53,8 @@ describe("the routes", () => {
     expect(parseRoute("#/wrecks")).toEqual({ view: "home" });
     // Nor is the trial page of the parachutes (issue 312): the parachute of cloth is in the game
     expect(parseRoute("#/parachutes")).toEqual({ view: "home" });
+    // Nor is that of the sounds of a tank that blows up (issue 315): the one that was chosen is in the game
+    expect(parseRoute("#/tank-sounds")).toEqual({ view: "home" });
     expect(parseRoute("#/online/old")).toEqual({ view: "home" });
     expect(parseRoute("#/changelog/1.0.0")).toEqual({ view: "home" });
     expect(parseRoute("#/online/new/extra")).toEqual({ view: "home" });
@@ -70,7 +72,6 @@ describe("the routes", () => {
       { view: "solo" },
       { view: "changelog" },
       { view: "privacy" },
-      { view: "tank-sounds" },
       { view: "screen", room: "abc" },
       { view: "play", room: "abc" },
       { view: "controller", room: "abc" },
