@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.115.8 – 2026-12-15
+
+### Fixed
+
+- The stars of the night sky are finer on a phone, where they were so large that they filled the sky; on larger screens they are as before.
+
 ## 0.115.7 – 2026-12-15
 
 ### Changed
