@@ -45,6 +45,8 @@ describe("the routes", () => {
     expect(parseRoute("#/terrain")).toEqual({ view: "home" });
     // Nor that of the greens and the mountains: tufts, moss and smooth mountains are in the game
     expect(parseRoute("#/ground")).toEqual({ view: "home" });
+    // Nor is the trial page of the sounds of hits (issue 290)
+    expect(parseRoute("#/sounds")).toEqual({ view: "home" });
     expect(parseRoute("#/online/old")).toEqual({ view: "home" });
     expect(parseRoute("#/changelog/1.0.0")).toEqual({ view: "home" });
     expect(parseRoute("#/online/new/extra")).toEqual({ view: "home" });

@@ -76,6 +76,28 @@ const DIG_LEAST = 0.5;
 const WHINE_PITCH = 2300;
 const WHINE_VOLUME = 0.06;
 const WHINE_ECHO = [0.09, 0.4] as const;
+/**
+ * The clang of a tank that is hit, as of a bell of thin steel: its lowest pitch, in hertz, and how much that differs
+ * from one clang to another, as a share either way.
+ */
+const CLANG_PITCH = 380;
+const CLANG_SPREAD = 0.06;
+/** The tones of the clang: each a share of the lowest pitch, out of tune with each other as those of a plate are, and how loud. */
+const CLANG_TONES: readonly (readonly [number, number])[] = [
+  [1, 0.5],
+  [2.32, 0.35],
+  [4.25, 0.22],
+  [6.63, 0.12]
+];
+/** How loud the clang is for the hardest hit: it is heard over the explosion, and does not make it louder (measured after the limiter). */
+const CLANG_LEVEL = 0.5;
+/** A hit that takes this much energy or more clangs the loudest and the longest. */
+const CLANG_FULL = 50;
+
+/** A factor of 1, more or less by at most a share, by chance: so that a sound is not the same every time. */
+export function jitter(share: number, random: () => number = Math.random) {
+  return 1 + (random() * 2 - 1) * share;
+}
 
 type AudioContextClass = typeof AudioContext;
 
@@ -277,16 +299,44 @@ export class Effects {
     this.tone(context, out, "square", 220, 40, now, 0.45, 0.25);
   }
 
-  /** A shield takes a hit and holds: a short ring, as of metal. */
+  /**
+   * A shield takes a hit: a zap, an arc of bright noise that sparks on and off many times, unevenly, over a low buzz. Its
+   * length and its pitch differ a little each time.
+   */
   shieldHit() {
     if (this.often("shield-hit")) return;
     const audio = this.audio();
     if (!audio) return;
     const { context, out } = audio;
     const now = context.currentTime;
-    this.tone(context, out, "sine", 1320, 1250, now, 0.2, 0.3);
-    this.tone(context, out, "sine", 1980, 1900, now, 0.14, 0.15);
-    this.rumble(context, out, 5000, 2000, now, 0.03, 0.2);
+    const time = 0.3 * jitter(0.15);
+    const pitch = jitter(0.08);
+    this.sparks(context, out, 3200 * pitch, now, time, 0.3);
+    this.tone(context, out, "sawtooth", 120 * pitch, 100 * pitch, now, time, 0.1);
+  }
+
+  /**
+   * A tank is hit: a clang of metal on top of the explosion, louder and longer the more energy it takes, and a little
+   * higher or lower each time. Many hit at once are one clang.
+   *
+   * @param damage How much energy the explosion takes from the tank, from 0 to 100.
+   */
+  tankHit(damage: number) {
+    if (damage <= 0 || this.often("tank-hit")) return;
+    const audio = this.audio();
+    if (!audio) return;
+    const { context, out } = audio;
+    const now = context.currentTime;
+    const size = Math.min(1, damage / CLANG_FULL);
+    const pitch = CLANG_PITCH * jitter(CLANG_SPREAD);
+    const level = (0.4 + 0.6 * size) * CLANG_LEVEL;
+    const time = 0.25 + 0.35 * size;
+    this.crack(context, out, now, 0.012, level * 0.5, 3000);
+    // The higher a tone is, the sooner it dies away
+    CLANG_TONES.forEach(([share, loud], i) => {
+      const tone = pitch * share;
+      this.tone(context, out, "sine", tone, tone * 0.995, now, time / (1 + 0.35 * i), level * loud);
+    });
   }
 
   /** A shield is gone: a tone that sinks away, with a few sparks. */
@@ -880,6 +930,28 @@ export class Effects {
     oscillator.start(at);
     oscillator.stop(at + time + 0.02);
     return oscillator;
+  }
+
+  /** The sparks of an arc: noise in a band that is on and off by chance every few thousandths of a second, and dies away. */
+  private sparks(context: AudioContext, out: AudioNode, pitch: number, at: number, time: number, volume: number) {
+    if (!this.noise) return;
+    const source = context.createBufferSource();
+    source.buffer = this.noise;
+    source.loop = true;
+    const band = context.createBiquadFilter();
+    band.type = "bandpass";
+    band.frequency.value = pitch;
+    band.Q.value = 1.5;
+    const gate = context.createGain();
+    for (let moment = 0; moment < time; moment += 0.004 + Math.random() * 0.012) {
+      // It starts with a spark, so that it is heard at once
+      const on = moment === 0 || Math.random() < 0.6;
+      gate.gain.setValueAtTime(on ? volume * (1 - moment / time) : 0, at + moment);
+    }
+    gate.gain.setValueAtTime(0, at + time);
+    source.connect(band).connect(gate).connect(out);
+    source.start(at, Math.random() * 0.9);
+    source.stop(at + time + 0.02);
   }
 
   /** A crackle: many tiny bursts of bright noise at uneven moments, thinning out towards the end. */

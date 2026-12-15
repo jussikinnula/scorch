@@ -1,12 +1,21 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { SHOTS_INTERVAL, TankState } from "../../shared/protocol";
-import { funkyFlight, funkyRise, funkyUp, ORIGINAL_SCALE, SPEED_PER_POWER } from "../../shared/sim/shots";
+import { FieldState, SHOTS_INTERVAL, TankState } from "../../shared/protocol";
+import {
+  funkyFlight,
+  funkyRise,
+  funkyUp,
+  ORIGINAL_SCALE,
+  Shot,
+  SPEED_PER_POWER,
+  stepShots
+} from "../../shared/sim/shots";
 import { SCORCH_REACH } from "../../shared/sim/terrain";
 import { WEAPONS } from "../../shared/weapons";
 import {
   absorbed,
+  blastHits,
   explosionSound,
   fallTime,
   chirp,
@@ -172,6 +181,54 @@ describe("the sounds of the field", () => {
     expect(leftFrom([shot(1, 130, 370)], [shot(1, 180, 320)], tanks)).toBeNull();
     expect(leftFrom([], [shot(1, 500, 100)], tanks)).toBeNull();
     expect(leftFrom([], [shot(1, 130, 370, 0)], tanks)).toBeNull();
+  });
+
+  it("tell what an explosion hits as the simulation reckons it when the explosion has faded (issue 290)", () => {
+    const ground = 600;
+    const shields = [0, 20, 300];
+    for (const weapon of ["baby-missile", "missile", "baby-nuke"]) {
+      for (const shield of shields) {
+        for (const away of [0, 12, 30, 60, 400]) {
+          for (const owner of [0, 1]) {
+            const target = tank(1, { x: 600, y: ground, shield, shieldMax: shield });
+            const field: FieldState = {
+              width: 1280,
+              height: 720,
+              terrain: Array.from({ length: 1280 }, () => [ground, 720]),
+              tanks: [tank(0, { x: 60, y: ground }), target],
+              wind: 0,
+              walls: "none"
+            };
+            let shots: Shot[] = [{ id: 1, owner, weapon, x: 600 + away, y: ground - 2, vx: 0, vy: 200 }];
+            let told: ReturnType<typeof blastHits> | undefined;
+            let damage = 0;
+            let zapped = false;
+            for (let step = 0; step < 1000 && shots.length > 0; step++) {
+              const before = field.tanks.map((each) => ({ ...each }));
+              const next = stepShots(field, shots);
+              // The tank that goes up afterwards, and the fall into the crater, are not of this explosion
+              shots = next.shots.filter((shot) => !shot.death && !shot.landing);
+              for (const event of next.events) {
+                if (event.event === "explode") told = blastHits(event, before, owner);
+                if (event.event === "damage") damage = Math.max(damage, event.amount);
+                if (event.event === "shield") zapped = true;
+              }
+            }
+            expect(told, `${weapon}, ${shield}, ${away}, ${owner}`).toBeDefined();
+            expect({ ...told, damage: Math.min(100, told!.damage) }).toEqual({ damage, shield: zapped });
+          }
+        }
+      }
+    }
+  });
+
+  it("tell of no hit by what only digs, throws dirt or burns, nor of a tank that is a wreck", () => {
+    const at = { x: 300, y: 395, radius: 40 };
+    expect(blastHits({ ...at, weapon: "missile" }, [tank(0)]).damage).toBeGreaterThan(50);
+    for (const weapon of ["riot-bomb", "dirt-ball", "digger", "tracer", "napalm", "unknown"]) {
+      expect(blastHits({ ...at, weapon }, [tank(0)])).toEqual({ damage: 0, shield: false });
+    }
+    expect(blastHits({ ...at, weapon: "missile" }, [tank(0, { energy: 0 })])).toEqual({ damage: 0, shield: false });
   });
 
   it("hear a tank that falls, and one that is destroyed", () => {
