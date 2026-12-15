@@ -55,6 +55,11 @@ const LIGHT: Record<Sky, [number, number, number]> = {
   storm: [0.6, 0.62, 0.75]
 };
 
+/** The colour of the smoke that explosions leave under a sky. */
+export function smokeColor(sky: Sky = "plain") {
+  return SMOKE.color.map((value, c) => Math.min(255, Math.round(value * LIGHT[sky][c]))) as [number, number, number];
+}
+
 /** An explosion that leaves smoke: when its smoke begins (on the clock of the beams) and how far the wind had blown then. */
 export interface SmokeSource {
   explosion: Explosion;
@@ -205,15 +210,12 @@ export function drawSmokes(
   soft: boolean
 ) {
   if (sources.length === 0 || typeof document === "undefined") return;
-  const kind = SMOKE;
   const puffs = sources
     .flatMap((source) => smokePuffs(source, follow, now, field, soft, field.scale ?? "normal"))
     .sort((a, b) => b.alpha - a.alpha)
     .slice(0, SMOKE_MOST);
   if (puffs.length === 0) return;
-  const light = LIGHT[field.scenery?.sky ?? "plain"];
-  const colored = kind.color.map((value, c) => Math.min(255, Math.round(value * light[c]))) as [number, number, number];
-  const list = puffPictures(colored);
+  const list = puffPictures(smokeColor(field.scenery?.sky));
   if (list.length === 0) return;
   context.save();
   context.imageSmoothingEnabled = true;

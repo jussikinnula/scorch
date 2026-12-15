@@ -11,7 +11,8 @@ import {
   ShotState,
   SHOTS_INTERVAL,
   TankState,
-  WallMode
+  WallMode,
+  Sky
 } from "../../shared/protocol";
 import { findAccessory } from "../../shared/accessories";
 import { FIELD_WIDTH, TANK_HEIGHT, TURRET_LENGTH, widthOf } from "../../shared/sim/field";
@@ -43,14 +44,14 @@ import { dentCount, dentsOf, drawDents, drawTankSmoke, smokeLevel } from "./dama
 import { drawFlash, Flash, followFlash } from "./nukeFlash";
 import { drawFlames, LINGER } from "./flames";
 import { dirtColor, drawScenery } from "./Scenery";
-import { drawBlast, lingerOf } from "./blasts";
+import { drawBlast, lingerOf, prepareBlasts } from "./blasts";
 import { auroraOf, drawAurora, drawAuroraHaze } from "./aurora";
 import { drawSkyMotion } from "./skyBodies";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
 import { hash } from "./dirtTexture";
 import { drawBurnt, groundPicture, pictureScale } from "./groundPicture";
 import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
-import { drawSmokes, followSmoke, hasBlownSmoke, SmokeSource } from "./smoke";
+import { drawSmokes, followSmoke, hasBlownSmoke, smokeColor, SmokeSource } from "./smoke";
 import { followSkyWind, SkyWindFollow } from "./skyWind";
 import { drawThinClouds, hasThinClouds } from "./thinClouds";
 import { windText } from "./Wind";
@@ -1720,7 +1721,8 @@ function drawAction(
   fieldWidth = FIELD_WIDTH,
   pixel = 1,
   soft = false,
-  smoke = true
+  smoke = true,
+  sky?: Sky
 ) {
   const shots = placeShots(action, now);
   sweepPartTraces(action, shots, now);
@@ -1793,7 +1795,7 @@ function drawAction(
   for (const explosion of action.explosions) {
     if (!showsExplosion(explosion.weapon)) continue;
     // The plain explosions, the nukes and the Funky Bomb (blasts.ts); the others are a ball of fire, as before
-    if (drawBlast(context, explosion, now, scale ?? "normal", pixel, soft, smoke)) continue;
+    if (drawBlast(context, explosion, now, scale ?? "normal", pixel, soft, smoke, smokeColor(sky))) continue;
     if (now - explosion.at >= lasts(explosion)) continue;
     // The ball of fire grows fast to its full size and then fades
     const age = (now - explosion.at) / lasts(explosion);
@@ -2097,6 +2099,21 @@ export default function Field({
     if (chosen) onPoint(chosen);
   };
 
+  // The pictures of the explosions are made before the first shot, and again when another sky or size needs others
+  const sky = field.scenery?.sky;
+  const sideways = boxed && !!window.matchMedia?.(PHONE_SIDEWAYS)?.matches;
+  const { scale: pixels } = layoutField(field, width, height, sideways);
+  const blastScale = field.scale ?? "normal";
+  useEffect(() => {
+    let stop = () => {};
+    // A window that is being made larger or smaller settles first
+    const wait = setTimeout(() => (stop = prepareBlasts(blastScale, smokeColor(sky), pixels)), 300);
+    return () => {
+      clearTimeout(wait);
+      stop();
+    };
+  }, [blastScale, sky, pixels]);
+
   useEffect(() => {
     const context = canvas.current?.getContext("2d");
     if (!context) return;
@@ -2259,7 +2276,8 @@ export default function Field({
           field.width,
           1 / layout.scale,
           soft,
-          !smoky
+          !smoky,
+          field.scenery?.sky
         );
       }
       if (mark) drawMark(context, mark, now, minDot);
