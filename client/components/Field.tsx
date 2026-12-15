@@ -43,6 +43,7 @@ import { Allowance, drawBarrels, drawTankBody } from "../tankPaint";
 import { dentCount, dentsOf, drawDents, drawTankSmoke, smokeLevel } from "./damage";
 import { drawFlash, Flash, followFlash } from "./nukeFlash";
 import { drawFlames, LINGER } from "./flames";
+import { materialPicture } from "./materialPicture";
 import { dirtColor, drawScenery } from "./Scenery";
 import { drawBlast, lingerOf, prepareBlasts } from "./blasts";
 import { auroraOf, drawAurora, drawAuroraHaze } from "./aurora";
@@ -50,6 +51,7 @@ import { drawSkyMotion } from "./skyBodies";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
 import { hash } from "./dirtTexture";
 import { drawBurnt, groundPicture, pictureScale } from "./groundPicture";
+import { lightUp } from "./skyLight";
 import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
 import { drawSmokes, followSmoke, hasBlownSmoke, smokeColor, SmokeSource } from "./smoke";
 import { followSkyWind, SkyWindFollow } from "./skyWind";
@@ -601,22 +603,32 @@ function drawBackground(field: FieldState, width: number, height: number, layout
   const dirt = sky.dirt;
 
   // The dirt is the picture of the ground of the round where there is dirt, or its flat colour where there is none
-  const picture = field.scenery ? groundPicture(field.scenery, dirt, field.width, field.height, scale) : null;
+  const fine = field.scenery ? materialPicture(field.scenery, field.width, field.height, scale) : null;
+  const picture =
+    fine?.canvas ?? (field.scenery ? groundPicture(field.scenery, dirt, field.width, field.height, scale) : null);
   context.save();
   context.beginPath();
   dirtOutline(context, field.terrain, layout);
   context.clip();
   if (picture) {
-    // A pixel of it to one of the screen, so that it stays sharp; larger only on a screen larger than 4K
-    const larger = scale / pictureScale(field.width, field.height, scale);
-    context.drawImage(picture, Math.floor(left), Math.floor(top), picture.width * larger, picture.height * larger);
+    if (fine && field.scenery) {
+      // The picture of a material sharpens while it is shown, so the light of the sky is laid on it here
+      context.drawImage(fine.canvas, left, top, field.width * scale, field.height * scale);
+      context.translate(left, top);
+      lightUp(context, field.width * scale, field.height * scale, field.scenery.sky);
+      context.translate(-left, -top);
+    } else {
+      // A pixel of it to one of the screen, so that it stays sharp; larger only on a screen larger than 4K
+      const larger = scale / pictureScale(field.width, field.height, scale);
+      context.drawImage(picture, Math.floor(left), Math.floor(top), picture.width * larger, picture.height * larger);
+    }
   } else {
     context.fillStyle = dirt;
     context.fillRect(left, top, right - left, bottom - top);
   }
   // The dirt that Napalm has blackened, in five darker shades of it
   if (field.burnt?.some((marks) => marks.length > 0))
-    drawBurnt(context, field.burnt, burntDarkness, field, layout, field.scenery?.mountain !== "ice");
+    drawBurnt(context, field.burnt, burntDarkness, field, layout, !!fine || field.scenery?.mountain !== "ice");
   context.restore();
   return canvas;
 }
@@ -2039,6 +2051,9 @@ export default function Field({
     /** The terrain alone, without the sky, drawn again over the thin clouds behind it, and the top of its highest hill. */
     land: HTMLCanvasElement | null;
     highest: number;
+    /** How much of the fine picture of a material was painted when this was drawn, and when. */
+    painted?: number;
+    at?: number;
   } | null>(null);
   // The background with the blue specks of the rain of a storm on it, and the specks that are seen
   const wetted = useRef<WetLayer | null>(null);
@@ -2146,14 +2161,20 @@ export default function Field({
       const smoky = hasBlownSmoke(field.scenery?.sky);
       // The background is drawn again only when the terrain or the size of the window has changed
       const drawn = background.current;
-      if (!drawn || drawn.of !== field.terrain || drawn.width !== width || drawn.height !== height) {
+      // A material is painted finely piece by piece: the background follows it a few times a second
+      const fine = field.scenery ? materialPicture(field.scenery, field.width, field.height, layout.scale) : null;
+      const finer =
+        !!fine && !!drawn && drawn.painted !== fine.version && (fine.done || performance.now() - (drawn.at ?? 0) > 250);
+      if (!drawn || drawn.of !== field.terrain || drawn.width !== width || drawn.height !== height || finer) {
         background.current = {
           of: field.terrain,
           width,
           height,
-          picture: drawBackground(field, width, height, layout),
+          picture: drawBackground(field, width, height, layout, true),
           land: null,
-          highest: Math.min(...field.terrain.map((column) => column[0] ?? field.height))
+          highest: Math.min(...field.terrain.map((column) => column[0] ?? field.height)),
+          painted: fine?.version,
+          at: performance.now()
         };
       }
       if (cloudy && !background.current!.land)
