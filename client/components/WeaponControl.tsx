@@ -78,7 +78,15 @@ export default function WeaponControl({ selected, counts, onSelect, time = null 
               close(true);
             }}
           >
-            <TurnClock seconds={time} />
+            {/* The name and Close are only on a phone held sideways, where the list has the whole screen (index.css) and
+                there is nothing beside it to tap */}
+            <div className="arms__head">
+              <h2>Weapons</h2>
+              <TurnClock seconds={time} />
+              <button type="button" className="button button--small" onClick={() => close(false)}>
+                Close
+              </button>
+            </div>
             {owned.map((weapon) => (
               <label
                 key={weapon.id}

@@ -779,6 +779,20 @@ describe("the two pages of the controls on a phone held sideways (#325)", () => 
     expect(mark()).not.toBeNull();
   });
 
+  it("arms and disarms a Contact Trigger in the inventory too, and tells on its button that one is armed", () => {
+    const { open } = round();
+    const mark = () => screen.queryByRole("img", { name: "A Contact Trigger is armed" });
+    const contact = () =>
+      within(screen.getByRole("dialog", { name: "Inventory" })).getByRole("button", { name: /^Contact/ });
+    open(/^Inventory$/);
+    fireEvent.click(contact());
+    expect(contact()).toHaveAttribute("aria-pressed", "true");
+    expect(mark()).not.toBeNull();
+    fireEvent.click(contact());
+    expect(contact()).toHaveAttribute("aria-pressed", "false");
+    expect(mark()).toBeNull();
+  });
+
   it("says what is written behind Say, and closes it; single player has no one to say it to", () => {
     const { open, sent } = round();
     open(/^Say something to the others$/);

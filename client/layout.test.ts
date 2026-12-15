@@ -109,8 +109,19 @@ describe("a phone held sideways (#325)", () => {
     ).toMatch(hidden);
     // The keys of the pages are under the panel and not in it: they never scroll away
     expect(ruleIn(SIDEWAYS, ".controller.online .bar__pages")).toMatch(/display: flex;/);
-    // Nowhere else are there pages, and what is said has a row of its own
-    expect(css).toMatch(/^\.bar__pages,\n\.say__button \{\s*display: none;/m);
+    // Nowhere else are there pages, nor the other things that only a phone held sideways has
+    const only = /^\.bar__pages,\n([^{]*)\{\s*display: none;/m.exec(css)![1];
+    for (const part of [
+      ".say__button",
+      ".bar__of",
+      ".gear__contact",
+      ".gear__armed",
+      ".arms__head h2",
+      ".arms__head .button",
+      ".shop__tab-short"
+    ]) {
+      expect(only).toContain(part);
+    }
     expect(ruleIn(SIDEWAYS, ".controller.online .online__rest")).toMatch(hidden);
   });
 
@@ -131,6 +142,30 @@ describe("a phone held sideways (#325)", () => {
 
   it("keeps the keys of the aim large enough for a thumb", () => {
     expect(ruleIn(SIDEWAYS, ".controller.online")).toMatch(/--touch: clamp\(2\.75rem, /);
+  });
+
+  it("puts the field and the panel in the middle, with the right side clear of the notch", () => {
+    expect(css.replace(/\s+/g, " ")).toContain(
+      "grid-template-columns: minmax(0, 1fr) min(var(--solo-field-width), 100% - 11rem - var(--solo-right)) 11rem minmax(var(--solo-right), 1fr);"
+    );
+  });
+
+  it("has the Contact Trigger in the Inventory, and as a button only for one with no Inventory", () => {
+    expect(ruleIn(SIDEWAYS, ".controller.online .bar--more .bar__aim > .button:has(+ .gear > .button)")).toMatch(
+      hidden
+    );
+    expect(ruleIn(SIDEWAYS, ".controller.online .gear .gear__contact")).toMatch(/display: contents;/);
+  });
+
+  it("gives the list of the weapons the whole screen, with Close in sight as it scrolls", () => {
+    expect(ruleIn(LOW, ":root .arms.arms--open > .arms__list")).toMatch(/inset: 0;/);
+    expect(ruleIn(LOW, ".arms__head")).toMatch(/position: sticky;/);
+  });
+
+  it("puts the players beside how the game ended, and lets only them scroll", () => {
+    const list = ruleIn(SIDEWAYS, ".view.controller--finished > .standings");
+    expect(list).toMatch(/grid-column: 2;/);
+    expect(list).toMatch(/overflow-y: auto;/);
   });
 
   it("never lets a dialog be higher than the screen: it scrolls inside itself", () => {

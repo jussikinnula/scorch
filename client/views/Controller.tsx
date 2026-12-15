@@ -751,6 +751,8 @@ export default function Controller({
                   closer={closeInventory}
                   notice={defending ? defenseNotice("inventory") : undefined}
                   time={myTime}
+                  contact={triggers > 0 && <ContactControl count={triggers} armed={triggered} onArm={setContact} />}
+                  contactArmed={triggered}
                   onOpenChange={setInventoryOpen}
                 />
               )}
@@ -884,7 +886,9 @@ export default function Controller({
   }
 
   return (
-    <section className={`view controller${state.phase === "playing" ? " controller--playing" : ""}`}>
+    <section
+      className={`view controller${state.phase === "playing" ? " controller--playing" : state.phase === "finished" ? " controller--finished" : ""}`}
+    >
       <div className="controller__top">
         <h2 className="controller__name">
           <span className="players__color" style={{ background: playerColor(me.id) }} />

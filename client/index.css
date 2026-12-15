@@ -2886,8 +2886,9 @@ input::placeholder {
   }
 }
 
-/* Fit the 16:9 field against the left edge and give the controls the remaining width: in single player and
-   in an online game alike. */
+/* The 16:9 field with the controls beside it, in single player and in an online game alike. What is left of the width is
+   shared between the two sides, so that both are in the middle of the screen. The right side is never narrower than
+   the notch; the left gets what there is, as the field is worth more than the room beside it. */
 @media (orientation: landscape) and (max-height: 500px) and (min-width: 520px) {
   /* The field goes to the edges of the screen: only the controls keep clear of the notch and the
      home bar */
@@ -2907,19 +2908,20 @@ input::placeholder {
   .controller.online {
     --solo-field-width: calc((100dvh - var(--solo-top) - var(--solo-bottom)) * 16 / 9);
     display: grid;
-    grid-template-columns: min(var(--solo-field-width), 100% - 11rem - var(--solo-right)) minmax(0, 1fr);
+    grid-template-columns:
+      minmax(0, 1fr) min(var(--solo-field-width), 100% - 11rem - var(--solo-right)) 11rem
+      minmax(var(--solo-right), 1fr);
     gap: 0;
     grid-template-rows: minmax(0, 1fr) auto;
   }
 
   .controller.online .bar,
   .controller.online .online__rest {
-    grid-column: 2;
-    padding-right: calc(0.25rem + var(--solo-right));
+    grid-column: 3;
   }
 
   .controller.online .online__field {
-    grid-area: 1 / 1 / 3 / 2;
+    grid-area: 1 / 2 / 3 / 3;
     min-height: 0;
   }
 
@@ -4173,13 +4175,25 @@ select option,
   }
 }
 
-/* The two pages of the panel of a phone held sideways, and the Say that is a button there: nowhere else */
+/* What only a phone held sideways has: the two pages of the panel, the Say that is a button, the greatest power after the
+   power, the Contact Trigger in the Inventory, the head of the list of the weapons and the short word of a tab */
 .bar__pages,
-.say__button {
+.say__button,
+.bar__of,
+.gear__contact,
+.gear__armed,
+.arms__head h2,
+.arms__head .button,
+.shop__tab-short {
   display: none;
 }
 
-.bar__armed {
+.arms__head {
+  display: contents;
+}
+
+.bar__pages .bar__armed,
+.gear__armed {
   width: 0.5rem;
   height: 0.5rem;
   margin-left: 0.4em;
@@ -4199,7 +4213,6 @@ select option,
     gap: 0.25rem;
     padding: 0.25rem;
     padding-top: max(0.25rem, env(safe-area-inset-top));
-    padding-right: calc(0.25rem + var(--solo-right));
     border-bottom: 0;
     font-size: 0.875rem;
   }
@@ -4295,22 +4308,79 @@ select option,
     gap: 0.25rem;
   }
 
-  /* Contact and the Inventory share a row, with what is left of the shield over the Inventory */
   .controller.online .bar--more .bar__aim > .button,
   .controller.online .bar--more .bar__aim > .gear {
     order: 4;
-    align-self: end;
   }
 
-  .controller.online .bar--more .bar__aim > .button:has(+ .gear),
-  .controller.online .bar--more .bar__aim > .button + .gear {
-    grid-column: auto;
+  /* The Contact Trigger is in the Inventory. Only one who has nothing else there has it as a button here */
+  .controller.online .bar--more .bar__aim > .button:has(+ .gear > .button) {
+    display: none;
   }
 
-  .controller.online .bar--more .bar__aim > .button + .gear {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.125rem;
+  .controller.online .gear .gear__contact {
+    display: contents;
+  }
+
+  .controller.online .gear > .button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .controller.online .gear .gear__armed {
+    display: block;
+  }
+
+  /* The greatest power is after the power, and not beside the name, which has the row to itself. Max is still there
+     for a screen reader */
+  .controller.online .bar__max {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .controller.online .bar .bar__value:has(.bar__of) {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-content: center;
+    align-items: baseline;
+    justify-content: center;
+  }
+
+  .controller.online .bar .bar__value:has(.bar__of) small {
+    grid-column: 1 / -1;
+    text-align: center;
+  }
+
+  .controller.online .bar .bar__of {
+    display: inline;
+    font-size: 0.75rem;
+  }
+
+  /* The arrow is at the side the barrel points to, and the number stays in the middle */
+  .controller.online .bar output:has(.bar__side) {
+    display: grid;
+    grid-template-columns: 1rem auto 1rem;
+    justify-content: center;
+  }
+
+  .controller.online .bar .bar__degrees {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .controller.online .bar .bar__side {
+    grid-row: 1;
+    grid-column: 3;
+    min-width: 0;
+    white-space: normal;
+  }
+
+  .controller.online .bar .bar__side--left {
+    grid-column: 1;
   }
 
   .controller.online .bar .gear .bar__value {
@@ -4328,13 +4398,6 @@ select option,
     min-height: 2.125rem;
     padding: 0.15rem 0.25rem;
     font-size: 0.875rem;
-  }
-
-  /* "Contact × 25" in half a row */
-  .controller.online .bar--more .bar__aim > .button:has(+ .gear) {
-    padding-inline: 0;
-    font-size: 0.75rem;
-    white-space: nowrap;
   }
 
   /* The small keys are one row. The sound is in the System menu */
@@ -4362,10 +4425,9 @@ select option,
 
   .controller.online .bar__pages {
     display: flex;
-    grid-column: 2;
+    grid-column: 3;
     gap: 0.25rem;
     padding: 0.25rem;
-    padding-right: calc(0.25rem + var(--solo-right));
     padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
     background: var(--ui-face-flat);
   }
@@ -4408,15 +4470,67 @@ select option,
   margin: 0;
 }
 
-/* Held sideways there is little height: the list of the weapons takes nearly all of it, in two columns */
+/* Held sideways there is little height: the list of the weapons has the whole screen, with a way out at its top, which
+   stays there as the list scrolls */
 @media (orientation: landscape) and (max-height: 500px) {
-  .arms__list {
-    max-height: 88dvh;
-    padding-right: env(safe-area-inset-right);
-    padding-left: env(safe-area-inset-left);
+  :root .arms.arms--open > .arms__list {
+    inset: 0;
+    z-index: 30;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
     align-content: start;
+    gap: 0.25rem;
+    max-height: none;
+    padding: 0 max(0.75rem, env(safe-area-inset-right)) max(0.5rem, env(safe-area-inset-bottom))
+      max(0.75rem, env(safe-area-inset-left));
+    border: 0;
+    border-radius: 0;
+    background: var(--ui-face-flat);
+    box-shadow: none;
+    font-size: 1rem;
+    scroll-padding-top: 3.5rem;
+  }
+
+  .arms__head {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: max(0.4rem, env(safe-area-inset-top)) 0 0.4rem;
+    background: var(--ui-face-flat);
+  }
+
+  .arms__list .arms__head h2 {
+    display: block;
+    margin: 0;
+    font-size: 1.1rem;
+  }
+
+  .arms__list .arms__head .button {
+    display: block;
+    min-height: 2.5rem;
+    padding: 0.25rem 1rem;
+  }
+
+  :root .arms__option {
+    min-height: 2.75rem;
+    padding-block: 0.25rem;
+    box-shadow: inset 0 0 0 1px var(--ui-line-soft);
+  }
+
+  /* A long name goes on to a second line and is not cut */
+  :root .arms > .arms__list .arms__name {
+    overflow: visible;
+    line-height: 1.1;
+    white-space: normal;
+  }
+
+  :root .arms__option--chosen {
+    box-shadow: inset 0 0 0 2px var(--ui-accent);
   }
 }
 
@@ -4458,7 +4572,6 @@ select option,
   }
 
   .view.controller:has(.shop) .shop__tabs {
-    flex-direction: column;
     grid-row: 4;
     grid-column: 1;
     margin: 0;
@@ -4466,9 +4579,20 @@ select option,
   }
 
   .view.controller:has(.shop) .shop__tab {
-    min-height: 2.25rem;
+    flex: 1;
+    min-height: 2.5rem;
+    padding: 0.25rem;
     border-bottom: 2px solid #3c3c3c;
-    text-align: left;
+    text-align: center;
+  }
+
+  .shop__tab-long,
+  .shop__update-long {
+    display: none;
+  }
+
+  .shop__tab-short {
+    display: inline;
   }
 
   .view.controller:has(.shop) .shop__tab--chosen {
@@ -4951,6 +5075,86 @@ select option,
     grid-area: settings;
     min-height: 0;
     margin-top: 0;
+  }
+}
+
+/* The end of a game held sideways: how it went and what to do next are a column at the left, and the players have the
+   height of the screen beside it */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 520px) {
+  .app:has(.controller--finished .standings) {
+    height: 100dvh;
+    min-height: 0;
+    padding: max(0.4rem, env(safe-area-inset-top)) max(0.5rem, env(safe-area-inset-right))
+      max(0.4rem, env(safe-area-inset-bottom)) max(0.5rem, env(safe-area-inset-left));
+    gap: 0.4rem;
+    overflow: hidden;
+  }
+
+  .app:has(.controller--finished .standings) :is(main, .play, .play__side) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .view.controller--finished:has(.standings) {
+    display: grid;
+    flex: 1;
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 0.4rem 1rem;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    padding: 0.6rem;
+    overflow-y: auto;
+  }
+
+  .view.controller--finished:has(.standings) > * {
+    grid-column: 1;
+    margin: 0;
+  }
+
+  .view.controller--finished .controller__name {
+    margin: 0;
+    font-size: 1.25rem;
+  }
+
+  .view.controller--finished:has(.standings) > :is(.controller__status, .controller__again) {
+    min-height: 0;
+    font-size: 0.9375rem;
+  }
+
+  .view.controller--finished:has(.standings) > :is(.controller__end, .controller__leave) {
+    grid-row: 5;
+    align-self: end;
+    gap: 0.4rem;
+  }
+
+  .view.controller--finished .controller__end .button {
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.9375rem;
+  }
+
+  .view.controller--finished .controller__end .button--primary {
+    flex: 1 1 100%;
+  }
+
+  .view.controller--finished > .standings {
+    grid-row: 1 / -1;
+    grid-column: 2;
+    gap: 0;
+    min-height: 0;
+    overflow-y: auto;
+    font-size: 1rem;
+    scrollbar-width: thin;
+  }
+
+  .view.controller--finished > .standings li {
+    padding-block: 0.125rem;
   }
 }
 
@@ -6092,7 +6296,7 @@ body {
   scrollbar-color: var(--ui-line) transparent;
 }
 
-/* Held sideways the pages of the shop are a column of keys at the left: the strip of the chosen one is at its side */
+/* Held sideways the pages of the shop are keys in the column at the left: the strip of the chosen one is at its side */
 @media (orientation: landscape) and (max-height: 500px) and (min-width: 520px) {
   :root .view.controller:has(.shop) .shop__tab {
     border-color: transparent;
