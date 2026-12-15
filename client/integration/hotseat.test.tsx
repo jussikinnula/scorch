@@ -594,7 +594,9 @@ describe("a hotseat game", () => {
         who.send({ type: "aim", angle: 90, power: 100 });
         who.send({ type: "fire" });
       }
-      expect(await screen.findByRole("heading", { name: "Ann wins the game" }, { timeout: 12000 })).toBeInTheDocument();
+      // Two tanks blow up, one after the other, and the result is shown for a while: 11 seconds on the CI, and longer on
+      // Windows, where a timer of 50 ms takes about 62
+      expect(await screen.findByRole("heading", { name: "Ann wins the game" }, { timeout: 20000 })).toBeInTheDocument();
 
       // The big screen counts down the time the phones have, the server's, and tells who has chosen
       const status = screen.getByRole("status", { name: "Play again" });
@@ -626,7 +628,7 @@ describe("a hotseat game", () => {
       expect(screen.getByLabelText("Energy of Bob")).toHaveTextContent("100");
       expect(screen.getByLabelText("Energy of Dee")).toHaveTextContent("100");
       expect(screen.queryByLabelText("Energy of Cid")).toBeNull();
-    });
+    }, 30000);
 
     it("returns to its room when the page is opened again", async () => {
       await start();

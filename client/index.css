@@ -3052,6 +3052,13 @@ select option,
   font-size: 0.85rem;
 }
 
+/* The canvas has as many pixels as the screen has under it, two or three times these on a phone (TankPicker.tsx):
+   without a size here it is shown as large as that. The low pages above and below set a lower height */
+.tank-picker__type canvas {
+  width: 5.25rem;
+  height: 4rem;
+}
+
 .tank-picker .note {
   margin: 0;
 }
