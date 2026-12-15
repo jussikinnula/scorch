@@ -2,6 +2,7 @@ import { Scenery } from "../../shared/protocol";
 import { createRandom } from "../../shared/sim/random";
 import { dirtPixels, mountainPixels } from "./dirtTexture";
 import { drawMoon, drawSun, hasMoon, moonPhaseOn } from "./skyBodies";
+import { drawStars } from "./stars";
 import { CloudPicture, paintCloud } from "./stormCloud";
 
 /** The height of the playing area of the original in 640x480, to which its skies were measured. */
@@ -204,7 +205,6 @@ export function drawScenery(
 ) {
   const { sky, seed } = scenery;
   const random = createRandom(seed);
-  const unit = height / ORIGINAL_HEIGHT;
 
   if (sky === "black") {
     // Everything is black, as in the original
@@ -221,19 +221,8 @@ export function drawScenery(
   } else if (sky === "stars") {
     context.fillStyle = "#141428";
     context.fillRect(left, top, width, height);
-    // Grey points of any shade, as in the original: 35 in a thousand pixels at the top, and fewer down
-    // to a quarter of that at the bottom
-    const candidates = Math.round(((width * height) / unit ** 2) * 0.035);
-    const size = Math.max(1, Math.round(unit));
-    for (let i = 0; i < candidates; i++) {
-      const x = Math.floor(left + random() * width);
-      const depth = random();
-      const brightness = random();
-      if (random() > 1 - 0.75 * depth) continue;
-      const grey = 0x1c + Math.floor(brightness * (0xd0 - 0x1c));
-      context.fillStyle = hex(grey, grey, grey);
-      context.fillRect(x, Math.floor(top + depth * height), size, size);
-    }
+    // As many stars as in the original, but soft points of our own that do not grow with the screen (issue 292)
+    drawStars(context, left, top, width, height, seed, window.devicePixelRatio || 1);
     // The moon of our own in some rounds (issue 277), in the phase of the real one on the day
     if (hasMoon(seed)) drawMoon(context, left, top, width, height, moonPhaseOn(time), seed);
   } else if (sky === "sunset") {
