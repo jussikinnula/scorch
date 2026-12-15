@@ -12,6 +12,18 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.105.0 – 2026-12-15
+
+### Added
+
+- The sky lights the ground a little: warm at sunset, a touch of blue by day, dim and blue at night, and darkest in the middle of the Cavern. Mountains of ice stay as they were.
+
+### Changed
+
+- The ground is drawn as finely as the skies and the tanks: grains, stones, grass, moss and the faces of the mountains are sharp and smooth on a large screen instead of coarse squares.
+- The salmon and the light green dirt, the grass, the moss and the dirt of the Cavern are calmer, so that the tanks stand out from them.
+- Dirt burnt by Napalm has softer edges.
+
 ## 0.104.0 – 2026-12-15
 
 ### Added

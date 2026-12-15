@@ -1,6 +1,5 @@
 import { Scenery } from "../../shared/protocol";
 import { createRandom } from "../../shared/sim/random";
-import { dirtPixels, mountainPixels } from "./dirtTexture";
 import { drawMoon, drawSun, hasMoon, moonPhaseOn } from "./skyBodies";
 import { drawStars } from "./stars";
 import { CloudPicture, paintCloud } from "./stormCloud";
@@ -262,33 +261,4 @@ export function cloudPicture(seed: number, width: number, height: number): Cloud
   if (clouds.size > 4) clouds.delete(clouds.keys().next().value!);
   clouds.set(key, painted);
   return painted;
-}
-
-/** The pictures of the dirt that were made, by their mountain or colour, seed and size: a picture is made once for a round. */
-const pictures = new Map<string, HTMLCanvasElement>();
-
-/**
- * The picture of the dirt of a round, a pixel of it to one of the field, or null where it cannot be drawn: the scanned
- * mountain of the round, or else the texture of its flat colour (dirtTexture.ts). It is drawn where there is dirt.
- */
-export function dirtPicture(scenery: Pick<Scenery, "mountain" | "seed">, fieldWidth: number, fieldHeight: number) {
-  if (typeof document === "undefined") return null;
-  const [width, height] = [Math.ceil(fieldWidth), Math.ceil(fieldHeight)];
-  const { mountain, seed } = scenery;
-  const color = mountain ? "" : dirtColor(scenery);
-  const key = `${mountain ?? color} ${seed} ${width} ${height}`;
-  const made = pictures.get(key);
-  if (made) return made;
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext("2d");
-  if (!context) return null;
-  const image = context.createImageData(width, height);
-  image.data.set(mountain ? mountainPixels(mountain, seed, width, height) : dirtPixels(color, seed, width, height));
-  context.putImageData(image, 0, 0);
-  // Only the picture of the latest rounds is kept
-  if (pictures.size > 4) pictures.delete(pictures.keys().next().value!);
-  pictures.set(key, canvas);
-  return canvas;
 }

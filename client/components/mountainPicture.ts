@@ -2,13 +2,16 @@
  * The pictures of the scanned mountains. The original paints the dirt of such a round with a photograph of a
  * mountain in 16 colours (docs/ORIGINAL.md, "Scanned mountains"). Its photographs are under copyright, so ours are
  * drawn: a face of a mountain lit from one side, made of ridges and gullies, with layers in the rock and snow where
- * the face is not steep. The face is made at the original's pixels and lit at every pixel of the field, in smooth
- * tones along the 16 colours of its palette, so that it looks more like a photograph than a picture of 16 colours
- * (issue 275, chosen on a trial page as "Smooth").
+ * the face is not steep. It is in smooth tones along the 16 colours of its palette, so that it looks more like a
+ * photograph than a picture of 16 colours (issue 275, chosen on a trial page as "Smooth"). The face is made at the
+ * original's pixels and eased between them, and its fine relief is drawn at the pixels of the screen (issue 302).
+ * The ice was chosen as it was before that, at the pixels of the field (icePicture).
  *
  * Only arithmetic and square roots are used, which every browser computes alike, so that the picture is the same on
  * every screen.
  */
+
+import { hash as hashOf, Pixels, rgb, Rgb, tileNoise } from "./dirtTexture";
 
 /** The kinds of the pictures: as `Mountain` in shared/protocol.ts. */
 export type MountainKind = "rock" | "ice" | "snow";
@@ -192,102 +195,209 @@ function sparse(columns: number, rows: number, value: (x: number, y: number) => 
   return values;
 }
 
-/** How high the fine relief of the face is, in its heights. */
-const FINE_RELIEF = 0.005;
+/** The side the light comes from in a round: the left (-1) or the right (1), by the seed. */
+const lightSide = (seed: number) => (hash(1, 2, seed) < 0.5 ? -1 : 1);
+
+/** How high the fine relief of the ice is, in the heights of its face. */
+const ICE_RELIEF = 0.005;
+
+/** Values at the points of a grid of the original's pixels, eased to a grid of twice as many points each way. */
+function doubled(values: Float32Array, grid: number, width: number, height: number) {
+  const larger = new Float32Array((width + 1) * (height + 1));
+  for (let y = 0; y <= height; y++) {
+    const [row, down] = [(y >> 1) * grid, (y & 1) * grid];
+    for (let x = 0; x <= width; x++) {
+      const [at, right] = [row + (x >> 1), x & 1];
+      larger[y * (width + 1) + x] =
+        (values[at] + values[at + right] + values[at + down] + values[at + down + right]) / 4;
+    }
+  }
+  return larger;
+}
 
 /**
- * The picture of a scanned mountain for a field of a size: for each pixel of the field, row by row, its tone from
- * 0 (the darkest colour of the palette) to 1 (the lightest), and for snow how much of it is snow, from 0 to 1. The
- * face is made at the original's pixels (two of the field each way), eased between them and given the fine relief
- * `detail` (from 0 to 1 for each pixel of the field); its light is worked out at every pixel of the field, so its
- * folds stay sharp. The picture is fixed to the field, as in the original, where dirt that falls takes the colour of
- * the picture where it lands.
+ * The face of a scanned mountain, `width` by `height` pixels of the original: for each, row by row, its tone from 0
+ * (the darkest colour of the palette) to 1 (the lightest), and for snow how much of it is snow, from 0 to 1. With a
+ * fine relief `detail` (from 0 to 1 for each pixel) they are pixels of the field instead, two to one of the original,
+ * and the light is worked out at each of them. The picture is fixed to the field, as in the original, where dirt that
+ * falls takes the colour of the picture where it lands.
  */
-export function mountainTones(kind: MountainKind, seed: number, width: number, height: number, detail: Float32Array) {
-  const [columns, rows] = [Math.ceil(width / 2) + 1, Math.ceil(height / 2) + 1];
-  // The face, and what changes slowly over it, at the original's pixels: how much each point is lit apart from its
-  // own slope (large shadows over parts of the mountain, as of clouds or of other peaks, and the layers of the rock),
-  // and for snow how much its drifts add to the snow
-  const heights = faceHeights(seed, columns, rows);
-  const grid = columns + 1;
-  const factors = sparse(columns, rows, (x, y) => 0.55 + layered(x, y, seed + 4000, 256, false) * 0.75);
-  const drifts =
-    kind === "snow"
-      ? sparse(columns, rows, (x, y) => (layered(x, y, seed + 3000, 32, false) - 0.5) * 0.5)
-      : new Float32Array(grid * (rows + 1));
+export function mountainTones(kind: MountainKind, seed: number, width: number, height: number, detail?: Float32Array) {
+  const finer = detail ? 2 : 1;
+  const [columns, rows] = detail ? [Math.ceil(width / 2) + 1, Math.ceil(height / 2) + 1] : [width, height];
+  // The face, and what changes slowly over it: how much each point is lit apart from its own slope (large shadows over
+  // parts of the mountain, as of clouds or of other peaks, and the layers of the rock), and for snow how much its
+  // drifts add to the snow
+  let heights = faceHeights(seed, columns, rows);
+  let factors = sparse(columns, rows, (x, y) => 0.55 + layered(x, y, seed + 4000, 256, false) * 0.75);
+  let drifts =
+    kind === "snow" ? sparse(columns, rows, (x, y) => (layered(x, y, seed + 3000, 32, false) - 0.5) * 0.5) : null;
   if (kind === "rock") {
     // Layers of rock, slanting and bent, each a little lighter or darker than the next
     const bends = sparse(columns, rows, (x, y) => layered(x, y, seed + 2000, 96, false) * 30);
     for (let y = 0; y <= rows; y++) {
       for (let x = 0; x <= columns; x++) {
-        const at = y * grid + x;
+        const at = y * (columns + 1) + x;
         const layerAt = (y + x * LAYER_SLANT + bends[at]) / LAYER;
         const edge = layerAt - Math.floor(layerAt);
         factors[at] *= 0.72 + hash(Math.floor(layerAt), 7, seed) * 0.42 - (edge < 0.15 ? 0.12 : 0);
       }
     }
   }
-  // The light comes from the left or the right, by the seed
-  const side = hash(1, 2, seed) < 0.5 ? -1 : 1;
-  const light = [side * Math.sqrt(1 - LIGHT_UP * LIGHT_UP - LIGHT_TOWARDS * LIGHT_TOWARDS), -LIGHT_UP, LIGHT_TOWARDS];
-  // The face at the pixels of the field: eased between the original's pixels, with its fine relief, and one more
-  // each way for the slopes. A pixel of the field is half one of the original's, so it is at a point or half-way.
-  const stride = width + 1;
-  const face = new Float32Array(stride * (height + 1));
-  for (let y = 0; y <= height; y++) {
-    const [row, down] = [(y >> 1) * grid, (y & 1) * grid];
-    const fineRow = Math.min(height - 1, y) * width;
-    for (let x = 0; x <= width; x++) {
-      const at = row + (x >> 1);
-      const right = x & 1;
-      const top = right ? (heights[at] + heights[at + 1]) * 0.5 : heights[at];
-      const bottom = down ? (right ? (heights[at + grid] + heights[at + grid + 1]) * 0.5 : heights[at + grid]) : top;
-      face[y * stride + x] = (top + bottom) * 0.5 + (detail[fineRow + Math.min(width - 1, x)] - 0.5) * FINE_RELIEF;
-    }
+  const grid = width + 1;
+  if (detail) {
+    heights = doubled(heights, columns + 1, width, height);
+    factors = doubled(factors, columns + 1, width, height);
+    drifts = drifts && doubled(drifts, columns + 1, width, height);
+    for (let y = 0; y <= height; y++)
+      for (let x = 0; x <= width; x++)
+        heights[y * grid + x] += (detail[Math.min(height - 1, y) * width + Math.min(width - 1, x)] - 0.5) * ICE_RELIEF;
   }
+  const across = lightSide(seed) * Math.sqrt(1 - LIGHT_UP * LIGHT_UP - LIGHT_TOWARDS * LIGHT_TOWARDS);
   const tones = new Float32Array(width * height);
-  const covers = kind === "snow" ? new Float32Array(width * height) : null;
-  // A step of a pixel of the field is half one of the original's, so its slope is drawn twice as steep
-  const relief = RELIEF * 16;
+  const covers = drifts ? new Float32Array(width * height) : null;
+  // The smaller the step from one pixel to the next, the steeper its slope is drawn
+  const relief = RELIEF * 8 * finer;
   for (let y = 0; y < height; y++) {
-    const [row, down] = [(y >> 1) * grid, (y & 1) * grid];
     // Darker further down, where less of the sky lights it
     const below = 1 - (0.25 * y) / height;
     for (let x = 0; x < width; x++) {
-      const at = y * stride + x;
-      const here = face[at];
-      const dx = (face[at + 1] - here) * relief;
-      const dy = (face[at + stride] - here) * relief;
+      const at = y * grid + x;
+      const here = heights[at];
+      const dx = (heights[at + 1] - here) * relief;
+      const dy = (heights[at + grid] - here) * relief;
       // The face leans towards where it goes down: its normal, and how much of the light falls on it
       const length = Math.sqrt(dx * dx + dy * dy + 1);
-      const lit = Math.max(0, (-dx * light[0] - dy * light[1] + light[2]) / length);
+      const lit = Math.max(0, (-dx * across + dy * LIGHT_UP + LIGHT_TOWARDS) / length);
       // Darker deep in the gullies, lighter on the crests
       const crest = here - 0.5;
-      // The slow factors, eased the same way as the face
-      const point = row + (x >> 1);
-      const right = x & 1;
-      const top = right ? (factors[point] + factors[point + 1]) * 0.5 : factors[point];
-      const bottom = down
-        ? right
-          ? (factors[point + grid] + factors[point + grid + 1]) * 0.5
-          : factors[point + grid]
-        : top;
-      const tone = (0.1 + lit * 0.85 + crest * 0.5) * (top + bottom) * 0.5 * below;
+      const tone = (0.1 + lit * 0.85 + crest * 0.5) * factors[at] * below;
       // Snow lies where the face is not steep, and more of it higher up
-      if (covers)
+      if (covers && drifts)
         covers[y * width + x] =
-          crest * 1.5 + lit * 0.3 - (1 - 1 / length) * 0.5 + (0.5 - y / height) * 0.4 + drifts[point];
+          crest * 1.5 + lit * 0.3 - (1 - 1 / length) * 0.5 + (0.5 - y / height) * 0.4 + drifts[at];
       tones[y * width + x] = 0.5 + (tone - 0.5) * CONTRAST;
     }
   }
   const snow = new Float32Array(covers ? width * height : 0);
   if (covers) {
     // The snow lies on the snowiest part of the picture, as much of it as there is to be (the line found from every
-    // 29th pixel), with an edge a pixel or two soft
-    const sample = new Float32Array(Math.ceil(covers.length / 29));
-    for (let k = 0; k < sample.length; k++) sample[k] = covers[k * 29];
+    // 7th pixel), with a soft edge
+    const sample = new Float32Array(Math.ceil(covers.length / 7));
+    for (let k = 0; k < sample.length; k++) sample[k] = covers[k * 7];
     const line = sample.sort()[Math.floor(sample.length * (1 - SNOW_COVER))];
     for (let at = 0; at < covers.length; at++) snow[at] = Math.min(1, Math.max(0, (covers[at] - line) / 0.05 + 0.5));
   }
   return { tones, snow };
+}
+
+/** A colour along a palette, from its colour `low` to its colour `high`, for a tone from 0 to 1. */
+function alongPalette(palette: Rgb[], low: number, high: number, tone: number, to: number[]) {
+  const at = low + Math.min(1, Math.max(0, tone)) * (high - low);
+  const below = Math.min(high - 1, Math.floor(at));
+  const part = at - below;
+  for (let k = 0; k < 3; k++) to[k] = palette[below][k] + (palette[below + 1][k] - palette[below][k]) * part;
+}
+
+/**
+ * The picture of the face of a scanned mountain, `width` by `height` pixels of the original, in smooth tones between
+ * the 16 colours of its palette. It is drawn larger with soft steps, and its fine relief (mountainRelief) over it.
+ */
+export function mountainFace(kind: MountainKind, seed: number, width: number, height: number): Pixels {
+  return inPalette(kind, width, height, mountainTones(kind, seed, width, height));
+}
+
+/** Smooth noise from 0 to 1 for every pixel of a picture, of cells of a size. */
+function noiseOver(width: number, height: number, cell: number, seed: number) {
+  const [across, down] = [Math.ceil(width / cell) + 1, Math.ceil(height / cell) + 1];
+  const wide = across * cell;
+  const noise = tileNoise(wide, down * cell, across, down, seed);
+  return (x: number, y: number) => noise[y * wide + x];
+}
+
+/**
+ * The picture of a mountain of ice, `width` by `height` pixels of the field: its face and its fine relief in one, at
+ * the pixels of the field, as all the mountains were before issue 302. It was chosen as it was.
+ */
+export function icePicture(seed: number, width: number, height: number): Pixels {
+  // Grains and small knobs, a little of each
+  const [fine, middle] = [noiseOver(width, height, 2, seed + 14), noiseOver(width, height, 7, seed + 15)];
+  const detail = new Float32Array(width * height);
+  for (let y = 0, at = 0; y < height; y++)
+    for (let x = 0; x < width; x++, at++) detail[at] = fine(x, y) * 0.4 + middle(x, y) * 0.6;
+  const { tones, snow } = mountainTones("ice", seed, width, height, detail);
+  for (let y = 0, at = 0; y < height; y++)
+    for (let x = 0; x < width; x++, at++) tones[at] += (hashOf(x, y, seed + 13) - 0.5) * 0.04;
+  return inPalette("ice", width, height, { tones, snow });
+}
+
+/** Tones and snow (mountainTones) in the colours of the palette of a mountain. */
+function inPalette(
+  kind: MountainKind,
+  width: number,
+  height: number,
+  { tones, snow }: { tones: Float32Array; snow: Float32Array }
+): Pixels {
+  const palette = MOUNTAIN_PALETTES[kind].map(rgb);
+  const top = palette.length - 1;
+  const data = new Uint8ClampedArray(width * height * 4);
+  const [rock, cover] = [
+    [0, 0, 0],
+    [0, 0, 0]
+  ];
+  for (let at = 0; at < tones.length; at++) {
+    // Under snow the rock takes the darker colours and the snow the lighter ones, so its shadows are blue-grey
+    alongPalette(palette, 0, kind === "snow" ? 10 : top, tones[at], rock);
+    const white = kind === "snow" ? snow[at] : 0;
+    if (white > 0) alongPalette(palette, 5, top, tones[at], cover);
+    for (let k = 0; k < 3; k++) data[at * 4 + k] = rock[k] + (cover[k] - rock[k]) * white;
+    data[at * 4 + 3] = 255;
+  }
+  return { width, height, data };
+}
+
+/** How strong the fine relief of a mountain is: our own value. */
+const FINE_RELIEF = 0.45;
+
+/**
+ * The fine relief of a mountain at the pixels of the screen, as light (white) and shadow (black) to lay over its face:
+ * knobs of three sizes and grains of stone, lit from the side the face is, and rougher in some places than in others.
+ * A tile for a part of the field of a size, at `scale` pixels of the screen to one of the field, that goes on over its
+ * edges.
+ */
+export function mountainRelief(seed: number, scale: number, fieldWidth: number, fieldHeight: number): Pixels {
+  const [width, height] = [Math.max(1, Math.round(fieldWidth * scale)), Math.max(1, Math.round(fieldHeight * scale))];
+  const noiseOf = (size: number, salt: number) =>
+    tileNoise(
+      width,
+      height,
+      Math.max(1, Math.round(fieldWidth / size)),
+      Math.max(1, Math.round(fieldHeight / size)),
+      seed + salt
+    );
+  const large = noiseOf(9, 16);
+  // The small ones each of two grids that do not meet, or the squares of a grid would be seen on a large screen
+  const small = [noiseOf(4, 14), noiseOf(5.05, 64)];
+  const fine = [noiseOf(1.7, 15), noiseOf(2.1, 65)];
+  const step = Math.max(1, Math.round(scale));
+  const side = lightSide(seed) * step;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    const above = ((y - step + height * step) % height) * width;
+    for (let x = 0; x < width; x++) {
+      const at = y * width + x;
+      // Lit by how much it is higher than what is above it towards the light
+      const from = above + ((x + side + width * step) % width);
+      const rough = 0.25 + large[at] * 0.77;
+      const lit =
+        (large[at] - large[from]) * 0.9 +
+        ((small[0][at] - small[0][from] + small[1][at] - small[1][from]) * 0.4 +
+          (fine[0][at] - fine[0][from] + fine[1][at] - fine[1][from]) * 0.2) *
+          rough;
+      const tone = (lit + (hashOf(x, y, seed + 13) - 0.5) * 0.06) * FINE_RELIEF * 255;
+      if (tone > 0) data[at * 4] = data[at * 4 + 1] = data[at * 4 + 2] = 255;
+      data[at * 4 + 3] = Math.abs(tone);
+    }
+  }
+  return { width, height, data };
 }
