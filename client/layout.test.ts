@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 
 // The tests are run from the root of the repository. The layout itself is measured in a browser (see the pull
 // request of #175); what is pinned here is the rule it rests on, which a later change could undo by the way.
@@ -206,5 +206,48 @@ describe("the layout of the pages", () => {
     expect(rule(".controller__result")).not.toMatch(/background/);
     const wells = /:root\n {2}:is\(\n([^)]*)\),\n:root :is\(\.stepper/.exec(css);
     expect(wells?.[1]).toContain(".controller__result,");
+  });
+
+  it("writes the clock of the turn and the prompt of Auto Defense in the colour of their own face, not of the plate (#323)", () => {
+    const style = document.createElement("style");
+    style.textContent = css;
+    document.head.append(style);
+    onTestFinished(() => {
+      style.remove();
+      document.body.replaceChildren();
+      delete document.documentElement.dataset.theme;
+    });
+    // As in a round: the inventory is a plate in a view, and the list of the weapons is in the view itself
+    document.body.innerHTML = `
+      <section class="view">
+        <div class="ask__plate">
+          <p>A question</p>
+          <p class="clock">Your turn</p>
+          <p class="clock clock--hurry">Hurry!</p>
+          <div class="defense defense--inventory defense--mine">
+            <p class="defense__title">Auto Defense</p>
+            <p class="defense__text">Raise your shields now.</p>
+          </div>
+        </div>
+        <div class="arms__list">
+          <p class="clock">Your turn</p>
+          <p class="clock clock--hurry">Hurry!</p>
+        </div>
+      </section>`;
+    const color = (selector: string) => getComputedStyle(document.querySelector(selector)!).color;
+    const looks = [
+      { theme: "day", dim: "rgb(62, 66, 74)", turn: "rgb(255, 255, 255)" },
+      { theme: "night", dim: "rgb(179, 183, 198)", turn: "rgb(26, 15, 8)" }
+    ];
+    for (const { theme, dim, turn } of looks) {
+      document.documentElement.dataset.theme = theme;
+      expect(color(".ask__plate > p:not(.clock)"), theme).toBe(dim);
+      for (const list of [".ask__plate", ".arms__list"]) {
+        expect(color(`${list} .clock:not(.clock--hurry)`), `${theme} ${list}`).toBe(turn);
+        expect(color(`${list} .clock--hurry`), `${theme} ${list}`).toBe("rgb(255, 255, 255)");
+      }
+      expect(color(".defense__title"), theme).toBe("rgb(16, 16, 24)");
+      expect(color(".defense__text"), theme).toBe("rgb(16, 16, 24)");
+    }
   });
 });
