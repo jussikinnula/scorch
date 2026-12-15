@@ -12,6 +12,14 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.108.0 – 2026-12-15
+
+### Changed
+
+- An explosion looks real: a ball of black smoke with fire between its billows, which throws a few embers and comes apart into the smoke that the wind takes.
+- The bombs of a Funky Bomb burn as real fire, and the smoke of each is orange, magenta, red or pink.
+- A Baby Nuke, a Nuke and the last explosion of a Funky Bomb are a large, slowly billowing ball of fire. The Plasma Blast is plasma, as before.
+
 ## 0.107.0 – 2026-12-15
 
 ### Changed
