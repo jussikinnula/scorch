@@ -340,20 +340,31 @@ export default function Controller({
   // In the synchronous mode: how many of those who are left are not ready yet, and what the lamp of the turn tells
   const waitedFor = volley ? (state?.alive ?? []).filter((id) => !volley.ready.includes(id)).length : 0;
   const clock = turnTime ? ` · ${turnTime}` : "";
-  const volleyText = !volley
-    ? "The shots are on their way"
-    : setting
-      ? `Set your shot and fire${clock}`
-      : `${amReady ? "Ready: waiting" : "Waiting"} for ${waitedFor}${clock}`;
+  /** What the lamp of the turn tells, with the time after it in a part of its own: in a narrow bar only the text is cut. */
+  const withClock = (text: string) => (
+    <>
+      <span className="bar__turn-text">{text}</span>
+      {clock && <span className="bar__turn-clock">{clock}</span>}
+    </>
+  );
+  const volleyText = !volley ? (
+    <span className="bar__turn-text">The shots are on their way</span>
+  ) : (
+    withClock(setting ? "Set your shot and fire" : `${amReady ? "Ready: waiting" : "Waiting"} for ${waitedFor}`)
+  );
   // In the Auto Defense turn: those who are still putting up their defences
   const nameOf = (id: number) => state?.players.find((player) => player.id === id)?.name ?? "?";
   const defenders = defense
     ? defense.owners.filter((id) => !defense.done.includes(id) && state?.alive.includes(id))
     : [];
   // As short as the text of a turn: the bar of an online game has little room for it
-  const defenseText = defending
-    ? `Auto Defense${clock}`
-    : `${defenders.length === 1 ? `${nameOf(defenders[0])} defends` : `${defenders.length} players defend`}${clock}`;
+  const defenseText = withClock(
+    defending
+      ? "Auto Defense"
+      : defenders.length === 1
+        ? `${nameOf(defenders[0])} defends`
+        : `${defenders.length} players defend`
+  );
   /**
    * The prompt of the Auto Defense turn, which is not to be missed: on the phone of a hotseat game, over the field of an
    * online game, and in the inventory that opens for an owner.
@@ -754,15 +765,19 @@ export default function Controller({
               aria-label="Turn"
               hidden={(!turn && !defense) || result !== null}
             >
-              {defense
-                ? defenseText
-                : turn
-                  ? myTurn
-                    ? `Your turn${turnTime ? ` · ${turnTime}` : ""}`
-                    : turn.player === me.id
+              {defense ? (
+                defenseText
+              ) : turn && myTurn ? (
+                withClock("Your turn")
+              ) : (
+                <span className="bar__turn-text">
+                  {turn
+                    ? turn.player === me.id
                       ? "Your shot is on its way"
                       : `${name(turn.player)} is aiming`
-                  : "\u00a0"}
+                    : "\u00a0"}
+                </span>
+              )}
             </p>
           )}
           {synchronous && (

@@ -122,6 +122,20 @@ describe("the layout of the pages", () => {
     expect(rule(".online .bar__max")).toMatch(/flex: none;/);
   });
 
+  it("goes on to a second row in the bar of a round where the room ends, and never cuts the clock of the turn (#321)", () => {
+    // The rules of a wide window, which a phone held sideways does not have
+    const wide =
+      /@media \(min-width: 900px\) and \(min-height: 501px\) \{\s*:root:has\(\.play--playing\) \{[\s\S]*?\n\}/.exec(
+        css
+      )?.[0];
+    expect(wide).toMatch(/\.play--playing \.bar \{\s*flex-wrap: wrap;[^}]*align-content: center;/);
+    expect(css).not.toMatch(/\.bar \{[^}]*flex-wrap: nowrap;/);
+    // The same room on everyone's turn, so that the bar does not change its rows as the turn passes on
+    expect(wide).toMatch(/\.play--playing \.bar > \.bar__turn \{[^}]*flex: 1 1 10\.5rem;/);
+    expect(wide).toMatch(/\.bar__turn-text \{[^}]*min-width: 0;[^}]*text-overflow: ellipsis;/);
+    expect(wide).toMatch(/\.bar__turn-clock \{[^}]*flex: none;/);
+  });
+
   it("keeps the column of the tank narrow until the settings beside it have their tabs on one row (1830 px)", () => {
     expect(css).toMatch(
       /@media \(min-width: 1200px\) and \(max-width: 1829px\) and \(min-height: 34rem\) \{\s*\.view \.home__online:has\(\.setup__choices\) \{\s*grid-template-columns: minmax\(0, 21rem\)/
