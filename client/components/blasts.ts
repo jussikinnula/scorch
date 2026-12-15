@@ -448,6 +448,7 @@ export const SHRED_TIME = 350;
  *
  * @param pixel A pixel of the screen, in pixels of the field.
  * @param soft Calmer, as with prefers-reduced-motion: no shock ring, slower colours, and smoke that does not climb.
+ * @param smoke Whether a nuke leaves its own smoke: not on the skies where every explosion leaves smoke that the wind blows (smoke.ts).
  */
 export function drawBlast(
   context: CanvasRenderingContext2D,
@@ -455,7 +456,8 @@ export function drawBlast(
   now: number,
   scale: ExplosionScale,
   pixel: number,
-  soft: boolean
+  soft: boolean,
+  smoke = true
 ) {
   const kind = blastKind(explosion, scale);
   if (kind === "other") return false;
@@ -485,7 +487,7 @@ export function drawBlast(
   if (kind === "nuke") {
     const shred = clamp((time - (lasts - SHRED_TIME)) / SHRED_TIME);
     if (!soft) drawShock(context, explosion, time, pixel);
-    drawSmoke(context, explosion, lasts * 0.7, time, end, soft);
+    if (smoke) drawSmoke(context, explosion, lasts * 0.7, time, end, soft);
     if (shown) {
       drawGlow(context, x, y, radius * 1.6, NUKE_LIGHT, 0.7 * (1 - shred));
       // At Medium and Large the original's nukes are rings and not plasma; the Plasma Blast stays plasma
