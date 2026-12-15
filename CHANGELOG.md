@@ -12,6 +12,16 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.116.1 – 2026-12-15
+
+### Changed
+
+- On a large phone held sideways, such as an iPhone Pro Max, the text outside a round is as large as on other phones, so that more fits on the screen, as in the settings of a game and in the shop.
+
+### Fixed
+
+- On a large phone held sideways the controls of a hotseat game no longer shrink to less than half of their size.
+
 ## 0.116.0 – 2026-12-15
 
 ### Changed

@@ -2181,6 +2181,14 @@ input::placeholder {
   }
 }
 
+/* But not in a low window, however wide: a large phone held sideways is wider than 900 px and has no height for
+   larger text, and it had less room on every page than a smaller phone (#366) */
+@media (orientation: landscape) and (max-height: 500px) {
+  :root {
+    font-size: 16px;
+  }
+}
+
 /* The big screen of a hotseat game is looked at from across the room, on displays up to 8K: its text grows with
    the window without a limit, as the field does, so that it stays in the same proportion to the field. 1.25vw is
    24px on a window of 1920 CSS pixels, and 2vh lets the lobby, about 49rem tall, fit in the height of the window */
@@ -5347,20 +5355,21 @@ select option,
 }
 
 /* The phone of a hotseat game in a wide window (a laptop as the phone): its text follows the height of the window
-   too, so that the controls of a shot fit in it as on a phone */
-@media (min-width: 900px) {
+   too, so that the controls of a shot fit in it as on a phone. Not on a large phone held sideways, which can be as
+   wide: there the text would be less than half of its size (#352) */
+@media (min-width: 900px) and (min-height: 501px) {
   :root:has(.view.controller--playing) {
     font-size: min(20px, 1.9vh);
   }
 }
 
-@media (min-width: 1600px) {
+@media (min-width: 1600px) and (min-height: 501px) {
   :root:has(.view.controller--playing) {
     font-size: min(24px, 1.9vh);
   }
 }
 
-@media (min-width: 2400px) {
+@media (min-width: 2400px) and (min-height: 501px) {
   :root:has(.view.controller--playing) {
     font-size: min(32px, 1.9vh);
   }
