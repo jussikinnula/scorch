@@ -336,9 +336,9 @@ export const FINE_ICONS: Record<string, FineShape[]> = {
   "lazy-boy": [
     { d: "M2 9.6Q4.3 9.4 4.6 7.2Q5 6 7.5 5.5Q9 5.6 10 6.3Q11.3 5.5 11.6 3.5L12.6 2", stroke: BLACK, width: 1 }
   ],
-  // The parachute that a falling tank comes down under on the field (drawParachute in Field.tsx), in the
-  // proportions it has there: a dome whose lower edge rises in the middle, and three lines from its tips and its
-  // middle to the top of the tank. The lines are black, as in the icon of the original, to be seen on the grey
+  // The parachute that a falling tank comes down under on the field (components/parachute.ts), in the
+  // proportions it has there, and as the original draws it: a dome whose lower edge rises in the middle, and three
+  // lines from its tips and its middle to the top of the tank. The lines are black, as in the icon of the original, to be seen on the grey
   parachute: [
     { d: "M2 4.8C2 1.4 13 1.4 13 4.8Q7.5 3.05 2 4.8Z", fill: WHITE },
     { d: "M2.5 4.8L7.5 9M7.5 4.1V9M12.5 4.8L7.5 9", stroke: BLACK, width: 0.5 }

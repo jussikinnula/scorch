@@ -12,6 +12,14 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.114.0 – 2026-12-15
+
+### Changed
+
+- The parachute of a tank is cloth in the air: a round canopy with every other gore in the colour of the player, and a thin line from each seam.
+- It opens when the fall begins, sways a little, leans with the wind, and the tank pulls it in after the landing.
+- The barrel of a tank stays where it points while the tank comes down, and is no longer hidden for the fall.
+
 ## 0.113.0 – 2026-12-15
 
 ### Added
