@@ -39,6 +39,7 @@ import { Layer, metalLayers, Paint, shade } from "../emblemMetal";
 import { findWeapon, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
 import { drawBarrels, drawTankBody } from "../tanks";
+import { dentCount, dentsOf, drawDents, drawTankSmoke, smokeLevel } from "./damage";
 import { drawFlash, Flash, followFlash } from "./nukeFlash";
 import { drawFlames, LINGER } from "./flames";
 import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
@@ -1297,7 +1298,11 @@ function drawTanks(
       context.restore();
     }
 
-    drawTankBody(context, type, tank.x, tank.y, color, tank.angle);
+    // The dents of a tank that is hurt, from its id and the seed of the round, so every screen shows the same (issue 289)
+    const dents = dentsOf(type, tank.id, field.scenery?.seed ?? 0).slice(0, dentCount(tank.energy / MAX_ENERGY));
+    drawTankBody(context, type, tank.x, tank.y, color, tank.angle, (inside) =>
+      drawDents(inside, type, tank.x, tank.y, color, tank.angle, dents)
+    );
     if (hangs) drawParachute(context, tank);
 
     // The name of the player over the tank: the original has none, but on a shared screen it tells
@@ -2230,6 +2235,18 @@ export default function Field({
       const hanging = new Set([...shown.current].filter(([, tank]) => tank.open).map(([id]) => id));
       // The energy each tank has, which its bar runs down to: what is between is what a hit bites off
       const actual = new Map(field.tanks.map((tank) => [tank.id, tank.energy]));
+      // The smoke of the tanks that are hurt, under them, so that their barrels and names stay over it (issue 289)
+      const smokers = seen.tanks
+        .filter((tank) => tank.energy > 0)
+        .map((tank) => ({
+          id: tank.id,
+          x: tank.x,
+          y: tank.y,
+          angle: tank.angle,
+          width: widthOf(tank),
+          level: smokeLevel(tank.energy / MAX_ENERGY)
+        }));
+      drawTankSmoke(context, smokers, Date.now() / 1000, blown.wind, field.scenery?.sky, soft);
       drawTanks(context, seen, players, turn, now, hanging, ready, teams, actual, bites.current);
       if (teams) drawTeamPower(context, seen, players, actual, bites.current);
       const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;
