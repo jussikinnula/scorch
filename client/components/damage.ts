@@ -1,23 +1,13 @@
-import { TankType } from "../../shared/protocol";
+import { Sky, TankType } from "../../shared/protocol";
 import { TANK_HEIGHT, TANK_WIDTHS } from "../../shared/sim/field";
 import { planFacing, TANK_PLANS, tankTones } from "../tanks";
 
 /*
  * How hurt a tank is, seen on it (issue 289): dents on its body, and a wisp of smoke from it when its energy bar
  * turns yellow, a little more when it turns red. Our own: the original shows damage only in the energy number. It is
- * drawing only, from the energy the client already shows, so it changes nothing in the game.
+ * drawing only, from the energy the client already shows, so it changes nothing in the game. Both looks were chosen on
+ * a trial page (PR 295).
  */
-
-/** The looks of the dents on trial. */
-export type DentLook = "dents" | "scuffs" | "scorched";
-/** The looks of the smoke on trial. */
-export type SmokeLook = "wisp" | "drift" | "puffs" | "thread";
-
-/** The look of the damage that is drawn: without one of the two, it is not drawn, as now. */
-export interface DamageLook {
-  dents?: DentLook;
-  smoke?: SmokeLook;
-}
 
 /**
  * How much smoke a tank gives at a share of its energy: none while its bar is green, a little when it is yellow (under
@@ -41,8 +31,6 @@ export interface Dent {
   row: number;
   /** How large it is, against the usual size, from 0.7 to 1.3. */
   size: number;
-  /** Which way a scuff runs, in radians. */
-  turn: number;
 }
 
 /** A small random generator of our own for the dents (mulberry32): the same numbers for the same seed. */
@@ -77,19 +65,19 @@ export function dentsOf(type: TankType, id: number, seed: number): Dent[] {
     return {
       column: column + 0.25 + random() * 0.5,
       row: row + 0.3 + random() * 0.4,
-      size: 0.7 + random() * 0.6,
-      turn: (random() - 0.5) * 1.6
+      size: 0.7 + random() * 0.6
     };
   });
 }
 
-/** How large a dent is, in pixels of the field: our own value. */
+/** How large a dent is, in pixels of the field, and how far the soot around it reaches, in sizes of it: our own values. */
 const DENT = 1.15;
+const SOOT = 2.2;
 
 /**
  * Draws the dents of a tank on its body, inside the outline of the body (drawTankBody calls it with the body as the
- * clip). A dent is a dark hollow with a light lower edge, as light from above falls into it; the scuffs and the
- * scorch marks are on trial beside it.
+ * clip). A dent is a scorched, nearly black hollow in a faint patch of soot, with a light lower edge, as light from
+ * above falls into it. The dents turn with the tank.
  */
 export function drawDents(
   context: CanvasRenderingContext2D,
@@ -98,61 +86,41 @@ export function drawDents(
   y: number,
   color: string,
   angle: number,
-  dents: readonly Dent[],
-  look: DentLook
+  dents: readonly Dent[]
 ) {
   if (dents.length === 0) return;
   const columns = planFacing(type, angle)[0].length;
   const [width, height] = [TANK_WIDTHS[type] / columns, TANK_HEIGHT / TANK_PLANS[type].length];
   const [left, top] = [x - TANK_WIDTHS[type] / 2, y - TANK_HEIGHT];
   const facesLeft = angle > 90;
-  const tones = tankTones(color);
   const at = (dent: Dent) =>
     [left + (facesLeft ? columns - dent.column : dent.column) * width, top + dent.row * height] as const;
 
-  if (look === "scorched") {
-    // Soot around the hits, under the dents
-    context.fillStyle = "rgba(0, 0, 0, 0.22)";
-    context.beginPath();
-    dents.forEach((dent) => {
-      const [dx, dy] = at(dent);
-      context.moveTo(dx + DENT * 2.2 * dent.size, dy);
-      context.arc(dx, dy, DENT * 2.2 * dent.size, 0, 2 * Math.PI);
-    });
-    context.fill();
+  // Soot around the hits, under the dents: one path, so that patches that meet are not darker there
+  context.fillStyle = "rgba(0, 0, 0, 0.22)";
+  context.beginPath();
+  for (const dent of dents) {
+    const [dx, dy] = at(dent);
+    const reach = DENT * SOOT * dent.size;
+    context.moveTo(dx + reach, dy);
+    context.arc(dx, dy, reach, 0, 2 * Math.PI);
   }
+  context.fill();
 
-  dents.forEach((dent, i) => {
+  const { light } = tankTones(color);
+  for (const dent of dents) {
     const [dx, dy] = at(dent);
     const r = DENT * dent.size;
-    if (look === "scuffs" && i % 2 === 1) {
-      // A scuff: a scratch through the paint, dark with a light edge under it
-      const turn = facesLeft ? -dent.turn : dent.turn;
-      const [cx, cy] = [Math.cos(turn) * r * 1.8, Math.sin(turn) * r * 1.8];
-      context.lineCap = "round";
-      context.lineWidth = 0.45;
-      context.strokeStyle = tones.light;
-      context.beginPath();
-      context.moveTo(dx - cx, dy - cy + 0.35);
-      context.lineTo(dx + cx, dy + cy + 0.35);
-      context.stroke();
-      context.strokeStyle = tones.deep;
-      context.beginPath();
-      context.moveTo(dx - cx, dy - cy);
-      context.lineTo(dx + cx, dy + cy);
-      context.stroke();
-      return;
-    }
-    // A dent: the light lower edge, then the dark hollow over most of it
-    context.fillStyle = tones.light;
+    // The light lower edge, then the dark hollow over most of it
+    context.fillStyle = light;
     context.beginPath();
     context.ellipse(dx + 0.15, dy + r * 0.35, r, r * 0.75, 0, 0, 2 * Math.PI);
     context.fill();
-    context.fillStyle = look === "scorched" ? "#1d1b1a" : tones.deep;
+    context.fillStyle = "#1d1b1a";
     context.beginPath();
     context.ellipse(dx, dy, r * 0.9, r * 0.65, 0, 0, 2 * Math.PI);
     context.fill();
-  });
+  }
 }
 
 /** What the smoke of a tank needs to know of it. */
@@ -165,83 +133,62 @@ export interface Smoker {
   level: 0 | 1 | 2;
 }
 
-/** How each look of the smoke is made, at the yellow and at the red level. Our own values. */
-const SMOKES: Record<
-  SmokeLook,
-  { puffs: [number, number]; rise: [number, number]; alpha: [number, number]; grow: number; lean: number; life: number }
-> = {
-  wisp: { puffs: [4, 7], rise: [22, 30], alpha: [0.2, 0.3], grow: 3.5, lean: 0, life: 3.4 },
-  drift: { puffs: [4, 7], rise: [22, 30], alpha: [0.2, 0.3], grow: 3.5, lean: 16, life: 3.4 },
-  puffs: { puffs: [5, 9], rise: [26, 36], alpha: [0.16, 0.26], grow: 6, lean: 16, life: 4 },
-  thread: { puffs: [1, 2], rise: [26, 34], alpha: [0.35, 0.45], grow: 0, lean: 16, life: 3.2 }
-};
-
+/**
+ * How the smoke is made, at the yellow and at the red level: how many puffs, how far they rise and how clear they
+ * are. Modest, so that it hides nothing. Our own values, with distances in pixels of the field.
+ */
+const LEVELS = [
+  { puffs: 4, rise: 22, alpha: 0.2 },
+  { puffs: 7, rise: 30, alpha: 0.3 }
+];
+/** How long a puff rises, in seconds, and how much it grows on the way. */
+const PUFF_LIFE = 3.4;
+const PUFF_GROWTH = 3.5;
+/** How far a wind of 100 leans the smoke at its top, and the wind over which it leans no further. */
+const SMOKE_LEAN = 16;
+const SMOKE_WIND_MOST = 200;
 /** How fast the smoke moves when less motion is asked for, against its usual speed. */
 const STILL_SPEED = 0.25;
+/** How slowly the smoke follows a change of the wind: about two thirds of the way in this many seconds. */
+const WIND_EASE = 1;
+
+/** The wind that leans the smoke, a frame later: on its way from the one before to the one now, so it never jumps. */
+export function easeWind(shown: number | null, wind: number, seconds: number) {
+  return shown === null ? wind : shown + (wind - shown) * (1 - Math.exp(-seconds / WIND_EASE));
+}
 
 /**
- * Draws the smoke of the tanks that are hurt: thin puffs that rise from the back of the tank, grow and fade, and
- * with some looks lean with the wind. It is drawn before the tanks, so that their barrels and names stay over it.
- * Grey: dark on the light sky of Sunset, light on the others, so that it is seen faintly on each.
+ * Draws the smoke of the tanks that are hurt: thin puffs that rise from the back of the tank, away from its barrel,
+ * grow, fade and lean with the wind. It is drawn before the tanks, so that their barrels, bars and names stay over
+ * it. Grey: dark on the light sky of Sunset, light on the others, so that it is seen faintly on each.
  *
  * @param seconds The clock, in seconds.
- * @param wind The wind, as the field has it: 100 leans the smoke as far as the look leans it.
  */
 export function drawSmoke(
   context: CanvasRenderingContext2D,
   smokers: readonly Smoker[],
   seconds: number,
   wind: number,
-  look: SmokeLook,
-  lightSky: boolean,
+  sky: Sky | undefined,
   soft: boolean
 ) {
-  const smoke = SMOKES[look];
-  const time = seconds * (soft ? STILL_SPEED : 1);
-  const tint = lightSky ? "70, 70, 76" : "175, 175, 185";
-  const lean = smoke.lean * Math.max(-2, Math.min(2, wind / 100));
+  const time = (seconds * (soft ? STILL_SPEED : 1)) / PUFF_LIFE;
+  const tint = sky === "sunset" ? "70, 70, 76" : "175, 175, 185";
+  const lean = (SMOKE_LEAN * Math.max(-SMOKE_WIND_MOST, Math.min(SMOKE_WIND_MOST, wind))) / 100;
   for (const tank of smokers) {
     if (tank.level === 0) continue;
-    const step = tank.level - 1;
-    // From the back of the tank, away from the barrel
+    const { puffs, rise, alpha } = LEVELS[tank.level - 1];
     const back = tank.angle > 90 ? 1 : -1;
-    const [sx, sy] = [tank.x + back * tank.width * 0.22, tank.y - TANK_HEIGHT * 0.75];
-    const rise = smoke.rise[step];
-    const alpha = smoke.alpha[step];
-    const phase = (tank.id * 0.618) % 1;
-    if (look === "thread") {
-      // Threads that curl up, thinning out and fading
-      context.lineCap = "round";
-      for (let thread = 0; thread < smoke.puffs[step]; thread++) {
-        const parts = 10;
-        let [px, py] = [sx + thread * back * 1.5, sy];
-        for (let part = 1; part <= parts; part++) {
-          const u = part / parts;
-          const nx =
-            sx + thread * back * 1.5 + Math.sin(u * 6 - time * 2.2 + tank.id + thread * 2) * u * 1.6 + lean * u * u;
-          const ny = sy - u * rise;
-          context.strokeStyle = `rgba(${tint}, ${(alpha * (1 - u) * Math.min(1, u * 5)).toFixed(3)})`;
-          context.lineWidth = 0.9 + u * 1.6;
-          context.beginPath();
-          context.moveTo(px, py);
-          context.lineTo(nx, ny);
-          context.stroke();
-          [px, py] = [nx, ny];
-        }
-      }
-      continue;
-    }
-    const puffs = smoke.puffs[step];
+    const [left, top] = [tank.x + back * tank.width * 0.22, tank.y - TANK_HEIGHT * 0.75];
     for (let i = 0; i < puffs; i++) {
-      const u = (((time / smoke.life + phase + i / puffs) % 1) + 1) % 1;
-      const a = alpha * (1 - u) * Math.min(1, u * 6);
-      if (a <= 0.005) continue;
-      const px = sx + Math.sin(u * 5 + i * 1.7 + tank.id) * 1.2 * u + lean * u * u;
-      const py = sy - u * rise;
-      const r = 1 + u * smoke.grow;
-      context.fillStyle = `rgba(${tint}, ${a.toFixed(3)})`;
+      // How far on its way up the puff is, from 0 to 1: each tank and each puff at a time of its own
+      const u = (time + tank.id * 0.618 + i / puffs) % 1;
+      const clear = alpha * (1 - u) * Math.min(1, u * 6);
+      if (clear <= 0.005) continue;
+      const sway = Math.sin(u * 5 + i * 1.7 + tank.id) * 1.2 * u;
+      context.fillStyle = `rgba(${tint}, ${clear.toFixed(3)})`;
       context.beginPath();
-      context.arc(px, py, r, 0, 2 * Math.PI);
+      context.arc(left + sway + lean * u * u, top - u * rise, 1 + u * PUFF_GROWTH, 0, 2 * Math.PI);
       context.fill();
     }
   }

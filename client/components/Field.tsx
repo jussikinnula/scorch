@@ -39,7 +39,7 @@ import { Layer, metalLayers, Paint, shade } from "../emblemMetal";
 import { findWeapon, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
 import { drawBarrels, drawTankBody } from "../tanks";
-import { DamageLook, dentCount, dentsOf, drawDents, drawSmoke, smokeLevel } from "./damage";
+import { dentCount, dentsOf, drawDents, drawSmoke, easeWind, smokeLevel } from "./damage";
 import { drawFlash, Flash, followFlash } from "./nukeFlash";
 import { drawFlames, LINGER } from "./flames";
 import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
@@ -463,8 +463,6 @@ interface Props {
   cast?: boolean;
   /** The point of the field that the player has chosen as the target of a guidance system: it is marked. */
   mark?: FieldPoint | null;
-  /** A trial of the dents and smoke of a hurt tank (issue 289, the page #/damage): without it, neither is drawn. */
-  damage?: DamageLook;
   /**
    * Told the point of the field that was clicked or tapped, while the player chooses the target of a guidance
    * system: the field is then something to point at.
@@ -1237,8 +1235,7 @@ function drawTanks(
   ready?: readonly number[],
   teams = false,
   actual?: ReadonlyMap<number, number>,
-  bites?: ReadonlyMap<number, number>,
-  damage?: DamageLook
+  bites?: ReadonlyMap<number, number>
 ) {
   for (const tank of field.tanks) {
     const player = players.find((candidate) => candidate.id === tank.id);
@@ -1296,20 +1293,9 @@ function drawTanks(
     }
 
     // The dents of a tank that is hurt, from its id and the seed of the round, so every screen shows the same (issue 289)
-    const dentLook = damage?.dents;
-    const dents = dentLook
-      ? dentsOf(type, tank.id, field.scenery?.seed ?? 0).slice(0, dentCount(tank.energy / MAX_ENERGY))
-      : [];
-    drawTankBody(
-      context,
-      type,
-      tank.x,
-      tank.y,
-      color,
-      tank.angle,
-      dentLook && dents.length > 0
-        ? (inside) => drawDents(inside, type, tank.x, tank.y, color, tank.angle, dents, dentLook)
-        : undefined
+    const dents = dentsOf(type, tank.id, field.scenery?.seed ?? 0).slice(0, dentCount(tank.energy / MAX_ENERGY));
+    drawTankBody(context, type, tank.x, tank.y, color, tank.angle, (inside) =>
+      drawDents(inside, type, tank.x, tank.y, color, tank.angle, dents)
     );
     if (hangs) drawParachute(context, tank);
 
@@ -2030,7 +2016,6 @@ export default function Field({
   teams = false,
   cast = false,
   mark = null,
-  damage,
   onPoint
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -2052,6 +2037,8 @@ export default function Field({
   // How long ago each bar that is being bitten was bitten, in seconds
   const bites = useRef(new Map<number, number>());
   const drawnAt = useRef(performance.now());
+  // The wind that leans the smoke of the tanks that are hurt, which follows the wind smoothly
+  const smokeWind = useRef<number | null>(null);
   // The flash of a nuke that is shown, or was last shown
   const flashed = useRef<Flash | null>(null);
   const { width, height } = useCanvasSize(canvas, boxed);
@@ -2069,8 +2056,7 @@ export default function Field({
     height,
     mark,
     teams,
-    cast,
-    damage
+    cast
   });
   scene.current = {
     field,
@@ -2085,8 +2071,7 @@ export default function Field({
     height,
     mark,
     teams,
-    cast,
-    damage
+    cast
   };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
@@ -2111,7 +2096,7 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast, damage } =
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast } =
         scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
@@ -2191,21 +2176,19 @@ export default function Field({
       // The energy each tank has, which its bar runs down to: what is between is what a hit bites off
       const actual = new Map(field.tanks.map((tank) => [tank.id, tank.energy]));
       // The smoke of the tanks that are hurt, under them, so that their barrels and names stay over it (issue 289)
-      if (damage?.smoke) {
-        const smokers = seen.tanks
-          .filter((tank) => tank.energy > 0)
-          .map((tank) => ({
-            id: tank.id,
-            x: tank.x,
-            y: tank.y,
-            angle: tank.angle,
-            width: widthOf(tank),
-            level: smokeLevel(tank.energy / MAX_ENERGY)
-          }));
-        const lightSky = field.scenery?.sky === "sunset";
-        drawSmoke(context, smokers, Date.now() / 1000, wind ?? field.wind, damage.smoke, lightSky, soft);
-      }
-      drawTanks(context, seen, players, turn, now, hanging, ready, teams, actual, bites.current, damage);
+      const smokers = seen.tanks
+        .filter((tank) => tank.energy > 0)
+        .map((tank) => ({
+          id: tank.id,
+          x: tank.x,
+          y: tank.y,
+          angle: tank.angle,
+          width: widthOf(tank),
+          level: smokeLevel(tank.energy / MAX_ENERGY)
+        }));
+      smokeWind.current = easeWind(smokeWind.current, wind ?? field.wind, seconds);
+      drawSmoke(context, smokers, Date.now() / 1000, smokeWind.current, field.scenery?.sky, soft);
+      drawTanks(context, seen, players, turn, now, hanging, ready, teams, actual, bites.current);
       if (teams) drawTeamPower(context, seen, players, actual, bites.current);
       const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;
       if (action) {
