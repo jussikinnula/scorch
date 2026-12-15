@@ -149,13 +149,6 @@ const SMOKE_LEAN = 16;
 const SMOKE_WIND_MOST = 200;
 /** How fast the smoke moves when less motion is asked for, against its usual speed. */
 const STILL_SPEED = 0.25;
-/** How slowly the smoke follows a change of the wind: about two thirds of the way in this many seconds. */
-const WIND_EASE = 1;
-
-/** The wind that leans the smoke, a frame later: on its way from the one before to the one now, so it never jumps. */
-export function easeWind(shown: number | null, wind: number, seconds: number) {
-  return shown === null ? wind : shown + (wind - shown) * (1 - Math.exp(-seconds / WIND_EASE));
-}
 
 /**
  * Draws the smoke of the tanks that are hurt: thin puffs that rise from the back of the tank, away from its barrel,
@@ -163,8 +156,9 @@ export function easeWind(shown: number | null, wind: number, seconds: number) {
  * it. Grey: dark on the light sky of Sunset, light on the others, so that it is seen faintly on each.
  *
  * @param seconds The clock, in seconds.
+ * @param wind The wind as it is shown, which follows a change smoothly (followSkyWind in skyWind.ts).
  */
-export function drawSmoke(
+export function drawTankSmoke(
   context: CanvasRenderingContext2D,
   smokers: readonly Smoker[],
   seconds: number,

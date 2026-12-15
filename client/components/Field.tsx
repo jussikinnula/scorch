@@ -39,7 +39,7 @@ import { Layer, metalLayers, Paint, shade } from "../emblemMetal";
 import { findWeapon, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
 import { drawBarrels, drawTankBody } from "../tanks";
-import { dentCount, dentsOf, drawDents, drawSmoke, easeWind, smokeLevel } from "./damage";
+import { dentCount, dentsOf, drawDents, drawTankSmoke, smokeLevel } from "./damage";
 import { drawFlash, Flash, followFlash } from "./nukeFlash";
 import { drawFlames, LINGER } from "./flames";
 import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
@@ -49,6 +49,9 @@ import { drawSkyMotion } from "./skyBodies";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
 import { hash } from "./dirtTexture";
 import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
+import { drawSmokes, followSmoke, hasBlownSmoke, SmokeSource } from "./smoke";
+import { followSkyWind, SkyWindFollow } from "./skyWind";
+import { drawThinClouds, hasThinClouds } from "./thinClouds";
 import { windText } from "./Wind";
 import { Bubbles } from "../hooks/useBubbles";
 
@@ -574,8 +577,11 @@ function skyLayer(field: FieldState, width: number, height: number, layout: Layo
   return layer;
 }
 
-/** Draws the sky and the terrain, which change rarely, to a canvas of their own to be copied on each redraw. */
-function drawBackground(field: FieldState, width: number, height: number, layout: Layout) {
+/**
+ * Draws the sky and the terrain, which change rarely, to a canvas of their own to be copied on each redraw. Without
+ * the sky, the terrain alone, so that what moves in the sky behind it can be drawn between the two.
+ */
+function drawBackground(field: FieldState, width: number, height: number, layout: Layout, withSky = true) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -589,7 +595,7 @@ function drawBackground(field: FieldState, width: number, height: number, layout
   context.rect(left, top, right - left, bottom - top);
   context.clip();
   const sky = skyLayer(field, width, height, layout);
-  context.drawImage(sky.picture, 0, 0);
+  if (withSky) context.drawImage(sky.picture, 0, 0);
   const dirt = sky.dirt;
 
   // The dirt is the picture of the round where there is dirt: its scanned mountain or the texture of its colour
@@ -1718,7 +1724,8 @@ function drawAction(
   scale?: ExplosionScale,
   fieldWidth = FIELD_WIDTH,
   pixel = 1,
-  soft = false
+  soft = false,
+  smoke = true
 ) {
   const shots = placeShots(action, now);
   sweepPartTraces(action, shots, now);
@@ -1791,7 +1798,7 @@ function drawAction(
   for (const explosion of action.explosions) {
     if (!showsExplosion(explosion.weapon)) continue;
     // The plain explosions, the nukes and the Funky Bomb (blasts.ts); the others are a ball of fire, as before
-    if (drawBlast(context, explosion, now, scale ?? "normal", pixel, soft)) continue;
+    if (drawBlast(context, explosion, now, scale ?? "normal", pixel, soft, smoke)) continue;
     if (now - explosion.at >= lasts(explosion)) continue;
     // The ball of fire grows fast to its full size and then fades
     const age = (now - explosion.at) / lasts(explosion);
@@ -2024,10 +2031,20 @@ export default function Field({
     width: number;
     height: number;
     picture: HTMLCanvasElement;
+    /** The terrain alone, without the sky, drawn again over the thin clouds behind it, and the top of its highest hill. */
+    land: HTMLCanvasElement | null;
+    highest: number;
   } | null>(null);
   // The background with the blue specks of the rain of a storm on it, and the specks that are seen
   const wetted = useRef<WetLayer | null>(null);
   const specks = useRef<SpeckMemo>({ specks: [] });
+  // How far the wind has blown the smoke and drifted the thin clouds in the last frame, and the smoke it blows
+  const windFollowed = useRef<SkyWindFollow | null>(null);
+  const smokes = useRef<{ seed: number; sources: SmokeSource[]; seen: WeakSet<object> }>({
+    seed: -1,
+    sources: [],
+    seen: new WeakSet()
+  });
   // Where the drifting cloud of a storm and the lean of its rain were in the last frame
   const followed = useRef<StormFollow | null>(null);
   const tails = useRef(new Map<number, { x: number; y: number }[]>());
@@ -2037,8 +2054,6 @@ export default function Field({
   // How long ago each bar that is being bitten was bitten, in seconds
   const bites = useRef(new Map<number, number>());
   const drawnAt = useRef(performance.now());
-  // The wind that leans the smoke of the tanks that are hurt, which follows the wind smoothly
-  const smokeWind = useRef<number | null>(null);
   // The flash of a nuke that is shown, or was last shown
   const flashed = useRef<Flash | null>(null);
   const { width, height } = useCanvasSize(canvas, boxed);
@@ -2106,6 +2121,9 @@ export default function Field({
         lastAction = action;
       }
 
+      // Thin clouds drift between the sky and the land, so the land is then also a picture of its own
+      const cloudy = hasThinClouds(field.scenery?.sky);
+      const smoky = hasBlownSmoke(field.scenery?.sky);
       // The background is drawn again only when the terrain or the size of the window has changed
       const drawn = background.current;
       if (!drawn || drawn.of !== field.terrain || drawn.width !== width || drawn.height !== height) {
@@ -2113,10 +2131,24 @@ export default function Field({
           of: field.terrain,
           width,
           height,
-          picture: drawBackground(field, width, height, layout)
+          picture: drawBackground(field, width, height, layout),
+          land: null,
+          highest: Math.min(...field.terrain.map((column) => column[0] ?? field.height))
         };
       }
+      if (cloudy && !background.current!.land)
+        background.current!.land = drawBackground(field, width, height, layout, false);
 
+      const now = performance.now();
+      const soft = !!still?.matches;
+      // How far the wind has blown the smoke and drifted the clouds
+      const blown = (windFollowed.current = followSkyWind(
+        windFollowed.current,
+        field,
+        wind ?? field.wind,
+        Date.now(),
+        soft
+      ));
       // In the rain of a storm, drops tint the top of the dirt bluish here and there, fading: the background with
       // the specks on it, of which a strip is drawn anew in each tick of their clock
       let ground = background.current!.picture;
@@ -2131,13 +2163,26 @@ export default function Field({
       context.setTransform(1, 0, 0, 1, 0, 0);
       context.clearRect(0, 0, width, height);
       context.drawImage(ground, 0, 0);
+      const land = background.current!.land;
+      if (cloudy && land) {
+        // The clouds over the sky, and the land again over them, only as far down as the clouds reach
+        context.save();
+        context.setTransform(layout.scale, 0, 0, layout.scale, layout.left, layout.top);
+        context.beginPath();
+        context.rect(0, 0, field.width, field.height);
+        context.clip();
+        const reach = drawThinClouds(context, field, blown.clouds, layout.scale);
+        context.restore();
+        // Between the top of the highest hill and the bottom of the clouds
+        const from = Math.max(0, Math.floor(layout.top + background.current!.highest * layout.scale) - 1);
+        const to = Math.min(height, Math.ceil(layout.top + reach * layout.scale) + 1);
+        if (to > from) context.drawImage(land, 0, from, width, to - from, 0, from, width, to - from);
+      }
       context.save();
       context.setTransform(layout.scale, 0, 0, layout.scale, layout.left, layout.top);
       context.beginPath();
       context.rect(0, 0, field.width, field.height);
       context.clip();
-      const now = performance.now();
-      const soft = !!still?.matches;
       // The storm's drifting cloud, its flashes, the light of its strikes and its rain, under everything on the field
       followed.current = drawStorm(
         context,
@@ -2154,6 +2199,21 @@ export default function Field({
       // The aurora of a night sky in some rounds, and its shooting stars over it
       drawAurora(context, field, Date.now(), soft);
       drawSkyMotion(context, field, Date.now(), 1 / layout.scale, soft);
+      // The smoke of the explosions blown by the wind, over the sky and under everything on the field
+      if (smoky) {
+        const seed = field.scenery?.seed ?? 0;
+        if (smokes.current.seed !== seed) smokes.current = { seed, sources: [], seen: new WeakSet() };
+        const { sources, seen } = smokes.current;
+        smokes.current.sources = followSmoke(
+          sources,
+          seen,
+          action?.explosions ?? [],
+          field.scale ?? "normal",
+          blown,
+          now
+        );
+        drawSmokes(context, field, smokes.current.sources, blown, now, soft);
+      }
       // The flash of a nuke lights the sky and the ground under what is on them, much softer when less motion is asked for
       flashed.current = followFlash(flashed.current, action?.explosions ?? [], now);
       drawFlash(context, flashed.current, now, field, !!still?.matches);
@@ -2186,8 +2246,7 @@ export default function Field({
           width: widthOf(tank),
           level: smokeLevel(tank.energy / MAX_ENERGY)
         }));
-      smokeWind.current = easeWind(smokeWind.current, wind ?? field.wind, seconds);
-      drawSmoke(context, smokers, Date.now() / 1000, smokeWind.current, field.scenery?.sky, soft);
+      drawTankSmoke(context, smokers, Date.now() / 1000, blown.wind, field.scenery?.sky, soft);
       drawTanks(context, seen, players, turn, now, hanging, ready, teams, actual, bites.current);
       if (teams) drawTeamPower(context, seen, players, actual, bites.current);
       const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;
@@ -2204,7 +2263,8 @@ export default function Field({
           field.scale,
           field.width,
           1 / layout.scale,
-          soft
+          soft,
+          !smoky
         );
       }
       if (mark) drawMark(context, mark, now, minDot);

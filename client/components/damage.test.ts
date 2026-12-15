@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { TANK_TYPES } from "../../shared/protocol";
 import { TANK_PLANS } from "../tanks";
 import { energyColour } from "./Field";
-import { dentCount, dentsOf, drawDents, drawSmoke, easeWind, MOST_DENTS, smokeLevel } from "./damage";
+import { dentCount, dentsOf, drawDents, drawTankSmoke, MOST_DENTS, smokeLevel } from "./damage";
 
 /** A canvas that writes down the circles and ellipses that are drawn on it: where, how large and in what colour. */
 function recorder() {
@@ -23,7 +23,7 @@ function recorder() {
 function puffs(energy: number, { seconds = 1000, wind = 0, angle = 60 } = {}) {
   const { context, drawn } = recorder();
   const tank = { id: 2, x: 100, y: 50, angle, width: 28, level: smokeLevel(energy / 100) };
-  drawSmoke(context, [tank], seconds, wind, "plain", false);
+  drawTankSmoke(context, [tank], seconds, wind, "plain", false);
   return drawn;
 }
 
@@ -113,13 +113,5 @@ describe("the damage seen on a tank", () => {
       expect(left[i].x).toBeLessThan(puff.x);
       expect(right[i].y).toBe(puff.y);
     });
-  });
-
-  it("follows a change of the wind smoothly", () => {
-    expect(easeWind(null, 80, 0.016)).toBe(80);
-    const next = easeWind(80, -80, 0.016);
-    expect(next).toBeLessThan(80);
-    expect(next).toBeGreaterThan(70);
-    expect(easeWind(80, -80, 20)).toBeCloseTo(-80);
   });
 });
