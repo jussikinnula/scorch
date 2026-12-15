@@ -1,4 +1,5 @@
 import type { LaunchSound } from "./events";
+import { explodeAs, ExplosionVariant } from "./explosions";
 import type { Bus } from "./mixer";
 
 /**
@@ -193,6 +194,14 @@ export class Effects {
   private flying: { oscillator: OscillatorNode; gain: GainNode } | null = null;
   /** The sounds that go on now, one of each however many make it. */
   private held = new Map<HeldSound, Held>();
+  /** The trial of the explosions (issue 304): which variant is heard, and what was drawn for the last one. */
+  private explosions: ExplosionVariant = "now";
+  drawn = "";
+
+  /** Which variant of the explosions is heard, from the page #/explosion-sounds. */
+  setExplosions(variant: ExplosionVariant) {
+    this.explosions = variant;
+  }
 
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
@@ -457,6 +466,11 @@ export class Effects {
     const now = context.currentTime;
     const size = Math.min(1, Math.max(0, (radius - 10) / 140));
     const time = 0.5 + 1.1 * size;
+    if (this.explosions !== "now" && this.noise) {
+      this.drawn = explodeAs(this.explosions, context, out, this.noise, size, EXPLOSION_LEVEL);
+      return;
+    }
+    this.drawn = "as now";
     const sound = voice(context, out, EXPLOSION_LEVEL, true);
     const input = sound.input;
     sound.made(this.crack(context, input, now, 0.03, 0.9, 2500), now + 0.03);
@@ -491,7 +505,9 @@ export class Effects {
     const roar = time * 1.3;
     sound.made(this.rumble(context, input, 500 - 150 * size, 50, now + 0.05, roar, 0.8), now + 0.05 + roar);
     sound.made(this.tone(context, input, "sine", 50 - 15 * size, 22, now + 0.05, roar, 0.7), now + 0.05 + roar);
-    this.debris(context, sound, now + 0.05, time * 0.8, 14, 0.3);
+    // In the trial of the explosions (issue 304) the embers are as the crackle of the variant: fewer and softer, or none
+    if (this.explosions === "now") this.debris(context, sound, now + 0.05, time * 0.8, 14, 0.3);
+    else if (this.explosions === "patter") this.debris(context, sound, now + 0.05, time * 0.8, 5, 0.1);
     sound.done();
   }
 
