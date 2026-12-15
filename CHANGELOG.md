@@ -12,6 +12,14 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.111.0 – 2026-12-15
+
+### Changed
+
+- The tanks look like real machines: plates, rivets, hatches, wheels and tracks in worn paint, lit from above, and still in the colour of their player.
+- It is dark between the wheels of a tank, where the sky showed through before.
+- The tanks in the choice of your tank are as sharp as the screen.
+
 ## 0.109.0 – 2026-12-15
 
 ### Changed
