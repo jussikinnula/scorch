@@ -16,7 +16,7 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 ### Added
 
-- The sky lights the ground a little: warm at sunset, a touch of blue by day, dim and blue at night, and darkest in the middle of the Cavern. Mountains of ice stay as they were.
+- The sky lights the ground a little: warm at sunset, a touch of blue by day, dim and blue at night, and darkest in the middle of the Cavern.
 
 ### Changed
 

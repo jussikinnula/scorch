@@ -140,7 +140,7 @@ export function groundPicture(
     if (picture) context.drawImage(picture, 0, 0, pixels.width * size * fine, pixels.height * size * fine);
   };
   if (mountain === "ice") {
-    // The ice was chosen as it was before issue 302: at the pixels of the field, and without the light of the sky
+    // The ice was chosen as it was before issue 302, at the pixels of the field; only the light of the sky is new
     const picture = canvasOf(icePicture(seed, Math.ceil(fieldWidth), Math.ceil(fieldHeight)));
     context.imageSmoothingEnabled = false;
     if (picture) context.drawImage(picture, 0, 0, picture.width * fine, picture.height * fine);
@@ -166,7 +166,7 @@ export function groundPicture(
       }
     }
   }
-  if (mountain !== "ice") lightUp(context, canvas.width, canvas.height, sky);
+  lightUp(context, canvas.width, canvas.height, sky);
   // Only that of the round before is kept beside it: each is as large as the field on the screen
   if (pictures.size > 1) pictures.delete(pictures.keys().next().value!);
   pictures.set(key, canvas);

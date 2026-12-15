@@ -51,13 +51,13 @@ describe("the picture of the ground", () => {
     expect(groundPicture(scenery(2), "#9a6545", 160, 90, 2)).not.toBe(first);
   });
 
-  it("has the light of the sky on every ground but the ice, which is as it was", () => {
+  it("has the light of the sky on every ground, the ice too", () => {
     const lit = (mountain?: "rock" | "ice" | "snow") => {
       const calls = canvases();
       groundPicture({ ...scenery(4), mountain }, "#9a6545", 160, 90, 1);
       return calls.some((call) => call.startsWith("rgb"));
     };
-    expect([lit(), lit("rock"), lit("snow"), lit("ice")]).toEqual([true, true, true, false]);
+    expect([lit(), lit("rock"), lit("snow"), lit("ice")]).toEqual([true, true, true, true]);
   });
 
   it("has fewer stones in the Cavern, where all dirt is soft", () => {
