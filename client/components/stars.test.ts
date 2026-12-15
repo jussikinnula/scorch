@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { drawScenery } from "./Scenery";
 import { hasMoon } from "./skyBodies";
-import { STAR_DENSITY, Star, starPixels, starsOf } from "./stars";
+import { STAR_DENSITY, Star, drawStars, starPixels, starSize, starsOf } from "./stars";
 
 /** The width of the field in pixels of the original. */
 const COLUMNS = 635;
@@ -79,6 +79,43 @@ describe("the stars", () => {
         const at = Math.min(height - 1, Math.floor(y * height)) * width + Math.min(width - 1, Math.floor(x * width));
         expect(data[at * 4]).toBeGreaterThan(NIGHT[0] + 40);
       }
+  });
+
+  it("are finer on the small field of a phone, so that they light no more of the sky than on a laptop", () => {
+    let pixels = new Uint8ClampedArray();
+    vi.stubGlobal(
+      "ImageData",
+      class {
+        constructor(data: Uint8ClampedArray<ArrayBuffer>) {
+          pixels = data;
+        }
+      }
+    );
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ putImageData() {} } as unknown as null);
+    const context = { drawImage() {} } as unknown as CanvasRenderingContext2D;
+    /** The share of the sky that is clearly lit, on a field of a size in pixels of the page. */
+    const share = (width: number, height: number, ratio: number) => {
+      drawStars(context, 0, 0, width * ratio, height * ratio, 7, ratio);
+      let bright = 0;
+      for (let i = 0; i < pixels.length; i += 4) if (pixels[i] > 100) bright++;
+      return bright / (pixels.length / 4);
+    };
+    const laptop = share(1280, 720, 1);
+    expect(laptop).toBeGreaterThan(0.005);
+    // Held upright and sideways: still a sky full of stars, but not one that is heavy with them
+    for (const [width, height] of [
+      [409, 230],
+      [668, 376]
+    ]) {
+      expect(share(width, height, 3)).toBeGreaterThan(laptop / 2);
+      expect(share(width, height, 3)).toBeLessThan(laptop * 2);
+    }
+  });
+
+  it("have their full size on a laptop and on anything larger", () => {
+    for (const height of [620, 720, 1080, 2160]) expect(starSize(height, 1)).toBe(1);
+    expect(starSize(1440, 2)).toBe(2);
+    expect(starSize(230 * 3, 3)).toBeLessThan(0.5 * 3);
   });
 
   it("do not grow with the field, only with the density of the display", () => {
