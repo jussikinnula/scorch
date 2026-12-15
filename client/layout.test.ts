@@ -184,6 +184,31 @@ describe("a phone held sideways (#325)", () => {
   });
 });
 
+describe("a large phone held sideways (#366, #352)", () => {
+  /** Where each rule of exactly this selector that sets the size of the text is, with its media query. */
+  const sizes = (selector: string) => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return [...css.matchAll(new RegExp(`^(@media [^{]+) \\{\\n {2}${escaped} \\{([^}]*font-size:[^}]*)\\}`, "gm"))];
+  };
+
+  it("keeps the text of the pages at 16 px in a low window, also in one wide enough for larger text", () => {
+    const rules = sizes(":root");
+    const wide = rules.filter((rule) => /^@media \(min-width: \d+px\)$/.test(rule[1]));
+    expect(wide.map((rule) => rule[1])).toContain("@media (min-width: 900px)");
+    const low = rules.filter((rule) => rule[1] === "@media (orientation: landscape) and (max-height: 500px)");
+    expect(low).toHaveLength(1);
+    expect(low[0][2]).toMatch(/font-size: 16px;/);
+    // They are as specific as each other, so the last one that matches is the one that holds
+    for (const rule of wide) expect(rule.index, rule[1]).toBeLessThan(low[0].index);
+  });
+
+  it("lets the text of a hotseat controller follow the height only in a window that is not low", () => {
+    const rules = sizes(":root:has(.view.controller--playing)");
+    expect(rules.length).toBeGreaterThan(0);
+    for (const rule of rules) expect(rule[1]).toContain("(min-height: 501px)");
+  });
+});
+
 describe("the layout of the pages", () => {
   it("writes the pages in Oxanium, with the font of the original behind it for the arrows it lacks", () => {
     const root = /:root \{[^}]*font-family: ([^;]*);/g;
