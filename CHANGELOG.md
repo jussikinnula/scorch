@@ -25,6 +25,14 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 - A shield that collapses is a short circuit that sputters out, lower the stronger the shield was.
 - The Funky Bomb sounds more like the original: the high whine is gone, its bombs chirp higher, and each ball has a soft thump under it.
 
+## 0.109.0 – 2026-12-15
+
+### Changed
+
+- An explosion looks real: a ball of black smoke with fire between its billows, which throws a few embers and comes apart into the smoke that the wind takes.
+- The bombs of a Funky Bomb burn as real fire, and the smoke of each is orange, magenta, red or pink.
+- A Baby Nuke, a Nuke and the last explosion of a Funky Bomb are a large, slowly billowing ball of fire. The Plasma Blast is plasma, as before.
+
 ## 0.108.0 – 2026-12-15
 
 ### Added
