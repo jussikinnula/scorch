@@ -222,11 +222,11 @@ function alongPalette(palette: Rgb[], low: number, high: number) {
  * of issue 275 as "Smooth"): the face of the mountain (mountainTones), with a fine relief of grains and small knobs,
  * coloured along its palette between its 16 colours, as a photograph rather than a picture of 16 colours.
  */
-export function mountainPixels(kind: Mountain, seed: number, width: number, height: number) {
+export function mountainPixels(kind: Mountain, seed: number, width: number, height: number, grain = 0.04) {
   // The fine relief: grains and small knobs of rock, a little of each
   const fine = noiseField(width, height, 2, seed + 14);
   const middle = noiseField(width, height, 7, seed + 15);
-  for (let at = 0; at < fine.length; at++) fine[at] = fine[at] * 0.4 + middle[at] * 0.6;
+  for (let at = 0; at < fine.length; at++) fine[at] = grain ? fine[at] * 0.4 + middle[at] * 0.6 : 0.5;
   const { tones, snow } = mountainTones(kind, seed, width, height, fine);
   const palette = MOUNTAIN_PALETTES[kind].map(rgb);
   const top = palette.length - 1;
@@ -237,7 +237,7 @@ export function mountainPixels(kind: Mountain, seed: number, width: number, heig
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const at = y * width + x;
-      const tone = tones[at] + (hash32(x, y, seed + 13) / 4294967296 - 0.5) * 0.04;
+      const tone = tones[at] + (hash32(x, y, seed + 13) / 4294967296 - 0.5) * grain;
       const step = Math.round(Math.min(1, Math.max(0, tone)) * TONE_STEPS) * 3;
       // Rock, snow, or between the two at the edge of the snow
       const white = kind === "snow" ? snow[at] : 0;

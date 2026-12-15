@@ -48,6 +48,7 @@ import { auroraOf, drawAurora, drawAuroraHaze } from "./aurora";
 import { drawSkyMotion } from "./skyBodies";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
 import { hash } from "./dirtTexture";
+import { burntLayer, groundPicture } from "./groundLook";
 import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
 import { drawSmokes, followSmoke, hasBlownSmoke, SmokeSource } from "./smoke";
 import { followSkyWind, SkyWindFollow } from "./skyWind";
@@ -471,6 +472,10 @@ interface Props {
    * system: the field is then something to point at.
    */
   onPoint?: (point: FieldPoint) => void;
+  /** Trial of issue 302: the look of the ground to draw, from the page #/ground; 0, the look of now, in a game. */
+  ground?: number;
+  /** Trial of issue 302: how strongly the light of the sky falls on it (GROUND_LIGHTS). */
+  groundLight?: number;
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -581,7 +586,15 @@ function skyLayer(field: FieldState, width: number, height: number, layout: Layo
  * Draws the sky and the terrain, which change rarely, to a canvas of their own to be copied on each redraw. Without
  * the sky, the terrain alone, so that what moves in the sky behind it can be drawn between the two.
  */
-function drawBackground(field: FieldState, width: number, height: number, layout: Layout, withSky = true) {
+function drawBackground(
+  field: FieldState,
+  width: number,
+  height: number,
+  layout: Layout,
+  withSky = true,
+  look = 0,
+  light = 0
+) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -599,10 +612,26 @@ function drawBackground(field: FieldState, width: number, height: number, layout
   const dirt = sky.dirt;
 
   // The dirt is the picture of the round where there is dirt: its scanned mountain or the texture of its colour
-  const picture = field.scenery ? dirtPicture(field.scenery, field.width, field.height) : null;
+  const trial = look > 0 && field.scenery ? field.scenery : null;
+  const picture = field.scenery && !trial ? dirtPicture(field.scenery, field.width, field.height) : null;
   context.save();
   context.beginPath();
   dirtOutline(context, field.terrain, layout);
+  if (trial) {
+    context.clip();
+    const ground = groundPicture(trial, dirt, field.width, field.height, scale, look, light);
+    context.drawImage(ground, Math.floor(left), Math.floor(top));
+    if (field.burnt?.some((marks) => marks.length > 0)) {
+      const shade = (x: number, y: number, depth: number) => {
+        const of = burntShade(x, y, depth);
+        return of === 0 ? 0 : 1 - of / (BURNT_SHADES + 1);
+      };
+      const burnt = burntLayer(field.burnt, field.width, field.height, shade);
+      context.drawImage(burnt, left, top, field.width * scale, field.height * scale);
+    }
+    context.restore();
+    return canvas;
+  }
   if (picture) {
     context.clip();
     context.imageSmoothingEnabled = false;
@@ -2023,7 +2052,9 @@ export default function Field({
   teams = false,
   cast = false,
   mark = null,
-  onPoint
+  onPoint,
+  ground: look = 0,
+  groundLight: light = 0
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2034,6 +2065,8 @@ export default function Field({
     /** The terrain alone, without the sky, drawn again over the thin clouds behind it, and the top of its highest hill. */
     land: HTMLCanvasElement | null;
     highest: number;
+    look: number;
+    light: number;
   } | null>(null);
   // The background with the blue specks of the rain of a storm on it, and the specks that are seen
   const wetted = useRef<WetLayer | null>(null);
@@ -2071,7 +2104,9 @@ export default function Field({
     height,
     mark,
     teams,
-    cast
+    cast,
+    look,
+    light
   });
   scene.current = {
     field,
@@ -2086,7 +2121,9 @@ export default function Field({
     height,
     mark,
     teams,
-    cast
+    cast,
+    look,
+    light
   };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
@@ -2111,8 +2148,23 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast } =
-        scene.current;
+      const {
+        field,
+        players,
+        bubbles,
+        action,
+        turn,
+        ready,
+        wind,
+        walls,
+        width,
+        height,
+        mark,
+        teams,
+        cast,
+        look,
+        light
+      } = scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
         tails.current.clear();
@@ -2126,18 +2178,27 @@ export default function Field({
       const smoky = hasBlownSmoke(field.scenery?.sky);
       // The background is drawn again only when the terrain or the size of the window has changed
       const drawn = background.current;
-      if (!drawn || drawn.of !== field.terrain || drawn.width !== width || drawn.height !== height) {
+      if (
+        !drawn ||
+        drawn.of !== field.terrain ||
+        drawn.width !== width ||
+        drawn.height !== height ||
+        drawn.look !== look ||
+        drawn.light !== light
+      ) {
         background.current = {
           of: field.terrain,
           width,
           height,
-          picture: drawBackground(field, width, height, layout),
+          look,
+          light,
+          picture: drawBackground(field, width, height, layout, true, look, light),
           land: null,
           highest: Math.min(...field.terrain.map((column) => column[0] ?? field.height))
         };
       }
       if (cloudy && !background.current!.land)
-        background.current!.land = drawBackground(field, width, height, layout, false);
+        background.current!.land = drawBackground(field, width, height, layout, false, look, light);
 
       const now = performance.now();
       const soft = !!still?.matches;
