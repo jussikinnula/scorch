@@ -44,12 +44,14 @@ import { drawFlash, Flash, followFlash } from "./nukeFlash";
 import { drawFlames, LINGER } from "./flames";
 import { materialPicture } from "./materialPicture";
 import type { MaterialChoice } from "./materials";
-import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
+import { dirtColor, drawScenery } from "./Scenery";
 import { drawBlast, lingerOf } from "./blasts";
 import { auroraOf, drawAurora, drawAuroraHaze } from "./aurora";
 import { drawSkyMotion } from "./skyBodies";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
 import { hash } from "./dirtTexture";
+import { drawBurnt, groundPicture, pictureScale } from "./groundPicture";
+import { lightUp } from "./skyLight";
 import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
 import { drawSmokes, followSmoke, hasBlownSmoke, SmokeSource } from "./smoke";
 import { followSkyWind, SkyWindFollow } from "./skyWind";
@@ -609,38 +611,34 @@ function drawBackground(
   if (withSky) context.drawImage(sky.picture, 0, 0);
   const dirt = sky.dirt;
 
-  // The dirt is the picture of the round where there is dirt: its scanned mountain or the texture of its colour
+  // The dirt is the picture of the ground of the round where there is dirt, or its flat colour where there is none
   const fine =
     field.scenery && materials ? materialPicture(field.scenery, field.width, field.height, scale, materials) : null;
-  const picture = fine?.canvas ?? (field.scenery ? dirtPicture(field.scenery, field.width, field.height) : null);
+  const picture =
+    fine?.canvas ?? (field.scenery ? groundPicture(field.scenery, dirt, field.width, field.height, scale) : null);
   context.save();
   context.beginPath();
   dirtOutline(context, field.terrain, layout);
+  context.clip();
   if (picture) {
-    context.clip();
-    // A picture of a material is as fine as the screen; where it is not, it is stretched smoothly
-    context.imageSmoothingEnabled = !!fine;
-    context.drawImage(picture, left, top, field.width * scale, field.height * scale);
+    if (fine && field.scenery) {
+      // A picture of a material of the trial sharpens while it is shown, so the light of the sky is laid on it here
+      context.drawImage(fine.canvas, left, top, field.width * scale, field.height * scale);
+      context.translate(left, top);
+      lightUp(context, field.width * scale, field.height * scale, field.scenery.sky);
+      context.translate(-left, -top);
+    } else {
+      // A pixel of it to one of the screen, so that it stays sharp; larger only on a screen larger than 4K
+      const larger = scale / pictureScale(field.width, field.height, scale);
+      context.drawImage(picture, Math.floor(left), Math.floor(top), picture.width * larger, picture.height * larger);
+    }
   } else {
     context.fillStyle = dirt;
-    context.fill();
+    context.fillRect(left, top, right - left, bottom - top);
   }
-
-  // The dirt that Napalm has blackened: speckled pixels of the dirt in five darker shades of it
-  const shades = Array.from({ length: BURNT_SHADES }, (_, k) => `rgba(0, 0, 0, ${1 - (k + 1) / (BURNT_SHADES + 1)})`);
-  field.burnt?.forEach((marks, x) => {
-    const from = Math.floor(left + x * scale);
-    const columnWidth = Math.ceil(left + (x + 1) * scale) - from;
-    for (let i = 0; i + 1 < marks.length; i += 2) {
-      for (let y = marks[i]; y < marks[i + 1]; y++) {
-        const shade = burntShade(x, y, y - marks[i]);
-        if (shade === 0) continue;
-        context.fillStyle = shades[shade - 1];
-        const at = Math.round(top + y * scale);
-        context.fillRect(from, at, columnWidth, Math.round(top + (y + 1) * scale) - at);
-      }
-    }
-  });
+  // The dirt that Napalm has blackened, in five darker shades of it
+  if (field.burnt?.some((marks) => marks.length > 0))
+    drawBurnt(context, field.burnt, burntDarkness, field, layout, !!fine || field.scenery?.mountain !== "ice");
   context.restore();
   return canvas;
 }
@@ -662,6 +660,12 @@ export function burntShade(x: number, y: number, depth: number) {
   const left = 0.95 - Math.min(1, depth / SCORCH_REACH) * 0.45;
   if (value >= left) return 0;
   return Math.min(BURNT_SHADES, 1 + Math.floor((value / left) * 2 + depth / 4));
+}
+
+/** How much of the light of a pixel of burnt dirt is gone, from 0 (as it was) to five sixths, from its shade. */
+function burntDarkness(x: number, y: number, depth: number) {
+  const shade = burntShade(x, y, depth);
+  return shade === 0 ? 0 : 1 - shade / (BURNT_SHADES + 1);
 }
 
 /** How large the patches of the char of burnt dirt are, in pixels of the field: our own value. */
