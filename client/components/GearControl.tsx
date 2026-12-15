@@ -90,7 +90,8 @@ export default function GearControl({
   // While the list is open the keys of the game do nothing, and Escape closes it
   useEffect(() => {
     if (!open) return;
-    close.current?.focus();
+    // On a small phone the list can be higher than the screen: it opens at its top, where the clock of the turn is
+    close.current?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
       event.stopPropagation();
       if (event.key === "Escape") setOpen(false);

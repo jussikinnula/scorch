@@ -863,7 +863,9 @@ export default function Controller({
         <h2 className="controller__name">
           <span className="players__color" style={{ background: playerColor(me.id) }} />
           {/* At the end of a game the heading tells how it went: not to one who joined after it, who has the name */}
-          {state.phase === "finished" && !newcomer ? ENDINGS[ending] : me.name}
+          <span className="controller__name-text">
+            {state.phase === "finished" && !newcomer ? ENDINGS[ending] : me.name}
+          </span>
         </h2>
         {state.phase === "playing" && <Wind wind={state.wind} className="controller__wind" />}
       </div>

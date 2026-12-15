@@ -98,8 +98,13 @@ describe("GearControl", () => {
     expect(screen.getByLabelText("Shield")).toHaveClass("bar__value");
     expect(screen.queryByRole("button", { name: "Use Battery" })).toBeNull();
 
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
     fireEvent.click(screen.getByRole("button", { name: "Inventory" }));
     const list = screen.getByRole("dialog", { name: "Inventory" });
+    // It opens at its top also where it is higher than the screen: Close, at its foot, has the focus without scrolling
+    expect(screen.getByRole("button", { name: "Close" })).toHaveFocus();
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    focus.mockRestore();
     expect(within(list).getByLabelText("Parachutes")).toBeInTheDocument();
     // Using something leaves the list open: a tank may take several batteries
     fireEvent.click(within(list).getByRole("button", { name: "Use Battery" }));

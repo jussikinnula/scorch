@@ -96,7 +96,10 @@ describe("the menus (#288)", () => {
     expect(sizer).toMatch(/white-space: pre;/);
     expect(sizer).toMatch(/height: 0;/);
     expect(sizer).toMatch(/visibility: hidden;/);
-    expect(rules).toMatch(/^ {2}:root select\[data-labels\] \{\s*flex-direction: column;\s*row-gap: 0;/m);
+    // The choice is in the middle of a menu that is higher than it, as that of the guidance on a phone is (#324)
+    expect(rules).toMatch(
+      /^ {2}:root select\[data-labels\] \{\s*flex-direction: column;\s*justify-content: center;\s*row-gap: 0;/m
+    );
     expect(menuLabels(["None", "Heat Guidance × 2"])).toBe("None\nHeat Guidance × 2");
   });
 });

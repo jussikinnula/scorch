@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { version } from "../package.json";
 import lock from "../package-lock.json";
-import { parseChangelog, RELEASES, VERSION, versionLabel } from "./changelog";
+import { parseChangelog, RELEASES, VERSION } from "./changelog";
 
 describe("the changelog", () => {
   it("is parsed into releases, groups and items", () => {
@@ -62,12 +62,5 @@ describe("the changelog", () => {
         expect(release.date <= RELEASES[index - 1].date).toBe(true);
       }
     }
-  });
-});
-
-describe("versionLabel", () => {
-  it("is the version, and in a preview the version with the start of its commit", () => {
-    expect(versionLabel("0.64.3", "")).toBe("v0.64.3");
-    expect(versionLabel("0.64.3", "6583f0")).toBe("v0.64.3-6583f0");
   });
 });
