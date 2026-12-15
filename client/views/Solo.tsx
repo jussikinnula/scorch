@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 
-import { defaultSettings, RoomSettings } from "../../shared/protocol";
+import { defaultSettings, MAX_CASH, RoomSettings } from "../../shared/protocol";
 import { areEven, TEAM_LIST, teamName, teamSizes } from "../../shared/teams";
 import LobbySettings from "../components/LobbySettings";
 import TankPicker from "../components/TankPicker";
@@ -17,6 +17,7 @@ import {
   DEFAULT_KINDS,
   defaultComputerOptions
 } from "../solo/match";
+import { equip, takeTrialRound } from "../sidewaysTrial";
 import Play from "./Play";
 import ViewTop from "../components/ViewTop";
 import { menuLabels } from "../components/menuLabels";
@@ -76,6 +77,26 @@ export default function Solo() {
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   useEffect(() => () => current.current?.close(), []);
   useMusic("title", !match);
+
+  const start = (kit = false) => {
+    current.current = createSoloMatch(wanted.current, kinds, {
+      tank,
+      kit,
+      ...computers,
+      ...(wanted.current.teams === "none" ? {} : { teams })
+    });
+    setAssignments(current.current.assignments());
+    setMatch(current.current);
+  };
+  // The trial of a phone held sideways (issue 325) starts a round with everything there is to own
+  useEffect(() => {
+    const turns = takeTrialRound();
+    if (!turns) return;
+    wanted.current = { ...wanted.current, turns, tunnelling: true, cash: MAX_CASH };
+    setSettings(wanted.current);
+    start(true);
+    if (current.current) equip(current.current.api);
+  }, []);
 
   const changeSettings = () => {
     current.current?.close();
@@ -193,13 +214,7 @@ export default function Solo() {
           event.preventDefault();
           if (current.current || uneven) return;
           saveTank(tank);
-          current.current = createSoloMatch(wanted.current, kinds, {
-            tank,
-            ...computers,
-            ...(wanted.current.teams === "none" ? {} : { teams })
-          });
-          setAssignments(current.current.assignments());
-          setMatch(current.current);
+          start();
         }}
       >
         <div className="setup__choices">

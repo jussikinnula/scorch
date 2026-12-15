@@ -3806,6 +3806,19 @@ select option,
   }
 }
 
+/* Held sideways nearly every plate is higher than the screen: its top and its answers were out of reach (#325) */
+@media (orientation: landscape) and (max-height: 500px) {
+  .ask {
+    padding-block: 0.5rem;
+  }
+
+  .ask__plate {
+    max-height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
 /* What Update tells in the shop: the rounds left and the interest earned */
 .shop__update {
   display: flex;

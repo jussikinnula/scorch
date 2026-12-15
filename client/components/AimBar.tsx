@@ -11,6 +11,8 @@ interface Props {
   /** The most power the tank can fire with now: ten times its energy. */
   maxPower: number;
   disabled?: boolean;
+  /** Only the one or the other of the two, where they are not beside each other. */
+  part?: "power" | "angle";
   onChange: (change: { angle?: number; power?: number }) => void;
 }
 
@@ -83,7 +85,7 @@ function HoldButton({
  * the angle as numbers, with buttons to change them. It takes little room, so that the playing
  * field has the rest. Holding a button repeats it.
  */
-export default function AimBar({ angle, power, maxPower, disabled = false, onChange }: Props) {
+export default function AimBar({ angle, power, maxPower, disabled = false, part, onChange }: Props) {
   const turn = (by: number) => onChange({ angle: clamp(angle + by, MIN_ANGLE, MAX_ANGLE) });
   const push = (by: number) => onChange({ power: clamp(power + by, MIN_POWER, maxPower) });
   const powerStep = (held: number) => (held > HOLD_FAST ? POWER_STEP_HELD : POWER_STEP);
@@ -92,36 +94,40 @@ export default function AimBar({ angle, power, maxPower, disabled = false, onCha
 
   return (
     <>
-      <div className="bar__group" role="group" aria-label="Power">
-        <HoldButton disabled={disabled} label="Less power" onStep={(held) => push(-powerStep(held))}>
-          −
-        </HoldButton>
-        <span className="bar__value">
-          <small>Power</small>
-          {/* The numbers keep their width, so that the bar does not move as they change */}
-          <output aria-label="Power value" className="bar__digits bar__digits--4">
-            {power}
-          </output>
-        </span>
-        <HoldButton disabled={disabled} label="More power" onStep={(held) => push(powerStep(held))}>
-          +
-        </HoldButton>
-      </div>
-      <div className="bar__group" role="group" aria-label="Turret">
-        <HoldButton disabled={disabled} label="Turn the turret left" onStep={() => turn(1)}>
-          <TurnIcon way="left" />
-        </HoldButton>
-        <span className="bar__value">
-          <small>Angle</small>
-          <output aria-label="Angle">
-            <span className="bar__digits bar__digits--2">{elevation}</span>°
-            <span className="bar__side">{angle === 90 ? "" : angle < 90 ? " →" : " ←"}</span>
-          </output>
-        </span>
-        <HoldButton disabled={disabled} label="Turn the turret right" onStep={() => turn(-1)}>
-          <TurnIcon way="right" />
-        </HoldButton>
-      </div>
+      {part !== "angle" && (
+        <div className="bar__group" role="group" aria-label="Power">
+          <HoldButton disabled={disabled} label="Less power" onStep={(held) => push(-powerStep(held))}>
+            −
+          </HoldButton>
+          <span className="bar__value">
+            <small>Power</small>
+            {/* The numbers keep their width, so that the bar does not move as they change */}
+            <output aria-label="Power value" className="bar__digits bar__digits--4">
+              {power}
+            </output>
+          </span>
+          <HoldButton disabled={disabled} label="More power" onStep={(held) => push(powerStep(held))}>
+            +
+          </HoldButton>
+        </div>
+      )}
+      {part !== "power" && (
+        <div className="bar__group" role="group" aria-label="Turret">
+          <HoldButton disabled={disabled} label="Turn the turret left" onStep={() => turn(1)}>
+            <TurnIcon way="left" />
+          </HoldButton>
+          <span className="bar__value">
+            <small>Angle</small>
+            <output aria-label="Angle">
+              <span className="bar__digits bar__digits--2">{elevation}</span>°
+              <span className="bar__side">{angle === 90 ? "" : angle < 90 ? " →" : " ←"}</span>
+            </output>
+          </span>
+          <HoldButton disabled={disabled} label="Turn the turret right" onStep={() => turn(-1)}>
+            <TurnIcon way="right" />
+          </HoldButton>
+        </div>
+      )}
     </>
   );
 }

@@ -45,6 +45,8 @@ interface Props {
    * is the one heard.
    */
   volumeOf?: "volume" | "castVolume";
+  /** More to do, after the rest of the list. */
+  children?: React.ReactNode;
 }
 
 const QUESTIONS: Record<Exclude<MenuStep, "menu" | "reassign">, { title: string; text: string; yes: string }> = {
@@ -75,7 +77,8 @@ export default function SystemMenu({
   compact = false,
   className,
   opener,
-  volumeOf = "volume"
+  volumeOf = "volume",
+  children
 }: Props) {
   const [step, setStep] = useState<MenuStep | null>(null);
   const sound = useSound();
@@ -99,7 +102,8 @@ export default function SystemMenu({
   // While the menu is open the keys of the game do nothing, and Escape closes it
   useEffect(() => {
     if (step === null) return;
-    safe.current?.focus();
+    // On a low screen the menu can be higher than the window: it opens at its top
+    safe.current?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
       event.stopPropagation();
       if (event.key === "Escape") setStep(null);
@@ -215,6 +219,7 @@ export default function SystemMenu({
                 onChange={(volume) => setSound({ [volumeOf]: volume })}
               />
               <ThemeButton className="system__theme" row />
+              {children}
             </div>
             <div className="ask__answers">
               <button type="button" className="button" ref={safe} onClick={close}>
