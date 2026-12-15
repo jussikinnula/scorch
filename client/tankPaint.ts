@@ -1,40 +1,23 @@
 import { TankType } from "../shared/protocol";
 import { TANK_HEIGHT, TANK_WIDTHS, TURRET_LENGTH } from "../shared/sim/field";
-import { outlines, smooth, TANK_PLANS } from "./tanks";
+import { barrelAngle, MIDDLE_BARREL, SIDE_BARRELS } from "../shared/sim/shots";
+import { outlines, planFacing, Point, smooth, TANK_PLANS } from "./tanks";
 
 /*
- * Tanks a step more photorealistic (issue 303), on trial on the page #/tanks: the same outlines as before, but each
- * point inside them has a height and a material, and is lit from above by them. A tank is painted once for each type,
- * way it faces, look, colour and size, and then only copied, so it costs less in a frame than the drawing before it.
+ * How the tanks look (issue 303): machines of plates, wheels and tracks in worn paint. The outlines are those of
+ * TANK_PLANS, and each point inside them has a height and a material, and is lit from above by them. A tank is painted
+ * once for each type, way it faces, colour and size, and then only copied, so it costs little in a frame. The look was
+ * chosen among four on a trial page (PR 307).
  *
  * Every colour is the colour of the player made darker, lighter or a little greyer, so its hue stays (issue 229).
  */
 
-/** The looks on trial: clean metal, plates and tracks, worn paint, and battle-worn. */
-export type TankLook = "metal" | "plates" | "worn" | "battle";
-
-/** What a look has: how strongly it is lit and how much detail and wear is on it. All values of our own. */
-interface Finish {
-  /** Grooves between the plates, rivets, hatches and louvres. */
-  plates: number;
-  /** Chipped edges and scratches down to the metal. */
-  wear: number;
-  /** Dust and soot: paint that is dull and darker towards the ground and under the edges. */
-  grime: number;
-  /** How bright the gleam of the light on the paint is. */
-  gleam: number;
-  /** How dark what is turned away from the light or under something is. */
-  depth: number;
-}
-
-const FINISHES: Record<TankLook, Finish> = {
-  metal: { plates: 0, wear: 0, grime: 0, gleam: 0.42, depth: 0.8 },
-  plates: { plates: 1, wear: 0, grime: 0.15, gleam: 0.32, depth: 1 },
-  worn: { plates: 1, wear: 0.6, grime: 0.5, gleam: 0.2, depth: 1 },
-  battle: { plates: 1, wear: 1, grime: 1, gleam: 0.1, depth: 1.2 }
-};
-
-type Point = [number, number];
+/** How much of the paint is chipped and scratched down to the metal, from 0 to 1: our own value, as the two below. */
+const WEAR = 0.6;
+/** Dust and soot: how dull the paint is, and how much darker towards the ground and in streaks. */
+const GRIME = 0.5;
+/** How bright the gleam of the light on the paint is. */
+const GLEAM = 0.2;
 
 /** What a part is made of: how much of the light of the colour of the tank it keeps, how grey it is, how it gleams. */
 interface Material {
@@ -62,8 +45,6 @@ interface Form {
   drum?: number;
   tube?: number;
   of?: Material;
-  /** Only in looks with plates. */
-  plate?: boolean;
 }
 
 /** How far a point is inside a box with round corners: below 0 outside of it. */
@@ -111,8 +92,7 @@ class Sheet {
     readonly height: number,
     /** How many points of the sheet a pixel of the field is. */
     readonly scale: number,
-    readonly flipped: boolean,
-    readonly plates: number
+    readonly flipped: boolean
   ) {
     this.wide = Math.ceil(width * scale);
     this.high = Math.ceil(height * scale);
@@ -137,7 +117,6 @@ class Sheet {
 
   /** Sets a part where it is on the tank: `within` tells how far inside the part a point is. */
   private set(x0: number, y0: number, x1: number, y1: number, form: Form, within: (x: number, y: number) => number) {
-    if (form.plate && !this.plates) return;
     const { z = 0, edge = 0.35, lean = [0, 0], drum = 0, tube = 0, of = PAINT } = form;
     const material = MATERIALS.indexOf(of);
     const [cx, cy, hx, hy] = [(x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2];
@@ -174,7 +153,6 @@ class Sheet {
 
   /** A groove between two plates, or with a depth below 0 a seam that stands out. */
   groove(x0: number, y0: number, x1: number, y1: number, width = 0.32, depth = 0.3) {
-    if (!this.plates) return;
     const [dx, dy] = [x1 - x0, y1 - y0];
     const length = dx * dx + dy * dy;
     const r = width / 2;
@@ -188,7 +166,6 @@ class Sheet {
 
   /** Rivets or bolts along a line. */
   rivets(x0: number, y0: number, x1: number, y1: number, count: number, r = 0.27) {
-    if (!this.plates) return;
     for (let i = 0; i < count; i++) {
       const t = count === 1 ? 0.5 : i / (count - 1);
       const [cx, cy] = [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t];
@@ -201,7 +178,6 @@ class Sheet {
 
   /** A grille of slats, upright, in a box. */
   louvres(x0: number, y0: number, x1: number, y1: number, count: number) {
-    if (!this.plates) return;
     const step = (x1 - x0) / count;
     for (let i = 0; i < count; i++) {
       const x = x0 + step * (i + 0.5);
@@ -265,8 +241,8 @@ function mount(sheet: Sheet, cw: number, middle: number, bottom: number) {
   sheet.box(middle - 0.5 * cw, 0, middle + 0.5 * cw, bottom, 0.5, { z: 0.4, edge: 0.4, drum: 1.1 });
   sheet.box(middle - 1.1 * cw, bottom - 1.1, middle + 0.6 * cw, bottom, 0.3, { z: 0.6, edge: 0.3, drum: 0.8 });
   // The trunnion the barrel turns on
-  sheet.disc(middle, 1.75, 1.15, { z: 1.9, edge: 0.45, plate: true });
-  sheet.disc(middle, 1.75, 0.5, { z: 2, edge: 0.35, of: STEEL, plate: true });
+  sheet.disc(middle, 1.75, 1.15, { z: 1.9, edge: 0.45 });
+  sheet.disc(middle, 1.75, 0.5, { z: 2, edge: 0.35, of: STEEL });
 }
 
 /** The parts of each type on its sheet, facing right, in pixels of the field from the top left of its box. */
@@ -277,14 +253,14 @@ const PARTS: Record<TankType, (sheet: Sheet, cw: number, rh: number) => void> = 
     tracks(sheet, "tank", true);
     mount(sheet, cw, 14, top);
     sheet.louvres(2.6, top + 1.5, 6.2, top + 2.8, 5);
-    sheet.box(8.4, top + 1.55, 13.4, top + 2.95, 0.3, { z: 0.55, edge: 0.25, plate: true });
+    sheet.box(8.4, top + 1.55, 13.4, top + 2.95, 0.3, { z: 0.55, edge: 0.25 });
     sheet.groove(10.9, top + 1.6, 10.9, top + 2.9, 0.26, 0.3);
     sheet.groove(15.2, top + 1.3, 15.2, 5 * rh, 0.28, 0.3);
-    sheet.box(19.2, top + 1.6, 22.4, top + 2.4, 0.35, { z: 0.6, edge: 0.3, plate: true });
-    sheet.box(19.6, top + 1.85, 22, top + 2.15, 0.1, { z: 0, edge: 0.05, of: DEEP, plate: true });
+    sheet.box(19.2, top + 1.6, 22.4, top + 2.4, 0.35, { z: 0.6, edge: 0.3 });
+    sheet.box(19.6, top + 1.85, 22, top + 2.15, 0.1, { z: 0, edge: 0.05, of: DEEP });
     sheet.rivets(16.2, top + 3, 24.2, top + 3, 7);
     sheet.rivets(1, top + 1.6, 1, top + 4, 3);
-    sheet.disc(26.2, top + 2.5, 0.6, { z: 0.9, edge: 0.4, of: STEEL, plate: true });
+    sheet.disc(26.2, top + 2.5, 0.6, { z: 0.9, edge: 0.4, of: STEEL });
   },
   heavy(sheet, cw, rh) {
     hull(sheet, 0, 2 * rh, 34, 3 * rh);
@@ -296,15 +272,15 @@ const PARTS: Record<TankType, (sheet: Sheet, cw: number, rh: number) => void> = 
     sheet.box(left, 0, right, rh, 1, { z: 1.4, edge: 0.6, drum: 1.2, tube: 0.7 });
     sheet.groove(left + 3.6, 0.4, left + 3.2, rh, 0.3, 0.3);
     sheet.groove(right - 4.4, 0.3, right - 3.7, rh, 0.3, 0.3);
-    sheet.disc(left + 5.7, 1.3, 0.55, { z: 2.9, edge: 0.3, plate: true });
-    sheet.disc(left + 5.7, 1.3, 0.25, { z: 2.4, edge: 0.05, of: DEEP, plate: true });
+    sheet.disc(left + 5.7, 1.3, 0.55, { z: 2.9, edge: 0.3 });
+    sheet.disc(left + 5.7, 1.3, 0.25, { z: 2.4, edge: 0.05, of: DEEP });
     sheet.rivets(left + 1, 0.8, left + 1, 1.7, 2, 0.24);
-    sheet.box(right - 2.6, 0.75, right - 0.9, 1.25, 0.15, { z: 1.5, edge: 0.05, of: DEEP, plate: true });
+    sheet.box(right - 2.6, 0.75, right - 0.9, 1.25, 0.15, { z: 1.5, edge: 0.05, of: DEEP });
     const deck = 2 * rh;
     sheet.louvres(2.8, deck + 1.1, 7.4, deck + 2, 6);
     for (const x of [9, 14.2, 19.4, 24.6]) sheet.groove(x, deck + 1, x, deck + rh, 0.28, 0.3);
     sheet.rivets(9.8, deck + 1.5, 29.8, deck + 1.5, 15, 0.25);
-    sheet.disc(32, deck + 1.4, 0.55, { z: 0.9, edge: 0.35, of: STEEL, plate: true });
+    sheet.disc(32, deck + 1.4, 0.55, { z: 0.9, edge: 0.35, of: STEEL });
   },
   car(sheet, cw, rh) {
     const top = 3 * rh;
@@ -312,11 +288,11 @@ const PARTS: Record<TankType, (sheet: Sheet, cw: number, rh: number) => void> = 
     tracks(sheet, "car", false);
     mount(sheet, cw, 17, top);
     for (const x of [10.6, 19.6]) sheet.groove(x, top + 0.8, x, top + rh, 0.28, 0.3);
-    sheet.box(3.6, top + 0.95, 9.4, top + 1.75, 0.3, { z: 0.55, edge: 0.25, plate: true });
-    sheet.box(21.5, top + 0.95, 26.5, top + 1.75, 0.3, { z: 0.5, edge: 0.25, plate: true });
-    sheet.box(22.1, top + 1.2, 25.9, top + 1.45, 0.1, { z: 0, edge: 0.05, of: DEEP, plate: true });
+    sheet.box(3.6, top + 0.95, 9.4, top + 1.75, 0.3, { z: 0.55, edge: 0.25 });
+    sheet.box(21.5, top + 0.95, 26.5, top + 1.75, 0.3, { z: 0.5, edge: 0.25 });
+    sheet.box(22.1, top + 1.2, 25.9, top + 1.45, 0.1, { z: 0, edge: 0.05, of: DEEP });
     sheet.rivets(11.6, top + 1.35, 18.6, top + 1.35, 6, 0.25);
-    sheet.disc(32, top + 1.2, 0.55, { z: 0.9, edge: 0.35, of: STEEL, plate: true });
+    sheet.disc(32, top + 1.2, 0.55, { z: 0.9, edge: 0.35, of: STEEL });
   },
   halftrack(sheet, cw, rh) {
     // The trail, down to the ground at the back
@@ -333,7 +309,7 @@ const PARTS: Record<TankType, (sheet: Sheet, cw: number, rh: number) => void> = 
       { z: 0, edge: 0.5, lean: [0.18, -0.12] }
     );
     sheet.groove(1.2, 5 * rh - 0.8, cw * 2.6, 2 * rh + 1.6, 0.35, 0.35);
-    sheet.box(-1, 5 * rh - 0.9, cw * 2, 5 * rh, 0.2, { z: 0.5, edge: 0.3, plate: true });
+    sheet.box(-1, 5 * rh - 0.9, cw * 2, 5 * rh, 0.2, { z: 0.5, edge: 0.3 });
     // The bed, with the post of the gun and its cradle over it
     sheet.box(cw * 2, 2 * rh, 28, 3 * rh, 0.5, { z: 0.3, edge: 0.5, lean: [0, 0.05] });
     sheet.box(cw * 2, 2 * rh, 28, 2 * rh + 0.85, 0.3, { z: 0.3, edge: 0.2, lean: [0, -0.75] });
@@ -344,10 +320,10 @@ const PARTS: Record<TankType, (sheet: Sheet, cw: number, rh: number) => void> = 
     sheet.box(cw * 2 - 0.5, rh - 0.3, cw * 3 + 0.5, 2 * rh + 0.3, 0.3, { z: 0.6, edge: 0.3, drum: 1.4 });
     sheet.rivets(cw * 2 + 0.7, 2 * rh - 0.5, cw * 3 - 0.7, 2 * rh - 0.5, 3);
     sheet.box(cw, 0, cw * 4, rh, 0.6, { z: 1.4, edge: 0.4, tube: 1 });
-    sheet.box(cw - 0.2, 0.2, cw + 2.6, rh - 0.1, 0.3, { z: 2.4, edge: 0.35, plate: true });
+    sheet.box(cw - 0.2, 0.2, cw + 2.6, rh - 0.1, 0.3, { z: 2.4, edge: 0.35 });
     sheet.groove(cw + 4.6, 0, cw + 4.6, rh, 0.35, 0.35);
-    sheet.disc(13.6, 1.2, 0.9, { z: 2.5, edge: 0.35, plate: true });
-    sheet.disc(13.6, 1.2, 0.4, { z: 2.7, edge: 0.3, of: STEEL, plate: true });
+    sheet.disc(13.6, 1.2, 0.9, { z: 2.5, edge: 0.35 });
+    sheet.disc(13.6, 1.2, 0.4, { z: 2.7, edge: 0.3, of: STEEL });
   },
   hover(sheet, cw, rh) {
     // The skirt, in bags of rubber that the air fills, under the deck
@@ -356,10 +332,10 @@ const PARTS: Record<TankType, (sheet: Sheet, cw: number, rh: number) => void> = 
     const bags = 14;
     for (let i = 0; i < bags; i++) {
       const x = (28 * i) / bags;
-      sheet.box(x, 3 * rh - 0.2, x + 28 / bags, 12.4, 0.8, { z: 0, edge: 0.7, drum: 0.7, of: RUBBER, plate: true });
+      sheet.box(x, 3 * rh - 0.2, x + 28 / bags, 12.4, 0.8, { z: 0, edge: 0.7, drum: 0.7, of: RUBBER });
     }
     sheet.box(0, deck, 28, 3 * rh + 0.4, 0.5, { z: 0.6, edge: 0.4, lean: [0, 0.04] });
-    sheet.box(0, 3 * rh - 0.5, 28, 3 * rh + 0.5, 0.4, { z: 1.1, edge: 0.4, plate: true });
+    sheet.box(0, 3 * rh - 0.5, 28, 3 * rh + 0.5, 0.4, { z: 1.1, edge: 0.4 });
     sheet.rivets(1.4, 3 * rh, 26.6, 3 * rh, 17, 0.22);
     // The ducts of the fans at the ends
     for (const [x0, x1] of [
@@ -376,7 +352,7 @@ const PARTS: Record<TankType, (sheet: Sheet, cw: number, rh: number) => void> = 
     sheet.groove(cw * 3, rh + 1.9, cw * 6, rh + 1.9, 0.35, 0.35);
     sheet.box(cw * 3, 0, cw * 6, 1.1, 0.6, { z: 2, edge: 0.3, drum: 1.4, lean: [0, -0.6] });
     sheet.rivets(cw * 3.4, rh + 2.7, cw * 5.6, rh + 2.7, 5, 0.25);
-    sheet.box(15, 2.2, 17.4, 2.8, 0.25, { z: 1, edge: 0.05, of: DEEP, plate: true });
+    sheet.box(15, 2.2, 17.4, 2.8, 0.25, { z: 1, edge: 0.05, of: DEEP });
   },
   bunker(sheet, cw, rh) {
     // Poured concrete in steps, marked by the boards it was cast in, under a steel cupola
@@ -390,7 +366,7 @@ const PARTS: Record<TankType, (sheet: Sheet, cw: number, rh: number) => void> = 
     // The slit it looks out of, in a splayed frame, and a steel door at the back
     sheet.box(12.2, rh + 1.5, 18.6, rh + 3.4, 0.3, { z: 0.9, edge: 0.3, of: CONCRETE });
     sheet.box(12.9, rh + 2, 17.9, rh + 2.9, 0.15, { z: -1, edge: 0.05, of: DEEP });
-    sheet.box(2.2, 3 * rh + 1.2, 4.6, 12, 0.3, { z: 0.9, edge: 0.25, of: STEEL, plate: true });
+    sheet.box(2.2, 3 * rh + 1.2, 4.6, 12, 0.3, { z: 0.9, edge: 0.25, of: STEEL });
     sheet.rivets(2.7, 3 * rh + 1.8, 4.1, 3 * rh + 1.8, 2, 0.22);
     sheet.box(3 * cw, 0, 6 * cw, rh + 0.1, 1.1, { z: 0.5, edge: 0.7, drum: 1.8, tube: 0.5 });
     sheet.groove(3 * cw, rh - 0.5, 6 * cw, rh - 0.5, 0.35, 0.3);
@@ -416,19 +392,19 @@ const PARTS: Record<TankType, (sheet: Sheet, cw: number, rh: number) => void> = 
     sheet.groove(2.6, 2.2, 5.6 * cw, 2.2, 0.3, 0.25);
     // The mantlet of the three barrels
     sheet.box(10.4, 0, 17.6, 3, 1, { z: 2, edge: 0.5, tube: 0.8 });
-    for (const x of [12, 14, 16]) sheet.disc(x, 1.5, 0.5, { z: 3, edge: 0.3, of: STEEL, plate: true });
-    sheet.box(4, 3.1, 8.2, 4.9, 0.4, { z: 1.4, edge: 0.3, plate: true });
+    for (const x of [12, 14, 16]) sheet.disc(x, 1.5, 0.5, { z: 3, edge: 0.3, of: STEEL });
+    sheet.box(4, 3.1, 8.2, 4.9, 0.4, { z: 1.4, edge: 0.3 });
     sheet.groove(6.1, 3.2, 6.1, 4.8, 0.25, 0.3);
     sheet.rivets(9.6, 4.7, 16.8, 4.7, 6, 0.25);
     sheet.groove(0, 3 * rh, 8 * cw, 3 * rh, 0.4, 0.6);
     sheet.louvres(2.6, 3 * rh + 0.9, 6.6, 4 * rh - 0.1, 5);
     sheet.rivets(9, 3 * rh + 1.3, 23.6, 3 * rh + 1.3, 11, 0.25);
-    sheet.disc(26.2, 3 * rh + 1.2, 0.55, { z: 0.9, edge: 0.35, of: STEEL, plate: true });
+    sheet.disc(26.2, 3 * rh + 1.2, 0.55, { z: 0.9, edge: 0.35, of: STEEL });
   }
 };
 
-/** Marks the points of the sheet that are of the tank: exactly the outline the tanks had before (drawTankBody). */
-function cut(sheet: Sheet, type: TankType, open: boolean) {
+/** Marks the points of the sheet that are of the tank: its smooth outline, its wheels and its tracks. */
+function cut(sheet: Sheet, type: TankType) {
   const rows = TANK_PLANS[type];
   const [cw, rh] = [TANK_WIDTHS[type] / rows[0].length, TANK_HEIGHT / rows.length];
   const loops = outlines(rows)
@@ -460,7 +436,7 @@ function cut(sheet: Sheet, type: TankType, open: boolean) {
       );
     });
     // What is between the wheels is the dark inside of the tracks
-    if (!open) add(from, (last - 1) * rh - 0.3, to, (last + 0.5) * rh, () => 1);
+    add(from, (last - 1) * rh - 0.3, to, (last + 0.5) * rh, () => 1);
   }
   return round;
 }
@@ -517,21 +493,28 @@ function blurred(sheet: Sheet, reach: number) {
 }
 
 /** A tank lit, before it has a colour: for each pixel how much light of the colour, grey and white it has, and its cover. */
-interface Lit {
+export interface Lit {
   wide: number;
   high: number;
   /** Four numbers a pixel: the share of the colour, the share of grey, the white over it, and the cover from 0 to 1. */
   values: Float32Array;
 }
 
-/** Shapes and lights a tank of a type, at a size in pixels of the canvas for each of the field. */
-function lightTank(type: TankType, look: TankLook, flipped: boolean, scale: number, open: boolean): Lit {
-  const finish = FINISHES[look];
-  const fine = scale < 2.5 ? 4 : scale < 5 ? 3 : 2;
+/**
+ * Shapes and lights a tank of a type, at a size in pixels of the canvas for each of the field.
+ *
+ * @param fine How many points each way are lit for a pixel of the canvas, so that its edges are smooth.
+ */
+export function lightTank(
+  type: TankType,
+  flipped: boolean,
+  scale: number,
+  fine = scale < 2.5 ? 4 : scale < 5 ? 3 : 2
+): Lit {
   const width = TANK_WIDTHS[type];
   const rows = TANK_PLANS[type];
-  const sheet = new Sheet(width, TANK_HEIGHT, scale * fine, flipped, finish.plates);
-  const round = cut(sheet, type, open);
+  const sheet = new Sheet(width, TANK_HEIGHT, scale * fine, flipped);
+  const round = cut(sheet, type);
   PARTS[type](sheet, width / rows[0].length, TANK_HEIGHT / rows.length);
   const { wide, high, z, on, of } = sheet;
   // The whole outline is round at its edge, so that it catches the light on top and falls off below
@@ -579,44 +562,39 @@ function lightTank(type: TankType, look: TankLook, flipped: boolean, scale: numb
       const ridge = Math.max(0, here - around[at]);
       const facing = Math.max(0, nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]);
       const sky = 0.5 - ny * 0.5;
-      const dark = finish.depth;
-      let light = 0.09 + 0.36 * sky + 1.32 * facing * (1 - 0.65 * Math.min(1, shadow * 1.6) * dark);
-      light *= 1 - hollow * 0.85 * Math.min(1, dark);
+      let light = 0.09 + 0.36 * sky + 1.32 * facing * (1 - 0.65 * Math.min(1, shadow * 1.6));
+      light *= 1 - hollow * 0.85;
       // Towards the ground less of the sky is seen
-      light *= 1 - 0.16 * dark * (py / TANK_HEIGHT);
+      light *= 1 - 0.16 * (py / TANK_HEIGHT);
       let { share, grey } = material;
       let gleam = material.gleam;
 
       if (material.painted) {
         const patch = noise(tx * 0.35, py * 0.5, seed) - 0.5;
         const speckle = noise(tx * 2.3, py * 2.3, seed + 1) - 0.5;
-        share *= 1 + (finish.grime * 0.22 + 0.03) * patch + finish.grime * 0.12 * speckle;
-        if (finish.grime > 0) {
-          // Streaks that the rain has drawn down, and dust that is thicker towards the ground
-          const streak = Math.max(0, noise(tx * 1.7, py * 0.22, seed + 2) - 0.55) * 1.6;
-          share *= 1 - finish.grime * 0.4 * streak;
-          const dust = Math.max(0, py / TANK_HEIGHT - 0.35) * noise(tx * 0.9, py * 0.9, seed + 3);
-          share *= 1 - finish.grime * 0.35 * dust;
-          grey += finish.grime * 0.4 * dust;
-          gleam *= 1 - finish.grime * 0.5 * dust;
-        }
-        if (finish.wear > 0) {
-          // Paint is gone first where an edge stands out, in flakes, and in a few thin scratches
-          const flake = noise(tx * 1.1, py * 1.4, seed + 4) * 0.45 + noise(tx * 4.6, py * 5.2, seed + 5) * 0.55;
-          const worn = flake + Math.min(0.4, ridge * 1.5) > 1.16 - finish.wear * 0.26;
-          const scratch = Math.abs(noise(tx * 0.5 + py * 0.9, py * 0.35, seed + 6) - 0.5) < 0.008 * finish.wear;
-          if (worn) {
-            share = 0.5 + Math.min(0.5, ridge);
-            grey = 0.35;
-            gleam = 2;
-          } else if (scratch) {
-            share *= 1.25;
-            grey = 0.25;
-          }
+        share *= 1 + (GRIME * 0.22 + 0.03) * patch + GRIME * 0.12 * speckle;
+        // Streaks that the rain has drawn down, and dust that is thicker towards the ground
+        const streak = Math.max(0, noise(tx * 1.7, py * 0.22, seed + 2) - 0.55) * 1.6;
+        share *= 1 - GRIME * 0.4 * streak;
+        const dust = Math.max(0, py / TANK_HEIGHT - 0.35) * noise(tx * 0.9, py * 0.9, seed + 3);
+        share *= 1 - GRIME * 0.35 * dust;
+        grey += GRIME * 0.4 * dust;
+        gleam *= 1 - GRIME * 0.5 * dust;
+        // Paint is gone first where an edge stands out, in flakes, and in a few thin scratches
+        const flake = noise(tx * 1.1, py * 1.4, seed + 4) * 0.45 + noise(tx * 4.6, py * 5.2, seed + 5) * 0.55;
+        const worn = flake + Math.min(0.4, ridge * 1.5) > 1.16 - WEAR * 0.26;
+        const scratch = Math.abs(noise(tx * 0.5 + py * 0.9, py * 0.35, seed + 6) - 0.5) < 0.008 * WEAR;
+        if (worn) {
+          share = 0.5 + Math.min(0.5, ridge);
+          grey = 0.35;
+          gleam = 2;
+        } else if (scratch) {
+          share *= 1.25;
+          grey = 0.25;
         }
       }
       const shine = Math.pow(Math.max(0, nx * HALF[0] + ny * HALF[1] + nz * HALF[2]), 34);
-      const white = shine * finish.gleam * gleam * (1 - shadow) * (1 - hollow);
+      const white = shine * GLEAM * gleam * (1 - shadow) * (1 - hollow);
 
       const out = (Math.floor(row / fine) * outWide + Math.floor(column / fine)) * 4;
       values[out] += share * light;
@@ -661,18 +639,35 @@ const painted = new Map<string, HTMLCanvasElement>();
 /** How many pictures are kept: more than ten tanks need both ways they face. */
 const KEPT = 160;
 
-/** The picture of a tank, painted the first time it is asked for. */
-function picture(type: TankType, look: TankLook, flipped: boolean, color: string, scale: number, open: boolean) {
-  const shape = [type, look, flipped, scale, open].join("|");
-  const key = `${shape}|${color}`;
-  const had = painted.get(key);
-  if (had) return had;
+/**
+ * How many tanks may still be shaped and lit in a frame. The field gives one to each of its frames, so that the first
+ * frame of a round does not wait for all of its tanks: those over it are drawn rough, and fine in the frames after.
+ */
+export interface Allowance {
+  left: number;
+}
+
+/** The size a rough picture is painted in: a tenth of the work of a fine one on a phone, and less on a larger screen. */
+const ROUGH = { scale: 1, fine: 2 };
+
+/** The picture of a tank, painted the first time it is asked for, and rough while the allowance is used up. */
+function picture(type: TankType, flipped: boolean, color: string, scale: number, allowance?: Allowance) {
+  let shape = [type, flipped, scale].join("|");
   let lit = litTanks.get(shape);
+  const rough = !lit && allowance !== undefined && allowance.left <= 0;
+  if (rough) {
+    shape = [type, flipped, "rough"].join("|");
+    lit = litTanks.get(shape);
+  }
   if (!lit) {
-    lit = lightTank(type, look, flipped, scale, open);
+    if (allowance && !rough) allowance.left--;
+    lit = rough ? lightTank(type, flipped, ROUGH.scale, ROUGH.fine) : lightTank(type, flipped, scale);
     if (litTanks.size > KEPT) litTanks.clear();
     litTanks.set(shape, lit);
   }
+  const key = `${shape}|${color}`;
+  const had = painted.get(key);
+  if (had) return had;
   const canvas = document.createElement("canvas");
   [canvas.width, canvas.height] = [lit.wide, lit.high];
   const context = canvas.getContext("2d");
@@ -696,36 +691,96 @@ function sizeOn(context: CanvasRenderingContext2D) {
   return Math.max(0.5, Math.round(Math.hypot(a, b) * 100) / 100);
 }
 
+/** Traces the smooth body of a tank as the path of the canvas, with the middle of its bottom at (x, y). */
+function traceBody(context: CanvasRenderingContext2D, type: TankType, x: number, y: number, angle: number) {
+  const rows = planFacing(type, angle);
+  const [width, height] = [TANK_WIDTHS[type] / rows[0].length, TANK_HEIGHT / rows.length];
+  context.beginPath();
+  for (const loop of outlines(rows).map(smooth)) {
+    loop.forEach(([column, row], i) => {
+      const [px, py] = [x - TANK_WIDTHS[type] / 2 + column * width, y - TANK_HEIGHT + row * height];
+      if (i === 0) context.moveTo(px, py);
+      else context.lineTo(px, py);
+    });
+    context.closePath();
+  }
+}
+
 /**
- * Draws the body of a tank in a look, as drawTankBody does, in its place on the canvas to a whole pixel, so that it
- * stays sharp.
+ * Draws the body of a tank of a type, with its middle bottom at (x, y). It fills the box of its width (TANK_WIDTHS)
+ * by TANK_HEIGHT, which is where it is hit, and has the top of what holds the barrel at the top of the box, where the
+ * barrel turns. The barrel is drawn by the caller. As in the original, the tank faces the way its barrel points. It is
+ * put on a whole pixel of the canvas, so that it stays sharp.
+ *
+ * @param angle The angle of the barrel, in degrees: over 90 the tank faces left.
+ * @param marks Draws what is on the body, such as its dents, with the body as the clip.
+ * @param allowance How many tanks may still be painted in this frame. Without it the tank is painted at once.
  */
-export function paintBody(
+export function drawTankBody(
   context: CanvasRenderingContext2D,
   type: TankType,
   x: number,
   y: number,
   color: string,
-  angle: number,
-  look: TankLook,
-  open: boolean
+  angle = 90,
+  marks?: (context: CanvasRenderingContext2D) => void,
+  allowance?: Allowance
 ) {
   const scale = sizeOn(context);
-  const image = picture(type, look, angle > 90, color, scale, open);
-  if (!image) return;
-  const { a, d, e, f } = context.getTransform();
+  const image = picture(type, angle > 90, color, scale, allowance);
+  if (image) {
+    const { a, d, e, f } = context.getTransform();
+    const [wide, high] = [Math.ceil(TANK_WIDTHS[type] * scale), Math.ceil(TANK_HEIGHT * scale)];
+    const [left, bottom] = [Math.round(a * (x - TANK_WIDTHS[type] / 2) + e), Math.round(d * y + f)];
+    context.save();
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.drawImage(image, left, bottom - high, wide, high);
+    context.restore();
+  }
+  if (!marks) return;
   context.save();
-  context.setTransform(1, 0, 0, 1, 0, 0);
-  context.drawImage(image, Math.round(a * (x - TANK_WIDTHS[type] / 2) + e), Math.round(d * y + f) - image.height);
+  traceBody(context, type, x, y, angle);
+  context.clip();
+  marks(context);
   context.restore();
 }
 
-/** How wide a barrel is, as before. */
+/**
+ * Draws the barrels of a tank. They turn about the top of the turret, at the top of the box of the tank, and are drawn
+ * before the body, which covers their roots. A triple turret has two more side by side with the middle one in its wide
+ * turret, turned outwards as their missiles fly (SIDE_BARRELS): each missile leaves from the tip of its own.
+ *
+ * @param angle In degrees: 0 points right and 180 left.
+ */
+export function drawBarrels(
+  context: CanvasRenderingContext2D,
+  type: TankType,
+  x: number,
+  y: number,
+  angle: number,
+  color: string
+) {
+  context.save();
+  context.lineCap = "round";
+  // The middle barrel last, over the other two
+  for (const barrel of type === "triple" ? [...SIDE_BARRELS, MIDDLE_BARREL] : [MIDDLE_BARREL]) {
+    const turned = (barrelAngle(angle, barrel) * Math.PI) / 180;
+    const root: Point = [x + barrel.dx, y - TANK_HEIGHT];
+    drawBarrel(
+      context,
+      root,
+      [root[0] + Math.cos(turned) * barrel.length, root[1] - Math.sin(turned) * barrel.length],
+      color
+    );
+  }
+  context.restore();
+}
+
+/** How wide a barrel is, in pixels of the field: our own value. */
 const BARREL = 3.6;
 
-/** Draws a barrel as a tube lit by the same light as the bodies, as wide and as long as before and one tube to its tip. */
-export function paintBarrel(context: CanvasRenderingContext2D, root: Point, end: Point, color: string, look: TankLook) {
-  const finish = FINISHES[look];
+/** Draws a barrel as a tube lit by the same light as the bodies, one tube to its tip with no muzzle on it. */
+function drawBarrel(context: CanvasRenderingContext2D, root: Point, end: Point, color: string) {
   const base = linear(color);
   const length = Math.hypot(end[0] - root[0], end[1] - root[1]);
   // Across the tube, from one side to the other
@@ -739,9 +794,9 @@ export function paintBarrel(context: CanvasRenderingContext2D, root: Point, end:
     const facing = Math.max(0, nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]);
     // Its edges are dark on either side, so that it is seen against any sky
     const rim = Math.min(1, (1 - Math.abs(t)) * 2.6 + 0.22);
-    const light = (0.09 + 0.36 * (0.5 - ny * 0.5) + 1.32 * facing) * rim * (1 - finish.grime * 0.14);
-    const shine = Math.max(0, nx * HALF[0] + ny * HALF[1] + nz * HALF[2]) ** 34 * finish.gleam * 1.5 * rim;
-    across.addColorStop(i / 12, `rgb(${litColor(base, light, light * finish.grime * 0.08, shine).join(", ")})`);
+    const light = (0.09 + 0.36 * (0.5 - ny * 0.5) + 1.32 * facing) * rim * (1 - GRIME * 0.14);
+    const shine = Math.max(0, nx * HALF[0] + ny * HALF[1] + nz * HALF[2]) ** 34 * GLEAM * 1.5 * rim;
+    across.addColorStop(i / 12, `rgb(${litColor(base, light, light * GRIME * 0.08, shine).join(", ")})`);
   }
   context.lineWidth = BARREL;
   context.strokeStyle = across;
@@ -749,7 +804,7 @@ export function paintBarrel(context: CanvasRenderingContext2D, root: Point, end:
   context.moveTo(...root);
   context.lineTo(...end);
   context.stroke();
-  const worn = barrelWear(color, look, sizeOn(context));
+  const worn = barrelWear(color, sizeOn(context));
   if (!worn) return;
   context.save();
   context.translate(...root);
@@ -759,10 +814,8 @@ export function paintBarrel(context: CanvasRenderingContext2D, root: Point, end:
 }
 
 /** The chips and streaks in the paint of a barrel that points to the right, to be turned with it. */
-function barrelWear(color: string, look: TankLook, scale: number) {
-  const { wear, grime } = FINISHES[look];
-  if (wear === 0) return null;
-  const key = ["barrel", look, scale, color].join("|");
+function barrelWear(color: string, scale: number) {
+  const key = ["barrel", scale, color].join("|");
   const had = painted.get(key);
   if (had) return had;
   const canvas = document.createElement("canvas");
@@ -787,8 +840,8 @@ function barrelWear(color: string, look: TankLook, scale: number) {
       if (inside <= 0.12) continue;
       const at = (row * canvas.width + column) * 4;
       const flake = noise(x * 0.8, y * 1.1, 31) * 0.5 + noise(x * 3.4, y * 4.6, 32) * 0.5;
-      const chip = flake + (x > TURRET_LENGTH - 1 ? 0.06 : 0) > 0.86 - wear * 0.1;
-      const streak = Math.max(0, noise(x * 0.35, y * 2.2, 33) - 0.5) * grime * 0.7;
+      const chip = flake + (x > TURRET_LENGTH - 1 ? 0.06 : 0) > 0.86 - WEAR * 0.1;
+      const streak = Math.max(0, noise(x * 0.35, y * 2.2, 33) - 0.5) * GRIME * 0.7;
       image.data.set(chip ? [...metal, 200 * Math.min(1, inside * 2)] : [...dirt, 255 * streak], at);
     }
   }

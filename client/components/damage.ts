@@ -1,6 +1,6 @@
 import { Sky, TankType } from "../../shared/protocol";
 import { TANK_HEIGHT, TANK_WIDTHS } from "../../shared/sim/field";
-import { planFacing, TANK_PLANS, tankTones } from "../tanks";
+import { lightPart, planFacing, TANK_PLANS } from "../tanks";
 
 /*
  * How hurt a tank is, seen on it (issue 289): dents on its body, and a wisp of smoke from it when its energy bar
@@ -107,7 +107,7 @@ export function drawDents(
   }
   context.fill();
 
-  const { light } = tankTones(color);
+  const light = lightPart(color);
   for (const dent of dents) {
     const [dx, dy] = at(dent);
     const r = DENT * dent.size;
