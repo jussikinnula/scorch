@@ -269,6 +269,17 @@ export default function MaterialsPreview() {
       <button type="button" className="materials__button" onClick={mend}>
         Mend the land
       </button>
+      <button
+        type="button"
+        className="materials__button"
+        onClick={() => {
+          mend();
+          // The next round of this ground: for a colour, the next seed that draws it
+          setSeed(made.scenery!.seed + 1);
+        }}
+      >
+        Another round
+      </button>
     </>
   );
 
@@ -313,16 +324,6 @@ export default function MaterialsPreview() {
         <div className="materials__choice">
           <span className="materials__label">Try</span>
           {tools}
-          <button
-            type="button"
-            className="materials__button"
-            onClick={() => {
-              mend();
-              setSeed((n) => n + 1);
-            }}
-          >
-            Another round
-          </button>
           <button
             type="button"
             className={large ? "materials__button materials__button--on" : "materials__button"}
