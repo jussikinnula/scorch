@@ -2580,6 +2580,8 @@ input::placeholder {
   text-transform: uppercase;
 }
 
+/* No more specific than this: the clock and the prompt of Auto Defense are paragraphs in a plate too, each on a face
+   of its own with a colour that is read on it (#323) */
 .ask__plate p {
   margin: 0 0 1.25rem;
   color: var(--ink-dim);
@@ -4891,10 +4893,6 @@ body {
   font-weight: 700;
 }
 
-:root .ask__plate p {
-  color: var(--ui-dim);
-}
-
 :root :is(.standings li, .players__player, .home__games li) {
   border-bottom-color: var(--ui-line);
   box-shadow: none;
@@ -5390,11 +5388,15 @@ body {
   padding: 0.35em 0.6em;
   border-radius: var(--ui-radius-small);
   background: var(--ui-turn);
-  color: var(--ui-turn-text);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   text-align: center;
   white-space: nowrap;
+}
+
+/* More specific than the colour of the texts of a view and of a plate, which is for their face and not for this one */
+:root .clock {
+  color: var(--ui-turn-text);
 }
 
 .ask__plate .clock {

@@ -18,6 +18,12 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 - The bar of a round stays on one row with a Heavy Shield up: the box of the turn gets narrower first, instead of the small buttons moving to a second row.
 
+## 0.115.5 – 2026-12-15
+
+### Fixed
+
+- The time left of your turn over the inventory and the list of weapons, and the call to raise your shields in the inventory, can be read again by day and by night.
+
 ## 0.115.4 – 2026-12-15
 
 ### Fixed
