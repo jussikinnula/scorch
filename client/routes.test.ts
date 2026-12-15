@@ -14,7 +14,6 @@ describe("the routes", () => {
     expect(parseRoute("#/changelog")).toEqual({ view: "changelog" });
     expect(parseRoute("#/privacy")).toEqual({ view: "privacy" });
     expect(parseRoute("#/symbols")).toEqual({ view: "symbols" });
-    expect(parseRoute("#/stars")).toEqual({ view: "stars" });
     expect(parseRoute("#/screen/abc")).toEqual({ view: "screen", room: "abc" });
     expect(parseRoute("#/play/abc")).toEqual({ view: "play", room: "abc" });
     expect(parseRoute("#/controller/abc")).toEqual({ view: "controller", room: "abc" });
@@ -36,6 +35,8 @@ describe("the routes", () => {
     expect(parseRoute("#/skies")).toEqual({ view: "home" });
     // Nor is the trial page of the aurora (issue 281): the aurora is in the game
     expect(parseRoute("#/aurora")).toEqual({ view: "home" });
+    // Nor is the trial page of the stars (issue 292): the soft stars are in the game
+    expect(parseRoute("#/stars")).toEqual({ view: "home" });
     // Nor is the trial page of the flames of Napalm (issue 244): the flames are in the game
     expect(parseRoute("#/flames")).toEqual({ view: "home" });
     // Nor is the trial page of the ground (issue 275): the ground of grains and stones is in the game
@@ -59,7 +60,6 @@ describe("the routes", () => {
       { view: "solo" },
       { view: "changelog" },
       { view: "privacy" },
-      { view: "stars" },
       { view: "screen", room: "abc" },
       { view: "play", room: "abc" },
       { view: "controller", room: "abc" },
