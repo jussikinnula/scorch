@@ -1,7 +1,9 @@
 import type { TankType } from "../../shared/protocol";
+import { drawApart, jitter } from "./chance";
 import { ENGINE_RELEASE, makeEngine } from "./engine";
 import type { LaunchSound } from "./events";
 import type { Bus } from "./mixer";
+import * as wreck from "./wreck";
 
 /**
  * The sound effects, made in the browser: a sound for a shot by the sort of the weapon, a rumble for
@@ -122,11 +124,13 @@ const CLANG_TONES: readonly (readonly [number, number])[] = [
 const CLANG_LEVEL = 0.5;
 /** A hit that takes this much energy or more clangs the loudest and the longest. */
 const CLANG_FULL = 50;
-
-/** A factor of 1, more or less by at most a share, by chance: so that a sound is not the same every time. */
-export function jitter(share: number, random: () => number = Math.random) {
-  return 1 + (random() * 2 - 1) * share;
-}
+/** How large the explosion of a tank is that goes up in nothing of its own, in pixels: as large as its ball of fire is drawn. */
+const TANK_BLAST = 17;
+/** Tanks that blow up, and parts that land, so soon after each other that each is softer than the one before, in milliseconds. */
+const BLOWS_TOGETHER = 900;
+const LANDS_TOGETHER = 400;
+/** The least time between two parts that are heard to land, in milliseconds. */
+const LAND_GAP = 28;
 
 /**
  * The pitch of a shield as a share of that of an ordinary Shield (100): the stronger it is, the lower, from a Mag
@@ -140,19 +144,6 @@ export function shieldPitch(strength: number) {
 interface Swell {
   attack?: number;
   held?: number;
-}
-
-/**
- * Draws one of a number of steps in order, by chance, but none nearer than this to the one drawn before: so that two
- * in a row are never alike.
- *
- * @param before The step that was drawn before, or null when none was.
- */
-export function drawApart(count: number, before: number | null, apart = 1, random: () => number = Math.random) {
-  const left = Array.from({ length: count }, (_, step) => step).filter(
-    (step) => before === null || Math.abs(step - before) >= apart
-  );
-  return left[Math.min(left.length - 1, Math.floor(random() * left.length))];
 }
 
 type AudioContextClass = typeof AudioContext;
@@ -255,6 +246,17 @@ export class Effects {
   private driver: TankType = "tank";
   /** How bright and how long the last explosion was, as steps of BLAST_BRIGHT and BLAST_LONG: the next one is not near it. */
   private blast: { bright: number; long: number } | null = null;
+  /** The trial of the sounds of a tank that blows up (issue 315): what is heard, the steel it is made of, and what was last. */
+  private wreck: wreck.WreckChoice = wreck.NOW;
+  private steel: wreck.Steel | null = null;
+  private broke: wreck.Last | null = null;
+  private blows: number[] = [];
+  private lands: number[] = [];
+
+  /** Which variants are heard, from the page #/tank-sounds. */
+  setWreck(choice: wreck.WreckChoice) {
+    this.wreck = choice;
+  }
 
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
@@ -357,8 +359,58 @@ export class Effects {
     if (!audio) return;
     const { context, out } = audio;
     const now = context.currentTime;
+    // The steel is made here, a second before it is heard to break
+    if (this.wreck.blow !== "now" || this.wreck.end !== "now") this.steel ??= wreck.makeSteel(context);
+    if (this.wreck.end === "silent") return;
+    if (this.wreck.end === "strain" && this.noise && this.steel) {
+      wreck.strain(context, out, this.noise, this.steel, 1.15);
+      return;
+    }
     this.rumble(context, out, 3000, 200, now, 0.25, 0.6);
     this.tone(context, out, "square", 220, 40, now, 0.45, 0.25);
+  }
+
+  /** A destroyed tank is seen to blow up: it bangs, if what it goes up in does not, and its steel breaks. */
+  tankBlows(blow: wreck.Blow) {
+    const sound = this.wreck.blow;
+    if (sound === "now" || this.often("tank-blows")) return;
+    const audio = this.audio();
+    if (!audio || !this.noise) return;
+    const { context, out } = audio;
+    if (blow.ball) this.explode(TANK_BLAST);
+    this.steel ??= wreck.makeSteel(context);
+    const share = this.together(this.blows, BLOWS_TOGETHER, 1);
+    this.broke = wreck.blowUp(sound, context, out, this.noise, this.steel, this.broke, share);
+    if (blow.seen) return;
+    // Nothing is seen to fly, so nothing is told to land: it is heard to, by chance
+    for (let part = 0; part < blow.plates + (blow.turret ? 1 : 0); part++) {
+      const turret = part === blow.plates;
+      const landing = { turret, size: Math.random(), hard: 0.5 + 0.5 * Math.random(), first: true };
+      const at = context.currentTime + 0.6 + 0.6 * Math.random();
+      wreck.land(sound, context, out, this.noise, this.steel, landing, share, at);
+    }
+  }
+
+  /** A plate or a turret of a tank that blew up touches the ground. */
+  partLands(landing: wreck.Landing) {
+    const sound = this.wreck.blow;
+    if (sound === "now" || !this.enabled) return;
+    const now = performance.now();
+    if (!landing.turret && now - (this.lands[this.lands.length - 1] ?? -Infinity) < LAND_GAP) return;
+    const audio = this.audio();
+    if (!audio || !this.noise) return;
+    const { context, out } = audio;
+    this.steel ??= wreck.makeSteel(context);
+    wreck.land(sound, context, out, this.noise, this.steel, landing, this.together(this.lands, LANDS_TOGETHER, 0.5));
+  }
+
+  /** How loud one more of a sound is, from 0 to 1: the more of them there were just now, the softer. It counts as made now. */
+  private together(made: number[], within: number, softer: number) {
+    const now = performance.now();
+    while (made.length > 0 && now - made[0] > within) made.shift();
+    const share = 1 / (1 + softer * made.length);
+    made.push(now);
+    return share;
   }
 
   /**

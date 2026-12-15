@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { canMove, PLAYER_TANK_TYPES } from "../../shared/protocol";
-import { drawApart, Effects, jitter, shieldPitch } from "./effects";
+import { drawApart, jitter } from "./chance";
+import { Effects, shieldPitch } from "./effects";
 
 /** A value of a node of the sound, which only remembers what it was told. */
 const param = () => ({
@@ -19,6 +20,7 @@ const node = () => {
     loop: false,
     buffer: null as unknown,
     frequency: param(),
+    playbackRate: param(),
     gain: param(),
     Q: param(),
     delayTime: param(),
