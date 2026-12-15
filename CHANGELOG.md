@@ -12,6 +12,38 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.110.0 – 2026-12-15
+
+### Added
+
+- A tank that drives with fuel is heard: each type has an engine of its own, from the clattering tracks of the tank to the fan of the hovercraft.
+- A shield that is switched on swells up around the tank with a round tone, lower the stronger the shield.
+- A battery is heard as a ratchet and a clank of metal.
+
+### Changed
+
+- A shield that collapses is a short circuit that sputters out, lower the stronger the shield was.
+- The Funky Bomb sounds more like the original: the high whine is gone, its bombs chirp higher, and each ball has a soft thump under it.
+
+## 0.108.0 – 2026-12-15
+
+### Added
+
+- The sky lights the ground a little: warm at sunset, a touch of blue by day, dim and blue at night, and darkest in the middle of the Cavern.
+
+### Changed
+
+- The ground is drawn as finely as the skies and the tanks: grains, stones, grass, moss and the faces of the mountains are sharp and smooth on a large screen instead of coarse squares.
+- The salmon and the light green dirt, the grass, the moss and the dirt of the Cavern are calmer, so that the tanks stand out from them.
+- Dirt burnt by Napalm has softer edges.
+
+## 0.107.0 – 2026-12-15
+
+### Changed
+
+- An explosion is only its bang: the crackle of debris after it is gone, and so are the crackling embers of the nuclear weapons.
+- No two explosions in a row sound the same: each is brighter or duller, and shorter or longer, than the one before.
+
 ## 0.104.0 – 2026-12-15
 
 ### Added
