@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Effects, jitter } from "./effects";
+import { drawApart, Effects, jitter } from "./effects";
 
 /** A value of a node of the sound, which only remembers what it was told. */
 const param = () => ({
@@ -252,23 +252,58 @@ describe("the sound effects", () => {
   /** The filters made since the last count, by their sort. */
   const filtersOf = (type: string, from = 0) => FakeContext.filters.slice(from).filter((made) => made.type === type);
 
-  it("explode with a crack, a body, a rumble, a deep tone and debris, longer and with more debris the larger", () => {
+  it("explode with a crack, a body, a rumble and a deep tone, and nothing that crackles after them", () => {
     const effects = new Effects();
     effects.setEnabled(true);
-    effects.explode(10);
-    // One crack and ten pieces of debris are bursts of bright noise, the body a band and the rumble a closing filter
-    expect(filtersOf("highpass")).toHaveLength(1 + 10);
-    expect(filtersOf("bandpass")).toHaveLength(1);
-    expect(filtersOf("lowpass")).toHaveLength(1);
-    expect(FakeContext.oscillators).toHaveLength(1);
-    const small = { filters: FakeContext.filters.length, tone: stopsAt(FakeContext.oscillators[0]) };
-
-    effects.explode(150);
-    expect(filtersOf("highpass", small.filters)).toHaveLength(1 + 28);
-    expect(stopsAt(FakeContext.oscillators[1])).toBeGreaterThan(small.tone);
-    // The deep tone starts lower for a larger explosion
     const pitch = (made: FakeNode) => made.frequency.setValueAtTime.mock.calls[0][0] as number;
-    expect(pitch(FakeContext.oscillators[1])).toBeLessThan(pitch(FakeContext.oscillators[0]));
+    const tones = [10, 40, 150].map((radius) => {
+      const from = FakeContext.filters.length;
+      const sources = FakeContext.sources.length;
+      effects.explode(radius);
+      for (const type of ["highpass", "bandpass", "lowpass"]) expect(filtersOf(type, from)).toHaveLength(1);
+      // All of it starts at once: no bits come after the bang
+      const parts = FakeContext.sources.slice(sources);
+      expect(parts).toHaveLength(3);
+      for (const part of parts) expect(part.start).toHaveBeenCalledWith(10, expect.any(Number));
+      return FakeContext.oscillators[FakeContext.oscillators.length - 1];
+    });
+    expect(FakeContext.oscillators).toHaveLength(3);
+    // The deep tone is longer, and starts lower, for a larger explosion
+    expect(stopsAt(tones[2])).toBeGreaterThan(stopsAt(tones[0]));
+    expect(pitch(tones[2])).toBeLessThan(pitch(tones[0]));
+    // It has no echoes, and all of it is let go when its last part has stopped
+    expect(FakeContext.delays).toHaveLength(0);
+    expect([...FakeContext.sources, ...FakeContext.oscillators].filter((made) => made.onended)).toHaveLength(3);
+  });
+
+  it("make every explosion brighter or duller, and shorter or longer, than the one before it (issue 304)", () => {
+    const effects = new Effects();
+    effects.setEnabled(true);
+    const heard = Array.from({ length: 60 }, () => {
+      const from = FakeContext.filters.length;
+      const sources = FakeContext.sources.length;
+      effects.explode(40);
+      const [body] = filtersOf("bandpass", from);
+      // The crack, the body and the rumble, in the order they are made
+      const rumble = FakeContext.sources[sources + 2];
+      return { pitch: body.frequency.setValueAtTime.mock.calls[0][0] as number, time: stopsAt(rumble) - 10 };
+    });
+    heard.slice(1).forEach(({ pitch, time }, i) => {
+      // About an octave at least, which is heard on a small speaker too
+      const octaves = Math.abs(Math.log2(pitch / heard[i].pitch));
+      expect(octaves).toBeGreaterThan(1);
+      expect(Math.abs(time - heard[i].time)).toBeGreaterThan(0.2);
+    });
+    expect(new Set(heard.map(({ pitch }) => pitch)).size).toBe(5);
+    expect(new Set(heard.map(({ time }) => time)).size).toBe(3);
+  });
+
+  it("draw a step that is not near the one before", () => {
+    expect(drawApart(5, null, 2, () => 0)).toBe(0);
+    expect(drawApart(5, 0, 2, () => 0)).toBe(2);
+    expect(drawApart(5, 2, 2, () => 0)).toBe(0);
+    expect(drawApart(5, 2, 2, () => 1)).toBe(4);
+    expect(drawApart(3, 1, 1, () => 0.99)).toBe(2);
   });
 
   it("fire a shot and a heavy missile with a crack and a body, and the other sorts as before", () => {
@@ -287,11 +322,11 @@ describe("the sound effects", () => {
     expect(FakeContext.delays).toHaveLength(4);
   });
 
-  it("set off a nuclear weapon with a crack, the growl, a roar and embers", () => {
+  it("set off a nuclear weapon with a crack, the growl, a roar, and no embers that crackle", () => {
     const effects = new Effects();
     effects.setEnabled(true);
     effects.nuke(80, 1.6);
-    expect(filtersOf("highpass")).toHaveLength(1 + 14);
+    expect(filtersOf("highpass")).toHaveLength(1);
     // The growl is dulled by a filter of its own, and the roar closes as a rumble does
     expect(filtersOf("lowpass")).toHaveLength(2);
     const [crack] = FakeContext.sources;
@@ -304,8 +339,8 @@ describe("the sound effects", () => {
   it("cut the echoes of each sound where it ends, and let all of it go when it has stopped", () => {
     const effects = new Effects();
     effects.setEnabled(true);
-    // A MIRV: many explosions at once, each with its own tail
-    for (let i = 0; i < 5; i++) effects.explode(40);
+    // Many at once, each with its own tail
+    for (let i = 0; i < 5; i++) effects.nuke(80, 1.6);
     expect(FakeContext.delays).toHaveLength(10);
     const lastStop = Math.max(...[...FakeContext.sources, ...FakeContext.oscillators].map(stopsAt));
     // Each echo feeds back through a gain of less than one, and is cut off at the end of the sound
