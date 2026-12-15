@@ -31,11 +31,15 @@ describe("the routes", () => {
     expect(parseRoute("#/flash")).toEqual({ view: "home" });
     // Nor is the trial page of the storm (issue 243): the storm is in the game
     expect(parseRoute("#/storm")).toEqual({ view: "home" });
+    // Nor that of the wind in the sky (issues 278, 282): the smoke and the clouds are in the game
+    expect(parseRoute("#/wind")).toEqual({ view: "home" });
     // Nor is the trial page of the skies (issue 234, and of the sun, the moon and the shooting stars of issues 276, 277
     // and 281): they are in the game
     expect(parseRoute("#/skies")).toEqual({ view: "home" });
     // Nor is the trial page of the aurora (issue 281): the aurora is in the game
     expect(parseRoute("#/aurora")).toEqual({ view: "home" });
+    // Nor is the trial page of the stars (issue 292): the soft stars are in the game
+    expect(parseRoute("#/stars")).toEqual({ view: "home" });
     // Nor is the trial page of the flames of Napalm (issue 244): the flames are in the game
     expect(parseRoute("#/flames")).toEqual({ view: "home" });
     // Nor is the trial page of the ground (issue 275): the ground of grains and stones is in the game
