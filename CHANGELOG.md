@@ -31,6 +31,12 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 - The System menu and the Inventory open at their top on a low screen, and all of them can be reached.
 - On a small phone held sideways all of FIRE is in view on the controller of a hotseat game.
 
+## 0.115.8 – 2026-12-15
+
+### Fixed
+
+- The stars of the night sky are finer on a phone, where they were so large that they filled the sky; on larger screens they are as before.
+
 ## 0.115.7 – 2026-12-15
 
 ### Changed

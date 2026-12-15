@@ -3,7 +3,8 @@
  * fewer down to a quarter of that at the bottom. That density is kept, and the places come from the seed of the round,
  * so that every screen sees the same sky; how a star looks is our own: a small soft point of light in a faint colour,
  * its size from its brightness and the density of the display, not from the scale of the field, so that it does not
- * grow into a block on a large screen. They are drawn into the sky layer once for a round and a size of the screen.
+ * grow into a block on a large screen. On a small field, as on a phone, the points are finer, as there are as many of
+ * them in less room. They are drawn into the sky layer once for a round and a size of the screen.
  */
 import { createRandom } from "../../shared/sim/random";
 import { hash2 } from "./skyBodies";
@@ -13,6 +14,20 @@ const ORIGINAL_HEIGHT = 440;
 
 /** The share of the pixels of the original with a star at the top, where they are densest. */
 export const STAR_DENSITY = 0.035;
+
+/**
+ * The size of a pixel of the original, in pixels of the page, under which the stars get finer with the field: our own
+ * value, a field 616 pixels high. From there up, on a laptop and on anything larger, they have their full size.
+ */
+const FULL_SIZE_FROM = 1.4;
+
+/**
+ * The size of the stars in pixels of the screen, for a field of a height in them, with ratio of them to a pixel of the
+ * page. There are as many stars on a small field as on a large one: with points of the same size they would fill a
+ * phone with light, so there the points shrink with the field, and the same share of the sky is lit.
+ */
+export const starSize = (height: number, ratio: number) =>
+  ratio * Math.min(1, height / ratio / ORIGINAL_HEIGHT / FULL_SIZE_FROM);
 
 /** A star: where it is in parts of the width and the height of the field, and its brightness and tint from 0 to 1. */
 export interface Star {
@@ -51,8 +66,8 @@ const WARM: Color = [255, 232, 200];
 const colorOf = (tint: number) => (tint < 0.3 ? BLUISH : tint < 0.8 ? WHITE : WARM);
 
 /**
- * How far the light of a star of a brightness spreads (the deviation of its soft edge), in pixels of the page: most
- * are fine points, and only the brightest are larger.
+ * How far the light of a star of a brightness spreads (the deviation of its soft edge), in pixels of the page on a
+ * field large enough (see starSize): most are fine points, and only the brightest are larger.
  */
 const spreadOf = (light: number) => 0.38 + 0.85 * light ** 5.5;
 
@@ -64,10 +79,10 @@ const FAINTEST = 235 / 2;
 
 /**
  * The pixels of the Stars sky with stars on it, in RGBA, for a field of a width and height in whole pixels of the
- * screen, with ratio of them to a pixel of the page. They are computed in one go: thousands of small pictures drawn
+ * screen, with stars of a size (see starSize). They are computed in one go: thousands of small pictures drawn
  * one by one took longer on a phone.
  */
-export function starPixels(stars: Star[], width: number, height: number, ratio: number) {
+export function starPixels(stars: Star[], width: number, height: number, size: number) {
   const pixels = new Uint8ClampedArray(width * height * 4);
   pixels.set([...NIGHT, 255]);
   // Each copy doubles what is filled
@@ -75,7 +90,7 @@ export function starPixels(stars: Star[], width: number, height: number, ratio: 
 
   const across: number[] = [];
   for (const star of stars) {
-    const spread = spreadOf(star.light) * ratio;
+    const spread = spreadOf(star.light) * size;
     // The light that falls on the whole of a pixel, not only on its middle: the brightness of a point finer than a
     // pixel would otherwise depend on where in the pixel it is
     const square = spread ** 2 + 1 / 12;
@@ -128,7 +143,7 @@ export function drawStars(
   const picture = canvas.getContext("2d");
   if (!picture) return;
   const stars = starsOf(seed, (width / height) * ORIGINAL_HEIGHT);
-  picture.putImageData(new ImageData(starPixels(stars, wide, high, ratio), wide, high), 0, 0);
+  picture.putImageData(new ImageData(starPixels(stars, wide, high, starSize(high, ratio)), wide, high), 0, 0);
   // At whole pixels, so that the fine points are not smeared between two
   context.drawImage(canvas, Math.round(left), Math.round(top));
 }
