@@ -15,6 +15,84 @@ function rule(selector: string) {
   return match![1];
 }
 
+/** The declarations of every rule with this selector, alone or in a list, inside the blocks that start with this line. */
+function ruleIn(block: string, selector: string) {
+  const blocks = css.split(`\n${block} {\n`).slice(1);
+  expect(blocks.length, block).toBeGreaterThan(0);
+  const found = blocks
+    .map((rest) => rest.slice(0, rest.indexOf("\n}\n")).replace(/\/\*[\s\S]*?\*\//g, ""))
+    .flatMap((body) => [...body.matchAll(/([^{}]+)\{([^}]*)\}/g)])
+    .filter((match) => match[1].split(/,\n/).some((one) => one.trim() === selector));
+  expect(found.length, `${block} ${selector}`).toBeGreaterThan(0);
+  return found.map((match) => match[2]).join("");
+}
+
+describe("a phone held upright (#324)", () => {
+  const PHONE = "@media (max-width: 600px)";
+  const UPRIGHT = "@media (max-width: 600px) and (orientation: portrait)";
+  const NARROW = "@media (max-width: 480px)";
+
+  it("puts the threshold of the parachutes under the key that deploys them, and scrolls a plate that is too high", () => {
+    // Its parts are rows of the list themselves, not one row wider than the plate
+    expect(ruleIn(UPRIGHT, ".gear__chutes")).toMatch(/display: contents;/);
+    // "Deployed" and "Passive" are as wide, so that a press moves nothing
+    expect(ruleIn(UPRIGHT, ".gear__chutes > .button")).toMatch(/min-width: 7rem;/);
+    const plate = ruleIn(UPRIGHT, ".ask__plate");
+    expect(plate).toMatch(/max-height: 100%;/);
+    expect(plate).toMatch(/overflow-y: auto;/);
+  });
+
+  it("writes the price under the name where the list of the shop is too narrow for both", () => {
+    const list = "@container (max-width: 20rem)";
+    expect(ruleIn(list, ".shop__items li")).toMatch(/grid-template-columns: auto auto minmax\(0, 1fr\) auto auto;/);
+    expect(ruleIn(list, ".shop__items .shop__name")).toMatch(/grid-row: 1;\s*grid-column: 3;/);
+    expect(ruleIn(list, ".shop__items li > :is(.shop__price, .shop__market)")).toMatch(
+      /grid-row: 2;\s*grid-column: 3;/
+    );
+  });
+
+  it("gives the turn a row of its own, which is never squeezed, and cuts its text and not its clock", () => {
+    const turn = ruleIn(UPRIGHT, ".controller.online .bar > .bar__turn");
+    expect(turn).toMatch(/grid-column: 1 \/ -1;/);
+    expect(turn).not.toMatch(/grid-column: auto;/);
+    expect(turn).toMatch(/display: flex;/);
+    expect(turn).toMatch(/overflow: visible;/);
+  });
+
+  it("gives the menus of a guidance system and its target the row, so that the name of a tank fits its menu", () => {
+    expect(ruleIn(UPRIGHT, ".controller.online .bar__aim > .guidance:has(> .weapon + .weapon)")).toMatch(
+      /grid-column: 1 \/ -1;/
+    );
+    expect(ruleIn(UPRIGHT, ".controller.online .bar .guidance")).toMatch(/flex-wrap: wrap;/);
+  });
+
+  it("lets a long name in the standings go on to the next line, and never pushes the numbers out", () => {
+    const name = rule(".standings__name");
+    expect(name).toMatch(/min-width: 0;/);
+    expect(name).toMatch(/overflow-wrap: anywhere;/);
+    const money = rule(".standings__money");
+    expect(money).toMatch(/flex: none;/);
+    expect(money).toMatch(/white-space: nowrap;/);
+  });
+
+  it("shows the version whole or not at all, and always the lamp beside it", () => {
+    const connection = ruleIn(PHONE, ".connection");
+    expect(connection).toMatch(/flex-flow: row-reverse wrap;/);
+    expect(connection).toMatch(/height: 1\.25rem;/);
+    expect(connection).toMatch(/overflow: hidden;/);
+    // The first in the row is the last to go to the line that is out of sight
+    expect(ruleIn(PHONE, ".connection__light")).toMatch(/order: -1;/);
+    expect(ruleIn(NARROW, ".connection__commit")).toMatch(/display: none;/);
+  });
+
+  it("ends the name of the player in the shop before the button that leaves the game", () => {
+    expect(ruleIn(NARROW, ".view.controller:has(.shop) .controller__top")).toMatch(/padding-right: [\d.]+rem;/);
+    const name = rule(".controller__name-text");
+    expect(name).toMatch(/min-width: 0;/);
+    expect(name).toMatch(/text-overflow: ellipsis;/);
+  });
+});
+
 describe("the layout of the pages", () => {
   it("writes the pages in Oxanium, with the font of the original behind it for the arrows it lacks", () => {
     const root = /:root \{[^}]*font-family: ([^;]*);/g;
@@ -139,8 +217,9 @@ describe("the layout of the pages", () => {
     const padding = Number(/padding-inline: ([\d.]+)rem;/.exec(turn)![1]);
     expect(asked).toBeGreaterThanOrEqual(6.4 + 2 * padding);
     expect(asked).toBeLessThanOrEqual(7.5);
-    expect(wide).toMatch(/\.bar__turn-text \{[^}]*min-width: 0;[^}]*text-overflow: ellipsis;/);
-    expect(wide).toMatch(/\.bar__turn-clock \{[^}]*flex: none;/);
+    expect(turn).toMatch(/display: flex;/);
+    expect(rule(".bar__turn-text")).toMatch(/min-width: 0;[^}]*text-overflow: ellipsis;/);
+    expect(rule(".bar__turn-clock")).toMatch(/flex: none;/);
   });
 
   it("keeps the column of the tank narrow until the settings beside it have their tabs on one row (1830 px)", () => {

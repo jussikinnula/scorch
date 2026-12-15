@@ -729,6 +729,14 @@ a.button {
   gap: 0.75rem;
 }
 
+/* A long name gives way to what is beside it: the wind, or the way out of the shop */
+.controller__name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .controller__status {
   color: var(--text);
   font-size: 1.25rem;
@@ -939,8 +947,11 @@ a.button {
   gap: 0.75rem;
 }
 
+/* A name that is too long for its row goes on to the next line, and the numbers after it stay in the row (#324) */
 .standings__name {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .standings__wins {
@@ -960,6 +971,19 @@ a.button {
 .results .standings {
   margin: 1.5rem 0 2rem;
   font-size: 1.5rem;
+}
+
+/* On a phone the rows are in smaller text, close together, so that a name of 16 letters fits one line beside its
+   numbers on all but the narrowest */
+@media (max-width: 480px) {
+  .standings,
+  .results .standings {
+    font-size: 1rem;
+  }
+
+  .standings li {
+    gap: 0.5rem;
+  }
 }
 
 /* The time to choose Play again on the phones, on the results of a hotseat game: big enough to read across a room */
@@ -1202,8 +1226,10 @@ a.button {
 /* The money in the standings */
 
 .standings__money {
+  flex: none;
   color: var(--dim);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* The shop, on the phone */
@@ -1270,6 +1296,10 @@ a.button {
   gap: 0.75rem;
 }
 
+.controller__top .controller__name {
+  min-width: 0;
+}
+
 .controller__top .controller__wind {
   flex: none;
   margin: 0;
@@ -1278,10 +1308,20 @@ a.button {
 .controller--playing .controller__name {
   margin: 0.25rem 0;
   font-size: 1.25rem;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+}
+
+/* On a narrow phone a name of 16 letters fits beside the wind from 360 px up, and the name of a weapon goes on two
+   lines instead of being cut: "Heavy R…" is two weapons (#324) */
+@media (max-width: 400px) {
+  .controller--playing .controller__name {
+    gap: 0.5rem;
+    font-size: 1.0625rem;
+  }
+
+  .controller--playing .arms__name {
+    overflow: visible;
+    white-space: normal;
+  }
 }
 
 .controller--playing .controller__energy,
@@ -2152,7 +2192,7 @@ input::placeholder {
 .screen .button--primary,
 .play__lobby .button--primary,
 .home__online .button--primary {
-  min-width: 18rem;
+  min-width: min(18rem, 100%);
   /* The capitals of the font are wide: less room at the sides keeps the text of the button on one line */
   padding: 1rem 1.25rem;
   font-size: 1.4rem;
@@ -2379,6 +2419,14 @@ input::placeholder {
   animation: result-appears 0.4s ease-out 1.5s both;
 }
 
+/* On a phone the plate goes nearly from edge to edge: its rows need the width (#324) */
+@media (max-width: 480px) {
+  .online__result {
+    width: calc(100% - 1rem);
+    padding: 0.75rem;
+  }
+}
+
 .online__result .standings {
   max-width: none;
   margin: 0;
@@ -2478,6 +2526,11 @@ input::placeholder {
   .view.controller:has(.shop) .controller__leave {
     top: 0.6rem;
     right: 0.6rem;
+  }
+
+  /* The name ends where the way out begins, and is not under it (#324) */
+  .view.controller:has(.shop) .controller__top {
+    padding-right: 9.75rem;
   }
 }
 
@@ -2786,17 +2839,18 @@ input::placeholder {
     padding-inline: 0.2rem;
     justify-content: center;
   }
+}
 
-  .bar__turn-text {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
+/* The text of the turn gives way where the turn is a row of its parts, never the clock after it */
+.bar__turn-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
-  .bar__turn-clock {
-    flex: none;
-    white-space: pre;
-  }
+.bar__turn-clock {
+  flex: none;
+  white-space: pre;
 }
 
 /* From 2880px on the 32px above would stop the bar from growing: on a 4K or 8K window at 1:1 it grows on with
@@ -3623,6 +3677,39 @@ select option,
   }
 }
 
+/* In a list too narrow for the longest word of a name beside its price (a phone up to 375 px wide, and one held
+   sideways up to about 590 px) the price is under the name, which then has the room of both (#324). Measured: in
+   20.5rem everything fits side by side, in 19.5rem a name ran over its price with Free Market on */
+@container (max-width: 20rem) {
+  .shop__items li {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  }
+
+  .shop__items li > * {
+    grid-row: 1 / span 2;
+  }
+
+  .shop__items .shop__name {
+    grid-row: 1;
+    grid-column: 3;
+    align-self: end;
+  }
+
+  .shop__items li > :is(.shop__price, .shop__market) {
+    grid-row: 2;
+    grid-column: 3;
+    align-self: start;
+    line-height: 1.1;
+  }
+
+  .shop__market {
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: 0 0.4rem;
+  }
+}
+
 /* The plate of the shop is wider than that of a round, so that a very wide window has room for
    three columns */
 .play .view.controller:has(.shop) {
@@ -3692,6 +3779,31 @@ select option,
 .gear__list .gear__threshold .button {
   padding: 0.6rem 0.9rem;
   text-align: center;
+}
+
+/* On a phone held upright the settings of the parachutes do not fit one row: the threshold goes under the key that
+   deploys them, and its "+" stays on the plate (#324). The key is as wide with either of its words, so that a press on
+   it moves nothing */
+@media (max-width: 600px) and (orientation: portrait) {
+  /* A plate with all there is to own is higher than a small phone: it scrolls inside itself */
+  .ask__plate {
+    max-height: 100%;
+    overflow-y: auto;
+  }
+
+  .gear__chutes {
+    display: contents;
+  }
+
+  .gear__chutes > .button {
+    min-width: 7rem;
+  }
+
+  .gear__threshold output {
+    flex: 1;
+    justify-content: center;
+    padding: 0 0.5rem;
+  }
 }
 
 /* What Update tells in the shop: the rounds left and the interest earned */
@@ -3986,9 +4098,27 @@ select option,
     padding-bottom: 0.5rem;
   }
 
-  /* The name and the turn share the first row, and the two smaller choices the row after FIRE */
+  /* The name and the turn have a row each: in half a row neither "Set your shot and fire" nor the name of the one who
+     aims had room, and the clock went with them (#324). A turn that is longer still gives up the end of its text, and
+     never its clock. The lines are as high as their letters with what hangs below them */
   .controller.online .bar > .bar__status,
-  .controller.online .bar > .bar__turn,
+  .controller.online .bar > .bar__turn {
+    grid-column: 1 / -1;
+    line-height: 1.2;
+  }
+
+  .controller.online .bar > .bar__status {
+    justify-content: space-between;
+  }
+
+  /* Its text is what is cut, not the row: a row that cuts may be squeezed flat when the panel is full, and was */
+  .controller.online .bar > .bar__turn {
+    display: flex;
+    justify-content: center;
+    overflow: visible;
+  }
+
+  /* The two smaller choices share the row after FIRE */
   .controller.online .bar__aim > .guidance,
   .controller.online .bar__aim > .guidance + .button {
     grid-column: auto;
@@ -3997,6 +4127,35 @@ select option,
   /* A guidance system with no Contact Trigger beside it has the row */
   .controller.online .bar__aim > .guidance:has(+ :not(.button)) {
     grid-column: 1 / -1;
+  }
+
+  /* With a target to choose there are two menus, which have the row too: in half a row the name of a tank did not fit
+     its menu. Where they do not fit side by side either, they are one under the other (#324) */
+  .controller.online .bar__aim > .guidance:has(> .weapon + .weapon),
+  .controller.online .bar__aim > .guidance:has(> .weapon + .weapon) + .button {
+    grid-column: 1 / -1;
+  }
+
+  .controller.online .bar .guidance {
+    flex-wrap: wrap;
+  }
+
+  .controller.online .bar .guidance .weapon {
+    flex: 1 1 11.25rem;
+    width: auto;
+  }
+}
+
+/* On a low phone the rows of the panel are closer together, to give back the room that the row of the turn takes: what
+   moves the tank, the last of them but the small buttons, stays in sight where it was (#324) */
+@media (max-width: 600px) and (max-height: 700px) and (orientation: portrait) {
+  .controller.online .bar {
+    gap: 0.3rem;
+    padding-block: 0.3rem max(0.3rem, env(safe-area-inset-bottom));
+  }
+
+  .controller.online .bar > .bar__turn {
+    padding-block: 0;
   }
 }
 
@@ -5297,6 +5456,7 @@ body {
      beside it does not move when another is chosen */
   :root select[data-labels] {
     flex-direction: column;
+    justify-content: center;
     row-gap: 0;
   }
 
@@ -5620,8 +5780,8 @@ body {
 }
 
 /* The switch of the look at the top of a page is as small as the switches of the sound beside it. With it there
-   are five on a phone: they are closer together, and the version gives way before the lamp of the connection
-   leaves the screen */
+   are five on a phone: they are closer together. The version is there whole or not at all: where it does not fit beside
+   the lamp of the connection it goes to a second line, which is out of sight (#324). The front page tells it too */
 @media (max-width: 600px) {
   .app__tools,
   .app__sound {
@@ -5645,27 +5805,57 @@ body {
 
   .connection {
     flex: 0 1 auto;
-    min-width: 0.75rem;
+    flex-flow: row-reverse wrap;
+    align-content: flex-start;
+    gap: 1rem 0.5rem;
+    min-width: 1.25rem;
+    /* As high as the lamp with its glow, which is inside the padding */
+    height: 1.25rem;
+    padding: 0.125rem 0.25rem;
+    overflow: hidden;
   }
 
-  .connection > span:first-child {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .connection__version {
+    line-height: 1rem;
   }
 
   .connection__light {
+    /* The first of the row, which starts at the right edge: the last to go */
+    order: -1;
     flex: none;
+    margin: 0.125rem 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .connection__commit {
+    display: none;
   }
 }
 
 @media (max-width: 400px) {
+  .app__sound .button,
+  .app__full,
+  .app__theme {
+    padding: 0.25rem;
+  }
+
+  .connection {
+    column-gap: 0.25rem;
+    font-size: 0.75rem;
+  }
+
   .app__title {
-    font-size: 1.15rem;
+    font-size: 1.05rem;
+  }
+
+  .app__tools,
+  .app__sound {
+    gap: 0.2rem;
   }
 
   .app__tools {
-    margin-right: 0.35rem;
+    margin-right: 0.25rem;
   }
 }
 

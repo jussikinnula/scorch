@@ -1,13 +1,14 @@
 import React, { lazy, Suspense, useEffect, useRef } from "react";
 
 import { trackPage } from "./analytics";
-import { VERSION, versionLabel } from "./changelog";
+import { VERSION } from "./changelog";
 import { useButtonTouch } from "./hooks/useButtonTouch";
 import { useApiConnection } from "./hooks/useApiConnection";
 import { isCastReceiver } from "./cast";
 import FullScreenButton from "./components/FullScreenButton";
 import LogoArt from "./components/LogoArt";
 import SoundControls from "./components/SoundControls";
+import VersionLabel from "./components/VersionLabel";
 import ThemeButton from "./components/ThemeButton";
 import { useFullScreenChoice } from "./fullScreen";
 import { useRoute } from "./hooks/useRoute";
@@ -90,8 +91,7 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
             role="status"
             aria-label={api.connected ? "Connected to the server" : "No connection to the server"}
           >
-            {/* A preview of a pull request also tells its commit: many builds can have the same version there */}
-            <span>{versionLabel(VERSION, __COMMIT__)}</span>
+            <VersionLabel version={VERSION} commit={__COMMIT__} />
             <span className={`connection__light${api.connected ? " connection__light--on" : ""}`} />
           </div>
         )}
