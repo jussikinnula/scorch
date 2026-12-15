@@ -164,6 +164,62 @@ describe("useFieldView", () => {
     }
   });
 
+  it("hears what an explosion hits together with it, and not when it has faded (issue 290)", () => {
+    let receive: (message: ServerMessage) => void = () => {};
+    const api: Api = {
+      connected: true,
+      mismatch: null,
+      send: () => true,
+      subscribe: (listener) => {
+        receive = listener;
+        return () => {};
+      }
+    };
+    const field = createField([0, 1], () => 0.5, 0, "none");
+    const [first, second] = field.tanks;
+    renderHook(() => useFieldView(api, "test"));
+    Object.values(heard).forEach((sound) => sound.mockClear());
+    const explode = { type: "explode", x: second.x, y: second.y - 5, radius: 40, weapon: "missile" } as const;
+    act(() => {
+      receive({ type: "field", field });
+      receive(explode);
+    });
+    expect(heard.explode).toHaveBeenCalledTimes(1);
+    expect(heard.tankHit).toHaveBeenCalledTimes(1);
+    expect(heard.tankHit.mock.calls[0][0]).toBeGreaterThan(50);
+    expect(heard.shieldHit).not.toHaveBeenCalled();
+
+    // The energy is taken only when the explosion has faded, after the crater: that is not heard again
+    const up = { ...second, energy: 40, shield: 500, shieldMax: 500 };
+    act(() => {
+      receive({ type: "terrain", changes: [{ op: "carve", x: second.x, y: second.y, r: 40 }], tanks: [first, second] });
+      receive({ type: "terrain", changes: [], tanks: [first, up] });
+    });
+    expect(heard.tankHit).toHaveBeenCalledTimes(1);
+
+    // A shield takes the next one: it zaps, and the tank inside does not clang
+    act(() => receive(explode));
+    expect(heard.shieldHit).toHaveBeenCalledTimes(1);
+    expect(heard.tankHit).toHaveBeenCalledTimes(1);
+
+    // Its owner's own shot goes through it
+    act(() => {
+      receive({
+        type: "shots",
+        shots: [{ id: 5, owner: second.id, weapon: "missile", x: second.x, y: second.y - 30 }]
+      });
+      receive(explode);
+    });
+    expect(heard.shieldHit).toHaveBeenCalledTimes(1);
+    expect(heard.tankHit).toHaveBeenCalledTimes(2);
+
+    // One that reaches no tank hits nothing
+    act(() => receive({ ...explode, x: (first.x + second.x) / 2 }));
+    expect(heard.explode).toHaveBeenCalledTimes(4);
+    expect(heard.tankHit).toHaveBeenCalledTimes(2);
+    expect(heard.shieldHit).toHaveBeenCalledTimes(1);
+  });
+
   it("makes the sounds of a round from what the server tells", () => {
     let receive: (message: ServerMessage) => void = () => {};
     const api: Api = {
@@ -215,15 +271,12 @@ describe("useFieldView", () => {
     expect(heard.destroyed).toHaveBeenCalledTimes(1);
     expect(heard.fall).toHaveBeenCalledTimes(1);
     expect(heard.fall.mock.calls[0][0]).toBeCloseTo(Math.sqrt(100 / 900));
-    // It was hit, as hard as the energy it lost (issue 290)
-    expect(heard.tankHit.mock.calls).toEqual([[second.energy]]);
     expect(heard.flight).toHaveBeenLastCalledWith(null);
     expect(result.current.field?.tanks[1].energy).toBe(0);
 
     // The same tanks told again are not heard again
     act(() => receive({ type: "terrain", changes: [], tanks: [first, { ...second, energy: 0, y: second.y + 50 }] }));
     expect(heard.destroyed).toHaveBeenCalledTimes(1);
-    expect(heard.tankHit).toHaveBeenCalledTimes(1);
     expect(heard.fall).toHaveBeenCalledTimes(1);
 
     // A tank whose parachute opened is heard for twice as long, and the field is told where it comes down

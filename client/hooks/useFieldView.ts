@@ -9,6 +9,7 @@ import { dropPartTraces, eraseTraces, extendPartTrace, noAction, Trace } from ".
 import { effects, soundSettings } from "../sound/sound";
 import {
   absorbed,
+  blastHits,
   chirp,
   DIGGING,
   explosionSound,
@@ -125,7 +126,7 @@ export function useFieldView(api: Api, room: string) {
       // Each sort of weapon is fired with a sound of its own; several of one sort at once are heard as one
       for (const sound of new Set(launched(before, message.shots, tanks).map(launchSound))) effects.launch(sound);
       if (fieldNow.current && landed(before, message.shots, fieldNow.current) > wentOff.current) {
-        // What flew into a shield rang on it; the rest only landed
+        // What flew into a shield zapped on it; the rest only landed
         const stopped = absorbed(action.current.previous, before, message.shots, fieldNow.current.tanks);
         if (stopped > 0) effects.shieldHit();
         else effects.click();
@@ -222,6 +223,13 @@ export function useFieldView(api: Api, room: string) {
       else if (sound === "explosion") effects.explode(radius);
       else if (sound === "dirt") effects.dirt(radius / DIRT_MOST);
       else effects.click();
+      // What it hits is heard with it. Who fired it is not told with an explosion, but with the shot a moment before
+      const fired = [...action.current.previous, ...action.current.shots]
+        .reverse()
+        .find((shot) => shot.weapon === weapon);
+      const { damage, shield } = blastHits({ x, y, radius, weapon }, fieldNow.current?.tanks ?? [], fired?.owner);
+      if (damage > 0) effects.tankHit(damage);
+      if (shield) effects.shieldHit();
     } else if (message.type === "terrain") {
       const { changes, tanks, parachutes = [] } = message;
       // A tank whose parachute opened is drawn coming down under it, to where it now is
@@ -241,10 +249,8 @@ export function useFieldView(api: Api, room: string) {
         if (fell > 0) effects.dirt(fell / DIRT_MOST);
         // What happened to the tanks is told only by how they are now
         let fall = 0;
-        let hit = 0;
         for (const heard of tankSounds(current.tanks, tanks, blasted.current)) {
           if (heard.sound === "fall") fall = Math.max(fall, fallTime(heard.drop, parachutes.includes(heard.id)));
-          else if (heard.sound === "hit") hit = Math.max(hit, heard.damage);
           else if (heard.sound === "destroyed") effects.destroyed();
           else if (heard.sound === "shield-hit") effects.shieldHit();
           else if (heard.sound === "shield-down") effects.shieldDown();
@@ -253,8 +259,6 @@ export function useFieldView(api: Api, room: string) {
         }
         // Tanks that fall together are heard as the one that is the longest on its way down
         if (fall > 0) effects.fall(fall);
-        // Tanks hit together are heard as the one that lost the most
-        if (hit > 0) effects.tankHit(hit);
         // Kept here too: the next message can come before the view is drawn again
         fieldNow.current = { ...current, terrain, burnt, tanks };
         setField((shown) => shown && { ...shown, terrain, burnt, tanks });

@@ -1,6 +1,16 @@
 import { FieldState, SHOTS_INTERVAL, ShotState, TankState, TerrainChange } from "../../shared/protocol";
 import { SHIELD_RADIUS, shieldMiddle } from "../../shared/sim/field";
-import { fallSeconds, funkyFlight, funkyRise, funkyUp, ORIGINAL_SCALE, SPEED_PER_POWER } from "../../shared/sim/shots";
+import {
+  damageOnShield,
+  damageTo,
+  fallSeconds,
+  funkyFlight,
+  funkyRise,
+  funkyUp,
+  onShield,
+  ORIGINAL_SCALE,
+  SPEED_PER_POWER
+} from "../../shared/sim/shots";
 import { applyTerrainOp, Terrain } from "../../shared/sim/terrain";
 import { findWeapon, WeaponKind } from "../../shared/weapons";
 
@@ -149,6 +159,40 @@ export function explosionSound(weapon: string, radius: number, last = false): Ex
   return kind && EXPLOSIVE.includes(kind) && radius >= LEAST_EXPLOSION ? "explosion" : "click";
 }
 
+/** The sounds of the explosions that hit: what digs, throws dirt or only flashes does not, and plasma is no blast. */
+const HITTING: ExplosionSound[] = ["explosion", "nuke", "funky"];
+
+/**
+ * What an explosion hits, at the moment it goes off: the most energy it takes from a tank, and whether it reaches a
+ * shield. The server takes the energy only when the explosion has faded, so that nothing is seen to be hurt before
+ * that, but a hit is heard together with the explosion: so it is told here as the server reckons it (`blastDamage`).
+ *
+ * @param by The id of the one who fired, whose own shield does not stop it. Undefined when it is not known.
+ */
+export function blastHits(
+  { x, y, radius, weapon }: { x: number; y: number; radius: number; weapon: string },
+  tanks: TankState[],
+  by?: number
+) {
+  let damage = 0;
+  let shield = false;
+  const most = findWeapon(weapon)?.damage ?? 0;
+  if (most <= 0 || !HITTING.includes(explosionSound(weapon, radius))) return { damage, shield };
+  // The charges of a sandhog go through a shield
+  const through = findWeapon(weapon)?.kind === "sandhog";
+  for (const tank of tanks) {
+    if (tank.energy <= 0) continue;
+    const stops = tank.shield > 0 && tank.id !== by && !through;
+    const taken =
+      stops && onShield(tank, x, y, by ?? -1)
+        ? damageOnShield(tank, x, y, radius, most)
+        : damageTo(tank, x, y, radius, most);
+    if (stops && taken > 0) shield = true;
+    damage = Math.max(damage, stops ? taken - tank.shield : taken);
+  }
+  return { damage, shield };
+}
+
 /** A tank that came down less than this, in pixels, did not fall: it sank with the ground or took a step downhill. */
 const LEAST_FALL = 8;
 
@@ -157,8 +201,6 @@ export type TankSound =
   /** It fell: how far, in pixels. */
   | { sound: "fall"; drop: number; id: number }
   | { sound: "destroyed" }
-  /** Something that went off took some of its energy: how much. */
-  | { sound: "hit"; damage: number }
   /** An explosion took some of its shield. */
   | { sound: "shield-hit" }
   /** Its shield is gone. */
@@ -171,7 +213,7 @@ export type TankSound =
 /**
  * What is heard of the tanks between two tellings of them. The server does not say what happened to a
  * tank, only how the tank is now: so a tank that is lower fell, one that lost its last energy was
- * destroyed, one that lost energy when something went off was hit, and a shield that is weaker was hit.
+ * destroyed, and a shield that is weaker was hit.
  *
  * A shield loses of itself in an explosion, and when it turns a projectile away. The two are told apart
  * by whether something went off since the tanks were last told. A plain shield that grew weaker with
@@ -186,7 +228,6 @@ export function tankSounds(before: TankState[], now: TankState[], blast: boolean
     const was = before.find((candidate) => candidate.id === tank.id);
     if (!was) continue;
     if (was.energy > 0 && tank.energy <= 0) sounds.push({ sound: "destroyed" });
-    if (blast && was.energy > tank.energy) sounds.push({ sound: "hit", damage: was.energy - tank.energy });
     if (tank.y - was.y >= LEAST_FALL) sounds.push({ sound: "fall", drop: tank.y - was.y, id: tank.id });
     // A shield that is weaker and still the same one, or gone. A weaker one put up in its place is not a hit
     const gone = tank.shield <= 0;

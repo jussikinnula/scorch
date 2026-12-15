@@ -12,6 +12,16 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.99.0 – 2026-12-15
+
+### Added
+
+- A tank that an explosion hits clangs like steel on top of the explosion, louder the harder it is hit.
+
+### Changed
+
+- A shield that is hit gives an electric zap instead of a ring of metal, and it is heard as the explosion goes off.
+
 ## 0.97.1 – 2026-12-14
 
 ### Fixed

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CLANGS, Effects, HIT_TRIAL_NOW, jitter } from "./effects";
+import { Effects, jitter } from "./effects";
 
 /** A value of a node of the sound, which only remembers what it was told. */
 const param = () => ({
@@ -137,6 +137,65 @@ describe("the sound effects", () => {
     }
   });
 
+  it("zap on a shield that is hit: sparks over a low buzz, and no ring of metal (issue 290)", () => {
+    const effects = new Effects();
+    effects.setEnabled(true);
+    effects.shieldHit();
+    expect(FakeContext.oscillators.map((made) => made.type)).toEqual(["sawtooth"]);
+    expect(FakeContext.sources).toHaveLength(1);
+    // The sparks start at once, go on and off, and end silent
+    const gate = FakeContext.gains.find((made) => made.gain.setValueAtTime.mock.calls.length > 5)!;
+    const told = gate.gain.setValueAtTime.mock.calls as [number, number][];
+    expect(told[0]).toEqual([0.3, 10]);
+    expect(told[told.length - 1][0]).toBe(0);
+    for (const [volume, at] of told) {
+      expect(volume).toBeGreaterThanOrEqual(0);
+      expect(volume).toBeLessThanOrEqual(0.3);
+      expect(at).toBeLessThanOrEqual(10 + 0.3 * 1.15);
+    }
+  });
+
+  it("clang for a tank that is hit, louder and longer the harder, and each a little different (issue 290)", () => {
+    const effects = new Effects();
+    effects.setEnabled(true);
+    const clang = (damage: number) => {
+      clock += 1000;
+      const from = { tones: FakeContext.oscillators.length, gains: FakeContext.gains.length };
+      effects.tankHit(damage);
+      const tones = FakeContext.oscillators.slice(from.tones);
+      // The first gain is of the strike, and the others of the tones
+      const loud = FakeContext.gains.slice(from.gains + (from.gains === 0 ? 2 : 1));
+      return {
+        tones: tones.length,
+        pitch: tones[0]?.frequency.setValueAtTime.mock.calls[0][0] as number,
+        end: tones[0] && stopsAt(tones[0]),
+        loud: loud[0]?.gain.setValueAtTime.mock.calls[0][0] as number
+      };
+    };
+    const light = clang(10);
+    const hard = clang(60);
+    expect(light.tones).toBe(4);
+    expect(hard.loud).toBeGreaterThan(light.loud);
+    expect(hard.end).toBeGreaterThan(light.end);
+    // No harder than the hardest
+    expect(clang(100).loud).toBeCloseTo(hard.loud);
+    expect(clang(0).tones).toBe(0);
+    const pitches = Array.from({ length: 30 }, () => clang(30).pitch);
+    expect(new Set(pitches).size).toBeGreaterThan(1);
+    expect(Math.min(...pitches)).toBeGreaterThanOrEqual(380 * 0.94);
+    expect(Math.max(...pitches)).toBeLessThanOrEqual(380 * 1.06);
+    // Several hit at once are one clang
+    const before = FakeContext.oscillators.length;
+    effects.tankHit(30);
+    expect(FakeContext.oscillators).toHaveLength(before);
+  });
+
+  it("vary within their share either way", () => {
+    expect(jitter(0.1, () => 0)).toBeCloseTo(0.9);
+    expect(jitter(0.1, () => 0.5)).toBe(1);
+    expect(jitter(0.1, () => 1)).toBeCloseTo(1.1);
+  });
+
   it("fire what is not thrown with no sound", () => {
     const effects = new Effects();
     effects.setEnabled(true);
@@ -210,62 +269,6 @@ describe("the sound effects", () => {
     // The deep tone starts lower for a larger explosion
     const pitch = (made: FakeNode) => made.frequency.setValueAtTime.mock.calls[0][0] as number;
     expect(pitch(FakeContext.oscillators[1])).toBeLessThan(pitch(FakeContext.oscillators[0]));
-  });
-
-  it("clang for a tank that is hit only with a clang of the trial, louder the more energy it lost (issue 290)", () => {
-    const effects = new Effects();
-    effects.setEnabled(true);
-    effects.tankHit(40);
-    expect(FakeContext.oscillators).toHaveLength(0);
-    effects.setTrial({ ...HIT_TRIAL_NOW, clang: "bell" });
-    effects.tankHit(10);
-    expect(FakeContext.oscillators).toHaveLength(CLANGS.bell.partials.length);
-    const loudness = (made: FakeNode) => made.gain.setValueAtTime.mock.calls[0][0] as number;
-    const light = loudness(FakeContext.gains[FakeContext.gains.length - 1]);
-    clock += 1000;
-    effects.tankHit(60);
-    expect(loudness(FakeContext.gains[FakeContext.gains.length - 1])).toBeGreaterThan(light);
-    // Many hit at once are one clang
-    effects.tankHit(60);
-    expect(FakeContext.oscillators).toHaveLength(2 * CLANGS.bell.partials.length);
-  });
-
-  it("zap on a shield that holds with a zap of the trial, and ring as before without one (issue 290)", () => {
-    const effects = new Effects();
-    effects.setEnabled(true);
-    effects.shieldHit();
-    expect(FakeContext.oscillators.map((made) => made.type)).toEqual(["sine", "sine"]);
-    effects.setTrial({ ...HIT_TRIAL_NOW, zap: "arc" });
-    clock += 1000;
-    effects.shieldHit();
-    expect(FakeContext.oscillators[2].type).toBe("sawtooth");
-  });
-
-  it("vary each explosion within its range with a variation of the trial, and not without one (issue 290)", () => {
-    const effects = new Effects();
-    effects.setEnabled(true);
-    // The pitch of the deep tone of the last explosion
-    const pitches = () => FakeContext.oscillators.at(-1)!.frequency.setValueAtTime.mock.calls[0][0] as number;
-    effects.explode(40);
-    const plain = pitches();
-    effects.explode(40);
-    expect(pitches()).toBe(plain);
-    effects.setTrial({ ...HIT_TRIAL_NOW, vary: "more" });
-    const heard = Array.from({ length: 40 }, () => {
-      effects.explode(40);
-      return pitches();
-    });
-    expect(new Set(heard).size).toBeGreaterThan(1);
-    for (const pitch of heard) {
-      expect(pitch).toBeGreaterThanOrEqual(plain * 0.85 - 1e-9);
-      expect(pitch).toBeLessThanOrEqual(plain * 1.15 + 1e-9);
-    }
-  });
-
-  it("jitter within its share either way", () => {
-    expect(jitter(0.1, () => 0)).toBeCloseTo(0.9);
-    expect(jitter(0.1, () => 0.5)).toBeCloseTo(1);
-    expect(jitter(0.1, () => 0.999999)).toBeCloseTo(1.1);
   });
 
   it("fire a shot and a heavy missile with a crack and a body, and the other sorts as before", () => {
