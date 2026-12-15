@@ -61,7 +61,8 @@ import {
   FUNKY_BOMBS_MOST,
   LEAP_FROG_RADII,
   MIRV_WARHEADS,
-  TRIPLE_SPREAD
+  TRIPLE_SPREAD,
+  WEAPONS
 } from "../weapons";
 import { applyTerrainOp, carve, fill, flow, isDirt, SCORCH_REACH, settle, Terrain } from "./terrain";
 
@@ -437,6 +438,58 @@ describe("tunneling", () => {
     for (let i = 0; i < 10; i++) shots = stepShots(field, shots).shots;
     expect(shots[0].x).toBeGreaterThan(306);
     expect(shots[0].vx).toBe(900);
+  });
+
+  it("explodes in thin dirt at the bottom of the field too, at the latest at the bottom", () => {
+    const weapons = WEAPONS.filter(({ kind }) => ["blast", "mirv", "leapfrog", "funky", "riot"].includes(kind));
+    const wrong: string[] = [];
+    for (const { id: weapon } of weapons) {
+      for (let thick = 5; thick <= 40; thick += 5) {
+        for (const speed of [200, 400, 600, 1000, 1500]) {
+          const ground = FIELD_HEIGHT - thick;
+          const at = boom(speed, { tunnelling: true, terrain: flatField(ground).terrain }, { weapon, y: ground - 5 });
+          // As deep as in any dirt, but for the pixel it is in when it has gone that far
+          const deep = Math.min(thick, TUNNEL_DEPTH);
+          if (!at || Math.abs(at.y - ground - deep) > 2 || at.y > FIELD_HEIGHT) {
+            wrong.push(`${weapon}, ${thick} px at ${speed}: ${at ? at.y - ground : "no explosion"}`);
+          }
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it("is gone once it has come out of the dirt at a side of the field, and not before", () => {
+    // Without a border around the field, what is past its side is gone at once
+    const field = { ...flatField(GROUND), tunnelling: true, borders: 0 };
+    const end = (x: number) => {
+      let shots: Shot[] = [{ id: 1, owner: 9, weapon: "missile", x, y: GROUND + 50, vx: 1500, vy: 0 }];
+      const events: ShotEvent[] = [];
+      for (let i = 0; i < 100 && shots.length > 0; i++) {
+        const result = stepShots(field, shots);
+        events.push(...result.events);
+        shots = result.shots.filter((shot) => !shot.settlement);
+      }
+      expect(shots).toEqual([]);
+      return events.filter(({ event }) => event === "explode").length;
+    };
+    expect(end(FIELD_WIDTH - 10)).toBe(0);
+    expect(end(FIELD_WIDTH - TUNNEL_DEPTH - 4)).toBe(1);
+  });
+
+  it("is gone through a thin ceiling of the Cavern, and explodes in a thick one", () => {
+    const end = (thick: number) => {
+      const field: FieldState = {
+        ...flatField(GROUND),
+        tunnelling: true,
+        scenery: { sky: "cavern", ground: "earth", seed: 1 }
+      };
+      for (const column of field.terrain) column.unshift(0, thick);
+      const { events } = fly(field, { id: 1, owner: 9, weapon: "missile", x: 600, y: thick + 5, vx: 0, vy: -900 });
+      return events.filter(({ event }) => event === "explode").length;
+    };
+    expect(end(TUNNEL_DEPTH / 2)).toBe(0);
+    expect(end(TUNNEL_DEPTH + 4)).toBe(1);
   });
 });
 
