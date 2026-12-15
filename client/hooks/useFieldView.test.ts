@@ -24,6 +24,9 @@ const heard = vi.hoisted(() => {
     "tankHit",
     "shieldHit",
     "shieldDown",
+    "shieldUp",
+    "battery",
+    "driving",
     "bounce",
     "push",
     "dirt",
@@ -218,6 +221,51 @@ describe("useFieldView", () => {
     expect(heard.explode).toHaveBeenCalledTimes(4);
     expect(heard.tankHit).toHaveBeenCalledTimes(2);
     expect(heard.shieldHit).toHaveBeenCalledTimes(1);
+  });
+
+  it("hears a tank drive with the engine of its type, put up a shield and use a battery (issue 300)", () => {
+    let receive: (message: ServerMessage) => void = () => {};
+    const api: Api = {
+      connected: true,
+      mismatch: null,
+      send: () => true,
+      subscribe: (listener) => {
+        receive = listener;
+        return () => {};
+      }
+    };
+    const field = createField([0, 1], () => 0.5, 0, "none");
+    const [first, second] = field.tanks;
+    const told = (changed: object) =>
+      act(() => receive({ type: "terrain", changes: [], tanks: [first, { ...second, energy: 60, ...changed }] }));
+    renderHook(() => useFieldView(api, "test"));
+    act(() => {
+      receive({
+        type: "room",
+        state: {
+          room: "test",
+          round: 1,
+          settings: defaultSettings(),
+          players: [{ id: second.id, tank: "hover" }]
+        } as unknown as RoomState
+      });
+      receive({ type: "field", field });
+    });
+    told({});
+    Object.values(heard).forEach((sound) => sound.mockClear());
+    told({ x: second.x + 2 });
+    told({ x: second.x + 4 });
+    expect(heard.driving.mock.calls).toEqual([["hover"], ["hover"]]);
+    told({ x: second.x + 4, energy: 70 });
+    expect(heard.battery).toHaveBeenCalledTimes(1);
+    told({ x: second.x + 4, energy: 70, shield: 200, shieldMax: 200 });
+    expect(heard.shieldUp.mock.calls).toEqual([[200]]);
+    expect(heard.driving).toHaveBeenCalledTimes(2);
+    expect(heard.shieldHit).not.toHaveBeenCalled();
+    act(() => receive({ type: "explode", x: second.x, y: second.y, radius: 40, weapon: "missile" }));
+    told({ x: second.x + 4, energy: 70 });
+    expect(heard.shieldDown.mock.calls).toEqual([[200]]);
+    expect(heard.battery).toHaveBeenCalledTimes(1);
   });
 
   it("makes the sounds of a round from what the server tells", () => {

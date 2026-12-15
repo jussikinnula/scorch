@@ -251,15 +251,36 @@ describe("the sounds of the field", () => {
   it("hear a shield that an explosion hits, and one that is gone", () => {
     const up = { shield: 100, shieldMax: 100 };
     expect(tankSounds([tank(0, up)], [tank(0, { ...up, shield: 70 })], true)).toEqual([{ sound: "shield-hit" }]);
-    expect(tankSounds([tank(0, up)], [tank(0)], true)).toEqual([{ sound: "shield-down" }]);
+    expect(tankSounds([tank(0, up)], [tank(0)], true)).toEqual([{ sound: "shield-down", strength: 100 }]);
     // A shield that is put up, or as it was, is not hit
-    expect(tankSounds([tank(0)], [tank(0, up)], true)).toEqual([]);
+    expect(tankSounds([tank(0)], [tank(0, up)], true)).toEqual([{ sound: "shield-up", strength: 100 }]);
     expect(tankSounds([tank(0, up)], [tank(0, up)], true)).toEqual([]);
     // A weaker shield put up in place of a stronger one is not a hit either
-    expect(tankSounds([tank(0, up)], [tank(0, { shield: 60, shieldMax: 60 })], true)).toEqual([]);
+    expect(tankSounds([tank(0, up)], [tank(0, { shield: 60, shieldMax: 60 })], true)).toEqual([
+      { sound: "shield-up", strength: 60 }
+    ]);
     // With nothing going off, a plain shield that is weaker stopped a projectile earlier, or was taken down: not now
     expect(tankSounds([tank(0, up)], [tank(0, { ...up, shield: 90 })], false)).toEqual([]);
     expect(tankSounds([tank(0, up)], [tank(0)], false)).toEqual([]);
+  });
+
+  it("hear a tank drive, put up a shield and use a battery (issue 300)", () => {
+    const up = { shield: 100, shieldMax: 100 };
+    // A step with fuel moves a tank sideways, also up and down a little, and a slip takes it further
+    expect(tankSounds([tank(0)], [tank(0, { x: 302, y: 398 })], false)).toEqual([{ sound: "drive", id: 0 }]);
+    expect(tankSounds([tank(0)], [tank(0, { x: 260, y: 440 })], false)).toEqual([
+      { sound: "fall", drop: 40, id: 0 },
+      { sound: "drive", id: 0 }
+    ]);
+    // Ground that goes from under it does not
+    expect(tankSounds([tank(0)], [tank(0, { y: 404 })], false)).toEqual([]);
+    // A battery, and a whole shield in place of one that was hit
+    expect(tankSounds([tank(0, { energy: 40 })], [tank(0, { energy: 50 })], false)).toEqual([{ sound: "battery" }]);
+    expect(tankSounds([tank(0, { ...up, shield: 20 })], [tank(0, up)], false)).toEqual([
+      { sound: "shield-up", strength: 100 }
+    ]);
+    // Nothing of a wreck
+    expect(tankSounds([tank(0, { energy: 0 })], [tank(0, { energy: 0, x: 310 })], false)).toEqual([]);
   });
 
   it("hear a Force Shield throw a projectile back and a Mag Deflector push one away", () => {
@@ -270,7 +291,7 @@ describe("the sounds of the field", () => {
     // The last of the shield went with it
     expect(tankSounds([tank(0, { ...force, shield: 5 })], [tank(0)], false)).toEqual([
       { sound: "bounce" },
-      { sound: "shield-down" }
+      { sound: "shield-down", strength: 100 }
     ]);
     // In an explosion such a shield is hit as any other
     expect(tankSounds([tank(0, force)], [tank(0, { ...force, shield: 60 })], true)).toEqual([{ sound: "shield-hit" }]);
