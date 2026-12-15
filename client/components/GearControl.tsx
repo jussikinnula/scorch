@@ -35,6 +35,12 @@ interface Props {
   notice?: React.ReactNode;
   /** The seconds left of the player's own turn, shown at the top of the open list, which covers where they are told. */
   time?: number | null;
+  /**
+   * The Contact Trigger, for the list of a phone held sideways: there it is in the list and not a button of its own
+   * (index.css). An armed one is told on the button that opens the list.
+   */
+  contact?: React.ReactNode;
+  contactArmed?: boolean;
   /** Told whether the list is open. */
   onOpenChange?: (open: boolean) => void;
 }
@@ -62,6 +68,8 @@ export default function GearControl({
   closer,
   notice,
   time = null,
+  contact,
+  contactArmed = false,
   onOpenChange
 }: Props) {
   const owned = ACCESSORIES.filter(
@@ -203,6 +211,9 @@ export default function GearControl({
       {openable && (
         <button type="button" className="button button--small" onClick={() => setOpen(true)}>
           Inventory
+          {contactArmed && (
+            <span className="gear__armed bar__armed" role="img" aria-label="A Contact Trigger is armed" />
+          )}
         </button>
       )}
       {open && (
@@ -218,6 +229,7 @@ export default function GearControl({
             <TurnClock seconds={time} />
             {notice}
             <div className="gear__list">
+              {contact && <div className="gear__contact">{contact}</div>}
               {worn}
               {lower}
               {items}

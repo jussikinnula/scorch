@@ -12,6 +12,25 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.116.0 – 2026-12-15
+
+### Changed
+
+- On a phone held sideways the controls of an online and a single player round are on two pages, so that nothing needs a scroll: Aim has the power, the angle, the weapon and FIRE, and More has the rest.
+- On a phone held sideways a dot on More tells that a guidance or a Contact Trigger is armed for the next shot, and what you say to the others is behind the button Say on that page.
+- On a phone held sideways the field and the controls are in the middle of the screen, and the controls are clear of the notch.
+- On a phone held sideways the greatest power is written after the power, as in 450/1000, and the arrow of the angle is at the side the barrel points to.
+- On a phone held sideways the weapons open over the whole screen, and the Contact Trigger is in the Inventory.
+- On a phone held sideways the shop has its two pages side by side and all of Ready in view, and the end of a game shows up to ten players beside how it went.
+- On a phone held sideways the settings of a new game are beside your tank and the button that starts the game, and scroll on their own.
+
+### Fixed
+
+- On a phone held sideways the text of the turn no longer covers the greatest power and the power, and the name of the weapon is not cut.
+- On a phone held sideways the button that starts a game no longer covers the settings.
+- The System menu and the Inventory open at their top on a low screen, and all of them can be reached.
+- On a small phone held sideways all of FIRE is in view on the controller of a hotseat game.
+
 ## 0.115.8 – 2026-12-15
 
 ### Fixed

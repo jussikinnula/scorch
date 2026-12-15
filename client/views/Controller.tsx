@@ -26,7 +26,7 @@ import FullScreenButton from "../components/FullScreenButton";
 import LeaveButton from "../components/LeaveButton";
 import MoveControl from "../components/MoveControl";
 import PlayerList from "../components/PlayerList";
-import SayControl from "../components/SayControl";
+import SayControl, { SayButton } from "../components/SayControl";
 import Shop from "../components/Shop";
 import DefenseNotice from "../components/DefenseNotice";
 import Standings, { gameOutcome, rankOf, resultPlayers } from "../components/Standings";
@@ -147,6 +147,13 @@ export default function Controller({
   const acting = myTurn || setting;
   // The Auto Defense turn at the start of a round: its owners put up their shields, all at once, before the first shot
   const defense = state?.defense ?? null;
+  // Held sideways the panel of a round has two pages (#325): the aim, the weapon and FIRE, or everything else. It turns
+  // back by itself when the turn of the player is over, and with a new round. Not when the turn begins: a key would
+  // come under the finger of a player who is choosing something on the other page
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    if (!acting) setMore(false);
+  }, [acting, state?.round]);
   const defending = defense !== null && self !== null && defense.owners.includes(self) && !defense.done.includes(self);
   const turnTime = useCountdown(defense ? defense.time : turn ? turn.time : volley ? volley.time : null, state);
   const shopTime = useCountdown(state?.shop ? state.shop.time : null, state);
@@ -679,7 +686,7 @@ export default function Controller({
       <section className={`controller online${localPlayerKey ? " online--solo" : ""}`}>
         <div
           ref={aimBar}
-          className="bar"
+          className={`bar${more ? " bar--more" : ""}`}
           style={
             result?.barHeight ? ({ "--round-bar-height": `${result.barHeight}px` } as React.CSSProperties) : undefined
           }
@@ -744,6 +751,8 @@ export default function Controller({
                   closer={closeInventory}
                   notice={defending ? defenseNotice("inventory") : undefined}
                   time={myTime}
+                  contact={triggers > 0 && <ContactControl count={triggers} armed={triggered} onArm={setContact} />}
+                  contactArmed={triggered}
                   onOpenChange={setInventoryOpen}
                 />
               )}
@@ -816,7 +825,26 @@ export default function Controller({
             <LeaveButton compact onLeave={leave} />
             <FullScreenButton />
             <SoundControls compact />
+            {!localPlayerKey && <SayButton onSay={(text) => api.send({ type: "say", text })} />}
           </div>
+        </div>
+        {/* Only on a phone held sideways (index.css) */}
+        <div className="bar__pages" role="group" aria-label="Page of the controls">
+          {[false, true].map((page) => (
+            <button
+              key={String(page)}
+              type="button"
+              className={`button button--small${more === page ? " button--chosen" : ""}`}
+              aria-pressed={more === page}
+              onClick={() => setMore(page)}
+            >
+              {page ? "More" : "Aim"}
+              {/* What is armed for the next shot is on the other page */}
+              {page && !more && (armed !== null || triggered) && (
+                <span className="bar__armed" role="img" aria-label="Something is armed for the next shot" />
+              )}
+            </button>
+          ))}
         </div>
         {/* The standings of a round that is over are laid over the field: nothing under it moves */}
         <div className="online__field">
@@ -858,7 +886,9 @@ export default function Controller({
   }
 
   return (
-    <section className={`view controller${state.phase === "playing" ? " controller--playing" : ""}`}>
+    <section
+      className={`view controller${state.phase === "playing" ? " controller--playing" : state.phase === "finished" ? " controller--finished" : ""}`}
+    >
       <div className="controller__top">
         <h2 className="controller__name">
           <span className="players__color" style={{ background: playerColor(me.id) }} />

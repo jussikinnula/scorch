@@ -38,6 +38,15 @@ describe("WeaponControl", () => {
     expect(screen.getByRole("radio", { name: "Missile × 5" })).toHaveFocus();
   });
 
+  it("has a Close for where the list has the whole screen, which chooses nothing", () => {
+    const onSelect = vi.fn();
+    render(<WeaponControl selected="missile" counts={counts} onSelect={onSelect} />);
+    fireEvent.click(screen.getByRole("button", { name: "Weapon" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
   it("chooses with a click and closes the list, and nothing has the focus then: the arrows aim again", () => {
     const onSelect = vi.fn();
     render(<WeaponControl selected="missile" counts={counts} onSelect={onSelect} />);

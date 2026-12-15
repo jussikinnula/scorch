@@ -40,9 +40,9 @@ interface Props {
 }
 
 /** The two pages of the shop of the original, under their headings there: one is shown at a time, as there. */
-const PAGES: { heading: string; items: readonly Item[] }[] = [
+const PAGES: { heading: string; short?: string; items: readonly Item[] }[] = [
   { heading: "Weapons", items: WEAPONS },
-  { heading: "Miscellaneous", items: ACCESSORIES }
+  { heading: "Miscellaneous", short: "Misc", items: ACCESSORIES }
 ];
 
 /** A sum as the shop of the original writes it: with no comma. */
@@ -69,7 +69,7 @@ export default function Shop({
   const hidden = (item: Item) => settings !== undefined && !settings.uselessItems && isUseless(item, settings);
   // What is sold at this arms level and is of use, and what the player has though it is not
   const pages = PAGES.map((each) => ({
-    heading: each.heading,
+    ...each,
     items: each.items.filter(
       (item) =>
         (isForSale(item, armsLevel) && !hidden(item) && (mobile || item.id !== "fuel")) || (counts[item.id] ?? 0) > 0
@@ -89,7 +89,10 @@ export default function Shop({
           <span aria-label="Rounds left">
             {roundsLeft} {roundsLeft === 1 ? "round" : "rounds"} left
           </span>
-          <span aria-label="Interest earned">Interest earned {formatMoney(earned)}</span>
+          <span aria-label="Interest earned">
+            Interest <span className="shop__update-long">earned </span>
+            {formatMoney(earned)}
+          </span>
         </p>
       )}
       {/* The pages are tabs: in the original the Tab key changes the page */}
@@ -102,10 +105,19 @@ export default function Shop({
             id={`shop-tab-${index}`}
             aria-selected={index === shown}
             aria-controls="shop-page"
+            aria-label={page.heading}
             className={`shop__tab${index === shown ? " shop__tab--chosen" : ""}`}
             onClick={() => setPage(index)}
           >
-            {page.heading}
+            {/* The short word is for a phone held sideways, where the tabs share a narrow row (index.css) */}
+            {page.short ? (
+              <>
+                <span className="shop__tab-long">{page.heading}</span>
+                <span className="shop__tab-short">{page.short}</span>
+              </>
+            ) : (
+              page.heading
+            )}
           </button>
         ))}
       </div>

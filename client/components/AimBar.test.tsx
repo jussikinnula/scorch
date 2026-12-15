@@ -35,6 +35,19 @@ describe("AimBar", () => {
     expect(screen.getByLabelText("Power value")).toHaveTextContent("505");
   });
 
+  it("tells the greatest power after the power, and which side the arrow of the angle belongs to", () => {
+    const { container } = render(<Bar maxPower={930} />);
+    expect(container.querySelector(".bar__of")).toHaveTextContent("/930");
+    const side = () => container.querySelector(".bar__side")!;
+    expect(side()).not.toHaveClass("bar__side--left");
+    // From 60 over the top to 91, which points left
+    for (let press = 0; press < 31; press++) {
+      fireEvent.click(screen.getByRole("button", { name: "Turn the turret left" }));
+    }
+    expect(screen.getByLabelText("Angle")).toHaveTextContent("89° ←");
+    expect(side()).toHaveClass("bar__side--left");
+  });
+
   it("keeps room for the most figures each value can have, so that the bar does not move as they change", () => {
     render(<Bar />);
     expect(screen.getByLabelText("Power value")).toHaveClass("bar__digits", "bar__digits--4");

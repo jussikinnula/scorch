@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -673,5 +673,136 @@ describe("the time of one's own turn while a list covers the bar (issue 265)", (
     fireEvent.click(screen.getByRole("button", { name: "Weapon" }));
     fireEvent.click(screen.getByText("Missile"), { detail: 1 });
     expect(sent.filter((message) => message.type === "weapon")).toEqual([{ type: "weapon", weapon: "missile" }]);
+  });
+});
+
+describe("the two pages of the controls on a phone held sideways (#325)", () => {
+  afterEach(cleanup);
+
+  /** Ann in a round against Bob, on her own turn at first. */
+  const round = (localPlayerKey?: string) => {
+    const listeners = new Set<(message: ServerMessage) => void>();
+    const sent: ClientMessage[] = [];
+    const api: Api = {
+      connected: true,
+      mismatch: null,
+      send: (message) => {
+        sent.push(message);
+        return true;
+      },
+      subscribe: (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      }
+    };
+    const tell = (message: ServerMessage) => act(() => listeners.forEach((listener) => listener(message)));
+    const player = (id: number, name: string): PlayerInfo => ({
+      id,
+      name,
+      connected: true,
+      wins: 0,
+      money: 0,
+      score: 0,
+      interest: 0,
+      tank: "tank",
+      team: 0
+    });
+    const turnOf = (id: number) =>
+      tell({
+        type: "room",
+        state: {
+          room: "test",
+          mode: "online",
+          phase: "playing",
+          settings: { ...defaultSettings(), tunnelling: true },
+          players: [player(0, "Ann"), player(1, "Bob")],
+          screen: false,
+          round: 1,
+          turn: { player: id, time: 30000 },
+          volley: null,
+          defense: null,
+          wind: 0,
+          walls: "none",
+          alive: [0, 1],
+          shop: null,
+          host: 0,
+          public: false,
+          startsIn: null,
+          again: null
+        }
+      });
+    savePlayerKey("test", "key");
+    const { container } = render(<Controller api={api} room="test" online localPlayerKey={localPlayerKey} />);
+    tell({ type: "joined", room: "test", id: 0, playerKey: "key" });
+    turnOf(0);
+    tell({ type: "aim", id: 0, angle: 60, power: 500 });
+    tell({
+      type: "weapons",
+      selected: "missile",
+      counts: { missile: 5, shield: 1, "contact-trigger": 2 },
+      parachutes: { deployed: true, threshold: 5 }
+    });
+    const more = () => container.querySelector(".bar")!.classList.contains("bar--more");
+    const open = (name: RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+    return { more, open, turnOf, sent };
+  };
+
+  it("shows the shot first, and turns back to it when the turn is over, not when it begins", () => {
+    const { more, open, turnOf } = round();
+    expect(more()).toBe(false);
+    open(/^More$/);
+    expect(more()).toBe(true);
+    turnOf(1);
+    expect(more()).toBe(false);
+    // While another aims one can look at the other page, and no key changes under the finger as one's turn begins
+    open(/^More$/);
+    turnOf(0);
+    expect(more()).toBe(true);
+    open(/^Aim$/);
+    expect(more()).toBe(false);
+  });
+
+  it("keeps the inventory open when the page turns under it", () => {
+    const { more, open, turnOf } = round();
+    open(/^More$/);
+    open(/^Inventory$/);
+    turnOf(1);
+    expect(more()).toBe(false);
+    expect(screen.queryByRole("dialog", { name: "Inventory" })).not.toBeNull();
+  });
+
+  it("tells on the page of the shot that something on the other page is armed for it", () => {
+    const { open } = round();
+    const mark = () => screen.queryByRole("img", { name: "Something is armed for the next shot" });
+    expect(mark()).toBeNull();
+    open(/^Contact/);
+    expect(mark()).not.toBeNull();
+  });
+
+  it("arms and disarms a Contact Trigger in the inventory too, and tells on its button that one is armed", () => {
+    const { open } = round();
+    const mark = () => screen.queryByRole("img", { name: "A Contact Trigger is armed" });
+    const contact = () =>
+      within(screen.getByRole("dialog", { name: "Inventory" })).getByRole("button", { name: /^Contact/ });
+    open(/^Inventory$/);
+    fireEvent.click(contact());
+    expect(contact()).toHaveAttribute("aria-pressed", "true");
+    expect(mark()).not.toBeNull();
+    fireEvent.click(contact());
+    expect(contact()).toHaveAttribute("aria-pressed", "false");
+    expect(mark()).toBeNull();
+  });
+
+  it("says what is written behind Say, and closes it; single player has no one to say it to", () => {
+    const { open, sent } = round();
+    open(/^Say something to the others$/);
+    const dialog = screen.getByRole("dialog", { name: "Say something to the others" });
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Hello" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Say" }));
+    expect(sent).toContainEqual({ type: "say", text: "Hello" });
+    expect(screen.queryByRole("dialog", { name: "Say something to the others" })).toBeNull();
+    cleanup();
+    round("key");
+    expect(screen.queryByRole("button", { name: "Say something to the others" })).toBeNull();
   });
 });

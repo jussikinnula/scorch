@@ -99,7 +99,8 @@ export default function SystemMenu({
   // While the menu is open the keys of the game do nothing, and Escape closes it
   useEffect(() => {
     if (step === null) return;
-    safe.current?.focus();
+    // On a low screen the menu can be higher than the window: it opens at its top
+    safe.current?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
       event.stopPropagation();
       if (event.key === "Escape") setStep(null);
