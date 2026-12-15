@@ -174,85 +174,54 @@ export function drawFire(
 export const WISP_LINGER = 1100;
 export const FUNKY_WISP_LINGER = 600;
 
-/** How long after the ball is gone the bits it threw are still seen at most, in milliseconds. */
-export const BITS_LINGER = 450;
-
-/** What an explosion can throw: nothing, a few embers, or clods of dirt and the embers. */
-export type Bits = "none" | "embers" | "dirt";
-/** What the explosions of fire throw. */
-export const BITS: Bits = "embers";
-/** The colour of a clod of dirt. */
-const CLOD: Rgb = [74, 56, 42];
+/** How long after the ball is gone the embers it threw are still seen at most, in milliseconds. */
+export const EMBERS_LINGER = 450;
 
 /**
- * The bits an explosion throws: clods of dirt that tumble and fall, and a few embers that go out. Few and small, so
- * that they are seen as a part of the blast and not as a shower of points.
+ * The embers an explosion throws: short streaks along the way they fly, yellow at first and then dark red. Few and
+ * small, so that they are seen as a part of the blast and not as a shower of points.
  *
- * @param time How long ago it went off, in milliseconds, and how long what it throws is seen.
+ * @param time How long ago it went off, in milliseconds.
+ * @param lasts How long the embers are seen, in milliseconds.
  */
-export function drawBits(
+export function drawEmbers(
   context: CanvasRenderingContext2D,
   ball: { x: number; y: number; full: number; seed: number },
   time: number,
-  lasts: number,
-  bits: Bits = BITS
+  lasts: number
 ) {
-  if (bits === "none" || time >= lasts) return;
+  if (time >= lasts) return;
   const { x, y, full, seed } = ball;
   const seconds = time / 1000;
   const of = Math.round(seed * 1e6);
   const row = Math.sqrt(full / 40);
-  const path = (i: number, salt: number, speed: number) => {
-    const angle = -Math.PI * (0.12 + 0.76 * chance(of, i, salt, 5));
-    const fast = speed * row * (0.6 + 0.7 * chance(of, i, salt, 6));
-    // Slowed by the air, and pulled down
-    const way = (fast * (1 - Math.exp(-2.6 * seconds))) / 2.6;
-    const edge = full * 0.55 * (1 - Math.exp(-14 * seconds));
-    return {
-      x: x + Math.cos(angle) * (edge + way),
-      y: y + Math.sin(angle) * (edge + way) + 170 * row * seconds * seconds,
-      vx: Math.cos(angle) * fast * Math.exp(-2.6 * seconds),
-      vy: Math.sin(angle) * fast * Math.exp(-2.6 * seconds) + 340 * row * seconds
-    };
-  };
+  const count = Math.round(4 + Math.min(6, full / 16));
+  // Slowed by the air, and pulled down
+  const slowed = Math.exp(-2.6 * seconds);
+  const edge = full * 0.55 * (1 - Math.exp(-14 * seconds));
+  // The streak grows with the ball: a ball that has just gone off has no crown of rays
+  const long = 0.016 * (1 - Math.exp(-9 * seconds));
   context.save();
-  if (bits === "dirt") {
-    const count = Math.round(6 + Math.min(10, full / 9));
-    for (let i = 0; i < count; i++) {
-      const life = lasts * (0.75 + 0.25 * chance(of, i, 1, 7));
-      const left = clamp((life - time) / (life * 0.35));
-      if (left <= 0) continue;
-      const at = path(i, 1, 260);
-      const size = (0.7 + 1.5 * chance(of, i, 1, 8) ** 2) * Math.sqrt(row);
-      const turn = chance(of, i, 1, 9) * 6 + seconds * 9 * (chance(of, i, 1, 10) - 0.5);
-      context.globalAlpha = left;
-      context.fillStyle = `rgb(${CLOD.map((part) => Math.round(part * (0.7 + 0.6 * chance(of, i, 1, 11)))).join()})`;
-      context.beginPath();
-      for (let corner = 0; corner < 5; corner++) {
-        const angle = turn + (corner / 5) * 2 * Math.PI;
-        const far = size * (0.65 + 0.6 * chance(of, i, corner, 12));
-        context.lineTo(at.x + Math.cos(angle) * far, at.y + Math.sin(angle) * far);
-      }
-      context.fill();
-    }
-  }
-  // Embers: short streaks along the way they fly, yellow at first and then dark red
-  const embers = Math.round(4 + Math.min(6, full / 16));
   context.lineCap = "round";
-  for (let i = 0; i < embers; i++) {
+  for (let i = 0; i < count; i++) {
     const life = lasts * (0.5 + 0.45 * chance(of, i, 2, 7));
     const left = 1 - time / life;
     if (left <= 0) continue;
-    const at = path(i, 2, 330);
+    const angle = -Math.PI * (0.12 + 0.76 * chance(of, i, 2, 5));
+    const speed = 330 * row * (0.6 + 0.7 * chance(of, i, 2, 6));
+    const far = edge + (speed * (1 - slowed)) / 2.6;
+    const atX = x + Math.cos(angle) * far;
+    const atY = y + Math.sin(angle) * far + 170 * row * seconds * seconds;
     const [red, green, blue] = fireColor(0.25 + 0.65 * left);
     context.globalAlpha = Math.min(1, left * 1.8) * 0.9;
     context.strokeStyle = `rgb(${Math.round(red)}, ${Math.round(green)}, ${Math.round(blue)})`;
     context.lineWidth = (0.5 + 0.5 * chance(of, i, 2, 8)) * Math.sqrt(row);
     context.beginPath();
-    context.moveTo(at.x, at.y);
-    // The streak grows with the ball: a ball that has just gone off has no crown of rays
-    const long = 0.016 * (1 - Math.exp(-9 * seconds));
-    context.lineTo(at.x - at.vx * long, at.y - at.vy * long);
+    context.moveTo(atX, atY);
+    context.lineTo(
+      atX - Math.cos(angle) * speed * slowed * long,
+      atY - (Math.sin(angle) * speed * slowed + 340 * row * seconds) * long
+    );
     context.stroke();
   }
   context.restore();

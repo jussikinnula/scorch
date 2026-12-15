@@ -40,7 +40,7 @@ function recorder() {
     rotate: () => {},
     scale: () => {},
     moveTo: () => {},
-    lineTo: () => calls.push("bit"),
+    lineTo: () => calls.push("ember"),
     fillStyle: "",
     strokeStyle: "",
     lineWidth: 1,
@@ -128,7 +128,7 @@ describe("the looks of the explosions", () => {
       const draw = (soft: boolean) => {
         const { context, calls } = recorder();
         drawBlast(context, explosion, at + 150, "normal", 1, soft);
-        return calls.filter((call) => call === "bit").length;
+        return calls.filter((call) => call === "ember").length;
       };
       expect(draw(false)).toBeGreaterThan(2);
       expect(draw(false)).toBeLessThan(12);

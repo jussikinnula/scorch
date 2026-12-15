@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ballTime, drawBlast, lingerOf } from "./blasts";
-import { BITS_LINGER, FILM_SIZES, filmOf, filmTime, picturesFor, prepareFilms, WISP_LINGER } from "./fire";
+import { EMBERS_LINGER, FILM_SIZES, filmOf, filmTime, picturesFor, prepareFilms, WISP_LINGER } from "./fire";
 import { FILMS, FRAMES, Picture, Rgb } from "./fireFilm";
 
 const at = 1000;
@@ -40,7 +40,7 @@ describe("the explosions of fire (issue 301)", () => {
       expect(turned(draw(200))).not.toEqual(turned(draw(200, 310)));
       expect(draw(ballTime(explosion, "normal") + lingerOf(explosion, "normal"))).toEqual([]);
     }
-    expect(BITS_LINGER).toBeLessThan(WISP_LINGER);
+    expect(EMBERS_LINGER).toBeLessThan(WISP_LINGER);
   });
 
   it("show less of the film, and not its hottest, when less motion is asked for", () => {

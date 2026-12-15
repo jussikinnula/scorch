@@ -25,7 +25,7 @@ import {
   SCALE_FACTORS
 } from "../../shared/sim/shots";
 import { findWeapon, WEAPONS } from "../../shared/weapons";
-import { BITS_LINGER, drawBits, drawFire, FUNKY_WISP_LINGER, prepareFilms, WISP_LINGER } from "./fire";
+import { EMBERS_LINGER, drawEmbers, drawFire, FUNKY_WISP_LINGER, prepareFilms, WISP_LINGER } from "./fire";
 import { FireKind, Rgb } from "./fireFilm";
 
 export type Explosion = { x: number; y: number; radius: number; weapon: string; part?: number; at: number };
@@ -426,7 +426,8 @@ export function drawBlast(
     const { color, level } = LIGHTS[fire];
     drawGlow(context, x, y, radius * (fire === "nuke" ? 1.6 : 2), color, level * smooth(clamp((0.8 - age) / 0.7)));
     // What it throws comes out from behind it
-    if (fire !== "nuke" && !soft) drawBits(context, { x, y, full: explosion.radius, seed }, time, lasts + BITS_LINGER);
+    if (fire !== "nuke" && !soft)
+      drawEmbers(context, { x, y, full: explosion.radius, seed }, time, lasts + EMBERS_LINGER);
     // After the ball its last smoke hangs and thins, until the smoke that the wind takes is seen
     const wisp = clamp((time - lasts) / (fire === "funky" ? FUNKY_WISP_LINGER : WISP_LINGER));
     const ball = { x, y, radius, full: explosion.radius, margin, age, seed, part: explosion.part ?? 0 };
