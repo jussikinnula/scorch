@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { FieldState, RoomState } from "../../shared/protocol";
+import { DEFAULT_TANK, FieldState, RoomState, TankType } from "../../shared/protocol";
 import { EXPLOSION_GROWTH, explosionTime, isFunkyLast } from "../../shared/sim/shots";
 import { TANK_HEIGHT } from "../../shared/sim/field";
 import { hasCeiling } from "../../shared/sim/terrain";
@@ -57,6 +57,8 @@ export function useFieldView(api: Api, room: string) {
   const blasted = useRef(false);
   // The height the shot in the air left from: the flight tone follows how high the shot is above it
   const leftAt = useRef<number | null>(null);
+  // Which tank each player has: the engine is that of its type
+  const tankOf = useRef(new Map<number, TankType>());
 
   // The traces of the bombs that went off before they were told are kept under ids of their own, below zero
   const unseenId = useRef(0);
@@ -78,6 +80,7 @@ export function useFieldView(api: Api, room: string) {
   useApiMessages(api, (message) => {
     if (message.type === "room" && message.state.room === room) {
       setState(message.state);
+      tankOf.current = new Map(message.state.players.map(({ id, tank }) => [id, tank]));
       tracesNow.current = message.state.settings.traces;
       if (message.state.round !== roundNow.current || (message.state.round === 0 && fieldNow.current)) {
         action.current = noAction();
@@ -253,7 +256,10 @@ export function useFieldView(api: Api, room: string) {
           if (heard.sound === "fall") fall = Math.max(fall, fallTime(heard.drop, parachutes.includes(heard.id)));
           else if (heard.sound === "destroyed") effects.destroyed();
           else if (heard.sound === "shield-hit") effects.shieldHit();
-          else if (heard.sound === "shield-down") effects.shieldDown();
+          else if (heard.sound === "shield-down") effects.shieldDown(heard.strength);
+          else if (heard.sound === "shield-up") effects.shieldUp(heard.strength);
+          else if (heard.sound === "battery") effects.battery();
+          else if (heard.sound === "drive") effects.driving(tankOf.current.get(heard.id) ?? DEFAULT_TANK);
           else if (heard.sound === "bounce") effects.bounce();
           else effects.push();
         }

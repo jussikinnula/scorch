@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { drawApart, Effects, jitter } from "./effects";
+import { canMove, PLAYER_TANK_TYPES } from "../../shared/protocol";
+import { drawApart, Effects, jitter, shieldPitch } from "./effects";
 
 /** A value of a node of the sound, which only remembers what it was told. */
 const param = () => ({
@@ -109,6 +110,10 @@ describe("the sound effects", () => {
     effects.funkyBall(1);
     effects.rolling(1);
     effects.digging(1);
+    effects.driving("tank");
+    effects.shieldUp(100);
+    effects.shieldDown(100);
+    effects.battery();
     expect(FakeContext.oscillators).toHaveLength(0);
     expect(FakeContext.sources).toHaveLength(0);
   });
@@ -129,10 +134,19 @@ describe("the sound effects", () => {
     effects.launch("pop");
     expect(FakeContext.oscillators.length).toBeGreaterThan(two);
     // The same goes for the sounds of the tanks and of the dirt
-    for (const sound of ["destroyed", "shieldHit", "shieldDown", "bounce", "push", "thunder"] as const) {
-      effects[sound]();
+    for (const make of [
+      () => effects.destroyed(),
+      () => effects.shieldHit(),
+      () => effects.shieldUp(100),
+      () => effects.shieldDown(100),
+      () => effects.battery(),
+      () => effects.bounce(),
+      () => effects.push(),
+      () => effects.thunder()
+    ]) {
+      make();
       const made = FakeContext.oscillators.length;
-      effects[sound]();
+      make();
       expect(FakeContext.oscillators).toHaveLength(made);
     }
   });
@@ -400,26 +414,142 @@ describe("the sound effects", () => {
     expect(FakeContext.oscillators[waves].frequency.value).toBe(7);
   });
 
-  it("let a ball of a Funky Bomb jump as measured, with a whine under it that rings out with an echo", () => {
+  it("let a ball of a Funky Bomb jump as measured, over a soft thump and a puff of air, with no whine (issue 300)", () => {
     const effects = new Effects();
     effects.setEnabled(true);
     effects.funkyBall(1);
-    const [ball, whine] = FakeContext.oscillators;
+    expect(FakeContext.oscillators).toHaveLength(2);
+    const [ball, thump] = FakeContext.oscillators;
     expect(ball.type).toBe("square");
     expect(stopsAt(ball)).toBeCloseTo(11.02);
-    expect(whine.type).toBe("sine");
-    expect(whine.frequency.value).toBe(2300);
-    // It rings out after the ball, softly, and its echo is of the whine as it swells and fades
-    expect(stopsAt(whine)).toBeGreaterThan(stopsAt(ball));
-    const swell = whine.connect.mock.results[0].value as FakeNode;
-    expect(swell.gain.linearRampToValueAtTime).toHaveBeenCalledWith(expect.any(Number), 10.3);
-    expect(swell.gain.linearRampToValueAtTime.mock.calls[0][0]).toBeLessThan(0.09);
-    expect(swell.connect).toHaveBeenCalledWith(FakeContext.delays[0]);
-    expect(whine.connect).toHaveBeenCalledTimes(1);
-    // All of it is let go when it has ended
-    whine.onended!();
-    expect(swell.disconnect).toHaveBeenCalled();
-    expect(FakeContext.delays[0].disconnect).toHaveBeenCalled();
+    const pitches = ball.frequency.setValueAtTime.mock.calls.map(([pitch]) => pitch as number);
+    expect(Math.min(...pitches)).toBeGreaterThanOrEqual(150);
+    expect(Math.max(...pitches)).toBeLessThanOrEqual(3000);
+    // The thump is deep, and sinks
+    expect(thump.type).toBe("sine");
+    expect(thump.frequency.setValueAtTime).toHaveBeenCalledWith(240, 10);
+    expect(thump.frequency.exponentialRampToValueAtTime).toHaveBeenCalledWith(70, expect.any(Number));
+    expect(FakeContext.sources).toHaveLength(1);
+    expect(FakeContext.delays).toHaveLength(0);
+  });
+
+  it("chirp up to the edge of hearing for a bomb of a Funky Bomb, once for each sweep", () => {
+    const effects = new Effects();
+    effects.setEnabled(true);
+    effects.chirp(0.09, 3);
+    const [chirp] = FakeContext.oscillators;
+    const to = chirp.frequency.exponentialRampToValueAtTime.mock.calls.map(([pitch]) => pitch as number);
+    expect(to).toEqual([17000, 8000, 17000, 8000, 17000, 1500]);
+  });
+
+  it("switch a shield on and let it collapse, the lower the stronger it is, and be done with it (issue 300)", () => {
+    expect(shieldPitch(100)).toBe(1);
+    const effects = new Effects();
+    effects.setEnabled(true);
+    const first = (made: FakeNode) => made.frequency.setValueAtTime.mock.calls[0][0] as number;
+    for (const sound of ["shieldUp", "shieldDown"] as const) {
+      const pitches = [50, 100, 200].map((strength) => {
+        clock += 200;
+        FakeContext.oscillators = [];
+        FakeContext.sources = [];
+        effects[sound](strength);
+        const made = [...FakeContext.sources, ...FakeContext.oscillators];
+        for (const part of made) expect(stopsAt(part)).toBeLessThan(11);
+        // All of it is let go when the last part has stopped, and not before
+        const ended = made.filter((part) => part.onended);
+        expect(ended).toHaveLength(1);
+        expect(stopsAt(ended[0])).toBe(Math.max(...made.map(stopsAt)));
+        return first(FakeContext.oscillators[0]);
+      });
+      expect(pitches[0]).toBeGreaterThan(pitches[1]);
+      expect(pitches[1]).toBeGreaterThan(pitches[2]);
+    }
+  });
+
+  it("sputter out as a shield collapses: the sparks thin out, and the buzz comes back lower each time", () => {
+    const effects = new Effects();
+    effects.setEnabled(true);
+    effects.shieldDown(100);
+    const buzz = FakeContext.oscillators.map((made) => made.frequency.setValueAtTime.mock.calls[0][0] as number);
+    expect(buzz).toEqual([...buzz].sort((a, b) => b - a));
+    expect(buzz).toHaveLength(4);
+    const gate = FakeContext.gains.find((made) => made.gain.setValueAtTime.mock.calls.length > 5)!;
+    const told = gate.gain.setValueAtTime.mock.calls as [number, number][];
+    const lit = (from: number, to: number) => {
+      const part = told.filter(([, at]) => at >= 10 + from && at < 10 + to);
+      return part.filter(([volume]) => volume > 0).length / part.length;
+    };
+    expect(lit(0, 0.25)).toBeGreaterThan(lit(0.5, 0.75));
+    expect(told[told.length - 1][0]).toBe(0);
+  });
+
+  it("repair with a battery: seven clicks of a ratchet, and then a clank", () => {
+    const effects = new Effects();
+    effects.setEnabled(true);
+    effects.battery();
+    const clicks = FakeContext.oscillators.filter((made) => made.type === "square");
+    const clank = FakeContext.oscillators.filter((made) => made.type === "sine");
+    expect(clicks).toHaveLength(7);
+    expect(clank).toHaveLength(4);
+    for (const tone of clank) expect(tone.start).toHaveBeenCalledWith(10.4);
+    expect(Math.max(...clicks.map(stopsAt))).toBeLessThan(10.4);
+  });
+
+  describe("the engine of a tank that drives (issue 300)", () => {
+    const parts = () => [...FakeContext.oscillators, ...FakeContext.sources];
+    const stopped = () => parts().filter((made) => made.stop.mock.calls.length > 0).length;
+    beforeEach(() => void vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }));
+    afterEach(() => void vi.useRealTimers());
+
+    it("starts once for many steps, stops after the last, and starts again with the next", () => {
+      const effects = new Effects();
+      effects.setEnabled(true);
+      const step = () => {
+        effects.driving("tank");
+        vi.advanceTimersByTime(50);
+      };
+      step();
+      const started = parts().length;
+      expect(started).toBeGreaterThan(0);
+      // Two seconds of a button that is held
+      for (let i = 0; i < 40; i++) step();
+      expect(parts()).toHaveLength(started);
+      expect(stopped()).toBe(0);
+      vi.advanceTimersByTime(2000);
+      expect(stopped()).toBe(started);
+      step();
+      expect(parts()).toHaveLength(2 * started);
+    });
+
+    it("revs up from half its speed, and slows down a moment after the last step", () => {
+      const effects = new Effects();
+      effects.setEnabled(true);
+      effects.driving("car");
+      const hum = FakeContext.oscillators.find((made) => made.type === "square")!;
+      expect(hum.frequency.setValueAtTime).toHaveBeenCalledWith(66, 10);
+      expect(hum.frequency.setTargetAtTime.mock.calls).toEqual([
+        [132, 10, expect.any(Number)],
+        [66, 10.3, expect.any(Number)]
+      ]);
+    });
+
+    it("is another one for each type of tank that moves, and falls silent with the rest", () => {
+      const effects = new Effects();
+      effects.setEnabled(true);
+      const types = PLAYER_TANK_TYPES.filter(canMove);
+      const engines = types.map((type) => {
+        FakeContext.oscillators = [];
+        FakeContext.sources = [];
+        effects.driving(type);
+        expect(stopped()).toBe(0);
+        effects.silence();
+        expect(stopped()).toBe(parts().length);
+        return JSON.stringify(
+          FakeContext.oscillators.map((made) => [made.type, made.frequency.setValueAtTime.mock.calls])
+        );
+      });
+      expect(new Set(engines).size).toBe(types.length);
+    });
   });
 
   // A dig is heard for half a second at least: its heads are done in a tenth of one

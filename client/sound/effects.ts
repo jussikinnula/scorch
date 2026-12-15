@@ -1,3 +1,5 @@
+import type { TankType } from "../../shared/protocol";
+import { ENGINE_RELEASE, makeEngine } from "./engine";
 import type { LaunchSound } from "./events";
 import type { Bus } from "./mixer";
 
@@ -21,10 +23,14 @@ const FLIGHT_VOLUME = 0.07;
 /** How long the flight tone goes on after its pitch was last told, in seconds: it never hangs when the telling stops. */
 const FLIGHT_HOLD = 0.25;
 
-/** The chirp of a thrown bomb: from where it starts, up to where it turns, and how low it dips between two sweeps, in hertz. */
+/**
+ * The chirp of a thrown bomb: from where it starts, up to where it turns, and how low it dips between two sweeps, in
+ * hertz. The original goes past 20,000: here it turns where hardly anyone hears it, and well below the highest pitch
+ * that every device can play.
+ */
 const CHIRP_LOW = 1500;
-const CHIRP_HIGH = 9000;
-const CHIRP_DIP = 4500;
+const CHIRP_HIGH = 17000;
+const CHIRP_DIP = 8000;
 /** Between which pitches the sound of a ball of a Funky Bomb jumps, in hertz: as measured. */
 const BALL_LOW = 150;
 const BALL_HIGH = 3000;
@@ -78,12 +84,27 @@ const DIG_RELEASE = 0.2;
  */
 const DIG_LEAST = 0.5;
 /**
- * The high whine under the jumping tones of a ball of a Funky Bomb: its pitch, how loud it swells, and its echo (how
- * long it waits, and how much it gives back). Our own, from the page the sound was made on (issue 236).
+ * How loud a shield that is switched on, one that collapses and a battery are, before the volume of all the effects:
+ * about as loud as a hit on a tank or a little softer (measured after the limiter). The collapse is heard next to the
+ * explosion that caused it: a little louder than that, and softer than the clang of a tank, which it does not cover.
  */
-const WHINE_PITCH = 2300;
-const WHINE_VOLUME = 0.06;
-const WHINE_ECHO = [0.09, 0.4] as const;
+const SHIELD_UP_LEVEL = 0.22;
+const SHIELD_DOWN_LEVEL = 0.25;
+const BATTERY_LEVEL = 0.53;
+/** The buzz of a shield that fails: when each piece of it comes, how long it is, in seconds, and its pitch, in hertz. */
+const FAILING_BUZZ: readonly (readonly [number, number, number])[] = [
+  [0, 0.16, 170],
+  [0.2, 0.1, 140],
+  [0.36, 0.08, 115],
+  [0.52, 0.14, 95]
+];
+/** The clank of a battery that is set in place: the pitch of each tone, in hertz, how loud and how long it is, in seconds. */
+const CLANK_TONES: readonly (readonly [number, number, number])[] = [
+  [430, 0.3, 0.3],
+  [1010, 0.22, 0.22],
+  [1890, 0.14, 0.16],
+  [2950, 0.08, 0.1]
+];
 /**
  * The clang of a tank that is hit, as of a bell of thin steel: its lowest pitch, in hertz, and how much that differs
  * from one clang to another, as a share either way.
@@ -108,6 +129,20 @@ export function jitter(share: number, random: () => number = Math.random) {
 }
 
 /**
+ * The pitch of a shield as a share of that of an ordinary Shield (100): the stronger it is, the lower, from a Mag
+ * Deflector (50) to a Heavy Shield and a Super Mag (200). It is 1.37 at the weakest and 0.73 at the strongest.
+ */
+export function shieldPitch(strength: number) {
+  return Math.pow(100 / Math.min(200, Math.max(50, strength)), 0.45);
+}
+
+/** How a tone comes and stays: how long it takes to be at its loudest, and until when it stays so, in seconds. */
+interface Swell {
+  attack?: number;
+  held?: number;
+}
+
+/**
  * Draws one of a number of steps in order, by chance, but none nearer than this to the one drawn before: so that two
  * in a row are never alike.
  *
@@ -122,8 +157,8 @@ export function drawApart(count: number, before: number | null, apart = 1, rando
 
 type AudioContextClass = typeof AudioContext;
 
-/** The sounds that go on for as long as what makes them: a roller that rolls, and the heads of a digger that dig. */
-type HeldSound = "roll" | "dig";
+/** The sounds that go on for as long as what makes them: a roller that rolls, a digger that digs, a tank that drives. */
+type HeldSound = "roll" | "dig" | "drive";
 
 /**
  * A sound that goes on: what is heard goes through its envelope, and its sources run until it is let go. The sources
@@ -138,6 +173,8 @@ interface Held {
   least: number;
   sources: AudioScheduledSourceNode[];
   nodes: AudioNode[];
+  /** What else happens when it is told again: an engine is at full speed until a moment, and slows down from there. */
+  told?(now: number, until: number): void;
   /** Lets it go when it has not been told for a while: the telling can stop without a word, as when a view is left. */
   timer: ReturnType<typeof setTimeout> | null;
 }
@@ -214,6 +251,8 @@ export class Effects {
   private flying: { oscillator: OscillatorNode; gain: GainNode } | null = null;
   /** The sounds that go on now, one of each however many make it. */
   private held = new Map<HeldSound, Held>();
+  /** Which tank drives: its engine is that of its type. */
+  private driver: TankType = "tank";
   /** How bright and how long the last explosion was, as steps of BLAST_BRIGHT and BLAST_LONG: the next one is not near it. */
   private blast: { bright: number; long: number } | null = null;
 
@@ -362,15 +401,97 @@ export class Effects {
     });
   }
 
-  /** A shield is gone: a tone that sinks away, with a few sparks. */
-  shieldDown() {
+  /**
+   * A tank drives: its engine, for as long as it is told, a step at a time. It starts with the first step, runs on over
+   * the steps that follow, and stops a moment after the last. It has one voice however many drive.
+   */
+  driving(type: TankType) {
+    this.driver = type;
+    this.keep("drive", 0);
+  }
+
+  /**
+   * A shield is switched on: a soft, round tone that swells up around the tank and settles into two that ring out.
+   *
+   * @param strength How much damage it takes before it is gone: the stronger, the lower.
+   */
+  shieldUp(strength: number) {
+    if (this.often("shield-up")) return;
+    const audio = this.audio();
+    if (!audio) return;
+    const { context, out } = audio;
+    const now = context.currentTime;
+    const pitch = shieldPitch(strength);
+    const sound = voice(context, out, SHIELD_UP_LEVEL, false);
+    const ring = (
+      type: OscillatorType,
+      from: number,
+      to: number,
+      wait: number,
+      time: number,
+      loud: number,
+      how: Swell
+    ) =>
+      sound.made(
+        this.tone(context, sound.input, type, from * pitch, to * pitch, now + wait, time, loud, how),
+        now + wait + time
+      );
+    ring("sine", 180, 620, 0, 0.42, 0.4, { attack: 0.12, held: 0.3 });
+    ring("triangle", 362, 1245, 0.03, 0.42, 0.2, { attack: 0.15, held: 0.3 });
+    ring("sine", 930, 940, 0.36, 0.5, 0.22, { attack: 0.05 });
+    ring("sine", 1396, 1390, 0.4, 0.5, 0.12, { attack: 0.05 });
+    this.body(context, sound.input, 600 * pitch, 1.5, now, 0.5, 0.18, 2600 * pitch, 0.2);
+    sound.done();
+  }
+
+  /**
+   * A shield is gone: a short circuit, a bang of sparks that sputters out over a buzz that fails, breaking off and coming
+   * back lower each time.
+   *
+   * @param strength How much damage it took when it was put up: the stronger, the lower.
+   */
+  shieldDown(strength: number) {
     if (this.often("shield-down")) return;
     const audio = this.audio();
     if (!audio) return;
     const { context, out } = audio;
     const now = context.currentTime;
-    this.tone(context, out, "sawtooth", 900, 120, now, 0.35, 0.2);
-    this.crackle(context, out, now, 0.25, 0.3);
+    const pitch = shieldPitch(strength);
+    const time = 0.75;
+    const sound = voice(context, out, SHIELD_DOWN_LEVEL, false);
+    this.crack(context, sound.input, now, 0.06, 0.9, 1500);
+    const sparks = this.sparks(context, sound.input, 3000 * pitch, now, time, 0.55, {
+      likely: (part) => 0.95 - 0.91 * part,
+      loud: () => 0.5 + 0.5 * Math.random()
+    });
+    sound.made(sparks, now + time);
+    for (const [wait, length, buzz] of FAILING_BUZZ) {
+      this.tone(context, sound.input, "sawtooth", buzz * pitch, buzz * pitch * 0.85, now + wait, length, 0.3, {
+        held: length * 0.7
+      });
+    }
+    sound.done();
+  }
+
+  /** A battery gives a tank some of its energy back: a ratchet that turns, and a clank of metal that is set in place. */
+  battery() {
+    if (this.often("battery")) return;
+    const audio = this.audio();
+    if (!audio) return;
+    const { context, out } = audio;
+    const now = context.currentTime;
+    const sound = voice(context, out, BATTERY_LEVEL, false);
+    for (let click = 0; click < 7; click++) {
+      const start = now + click * 0.045;
+      this.body(context, sound.input, 2700, 3, start, 0.022, 0.9, 2100);
+      this.tone(context, sound.input, "square", 520, 430, start, 0.014, 0.16);
+    }
+    const set = now + 0.4;
+    this.crack(context, sound.input, set, 0.02, 0.5, 1800);
+    for (const [pitch, loud, time] of CLANK_TONES) {
+      sound.made(this.tone(context, sound.input, "sine", pitch, pitch * 0.995, set, time, loud), set + time);
+    }
+    sound.done();
   }
 
   /** A Force Shield throws a projectile back: a springy tone that jumps up. */
@@ -585,32 +706,9 @@ export class Effects {
     oscillator.connect(gain).connect(out);
     oscillator.start(now);
     oscillator.stop(now + time + 0.02);
-    this.whine(context, out, now, time);
-  }
-
-  /**
-   * The whine under a ball of a Funky Bomb ("ujellus", issue 236): a high, pure tone that swells while the ball grows,
-   * rings out after it, and is heard once more a moment later as an echo. The jumping tones above it stay as measured.
-   */
-  private whine(context: AudioContext, out: AudioNode, at: number, time: number) {
-    const oscillator = context.createOscillator();
-    oscillator.type = "sine";
-    oscillator.frequency.value = WHINE_PITCH;
-    const gain = context.createGain();
-    gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(WHINE_VOLUME, at + time * 0.3);
-    gain.gain.exponentialRampToValueAtTime(0.001, at + time + 0.4);
-    // The echo is of the whine as it swells and rings out, so it dies away with it
-    const [wait, back] = WHINE_ECHO;
-    const delay = context.createDelay(0.2);
-    delay.delayTime.value = wait;
-    const echo = context.createGain();
-    echo.gain.value = back;
-    oscillator.connect(gain).connect(out);
-    gain.connect(delay).connect(echo).connect(out);
-    oscillator.start(at);
-    oscillator.stop(at + time + 0.6);
-    oscillator.onended = () => [gain, delay, echo].forEach((node) => node.disconnect());
+    // Under the tones, which are as measured, a soft thump and a puff of air, which are our own (issue 300)
+    this.tone(context, out, "sine", 240, 70, now, time + 0.16, 0.26, { held: time * 0.4 });
+    this.body(context, out, 900, 0.8, now, time + 0.14, 0.4, 350, 0.01);
   }
 
   /** A Plasma Blast: a rising hum of energy that breaks into a crackle. */
@@ -684,7 +782,12 @@ export class Effects {
       let sound = held;
       if (!sound) {
         const size = Math.min(1, Math.max(0, weight));
-        sound = kind === "roll" ? this.roll(context, out, now, size) : this.dig(context, out, now, size);
+        sound =
+          kind === "roll"
+            ? this.roll(context, out, now, size)
+            : kind === "dig"
+              ? this.dig(context, out, now, size)
+              : this.drive(context, out, now);
         this.held.set(kind, sound);
       }
       // Up while it is told, and down by itself a moment after the last telling, on the clock of the sound
@@ -692,6 +795,7 @@ export class Effects {
       hold(gain, now);
       gain.setTargetAtTime(sound.level, now, 0.02);
       gain.setTargetAtTime(0, now + HELD_HOLD, sound.release / 4);
+      sound.told?.(now, now + HELD_HOLD);
       if (sound.timer) clearTimeout(sound.timer);
       sound.timer = setTimeout(
         () => {
@@ -818,6 +922,16 @@ export class Effects {
     return sound;
   }
 
+  /** The engine of a tank (see driving). */
+  private drive(context: AudioContext, out: AudioNode, at: number): Held {
+    const sound = this.heldSound(context, out, at, 1, ENGINE_RELEASE);
+    const engine = makeEngine(this.driver, context, sound.envelope, this.noise);
+    sound.sources.push(...engine.sources);
+    sound.nodes.push(...engine.nodes);
+    sound.told = engine.told;
+    return sound;
+  }
+
   /** The dig of a digger or a sandhog (see digging). */
   private dig(context: AudioContext, out: AudioNode, at: number, weight: number): Held {
     const sound = this.heldSound(context, out, at, DIG_LEVEL, DIG_RELEASE, DIG_LEAST);
@@ -899,14 +1013,19 @@ export class Effects {
     to: number,
     at: number,
     time: number,
-    volume: number
+    volume: number,
+    { attack = 0, held = 0 }: Swell = {}
   ) {
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     oscillator.type = type;
     oscillator.frequency.setValueAtTime(from, at);
     oscillator.frequency.exponentialRampToValueAtTime(to, at + time);
-    gain.gain.setValueAtTime(volume, at);
+    if (attack > 0) {
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.linearRampToValueAtTime(volume, at + attack);
+    } else gain.gain.setValueAtTime(volume, at);
+    if (held > attack) gain.gain.setValueAtTime(volume, at + held);
     gain.gain.exponentialRampToValueAtTime(0.001, at + time);
     oscillator.connect(gain).connect(out);
     oscillator.start(at);
@@ -964,8 +1083,22 @@ export class Effects {
     return oscillator;
   }
 
-  /** The sparks of an arc: noise in a band that is on and off by chance every few thousandths of a second, and dies away. */
-  private sparks(context: AudioContext, out: AudioNode, pitch: number, at: number, time: number, volume: number) {
+  /**
+   * The sparks of an arc: noise in a band that is on and off by chance every few thousandths of a second, and dies away. How likely and how
+   * loud they are can be told for each part of the time, from 0 to 1.
+   */
+  private sparks(
+    context: AudioContext,
+    out: AudioNode,
+    pitch: number,
+    at: number,
+    time: number,
+    volume: number,
+    { likely, loud }: { likely: (part: number) => number; loud: (part: number) => number } = {
+      likely: () => 0.6,
+      loud: (part) => 1 - part
+    }
+  ) {
     if (!this.noise) return;
     const source = context.createBufferSource();
     source.buffer = this.noise;
@@ -977,13 +1110,14 @@ export class Effects {
     const gate = context.createGain();
     for (let moment = 0; moment < time; moment += 0.004 + Math.random() * 0.012) {
       // It starts with a spark, so that it is heard at once
-      const on = moment === 0 || Math.random() < 0.6;
-      gate.gain.setValueAtTime(on ? volume * (1 - moment / time) : 0, at + moment);
+      const on = moment === 0 || Math.random() < likely(moment / time);
+      gate.gain.setValueAtTime(on ? volume * loud(moment / time) : 0, at + moment);
     }
     gate.gain.setValueAtTime(0, at + time);
     source.connect(band).connect(gate).connect(out);
     source.start(at, Math.random() * 0.9);
     source.stop(at + time + 0.02);
+    return source;
   }
 
   /** A crackle: many tiny bursts of bright noise at uneven moments, thinning out towards the end. */
@@ -1105,7 +1239,9 @@ export class Effects {
     time: number,
     volume: number,
     /** The pitch it slides to. */
-    to = pitch
+    to = pitch,
+    /** How long it takes to be at its loudest, in seconds. */
+    attack = 0
   ): AudioBufferSourceNode | undefined {
     if (!this.noise) return;
     const source = context.createBufferSource();
@@ -1117,7 +1253,10 @@ export class Effects {
     if (to !== pitch) filter.frequency.exponentialRampToValueAtTime(to, at + time);
     filter.Q.value = width;
     const gain = context.createGain();
-    gain.gain.setValueAtTime(volume, at);
+    if (attack > 0) {
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.linearRampToValueAtTime(volume, at + attack);
+    } else gain.gain.setValueAtTime(volume, at);
     gain.gain.exponentialRampToValueAtTime(0.001, at + time);
     source.connect(filter).connect(gain).connect(out);
     source.start(at, Math.random() * 0.9);
