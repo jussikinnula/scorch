@@ -1,4 +1,6 @@
+import type { TankType } from "../../shared/protocol";
 import type { LaunchSound } from "./events";
+import * as gear from "./gear";
 import type { Bus } from "./mixer";
 
 /**
@@ -101,8 +103,8 @@ export function jitter(share: number, random: () => number = Math.random) {
 
 type AudioContextClass = typeof AudioContext;
 
-/** The sounds that go on for as long as what makes them: a roller that rolls, and the heads of a digger that dig. */
-type HeldSound = "roll" | "dig";
+/** The sounds that go on for as long as what makes them: a roller that rolls, a digger that digs, a tank that drives. */
+type HeldSound = "roll" | "dig" | "drive";
 
 /**
  * A sound that goes on: what is heard goes through its envelope, and its sources run until it is let go. The sources
@@ -117,6 +119,8 @@ interface Held {
   least: number;
   sources: AudioScheduledSourceNode[];
   nodes: AudioNode[];
+  /** What else happens when it is told again: an engine is at full speed until a moment, and slows down from there. */
+  told?(now: number, until: number): void;
   /** Lets it go when it has not been told for a while: the telling can stop without a word, as when a view is left. */
   timer: ReturnType<typeof setTimeout> | null;
 }
@@ -193,6 +197,14 @@ export class Effects {
   private flying: { oscillator: OscillatorNode; gain: GainNode } | null = null;
   /** The sounds that go on now, one of each however many make it. */
   private held = new Map<HeldSound, Held>();
+  /** The variants of the trial of the sounds of the tanks and of the Funky Bomb (issue 300). */
+  private gear: gear.GearChoice = gear.NOW;
+  private driver: TankType = "tank";
+
+  /** Which variants are heard, from the page #/sounds. */
+  setGear(choice: gear.GearChoice) {
+    this.gear = choice;
+  }
 
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
@@ -339,12 +351,44 @@ export class Effects {
     });
   }
 
-  /** A shield is gone: a tone that sinks away, with a few sparks. */
-  shieldDown() {
+  /**
+   * A tank drives: its engine, for as long as it is told, a step at a time. It starts with the first step, runs on over
+   * the steps that follow, and stops a moment after the last.
+   */
+  driving(type: TankType) {
+    if (this.gear.engine === "now") return;
+    this.driver = type;
+    this.keep("drive", 0);
+  }
+
+  /** A shield is switched on. @param strength How much damage it takes before it is gone. */
+  shieldUp(strength: number) {
+    if (this.gear.up === "now" || this.often("shield-up")) return;
+    const audio = this.audio();
+    if (audio && this.noise) gear.shieldUp(this.gear.up, audio.context, audio.out, this.noise, strength);
+  }
+
+  /** A battery gives a tank some of its energy back. */
+  battery() {
+    if (this.gear.battery === "now" || this.often("battery")) return;
+    const audio = this.audio();
+    if (audio && this.noise) gear.batteryUsed(this.gear.battery, audio.context, audio.out, this.noise);
+  }
+
+  /**
+   * A shield is gone: a tone that sinks away, with a few sparks.
+   *
+   * @param strength How much damage it took when it was put up.
+   */
+  shieldDown(strength = 100) {
     if (this.often("shield-down")) return;
     const audio = this.audio();
     if (!audio) return;
     const { context, out } = audio;
+    if (this.gear.down !== "now" && this.noise) {
+      gear.shieldGone(this.gear.down, context, out, this.noise, strength);
+      return;
+    }
     const now = context.currentTime;
     this.tone(context, out, "sawtooth", 900, 120, now, 0.35, 0.2);
     this.crackle(context, out, now, 0.25, 0.3);
@@ -508,6 +552,10 @@ export class Effects {
     const audio = this.audio();
     if (!audio || time <= 0) return;
     const { context, out } = audio;
+    if (this.gear.funky !== "now" && this.noise) {
+      gear.funkyChirp(this.gear.funky, context, out, this.noise, time, sweeps);
+      return;
+    }
     const now = context.currentTime;
     const count = Math.max(1, Math.round(sweeps));
     const oscillator = context.createOscillator();
@@ -540,6 +588,10 @@ export class Effects {
     const audio = this.audio();
     if (!audio || time <= 0) return;
     const { context, out } = audio;
+    if (this.gear.funky !== "now" && this.noise) {
+      gear.funkyBall(this.gear.funky, context, out, this.noise, time);
+      return;
+    }
     const now = context.currentTime;
     const oscillator = context.createOscillator();
     const gain = context.createGain();
@@ -652,7 +704,12 @@ export class Effects {
       let sound = held;
       if (!sound) {
         const size = Math.min(1, Math.max(0, weight));
-        sound = kind === "roll" ? this.roll(context, out, now, size) : this.dig(context, out, now, size);
+        sound =
+          kind === "roll"
+            ? this.roll(context, out, now, size)
+            : kind === "dig"
+              ? this.dig(context, out, now, size)
+              : this.drive(context, out, now);
         this.held.set(kind, sound);
       }
       // Up while it is told, and down by itself a moment after the last telling, on the clock of the sound
@@ -660,6 +717,7 @@ export class Effects {
       hold(gain, now);
       gain.setTargetAtTime(sound.level, now, 0.02);
       gain.setTargetAtTime(0, now + HELD_HOLD, sound.release / 4);
+      sound.told?.(now, now + HELD_HOLD);
       if (sound.timer) clearTimeout(sound.timer);
       sound.timer = setTimeout(
         () => {
@@ -783,6 +841,17 @@ export class Effects {
     rumbleGain.gain.value = 0.3;
     this.noiseFor(context, sound, at).connect(rumble).connect(rumbleGain).connect(envelope);
     sound.nodes.push(gravel, gravelGain, rumble, rumbleGain);
+    return sound;
+  }
+
+  /** The engine of a tank (see driving). */
+  private drive(context: AudioContext, out: AudioNode, at: number): Held {
+    const sound = this.heldSound(context, out, at, 1, gear.ENGINE_RELEASE);
+    if (!this.noise || this.gear.engine === "now") return sound;
+    const engine = gear.makeEngine(this.gear.engine, this.driver, context, sound.envelope, this.noise);
+    sound.sources.push(...engine.sources);
+    sound.nodes.push(...engine.nodes);
+    sound.told = engine.told;
     return sound;
   }
 

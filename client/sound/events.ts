@@ -203,8 +203,14 @@ export type TankSound =
   | { sound: "destroyed" }
   /** An explosion took some of its shield. */
   | { sound: "shield-hit" }
-  /** Its shield is gone. */
-  | { sound: "shield-down" }
+  /** Its shield is gone: how much damage it took when it was put up. */
+  | { sound: "shield-down"; strength: number }
+  /** It has a new shield, or another one: how much damage it takes. */
+  | { sound: "shield-up"; strength: number }
+  /** A battery gave it some of its energy back. */
+  | { sound: "battery" }
+  /** It drove a step with its fuel, or slid down from one. */
+  | { sound: "drive"; id: number }
   /** Its Force Shield threw a projectile back. */
   | { sound: "bounce" }
   /** Its Mag Deflector pushed a projectile away. */
@@ -213,7 +219,9 @@ export type TankSound =
 /**
  * What is heard of the tanks between two tellings of them. The server does not say what happened to a
  * tank, only how the tank is now: so a tank that is lower fell, one that lost its last energy was
- * destroyed, and a shield that is weaker was hit.
+ * destroyed, and a shield that is weaker was hit. In the same way one that is at another place drove there, one whose
+ * shield is stronger or another one has put it up, and one with more energy has used a battery: nothing else moves a
+ * tank sideways, and nothing else gives it a shield or energy in a round.
  *
  * A shield loses of itself in an explosion, and when it turns a projectile away. The two are told apart
  * by whether something went off since the tanks were last told. A plain shield that grew weaker with
@@ -229,13 +237,20 @@ export function tankSounds(before: TankState[], now: TankState[], blast: boolean
     if (!was) continue;
     if (was.energy > 0 && tank.energy <= 0) sounds.push({ sound: "destroyed" });
     if (tank.y - was.y >= LEAST_FALL) sounds.push({ sound: "fall", drop: tank.y - was.y, id: tank.id });
+    if (tank.energy > 0) {
+      if (tank.x !== was.x) sounds.push({ sound: "drive", id: tank.id });
+      if (was.energy > 0 && tank.energy > was.energy) sounds.push({ sound: "battery" });
+      if (tank.shield > 0 && (tank.shield > was.shield || tank.shieldMax !== was.shieldMax)) {
+        sounds.push({ sound: "shield-up", strength: tank.shieldMax });
+      }
+    }
     // A shield that is weaker and still the same one, or gone. A weaker one put up in its place is not a hit
     const gone = tank.shield <= 0;
     if (was.shield <= 0 || tank.shield >= was.shield || (!gone && tank.shieldMax !== was.shieldMax)) continue;
     const turns = was.deflects || was.repels;
     if (!blast && !turns) continue;
     if (!blast) sounds.push({ sound: was.deflects ? "bounce" : "push" });
-    if (gone) sounds.push({ sound: "shield-down" });
+    if (gone) sounds.push({ sound: "shield-down", strength: was.shieldMax });
     else if (blast) sounds.push({ sound: "shield-hit" });
   }
   return sounds;
