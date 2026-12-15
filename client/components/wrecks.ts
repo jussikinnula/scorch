@@ -60,6 +60,12 @@ export interface Dead {
   /** When it was seen to be destroyed, and when it blew up, on the clock of the explosions. */
   died: number;
   blew: number | null;
+  /**
+   * How much of the time until its explosion has passed, in milliseconds at the usual pace: more than on the clock in a
+   * round that is hurried. And since when, on the clock, what goes off at it is its own explosion, once that can come.
+   */
+  waited: number;
+  due: number | null;
   /** Whether it was a wreck already when it was first seen: it has burnt out. */
   cold: boolean;
   /** Whether it needs a ball of fire of its own: not when its explosion is one. */
@@ -73,6 +79,12 @@ export interface Dead {
 const DELAY = (DEATH_DELAY / STEPS_PER_SECOND) * 1000;
 /** How long after a tank should have exploded it is taken to have gone with nothing to be seen, in milliseconds. */
 const PATIENCE = 160;
+/**
+ * How long before its time the explosion of a tank may be seen, in milliseconds. The least is at the usual pace, and the
+ * other on the clock: the ticks and the frames, which are what it can be early by, are no shorter in a hurried round.
+ */
+const EARLY = 300;
+const EARLY_SEEN = 150;
 /** How large the fire of a tank that blows up is: about the tank itself, so that it is not taken for a weapon. */
 const BALL = 17;
 /** How fast what flies falls, in pixels a second each second, and how much of its speed it keeps when it bounces. */
@@ -279,6 +291,7 @@ const AT_REST = 6 / BIT_STEP;
  * @param field The field, with the energy the tanks have and not that which their bars still show.
  * @param fresh Whether the field was not seen just before: what is destroyed in it now was so already.
  * @param sounds Told when a tank blows up and when what flew from it lands.
+ * @param pace How many times the usual pace the round goes at: a tank explodes the sooner, and what flies does not.
  */
 export function followDead(
   dead: Map<number, Dead>,
@@ -288,7 +301,8 @@ export function followDead(
   now: number,
   fresh: boolean,
   soft: boolean,
-  sounds?: WreckSounds
+  sounds?: WreckSounds,
+  pace = 1
 ) {
   const seed = field.scenery?.seed ?? 0;
   const bits = (tank: TankState, { blow }: End) => bitsOf(blow, tank, typeOf(tank.id), seed, soft, field);
@@ -300,7 +314,18 @@ export function followDead(
     let one = dead.get(tank.id);
     if (!one) {
       const end = endOf(seed, tank.id);
-      one = { end, died: now, blew: null, cold: fresh, ball: false, bits: [], buried: false, at: now };
+      one = {
+        end,
+        died: now,
+        blew: null,
+        waited: 0,
+        due: null,
+        cold: fresh,
+        ball: false,
+        bits: [],
+        buried: false,
+        at: now
+      };
       if (fresh) {
         // What flew from it lies where it fell
         one.blew = now;
@@ -310,9 +335,13 @@ export function followDead(
       dead.set(tank.id, one);
     }
     if (one.blew === null) {
-      const own = ownBlast(tank, action, one.died + DELAY - 300, field);
+      one.waited += (now - one.at) * pace;
+      one.at = now;
+      const over = one.waited - (DELAY - Math.max(EARLY, EARLY_SEEN * pace));
+      if (over >= 0) one.due ??= now - over / pace;
+      const own = one.due !== null && ownBlast(tank, action, one.due, field);
       if (own) Object.assign(one, { blew: own.at, ball: !own.fire });
-      else if (now > one.died + DELAY + PATIENCE) Object.assign(one, { blew: now, ball: true });
+      else if (one.waited > DELAY + PATIENCE * pace) Object.assign(one, { blew: now, ball: true });
       if (one.blew !== null) {
         one.bits = bits(tank, one.end);
         one.at = one.blew;

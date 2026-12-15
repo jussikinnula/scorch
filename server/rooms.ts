@@ -89,6 +89,9 @@ export const ROOM_ID_LENGTH = 8;
 /** The characters of room ids and codes: no i, l, o, 0 or 1, which are easy to mix up. */
 const ALPHABET = JOIN_CODE_ALPHABET;
 
+/** How many times the usual pace a round that is hurried goes at (`fastForward`). */
+export const HURRIED_PACE = 4;
+
 export interface RoomsOptions<Member = unknown> {
   /** Browser-local matches can speed up projectile simulation and reloads after the human is out. */
   fastForward?: (field: FieldState) => boolean;
@@ -1854,7 +1857,7 @@ class Rooms<Member> {
   }
 
   private speed(field: FieldState | null) {
-    return field && this.fastForward?.(field) ? 4 : 1;
+    return field && this.fastForward?.(field) ? HURRIED_PACE : 1;
   }
 
   /**

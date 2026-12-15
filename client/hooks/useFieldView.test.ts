@@ -520,6 +520,27 @@ describe("useFieldView", () => {
     expect(traceLook(traces.get(3)!, 3)).toEqual(traceLook(traces.get(1)!, 3));
   });
 
+  it("tells a destroyed tank how fast the round goes, as it blows up the sooner", () => {
+    let receive: (message: ServerMessage) => void = () => {};
+    const api: Api = {
+      connected: true,
+      mismatch: null,
+      send: () => true,
+      subscribe: (listener) => {
+        receive = listener;
+        return () => {};
+      },
+      pace: () => 4
+    };
+    const field = createField([0, 1], () => 0.5, 0, "none");
+    renderHook(() => useFieldView(api, "test"));
+    act(() => receive({ type: "field", field }));
+    heard.destroyed.mockClear();
+    const tanks = [{ ...field.tanks[0], energy: 0 }, field.tanks[1]];
+    act(() => receive({ type: "terrain", changes: [], tanks }));
+    expect(heard.destroyed.mock.calls).toEqual([[4]]);
+  });
+
   it("does not hear the explosion of a destroyed tank as a shot that is fired and lands", () => {
     for (const { death, weapon } of DEATH_KINDS) {
       let receive: (message: ServerMessage) => void = () => {};

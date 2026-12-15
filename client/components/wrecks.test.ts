@@ -52,10 +52,21 @@ const follow = (
   action = noAction(),
   fresh = false,
   soft = false,
-  seed = 5
+  seed = 5,
+  pace = 1
 ) => {
   const field = fieldOf(tank);
-  followDead(dead, () => "tank", action, { ...field, scenery: { ...field.scenery!, seed } }, now, fresh, soft);
+  followDead(
+    dead,
+    () => "tank",
+    action,
+    { ...field, scenery: { ...field.scenery!, seed } },
+    now,
+    fresh,
+    soft,
+    undefined,
+    pace
+  );
 };
 /** A round in which the tank of the tests blows up in a way. */
 const seedOf = (blow: End["blow"]) => {
@@ -191,6 +202,51 @@ describe("a destroyed tank", () => {
     expect(dead.get(1)).toMatchObject({ blew: at, ball: false });
     expect(dead.get(1)!.bits.length).toBeGreaterThan(1);
     expect(isWreck(dead.get(1), at + 200)).toBe(true);
+  });
+
+  /** A tank is followed at 60 frames a second, with the paces of the round since it was destroyed at 1000. */
+  const hurried = (paceAt: (since: number) => number, blasts: number[], until: number) => {
+    const dead = new Map<number, Dead>();
+    const action = noAction();
+    for (let now = 1000; now <= 1000 + until; now += 16) {
+      for (const since of blasts)
+        if (now >= 1000 + since && !action.explosions.some(({ at }) => at === 1000 + since))
+          action.explosions.push({ x: 100, y: 94, radius: 30, weapon: "missile", at: 1000 + since });
+      follow(dead, tankAt(100), now, action, false, false, 5, paceAt(now - 1000));
+    }
+    return dead.get(1)!;
+  };
+
+  it("blows up with its own explosion in a round that is hurried too, and not with what destroyed it", () => {
+    // Its own comes after a fourth of the time, give or take a tick of the server
+    for (const own of [DELAY / 4 - 50, DELAY / 4, DELAY / 4 + 50])
+      expect(hurried(() => 4, [-60, own], 600)).toMatchObject({ blew: 1000 + own, ball: false });
+    // Nor with another that hits it just after the one that destroyed it
+    expect(hurried(() => 4, [60, DELAY / 4], 600)).toMatchObject({ blew: 1000 + DELAY / 4, ball: false });
+    // At the usual pace an explosion that soon is not its own
+    expect(hurried(() => 1, [DELAY / 4], 600).blew).toBeNull();
+  });
+
+  it("blows up with its own explosion when the round is hurried no longer, or only then", () => {
+    // One tank is left 100 ms after it was destroyed: the rest goes at the usual pace
+    const slower = 100 + (DELAY - 400);
+    expect(hurried((since) => (since <= 100 ? 4 : 1), [slower], 1600)).toMatchObject({
+      blew: 1000 + slower,
+      ball: false
+    });
+    // The player is destroyed 400 ms after it
+    const sooner = 400 + (DELAY - 400) / 4;
+    expect(hurried((since) => (since <= 400 ? 1 : 4), [sooner], 1600)).toMatchObject({
+      blew: 1000 + sooner,
+      ball: false
+    });
+  });
+
+  it("does not wait longer for an explosion that never comes than the pace of the round asks for", () => {
+    const { blew, ball } = hurried(() => 4, [], 600);
+    expect(ball).toBe(true);
+    expect(blew).toBeGreaterThan(1000 + DELAY / 4 + 100);
+    expect(blew).toBeLessThan(1000 + DELAY / 4 + 200);
   });
 
   it("has a fire of its own when its end has none, or when nothing is seen of it", () => {

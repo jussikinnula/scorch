@@ -263,7 +263,7 @@ export function useFieldView(api: Api, room: string) {
         let fall = 0;
         for (const heard of tankSounds(current.tanks, tanks, blasted.current)) {
           if (heard.sound === "fall") fall = Math.max(fall, fallTime(heard.drop, parachutes.includes(heard.id)));
-          else if (heard.sound === "destroyed") effects.destroyed();
+          else if (heard.sound === "destroyed") effects.destroyed(api.pace?.());
           else if (heard.sound === "shield-hit") effects.shieldHit();
           else if (heard.sound === "shield-down") effects.shieldDown(heard.strength);
           else if (heard.sound === "shield-up") effects.shieldUp(heard.strength);

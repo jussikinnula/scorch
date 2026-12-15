@@ -1,4 +1,4 @@
-import Rooms, { RoomsOptions } from "../../server/rooms";
+import Rooms, { HURRIED_PACE, RoomsOptions } from "../../server/rooms";
 import {
   ClientMessage,
   DEFAULT_TANK,
@@ -448,7 +448,8 @@ export function createSoloMatch(
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
-    }
+    },
+    pace: () => (field && hurried(field) ? HURRIED_PACE : 1)
   };
   return {
     api,
