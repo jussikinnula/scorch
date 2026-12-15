@@ -12,6 +12,30 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.101.0 – 2026-12-15
+
+### Changed
+
+- The stars of the night sky are small soft points of light in faint colours, instead of grey squares that grew with the screen: the sky looks good on a phone and on a 4K TV alike.
+
+## 0.98.0 – 2026-12-15
+
+### Added
+
+- Explosions leave dark smoke that the wind blows away across the sky, the nukes the most, so the wind can be seen and not only read in the corner.
+- Soft, slightly see-through fair weather clouds drift slowly with the wind behind the hills under the Plain, Shaded and Sunset skies: in each round many small puffs, a few big ones or a few long ones.
+
+### Changed
+
+- The nukes no longer leave their own short puff of smoke, except under the Stormy sky: their smoke now drifts with the wind.
+
+## 0.97.1 – 2026-12-14
+
+### Fixed
+
+- The menus have a larger solid arrow with more room from the edge, and their list drops down below the menu in the colours of the day or night look (in Chrome and Edge).
+- The menus of Reassign Players are sunken boxes like the other menus, and the weapon button has the same arrow.
+
 ## 0.97.0 – 2026-12-14
 
 ### Added

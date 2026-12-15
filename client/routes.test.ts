@@ -30,6 +30,8 @@ describe("the routes", () => {
     expect(parseRoute("#/flash")).toEqual({ view: "home" });
     // Nor is the trial page of the storm (issue 243): the storm is in the game
     expect(parseRoute("#/storm")).toEqual({ view: "home" });
+    // Nor that of the wind in the sky (issues 278, 282): the smoke and the clouds are in the game
+    expect(parseRoute("#/wind")).toEqual({ view: "home" });
     // Nor is the trial page of the skies (issue 234, and of the sun, the moon and the shooting stars of issues 276, 277
     // and 281): they are in the game
     expect(parseRoute("#/skies")).toEqual({ view: "home" });

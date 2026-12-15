@@ -309,7 +309,12 @@ export function followStorm(
 }
 
 /** Draws a picture of the screen's pixels that wraps round across the field, moved offset pixels of the field to the right. */
-function drawWrapped(context: CanvasRenderingContext2D, picture: HTMLCanvasElement, offset: number, scale: number) {
+export function drawWrapped(
+  context: CanvasRenderingContext2D,
+  picture: HTMLCanvasElement,
+  offset: number,
+  scale: number
+) {
   // In whole pixels of the screen, a pixel of the picture to one of the screen, so that the two copies meet without
   // the sky showing through a seam between them
   const at = context.getTransform();
