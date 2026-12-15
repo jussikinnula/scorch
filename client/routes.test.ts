@@ -49,6 +49,8 @@ describe("the routes", () => {
     expect(parseRoute("#/materials")).toEqual({ view: "home" });
     // Nor is the trial page of the sounds of hits (issue 290)
     expect(parseRoute("#/sounds")).toEqual({ view: "home" });
+    // Nor is the trial page of the destroyed tanks (issue 299): their wrecks are in the game
+    expect(parseRoute("#/wrecks")).toEqual({ view: "home" });
     expect(parseRoute("#/online/old")).toEqual({ view: "home" });
     expect(parseRoute("#/changelog/1.0.0")).toEqual({ view: "home" });
     expect(parseRoute("#/online/new/extra")).toEqual({ view: "home" });

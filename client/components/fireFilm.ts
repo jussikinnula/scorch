@@ -71,7 +71,7 @@ export function adoptBillows(made: Float32Array) {
 }
 
 /** The billows at a place, blended between the points of the block. The block is 1 wide and repeats. */
-function billow(noise: Float32Array, x: number, y: number, z: number) {
+export function billow(noise: Float32Array, x: number, y: number, z: number) {
   const u = (x - Math.floor(x)) * BLOCK;
   const v = (y - Math.floor(y)) * BLOCK;
   const w = (z - Math.floor(z)) * BLOCK;
