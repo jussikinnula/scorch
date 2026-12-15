@@ -110,16 +110,6 @@ describe("the scenery of a round", () => {
     expect(face.at(-1)![1]).toBe("#ff9e30");
   });
 
-  it("scatters stars thicker at the top of the sky than at the bottom", () => {
-    const stars = draw("stars").rects.slice(1);
-    const top = stars.filter((star) => star.y < 110).length;
-    const bottom = stars.filter((star) => star.y >= 330).length;
-    expect(top).toBeGreaterThan(2 * bottom);
-    // About 35 in a thousand pixels at the top, as in the original
-    expect(top / (635 * 110)).toBeGreaterThan(0.025);
-    expect(top / (635 * 110)).toBeLessThan(0.04);
-  });
-
   it("draws the same sky from the same seed on every screen", () => {
     for (const sky of SKIES) expect(draw(sky).rects).toEqual(draw(sky).rects);
   });

@@ -12,12 +12,18 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
-## 0.100.0 – 2026-12-15
+## 0.102.0 – 2026-12-15
 
 ### Added
 
 - A tank that is hurt shows it: scorched dents on its body, more of them the more energy it has lost.
 - A thin wisp of smoke rises from a tank when its energy bar turns yellow, and a little more when it turns red. It leans with the wind.
+
+## 0.101.0 – 2026-12-15
+
+### Changed
+
+- The stars of the night sky are small soft points of light in faint colours, instead of grey squares that grew with the screen: the sky looks good on a phone and on a 4K TV alike.
 
 ## 0.98.0 – 2026-12-15
 
