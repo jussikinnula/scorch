@@ -1769,6 +1769,9 @@ function stepOnce(
       else dug = 0;
     }
 
+    // Where it is after the step: the dirt may have stopped it part of the way, in the field still
+    const end = halt ?? to;
+
     if (bounced) {
       flying.push(bounced);
       continue;
@@ -1863,10 +1866,10 @@ function stepOnce(
         }
       }
     } else if (
-      to.x < -borderOf(field) ||
-      to.x > field.width + borderOf(field) ||
-      to.y >= field.height ||
-      (to.y < 0 && hasCeiling(field))
+      end.x < -borderOf(field) ||
+      end.x > field.width + borderOf(field) ||
+      end.y >= field.height ||
+      (end.y < 0 && hasCeiling(field))
     ) {
       // Past the sides a projectile is gone. Above the field it flies on: it comes back down. Over a cavern there is
       // rock above the top of the field, and what goes up there is gone: it went through the ceiling, or out of a hole
@@ -1889,7 +1892,7 @@ function stepOnce(
     } else {
       flying.push({
         ...shot,
-        ...(halt ?? to),
+        ...end,
         vx,
         vy,
         leaving: leaving || undefined,
