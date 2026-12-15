@@ -12,6 +12,17 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.98.0 – 2026-12-15
+
+### Added
+
+- Explosions leave dark smoke that the wind blows away across the sky, the nukes the most, so the wind can be seen and not only read in the corner.
+- Soft, slightly see-through fair weather clouds drift slowly with the wind behind the hills under the Plain, Shaded and Sunset skies: in each round many small puffs, a few big ones or a few long ones.
+
+### Changed
+
+- The nukes no longer leave their own short puff of smoke, except under the Stormy sky: their smoke now drifts with the wind.
+
 ## 0.97.1 – 2026-12-14
 
 ### Fixed
