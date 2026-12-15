@@ -45,7 +45,7 @@ export const SMOKE: SmokeKind = {
 export const hasBlownSmoke = (sky: Sky | undefined) => sky !== "storm";
 
 /** How the light of each sky colours the smoke: darker at night, warmer at sunset. */
-const LIGHT: Record<Sky, [number, number, number]> = {
+export const LIGHT: Record<Sky, [number, number, number]> = {
   plain: [1.6, 1.6, 1.8],
   shaded: [1, 1, 1],
   sunset: [1.15, 0.92, 0.85],
@@ -162,7 +162,7 @@ const PUFF_SIZE = 96;
 const pictures = new Map<string, HTMLCanvasElement[]>();
 
 /** Soft, uneven puffs of smoke in a colour: lumpy at their edges, a little lighter at the top. */
-function puffPictures(color: [number, number, number]) {
+export function puffPictures(color: [number, number, number]) {
   const key = color.join();
   const made = pictures.get(key);
   if (made) return made;

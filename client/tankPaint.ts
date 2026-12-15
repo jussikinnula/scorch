@@ -30,9 +30,9 @@ const PAINT: Material = { share: 1, grey: 0, gleam: 1, painted: true };
 const STEEL: Material = { share: 0.62, grey: 0.3, gleam: 1.6, painted: false };
 const RUBBER: Material = { share: 0.2, grey: 0.3, gleam: 0.25, painted: false };
 const TRACK: Material = { share: 0.3, grey: 0.32, gleam: 0.9, painted: false };
-const DEEP: Material = { share: 0.09, grey: 0.2, gleam: 0, painted: false };
+export const DEEP: Material = { share: 0.09, grey: 0.2, gleam: 0, painted: false };
 const CONCRETE: Material = { share: 0.92, grey: 0.07, gleam: 0.15, painted: true };
-const MATERIALS = [PAINT, STEEL, RUBBER, TRACK, DEEP, CONCRETE];
+export const MATERIALS = [PAINT, STEEL, RUBBER, TRACK, DEEP, CONCRETE];
 
 interface Form {
   /** How high the part stands towards the viewer, in pixels of the field. */
@@ -80,7 +80,7 @@ function inLoops(px: number, py: number, loops: readonly Point[][]) {
 }
 
 /** The sheet a tank is shaped on: the height and the material of each of its points, and whether it is of the tank. */
-class Sheet {
+export class Sheet {
   readonly wide: number;
   readonly high: number;
   readonly z: Float32Array;
@@ -449,7 +449,7 @@ function grain(i: number, j: number, seed: number) {
 }
 
 /** Smooth noise of our own, from 0 to 1, the same at the same place. */
-function noise(x: number, y: number, seed: number) {
+export function noise(x: number, y: number, seed: number) {
   const i = Math.floor(x);
   const j = Math.floor(y);
   const u = (x - i) * (x - i) * (3 - 2 * (x - i));
@@ -511,18 +511,33 @@ export function lightTank(
   scale: number,
   fine = scale < 2.5 ? 4 : scale < 5 ? 3 : 2
 ): Lit {
+  const sheet = shapeTank(type, flipped, scale * fine);
+  return lightSheet(sheet, fine, seedOfType(type));
+}
+
+/** A number of its own for a type, so that the wear of each is its own. */
+const seedOfType = (type: TankType) =>
+  TANK_WIDTHS[type] * 31 + TANK_PLANS[type].length * 7 + TANK_PLANS[type][0].length;
+
+/** The heights and the materials of a tank of a type, at a number of points for each pixel of the field. */
+export function shapeTank(type: TankType, flipped: boolean, scale: number): Sheet {
   const width = TANK_WIDTHS[type];
   const rows = TANK_PLANS[type];
-  const sheet = new Sheet(width, TANK_HEIGHT, scale * fine, flipped);
+  const sheet = new Sheet(width, TANK_HEIGHT, scale, flipped);
   const round = cut(sheet, type);
   PARTS[type](sheet, width / rows[0].length, TANK_HEIGHT / rows.length);
-  const { wide, high, z, on, of } = sheet;
+  const { z, on } = sheet;
   // The whole outline is round at its edge, so that it catches the light on top and falls off below
   const EDGE = 0.7;
   for (let at = 0; at < z.length; at++)
     if (on[at] && round[at] < EDGE) z[at] -= EDGE - Math.sqrt(EDGE * EDGE - (EDGE - round[at]) ** 2);
+  return sheet;
+}
+
+/** Lights what is shaped on a sheet. A wreck is burnt, from 0 (worn paint, as a whole tank) to 1 (nearly all soot). */
+export function lightSheet(sheet: Sheet, fine: number, seed: number, burnt = 0): Lit {
+  const { wide, high, z, on, of, width, flipped } = sheet;
   const around = blurred(sheet, 0.9);
-  const seed = width * 31 + rows.length * 7 + rows[0].length;
 
   const [outWide, outHigh] = [Math.ceil(wide / fine), Math.ceil(high / fine)];
   const values = new Float32Array(outWide * outHigh * 4);
@@ -593,6 +608,17 @@ export function lightTank(
           grey = 0.25;
         }
       }
+      if (burnt > 0) {
+        // Soot over most of it, the most at the top where the fire came out, with a little pale ash in it, and what is
+        // left of the paint dull around it
+        const cloud = noise(tx * 0.28, py * 0.34, seed + 7) * 0.6 + noise(tx * 1.3, py * 1.5, seed + 8) * 0.4;
+        const soot = Math.max(0, Math.min(1, (cloud - 0.98 + burnt * 0.95 - (py / TANK_HEIGHT) * 0.2) * 2.6));
+        const ash = Math.max(0, noise(tx * 1.9, py * 2.4, seed + 9) - 0.66) * 1.9 * burnt;
+        const bare = material.painted ? 0.16 + 0.5 * ash : Math.min(share, 0.16);
+        share = share * 0.5 * (1 - soot) + bare * soot;
+        grey = Math.max(grey, 0.3) * (1 - soot) + 0.8 * soot;
+        gleam *= 1 - 0.85 * Math.max(soot, 0.5);
+      }
       const shine = Math.pow(Math.max(0, nx * HALF[0] + ny * HALF[1] + nz * HALF[2]), 34);
       const white = shine * GLEAM * gleam * (1 - shadow) * (1 - hollow);
 
@@ -632,7 +658,7 @@ export function litColor(color: readonly number[], share: number, grey: number, 
   return parts.map((part) => toScreen(part + (1 - part) * cover));
 }
 
-const linear = (color: string) => [1, 3, 5].map((at) => toLinear(parseInt(color.slice(at, at + 2), 16)));
+export const linear = (color: string) => [1, 3, 5].map((at) => toLinear(parseInt(color.slice(at, at + 2), 16)));
 
 const litTanks = new Map<string, Lit>();
 const painted = new Map<string, HTMLCanvasElement>();
@@ -650,18 +676,29 @@ export interface Allowance {
 /** The size a rough picture is painted in: a tenth of the work of a fine one on a phone, and less on a larger screen. */
 const ROUGH = { scale: 1, fine: 2 };
 
-/** The picture of a tank, painted the first time it is asked for, and rough while the allowance is used up. */
-function picture(type: TankType, flipped: boolean, color: string, scale: number, allowance?: Allowance) {
-  let shape = [type, flipped, scale].join("|");
+/**
+ * The picture of a tank or of a wreck, painted the first time it is asked for, and rough while the allowance is used up.
+ *
+ * @param name What it is a picture of, with the way it faces.
+ * @param light Shapes and lights it, at a size and a fineness.
+ */
+export function picture(
+  name: string,
+  light: (scale: number, fine?: number) => Lit,
+  color: string,
+  scale: number,
+  allowance?: Allowance
+) {
+  let shape = [name, scale].join("|");
   let lit = litTanks.get(shape);
   const rough = !lit && allowance !== undefined && allowance.left <= 0;
   if (rough) {
-    shape = [type, flipped, "rough"].join("|");
+    shape = [name, "rough"].join("|");
     lit = litTanks.get(shape);
   }
   if (!lit) {
     if (allowance && !rough) allowance.left--;
-    lit = rough ? lightTank(type, flipped, ROUGH.scale, ROUGH.fine) : lightTank(type, flipped, scale);
+    lit = rough ? light(ROUGH.scale, ROUGH.fine) : light(scale);
     if (litTanks.size > KEPT) litTanks.clear();
     litTanks.set(shape, lit);
   }
@@ -686,7 +723,7 @@ function picture(type: TankType, flipped: boolean, color: string, scale: number,
 }
 
 /** How large a pixel of the field is on a canvas, in steps of a hundredth so that the pictures are found again. */
-function sizeOn(context: CanvasRenderingContext2D) {
+export function sizeOn(context: CanvasRenderingContext2D) {
   const { a, b } = context.getTransform();
   return Math.max(0.5, Math.round(Math.hypot(a, b) * 100) / 100);
 }
@@ -727,7 +764,9 @@ export function drawTankBody(
   allowance?: Allowance
 ) {
   const scale = sizeOn(context);
-  const image = picture(type, angle > 90, color, scale, allowance);
+  const flipped = angle > 90;
+  const light = (size: number, fine?: number) => lightTank(type, flipped, size, fine);
+  const image = picture([type, flipped].join("|"), light, color, scale, allowance);
   if (image) {
     const { a, d, e, f } = context.getTransform();
     const [wide, high] = [Math.ceil(TANK_WIDTHS[type] * scale), Math.ceil(TANK_HEIGHT * scale)];
@@ -780,7 +819,7 @@ export function drawBarrels(
 const BARREL = 3.6;
 
 /** Draws a barrel as a tube lit by the same light as the bodies, one tube to its tip with no muzzle on it. */
-function drawBarrel(context: CanvasRenderingContext2D, root: Point, end: Point, color: string) {
+export function drawBarrel(context: CanvasRenderingContext2D, root: Point, end: Point, color: string) {
   const base = linear(color);
   const length = Math.hypot(end[0] - root[0], end[1] - root[1]);
   // Across the tube, from one side to the other

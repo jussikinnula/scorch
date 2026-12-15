@@ -154,7 +154,14 @@ function glowPicture(color: Rgb) {
 }
 
 /** The light of a blast around it, as large as the radius given. */
-function drawGlow(context: CanvasRenderingContext2D, x: number, y: number, radius: number, color: Rgb, level: number) {
+export function drawGlow(
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radius: number,
+  color: Rgb,
+  level: number
+) {
   if (level <= 0.01 || radius <= 0) return;
   // Laid over and not added: adding light costs a 4K screen its frame rate where the light is large
   context.globalAlpha = clamp(level) * 0.8;
