@@ -18,6 +18,18 @@
 import type { ExplosionScale } from "../../shared/protocol";
 import { EXPLOSION_GROWTH, explosionTime, isFunkyLast } from "../../shared/sim/shots";
 import { findWeapon } from "../../shared/weapons";
+import {
+  BITS_LINGER,
+  BlastLook,
+  drawBits,
+  drawFire,
+  FireLook,
+  FUNKY_FIRES,
+  FUNKY_WISP_LINGER,
+  NUKE_FIRES,
+  PLAIN_FIRES,
+  WISP_LINGER
+} from "./fire";
 
 export type Explosion = { x: number; y: number; radius: number; weapon: string; part?: number; at: number };
 
@@ -48,8 +60,25 @@ export function ballTime(explosion: Pick<Explosion, "weapon" | "radius" | "part"
 export const SMOKE_LINGER = 2000;
 
 /** How long after its ball is gone something of an explosion is still drawn, in milliseconds. */
-export function lingerOf(explosion: Pick<Explosion, "weapon" | "radius" | "part">, scale: ExplosionScale) {
-  return blastKind(explosion, scale) === "nuke" ? SMOKE_LINGER : 0;
+export function lingerOf(
+  explosion: Pick<Explosion, "weapon" | "radius" | "part">,
+  scale: ExplosionScale,
+  trial?: BlastLook
+) {
+  const kind = blastKind(explosion, scale);
+  if (kind === "nuke") return SMOKE_LINGER;
+  if (kind === "plain" && trial?.plain) return WISP_LINGER;
+  if (kind === "funky" && trial?.funky) return FUNKY_WISP_LINGER;
+  return 0;
+}
+
+/** The fire that an explosion is drawn as in the looks that are tried (issue 301), or null when it is drawn as now. */
+function fireOf(kind: BlastKind, weapon: string, trial?: BlastLook): FireLook | null {
+  if (kind === "plain" && trial?.plain) return PLAIN_FIRES[trial.plain];
+  if (kind === "funky" && trial?.funky) return FUNKY_FIRES[trial.funky];
+  // The Plasma Blast is no fire: it stays plasma
+  if (kind === "nuke" && trial?.nuke && weapon !== "plasma-blast") return NUKE_FIRES[trial.nuke];
+  return null;
 }
 
 /** A number from 0 up to 1 that looks like chance but is always the same for the same numbers. */
@@ -449,6 +478,7 @@ export const SHRED_TIME = 350;
  * @param pixel A pixel of the screen, in pixels of the field.
  * @param soft Calmer, as with prefers-reduced-motion: no shock ring, slower colours, and smoke that does not climb.
  * @param smoke Whether a nuke leaves its own smoke: not on the skies where every explosion leaves smoke that the wind blows (smoke.ts).
+ * @param trial The looks that are tried on the page #/blasts (issue 301): the game gives none.
  */
 export function drawBlast(
   context: CanvasRenderingContext2D,
@@ -457,13 +487,14 @@ export function drawBlast(
   scale: ExplosionScale,
   pixel: number,
   soft: boolean,
-  smoke = true
+  smoke = true,
+  trial?: BlastLook
 ) {
   const kind = blastKind(explosion, scale);
   if (kind === "other") return false;
   const time = now - explosion.at;
   const lasts = ballTime(explosion, scale);
-  const end = lasts + lingerOf(explosion, scale);
+  const end = lasts + lingerOf(explosion, scale, trial);
   if (time < 0 || time >= end) return true;
   const age = time / lasts;
   const shown = age < 1;
@@ -476,6 +507,28 @@ export function drawBlast(
   // of the crater showed around the ball.
   const margin = CRATER_EDGE * (radius / explosion.radius) + pixel;
   context.save();
+
+  const fire = fireOf(kind, explosion.weapon, trial);
+  if (fire) {
+    const seed = seedOf(explosion);
+    const part = explosion.part ?? 0;
+    if (kind === "nuke") {
+      if (!soft) drawShock(context, explosion, time, pixel);
+      if (smoke) drawSmoke(context, explosion, lasts * 0.7, time, end, soft);
+    }
+    // Its light dies down as the fire does, before the ball is gone
+    const light = fire.light * smooth(clamp((0.8 - age) / 0.7));
+    drawGlow(context, x, y, radius * (kind === "nuke" ? 1.6 : 2), fire.glow(part), light);
+    // What it throws comes out from behind it
+    if (kind !== "nuke" && !soft && trial?.bits)
+      drawBits(context, { x, y, full: explosion.radius, seed }, time, lasts + BITS_LINGER, trial.bits, [74, 56, 42]);
+    // After the ball its last smoke hangs and thins, until the smoke that the wind takes is seen
+    const wisp = clamp((time - lasts) / (kind === "funky" ? FUNKY_WISP_LINGER : WISP_LINGER));
+    const ball = { x, y, radius, full: explosion.radius, margin, age, seed, part };
+    if (wisp < 1) drawFire(context, fire, ball, pixel, soft, trial?.smoke, wisp);
+    context.restore();
+    return true;
+  }
 
   if (kind === "plain" && shown) {
     // The original's ball: rings of reds that run outwards, solid nearly until it is gone

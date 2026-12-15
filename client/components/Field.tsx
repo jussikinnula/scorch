@@ -44,6 +44,7 @@ import { drawFlash, Flash, followFlash } from "./nukeFlash";
 import { drawFlames, LINGER } from "./flames";
 import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
 import { drawBlast, lingerOf } from "./blasts";
+import { BlastLook } from "./fire";
 import { auroraOf, drawAurora, drawAuroraHaze } from "./aurora";
 import { drawSkyMotion } from "./skyBodies";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
@@ -471,6 +472,8 @@ interface Props {
    * system: the field is then something to point at.
    */
   onPoint?: (point: FieldPoint) => void;
+  /** A trial of the looks of the explosions (issue 301, the page #/blasts), on a clock that can run slower. */
+  trial?: { blasts?: BlastLook; clock?: () => number; soft?: boolean };
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -1725,7 +1728,8 @@ function drawAction(
   fieldWidth = FIELD_WIDTH,
   pixel = 1,
   soft = false,
-  smoke = true
+  smoke = true,
+  trial?: BlastLook
 ) {
   const shots = placeShots(action, now);
   sweepPartTraces(action, shots, now);
@@ -1793,12 +1797,12 @@ function drawAction(
     explosionTime(explosion.radius, explosion.weapon, isFunkyLast(explosion, scale));
   // The smoke of a nuke keeps its explosion a while longer, only to draw it: the turn does not wait for it
   action.explosions = action.explosions.filter(
-    (explosion) => now - explosion.at < lasts(explosion) + lingerOf(explosion, scale ?? "normal")
+    (explosion) => now - explosion.at < lasts(explosion) + lingerOf(explosion, scale ?? "normal", trial)
   );
   for (const explosion of action.explosions) {
     if (!showsExplosion(explosion.weapon)) continue;
     // The plain explosions, the nukes and the Funky Bomb (blasts.ts); the others are a ball of fire, as before
-    if (drawBlast(context, explosion, now, scale ?? "normal", pixel, soft, smoke)) continue;
+    if (drawBlast(context, explosion, now, scale ?? "normal", pixel, soft, smoke, trial)) continue;
     if (now - explosion.at >= lasts(explosion)) continue;
     // The ball of fire grows fast to its full size and then fades
     const age = (now - explosion.at) / lasts(explosion);
@@ -2023,7 +2027,8 @@ export default function Field({
   teams = false,
   cast = false,
   mark = null,
-  onPoint
+  onPoint,
+  trial
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2071,7 +2076,8 @@ export default function Field({
     height,
     mark,
     teams,
-    cast
+    cast,
+    trial
   });
   scene.current = {
     field,
@@ -2086,7 +2092,8 @@ export default function Field({
     height,
     mark,
     teams,
-    cast
+    cast,
+    trial
   };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
@@ -2111,7 +2118,7 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast } =
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast, trial } =
         scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
@@ -2139,14 +2146,14 @@ export default function Field({
       if (cloudy && !background.current!.land)
         background.current!.land = drawBackground(field, width, height, layout, false);
 
-      const now = performance.now();
-      const soft = !!still?.matches;
+      const now = trial?.clock?.() ?? performance.now();
+      const soft = !!still?.matches || !!trial?.soft;
       // How far the wind has blown the smoke and drifted the clouds
       const blown = (windFollowed.current = followSkyWind(
         windFollowed.current,
         field,
         wind ?? field.wind,
-        Date.now(),
+        trial?.clock ? performance.timeOrigin + now : Date.now(),
         soft
       ));
       // In the rain of a storm, drops tint the top of the dirt bluish here and there, fading: the background with
@@ -2264,7 +2271,8 @@ export default function Field({
           field.width,
           1 / layout.scale,
           soft,
-          !smoky
+          !smoky,
+          trial?.blasts
         );
       }
       if (mark) drawMark(context, mark, now, minDot);

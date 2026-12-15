@@ -1,0 +1,133 @@
+/* The trial of the looks of the explosions (issue 301, the page #/blasts). Loaded only with that page: every rule is
+   under .blasts, so the game does not change. */
+
+.blasts {
+  align-self: center;
+  width: 100%;
+  max-width: 120rem;
+  margin: 0 auto;
+  padding: 0 0.5rem 4rem;
+}
+
+.blasts > h2 {
+  margin: 0 0 0.5rem;
+  color: #e8a020;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.blasts__note,
+.blasts__about {
+  max-width: 60rem;
+  margin: 0 0 0.75rem;
+  color: var(--dim);
+  line-height: 1.5;
+}
+
+.blasts__about {
+  margin-top: 1rem;
+  padding-left: 1.2rem;
+}
+
+.blasts__about strong {
+  color: var(--text);
+  font-weight: 400;
+}
+
+.blasts__controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0.75rem 0;
+}
+
+.blasts__choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.blasts__label {
+  min-width: 4.5rem;
+  color: var(--dim);
+}
+
+.blasts__button {
+  padding: 0.25rem 0.65rem;
+  border: 1px solid var(--dim);
+  border-radius: 0.3rem;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.blasts__button--on {
+  border-color: #e8a020;
+  background: #e8a020;
+  color: #000;
+}
+
+.blasts__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-right: 0.6rem;
+}
+
+.blasts__rate {
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.blasts__panes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 34rem), 1fr));
+  gap: 0.75rem;
+}
+
+.blasts__pane {
+  margin: 0;
+}
+
+.blasts__pane figcaption {
+  margin-bottom: 0.25rem;
+  color: var(--text);
+}
+
+/* A pane shows the whole field, or the part of it around the shot with the field larger than the pane */
+.blasts__window {
+  overflow: hidden;
+  border-radius: 0.5rem;
+}
+
+.blasts__field .field--boxed {
+  display: block;
+  aspect-ratio: var(--shape);
+  border-radius: 0;
+}
+
+.blasts__over {
+  position: fixed;
+  z-index: 11;
+  bottom: 0.5rem;
+  left: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  align-items: flex-start;
+  color: #fff;
+  text-shadow: 0 0 3px #000;
+}
+
+.blasts__over .blasts__label,
+.blasts__over .blasts__rate {
+  color: #fff;
+}
+
+.blasts__over .blasts__button:not(.blasts__button--on) {
+  background: rgb(0 0 0 / 60%);
+  color: #fff;
+}
