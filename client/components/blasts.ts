@@ -1,35 +1,32 @@
 /**
- * How the explosions are drawn (issue 257): the style of the original, smooth and lit, chosen among looks tried on a
- * page of their own in PR 260.
+ * How the explosions are drawn. Those of fire look photographed, chosen among looks tried on a page of their own in
+ * PR 310 (issue 301), in place of the original's rings of colours, smooth and lit, of issue 257.
  *
  * - A plain explosion (a Missile, the warheads of a MIRV and of a Death's Head, a roller, a tank that blows up as a
- *   Missile) is the original's ball of reds that run outwards from black to red, blended smoothly, with a faint red
- *   light around it.
- * - A Baby Nuke, a Nuke, the Plasma Blast and the last ball of a Funky Bomb are the original's plasma, drawn finer
- *   and smooth and hotter, with a shock ring when it goes off, a red light on the field, shreds at its end and smoke
- *   that drifts up after it.
- * - The balls of a Funky Bomb are the measured waves of its four hues, blended smoothly, with a soft light.
+ *   Missile) is black smoke with fire between its billows, with a faint light around it and a few embers.
+ * - The balls of a Funky Bomb burn so too, and the smoke of each bomb has one of its four measured hues.
+ * - A Baby Nuke, a Nuke and the last ball of a Funky Bomb are a larger and slower ball of fire, with a shock ring when
+ *   it goes off and a red light on the field.
+ * - The Plasma Blast is the original's plasma, drawn finer and smooth and hotter, with the shock ring and the light,
+ *   and shreds at its end.
  *
  * Only the look: the radius of each ball, how long it is seen (explosionTime) and when it is at its largest
- * (EXPLOSION_GROWTH) are those of the game, so the crater, the damage and the turns do not change. The smoke after a
- * nuke is drawn from what the field already knows and keeps no turn waiting. Everything comes from the explosion as
- * the server tells it and the time since the screen learned of it, so every screen draws the same.
+ * (EXPLOSION_GROWTH) are those of the game, so the crater, the damage and the turns do not change. What is left of a
+ * ball after it is drawn from what the field already knows and keeps no turn waiting. Everything comes from the
+ * explosion as the server tells it and the time since the screen learned of it, so every screen draws the same.
  */
 import type { ExplosionScale } from "../../shared/protocol";
-import { EXPLOSION_GROWTH, explosionTime, isFunkyLast } from "../../shared/sim/shots";
-import { findWeapon } from "../../shared/weapons";
 import {
-  BITS_LINGER,
-  BlastLook,
-  drawBits,
-  drawFire,
-  FireLook,
-  FUNKY_FIRES,
-  FUNKY_WISP_LINGER,
-  NUKE_FIRES,
-  PLAIN_FIRES,
-  WISP_LINGER
-} from "./fire";
+  blastRadius,
+  EXPLOSION_GROWTH,
+  explosionTime,
+  FUNKY_LAST,
+  isFunkyLast,
+  SCALE_FACTORS
+} from "../../shared/sim/shots";
+import { findWeapon, WEAPONS } from "../../shared/weapons";
+import { BITS_LINGER, drawBits, drawFire, FUNKY_WISP_LINGER, prepareFilms, WISP_LINGER } from "./fire";
+import { FireKind, Rgb } from "./fireFilm";
 
 export type Explosion = { x: number; y: number; radius: number; weapon: string; part?: number; at: number };
 
@@ -39,7 +36,7 @@ export type BlastKind = "plain" | "nuke" | "funky" | "other";
 /** The weapons whose ball is drawn as a plain explosion: those of fire. */
 const PLAIN_KINDS = new Set(["blast", "mirv", "roller", "leapfrog", "sandhog"]);
 
-/** The kind of look of an explosion. The last ball of a Funky Bomb is a ball of plasma, as a nuke's. */
+/** The kind of look of an explosion. The last ball of a Funky Bomb is as a nuke's. */
 export function blastKind(
   explosion: Pick<Explosion, "weapon" | "radius" | "part">,
   scale: ExplosionScale = "normal"
@@ -51,7 +48,7 @@ export function blastKind(
   return kind && PLAIN_KINDS.has(kind) ? "plain" : "other";
 }
 
-/** How long a ball is seen, in milliseconds, as the game has it: the last ball of a Funky Bomb lingers as plasma. */
+/** How long a ball is seen, in milliseconds, as the game has it: the last ball of a Funky Bomb lingers. */
 export function ballTime(explosion: Pick<Explosion, "weapon" | "radius" | "part">, scale: ExplosionScale) {
   return explosionTime(explosion.radius, explosion.weapon, isFunkyLast(explosion, scale));
 }
@@ -60,26 +57,37 @@ export function ballTime(explosion: Pick<Explosion, "weapon" | "radius" | "part"
 export const SMOKE_LINGER = 2000;
 
 /** How long after its ball is gone something of an explosion is still drawn, in milliseconds. */
-export function lingerOf(
-  explosion: Pick<Explosion, "weapon" | "radius" | "part">,
-  scale: ExplosionScale,
-  trial?: BlastLook
-) {
-  const kind = blastKind(explosion, scale);
-  if (kind === "nuke") return SMOKE_LINGER;
-  if (kind === "plain" && trial?.plain) return WISP_LINGER;
-  if (kind === "funky" && trial?.funky) return FUNKY_WISP_LINGER;
-  return 0;
+export function lingerOf(explosion: Pick<Explosion, "weapon" | "radius" | "part">, scale: ExplosionScale) {
+  return { nuke: SMOKE_LINGER, plain: WISP_LINGER, funky: FUNKY_WISP_LINGER, other: 0 }[blastKind(explosion, scale)];
 }
 
-/** The fire that an explosion is drawn as in the looks that are tried (issue 301), or null when it is drawn as now. */
-function fireOf(kind: BlastKind, weapon: string, trial?: BlastLook): FireLook | null {
-  if (kind === "plain" && trial?.plain) return PLAIN_FIRES[trial.plain];
-  if (kind === "funky" && trial?.funky) return FUNKY_FIRES[trial.funky];
-  // The Plasma Blast is no fire: it stays plasma
-  if (kind === "nuke" && trial?.nuke && weapon !== "plasma-blast") return NUKE_FIRES[trial.nuke];
-  return null;
+/** The fire that an explosion is drawn as, or null when it is none: the Plasma Blast stays plasma. */
+const fireOf = (kind: BlastKind, weapon: string): FireKind | null =>
+  kind === "other" || weapon === "plasma-blast" ? null : kind;
+
+/** How large the balls of a Funky Bomb are, of its radius: the first, and the smallest and the largest of its bombs. */
+const FUNKY_SIZES = [1, 0.6, 1.2];
+
+/** The balls of fire that can come at a Scale: which fire, and how large. */
+export function ballsOfFire(scale: ExplosionScale): { kind: FireKind; radius: number }[] {
+  return WEAPONS.flatMap((weapon): { kind: FireKind; radius: number }[] => {
+    const radius = blastRadius(weapon) * SCALE_FACTORS[scale];
+    const fire = fireOf(blastKind({ weapon: weapon.id, radius }, scale), weapon.id);
+    if (!fire) return [];
+    if (fire !== "funky") return [{ kind: fire, radius }];
+    const bombs = FUNKY_SIZES.map((size) => ({ kind: fire, radius: radius * size }));
+    return [...bombs, { kind: "nuke", radius: radius * FUNKY_LAST }];
+  });
 }
+
+/**
+ * Makes the pictures of the explosions before they are needed (fire.ts). Returns what stops it.
+ *
+ * @param smoke The colour of the smoke that explosions leave under this sky.
+ * @param pixels Pixels of the screen for a pixel of the field.
+ */
+export const prepareBlasts = (scale: ExplosionScale, smoke: Rgb, pixels: number) =>
+  prepareFilms(ballsOfFire(scale), smoke, pixels);
 
 /** A number from 0 up to 1 that looks like chance but is always the same for the same numbers. */
 export function hash(...numbers: number[]) {
@@ -97,21 +105,8 @@ const clamp = (value: number, low = 0, high = 1) => Math.min(high, Math.max(low,
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const easeOut = (t: number) => 1 - (1 - t) * (1 - t) * (1 - t);
 
-export type Rgb = [number, number, number];
-
-/** A colour of a ramp of colours at a place from 0 to 1, the stops evenly apart. */
-function ramp(stops: Rgb[], at: number): Rgb {
-  const place = clamp(at) * (stops.length - 1);
-  const low = Math.min(stops.length - 2, Math.floor(place));
-  const t = place - low;
-  const [a, b] = [stops[low], stops[low + 1]];
-  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-}
-
 const css = ([red, green, blue]: Rgb, alpha = 1) =>
   `rgba(${Math.round(red)}, ${Math.round(green)}, ${Math.round(blue)}, ${alpha})`;
-
-const hex = (color: string): Rgb => [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16)) as Rgb;
 
 /** 1 below `from`, 0 above `to`, and smooth between them. */
 const fallOff = (value: number, from: number, to: number) => 1 - smooth(clamp((value - from) / (to - from)));
@@ -139,9 +134,7 @@ function clouds(x: number, y: number, seed: number) {
 
 const glows = new Map<string, HTMLCanvasElement>();
 /** A soft round light of a colour: the most in the middle, nothing at its edge. */
-function glowPicture(exact: Rgb) {
-  // In steps of 16, so that the light of a Funky Bomb, whose colour runs with its waves, is a few pictures
-  const color = exact.map((part) => Math.min(255, Math.round(part / 16) * 16)) as Rgb;
+function glowPicture(color: Rgb) {
   const key = color.join();
   let made = glows.get(key);
   if (made) return made;
@@ -169,95 +162,8 @@ function drawGlow(context: CanvasRenderingContext2D, x: number, y: number, radiu
   context.globalAlpha = 1;
 }
 
-// Bands of colour that run outwards, as the balls of the original are drawn, but smooth
-
-/** The twenty reds of the original, measured, from black to pure red: up and back down. */
-const RED_SHADES = [
-  0x00, 0x0c, 0x18, 0x24, 0x34, 0x41, 0x4d, 0x5d, 0x69, 0x75, 0x86, 0x92, 0x9e, 0xae, 0xba, 0xc7, 0xd7, 0xe3, 0xef, 0xff
-];
-export const REDS: Rgb[] = [...RED_SHADES, ...[...RED_SHADES].reverse()].map((red) => [red, 0, 0]);
-/** The same waves, hotter: from black through red and orange to yellow and back. Of the nukes at Medium and Large. */
-export const HOT: Rgb[] = (() => {
-  const stops: Rgb[] = [
-    [0, 0, 0],
-    [120, 8, 0],
-    [230, 40, 6],
-    [255, 120, 20],
-    [255, 210, 90]
-  ];
-  const up = Array.from({ length: 20 }, (_, i) => ramp(stops, i / 19));
-  return [...up, ...[...up].reverse()];
-})();
-/** The waves of a Funky Bomb, as measured: each hue from black to full and back, in steps of a fifth. */
-const FUNKY_HUES = ["#ff8228", "#ff00ff", "#ff3030", "#ff0079"].map(hex);
-export const FUNKY_WAVES: Rgb[] = [...FUNKY_HUES]
-  .reverse()
-  .flatMap((hue) =>
-    [0, 0.2, 0.4, 0.6, 0.8, 1, 1, 0.8, 0.6, 0.4, 0.2, 0].map(
-      (light) => [hue[0] * light, hue[1] * light, hue[2] * light] as Rgb
-    )
-  );
-
-/**
- * The colour of the waves at a distance from the middle, at a moment: as the bands of the original run outwards, a
- * band of a colour after a band of the next, but blended smoothly from one to the next.
- *
- * @param width How wide a band is, in pixels of the field.
- * @param pace How long a colour stays in one band, in milliseconds.
- * @param first At which colour of the waves the ball is: balls that go off together differ.
- */
-export function waveColor(
-  palette: Rgb[],
-  distance: number,
-  width: number,
-  now: number,
-  pace: number,
-  first: number
-): Rgb {
-  const place = (((distance / width - now / pace + first) % palette.length) + palette.length) % palette.length;
-  const low = Math.floor(place);
-  const t = place - low;
-  const [a, b] = [palette[low], palette[(low + 1) % palette.length]];
-  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-}
-
 /** How many units of the field past its radius a crater can reach: see `margin` in `drawBlast`. */
 export const CRATER_EDGE = 2;
-
-/**
- * A ball of smooth bands: the colours of the waves at each band, blended into each other. It is solid out to its radius
- * and the margin, and its soft edge lies outside that: an edge that faded inside the radius would let the sky of the
- * crater show through as a thin ring around the ball.
- */
-function drawWaves(
-  context: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  radius: number,
-  palette: Rgb[],
-  width: number,
-  now: number,
-  pace: number,
-  first: number,
-  alpha: number,
-  margin: number
-) {
-  if (radius <= 0.5 || alpha <= 0) return;
-  const solid = radius + margin;
-  const outer = solid + Math.max(1, radius * 0.05);
-  const fill = context.createRadialGradient(x, y, 0, x, y, outer);
-  // Two stops a band, so that the blend follows the waves; at most 64
-  const steps = Math.min(64, Math.max(4, Math.ceil((2 * radius) / width)));
-  for (let step = 0; step <= steps; step++) {
-    const at = (step / steps) * solid;
-    fill.addColorStop(at / outer, css(waveColor(palette, at, width, now, pace, first), alpha));
-  }
-  fill.addColorStop(1, css(waveColor(palette, solid, width, now, pace, first), 0));
-  context.fillStyle = fill;
-  context.beginPath();
-  context.arc(x, y, outer, 0, 2 * Math.PI);
-  context.fill();
-}
 
 // Plasma, smooth
 
@@ -458,17 +364,17 @@ function drawShock(context: CanvasRenderingContext2D, explosion: Explosion, time
   context.stroke();
 }
 
-const RED_LIGHT: Rgb = [255, 40, 10];
-const NUKE_LIGHT: Rgb = [255, 70, 20];
+/** The colour of the light of each fire on what is around it, and how strong it is at most. */
+const LIGHTS: Record<FireKind, { color: Rgb; level: number }> = {
+  plain: { color: [255, 130, 40], level: 0.32 },
+  funky: { color: [255, 130, 40], level: 0.38 },
+  nuke: { color: [255, 96, 26], level: 0.6 }
+};
+const PLASMA_LIGHT: Rgb = [255, 70, 20];
 
-/** How long a colour stays in one band, in milliseconds: the measured pace of the reds, and our own of the Funky Bomb. */
-export const RED_PACE = 15;
-export const FUNKY_PACE_MS = 60;
-/** How much slower the colours run when less motion is asked for (prefers-reduced-motion). */
+/** How much slower the colours of the plasma run when less motion is asked for (prefers-reduced-motion). */
 export const CALM = 6;
-/** How wide a band of a ball of a Funky Bomb is, in pixels of the field: 4 on the 640 of the original. */
-const FUNKY_BAND = 8;
-/** How long a nuke takes to break into shreds at its end, in milliseconds: about 0.3 s was measured. */
+/** How long the plasma takes to break into shreds at its end, in milliseconds: about 0.3 s was measured. */
 export const SHRED_TIME = 350;
 
 /**
@@ -478,7 +384,7 @@ export const SHRED_TIME = 350;
  * @param pixel A pixel of the screen, in pixels of the field.
  * @param soft Calmer, as with prefers-reduced-motion: no shock ring, slower colours, and smoke that does not climb.
  * @param smoke Whether a nuke leaves its own smoke: not on the skies where every explosion leaves smoke that the wind blows (smoke.ts).
- * @param trial The looks that are tried on the page #/blasts (issue 301): the game gives none.
+ * @param tint The colour of the smoke that explosions leave under this sky, which a fire ends in.
  */
 export function drawBlast(
   context: CanvasRenderingContext2D,
@@ -488,13 +394,13 @@ export function drawBlast(
   pixel: number,
   soft: boolean,
   smoke = true,
-  trial?: BlastLook
+  tint: Rgb = SMOKE
 ) {
   const kind = blastKind(explosion, scale);
   if (kind === "other") return false;
   const time = now - explosion.at;
   const lasts = ballTime(explosion, scale);
-  const end = lasts + lingerOf(explosion, scale, trial);
+  const end = lasts + lingerOf(explosion, scale);
   if (time < 0 || time >= end) return true;
   const age = time / lasts;
   const shown = age < 1;
@@ -508,56 +414,27 @@ export function drawBlast(
   const margin = CRATER_EDGE * (radius / explosion.radius) + pixel;
   context.save();
 
-  const fire = fireOf(kind, explosion.weapon, trial);
-  if (fire) {
-    const seed = seedOf(explosion);
-    const part = explosion.part ?? 0;
-    if (kind === "nuke") {
-      if (!soft) drawShock(context, explosion, time, pixel);
-      if (smoke) drawSmoke(context, explosion, lasts * 0.7, time, end, soft);
-    }
-    // Its light dies down as the fire does, before the ball is gone
-    const light = fire.light * smooth(clamp((0.8 - age) / 0.7));
-    drawGlow(context, x, y, radius * (kind === "nuke" ? 1.6 : 2), fire.glow(part), light);
-    // What it throws comes out from behind it
-    if (kind !== "nuke" && !soft && trial?.bits)
-      drawBits(context, { x, y, full: explosion.radius, seed }, time, lasts + BITS_LINGER, trial.bits, [74, 56, 42]);
-    // After the ball its last smoke hangs and thins, until the smoke that the wind takes is seen
-    const wisp = clamp((time - lasts) / (kind === "funky" ? FUNKY_WISP_LINGER : WISP_LINGER));
-    const ball = { x, y, radius, full: explosion.radius, margin, age, seed, part };
-    if (wisp < 1) drawFire(context, fire, ball, pixel, soft, trial?.smoke, wisp);
-    context.restore();
-    return true;
-  }
-
-  if (kind === "plain" && shown) {
-    // The original's ball: rings of reds that run outwards, solid nearly until it is gone
-    const fade = clamp((1 - age) / 0.12);
-    drawGlow(context, x, y, radius * 1.9, RED_LIGHT, 0.35 * fade);
-    drawWaves(context, x, y, radius, REDS, Math.max(1.5, explosion.radius / 20), now, RED_PACE * calm, 0, fade, margin);
-  }
-
   if (kind === "nuke") {
-    const shred = clamp((time - (lasts - SHRED_TIME)) / SHRED_TIME);
     if (!soft) drawShock(context, explosion, time, pixel);
     if (smoke) drawSmoke(context, explosion, lasts * 0.7, time, end, soft);
-    if (shown) {
-      drawGlow(context, x, y, radius * 1.6, NUKE_LIGHT, 0.7 * (1 - shred));
-      // At Medium and Large the original's nukes are rings and not plasma; the Plasma Blast stays plasma
-      if (scale === "normal" || explosion.weapon === "plasma-blast")
-        drawPlasma(context, x, y, radius, explosion.radius, now / calm, shred, margin);
-      else drawWaves(context, x, y, radius, HOT, explosion.radius / 20, now, RED_PACE * calm, 0, 1 - shred, margin);
-    }
   }
 
-  if (kind === "funky" && shown) {
-    // Each ball is at a place of its own in the waves; the first is at the start of them
-    const first = explosion.part === undefined ? 0 : (explosion.part + 1) * 7;
-    const pace = FUNKY_PACE_MS * calm;
-    const fade = clamp((1 - age) / 0.1);
-    const light = waveColor(FUNKY_WAVES, radius * 0.7, FUNKY_BAND, now, pace, first);
-    drawGlow(context, x, y, radius * 2, light, 0.35 * fade);
-    drawWaves(context, x, y, radius, FUNKY_WAVES, FUNKY_BAND, now, pace, first, fade, margin);
+  const fire = fireOf(kind, explosion.weapon);
+  if (fire) {
+    const seed = seedOf(explosion);
+    // Its light dies down as the fire does, before the ball is gone
+    const { color, level } = LIGHTS[fire];
+    drawGlow(context, x, y, radius * (fire === "nuke" ? 1.6 : 2), color, level * smooth(clamp((0.8 - age) / 0.7)));
+    // What it throws comes out from behind it
+    if (fire !== "nuke" && !soft) drawBits(context, { x, y, full: explosion.radius, seed }, time, lasts + BITS_LINGER);
+    // After the ball its last smoke hangs and thins, until the smoke that the wind takes is seen
+    const wisp = clamp((time - lasts) / (fire === "funky" ? FUNKY_WISP_LINGER : WISP_LINGER));
+    const ball = { x, y, radius, full: explosion.radius, margin, age, seed, part: explosion.part ?? 0 };
+    if (wisp < 1) drawFire(context, fire, ball, pixel, soft, tint, wisp);
+  } else if (shown) {
+    const shred = clamp((time - (lasts - SHRED_TIME)) / SHRED_TIME);
+    drawGlow(context, x, y, radius * 1.6, PLASMA_LIGHT, 0.7 * (1 - shred));
+    drawPlasma(context, x, y, radius, explosion.radius, now / calm, shred, margin);
   }
 
   context.restore();

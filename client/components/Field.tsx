@@ -11,7 +11,8 @@ import {
   ShotState,
   SHOTS_INTERVAL,
   TankState,
-  WallMode
+  WallMode,
+  Sky
 } from "../../shared/protocol";
 import { findAccessory } from "../../shared/accessories";
 import { FIELD_WIDTH, TANK_HEIGHT, TURRET_LENGTH, widthOf } from "../../shared/sim/field";
@@ -43,14 +44,13 @@ import { dentCount, dentsOf, drawDents, drawTankSmoke, smokeLevel } from "./dama
 import { drawFlash, Flash, followFlash } from "./nukeFlash";
 import { drawFlames, LINGER } from "./flames";
 import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
-import { drawBlast, lingerOf } from "./blasts";
-import { BlastLook } from "./fire";
+import { drawBlast, lingerOf, prepareBlasts } from "./blasts";
 import { auroraOf, drawAurora, drawAuroraHaze } from "./aurora";
 import { drawSkyMotion } from "./skyBodies";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
 import { hash } from "./dirtTexture";
 import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
-import { drawSmokes, followSmoke, hasBlownSmoke, SmokeSource } from "./smoke";
+import { drawSmokes, followSmoke, hasBlownSmoke, smokeColor, SmokeSource } from "./smoke";
 import { followSkyWind, SkyWindFollow } from "./skyWind";
 import { drawThinClouds, hasThinClouds } from "./thinClouds";
 import { windText } from "./Wind";
@@ -472,8 +472,6 @@ interface Props {
    * system: the field is then something to point at.
    */
   onPoint?: (point: FieldPoint) => void;
-  /** A trial of the looks of the explosions (issue 301, the page #/blasts), on a clock that can run slower. */
-  trial?: { blasts?: BlastLook; clock?: () => number; soft?: boolean };
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -1729,7 +1727,7 @@ function drawAction(
   pixel = 1,
   soft = false,
   smoke = true,
-  trial?: BlastLook
+  sky?: Sky
 ) {
   const shots = placeShots(action, now);
   sweepPartTraces(action, shots, now);
@@ -1797,12 +1795,12 @@ function drawAction(
     explosionTime(explosion.radius, explosion.weapon, isFunkyLast(explosion, scale));
   // The smoke of a nuke keeps its explosion a while longer, only to draw it: the turn does not wait for it
   action.explosions = action.explosions.filter(
-    (explosion) => now - explosion.at < lasts(explosion) + lingerOf(explosion, scale ?? "normal", trial)
+    (explosion) => now - explosion.at < lasts(explosion) + lingerOf(explosion, scale ?? "normal")
   );
   for (const explosion of action.explosions) {
     if (!showsExplosion(explosion.weapon)) continue;
     // The plain explosions, the nukes and the Funky Bomb (blasts.ts); the others are a ball of fire, as before
-    if (drawBlast(context, explosion, now, scale ?? "normal", pixel, soft, smoke, trial)) continue;
+    if (drawBlast(context, explosion, now, scale ?? "normal", pixel, soft, smoke, smokeColor(sky))) continue;
     if (now - explosion.at >= lasts(explosion)) continue;
     // The ball of fire grows fast to its full size and then fades
     const age = (now - explosion.at) / lasts(explosion);
@@ -2027,8 +2025,7 @@ export default function Field({
   teams = false,
   cast = false,
   mark = null,
-  onPoint,
-  trial
+  onPoint
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2076,8 +2073,7 @@ export default function Field({
     height,
     mark,
     teams,
-    cast,
-    trial
+    cast
   });
   scene.current = {
     field,
@@ -2092,8 +2088,7 @@ export default function Field({
     height,
     mark,
     teams,
-    cast,
-    trial
+    cast
   };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
@@ -2109,6 +2104,21 @@ export default function Field({
     if (chosen) onPoint(chosen);
   };
 
+  // The pictures of the explosions are made before the first shot, and again when another sky or size needs others
+  const sky = field.scenery?.sky;
+  const sideways = boxed && !!window.matchMedia?.(PHONE_SIDEWAYS)?.matches;
+  const { scale: pixels } = layoutField(field, width, height, sideways);
+  const blastScale = field.scale ?? "normal";
+  useEffect(() => {
+    let stop = () => {};
+    // A window that is being made larger or smaller settles first
+    const wait = setTimeout(() => (stop = prepareBlasts(blastScale, smokeColor(sky), pixels)), 300);
+    return () => {
+      clearTimeout(wait);
+      stop();
+    };
+  }, [blastScale, sky, pixels]);
+
   useEffect(() => {
     const context = canvas.current?.getContext("2d");
     if (!context) return;
@@ -2118,7 +2128,7 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast, trial } =
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast } =
         scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
@@ -2146,14 +2156,14 @@ export default function Field({
       if (cloudy && !background.current!.land)
         background.current!.land = drawBackground(field, width, height, layout, false);
 
-      const now = trial?.clock?.() ?? performance.now();
-      const soft = !!still?.matches || !!trial?.soft;
+      const now = performance.now();
+      const soft = !!still?.matches;
       // How far the wind has blown the smoke and drifted the clouds
       const blown = (windFollowed.current = followSkyWind(
         windFollowed.current,
         field,
         wind ?? field.wind,
-        trial?.clock ? performance.timeOrigin + now : Date.now(),
+        Date.now(),
         soft
       ));
       // In the rain of a storm, drops tint the top of the dirt bluish here and there, fading: the background with
@@ -2272,7 +2282,7 @@ export default function Field({
           1 / layout.scale,
           soft,
           !smoky,
-          trial?.blasts
+          field.scenery?.sky
         );
       }
       if (mark) drawMark(context, mark, now, minDot);
