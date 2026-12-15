@@ -1,10 +1,10 @@
 /**
  * The parachute of a tank as cloth in the air (issue 312), our own: the original has a flat white canopy with three
  * lines, there at once and gone at once (docs/ORIGINAL.md, "Parachutes"). The canopy is a shape in three dimensions,
- * a dome of gores that billow between their seams, lit from above as the tanks are. It is shaped and lit once for
- * each look and size, then coloured and copied, and only moved from frame to frame: it opens, breathes, sways, leans
- * with the wind, and after the landing sinks together or is pulled into the tank. Only how it looks: when a parachute opens and how fast the
- * tank comes down are not changed.
+ * a round dome of gores that billow between their seams, seen a little from below and lit from above as the tanks
+ * are. Every other gore is in the colour of the player. It is shaped and lit once for each size, then coloured and
+ * copied, and only moved from frame to frame: it opens, breathes, sways, leans with the wind, and after the landing
+ * the tank pulls it in. Only how it looks: when a parachute opens and how fast the tank comes down are not changed.
  */
 import type { Sky } from "../../shared/protocol";
 import { SKY_LIGHT } from "./skyLight";
@@ -20,61 +20,16 @@ export const PARACHUTE_HEIGHT = 20;
 /** How much of that height is the canopy at its tips: the lines hang from there. */
 export const CANOPY_HEIGHT = 8;
 
-/** The looks of the canopy on trial. */
-export const CANOPY_LOOKS = ["panels", "round", "below", "billowed"] as const;
-export type CanopyLook = (typeof CANOPY_LOOKS)[number];
-
-/** What the cloth is coloured with: white as in the original, or with some of the colour of the player. */
-export const CANOPY_COLOURS = ["white", "canvas", "gores", "band", "whole"] as const;
-export type CanopyColour = (typeof CANOPY_COLOURS)[number];
-
-/** How a parachute is drawn: its canopy, its cloth and its lines. */
-export interface ParachuteStyle {
-  look: CanopyLook;
-  colour: CanopyColour;
-  /** Three lines as in the original, or one from each seam of the canopy. */
-  lines: "three" | "seams";
-}
-
-export const LANDINGS = ["gone", "sinks", "pulled"] as const;
-export type Landing = (typeof LANDINGS)[number];
-
-/** How a parachute moves. */
-export interface ParachuteMotion {
-  /** Whether it opens when the fall begins, and is not there whole at once. */
-  opens: boolean;
-  /** How much it sways and breathes on the way down: not at all, a little or more. */
-  sway: 0 | 1 | 2;
-  /** Whether it leans with the wind. */
-  leans: boolean;
-  /** What it does after the landing: gone at once, it sinks together to a side, or the tank pulls it in. */
-  landing: Landing;
-}
-
-/**
- * A canopy: how many gores are seen from the front, how far each billows out between its seams (a share of the
- * radius), how high the hem rises between the seams and how high the dome is (pixels of the field), from how far
- * below it is seen (radians), and how much the cloth is creased.
- */
-interface Canopy {
-  gores: number;
-  puff: number;
-  scallop: number;
-  height: number;
-  tilt: number;
-  creases: number;
-}
-
-const CANOPIES: Record<CanopyLook, Canopy> = {
-  // The shape of the original in cloth: two wide panels, whose hem rises between the three lines
-  panels: { gores: 2, puff: 0.05, scallop: 2.2, height: 8, tilt: 0, creases: 1 },
-  // A round canopy of many gores, seen from the side
-  round: { gores: 6, puff: 0.09, scallop: 1.5, height: 8, tilt: 0, creases: 0.6 },
-  // The same seen a little from below: the far side of the hem hangs lower, and the shadow inside is seen
-  below: { gores: 6, puff: 0.09, scallop: 1.1, height: 7.6, tilt: 0.2, creases: 0.6 },
-  // Few gores that billow far out, as those of a cargo parachute
-  billowed: { gores: 4, puff: 0.2, scallop: 2, height: 7.4, tilt: 0.1, creases: 0.4 }
-};
+/** How many gores of the canopy are seen from the front: as many again are on the far side. */
+export const GORES = 6;
+/** How far a gore billows out between its seams, as a share of the radius, and how high the hem rises there, in pixels of the field. */
+const PUFF = 0.09;
+const SCALLOP = 1.1;
+/** How high the dome is, in pixels of the field, and from how far below it is seen, in radians: so the far side of the hem hangs lower. */
+const DOME = 7.6;
+const TILT = 0.2;
+/** How much the cloth is creased. */
+const CREASES = 0.6;
 
 const RADIUS = PARACHUTE_WIDTH / 2;
 /** How far round from its top the dome goes: a little past its widest, so that the skirt turns in. */
@@ -85,9 +40,6 @@ const LIGHT = [-0.28, 0.86, 0.42];
 const SHADOW = [0.42, 0.46, 0.58];
 /** How much of what is behind the cloth is seen through it. */
 const SHEER = 0.05;
-/** The cloth of each colouring that is not the player's: white as in the original, or unbleached. */
-const WHITE = [1, 1, 1];
-const CANVAS = [0.93, 0.89, 0.78];
 
 /** A canopy shaped and lit, in pixels of a size: for each pixel its light, how much of it is coloured cloth, and how much it covers. */
 export interface LitCanopy {
@@ -109,23 +61,17 @@ function crease(around: number, down: number) {
 }
 
 /**
- * Shapes a canopy and lights it. Every point of the cloth, all the way round, is put where it is seen, and the one
- * nearest to the viewer is kept: so the far side shows from the inside where the hem lets it be seen.
+ * Shapes the canopy and lights it. Every point of the cloth, all the way round, is put where it is seen, and the one
+ * nearest to the viewer is kept: so the far side shows from the inside under the near hem.
  *
  * @param scale How many pixels of the picture a pixel of the field is.
  * @param fine How many points across each pixel are looked at, for smooth edges.
  */
-export function lightCanopy(
-  look: CanopyLook,
-  colour: CanopyColour,
-  scale: number,
-  fine = scale >= 2.5 ? 2 : 3
-): LitCanopy {
-  const { gores, puff, scallop, height, tilt, creases } = CANOPIES[look];
-  const [sinTilt, cosTilt] = [Math.sin(tilt), Math.cos(tilt)];
-  const reach = RADIUS * (1 + puff) + 1;
-  const [left, top] = [-reach, -(height + 1.5)];
-  const bottom = RADIUS * sinTilt * (1 + puff) + 1;
+export function lightCanopy(scale: number, fine = scale >= 2.5 ? 2 : 3): LitCanopy {
+  const [sinTilt, cosTilt] = [Math.sin(TILT), Math.cos(TILT)];
+  const reach = RADIUS * (1 + PUFF) + 1;
+  const [left, top] = [-reach, -(DOME + 1.5)];
+  const bottom = RADIUS * sinTilt * (1 + PUFF) + 1;
   const wide = Math.ceil(2 * reach * scale);
   const high = Math.ceil((bottom - top) * scale);
   const [w, h] = [wide * fine, high * fine];
@@ -134,13 +80,13 @@ export function lightCanopy(
   const light = new Float32Array(w * h);
   const share = new Float32Array(w * h);
 
-  const span = Math.PI / gores;
+  const span = Math.PI / GORES;
   const drop = 1 - Math.cos(SKIRT);
   // More points than pixels, so that none is left out
   const around = Math.ceil(2 * Math.PI * reach * per * 1.6);
-  const down = Math.ceil((RADIUS + height) * per * 1.6);
+  const down = Math.ceil((RADIUS + DOME) * per * 1.6);
   // How far towards the hem the cloth of a gore goes at its middle, where the hem rises
-  const cut = scallop / (RADIUS * SKIRT * 0.6);
+  const cut = SCALLOP / (RADIUS * SKIRT * 0.6);
   for (let i = 0; i < around; i++) {
     const phi = -Math.PI / 2 + ((i + 0.5) / around) * 2 * Math.PI;
     const [sin, cos] = [Math.sin(phi), Math.cos(phi)];
@@ -156,14 +102,14 @@ export function lightCanopy(
       const theta = t * SKIRT;
       const [sinTheta, cosTheta] = [Math.sin(theta), Math.cos(theta)];
       // The gores billow more the further from the top they are
-      const out = puff * t ** 1.3;
-      const outDown = puff * 1.3 * t ** 0.3;
+      const out = PUFF * t ** 1.3;
+      const outDown = PUFF * 1.3 * t ** 0.3;
       const r = RADIUS * sinTheta;
       const rho = r * (1 + out * bulge);
-      const z = (height * (cosTheta - Math.cos(SKIRT))) / drop;
+      const z = (DOME * (cosTheta - Math.cos(SKIRT))) / drop;
       // How the point moves along the gore and round the dome: the cloth faces across both
       const rhoDown = RADIUS * cosTheta * SKIRT * (1 + out * bulge) + r * outDown * bulge;
-      const zDown = (-height * sinTheta * SKIRT) / drop;
+      const zDown = (-DOME * sinTheta * SKIRT) / drop;
       const rhoAround = r * out * bulgeAround;
       const a = [rhoDown * sin, zDown, rhoDown * cos];
       const b = [rho * cos + rhoAround * sin, 0, -rho * sin + rhoAround * cos];
@@ -191,8 +137,8 @@ export function lightCanopy(
         value = 0.4 + 0.2 * (0.5 + 0.5 * n[1]) + 0.56 * lit;
         // The hem is a doubled edge, which catches the light
         if (end - t < 0.035) value += 0.12;
-        // The folds between the gores are in shadow, the deeper the further they billow
-        value *= 1 - Math.min(0.3, puff * 2.2) * (1 - bulge) ** 2 * t;
+        // The folds between the gores are in shadow
+        value *= 1 - PUFF * 2.2 * (1 - bulge) ** 2 * t;
       } else {
         // The inside is in shadow, but for the light that comes through the cloth
         value = 0.02 + 0.24 * lit + 0.1 * t;
@@ -203,10 +149,10 @@ export function lightCanopy(
         const tape = Math.max(0, 1 - (0.5 - Math.abs(across)) * width * 2.6);
         value *= 1 - 0.2 * tape * Math.min(1, (width - 1.2) / 2);
       }
-      value *= 1 + 0.035 * creases * crease(phi, t) * t;
+      value *= 1 + 0.035 * CREASES * crease(phi, t) * t;
       light[spot] = value;
-      share[spot] =
-        colour === "whole" ? 1 : colour === "gores" ? gore % 2 : colour === "band" ? (t > 0.8 && t < 0.93 ? 1 : 0) : 0;
+      // Every other gore is in the colour of the player, all the way round
+      share[spot] = gore % 2;
     }
   }
 
@@ -233,6 +179,9 @@ export function lightCanopy(
 /** The parts of a colour written as #rrggbb, from 0 to 1. */
 const parts = (color: string) => [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16) / 255);
 
+/** The cloth of the gores in the colour of a player: dyed cloth is a little paler than the paint of the tank. */
+export const dyed = (color: string) => parts(color).map((part) => part * 0.9 + 0.1);
+
 /**
  * The colour of cloth in a light, from 0 to 255: its own colour where the light is full, and towards the blue of
  * the shadow where it is not. The sky over the field dims and tints it as it does the ground, but less.
@@ -246,23 +195,20 @@ export function clothColor(base: readonly number[], light: number, sky?: Sky): n
   });
 }
 
-/** The pictures of the canopies, by their look, colouring, size, colour and sky. */
-const litCanopies = new Map<string, LitCanopy>();
+/** The canopy lit at each size, and its pictures by size, colour and sky. */
+const litCanopies = new Map<number, LitCanopy>();
 const pictures = new Map<string, { canvas: HTMLCanvasElement; lit: LitCanopy } | null>();
 const KEPT = 120;
 
-function picture(style: ParachuteStyle, color: string, scale: number, sky?: Sky) {
-  const shape = [style.look, style.colour, scale].join("|");
-  // Only the cloth in the colour of the player differs from one player to the next
-  const own = style.colour === "white" || style.colour === "canvas" ? "" : color;
-  const key = [shape, own, sky].join("|");
+function picture(color: string, scale: number, sky?: Sky) {
+  const key = [scale, color, sky].join("|");
   const had = pictures.get(key);
   if (had !== undefined) return had;
-  let lit = litCanopies.get(shape);
+  let lit = litCanopies.get(scale);
   if (!lit) {
-    lit = lightCanopy(style.look, style.colour, scale);
+    lit = lightCanopy(scale);
     if (litCanopies.size > KEPT) litCanopies.clear();
-    litCanopies.set(shape, lit);
+    litCanopies.set(scale, lit);
   }
   if (pictures.size > KEPT) pictures.clear();
   const canvas = typeof document === "undefined" ? null : document.createElement("canvas");
@@ -273,13 +219,12 @@ function picture(style: ParachuteStyle, color: string, scale: number, sky?: Sky)
   }
   [canvas.width, canvas.height] = [lit.wide, lit.high];
   const image = context.createImageData(lit.wide, lit.high);
-  const cloth = style.colour === "canvas" ? CANVAS : WHITE;
-  // Dyed cloth is a little paler than the paint of the tank
-  const dyed = parts(color).map((part) => part * 0.9 + 0.1);
+  const own = dyed(color);
   for (let at = 0; at < lit.wide * lit.high; at++) {
     const [light, share, cover] = [0, 1, 2].map((i) => lit.values[at * 3 + i]);
     if (cover === 0) continue;
-    const base = cloth.map((part, i) => part + (dyed[i] - part) * share);
+    // White as in the original, and the colour of the player
+    const base = own.map((part) => 1 + (part - 1) * share);
     image.data.set([...clothColor(base, light, sky), Math.round(255 * cover * (1 - SHEER))], at * 4);
   }
   context.putImageData(image, 0, 0);
@@ -302,40 +247,41 @@ export interface Parachutes {
 
 export const noParachutes = (): Parachutes => ({ time: 0, of: new Map() });
 
-/** How long a parachute takes to open, and to sink together after the landing, in seconds. Our own values. */
+/** How long a parachute takes to open, and a tank to pull it in after the landing, in seconds. Our own values. */
 export const OPEN_TIME = 0.24;
-export const SINK_TIME = 0.75;
-/** How long a tank takes to pull its parachute in. */
 export const PULL_TIME = 0.42;
-/** How long a parachute is seen after the landing. */
-export const landingTime = (landing: Landing, soft = false) =>
-  landing === "gone" ? 0 : soft ? SOFT_TIME : landing === "pulled" ? PULL_TIME : SINK_TIME;
 /** The same with less motion asked for: it only fades in and out. */
-const SOFT_TIME = 0.2;
+export const SOFT_TIME = 0.2;
 
 /**
  * Brings the parachutes that are seen up to date: a tank that hangs under one has it, and one that has come down
- * keeps it while it sinks together, when it does.
+ * keeps it for the moment in which it pulls it in. A tank that is destroyed has none, so that none is left over
+ * its wreck.
  *
  * @param hanging The tanks that come down under a parachute right now.
+ * @param alive The tanks that are not destroyed.
  * @param seconds The time since the last frame.
  */
 export function followParachutes(
   chutes: Parachutes,
   hanging: ReadonlySet<number>,
+  alive: ReadonlySet<number>,
   seconds: number,
-  landing: Landing,
   soft = false
 ) {
   chutes.time += seconds;
   for (const id of hanging) {
     const chute = chutes.of.get(id);
-    if (!chute || chute.landed !== undefined) chutes.of.set(id, { opened: chutes.time });
+    if (alive.has(id) && (!chute || chute.landed !== undefined)) chutes.of.set(id, { opened: chutes.time });
   }
   for (const [id, chute] of chutes.of) {
+    if (!alive.has(id)) {
+      chutes.of.delete(id);
+      continue;
+    }
     if (hanging.has(id)) continue;
     chute.landed ??= chutes.time;
-    if (chutes.time - chute.landed >= landingTime(landing, soft)) chutes.of.delete(id);
+    if (chutes.time - chute.landed >= (soft ? SOFT_TIME : PULL_TIME)) chutes.of.delete(id);
   }
 }
 
@@ -346,52 +292,44 @@ export interface Pose {
   high: number;
   /** How far it is turned about the top of the tank, in radians: to the right is positive. */
   lean: number;
-  /** How long the lines are against their full length, and how slack they hang, from 0 to 1. */
+  /** How long the lines are against their full length. */
   reach: number;
-  slack: number;
   /** How much of it is seen, from 0 to 1. */
   alpha: number;
 }
 
 /** The parachute of the original: whole, straight and still. */
-export const STILL: Pose = { wide: 1, high: 1, lean: 0, reach: 1, slack: 0, alpha: 1 };
+export const STILL: Pose = { wide: 1, high: 1, lean: 0, reach: 1, alpha: 1 };
 
 /** How far the strongest wind leans a parachute, in radians, and the wind that leans it about three quarters of that. */
 export const LEAN_MOST = 0.3;
 const LEAN_WIND = 90;
-/** How far a parachute sways to each side, in radians, and how much it breathes, a little and more. */
-const SWAY = [0, 0.045, 0.11];
-const BREATH = [0, 0.018, 0.04];
+/** How far a parachute sways to each side, in radians, and how much it breathes: a little. */
+export const SWAY = 0.045;
+const BREATH = 0.018;
 const SWAY_SECONDS = 1.5;
 const BREATH_SECONDS = 0.8;
-/** How far a parachute tips over as it sinks together, in radians. */
-const TIP = 1.05;
 
 const ease = (t: number) => t * t * (3 - 2 * t);
 
 /**
- * How a parachute is held: it opens from a narrow bundle and fills past its size for a moment, breathes and sways at
- * a pace of its own, leans with the wind, and after the landing either tips over to the side it leaned to, goes
- * slack and fades, or is pulled into the tank. With less motion asked for it neither sways nor tips: it only fades in and out.
+ * How a parachute is held: it opens from a narrow bundle and fills past its size for a moment, breathes and sways a
+ * little at a pace of its own and leans with the wind. After the landing the tank pulls the lines in: the canopy is
+ * drawn together, comes down to the top of the tank and goes into it. With less motion asked for it neither sways
+ * nor leans: it only fades in and out.
  *
+ * @param time The clock of the parachutes (`Parachutes`), in seconds.
  * @param wind The wind as it is shown, which follows a change smoothly.
  */
-export function poseOf(
-  chute: Chute,
-  id: number,
-  time: number,
-  wind: number,
-  motion: ParachuteMotion,
-  soft = false
-): Pose {
+export function poseOf(chute: Chute, id: number, time: number, wind: number, soft = false): Pose {
   const age = Math.max(0, time - chute.opened);
   const pose = { ...STILL };
   if (soft) {
-    if (motion.opens) pose.alpha = Math.min(1, age / SOFT_TIME);
+    pose.alpha = Math.min(1, age / SOFT_TIME);
     if (chute.landed !== undefined) pose.alpha *= Math.max(0, 1 - (time - chute.landed) / SOFT_TIME);
     return pose;
   }
-  const open = motion.opens ? Math.min(1, age / OPEN_TIME) : 1;
+  const open = Math.min(1, age / OPEN_TIME);
   if (open < 1) {
     // Past its size and back, as the air fills it
     const filled = 1 + 2.2 * (open - 1) ** 3 + 1.2 * (open - 1) ** 2;
@@ -401,34 +339,23 @@ export function poseOf(
   }
   const phase = id * 2.4;
   const settled = Math.min(1, age / 0.4);
-  const breath = BREATH[motion.sway] * settled * Math.sin((2 * Math.PI * age) / BREATH_SECONDS + phase);
+  const breath = BREATH * settled * Math.sin((2 * Math.PI * age) / BREATH_SECONDS + phase);
   pose.wide *= 1 + breath;
   pose.high *= 1 - 1.4 * breath;
   const sway =
-    SWAY[motion.sway] *
+    SWAY *
     settled *
     (Math.sin((2 * Math.PI * age) / SWAY_SECONDS + phase) + 0.3 * Math.sin((2 * Math.PI * age) / 0.62 + phase * 1.7));
-  const leant = motion.leans ? LEAN_MOST * Math.tanh(wind / LEAN_WIND) * ease(open) : 0;
-  pose.lean = leant + sway;
-  if (chute.landed !== undefined && motion.landing === "pulled") {
-    // The tank pulls the lines in: the canopy is drawn together, comes down to the top of the tank and goes into it
+  pose.lean = LEAN_MOST * Math.tanh(wind / LEAN_WIND) * ease(open) + sway;
+  if (chute.landed !== undefined) {
     const pulled = Math.min(1, (time - chute.landed) / PULL_TIME);
     pose.lean *= 1 - ease(pulled);
     pose.reach *= 1 - pulled ** 1.5;
     pose.wide *= 1 - 0.88 * ease(Math.min(1, pulled * 1.25));
+    // The cloth stands up as it is drawn together, and is flat when it goes in
     pose.high *=
       1 + 0.5 * Math.sin(Math.PI * Math.min(1, pulled * 1.4)) - 0.75 * ease(Math.max(0, (pulled - 0.6) / 0.4));
     pose.alpha = 1 - Math.max(0, (pulled - 0.85) / 0.15);
-  } else if (chute.landed !== undefined) {
-    const sunk = Math.min(1, (time - chute.landed) / SINK_TIME);
-    // To the side it leaned to, or with no wind each tank to a side of its own
-    const side = Math.abs(leant) > 0.02 ? Math.sign(leant) : id % 2 === 0 ? 1 : -1;
-    pose.lean += side * TIP * sunk ** 1.6;
-    pose.high *= 1 - 0.62 * ease(sunk);
-    pose.wide *= 1 - 0.18 * sunk;
-    pose.reach *= 1 - 0.3 * ease(sunk);
-    pose.slack = sunk;
-    pose.alpha = 1 - ease(Math.max(0, (sunk - 0.5) / 0.5));
   }
   return pose;
 }
@@ -440,25 +367,22 @@ function sizeOn(context: CanvasRenderingContext2D) {
 }
 
 /**
- * Where the lines meet the hem, against the middle of the hem: to the right, down, and whether on the far side.
- * Three as in the original, from the tips and the middle of the front, or one from each seam all the way round.
+ * Where the lines meet the hem, against the middle of the hem: to the right, down, and whether on the far side. One
+ * from each seam all the way round, where the original has three: our own.
  */
-export function lineEnds(style: ParachuteStyle): { x: number; y: number; far: boolean }[] {
-  const { gores, tilt } = CANOPIES[style.look];
+export function lineEnds(): { x: number; y: number; far: boolean }[] {
   const rim = RADIUS * Math.sin(SKIRT);
-  const every = Array.from({ length: 2 * gores }, (_, k) => {
-    const phi = -Math.PI / 2 + (k * Math.PI) / gores;
-    const far = Math.cos(phi) < -1e-9;
-    return { x: rim * Math.sin(phi), y: -rim * Math.cos(phi) * Math.sin(tilt), far, k };
+  return Array.from({ length: 2 * GORES }, (_, k) => {
+    const phi = -Math.PI / 2 + (k * Math.PI) / GORES;
+    return { x: rim * Math.sin(phi), y: -rim * Math.cos(phi) * Math.sin(TILT), far: Math.cos(phi) < -1e-9 };
   });
-  // Seen from the side the far lines are behind the near ones
-  const seen = every.filter((end) => !end.far || tilt > 0);
-  if (style.lines === "seams") return seen;
-  return seen.filter(({ k }) => k === 0 || k === gores || k === gores / 2);
 }
 
+/** How thick a line is, in pixels of the field. */
+const LINE = 0.32;
+
 /**
- * Draws the parachute of a tank: the lines from the top of the tank to the hem, and the canopy over them.
+ * Draws the parachute of a tank: the lines from the top of the tank to the hem, and the canopy over the far ones.
  *
  * @param x The middle of the tank.
  * @param y The top of its body, where the lines meet.
@@ -469,36 +393,32 @@ export function drawParachute(
   x: number,
   y: number,
   color: string,
-  style: ParachuteStyle,
   pose: Pose = STILL,
   sky?: Sky
 ) {
   if (pose.alpha <= 0) return;
   const scale = sizeOn(context);
-  const made = picture(style, color, scale, sky);
+  const made = picture(color, scale, sky);
   const hang = (PARACHUTE_HEIGHT - CANOPY_HEIGHT) * pose.reach;
-  const ends = lineEnds(style).map((end) => ({ ...end, x: end.x * pose.wide, y: end.y * pose.high - hang }));
+  const ends = lineEnds().map((end) => ({ ...end, x: end.x * pose.wide, y: end.y * pose.high - hang }));
   context.save();
   context.translate(x, y);
   context.rotate(pose.lean);
   context.globalAlpha *= pose.alpha;
   context.lineCap = "round";
-  const thick = style.lines === "three" ? 0.55 : 0.32;
   const lines = (far: boolean) => {
-    const some = ends.filter((end) => end.far === far);
     // A thin dark line under each, so that it is seen on a light sky too
     for (const [stroke, width] of [
-      [`rgba(20, 24, 34, ${far ? 0.1 : 0.22})`, thick + 0.4],
-      [`rgba(226, 226, 216, ${far ? 0.45 : 0.9})`, thick]
+      [`rgba(20, 24, 34, ${far ? 0.1 : 0.22})`, LINE + 0.4],
+      [`rgba(226, 226, 216, ${far ? 0.45 : 0.9})`, LINE]
     ] as const) {
       context.strokeStyle = stroke;
       context.lineWidth = Math.max(width, 0.7 / scale);
       context.beginPath();
-      for (const end of some) {
+      for (const end of ends) {
+        if (end.far !== far) continue;
         context.moveTo(0, 0);
-        // A slack line hangs in a bow
-        const bow = pose.slack * 0.32 * Math.hypot(end.x, end.y);
-        context.quadraticCurveTo(end.x / 2 - Math.sign(end.x || 1) * bow * 0.3, end.y / 2 + bow, end.x, end.y);
+        context.lineTo(end.x, end.y);
       }
       context.stroke();
     }
@@ -514,16 +434,4 @@ export function drawParachute(
   }
   lines(false);
   context.restore();
-}
-
-/**
- * A parachute on trial (issue 312, the page #/parachutes): its look, or that of now, and how it moves. The page can
- * slow the fall down, and hold tanks in the air under their parachutes.
- */
-export interface ParachuteTrial extends Omit<ParachuteStyle, "look">, ParachuteMotion {
-  look: CanopyLook | "now";
-  /** How fast the time of the field goes: 1 is as in the game. */
-  speed?: number;
-  /** The tanks that hang in the air under a parachute without coming down. */
-  hang?: ReadonlySet<number>;
 }

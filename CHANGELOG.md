@@ -12,6 +12,19 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.114.0 – 2026-12-15
+
+### Changed
+
+- The parachute of a tank is cloth in the air: a round canopy with every other gore in the colour of the player, and a thin line from each seam.
+- It opens when the fall begins, sways a little, leans with the wind, and the tank pulls it in after the landing.
+
+## 0.113.0 – 2026-12-15
+
+### Added
+
+- A destroyed tank catches fire, breaks up in its explosion and leaves a burning wreck of its own type: plates fly off it or its turret is blown away, and what is left is burnt out, blown open or fallen in. It burns for 11 seconds and smokes for a while after. Wrecks do not stop a shot, as before.
+
 ## 0.112.0 – 2026-12-15
 
 ### Changed

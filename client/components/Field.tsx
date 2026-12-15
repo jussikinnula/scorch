@@ -46,6 +46,7 @@ import { drawFlames, LINGER } from "./flames";
 import { materialPicture } from "./materialPicture";
 import { dirtColor, drawScenery } from "./Scenery";
 import { drawBlast, lingerOf, prepareBlasts } from "./blasts";
+import { Dead, drawBehindWrecks, drawDead, drawWreckFires, followDead, isWreck, prepareDead } from "./wrecks";
 import { auroraOf, drawAurora, drawAuroraHaze } from "./aurora";
 import { drawSkyMotion } from "./skyBodies";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
@@ -55,17 +56,7 @@ import { lightUp } from "./skyLight";
 import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
 import { drawSmokes, followSmoke, hasBlownSmoke, smokeColor, SmokeSource } from "./smoke";
 import { followSkyWind, SkyWindFollow } from "./skyWind";
-import {
-  CANOPY_HEIGHT,
-  drawParachute as drawClothParachute,
-  followParachutes,
-  noParachutes,
-  PARACHUTE_HEIGHT,
-  PARACHUTE_WIDTH,
-  Parachutes,
-  ParachuteTrial,
-  poseOf
-} from "./parachute";
+import { drawParachute, followParachutes, noParachutes, PARACHUTE_HEIGHT, Parachutes, poseOf } from "./parachute";
 import { drawThinClouds, hasThinClouds } from "./thinClouds";
 import { windText } from "./Wind";
 import { Bubbles } from "../hooks/useBubbles";
@@ -486,8 +477,6 @@ interface Props {
    * system: the field is then something to point at.
    */
   onPoint?: (point: FieldPoint) => void;
-  /** A parachute on trial (issue 312, the page #/parachutes). The game gives none, and draws them as before. */
-  parachuteTrial?: ParachuteTrial;
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -888,37 +877,8 @@ export function deflectorBars(tank: Pick<TankState, "x" | "y" | "width">) {
   });
 }
 
-/** How large a parachute is: see parachute.ts, where the parachutes on trial are drawn (issue 312). */
+/** How high a parachute stands over a tank: see parachute.ts, where the parachutes are drawn. */
 export { PARACHUTE_HEIGHT };
-
-/**
- * The parachute of a tank that comes down under one: of the shape of that of the original, a white
- * canopy with three lines to the top of the tank, but drawn smooth as the tanks of SCORCH are, not in
- * the pixels of the original.
- */
-export function drawFlatParachute(context: CanvasRenderingContext2D, tank: Pick<TankState, "x" | "y">) {
-  const half = PARACHUTE_WIDTH / 2;
-  const bottom = tank.y - TANK_HEIGHT;
-  const top = bottom - PARACHUTE_HEIGHT;
-  const edge = top + CANOPY_HEIGHT;
-  // The lines, from the tips and the middle of the canopy to the top of the tank
-  context.strokeStyle = "rgba(255, 255, 255, 0.85)";
-  context.lineWidth = 1.25;
-  context.lineCap = "round";
-  context.beginPath();
-  for (const x of [-half + 1.5, 0, half - 1.5]) {
-    context.moveTo(tank.x + x, edge - (x === 0 ? 2 : 0));
-    context.lineTo(tank.x, bottom);
-  }
-  context.stroke();
-  // The canopy: a dome whose lower edge rises in the middle
-  context.fillStyle = "#fff";
-  context.beginPath();
-  context.moveTo(tank.x - half, edge);
-  context.bezierCurveTo(tank.x - half, top - 2, tank.x + half, top - 2, tank.x + half, edge);
-  context.quadraticCurveTo(tank.x, edge - 5, tank.x - half, edge);
-  context.fill();
-}
 
 /** How large the emblem is before the name of a tank: about as high as its capital letters, and clear of the bar under the name. */
 const EMBLEM_LABEL = 15;
@@ -1244,6 +1204,9 @@ function drawTeamPower(
   context.restore();
 }
 
+/** How long the field has to go undrawn for what was destroyed in between to be an old wreck, in milliseconds. */
+const UNSEEN = 2000;
+
 function drawTanks(
   context: CanvasRenderingContext2D,
   field: FieldState,
@@ -1256,21 +1219,14 @@ function drawTanks(
   actual?: ReadonlyMap<number, number>,
   bites?: ReadonlyMap<number, number>,
   allowance?: Allowance,
-  cloth?: { trial: ParachuteTrial; seen: Parachutes; wind: number; soft: boolean }
+  dead?: ReadonlyMap<number, Dead>,
+  cloth?: { seen: Parachutes; wind: number; soft: boolean }
 ) {
   for (const tank of field.tanks) {
     const player = players.find((candidate) => candidate.id === tank.id);
-    if (tank.energy <= 0) {
-      // A destroyed tank is a wreck: a dark heap with no turret, as wide as the tank was
-      const width = widthOf(tank);
-      context.fillStyle = "#2a2a30";
-      context.beginPath();
-      context.moveTo(tank.x - width / 2, tank.y);
-      context.lineTo(tank.x - width / 3, tank.y - TANK_HEIGHT / 2);
-      context.lineTo(tank.x - 2, tank.y - TANK_HEIGHT / 3);
-      context.lineTo(tank.x + width / 4, tank.y - TANK_HEIGHT * 0.7);
-      context.lineTo(tank.x + width / 2, tank.y);
-      context.fill();
+    const one = dead?.get(tank.id);
+    if (one && isWreck(one, now)) {
+      drawDead(context, tank, player?.tank ?? DEFAULT_TANK, playerColor(tank.id), one, allowance);
       if (player) drawLabel(context, player, teams, tank.x, tank.y - TANK_HEIGHT - 6, true);
       continue;
     }
@@ -1325,12 +1281,12 @@ function drawTanks(
       (inside) => drawDents(inside, type, tank.x, tank.y, color, tank.angle, dents),
       allowance
     );
-    const chute = cloth && cloth.trial.look !== "now" ? cloth.seen.of.get(tank.id) : undefined;
-    if (cloth && chute && cloth.trial.look !== "now") {
-      const pose = poseOf(chute, tank.id, cloth.seen.time, cloth.wind, cloth.trial, cloth.soft);
-      const style = { ...cloth.trial, look: cloth.trial.look };
-      drawClothParachute(context, tank.x, tank.y - TANK_HEIGHT, color, style, pose, field.scenery?.sky);
-    } else if (hangs) drawFlatParachute(context, tank);
+    // The parachute, while the tank hangs under it and for the moment in which the tank pulls it in (parachute.ts)
+    const chute = cloth?.seen.of.get(tank.id);
+    if (cloth && chute) {
+      const pose = poseOf(chute, tank.id, cloth.seen.time, cloth.wind, cloth.soft);
+      drawParachute(context, tank.x, tank.y - TANK_HEIGHT, color, pose, field.scenery?.sky);
+    }
 
     // The name of the player over the tank: the original has none, but on a shared screen it tells
     // whose tank is whose
@@ -2051,8 +2007,7 @@ export default function Field({
   teams = false,
   cast = false,
   mark = null,
-  onPoint,
-  parachuteTrial
+  onPoint
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2081,13 +2036,15 @@ export default function Field({
   const followed = useRef<StormFollow | null>(null);
   const tails = useRef(new Map<number, { x: number; y: number }[]>());
   const shown = useRef(new Map<number, Shown>());
-  // The parachutes on trial that are seen, with the clock they move by
+  // The parachutes that are seen, with the clock they move by
   const chutes = useRef(noParachutes());
   // The energy that is shown for each tank, while its bar runs down
   const drained = useRef(new Map<number, number>());
   // How long ago each bar that is being bitten was bitten, in seconds
   const bites = useRef(new Map<number, number>());
   const drawnAt = useRef(performance.now());
+  // The tanks that were destroyed, of which round they are and when they were last followed (issue 299)
+  const dead = useRef<{ seed?: number; at: number; tanks: Map<number, Dead> }>({ at: 0, tanks: new Map() });
   // The flash of a nuke that is shown, or was last shown
   const flashed = useRef<Flash | null>(null);
   const { width, height } = useCanvasSize(canvas, boxed);
@@ -2105,8 +2062,7 @@ export default function Field({
     height,
     mark,
     teams,
-    cast,
-    parachuteTrial
+    cast
   });
   scene.current = {
     field,
@@ -2121,8 +2077,7 @@ export default function Field({
     height,
     mark,
     teams,
-    cast,
-    parachuteTrial
+    cast
   };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
@@ -2164,7 +2119,6 @@ export default function Field({
     const draw = () => {
       const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast } =
         scene.current;
-      const cloth = scene.current.parachuteTrial;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
         tails.current.clear();
@@ -2277,7 +2231,7 @@ export default function Field({
       flashed.current = followFlash(flashed.current, action?.explosions ?? [], now);
       drawFlash(context, flashed.current, now, field, !!still?.matches);
       // The tanks as they are shown: one whose ground went is on its way down
-      const seconds = Math.min(0.1, (now - drawnAt.current) / 1000) * (cloth?.speed ?? 1);
+      const seconds = Math.min(0.1, (now - drawnAt.current) / 1000);
       drawnAt.current = now;
       const seen = {
         ...field,
@@ -2292,14 +2246,14 @@ export default function Field({
         )
       };
       const hanging = new Set([...shown.current].filter(([, tank]) => tank.open).map(([id]) => id));
-      for (const id of cloth?.hang ?? []) hanging.add(id);
-      if (cloth)
-        followParachutes(chutes.current, hanging, seconds, cloth.look === "now" ? "gone" : cloth.landing, soft);
       // The energy each tank has, which its bar runs down to: what is between is what a hit bites off
       const actual = new Map(field.tanks.map((tank) => [tank.id, tank.energy]));
+      // The parachutes that are seen: a tank that is destroyed has none, in the air or just landed
+      const alive = new Set(field.tanks.filter((tank) => tank.energy > 0).map((tank) => tank.id));
+      followParachutes(chutes.current, hanging, alive, seconds, soft);
       // The smoke of the tanks that are hurt, under them, so that their barrels and names stay over it (issue 289)
       const smokers = seen.tanks
-        .filter((tank) => tank.energy > 0)
+        .filter((tank) => tank.energy > 0 && actual.get(tank.id)! > 0)
         .map((tank) => ({
           id: tank.id,
           x: tank.x,
@@ -2309,7 +2263,19 @@ export default function Field({
           level: smokeLevel(tank.energy / MAX_ENERGY)
         }));
       drawTankSmoke(context, smokers, Date.now() / 1000, blown.wind, field.scenery?.sky, soft);
+      // The tanks that were destroyed, by the energy they have and not by that which their bars still show
+      const typeOf = (id: number) => players.find((player) => player.id === id)?.tank ?? DEFAULT_TANK;
+      const seed = field.scenery?.seed ?? 0;
+      const gone = dead.current;
+      if (gone.seed !== seed) gone.tanks.clear();
+      // What was destroyed before the page was opened, or while its tab was hidden, is an old wreck
+      const fresh = gone.seed !== seed || now - gone.at > UNSEEN;
+      [gone.seed, gone.at] = [seed, now];
+      followDead(gone.tanks, typeOf, action ?? noAction(), field, now, fresh, soft);
+      drawBehindWrecks(context, seen.tanks, gone.tanks, typeOf, field, now, blown.wind, soft);
       // One new picture of a tank is painted in a frame, so that no frame waits for all of them
+      const allowance = { left: 1 };
+      const cloth = { seen: chutes.current, wind: blown.wind, soft };
       drawTanks(
         context,
         seen,
@@ -2321,13 +2287,17 @@ export default function Field({
         teams,
         actual,
         bites.current,
-        { left: 1 },
-        cloth && { trial: cloth, seen: chutes.current, wind: blown.wind, soft }
+        allowance,
+        gone.tanks,
+        cloth
       );
+      prepareDead(context, seen.tanks, gone.tanks, typeOf, playerColor, soft, allowance);
+      const tint = smokeColor(field.scenery?.sky);
+      drawWreckFires(context, seen.tanks, gone.tanks, typeOf, playerColor, now, 1 / layout.scale, soft, tint);
       if (teams) drawTeamPower(context, seen, players, actual, bites.current);
       const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;
       if (action) {
-        drawBurns(context, action, field.terrain, field.height, now, hasCeiling(field), !!still?.matches);
+        drawBurns(context, action, field.terrain, field.height, now, hasCeiling(field), soft);
         drawBeams(context, action, now, field, 1 / layout.scale, soft);
         drawAction(
           context,
