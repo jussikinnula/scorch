@@ -42,6 +42,8 @@ import { drawBarrels, drawTankBody } from "../tanks";
 import { dentCount, dentsOf, drawDents, drawTankSmoke, smokeLevel } from "./damage";
 import { drawFlash, Flash, followFlash } from "./nukeFlash";
 import { drawFlames, LINGER } from "./flames";
+import { materialPicture } from "./materialPicture";
+import type { MaterialChoice } from "./materials";
 import { dirtColor, dirtPicture, drawScenery } from "./Scenery";
 import { drawBlast, lingerOf } from "./blasts";
 import { auroraOf, drawAurora, drawAuroraHaze } from "./aurora";
@@ -464,6 +466,8 @@ interface Props {
   teams?: boolean;
   /** Whether the field is cast to a TV, where it fills the screen (see `edgeShown`). */
   cast?: boolean;
+  /** For the trial page of the materials of the ground (issue 305): the looks to draw the ground in. As now without. */
+  materials?: MaterialChoice;
   /** The point of the field that the player has chosen as the target of a guidance system: it is marked. */
   mark?: FieldPoint | null;
   /**
@@ -581,7 +585,14 @@ function skyLayer(field: FieldState, width: number, height: number, layout: Layo
  * Draws the sky and the terrain, which change rarely, to a canvas of their own to be copied on each redraw. Without
  * the sky, the terrain alone, so that what moves in the sky behind it can be drawn between the two.
  */
-function drawBackground(field: FieldState, width: number, height: number, layout: Layout, withSky = true) {
+function drawBackground(
+  field: FieldState,
+  width: number,
+  height: number,
+  layout: Layout,
+  withSky = true,
+  materials?: MaterialChoice
+) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -599,14 +610,17 @@ function drawBackground(field: FieldState, width: number, height: number, layout
   const dirt = sky.dirt;
 
   // The dirt is the picture of the round where there is dirt: its scanned mountain or the texture of its colour
-  const picture = field.scenery ? dirtPicture(field.scenery, field.width, field.height) : null;
+  const fine =
+    field.scenery && materials ? materialPicture(field.scenery, field.width, field.height, scale, materials) : null;
+  const picture = fine?.canvas ?? (field.scenery ? dirtPicture(field.scenery, field.width, field.height) : null);
   context.save();
   context.beginPath();
   dirtOutline(context, field.terrain, layout);
   if (picture) {
     context.clip();
-    context.imageSmoothingEnabled = false;
-    context.drawImage(picture, left, top, picture.width * scale, picture.height * scale);
+    // A picture of a material is as fine as the screen; where it is not, it is stretched smoothly
+    context.imageSmoothingEnabled = !!fine;
+    context.drawImage(picture, left, top, field.width * scale, field.height * scale);
   } else {
     context.fillStyle = dirt;
     context.fill();
@@ -2023,7 +2037,8 @@ export default function Field({
   teams = false,
   cast = false,
   mark = null,
-  onPoint
+  onPoint,
+  materials
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2034,6 +2049,10 @@ export default function Field({
     /** The terrain alone, without the sky, drawn again over the thin clouds behind it, and the top of its highest hill. */
     land: HTMLCanvasElement | null;
     highest: number;
+    /** How much of the fine picture of a material was painted when this was drawn, when, and what was chosen. */
+    painted?: number;
+    at?: number;
+    materials?: MaterialChoice;
   } | null>(null);
   // The background with the blue specks of the rain of a storm on it, and the specks that are seen
   const wetted = useRef<WetLayer | null>(null);
@@ -2071,7 +2090,8 @@ export default function Field({
     height,
     mark,
     teams,
-    cast
+    cast,
+    materials
   });
   scene.current = {
     field,
@@ -2086,7 +2106,8 @@ export default function Field({
     height,
     mark,
     teams,
-    cast
+    cast,
+    materials
   };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
@@ -2111,7 +2132,7 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast } =
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast, materials } =
         scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
@@ -2126,18 +2147,35 @@ export default function Field({
       const smoky = hasBlownSmoke(field.scenery?.sky);
       // The background is drawn again only when the terrain or the size of the window has changed
       const drawn = background.current;
-      if (!drawn || drawn.of !== field.terrain || drawn.width !== width || drawn.height !== height) {
+      // A material is painted finely piece by piece: the background follows it a few times a second
+      const fine =
+        materials && field.scenery
+          ? materialPicture(field.scenery, field.width, field.height, layout.scale, materials)
+          : null;
+      const finer =
+        !!fine && !!drawn && drawn.painted !== fine.version && (fine.done || performance.now() - (drawn.at ?? 0) > 250);
+      if (
+        !drawn ||
+        drawn.of !== field.terrain ||
+        drawn.width !== width ||
+        drawn.height !== height ||
+        drawn.materials !== materials ||
+        finer
+      ) {
         background.current = {
           of: field.terrain,
           width,
           height,
-          picture: drawBackground(field, width, height, layout),
+          picture: drawBackground(field, width, height, layout, true, materials),
           land: null,
-          highest: Math.min(...field.terrain.map((column) => column[0] ?? field.height))
+          highest: Math.min(...field.terrain.map((column) => column[0] ?? field.height)),
+          painted: fine?.version,
+          at: performance.now(),
+          materials
         };
       }
       if (cloudy && !background.current!.land)
-        background.current!.land = drawBackground(field, width, height, layout, false);
+        background.current!.land = drawBackground(field, width, height, layout, false, materials);
 
       const now = performance.now();
       const soft = !!still?.matches;
