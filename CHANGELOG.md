@@ -12,6 +12,21 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.115.0 – 2026-12-15
+
+### Added
+
+- A tank that blows up is heard: its steel tears, buckles, booms or splinters with nuts and bolts raining down, and no two tanks in a row sound alike.
+- The plates and the turret that fly off clatter when they land.
+
+### Changed
+
+- When the energy of a tank runs out, its steel creaks tighter and tighter until it bursts, instead of a buzz that sinks.
+
+### Fixed
+
+- A destroyed tank is no longer heard to fire a shot just before it blows up.
+
 ## 0.114.0 – 2026-12-15
 
 ### Changed

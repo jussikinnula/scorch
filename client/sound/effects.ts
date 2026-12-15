@@ -1,7 +1,9 @@
 import type { TankType } from "../../shared/protocol";
+import { drawApart, jitter } from "./chance";
 import { ENGINE_RELEASE, makeEngine } from "./engine";
 import type { LaunchSound } from "./events";
 import type { Bus } from "./mixer";
+import { blowUp, Breakup, land, Landing, makeSteel, Steel, strain } from "./wreck";
 
 /**
  * The sound effects, made in the browser: a sound for a shot by the sort of the weapon, a rumble for
@@ -122,11 +124,15 @@ const CLANG_TONES: readonly (readonly [number, number])[] = [
 const CLANG_LEVEL = 0.5;
 /** A hit that takes this much energy or more clangs the loudest and the longest. */
 const CLANG_FULL = 50;
-
-/** A factor of 1, more or less by at most a share, by chance: so that a sound is not the same every time. */
-export function jitter(share: number, random: () => number = Math.random) {
-  return 1 + (random() * 2 - 1) * share;
-}
+/** How large the explosion of a tank is that goes up in nothing of its own, in pixels: as large as its ball of fire is drawn. */
+const TANK_BLAST = 17;
+/** How long the steel of a tank creaks before it blows up, in seconds: until just before it, 1.2 seconds (DEATH_DELAY). */
+const STRAIN_TIME = 1.15;
+/** Tanks that blow up, and parts that land, so soon after each other that each is softer than the one before, in milliseconds. */
+const BLOWS_TOGETHER = 900;
+const LANDS_TOGETHER = 400;
+/** The least time between two parts that are heard to land, in milliseconds. */
+const LAND_GAP = 28;
 
 /**
  * The pitch of a shield as a share of that of an ordinary Shield (100): the stronger it is, the lower, from a Mag
@@ -140,19 +146,6 @@ export function shieldPitch(strength: number) {
 interface Swell {
   attack?: number;
   held?: number;
-}
-
-/**
- * Draws one of a number of steps in order, by chance, but none nearer than this to the one drawn before: so that two
- * in a row are never alike.
- *
- * @param before The step that was drawn before, or null when none was.
- */
-export function drawApart(count: number, before: number | null, apart = 1, random: () => number = Math.random) {
-  const left = Array.from({ length: count }, (_, step) => step).filter(
-    (step) => before === null || Math.abs(step - before) >= apart
-  );
-  return left[Math.min(left.length - 1, Math.floor(random() * left.length))];
 }
 
 type AudioContextClass = typeof AudioContext;
@@ -255,6 +248,11 @@ export class Effects {
   private driver: TankType = "tank";
   /** How bright and how long the last explosion was, as steps of BLAST_BRIGHT and BLAST_LONG: the next one is not near it. */
   private blast: { bright: number; long: number } | null = null;
+  /** The steel of the tanks that blow up, what the last of them sounded like, and when tanks blew up and parts landed. */
+  private steel: Steel | null = null;
+  private broke: Breakup | null = null;
+  private blows: number[] = [];
+  private lands: number[] = [];
 
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
@@ -350,15 +348,58 @@ export class Effects {
     this.rumble(context, out, 500, 100, now + long, 0.12, 0.25 + 0.25 * size);
   }
 
-  /** A tank is destroyed: a crunch and a buzz that sinks. The explosion of the tank comes a moment later. */
+  /** The energy of a tank runs out: a crunch, and its steel creaks tighter and tighter until it blows up (`tankBlows`). */
   destroyed() {
     if (this.often("destroyed")) return;
     const audio = this.audio();
-    if (!audio) return;
+    if (!audio || !this.noise) return;
+    this.steel ??= makeSteel(audio.context);
+    strain(audio.context, audio.out, this.noise, this.steel, STRAIN_TIME);
+  }
+
+  /**
+   * A destroyed tank is seen to blow up: its steel breaks, in two of four ways drawn by chance, and unlike that of the tank
+   * before it. It is told by what shows the field (`followDead`). Tanks that blow up at once are one.
+   *
+   * @param ball Whether it has a ball of fire of its own, as what it goes up in has none: then it bangs too.
+   * @param seen Whether what flies is seen, and told as it lands. With less motion asked for it is not, and lands by chance.
+   */
+  tankBlows({ ball, plates, turret, seen }: { ball: boolean; plates: number; turret: boolean; seen: boolean }) {
+    if (this.often("tank-blows")) return;
+    const audio = this.audio();
+    if (!audio || !this.noise) return;
     const { context, out } = audio;
-    const now = context.currentTime;
-    this.rumble(context, out, 3000, 200, now, 0.25, 0.6);
-    this.tone(context, out, "square", 220, 40, now, 0.45, 0.25);
+    if (ball) this.explode(TANK_BLAST);
+    this.steel ??= makeSteel(context);
+    const share = this.together(this.blows, BLOWS_TOGETHER, 1);
+    this.broke = blowUp(context, out, this.noise, this.steel, this.broke, share);
+    if (seen) return;
+    for (let part = 0; part < plates + (turret ? 1 : 0); part++) {
+      const landing = { turret: part === plates, size: Math.random(), hard: 0.5 + 0.5 * Math.random(), first: true };
+      const at = context.currentTime + 0.6 + 0.6 * Math.random();
+      land(context, out, this.noise, this.steel, landing, share, at);
+    }
+  }
+
+  /** A plate or a turret of a tank that blew up comes down on the ground: it clatters, the harder the louder. */
+  partLands(landing: Landing) {
+    if (!this.enabled) return;
+    const last = this.lands[this.lands.length - 1] ?? -Infinity;
+    if (!landing.turret && performance.now() - last < LAND_GAP) return;
+    const audio = this.audio();
+    if (!audio || !this.noise) return;
+    this.steel ??= makeSteel(audio.context);
+    const share = this.together(this.lands, LANDS_TOGETHER, 0.5);
+    land(audio.context, audio.out, this.noise, this.steel, landing, share);
+  }
+
+  /** How loud one more of a sound is, from 0 to 1: the more of them there were just now, the softer. It counts as made now. */
+  private together(made: number[], within: number, softer: number) {
+    const now = performance.now();
+    while (made.length > 0 && now - made[0] > within) made.shift();
+    const share = 1 / (1 + softer * made.length);
+    made.push(now);
+    return share;
   }
 
   /**

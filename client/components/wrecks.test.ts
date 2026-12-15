@@ -116,6 +116,65 @@ describe("what flew from a tank", () => {
   });
 });
 
+describe("what is heard of a tank that blows up", () => {
+  /** Follows a tank from its end until everything lies, at so many frames a second, and tells what was heard and when. */
+  const listen = (blow: End["blow"], { soft = false, fresh = false, hidden = false, own = false } = {}) => {
+    const dead = new Map<number, Dead>();
+    const heard: { at: number; what: unknown }[] = [];
+    let now = 1000;
+    const sounds = {
+      tankBlows: vi.fn((what: unknown) => void heard.push({ at: now, what })),
+      partLands: vi.fn((what: unknown) => void heard.push({ at: now, what }))
+    };
+    const field = { ...fieldOf(tankAt(100)), scenery: { sky: "plain", ground: "earth", seed: seedOf(blow) } as const };
+    const action = noAction();
+    const at = 1000 + DELAY;
+    for (; now < 6000; now += 16) {
+      if (own && now >= at && action.explosions.length === 0)
+        action.explosions.push({ x: 100, y: 94, radius: 30, weapon: "missile", at });
+      // A hidden tab draws nothing from before the tank blows up until all that flew from it lies
+      if (hidden && now > 1100 && now < 5000) continue;
+      followDead(dead, () => "tank", action, field, now, fresh && now === 1000, soft, sounds);
+    }
+    return { ...sounds, heard };
+  };
+
+  it.each(["drop", "plates", "turret"] as const)(
+    "is told once as it is seen, and then each part that lands (%s)",
+    (blow) => {
+      const { tankBlows, partLands, heard } = listen(blow, { own: true });
+      expect(tankBlows).toHaveBeenCalledTimes(1);
+      const plates = { drop: 2, plates: 6, turret: 3 }[blow];
+      expect(tankBlows).toHaveBeenCalledWith({ ball: false, plates, turret: blow === "turret", seen: true });
+      expect(heard[0].at).toBeGreaterThanOrEqual(1000 + DELAY);
+      expect(heard[0].at).toBeLessThan(1000 + DELAY + 32);
+      expect(partLands.mock.calls.length).toBeGreaterThanOrEqual(plates);
+      const turrets = partLands.mock.calls.filter(([landing]) => (landing as { turret: boolean }).turret).length;
+      expect(turrets > 0).toBe(blow === "turret");
+      // They fly for a moment before they land
+      expect(heard[1].at).toBeGreaterThan(heard[0].at + 100);
+    }
+  );
+
+  it("has a bang of its own when nothing else goes off", () => {
+    expect(listen("drop").tankBlows).toHaveBeenCalledWith(expect.objectContaining({ ball: true }));
+  });
+
+  it("is only the blow-up when less motion is asked for, as nothing is seen to land", () => {
+    const { tankBlows, partLands } = listen("plates", { soft: true });
+    expect(tankBlows).toHaveBeenCalledWith({ ball: true, plates: 6, turret: false, seen: false });
+    expect(partLands).not.toHaveBeenCalled();
+  });
+
+  it("is nothing for a wreck that was there when the page was opened, nor long after it in a tab that was hidden", () => {
+    for (const how of [{ fresh: true }, { hidden: true, own: true }]) {
+      const { tankBlows, partLands } = listen("turret", how);
+      expect(tankBlows).not.toHaveBeenCalled();
+      expect(partLands).not.toHaveBeenCalled();
+    }
+  });
+});
+
 describe("a destroyed tank", () => {
   it("blows up with its own explosion, and needs no other fire when that is one", () => {
     const dead = new Map<number, Dead>();

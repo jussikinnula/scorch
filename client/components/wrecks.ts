@@ -204,8 +204,17 @@ const STEEP = 6;
 /** What flies moves in steps of this many seconds, the same on a slow screen as on a fast one. */
 export const BIT_STEP = 1 / 240;
 
-/** Moves what flies on by a number of steps: it falls, bounces a little, and then lies on the ground and goes down with it. */
-export function moveBits(bits: Bit[], steps: number, field: Ground) {
+/**
+ * Moves what flies on by a number of steps: it falls, bounces a little, and then lies on the ground and goes down with it.
+ *
+ * @param landed Told each time something comes down on the ground: how fast, in pixels a second, and whether it lies then.
+ */
+export function moveBits(
+  bits: Bit[],
+  steps: number,
+  field: Ground,
+  landed?: (bit: Bit, speed: number, lies: boolean) => void
+) {
   for (const bit of bits) {
     for (let step = 0; step < steps && bit.rests !== field.terrain; step++) {
       const from = bit.x;
@@ -235,6 +244,7 @@ export function moveBits(bits: Bit[], steps: number, field: Ground) {
         continue;
       }
       bit.y = floor;
+      if (!bit.lies) landed?.(bit, Math.abs(bit.vy), Math.abs(bit.vy) < 70);
       if (bit.lies || Math.abs(bit.vy) < 70) {
         if (bit.lies && Math.abs(Math.sin(bit.turned - lean)) < 0.001) bit.rests = field.terrain;
         bit.lies = true;
@@ -248,6 +258,17 @@ export function moveBits(bits: Bit[], steps: number, field: Ground) {
   }
 }
 
+/** How hard something has to land to be heard as hard as can be, in pixels a second. */
+const HARDEST = 190;
+/** What happened longer ago than this is not heard any more, as after a tab was hidden, in milliseconds. */
+const TOO_LATE = 250;
+
+/** What is heard of the tanks that blow up, at the moment it is seen (`Effects`). */
+export interface WreckSounds {
+  tankBlows(blow: { ball: boolean; plates: number; turret: boolean; seen: boolean }): void;
+  partLands(landing: { turret: boolean; size: number; hard: number; first: boolean }): void;
+}
+
 /** How long everything that flies is at rest after, in steps. */
 const AT_REST = 6 / BIT_STEP;
 
@@ -257,6 +278,7 @@ const AT_REST = 6 / BIT_STEP;
  * @param dead What was followed at the last frame, by the id of the tank. It is brought up to date.
  * @param field The field, with the energy the tanks have and not that which their bars still show.
  * @param fresh Whether the field was not seen just before: what is destroyed in it now was so already.
+ * @param sounds Told when a tank blows up and when what flew from it lands.
  */
 export function followDead(
   dead: Map<number, Dead>,
@@ -265,7 +287,8 @@ export function followDead(
   field: FieldState,
   now: number,
   fresh: boolean,
-  soft: boolean
+  soft: boolean,
+  sounds?: WreckSounds
 ) {
   const seed = field.scenery?.seed ?? 0;
   const bits = (tank: TankState, { blow }: End) => bitsOf(blow, tank, typeOf(tank.id), seed, soft, field);
@@ -293,11 +316,26 @@ export function followDead(
       if (one.blew !== null) {
         one.bits = bits(tank, one.end);
         one.at = one.blew;
+        if (now - one.blew < TOO_LATE) {
+          const turret = one.end.blow === "turret";
+          const plates = PLATES[one.end.blow];
+          sounds?.tankBlows({ ball: one.ball, plates, turret, seen: one.bits.length > 0 });
+        }
       }
     }
     one.buried ||= one.blew !== null && isBuried(tank, field);
     const steps = Math.max(0, Math.floor((now - one.at) / 1000 / BIT_STEP));
-    moveBits(one.bits, Math.min(steps, AT_REST), field);
+    const heard =
+      sounds && now - one.at < TOO_LATE
+        ? (bit: Bit, speed: number, lies: boolean) =>
+            sounds.partLands({
+              turret: bit.turret,
+              size: clamp((bit.size - 1.7) / 1.6),
+              hard: clamp(speed / HARDEST),
+              first: !lies
+            })
+        : undefined;
+    moveBits(one.bits, Math.min(steps, AT_REST), field, heard);
     one.at += steps * BIT_STEP * 1000;
   }
 }

@@ -3,7 +3,15 @@ import { describe, expect, it, vi } from "vitest";
 
 import { defaultSettings, RoomState, ServerMessage, SHOTS_INTERVAL } from "../../shared/protocol";
 import { createField } from "../../shared/sim/field";
-import { EXPLOSION_GROWTH, explosionTime, funkyFlight, funkyUp, SPEED_PER_POWER } from "../../shared/sim/shots";
+import {
+  DEATH_KINDS,
+  deathShot,
+  EXPLOSION_GROWTH,
+  explosionTime,
+  funkyFlight,
+  funkyUp,
+  SPEED_PER_POWER
+} from "../../shared/sim/shots";
 import { noAction, traceLook } from "../components/Field";
 import { Api } from "./useApiConnection";
 import { useFieldView } from "./useFieldView";
@@ -510,6 +518,45 @@ describe("useFieldView", () => {
     expect(traceLook(traces.get(3)!, 1)).toEqual(thin);
     // On a big screen it follows the pixel of the original as the others do
     expect(traceLook(traces.get(3)!, 3)).toEqual(traceLook(traces.get(1)!, 3));
+  });
+
+  it("does not hear the explosion of a destroyed tank as a shot that is fired and lands", () => {
+    for (const { death, weapon } of DEATH_KINDS) {
+      let receive: (message: ServerMessage) => void = () => {};
+      const api: Api = {
+        connected: true,
+        mismatch: null,
+        send: () => true,
+        subscribe: (listener) => {
+          receive = listener;
+          return () => {};
+        }
+      };
+      const field = createField([0, 1], () => 0.5, 0, "none");
+      const view = renderHook(() => useFieldView(api, "test"));
+      const [tank, other] = field.tanks;
+      const dead = [{ ...tank, energy: 0 }, other];
+      act(() => {
+        receive({ type: "field", field });
+        receive({ type: "shots", shots: [] });
+        receive({ type: "terrain", changes: [], tanks: dead });
+      });
+      Object.values(heard).forEach((sound) => sound.mockClear());
+      // The server tells the explosion once, as a projectile in the middle of its tank, before it goes off
+      const { id, x, y } = deathShot(tank, 1, 7);
+      act(() => receive({ type: "shots", shots: [{ id, owner: 1, weapon, x, y }] }));
+      act(() => receive({ type: "shots", shots: [] }));
+      expect([death, heard.launch.mock.calls, heard.click.mock.calls]).toEqual([death, [], []]);
+      expect(heard.flight).toHaveBeenLastCalledWith(null);
+      expect(heard.flight.mock.calls.every(([pitch]) => pitch === null)).toBe(true);
+      // A shot of the tank that is left is heard as before
+      const shot = { id: 8, owner: 1, weapon: "missile", x: other.x, y: other.y - 20 };
+      act(() => receive({ type: "shots", shots: [shot] }));
+      expect(heard.launch).toHaveBeenCalledWith("shot");
+      act(() => receive({ type: "shots", shots: [] }));
+      expect(heard.click).toHaveBeenCalledTimes(1);
+      view.unmount();
+    }
   });
 
   it("hears a roller roll and a digger dig while they are on the ground, and silences them when the round is over or the view is left", () => {

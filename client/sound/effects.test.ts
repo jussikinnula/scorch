@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { canMove, PLAYER_TANK_TYPES } from "../../shared/protocol";
-import { drawApart, Effects, jitter, shieldPitch } from "./effects";
+import { drawApart, jitter } from "./chance";
+import { Effects, shieldPitch } from "./effects";
 
 /** A value of a node of the sound, which only remembers what it was told. */
 const param = () => ({
@@ -19,6 +20,7 @@ const node = () => {
     loop: false,
     buffer: null as unknown,
     frequency: param(),
+    playbackRate: param(),
     gain: param(),
     Q: param(),
     delayTime: param(),
@@ -114,8 +116,61 @@ describe("the sound effects", () => {
     effects.shieldUp(100);
     effects.shieldDown(100);
     effects.battery();
+    effects.tankBlows({ ball: true, plates: 2, turret: true, seen: false });
+    effects.partLands({ turret: true, size: 1, hard: 1, first: true });
     expect(FakeContext.oscillators).toHaveLength(0);
     expect(FakeContext.sources).toHaveLength(0);
+  });
+
+  it("break the steel of a tank that blows up, with a bang when nothing else bangs", () => {
+    const effects = new Effects();
+    effects.setEnabled(true);
+    const explode = vi.spyOn(effects, "explode");
+    effects.tankBlows({ ball: false, plates: 2, turret: false, seen: true });
+    expect(explode).not.toHaveBeenCalled();
+    const one = FakeContext.sources.length;
+    expect(one).toBeGreaterThan(3);
+    // Several at the same moment are one
+    effects.tankBlows({ ball: true, plates: 2, turret: false, seen: true });
+    expect(FakeContext.sources).toHaveLength(one);
+    clock += 1000;
+    effects.tankBlows({ ball: true, plates: 2, turret: false, seen: true });
+    expect(explode).toHaveBeenCalledTimes(1);
+  });
+
+  it("land what flies from a tank by chance when it is not seen to land", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    const made = (seen: boolean) => {
+      FakeContext.sources = [];
+      const effects = new Effects();
+      effects.setEnabled(true);
+      effects.tankBlows({ ball: false, plates: 6, turret: true, seen });
+      return FakeContext.sources.length;
+    };
+    expect(made(false)).toBeGreaterThanOrEqual(made(true) + 7);
+  });
+
+  it("clatter softer the more lands together, and not for two plates at the same moment", () => {
+    const effects = new Effects();
+    effects.setEnabled(true);
+    const plate = { turret: false, size: 0.5, hard: 1, first: true };
+    const land = (landing = plate) => {
+      const [gains, sources] = [FakeContext.gains.length, FakeContext.sources.length];
+      effects.partLands(landing);
+      return { heard: FakeContext.sources.length > sources, level: FakeContext.gains[gains]?.gain.value };
+    };
+    // The first makes what the effects are made with too
+    land();
+    expect(land().heard).toBe(false);
+    // A turret is heard whatever lands with it
+    expect(land({ ...plate, turret: true }).heard).toBe(true);
+    clock += 1000;
+    const alone = land().level;
+    clock += 60;
+    const second = land().level;
+    clock += 60;
+    expect(second).toBeLessThan(alone);
+    expect(land().level).toBeLessThan(second);
   });
 
   it("make the same sound once for what happens to many at once, and again a moment later", () => {

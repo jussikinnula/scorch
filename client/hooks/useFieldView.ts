@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { DEFAULT_TANK, FieldState, RoomState, TankType } from "../../shared/protocol";
+import { DEFAULT_TANK, FieldState, RoomState, ShotState, TankType } from "../../shared/protocol";
 import { EXPLOSION_GROWTH, explosionTime, isFunkyLast } from "../../shared/sim/shots";
 import { TANK_HEIGHT } from "../../shared/sim/field";
 import { hasCeiling } from "../../shared/sim/terrain";
@@ -11,6 +11,7 @@ import {
   absorbed,
   blastHits,
   chirp,
+  deathShots,
   DIGGING,
   explosionSound,
   fallTime,
@@ -53,6 +54,8 @@ export function useFieldView(api: Api, room: string) {
   const fieldNow = useRef<FieldState | null>(null);
   fieldNow.current = field;
   const wentOff = useRef(0);
+  // The explosions of destroyed tanks that were told as shots, by their ids: they are not heard as shots
+  const deaths = useRef(new Set<number>());
   // Whether something exploded, burned or struck since the tanks were last told: what took of a shield, if so
   const blasted = useRef(false);
   // The height the shot in the air left from: the flight tone follows how high the shot is above it
@@ -85,6 +88,7 @@ export function useFieldView(api: Api, room: string) {
       if (message.state.round !== roundNow.current || (message.state.round === 0 && fieldNow.current)) {
         action.current = noAction();
         wentOff.current = 0;
+        deaths.current.clear();
         blasted.current = false;
         leftAt.current = null;
         effects.silence();
@@ -124,25 +128,30 @@ export function useFieldView(api: Api, room: string) {
         action.current.traces.set(shot.id, trace);
       }
       // A shot that appears at a tank was fired from it; one that is gone without going off landed quietly
-      const before = action.current.shots;
-      const tanks = (fieldNow.current?.tanks ?? []).map((tank) => ({ x: tank.x, y: tank.y - TANK_HEIGHT }));
+      const all = fieldNow.current?.tanks ?? [];
+      // The explosion of a destroyed tank is told as a shot for a moment too, which was not fired and does not land
+      for (const id of deathShots(action.current.shots, message.shots, all)) deaths.current.add(id);
+      const fired = (shots: ShotState[]) => shots.filter((shot) => !deaths.current.has(shot.id));
+      const before = fired(action.current.shots);
+      const now = fired(message.shots);
+      const tanks = all.map((tank) => ({ x: tank.x, y: tank.y - TANK_HEIGHT }));
       // Each sort of weapon is fired with a sound of its own; several of one sort at once are heard as one
-      for (const sound of new Set(launched(before, message.shots, tanks).map(launchSound))) effects.launch(sound);
-      if (fieldNow.current && landed(before, message.shots, fieldNow.current) > wentOff.current) {
+      for (const sound of new Set(launched(before, now, tanks).map(launchSound))) effects.launch(sound);
+      if (fieldNow.current && landed(before, now, fieldNow.current) > wentOff.current) {
         // What flew into a shield zapped on it; the rest only landed
-        const stopped = absorbed(action.current.previous, before, message.shots, fieldNow.current.tanks);
+        const stopped = absorbed(action.current.previous, before, now, fieldNow.current.tanks);
         if (stopped > 0) effects.shieldHit();
         else effects.click();
       }
       // The flight tone, when it is on: its pitch follows how high the highest of what flies is above where it left,
       // or how fast the fastest of them moves. Until the speed of a shot that was just fired is known, it is not heard
-      leftAt.current = leftFrom(before, message.shots, tanks) ?? leftAt.current;
-      if (message.shots.length === 0) leftAt.current = null;
-      else leftAt.current ??= Math.max(...message.shots.map((shot) => shot.y));
+      leftAt.current = leftFrom(before, now, tanks) ?? leftAt.current;
+      if (now.length === 0) leftAt.current = null;
+      else leftAt.current ??= Math.max(...now.map((shot) => shot.y));
       if (soundSettings().flightSounds === "speed") {
-        const pitch = speedPitch(before, message.shots);
+        const pitch = speedPitch(before, now);
         if (pitch !== undefined) effects.flight(pitch);
-      } else effects.flight(leftAt.current === null ? null : flightPitch(message.shots, leftAt.current));
+      } else effects.flight(leftAt.current === null ? null : flightPitch(now, leftAt.current));
       // A roller rolls and the heads of a digger dig for as long as they are told on the ground, each heard once
       effects.rolling(working(message.shots, ROLLING));
       effects.digging(working(message.shots, DIGGING));

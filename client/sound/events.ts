@@ -89,6 +89,26 @@ export function launchSound(weapon: string): LaunchSound {
 }
 
 /**
+ * The explosions of destroyed tanks among the projectiles that are new now. One is told for a moment as a projectile at its
+ * tank before it goes off, but nothing was fired and nothing lands: it is not heard as a shot (issue 315). Its tank may
+ * have fallen since the explosion was set.
+ *
+ * @returns Their ids.
+ */
+export function deathShots(before: ShotState[], now: ShotState[], tanks: TankState[]) {
+  return now
+    .filter(
+      (shot) =>
+        shot.part === undefined &&
+        !before.some((earlier) => earlier.id === shot.id) &&
+        tanks.some(
+          (tank) => tank.energy <= 0 && Math.abs(shot.x - tank.x) <= 4 && Math.abs(shot.y - tank.y) <= LAUNCH_REACH
+        )
+    )
+    .map((shot) => shot.id);
+}
+
+/**
  * How many projectiles ended on the field between two tellings: those that are gone and were last
  * over the field. One that flew out past a side or fell under the field is not among them.
  */

@@ -10,6 +10,7 @@ import { useFieldView } from "../hooks/useFieldView";
 import { useGameAnalytics } from "../hooks/useGameAnalytics";
 import { formatCode } from "../code";
 import { toUrl } from "../routes";
+import { effects } from "../sound/sound";
 import AdBanner from "../components/AdBanner";
 import { Reassign } from "../components/SystemMenu";
 import Controller from "./Controller";
@@ -121,6 +122,7 @@ export default function Play({ api, room, localPlayerKey, onSettings, reassign, 
                   players={state.players}
                   bubbles={bubbles}
                   action={action}
+                  sounds={effects}
                   turn={state.turn?.player}
                   ready={state.volley?.ready}
                   wind={state.wind}

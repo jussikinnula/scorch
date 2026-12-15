@@ -46,7 +46,16 @@ import { drawFlames, LINGER } from "./flames";
 import { materialPicture } from "./materialPicture";
 import { dirtColor, drawScenery } from "./Scenery";
 import { drawBlast, lingerOf, prepareBlasts } from "./blasts";
-import { Dead, drawBehindWrecks, drawDead, drawWreckFires, followDead, isWreck, prepareDead } from "./wrecks";
+import {
+  Dead,
+  drawBehindWrecks,
+  drawDead,
+  drawWreckFires,
+  followDead,
+  isWreck,
+  prepareDead,
+  WreckSounds
+} from "./wrecks";
 import { auroraOf, drawAurora, drawAuroraHaze } from "./aurora";
 import { drawSkyMotion } from "./skyBodies";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
@@ -477,6 +486,8 @@ interface Props {
    * system: the field is then something to point at.
    */
   onPoint?: (point: FieldPoint) => void;
+  /** Told when a tank is seen to blow up and when what flew from it lands, so that it is heard then. */
+  sounds?: WreckSounds;
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -2008,7 +2019,8 @@ export default function Field({
   teams = false,
   cast = false,
   mark = null,
-  onPoint
+  onPoint,
+  sounds
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2063,7 +2075,8 @@ export default function Field({
     height,
     mark,
     teams,
-    cast
+    cast,
+    sounds
   });
   scene.current = {
     field,
@@ -2078,7 +2091,8 @@ export default function Field({
     height,
     mark,
     teams,
-    cast
+    cast,
+    sounds
   };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
@@ -2272,7 +2286,7 @@ export default function Field({
       // What was destroyed before the page was opened, or while its tab was hidden, is an old wreck
       const fresh = gone.seed !== seed || now - gone.at > UNSEEN;
       [gone.seed, gone.at] = [seed, now];
-      followDead(gone.tanks, typeOf, action ?? noAction(), field, now, fresh, soft);
+      followDead(gone.tanks, typeOf, action ?? noAction(), field, now, fresh, soft, scene.current.sounds);
       drawBehindWrecks(context, seen.tanks, gone.tanks, typeOf, field, now, blown.wind, soft);
       // One new picture of a tank is painted in a frame, so that no frame waits for all of them
       const allowance = { left: 1 };

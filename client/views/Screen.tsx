@@ -17,7 +17,7 @@ import { useCountdown } from "../hooks/useCountdown";
 import { useFieldView } from "../hooks/useFieldView";
 import { useGameAnalytics } from "../hooks/useGameAnalytics";
 import { trackOf } from "../sound/music";
-import { setSound, useMusic, useSound } from "../sound/sound";
+import { effects, setSound, useMusic, useSound } from "../sound/sound";
 import SoundControls from "../components/SoundControls";
 import TornCorner from "../components/TornCorner";
 import SystemMenu from "../components/SystemMenu";
@@ -320,6 +320,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
             players={players}
             bubbles={bubbles}
             action={action}
+            sounds={effects}
             turn={state.turn?.player}
             ready={state.volley?.ready}
             wind={state.wind}
