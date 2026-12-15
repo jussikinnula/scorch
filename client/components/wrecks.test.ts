@@ -1,24 +1,28 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { FieldState, TankState } from "../../shared/protocol";
 import { TANK_HEIGHT } from "../../shared/sim/field";
 import { DEATH_DELAY, STEPS_PER_SECOND } from "../../shared/sim/shots";
 import { noAction } from "./Field";
 import {
+  BIT_STEP,
   bitsOf,
-  BurnLook,
   Dead,
-  FIRES,
+  drawDead,
+  End,
+  endOf,
   flameLevel,
   followDead,
   isBuried,
   isWreck,
   moveBits,
-  smokeLevel,
-  WreckTrial
+  smokeLevel
 } from "./wrecks";
 
-const trial: WreckTrial = { blow: "plates", wreck: "open", burn: "burnout", when: "with" };
+const drawWreck = vi.hoisted(() => vi.fn());
+vi.mock("../wreckPaint", async (original) => ({ ...(await original<object>()), drawWreck }));
+
+const second = 1 / BIT_STEP;
 const DELAY = (DEATH_DELAY / STEPS_PER_SECOND) * 1000;
 
 const tankAt = (x: number, energy = 0): TankState => ({
@@ -46,10 +50,71 @@ const follow = (
   tank: TankState,
   now: number,
   action = noAction(),
-  looks = trial,
   fresh = false,
-  soft = false
-) => followDead(dead, [tank], () => "tank", looks, action, fieldOf(tank), now, fresh, soft);
+  soft = false,
+  seed = 5
+) => {
+  const field = fieldOf(tank);
+  followDead(dead, () => "tank", action, { ...field, scenery: { ...field.scenery!, seed } }, now, fresh, soft);
+};
+/** A round in which the tank of the tests blows up in a way. */
+const seedOf = (blow: End["blow"]) => {
+  for (let seed = 0; ; seed++) if (endOf(seed, 1).blow === blow) return seed;
+};
+
+describe("how a tank ends", () => {
+  const ends = Array.from({ length: 300 }, (_, seed) =>
+    Array.from({ length: 10 }, (_, id) => endOf(seed * 7919, id))
+  ).flat();
+
+  it("is drawn from the round and the tank alone, so that every screen shows the same", () => {
+    expect(endOf(123456789, 4)).toEqual(endOf(123456789, 4));
+    expect(new Set(Array.from({ length: 10 }, (_, id) => JSON.stringify(endOf(5, id)))).size).toBeGreaterThan(3);
+    expect(new Set(Array.from({ length: 10 }, (_, seed) => JSON.stringify(endOf(seed, 1)))).size).toBeGreaterThan(3);
+  });
+
+  it("is each way to blow up with each wreck, about as often", () => {
+    const counts = new Map<string, number>();
+    for (const { blow, wreck } of ends) counts.set(`${blow} ${wreck}`, (counts.get(`${blow} ${wreck}`) ?? 0) + 1);
+    expect(counts.size).toBe(9);
+    for (const count of counts.values()) {
+      expect(count).toBeGreaterThan((ends.length / 9) * 0.75);
+      expect(count).toBeLessThan((ends.length / 9) * 1.25);
+    }
+  });
+});
+
+describe("what flew from a tank", () => {
+  /** What the wreck is drawn with after a tank was seen to blow up, or was a wreck when it was first seen. */
+  const wreckOf = (blow: End["blow"], fresh: boolean, soft: boolean) => {
+    const dead = new Map<number, Dead>();
+    const seed = seedOf(blow);
+    for (const now of [1000, 1300 + DELAY, 5000]) follow(dead, tankAt(100), now, noAction(), fresh, soft, seed);
+    drawWreck.mockClear();
+    drawDead({} as CanvasRenderingContext2D, tankAt(100), "tank", "#f00", dead.get(1)!);
+    return { wreck: drawWreck.mock.calls[0][6], bits: dead.get(1)!.bits };
+  };
+
+  it.each(["drop", "plates", "turret"] as const)("is missing from its wreck, and nothing else (%s)", (blow) => {
+    for (const fresh of [false, true])
+      for (const soft of [false, true]) {
+        const { wreck, bits } = wreckOf(blow, fresh, soft);
+        const turrets = bits.filter((bit) => bit.turret).length;
+        // The turret is in one place: on the wreck or on the ground
+        expect(turrets + (wreck.turret ? 1 : 0)).toBe(1);
+        expect(turrets).toBe(blow === "turret" && !soft ? 1 : 0);
+        expect(wreck.plates).toBe(bits.length - turrets);
+        expect(wreck.plates > 0).toBe(!soft);
+      }
+  });
+
+  it("lies in the same place when the page is loaded again", () => {
+    const places = [false, true].map((fresh) =>
+      wreckOf("turret", fresh, false).bits.map(({ x, y, turned }) => [x, y, turned].map((value) => value.toFixed(1)))
+    );
+    expect(places[1]).toEqual(places[0]);
+  });
+});
 
 describe("a destroyed tank", () => {
   it("blows up with its own explosion, and needs no other fire when that is one", () => {
@@ -65,7 +130,7 @@ describe("a destroyed tank", () => {
     action.explosions.push({ x: 100, y: 100 - TANK_HEIGHT / 2, radius: 30, weapon: "missile", at });
     follow(dead, tank, at + 10, action);
     expect(dead.get(1)).toMatchObject({ blew: at, ball: false });
-    expect(dead.get(1)!.bits).toHaveLength(6);
+    expect(dead.get(1)!.bits.length).toBeGreaterThan(1);
     expect(isWreck(dead.get(1), at + 200)).toBe(true);
   });
 
@@ -85,16 +150,11 @@ describe("a destroyed tank", () => {
     expect(gone.get(1)).toMatchObject({ blew: 1300 + DELAY, ball: true });
   });
 
-  it("can break up at once", () => {
+  it("is an old wreck with everything at rest when it was one before the field was seen", () => {
     const dead = new Map<number, Dead>();
-    follow(dead, tankAt(100), 1000, noAction(), { ...trial, when: "once" });
-    expect(dead.get(1)).toMatchObject({ blew: 1000, ball: true });
-  });
-
-  it("is an old wreck with nothing flying when it was one before the field was seen", () => {
-    const dead = new Map<number, Dead>();
-    follow(dead, tankAt(100), 1000, noAction(), trial, true);
-    expect(dead.get(1)).toMatchObject({ cold: true, ball: false, bits: [] });
+    follow(dead, tankAt(100), 1000, noAction(), true);
+    expect(dead.get(1)).toMatchObject({ cold: true, ball: false });
+    expect(dead.get(1)!.bits.every((bit) => bit.lies)).toBe(true);
     expect(isWreck(dead.get(1), 1000)).toBe(true);
   });
 
@@ -115,27 +175,31 @@ describe("a destroyed tank", () => {
 describe("what flies from a tank", () => {
   it("is the same on every screen, and another for another round", () => {
     const tank = tankAt(100);
-    expect(bitsOf("plates", tank, "tank", 5, false)).toEqual(bitsOf("plates", tank, "tank", 5, false));
-    expect(bitsOf("plates", tank, "tank", 5, false)).not.toEqual(bitsOf("plates", tank, "tank", 6, false));
+    expect(bitsOf("plates", tank, "tank", 5, false, fieldOf(tank))).toEqual(
+      bitsOf("plates", tank, "tank", 5, false, fieldOf(tank))
+    );
+    expect(bitsOf("plates", tank, "tank", 5, false, fieldOf(tank))).not.toEqual(
+      bitsOf("plates", tank, "tank", 6, false, fieldOf(tank))
+    );
   });
 
   it("is nothing with less motion", () => {
-    expect(bitsOf("turret", tankAt(100), "tank", 5, true)).toEqual([]);
+    expect(bitsOf("turret", tankAt(100), "tank", 5, true, fieldOf(tankAt(100)))).toEqual([]);
   });
 
   it("lands near the tank and lies on the ground, also when that goes down", () => {
     const tank = tankAt(100);
     const field = fieldOf(tank);
     for (let seed = 0; seed < 20; seed++) {
-      const bits = bitsOf("turret", tank, "tank", seed, false);
-      for (let i = 0; i < 240; i++) moveBits(bits, 1 / 60, field);
+      const bits = bitsOf("turret", tank, "tank", seed, false, fieldOf(tank));
+      moveBits(bits, 4 * second, field);
       for (const bit of bits) {
         expect(bit.lies).toBe(true);
         expect(Math.abs(bit.x - tank.x)).toBeLessThan(90);
         expect(bit.y).toBeLessThanOrEqual(100);
         expect(bit.y).toBeGreaterThan(95);
       }
-      for (let i = 0; i < 60; i++) moveBits(bits, 1 / 60, fieldOf(tank, 130));
+      moveBits(bits, second, fieldOf(tank, 130));
       for (const bit of bits) expect(bit.y).toBeGreaterThan(125);
     }
   });
@@ -146,26 +210,67 @@ describe("a turret that was blown off", () => {
     const tank = tankAt(100);
     const field = fieldOf(tank);
     for (let seed = 0; seed < 20; seed++) {
-      const turret = bitsOf("turret", tank, "tank", seed, false).find((bit) => bit.turret)!;
-      for (let i = 0; i < 240; i++) {
-        moveBits([turret], 1 / 60, field);
+      const turret = bitsOf("turret", tank, "tank", seed, false, fieldOf(tank)).find((bit) => bit.turret)!;
+      for (let i = 0; i < 4 * second; i++) {
+        moveBits([turret], 1, field);
         expect(turret.y + 13 * turret.way * Math.sin(turret.turned)).toBeLessThan(101);
       }
       expect(Math.sin(turret.turned)).toBeCloseTo(0, 1);
     }
   });
+
+  it("comes to rest beside its tank, and off the next one even in a full field", () => {
+    for (let seed = 0; seed < 50; seed++) {
+      const tank = { ...tankAt(100), angle: seed % 2 ? 50 : 130 };
+      for (const next of [null, 28, 172]) {
+        const others = next === null ? [] : [{ ...tankAt(next), id: 2 }];
+        const turret = bitsOf("turret", tank, "tank", seed, false, { width: 200, tanks: [tank, ...others] }).find(
+          (bit) => bit.turret
+        )!;
+        moveBits([turret], 5 * second, fieldOf(tank));
+        const tip = turret.x + turret.way * Math.cos(turret.turned) * 17;
+        expect(Math.abs(turret.x - 100)).toBeGreaterThan(14);
+        for (const x of [turret.x, tip]) {
+          expect(Math.abs(x - 100)).toBeLessThan(58);
+          if (next !== null) expect(Math.abs(x - next)).toBeGreaterThan(14);
+        }
+      }
+    }
+  });
+
+  it("does not fly out of the field from a tank at its edge", () => {
+    for (const x of [40, 160])
+      for (let seed = 0; seed < 20; seed++) {
+        const tank = tankAt(x);
+        const turret = bitsOf("turret", tank, "tank", seed, false, fieldOf(tank)).find((bit) => bit.turret)!;
+        moveBits([turret], 5 * second, fieldOf(tank));
+        expect(Math.abs(turret.x - 100)).toBeLessThan(60);
+      }
+  });
+
+  it.each([0.4, 1.3])("lies along a slope of %s, with its barrel neither in the ground nor in the air", (steep) => {
+    const tank = { ...tankAt(100), y: 150 };
+    const height = 400;
+    const terrain = Array.from({ length: 200 }, (_, x) => [150 + Math.round((x - 100) * steep), height]);
+    for (let seed = 0; seed < 20; seed++) {
+      const turret = bitsOf("turret", tank, "tank", seed, false, fieldOf(tank)).find((bit) => bit.turret)!;
+      moveBits([turret], 5 * second, { ...fieldOf(tank), height, terrain });
+      const way = turret.way * Math.cos(turret.turned) < 0 ? -1 : 1;
+      const tip = { x: turret.x + way * 16, y: turret.y + 16 * steep * way };
+      expect(Math.abs(Math.tan(turret.turned) - steep)).toBeLessThan(0.1);
+      expect(Math.abs(150 + (tip.x - 100) * steep - tip.y - turret.size)).toBeLessThan(2);
+    }
+  });
 });
 
 describe("the fire of a wreck", () => {
-  it("flares up, dies down and is out, and smokes for longer", () => {
-    for (const look of Object.keys(FIRES) as BurnLook[]) {
-      const fire = FIRES[look];
-      expect(flameLevel(fire, 0)).toBe(0);
-      expect(flameLevel(fire, fire.full)).toBeCloseTo(1, 1);
-      expect(flameLevel(fire, (fire.full + fire.out) / 2)).toBeLessThan(0.7);
-      expect(flameLevel(fire, fire.out)).toBe(0);
-      expect(smokeLevel(fire, fire.out)).toBeGreaterThan(0);
-      expect(smokeLevel(fire, fire.smokes)).toBe(0);
-    }
+  it("is at its height for four seconds, out after eleven, and smokes until twenty-two", () => {
+    expect(flameLevel(0)).toBe(0);
+    expect(flameLevel(4)).toBe(1);
+    expect(flameLevel(8)).toBeLessThan(0.7);
+    expect(flameLevel(10.5)).toBeGreaterThan(0);
+    expect(flameLevel(11)).toBe(0);
+    expect(smokeLevel(21)).toBeGreaterThan(0);
+    expect(smokeLevel(22)).toBe(0);
   });
 });

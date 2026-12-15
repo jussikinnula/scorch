@@ -46,7 +46,7 @@ import { drawFlames, LINGER } from "./flames";
 import { materialPicture } from "./materialPicture";
 import { dirtColor, drawScenery } from "./Scenery";
 import { drawBlast, lingerOf, prepareBlasts } from "./blasts";
-import { Dead, drawDead, drawWreckFires, drawBehindWrecks, followDead, isWreck, WreckTrial } from "./wrecks";
+import { Dead, drawBehindWrecks, drawDead, drawWreckFires, followDead, isWreck, prepareDead } from "./wrecks";
 import { auroraOf, drawAurora, drawAuroraHaze } from "./aurora";
 import { drawSkyMotion } from "./skyBodies";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
@@ -476,8 +476,6 @@ interface Props {
    * system: the field is then something to point at.
    */
   onPoint?: (point: FieldPoint) => void;
-  /** A trial of how destroyed tanks blow up and burn (issue 299, the page #/wrecks), on a clock that can run slower. */
-  trial?: { wrecks?: WreckTrial; clock?: () => number; soft?: boolean };
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -1242,6 +1240,9 @@ function drawTeamPower(
   context.restore();
 }
 
+/** How long the field has to go undrawn for what was destroyed in between to be an old wreck, in milliseconds. */
+const UNSEEN = 2000;
+
 function drawTanks(
   context: CanvasRenderingContext2D,
   field: FieldState,
@@ -1254,28 +1255,13 @@ function drawTanks(
   actual?: ReadonlyMap<number, number>,
   bites?: ReadonlyMap<number, number>,
   allowance?: Allowance,
-  trial?: { looks: WreckTrial; dead: ReadonlyMap<number, Dead>; soft: boolean }
+  dead?: ReadonlyMap<number, Dead>
 ) {
   for (const tank of field.tanks) {
     const player = players.find((candidate) => candidate.id === tank.id);
-    const one = trial?.dead.get(tank.id);
-    if (trial && isWreck(one, now)) {
-      const type = player?.tank ?? DEFAULT_TANK;
-      drawDead(context, tank, type, playerColor(tank.id), trial.looks, trial.soft, allowance);
-      if (player) drawLabel(context, player, teams, tank.x, tank.y - TANK_HEIGHT - 6, true);
-      continue;
-    }
-    if (tank.energy <= 0 && !one) {
-      // A destroyed tank is a wreck: a dark heap with no turret, as wide as the tank was
-      const width = widthOf(tank);
-      context.fillStyle = "#2a2a30";
-      context.beginPath();
-      context.moveTo(tank.x - width / 2, tank.y);
-      context.lineTo(tank.x - width / 3, tank.y - TANK_HEIGHT / 2);
-      context.lineTo(tank.x - 2, tank.y - TANK_HEIGHT / 3);
-      context.lineTo(tank.x + width / 4, tank.y - TANK_HEIGHT * 0.7);
-      context.lineTo(tank.x + width / 2, tank.y);
-      context.fill();
+    const one = dead?.get(tank.id);
+    if (one && isWreck(one, now)) {
+      drawDead(context, tank, player?.tank ?? DEFAULT_TANK, playerColor(tank.id), one, allowance);
       if (player) drawLabel(context, player, teams, tank.x, tank.y - TANK_HEIGHT - 6, true);
       continue;
     }
@@ -2051,8 +2037,7 @@ export default function Field({
   teams = false,
   cast = false,
   mark = null,
-  onPoint,
-  trial
+  onPoint
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2086,8 +2071,8 @@ export default function Field({
   // How long ago each bar that is being bitten was bitten, in seconds
   const bites = useRef(new Map<number, number>());
   const drawnAt = useRef(performance.now());
-  // The tanks that were destroyed, on the trial of issue 299, and of which round they are
-  const dead = useRef<{ seed?: number; tanks: Map<number, Dead> }>({ tanks: new Map() });
+  // The tanks that were destroyed, of which round they are and when they were last followed (issue 299)
+  const dead = useRef<{ seed?: number; at: number; tanks: Map<number, Dead> }>({ at: 0, tanks: new Map() });
   // The flash of a nuke that is shown, or was last shown
   const flashed = useRef<Flash | null>(null);
   const { width, height } = useCanvasSize(canvas, boxed);
@@ -2105,8 +2090,7 @@ export default function Field({
     height,
     mark,
     teams,
-    cast,
-    trial
+    cast
   });
   scene.current = {
     field,
@@ -2121,8 +2105,7 @@ export default function Field({
     height,
     mark,
     teams,
-    cast,
-    trial
+    cast
   };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
@@ -2162,7 +2145,7 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast, trial } =
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast } =
         scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
@@ -2196,14 +2179,14 @@ export default function Field({
       if (cloudy && !background.current!.land)
         background.current!.land = drawBackground(field, width, height, layout, false);
 
-      const now = trial?.clock?.() ?? performance.now();
-      const soft = !!still?.matches || !!trial?.soft;
+      const now = performance.now();
+      const soft = !!still?.matches;
       // How far the wind has blown the smoke and drifted the clouds
       const blown = (windFollowed.current = followSkyWind(
         windFollowed.current,
         field,
         wind ?? field.wind,
-        trial?.clock ? performance.timeOrigin + now : Date.now(),
+        Date.now(),
         soft
       ));
       // In the rain of a storm, drops tint the top of the dirt bluish here and there, fading: the background with
@@ -2294,7 +2277,7 @@ export default function Field({
       const actual = new Map(field.tanks.map((tank) => [tank.id, tank.energy]));
       // The smoke of the tanks that are hurt, under them, so that their barrels and names stay over it (issue 289)
       const smokers = seen.tanks
-        .filter((tank) => tank.energy > 0 && !(trial?.wrecks && actual.get(tank.id)! <= 0))
+        .filter((tank) => tank.energy > 0 && actual.get(tank.id)! > 0)
         .map((tank) => ({
           id: tank.id,
           x: tank.x,
@@ -2305,24 +2288,21 @@ export default function Field({
         }));
       drawTankSmoke(context, smokers, Date.now() / 1000, blown.wind, field.scenery?.sky, soft);
       // The tanks that were destroyed, by the energy they have and not by that which their bars still show
-      const looks = trial?.wrecks;
       const typeOf = (id: number) => players.find((player) => player.id === id)?.tank ?? DEFAULT_TANK;
-      const wrecks = looks && { looks, dead: dead.current.tanks, soft };
-      if (wrecks) {
-        const seed = field.scenery?.seed ?? 0;
-        const fresh = dead.current.seed !== seed;
-        if (fresh) wrecks.dead.clear();
-        dead.current.seed = seed;
-        followDead(wrecks.dead, field.tanks, typeOf, wrecks.looks, action ?? noAction(), field, now, fresh, soft);
-        drawBehindWrecks(context, seen.tanks, wrecks.dead, typeOf, wrecks.looks, field, now, blown.wind, soft);
-      }
+      const seed = field.scenery?.seed ?? 0;
+      const gone = dead.current;
+      if (gone.seed !== seed) gone.tanks.clear();
+      // What was destroyed before the page was opened, or while its tab was hidden, is an old wreck
+      const fresh = gone.seed !== seed || now - gone.at > UNSEEN;
+      [gone.seed, gone.at] = [seed, now];
+      followDead(gone.tanks, typeOf, action ?? noAction(), field, now, fresh, soft);
+      drawBehindWrecks(context, seen.tanks, gone.tanks, typeOf, field, now, blown.wind, soft);
       // One new picture of a tank is painted in a frame, so that no frame waits for all of them
-      drawTanks(context, seen, players, turn, now, hanging, ready, teams, actual, bites.current, { left: 1 }, wrecks);
-      if (wrecks) {
-        const tint = smokeColor(field.scenery?.sky);
-        const pixel = 1 / layout.scale;
-        drawWreckFires(context, seen.tanks, wrecks.dead, typeOf, playerColor, wrecks.looks, now, pixel, soft, tint);
-      }
+      const allowance = { left: 1 };
+      drawTanks(context, seen, players, turn, now, hanging, ready, teams, actual, bites.current, allowance, gone.tanks);
+      prepareDead(context, seen.tanks, gone.tanks, typeOf, playerColor, soft, allowance);
+      const tint = smokeColor(field.scenery?.sky);
+      drawWreckFires(context, seen.tanks, gone.tanks, typeOf, playerColor, now, 1 / layout.scale, soft, tint);
       if (teams) drawTeamPower(context, seen, players, actual, bites.current);
       const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;
       if (action) {

@@ -19,11 +19,19 @@ import { Point, TANK_PLANS } from "./tanks";
 
 /*
  * What is left of a tank that was destroyed (issue 299): the tank itself (tankPaint.ts), bent, torn and burnt, so that
- * each type is still told from the others. On trial on the page #/wrecks. A wreck stays in the box of its tank.
+ * each type is still told from the others. Our own, chosen on a trial page (PR 313). A wreck stays in the box of its tank.
  */
 
-/** The wrecks on trial: burnt out but whole, blown open, and fallen in. */
+/** The three wrecks: burnt out but nearly whole, blown open, and fallen in. */
 export type WreckLook = "burnt" | "open" | "heap";
+export const WRECK_LOOKS: WreckLook[] = ["burnt", "open", "heap"];
+
+/** A wreck: which of the three, whether its turret is still on it, and how many plates were torn off its hull. */
+export interface Wreck {
+  look: WreckLook;
+  turret: boolean;
+  plates: number;
+}
 
 interface Ruin {
   /** How far its turret has tipped towards the front, in degrees, and where it has slid to, in pixels of the field. */
@@ -75,15 +83,15 @@ function at(sheet: Sheet, x: number, y: number) {
  * Shapes the wreck of a tank of a type: each point of it is taken from where it was on the whole tank, its turret
  * turned and slid as one piece, and its hull sunk and torn under that.
  *
- * @param turret Whether the turret is still on it. Without it there is a hole where it was.
+ * Without its turret there is a hole where that was, and where a plate was torn off the dark inside is seen.
+ *
  * @param only Only the turret, where it was, for one that was blown off.
  */
 export function shapeWreck(
   type: TankType,
   flipped: boolean,
   scale: number,
-  look: WreckLook,
-  turret: boolean,
+  { look, turret, plates }: Wreck,
   only = false
 ): Sheet {
   const whole = shapeTank(type, flipped, scale);
@@ -100,6 +108,12 @@ export function shapeWreck(
     wreck.z[index] = whole.z[from] + higher;
     wreck.of[index] = whole.of[from];
   };
+  // Where the plates were: along the upper part of the hull, over its wheels
+  const gaps = Array.from({ length: plates }, (_, i) => [
+    ((i + 0.25 + 0.5 * noise(i * 2.3, 1, seed + 3)) / plates) * whole.width,
+    top + 1.2 + 1.8 * noise(i * 3.1, 2, seed + 4),
+    1.6 + 1.2 * noise(i * 1.7, 3, seed + 5)
+  ]);
   wreck.each(0, 0, whole.width, TANK_HEIGHT, (x, y, index) => {
     if (turret || only) {
       const [dx, dy] = [x - middle[0] - slid[0], y - middle[1] - slid[1]];
@@ -131,6 +145,12 @@ export function shapeWreck(
       wreck.of[index] = deep;
       return;
     }
+    if (gaps.some(([gx, gy, size]) => ((x - gx) / size) ** 2 + ((sy - gy) / (size * 0.6)) ** 2 < 0.7 + jag)) {
+      take(index, found);
+      wreck.z[index] -= 2.2;
+      wreck.of[index] = deep;
+      return;
+    }
     take(index, found);
   });
   return wreck;
@@ -140,14 +160,13 @@ export function shapeWreck(
 export function lightWreck(
   type: TankType,
   flipped: boolean,
-  look: WreckLook,
-  turret: boolean,
+  wreck: Wreck,
   only: boolean,
   scale: number,
   fine = scale < 2.5 ? 4 : scale < 5 ? 3 : 2
 ): Lit {
-  const sheet = shapeWreck(type, flipped, scale * fine, look, turret, only);
-  return lightSheet(sheet, fine, TANK_WIDTHS[type] * 5 + TANK_PLANS[type].length, RUINS[look].burnt);
+  const sheet = shapeWreck(type, flipped, scale * fine, wreck, only);
+  return lightSheet(sheet, fine, TANK_WIDTHS[type] * 5 + TANK_PLANS[type].length, RUINS[wreck.look].burnt);
 }
 
 /** How the barrels of a Triple turret hang on its wreck: how far from the middle one, in radians, and how long. */
@@ -167,23 +186,89 @@ function burntColor(color: string) {
 function wreckPicture(
   type: TankType,
   flipped: boolean,
-  look: WreckLook,
-  turret: boolean,
+  wreck: Wreck,
   only: boolean,
   color: string,
   scale: number,
   allowance?: Allowance
 ) {
-  const name = ["wreck", type, flipped, look, turret, only].join("|");
-  const light = (size: number, fine?: number) => lightWreck(type, flipped, look, turret, only, size, fine);
+  const name = ["wreck", type, flipped, wreck.look, wreck.turret, wreck.plates, only].join("|");
+  const light = (size: number, fine?: number) => lightWreck(type, flipped, wreck, only, size, fine);
   return picture(name, light, color, scale, allowance);
+}
+
+const wrecks = new Map<string, HTMLCanvasElement>();
+const WRECKS_KEPT = 120;
+/** How far the barrel of a wreck reaches out of the box of its tank to the front, in pixels of the field. */
+const OUT = 12;
+
+/** Draws the barrels of a wreck, with the top left corner of the box of its tank at (0, 0). */
+function drawWreckBarrels(
+  context: CanvasRenderingContext2D,
+  type: TankType,
+  flipped: boolean,
+  look: WreckLook,
+  color: string
+) {
+  const { slid, tip, barrel } = RUINS[look];
+  const width = TANK_WIDTHS[type];
+  const way = flipped ? -1 : 1;
+  const { middle } = turretOf(type);
+  // Where the barrel turned, carried along with the turret
+  const turn = (tip * Math.PI) / 180;
+  const [dx, dy] = [width / 2 - middle[0], 1 - middle[1]];
+  const root: Point = [
+    width / 2 + way * (middle[0] + slid[0] + dx * Math.cos(turn) - dy * Math.sin(turn) - width / 2),
+    middle[1] + slid[1] + dx * Math.sin(turn) + dy * Math.cos(turn)
+  ];
+  // Down towards the ground, and no lower than it
+  const down = (barrel.down * Math.PI) / 180;
+  context.lineCap = "round";
+  // The three of a Triple turret are bent apart, and one of them is broken off shorter
+  for (const [bent, part] of type === "triple" ? TRIPLE : [[0, 1]]) {
+    const hangs = down + bent;
+    const long = Math.min(18 * barrel.left * part, (TANK_HEIGHT - 1.8 - root[1]) / Math.sin(Math.max(0.05, hangs)));
+    const end: Point = [root[0] + way * Math.cos(hangs) * long, root[1] + Math.sin(hangs) * long];
+    drawBarrel(context, root, end, burntColor(color));
+  }
+}
+
+/** The picture of a wreck with its barrels, with room for them on the side they point to. */
+function wreckWithBarrels(
+  type: TankType,
+  flipped: boolean,
+  wreck: Wreck,
+  color: string,
+  scale: number,
+  allowance?: Allowance
+) {
+  const key = [type, flipped, wreck.look, wreck.turret, wreck.plates, color, scale].join("|");
+  const known = wrecks.get(key);
+  if (known) return known;
+  // While the allowance is used up the picture is a rough one, which is not kept
+  const rough = allowance !== undefined && allowance.left <= 0;
+  const image = wreckPicture(type, flipped, wreck, false, color, scale, allowance);
+  const made = document.createElement("canvas");
+  const [wide, high] = [Math.ceil(TANK_WIDTHS[type] * scale), Math.ceil(TANK_HEIGHT * scale)];
+  const out = Math.ceil(OUT * scale);
+  [made.width, made.height] = [wide + out, high];
+  const context = made.getContext("2d");
+  if (!image || !context) return null;
+  const left = flipped ? out : 0;
+  context.setTransform(scale, 0, 0, scale, left, 0);
+  if (wreck.turret) drawWreckBarrels(context, type, flipped, wreck.look, color);
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.drawImage(image, left, 0, wide, high);
+  if (rough) return made;
+  if (wrecks.size > WRECKS_KEPT) wrecks.clear();
+  wrecks.set(key, made);
+  return made;
 }
 
 /**
  * Draws the wreck of a tank with its middle bottom at (x, y), on a whole pixel of the canvas as the tanks are.
  *
  * @param angle The angle its barrel had: over 90 the tank faced left.
- * @param turret Whether the turret is still on it.
  */
 export function drawWreck(
   context: CanvasRenderingContext2D,
@@ -192,66 +277,59 @@ export function drawWreck(
   y: number,
   color: string,
   angle: number,
-  look: WreckLook,
-  turret: boolean,
+  wreck: Wreck,
   allowance?: Allowance
 ) {
   const flipped = angle > 90;
   const scale = sizeOn(context);
-  const width = TANK_WIDTHS[type];
-  if (turret) {
-    const { slid, tip, barrel } = RUINS[look];
-    const way = flipped ? -1 : 1;
-    const { middle } = turretOf(type);
-    // Where the barrel turned, carried along with the turret
-    const turn = (tip * Math.PI) / 180;
-    const [dx, dy] = [width / 2 - middle[0], 1 - middle[1]];
-    const root: Point = [
-      x + way * (middle[0] + slid[0] + dx * Math.cos(turn) - dy * Math.sin(turn) - width / 2),
-      y - TANK_HEIGHT + middle[1] + slid[1] + dx * Math.sin(turn) + dy * Math.cos(turn)
-    ];
-    // Down towards the ground, and no lower than it
-    const down = (barrel.down * Math.PI) / 180;
-    context.save();
-    context.lineCap = "round";
-    // The three of a Triple turret are bent apart, and one of them is broken off shorter
-    for (const [bent, part] of type === "triple" ? TRIPLE : [[0, 1]]) {
-      const hangs = down + bent;
-      const long = Math.min(18 * barrel.left * part, (y - 1.8 - root[1]) / Math.sin(Math.max(0.05, hangs)));
-      const end: Point = [root[0] + way * Math.cos(hangs) * long, root[1] + Math.sin(hangs) * long];
-      drawBarrel(context, root, end, burntColor(color));
-    }
-    context.restore();
-  }
-  const image = wreckPicture(type, flipped, look, turret, false, color, scale, allowance);
+  const image = wreckWithBarrels(type, flipped, wreck, color, scale, allowance);
   if (!image) return;
-  const { a, d, e, f } = context.getTransform();
-  const [wide, high] = [Math.ceil(width * scale), Math.ceil(TANK_HEIGHT * scale)];
-  context.save();
+  const before = context.getTransform();
+  const left = x - TANK_WIDTHS[type] / 2 - (flipped ? OUT : 0);
   context.setTransform(1, 0, 0, 1, 0, 0);
-  context.drawImage(image, Math.round(a * (x - width / 2) + e), Math.round(d * y + f) - high, wide, high);
-  context.restore();
+  context.drawImage(image, Math.round(before.a * left + before.e), Math.round(before.d * y + before.f) - image.height);
+  context.setTransform(before);
+}
+
+/** What the turret and the plates that fly are cut from: the tank, burnt but with nothing torn off. */
+const WHOLE: Wreck = { look: "burnt", turret: true, plates: 0 };
+
+/** Paints the pictures that a tank needs when it blows up, one for each of the allowance that is left. */
+export function prepareWreck(
+  context: CanvasRenderingContext2D,
+  type: TankType,
+  angle: number,
+  color: string,
+  wreck: Wreck,
+  allowance: Allowance
+) {
+  const flipped = angle > 90;
+  const scale = sizeOn(context);
+  if (allowance.left > 0) wreckWithBarrels(type, flipped, wreck, color, scale, allowance);
+  if (allowance.left > 0 && wreck.plates > 0) wreckPicture(type, false, WHOLE, false, color, scale, allowance);
+  if (allowance.left > 0 && !wreck.turret) turretPicture(type, flipped, color, scale, allowance);
 }
 
 const turrets = new Map<string, HTMLCanvasElement>();
-/** How far a turret with its barrel reaches from its middle, in pixels of the field. */
+/** How far a turret with its barrel reaches from its middle, along and across it, in pixels of the field. */
 const REACH = 24;
+const THICK = 8;
 
 /** The picture of a turret that was blown off with its barrel, with its middle in the middle of it. */
-function turretPicture(type: TankType, flipped: boolean, color: string, scale: number) {
+function turretPicture(type: TankType, flipped: boolean, color: string, scale: number, allowance?: Allowance) {
   const key = [type, flipped, color, scale].join("|");
   const known = turrets.get(key);
   if (known) return known;
-  const image = wreckPicture(type, flipped, "burnt", true, true, color, scale);
+  const image = wreckPicture(type, flipped, WHOLE, true, color, scale, allowance);
   const made = document.createElement("canvas");
-  made.width = made.height = Math.ceil(2 * REACH * scale);
+  [made.width, made.height] = [Math.ceil(2 * REACH * scale), Math.ceil(2 * THICK * scale)];
   const context = made.getContext("2d");
   if (!image || !context) return null;
   const width = TANK_WIDTHS[type];
   const { middle } = turretOf(type);
   const across = flipped ? width - middle[0] : middle[0];
   context.scale(scale, scale);
-  context.translate(REACH, REACH);
+  context.translate(REACH, THICK);
   context.lineCap = "round";
   // Its barrel has come down in line with it, so that the two lie flat on the ground together
   const up = ((flipped ? 176 : 4) * Math.PI) / 180;
@@ -263,6 +341,23 @@ function turretPicture(type: TankType, flipped: boolean, color: string, scale: n
   return made;
 }
 const TURRETS_KEPT = 60;
+
+/** Draws a picture turned around its middle. The canvas is turned back and not saved, which is slow for this many at 4K. */
+function drawTurned(
+  context: CanvasRenderingContext2D,
+  image: HTMLCanvasElement,
+  x: number,
+  y: number,
+  turned: number,
+  wide: number,
+  high: number
+) {
+  const before = context.getTransform();
+  context.translate(x, y);
+  context.rotate(turned);
+  context.drawImage(image, -wide, -high, 2 * wide, 2 * high);
+  context.setTransform(before);
+}
 
 /** Draws a turret that was blown off with its barrel, with its middle at (x, y), turned by an angle in radians. */
 export function drawTurret(
@@ -276,12 +371,8 @@ export function drawTurret(
 ) {
   const image = turretPicture(type, angle > 90, color, sizeOn(context));
   if (!image) return;
-  context.save();
-  context.translate(x, y);
-  context.rotate(turned);
   context.imageSmoothingEnabled = true;
-  context.drawImage(image, -REACH, -REACH, 2 * REACH, 2 * REACH);
-  context.restore();
+  drawTurned(context, image, x, y, turned, REACH, THICK);
 }
 
 const scraps = new Map<string, HTMLCanvasElement>();
@@ -299,7 +390,7 @@ export function drawScrap(
   const key = [type, color, scale, size, which].join("|");
   let cut = scraps.get(key);
   if (!cut) {
-    const image = wreckPicture(type, false, "burnt", true, false, color, scale);
+    const image = wreckPicture(type, false, WHOLE, false, color, scale);
     if (!image) return;
     cut = document.createElement("canvas");
     cut.width = cut.height = Math.ceil(2 * size * scale);
@@ -323,9 +414,5 @@ export function drawScrap(
     if (scraps.size > SCRAPS_KEPT) scraps.clear();
     scraps.set(key, cut);
   }
-  context.save();
-  context.translate(scrap.x, scrap.y);
-  context.rotate(scrap.turned);
-  context.drawImage(cut, -size, -size, 2 * size, 2 * size);
-  context.restore();
+  drawTurned(context, cut, scrap.x, scrap.y, scrap.turned, size, size);
 }
