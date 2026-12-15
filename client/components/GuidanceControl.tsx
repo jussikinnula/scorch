@@ -2,6 +2,7 @@ import React from "react";
 
 import { findAccessory, GUIDANCE, isTargeted } from "../../shared/accessories";
 import { FieldPoint } from "../../shared/protocol";
+import { menuLabels } from "./menuLabels";
 
 interface Props {
   /** How many the player has of each item, by its id. */
@@ -50,6 +51,7 @@ export default function GuidanceControl({
         <span className="weapon__label">Guidance</span>
         <select
           className="weapon__select"
+          data-labels={menuLabels(["None", ...owned.map((guidance) => `${guidance.name} × ${counts[guidance.id]}`)])}
           value={selected ?? ""}
           onChange={(event) => {
             onSelect(event.target.value || null);
@@ -71,6 +73,11 @@ export default function GuidanceControl({
             <span className="weapon__label">Target</span>
             <select
               className="weapon__select"
+              data-labels={menuLabels([
+                target !== null ? "None" : pointing ? "Tap the field…" : "Choose…",
+                ...(point ? [`Point ${point.x}, ${point.y}`] : []),
+                ...targets.map((tank) => tank.name)
+              ])}
               value={typeof target === "number" ? target : point ? "point" : ""}
               onChange={(event) => {
                 const { value } = event.target;

@@ -19,6 +19,7 @@ import {
 } from "../solo/match";
 import Play from "./Play";
 import ViewTop from "../components/ViewTop";
+import { menuLabels } from "../components/menuLabels";
 
 /** What an opponent can be: the kinds of the original from the weakest to the strongest, and Unknown, which does not tell. */
 const CHOICES: ComputerChoice[] = [...COMPUTER_KINDS, "unknown"];
@@ -29,6 +30,8 @@ const MIXED = "mixed";
 /** What a tank can be turned over to in Reassign Players: any computer, and for the tank of the player the player. */
 const COMPUTERS = CHOICES.map((choice) => ({ value: choice as string, name: KIND_NAMES[choice] }));
 const WITH_PLAYER = [{ value: "human", name: "You" }, ...COMPUTERS];
+
+const KIND_LABELS = COMPUTERS.map((computer) => computer.name);
 
 function KindOptions() {
   return (
@@ -110,6 +113,7 @@ export default function Solo() {
         <span>All computers</span>
         <select
           className="weapon__select"
+          data-labels={menuLabels([...(same ? [] : ["Mixed"]), ...KIND_LABELS])}
           value={same ? opponents[0] : MIXED}
           onChange={(event) => {
             const kind = event.target.value as ComputerChoice;
@@ -130,6 +134,7 @@ export default function Solo() {
             <span>Computer {index + 1}</span>
             <select
               className="weapon__select"
+              data-labels={menuLabels(KIND_LABELS)}
               value={kind}
               onChange={(event) => {
                 const chosen = event.target.value as ComputerChoice;
@@ -143,6 +148,7 @@ export default function Solo() {
             <select
               className="weapon__select"
               aria-label={`Team of computer ${index + 1}`}
+              data-labels={menuLabels(TEAM_LIST.map((_, team) => teamName(team)))}
               value={teams[index + 1]}
               onChange={(event) => setTeam(index + 1, Number(event.target.value))}
             >

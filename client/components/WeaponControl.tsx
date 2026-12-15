@@ -60,9 +60,7 @@ export default function WeaponControl({ selected, counts, onSelect, time = null 
         <span className={`arms__left${current && !Number.isFinite(current.bundle) ? " arms__left--endless" : ""}`}>
           {current && left(current.id, current.bundle)}
         </span>
-        <span className="arms__arrow" aria-hidden="true">
-          ▾
-        </span>
+        <span className="arms__arrow" aria-hidden="true" />
       </button>
       {open && (
         <>

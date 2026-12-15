@@ -87,6 +87,19 @@ describe("GuidanceControl", () => {
     expect(list.options[0]).toBeDisabled();
   });
 
+  it("gives its menus the words of all their choices, which keep a styled menu as wide as its widest (#288)", () => {
+    for (const props of [
+      { compact: true, pointing: true, selected: "lazy-boy", target: { x: 300, y: 120 } },
+      { compact: true, selected: "lazy-boy" }
+    ]) {
+      render(control(props));
+      for (const select of screen.getAllByRole("combobox") as HTMLSelectElement[]) {
+        expect(select.dataset.labels?.split("\n")).toEqual([...select.options].map((option) => option.textContent));
+      }
+      cleanup();
+    }
+  });
+
   it("is not among the accessories that are used from the inventory", () => {
     render(<GearControl counts={counts} energy={80} shield={0} onUse={() => {}} />);
     expect(screen.queryByRole("button", { name: /Guidance|Lazy Boy/ })).toBeNull();
