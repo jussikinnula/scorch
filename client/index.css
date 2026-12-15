@@ -2753,17 +2753,20 @@ input::placeholder {
   }
 }
 
-/* On a wide window the text of a round grows with the window, so that the bar always has room for
-   everything on one row: with a shield up, the inventory and the fuel too. Not on a phone held sideways,
-   which can be that wide: its controls are a panel beside the field, with text of the usual size */
+/* On a wide window the text of a round grows with the window, so that the bar has the same room for what is on it
+   at every width. Not on a phone held sideways, which can be that wide: its controls are a panel beside the field,
+   with text of the usual size */
 @media (min-width: 900px) and (min-height: 501px) {
   :root:has(.play--playing) {
     font-size: clamp(10px, 100vw / 90, 32px);
   }
 
-  /* And the bar never wraps there, whoever's turn it is: the lamp of the turn gives way instead */
+  /* The bar is one row while everything on it fits, and goes on to a second row where the room ends: a player who
+     owns much has more on it than a row holds, and nothing may be past the edge, where it cannot be reached (#321) */
   .play--playing .bar {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
+    /* One row is in the middle of the bar, which can be a little higher than it */
+    align-content: center;
   }
 
   .play--playing .bar > *,
@@ -2771,8 +2774,23 @@ input::placeholder {
     flex-shrink: 0;
   }
 
+  /* The turn asks for the same room whatever it says, so that the rows are the same on everyone's turn and the field
+     stays where it is. When its text is longer than the room that is left, the text is cut, never the clock after it */
   .play--playing .bar > .bar__turn {
-    flex-shrink: 1;
+    display: flex;
+    flex: 1 1 10.5rem;
+    justify-content: center;
+  }
+
+  .bar__turn-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .bar__turn-clock {
+    flex: none;
+    white-space: pre;
   }
 }
 
