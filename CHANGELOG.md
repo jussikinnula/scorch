@@ -18,6 +18,7 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 - The parachute of a tank is cloth in the air: a round canopy with every other gore in the colour of the player, and a thin line from each seam.
 - It opens when the fall begins, sways a little, leans with the wind, and the tank pulls it in after the landing.
+- The barrel of a tank stays where it points while the tank comes down, and is no longer hidden for the fall.
 
 ## 0.113.0 – 2026-12-15
 

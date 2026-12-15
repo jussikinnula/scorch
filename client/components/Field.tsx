@@ -1238,8 +1238,9 @@ function drawTanks(
     const over = labelLift(tank, hangs);
 
     const type = player?.tank ?? DEFAULT_TANK;
-    // The barrels, as tubes: a tank that hangs under its parachute has them stowed
-    if (!hangs) drawBarrels(context, type, tank.x, tank.y, tank.angle, color);
+    // The barrels, as tubes. Under a parachute they stay as they are, behind its lines and its canopy: the original
+    // leaves the turret out for the fall, but a barrel that goes and comes back is a flicker (issue 312, our own)
+    drawBarrels(context, type, tank.x, tank.y, tank.angle, color);
 
     if (tank.shield > 0) {
       // White when whole, and the darker the less of it is left, as in the original
