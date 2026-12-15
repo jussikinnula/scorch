@@ -2775,10 +2775,13 @@ input::placeholder {
   }
 
   /* The turn asks for the same room whatever it says, so that the rows are the same on everyone's turn and the field
-     stays where it is. When its text is longer than the room that is left, the text is cut, never the clock after it */
+     stays where it is. It asks for what "Your turn" and its clock need and no more, so that it gives way before the
+     bar takes a second row, and it has all the room that is left over. When its text is longer than that, the text is
+     cut, never the clock after it */
   .play--playing .bar > .bar__turn {
     display: flex;
-    flex: 1 1 10.5rem;
+    flex: 1 1 7rem;
+    padding-inline: 0.2rem;
     justify-content: center;
   }
 

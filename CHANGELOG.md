@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.115.6 – 2026-12-15
+
+### Fixed
+
+- The bar of a round stays on one row with a Heavy Shield up: the box of the turn gets narrower first, instead of the small buttons moving to a second row.
+
 ## 0.115.4 – 2026-12-15
 
 ### Fixed

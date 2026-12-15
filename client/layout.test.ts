@@ -131,7 +131,14 @@ describe("the layout of the pages", () => {
     expect(wide).toMatch(/\.play--playing \.bar \{\s*flex-wrap: wrap;[^}]*align-content: center;/);
     expect(css).not.toMatch(/\.bar \{[^}]*flex-wrap: nowrap;/);
     // The same room on everyone's turn, so that the bar does not change its rows as the turn passes on
-    expect(wide).toMatch(/\.play--playing \.bar > \.bar__turn \{[^}]*flex: 1 1 10\.5rem;/);
+    const turn = /\.play--playing \.bar > \.bar__turn \{([^}]*)\}/.exec(wide!)![1];
+    expect(turn).toMatch(/flex: 1 1 [\d.]+rem;/);
+    // And no more than "Your turn · 45" needs, which is 6.4rem and its padding. It asked for 10.5rem, and the buttons at
+    // the end went alone to a second row with a Heavy Shield up, under a turn with room to spare
+    const asked = Number(/flex: 1 1 ([\d.]+)rem;/.exec(turn)![1]);
+    const padding = Number(/padding-inline: ([\d.]+)rem;/.exec(turn)![1]);
+    expect(asked).toBeGreaterThanOrEqual(6.4 + 2 * padding);
+    expect(asked).toBeLessThanOrEqual(7.5);
     expect(wide).toMatch(/\.bar__turn-text \{[^}]*min-width: 0;[^}]*text-overflow: ellipsis;/);
     expect(wide).toMatch(/\.bar__turn-clock \{[^}]*flex: none;/);
   });
