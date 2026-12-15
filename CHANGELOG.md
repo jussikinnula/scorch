@@ -12,7 +12,7 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
-## 0.105.0 – 2026-12-15
+## 0.108.0 – 2026-12-15
 
 ### Added
 
@@ -23,6 +23,13 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 - The ground is drawn as finely as the skies and the tanks: grains, stones, grass, moss and the faces of the mountains are sharp and smooth on a large screen instead of coarse squares.
 - The salmon and the light green dirt, the grass, the moss and the dirt of the Cavern are calmer, so that the tanks stand out from them.
 - Dirt burnt by Napalm has softer edges.
+
+## 0.107.0 – 2026-12-15
+
+### Changed
+
+- An explosion is only its bang: the crackle of debris after it is gone, and so are the crackling embers of the nuclear weapons.
+- No two explosions in a row sound the same: each is brighter or duller, and shorter or longer, than the one before.
 
 ## 0.104.0 – 2026-12-15
 
