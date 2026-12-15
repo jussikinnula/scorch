@@ -59,15 +59,22 @@ describe("the steel of a tank that blows up", () => {
   });
 
   it("creaks from when the energy runs out, closer and closer, and is done when it breaks", () => {
-    const { context, sources } = fakeContext();
-    strain(context, {} as AudioNode, buffer, steel, 1.15);
-    const starts = sources.map((made) => made.start.mock.calls[0][0] as number);
-    expect(starts[0]).toBe(10);
-    expect(Math.max(...starts)).toBeGreaterThan(10.9);
-    expect(Math.max(...starts)).toBeLessThan(11.15);
-    const within = (from: number, to: number) => starts.filter((at) => at >= from && at < to).length;
-    expect(within(10.75, 11.15)).toBeGreaterThan(within(10.1, 10.5));
-    for (const made of sources) expect(made.stop.mock.calls[0][0]).toBeLessThan(11.4);
+    let early = 0;
+    let late = 0;
+    for (let i = 0; i < 100; i++) {
+      const { context, sources } = fakeContext();
+      strain(context, {} as AudioNode, buffer, steel, 1.15);
+      const starts = sources.map((made) => made.start.mock.calls[0][0] as number);
+      expect(starts[0]).toBe(10);
+      expect(Math.max(...starts)).toBeGreaterThan(10.9);
+      expect(Math.max(...starts)).toBeLessThan(11.15);
+      const within = (from: number, to: number) => starts.filter((at) => at >= from && at < to).length;
+      early += within(10.1, 10.5);
+      late += within(10.75, 11.15);
+      for (const made of sources) expect(made.stop.mock.calls[0][0]).toBeLessThan(11.4);
+    }
+    // By chance one tank may hold for a moment near the end, and have fewer creaks there than at first: it is true of many
+    expect(late).toBeGreaterThan(early * 1.2);
   });
 
   it("clatters as a part of it lands, the turret with a thud under it", () => {
