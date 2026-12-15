@@ -138,6 +138,20 @@ describe("the sound effects", () => {
     expect(explode).toHaveBeenCalledTimes(1);
   });
 
+  it("creak no longer than until the tank blows up, which is sooner in a hurried round", () => {
+    const last = (pace?: number) => {
+      FakeContext.sources = [];
+      const effects = new Effects();
+      effects.setEnabled(true);
+      effects.destroyed(pace);
+      return Math.max(...FakeContext.sources.map((source) => (source.start.mock.calls[0]?.[0] ?? 10) - 10));
+    };
+    expect(last()).toBeGreaterThan(0.9);
+    expect(last()).toBeLessThan(1.2);
+    expect(last(4)).toBeGreaterThan(0.1);
+    expect(last(4)).toBeLessThan(0.3);
+  });
+
   it("land what flies from a tank by chance when it is not seen to land", () => {
     vi.spyOn(Math, "random").mockReturnValue(0.5);
     const made = (seen: boolean) => {

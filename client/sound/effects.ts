@@ -348,13 +348,17 @@ export class Effects {
     this.rumble(context, out, 500, 100, now + long, 0.12, 0.25 + 0.25 * size);
   }
 
-  /** The energy of a tank runs out: a crunch, and its steel creaks tighter and tighter until it blows up (`tankBlows`). */
-  destroyed() {
+  /**
+   * The energy of a tank runs out: a crunch, and its steel creaks tighter and tighter until it blows up (`tankBlows`).
+   *
+   * @param pace How many times the usual pace the round goes at: the sooner it blows up, the shorter it creaks.
+   */
+  destroyed(pace = 1) {
     if (this.often("destroyed")) return;
     const audio = this.audio();
     if (!audio || !this.noise) return;
     this.steel ??= makeSteel(audio.context);
-    strain(audio.context, audio.out, this.noise, this.steel, STRAIN_TIME);
+    strain(audio.context, audio.out, this.noise, this.steel, STRAIN_TIME / pace);
   }
 
   /**

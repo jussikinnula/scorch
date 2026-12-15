@@ -123,6 +123,7 @@ export default function Play({ api, room, localPlayerKey, onSettings, reassign, 
                   bubbles={bubbles}
                   action={action}
                   sounds={effects}
+                  pace={api.pace}
                   turn={state.turn?.player}
                   ready={state.volley?.ready}
                   wind={state.wind}

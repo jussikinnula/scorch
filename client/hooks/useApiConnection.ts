@@ -32,6 +32,11 @@ export interface Api {
   send: (message: ClientMessage) => boolean;
   /** Calls the listener with each message of the backend, until the returned function is called. */
   subscribe: (listener: (message: ServerMessage) => void) => () => void;
+  /**
+   * How many times the usual pace the round goes at now, when it can be another than the usual one: only a single player
+   * round is ever hurried (Fast Computers), and no server tells of it.
+   */
+  pace?: () => number;
 }
 
 /**

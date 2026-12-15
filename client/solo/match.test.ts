@@ -163,7 +163,15 @@ describe("single player match", () => {
     const messages: ServerMessage[] = [];
     const send = match.api.send;
     try {
-      match.api.subscribe((message) => messages.push(message));
+      // The page is told the pace with what happened: usual while the player plays, and hurried when it is out
+      const paces = new Set<string>();
+      match.api.subscribe((message) => {
+        messages.push(message);
+        if (message.type !== "terrain") return;
+        const left = message.tanks.filter((tank) => tank.energy > 0);
+        const rushed = left.length >= 2 && !left.some((tank) => tank.id === 0);
+        paces.add(`${rushed ? "hurried" : "usual"} ${match.api.pace?.()}`);
+      });
       send({ type: "resume", room: match.room, playerKey: match.playerKey });
       await vi.advanceTimersByTimeAsync(0);
       expect(messages.filter((message) => message.type === "room").at(-1)?.state).toMatchObject({
@@ -194,6 +202,7 @@ describe("single player match", () => {
         )
       );
       expect(fired.size).toBeGreaterThan(2);
+      expect([...paces].sort()).toEqual(["hurried 4", "usual 1"]);
     } finally {
       match.close();
       vi.useRealTimers();
