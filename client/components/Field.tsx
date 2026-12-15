@@ -38,7 +38,7 @@ import { EMBLEM_SIZE, powerScale, Team, TEAM_LIST, teamPower } from "../../share
 import { Layer, metalLayers, Paint, shade } from "../emblemMetal";
 import { findWeapon, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
-import { drawBarrels, drawTankBody } from "../tanks";
+import { drawBarrels, drawTankBody, TankTrial } from "../tanks";
 import { dentCount, dentsOf, drawDents, drawTankSmoke, smokeLevel } from "./damage";
 import { drawFlash, Flash, followFlash } from "./nukeFlash";
 import { drawFlames, LINGER } from "./flames";
@@ -471,6 +471,8 @@ interface Props {
    * system: the field is then something to point at.
    */
   onPoint?: (point: FieldPoint) => void;
+  /** A look of the tanks on trial (issue 303, the page #/tanks). The game gives none, and draws them as before. */
+  tankTrial?: TankTrial;
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -1241,7 +1243,8 @@ function drawTanks(
   ready?: readonly number[],
   teams = false,
   actual?: ReadonlyMap<number, number>,
-  bites?: ReadonlyMap<number, number>
+  bites?: ReadonlyMap<number, number>,
+  trial?: TankTrial
 ) {
   for (const tank of field.tanks) {
     const player = players.find((candidate) => candidate.id === tank.id);
@@ -1268,7 +1271,7 @@ function drawTanks(
 
     const type = player?.tank ?? DEFAULT_TANK;
     // The barrels, as tubes: a tank that hangs under its parachute has them stowed
-    if (!hangs) drawBarrels(context, type, tank.x, tank.y, tank.angle, color);
+    if (!hangs) drawBarrels(context, type, tank.x, tank.y, tank.angle, color, trial);
 
     if (tank.shield > 0) {
       // White when whole, and the darker the less of it is left, as in the original
@@ -1300,8 +1303,15 @@ function drawTanks(
 
     // The dents of a tank that is hurt, from its id and the seed of the round, so every screen shows the same (issue 289)
     const dents = dentsOf(type, tank.id, field.scenery?.seed ?? 0).slice(0, dentCount(tank.energy / MAX_ENERGY));
-    drawTankBody(context, type, tank.x, tank.y, color, tank.angle, (inside) =>
-      drawDents(inside, type, tank.x, tank.y, color, tank.angle, dents)
+    drawTankBody(
+      context,
+      type,
+      tank.x,
+      tank.y,
+      color,
+      tank.angle,
+      (inside) => drawDents(inside, type, tank.x, tank.y, color, tank.angle, dents),
+      trial
     );
     if (hangs) drawParachute(context, tank);
 
@@ -2023,7 +2033,8 @@ export default function Field({
   teams = false,
   cast = false,
   mark = null,
-  onPoint
+  onPoint,
+  tankTrial
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2071,7 +2082,8 @@ export default function Field({
     height,
     mark,
     teams,
-    cast
+    cast,
+    tankTrial
   });
   scene.current = {
     field,
@@ -2086,7 +2098,8 @@ export default function Field({
     height,
     mark,
     teams,
-    cast
+    cast,
+    tankTrial
   };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
@@ -2111,7 +2124,7 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast } =
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast, tankTrial } =
         scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
@@ -2247,7 +2260,7 @@ export default function Field({
           level: smokeLevel(tank.energy / MAX_ENERGY)
         }));
       drawTankSmoke(context, smokers, Date.now() / 1000, blown.wind, field.scenery?.sky, soft);
-      drawTanks(context, seen, players, turn, now, hanging, ready, teams, actual, bites.current);
+      drawTanks(context, seen, players, turn, now, hanging, ready, teams, actual, bites.current, tankTrial);
       if (teams) drawTeamPower(context, seen, players, actual, bites.current);
       const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;
       if (action) {

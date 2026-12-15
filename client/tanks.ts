@@ -1,6 +1,13 @@
 import { TankType } from "../shared/protocol";
 import { TANK_HEIGHT, TANK_WIDTHS } from "../shared/sim/field";
 import { barrelAngle, MIDDLE_BARREL, SIDE_BARRELS } from "../shared/sim/shots";
+import { paintBarrel, paintBody, TankLook } from "./tankPaint";
+
+/** A look of the tanks on trial (issue 303), and whether what is between the wheels is seen through, as it is now. */
+export interface TankTrial {
+  look: TankLook;
+  open: boolean;
+}
 
 /** The names of the tank types, as the players see them. */
 export const TANK_NAMES: Record<TankType, string> = {
@@ -264,7 +271,8 @@ export function drawBarrels(
   x: number,
   y: number,
   angle: number,
-  color: string
+  color: string,
+  trial?: TankTrial
 ) {
   const t = tankTones(color);
   context.save();
@@ -275,6 +283,10 @@ export function drawBarrels(
     const [cos, sin] = [Math.cos(turned), Math.sin(turned)];
     const root: Point = [x + barrel.dx, y - H];
     const end: Point = [root[0] + cos * barrel.length, root[1] - sin * barrel.length];
+    if (trial) {
+      paintBarrel(context, root, end, color, trial.look);
+      continue;
+    }
     // The side of the tube that faces up, where the light falls
     const up: Point = cos >= 0 ? [-sin * 0.55, -cos * 0.55] : [sin * 0.55, cos * 0.55];
     // One tube from end to end, with no darker muzzle at its tip: that looked like a cap on it
@@ -314,9 +326,20 @@ export function drawTankBody(
   y: number,
   color: string,
   angle = 90,
-  marks?: (context: CanvasRenderingContext2D) => void
+  marks?: (context: CanvasRenderingContext2D) => void,
+  trial?: TankTrial
 ) {
   const rows = planFacing(type, angle);
+  if (trial) {
+    paintBody(context, type, x, y, color, angle, trial.look, trial.open);
+    if (!marks) return;
+    context.save();
+    traceBody(context, outlines(rows).map(smooth), rows, type, x, y);
+    context.clip();
+    marks(context);
+    context.restore();
+    return;
+  }
   const tones = tankTones(color);
   drawGear(context, rows, type, x, y, tones);
   const loops = outlines(rows).map(smooth);

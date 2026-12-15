@@ -1,0 +1,150 @@
+/* The trial of the looks of the tanks (issue 303, the page #/tanks). Loaded only with that page: every rule is under
+   .tanks, so the game does not change. */
+
+.tanks {
+  align-self: center;
+  width: 100%;
+  max-width: 110rem;
+  margin: 0 auto;
+  padding: 0 0.5rem 4rem;
+}
+
+.tanks > h2 {
+  margin: 0 0 0.5rem;
+  color: #e8a020;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tanks__note,
+.tanks__about {
+  max-width: 60rem;
+  margin: 0 0 0.75rem;
+  color: var(--dim);
+  line-height: 1.5;
+}
+
+.tanks__about {
+  padding-left: 1.2rem;
+}
+
+.tanks__about strong {
+  color: var(--text);
+  font-weight: 400;
+}
+
+.tanks__controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0.75rem 0;
+}
+
+.tanks__choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.tanks__label {
+  min-width: 4rem;
+  color: var(--dim);
+}
+
+.tanks__button {
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--dim);
+  border-radius: 0.3rem;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tanks__button--on {
+  border-color: #e8a020;
+  background: #e8a020;
+  color: #000;
+}
+
+.tanks__rate {
+  margin-left: 0.75rem;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.tanks__panes {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+.tanks__pane {
+  margin: 0;
+}
+
+/* A strip is wider than the field of a game: the canvas takes its shape, so the tanks fill it */
+.tanks__pane .field--boxed {
+  aspect-ratio: var(--shape);
+}
+
+.tanks__pane figcaption {
+  margin-bottom: 0.25rem;
+  color: var(--dim);
+}
+
+/* The controls over the field while it covers the whole window */
+.tanks__over {
+  position: fixed;
+  z-index: 11;
+  top: 0.5rem;
+  left: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+}
+
+.tanks__over .tanks__button:not(.tanks__button--on) {
+  background: #000;
+  color: #fff;
+}
+
+.tanks__over .tanks__label {
+  display: none;
+}
+
+.tanks__over .tanks__rate {
+  align-self: center;
+  color: #fff;
+  text-shadow: 0 0 3px #000;
+}
+
+.tanks h3 {
+  margin: 1.5rem 0 0.5rem;
+  color: var(--text);
+  font-weight: 400;
+}
+
+/* The tanks in the very pixels of a screen, and the same enlarged with the pixels to be seen */
+.tanks__true {
+  display: block;
+  max-width: 100%;
+}
+
+.tanks__true--large {
+  width: 100%;
+  margin-top: 0.25rem;
+  image-rendering: pixelated;
+}
+
+.tanks__picker {
+  max-width: 40rem;
+}
+
+.tanks__panes--close {
+  max-width: 60rem;
+  margin-top: 0.5rem;
+}
