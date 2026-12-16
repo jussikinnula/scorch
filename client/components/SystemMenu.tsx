@@ -285,6 +285,8 @@ export default function SystemMenu({
               <button
                 type="button"
                 className="button button--primary"
+                // The question can be open when the connection is lost
+                disabled={step === "retreat" ? !canRetreat : !onMassKill}
                 onClick={() => act(step === "retreat" ? onRetreat : onMassKill)}
               >
                 {question.yes}

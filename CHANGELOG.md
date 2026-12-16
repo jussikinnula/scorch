@@ -21,6 +21,27 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 - On a phone Close of the Inventory and of the System menu stays in sight while the list scrolls.
 - On a phone the keys of the dialogs that are opened in a round, such as Leave and Cancel, are as large as those of the other dialogs.
 
+## 0.116.3 – 2026-12-16
+
+### Changed
+
+- The keys on the phone of a hotseat game are larger and further apart, so that a thumb hits the right one.
+
+### Fixed
+
+- On the phone of a hotseat game FIRE and Done are always in sight, at the lower edge of the screen, whatever you own.
+- On a phone held sideways the settings of the parachutes fit in the prompt of Auto Defense in a hotseat game.
+- When the Auto Defense turn ends, the phone of a hotseat game is back at its top, where the turn and its clock are.
+- The controls of a hotseat game keep clear of the notch of a phone held sideways.
+
+## 0.116.2 – 2026-12-16
+
+### Fixed
+
+- When the connection is lost during a round, an online player and the phone of a hotseat game are told so in the place of the turn, until it is back, and what cannot be sent is out of use.
+- The guidance, its target and the Contact Trigger stay chosen when the shot could not be sent.
+- A double tap on Done in the Auto Defense turn no longer fires a shot.
+
 ## 0.116.1 – 2026-12-15
 
 ### Changed

@@ -50,6 +50,12 @@ import { adBreaks } from "../ads/ads";
 
 /** For how long the note that the tank of the player was destroyed is over the field, in milliseconds. */
 const DESTROYED_NOTE_TIME = 4000;
+/**
+ * For how long the fire button takes no press after it has been Done, in milliseconds: the second tap of a double tap
+ * on Done would fire a shot that was not meant (issue 354). A value of our own, as the Auto Defense turn with a button
+ * is: as long as the two clicks of a double click may be apart in Windows.
+ */
+const AFTER_DONE_TIME = 500;
 
 interface Props {
   api: Api;
@@ -101,6 +107,9 @@ const PROBLEMS: Record<Problem, string> = {
   replaced: "You are playing in another tab or on another device.",
   "left-out": "The next game started without you."
 };
+
+/** What is in the place of the turn while there is no connection, as on the big screen. */
+const CONNECTION_LOST = "Connection lost. Reconnecting…";
 
 /** The heading of a game that is over, by how it went for the player. */
 const ENDINGS: Record<Ending, string> = { won: "Victory!", lost: "Defeat", draw: "It's a draw!" };
@@ -155,6 +164,22 @@ export default function Controller({
     if (!acting) setMore(false);
   }, [acting, state?.round]);
   const defending = defense !== null && self !== null && defense.owners.includes(self) && !defense.done.includes(self);
+  // The moment after the fire button has been Done (AFTER_DONE_TIME). It is set while drawing and not in an effect, so
+  // that the button is never drawn as one that fires before it
+  const [wasDefending, setWasDefending] = useState(defending);
+  const [justDone, setJustDone] = useState(false);
+  if (wasDefending !== defending) {
+    setWasDefending(defending);
+    setJustDone(wasDefending);
+  }
+  useEffect(() => {
+    if (!justDone) return;
+    const timer = window.setTimeout(() => setJustDone(false), AFTER_DONE_TIME);
+    return () => window.clearTimeout(timer);
+  }, [justDone]);
+  // Without a connection nothing can be sent: what would send something is out of use, and the player is told of it in
+  // the place of the turn (issue 337). The guidance and the Contact Trigger are only chosen here, and go with the shot
+  const offline = !api.connected;
   const turnTime = useCountdown(defense ? defense.time : turn ? turn.time : volley ? volley.time : null, state);
   const shopTime = useCountdown(state?.shop ? state.shop.time : null, state);
   // At the end of a hotseat game: the time to choose to play again, which the big screen counts down too
@@ -180,6 +205,13 @@ export default function Controller({
     // The phone tells that the turn has come, also to one who is looking at the big screen
     if (acting || defending) window.navigator.vibrate?.(200);
   }, [acting, defending]);
+  // The shields of the Auto Defense turn may have been scrolled to: after it the phone of a hotseat game is back at its
+  // top, where the turn and its clock are (#358)
+  const page = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const scroller = page.current?.closest("main");
+    if (defending && scroller) return () => void (scroller.scrollTop = 0);
+  }, [defending]);
   // The seconds left of the player's own turn, which the lists that cover the bar show too (issue 265)
   const myTime = acting ? turnTime : null;
   const hurried = isHurried(myTime);
@@ -230,7 +262,7 @@ export default function Controller({
   /** The player turned the turret or set the power: it is shown at once and sent to the server. */
   const changeAim = (change: { angle?: number; power?: number }) => {
     // A shot that is set in the synchronous mode stays as it is
-    if (amReady) return;
+    if (amReady || offline) return;
     if (aimNow.current) showAim({ ...aimNow.current, ...change });
     unsent.current = { ...unsent.current, ...change };
     sendAim();
@@ -331,19 +363,23 @@ export default function Controller({
     needsTarget && (typeof target === "object" || targets.some((tank) => tank.id === target)) ? target : null;
   const markedAt = typeof aimedAt === "object" ? aimedAt : null;
   /** Why the fire button cannot be pressed now, if it cannot. */
-  const waiting = defense
-    ? defending
-      ? undefined
-      : "Wait"
-    : turn && !myTurn
-      ? "Wait"
-      : synchronous && !setting
-        ? amReady
-          ? "Ready"
-          : "Wait"
-        : needsTarget && aimedAt === null
-          ? "Choose a target"
-          : undefined;
+  const waiting = offline
+    ? "Wait"
+    : defense
+      ? defending
+        ? undefined
+        : "Wait"
+      : turn && !myTurn
+        ? "Wait"
+        : synchronous && !setting
+          ? amReady
+            ? "Ready"
+            : "Wait"
+          : needsTarget && aimedAt === null
+            ? "Choose a target"
+            : justDone
+              ? "Fire"
+              : undefined;
   // In the synchronous mode: how many of those who are left are not ready yet, and what the lamp of the turn tells
   const waitedFor = volley ? (state?.alive ?? []).filter((id) => !volley.ready.includes(id)).length : 0;
   const clock = turnTime ? ` · ${turnTime}` : "";
@@ -398,12 +434,14 @@ export default function Controller({
   const fire = () => {
     if (needsTarget && aimedAt === null) return;
     if (Object.keys(unsent.current).length > 0 && api.send({ type: "aim", ...unsent.current })) unsent.current = {};
-    api.send({
+    const sent = api.send({
       type: "fire",
       ...(armed ? { guidance: armed } : {}),
       ...(aimedAt !== null ? { target: aimedAt } : {}),
       ...(triggered ? { contact: true } : {})
     });
+    // A shot that did not leave has used nothing: what was chosen for it stays
+    if (!sent) return;
     setGuidance(null);
     setTarget(null);
     setContact(false);
@@ -423,14 +461,15 @@ export default function Controller({
     api.send({ type: "parachutes", ...change });
   // In the classic mode a shield or a battery is used only on the player's own turn, before the shot, as in the
   // original; and by the owners of Auto Defense in its turn at the start of a round, when nobody else acts
-  const canUseNow = energy > 0 && result === null && (defense ? defending : state?.settings.turns === "live" || acting);
+  const canUseNow =
+    !offline && energy > 0 && result === null && (defense ? defending : state?.settings.turns === "live" || acting);
 
   /** Retreats from the round: in the classic mode on the player's own turn before the shot, as everything else. */
   const retreat = () => api.send({ type: "retreat" });
   const canRetreat = canUseNow && !defense && state?.phase === "playing";
   // The host of an online game, and the player of single player, can end the round with a Mass Kill
   const massKill =
-    online && state?.host === self && state.phase === "playing" && result === null
+    online && !offline && state?.host === self && state.phase === "playing" && result === null
       ? () => api.send({ type: "massKill" })
       : undefined;
   const openMenu = useRef<((step: MenuStep) => void) | null>(null);
@@ -448,7 +487,7 @@ export default function Controller({
 
   /** Chooses the weapon the tank fires next. It is shown at once; the server answers with what the tank really has. */
   const chooseWeapon = (weapon: string) => {
-    if (amReady) return;
+    if (amReady || offline) return;
     setWeapons((current) => current && { ...current, selected: weapon });
     api.send({ type: "weapon", weapon });
   };
@@ -460,7 +499,13 @@ export default function Controller({
   const fuel = weapons?.counts.fuel ?? 0;
   const mobile = state?.players.some((player) => player.id === self && canMove(player.tank)) ?? false;
   const canMoveNow =
-    mobile && fuel > 0 && energy > 0 && result === null && !defense && (state?.settings.turns === "live" || acting);
+    !offline &&
+    mobile &&
+    fuel > 0 &&
+    energy > 0 &&
+    result === null &&
+    !defense &&
+    (state?.settings.turns === "live" || acting);
 
   // In an online game, and in single player, the keys work as in the original (client/keys.ts)
   const canAim = online && state?.phase === "playing" && aim !== null && energy > 0 && result === null;
@@ -490,6 +535,10 @@ export default function Controller({
     }
     // The list is there once the aim is: the bar of an online game shows the controls with it
   }, [defending, hasShields, aim !== null]);
+  useEffect(() => {
+    // The open inventory covers the place where the lost connection is told
+    if (offline) closeInventory.current?.();
+  }, [offline]);
   const keys = useRef<(event: KeyboardEvent) => void>(() => {});
   keys.current = (event) => {
     // The System Menu opens also for a player whose tank is gone: the host may still want its Mass Kill
@@ -513,15 +562,8 @@ export default function Controller({
       case "power":
         return changeAim({ power: Math.min(energy * 10, Math.max(MIN_POWER, aimed.power + action.by)) });
       case "fire":
-        if (
-          !event.repeat &&
-          !defense &&
-          (!turn || myTurn) &&
-          (!synchronous || setting) &&
-          reload.until <= performance.now()
-        ) {
-          fire();
-        }
+        // As the fire button, but never Done
+        if (!event.repeat && !defense && waiting === undefined && reload.until <= performance.now()) fire();
         return;
       case "weapon": {
         if (!weapons) return;
@@ -711,7 +753,7 @@ export default function Controller({
                 angle={aim.angle}
                 power={aim.power}
                 maxPower={energy * 10}
-                disabled={energy <= 0 || result !== null || amReady}
+                disabled={energy <= 0 || result !== null || amReady || offline}
                 onChange={changeAim}
               />
               {weapons && (
@@ -720,6 +762,7 @@ export default function Controller({
                   counts={weapons.counts}
                   onSelect={chooseWeapon}
                   time={myTime}
+                  disabled={offline}
                 />
               )}
               {weapons && (
@@ -768,7 +811,12 @@ export default function Controller({
               />
             </div>
           )}
-          {state.settings.turns === "classic" && (
+          {offline && (
+            <p className="bar__turn bar__turn--lost" role="status">
+              <span className="bar__turn-text">{CONNECTION_LOST}</span>
+            </p>
+          )}
+          {!offline && state.settings.turns === "classic" && (
             <p
               className={`bar__turn${myTurn || defending ? " bar__turn--mine" : ""}${hurried ? " bar__turn--hurry" : ""}`}
               role="status"
@@ -790,7 +838,7 @@ export default function Controller({
               )}
             </p>
           )}
-          {synchronous && (
+          {!offline && synchronous && (
             <p
               className={`bar__turn${setting || defending ? " bar__turn--mine" : ""}${hurried ? " bar__turn--hurry" : ""}`}
               role="status"
@@ -801,7 +849,7 @@ export default function Controller({
             </p>
           )}
           {/* The live mode has no turns: only the Auto Defense turn is told */}
-          {state.settings.turns === "live" && defense && (
+          {!offline && state.settings.turns === "live" && defense && (
             <p
               className={`bar__turn${defending ? " bar__turn--mine" : ""}`}
               role="status"
@@ -826,7 +874,7 @@ export default function Controller({
             <LeaveButton compact onLeave={leave} />
             <FullScreenButton />
             <SoundControls compact />
-            {!localPlayerKey && <SayButton onSay={(text) => api.send({ type: "say", text })} />}
+            {!localPlayerKey && <SayButton disabled={offline} onSay={(text) => api.send({ type: "say", text })} />}
           </div>
         </div>
         {/* Only on a phone held sideways (index.css) */}
@@ -879,7 +927,7 @@ export default function Controller({
           <div className="online__rest">
             {/* On the phone of a hotseat game only retreating: the field and the host are the big screen */}
             <SystemMenu onRetreat={retreat} canRetreat={canRetreat} />
-            <SayControl onSay={(text) => api.send({ type: "say", text })} />
+            <SayControl disabled={offline} onSay={(text) => api.send({ type: "say", text })} />
           </div>
         )}
       </section>
@@ -888,6 +936,7 @@ export default function Controller({
 
   return (
     <section
+      ref={page}
       className={`view controller${state.phase === "playing" ? " controller--playing" : state.phase === "finished" ? " controller--finished" : ""}`}
     >
       <div className="controller__top">
@@ -910,6 +959,11 @@ export default function Controller({
           Waiting for the game to start…
         </p>
       )}
+      {state.phase === "playing" && offline && (
+        <p className="controller__turn controller__turn--lost" role="status">
+          {CONNECTION_LOST}
+        </p>
+      )}
       {state.phase === "playing" && result && (
         <p className="controller__result" role="alert">
           {roundResult(result)}{" "}
@@ -921,7 +975,7 @@ export default function Controller({
           <p className="controller__status" role="status">
             Your tank was destroyed.
           </p>
-          <SayControl onSay={(text) => api.send({ type: "say", text })} />
+          <SayControl disabled={offline} onSay={(text) => api.send({ type: "say", text })} />
           {said !== undefined && <p className="note">You said: {said}</p>}
         </>
       )}
@@ -933,7 +987,7 @@ export default function Controller({
         <>
           {/* In the Auto Defense turn the shields of an owner are in the prompt, first on the phone: they are what is done now */}
           {defenseNotice("phone", defending && gear)}
-          {turn && (
+          {!offline && turn && (
             <p
               className={`controller__turn${myTurn ? " controller__turn--mine" : ""}${hurried ? " controller__turn--hurry" : ""}`}
               role="status"
@@ -946,7 +1000,7 @@ export default function Controller({
                   : `${state.players.find((player) => player.id === turn.player)?.name ?? "?"} is aiming`}
             </p>
           )}
-          {synchronous && !defense && (
+          {!offline && synchronous && !defense && (
             <p
               className={`controller__turn${setting ? " controller__turn--mine" : ""}${hurried ? " controller__turn--hurry" : ""}`}
               role="status"
@@ -970,10 +1024,17 @@ export default function Controller({
             power={aim.power}
             maxPower={energy * 10}
             color={playerColor(me.id)}
+            disabled={offline}
             onChange={changeAim}
           />
           {weapons && (
-            <WeaponControl selected={weapons.selected} counts={weapons.counts} onSelect={chooseWeapon} time={myTime} />
+            <WeaponControl
+              selected={weapons.selected}
+              counts={weapons.counts}
+              onSelect={chooseWeapon}
+              time={myTime}
+              disabled={offline}
+            />
           )}
           {weapons && (
             <GuidanceControl
@@ -994,7 +1055,7 @@ export default function Controller({
             {...(defending ? { label: "Done", onFire: done } : { onFire: fire })}
           />
           {!defending && gear}
-          <SayControl onSay={(text) => api.send({ type: "say", text })} />
+          <SayControl disabled={offline} onSay={(text) => api.send({ type: "say", text })} />
           {said !== undefined && (
             <p className="note" role="status">
               You said: {said}

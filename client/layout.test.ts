@@ -184,6 +184,49 @@ describe("a phone held sideways (#325)", () => {
   });
 });
 
+describe("the phone of a hotseat game", () => {
+  const SIDEWAYS = "@media (orientation: landscape) and (max-height: 500px) and (min-width: 520px)";
+  const playing = ".controller--playing";
+
+  it("keeps the key that ends the turn at the lower edge while the rest scrolls (#336)", () => {
+    const rules = [...css.matchAll(/^\.controller--playing \.fire \{([^}]*)\}/gm)].map((match) => match[1]).join("");
+    expect(rules).toMatch(/position: sticky;/);
+    expect(rules).toMatch(/bottom: 0;/);
+    // Nothing between it and the part of the page that scrolls may cut what is outside of it: it would stick to that
+    expect(rule(".view.controller--playing")).not.toMatch(/overflow/);
+  });
+
+  it("has keys as high as a thumb needs, with a clear gap between them (#347)", () => {
+    const keys = /^\.controller--playing\n {2}:is\(([^)]*)\),\n([^{]*)\{([^}]*)\}/m.exec(css)!;
+    for (const key of [
+      ".aim__step",
+      ".arms__button",
+      ".guidance .weapon__select",
+      ".guidance .button",
+      ".move__button",
+      ".gear .button"
+    ]) {
+      expect(keys[1].split(", ")).toContain(key);
+    }
+    expect(keys[2]).toContain(`${playing} > .button--small`);
+    expect(keys[3]).toMatch(/min-height: 2\.75rem;/);
+    expect(rule(`${playing} :is(.gear, .guidance__targets)`)).toMatch(/gap: 0\.5rem;/);
+    expect(css).toMatch(/^\.controller--playing > \.button--small \{\s*display: block;\s*margin-top: 0\.5rem;/m);
+  });
+
+  it("gives the prompt of Auto Defense the whole width held sideways, as its parachute settings need (#357)", () => {
+    expect(ruleIn(SIDEWAYS, `.view${playing} > .defense`)).toMatch(/grid-column: 1 \/ -1;/);
+  });
+
+  it("keeps clear of the notch held sideways (#359)", () => {
+    for (const page of [".app--controller", `.app:has(${playing})`]) {
+      const padding = ruleIn(SIDEWAYS, page);
+      expect(padding).toMatch(/padding-right: max\([\d.]+rem, env\(safe-area-inset-right\)\);/);
+      expect(padding).toMatch(/padding-left: max\([\d.]+rem, env\(safe-area-inset-left\)\);/);
+    }
+  });
+});
+
 describe("a large phone held sideways (#366, #352)", () => {
   /** Where each rule of exactly this selector that sets the size of the text is, with its media query. */
   const sizes = (selector: string) => {
