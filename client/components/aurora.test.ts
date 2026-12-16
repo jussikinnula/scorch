@@ -1,7 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ARC_SHARE, AURORA_CHANCE, auroraOf, AURORAS, bandColor, columnLight, skyEdge } from "./aurora";
-import { smoothedTop } from "./Field";
+import type { FieldState } from "../../shared/protocol";
+import {
+  ARC_SHARE,
+  AURORA_CHANCE,
+  AURORA_DEPTH,
+  auroraOf,
+  AURORAS,
+  bandColor,
+  columnLight,
+  drawAurora
+} from "./aurora";
+import { dirtOutline } from "./Field";
 import { MOON_CHANCE } from "./skyBodies";
 
 describe("the aurora", () => {
@@ -45,32 +55,86 @@ describe("the aurora", () => {
     }
   });
 
-  it("is cut along the surface of the land as it is drawn, with no steps of its own", () => {
-    // A slope, a peak, a hollow without dirt and a piece hanging in the air, on a field 100 high
-    const terrain = [
-      [60, 100],
-      [52, 100],
-      [41, 100],
-      [30, 100],
-      [38, 100],
-      [50, 100],
-      [],
-      [70, 75, 80, 100],
-      [66, 100]
-    ];
-    const edge = skyEdge(terrain, 100, 45);
-    terrain.forEach((column, x) => {
-      const surface = column.length ? smoothedTop(terrain, x, column[0], column[1]) : [100, 100];
-      expect(edge[x]).toEqual(surface.map((y) => Math.min(45, y)));
-    });
-    // Where two columns of a gentle slope meet, the cut goes on at the same height: no notch of sky beside the land
-    const gentle = [
-      [60, 100],
-      [58, 100],
-      [56.5, 100],
-      [55, 100]
-    ];
-    const slope = skyEdge(gentle, 100, 90);
-    for (let x = 0; x + 1 < gentle.length; x++) expect(slope[x][1]).toBe(slope[x + 1][0]);
+  /** Slopes, a peak, steps, a hollow without dirt and a piece hanging in the air, on a field 100 high. */
+  const terrain = [
+    ...[60, 58.5, 57, 52, 41, 30, 30.5, 38, 50, 51, 52, 20, 20, 49, 48, 47].map((top) => [top, 100]),
+    [],
+    [40, 45, 80, 100],
+    ...[46, 45.2, 44.7, 45, 46.1, 48].map((top) => [top, 100])
+  ];
+  type Point = { x: number; y: number };
+
+  /** The height of a line of points at a place across, the highest where it goes there more than once. */
+  const heightAt = (lines: Point[][], x: number) => {
+    let highest = Infinity;
+    for (const line of lines)
+      for (let i = 0; i + 1 < line.length; i++) {
+        const [a, b] = [line[i], line[i + 1]];
+        if (b.x <= a.x || x < a.x || x > b.x) continue;
+        highest = Math.min(highest, a.y + ((b.y - a.y) * (x - a.x)) / (b.x - a.x));
+      }
+    return highest;
+  };
+
+  it("is cut along the land as it is drawn at every size: none of it on the land, and no gap (issue 373)", () => {
+    /** The shape that the sky was cut with, in pixels of the canvas. */
+    let cut: Point[] = [];
+    class Shape {
+      points: Point[] = [];
+      moveTo(x: number, y: number) {
+        this.points.push({ x, y });
+      }
+      lineTo = this.moveTo;
+      closePath() {}
+    }
+    vi.stubGlobal("Path2D", Shape);
+    const seed = Array.from({ length: 100 }, (_, each) => each).find((each) => auroraOf(each))!;
+    for (const layout of [
+      { scale: 2.53, left: 0.5, top: 0.7 },
+      { scale: 1.3333, left: 0, top: 3.25 },
+      { scale: 0.84375, left: 12.5, top: 0 },
+      { scale: 0.4, left: 0.3, top: 0.2 }
+    ]) {
+      let place = [layout.scale, 0, 0, layout.scale, layout.left, layout.top];
+      const known: Record<string, unknown> = {
+        getTransform: () => place,
+        setTransform: (...to: [number[]] | number[]) =>
+          (place = to.length === 1 ? (to[0] as number[]) : (to as number[])),
+        clip: ({ points }: Shape) =>
+          (cut = points.map(({ x, y }) => ({ x: x * place[0] + place[4], y: y * place[3] + place[5] }))),
+        createLinearGradient: () => ({ addColorStop() {} }),
+        createImageData: () => ({ data: new Uint8ClampedArray(4 * 66) })
+      };
+      const context = new Proxy(known, { get: (kept, name: string) => kept[name] ?? (() => {}) });
+      const canvas = { width: 0, height: 0, getContext: () => context };
+      vi.spyOn(document, "createElement").mockReturnValue(canvas as unknown as HTMLCanvasElement);
+      const field = { width: terrain.length, height: 100, terrain: [...terrain], scenery: { sky: "stars", seed } };
+      drawAurora(context as unknown as CanvasRenderingContext2D, field as unknown as FieldState, 0, false, layout);
+
+      const pieces: Point[][] = [];
+      dirtOutline(
+        {
+          moveTo: (x: number, y: number) => pieces.push([{ x, y }]),
+          lineTo: (x: number, y: number) => pieces[pieces.length - 1].push({ x, y }),
+          closePath() {}
+        } as unknown as CanvasRenderingContext2D,
+        terrain,
+        layout
+      );
+      // The top of each piece is between its first two points
+      const tops = pieces.map((piece) => piece.slice(0, 2));
+      const depth = layout.top + AURORA_DEPTH * 100 * layout.scale;
+      const end = layout.left + terrain.length * layout.scale;
+      for (let x = layout.left + 0.013; x < end; x += 0.05) {
+        const gap = Math.min(depth, heightAt(tops, x)) - heightAt([cut], x);
+        expect([layout.scale, x, gap > -1e-6]).toEqual([layout.scale, x, true]);
+        expect([layout.scale, x, gap < 0.3]).toEqual([layout.scale, x, true]);
+      }
+    }
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 });

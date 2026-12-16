@@ -60,6 +60,66 @@ describe("the explosions of fire (issue 301)", () => {
   });
 });
 
+describe("a picture melted into the next one", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** A canvas that keeps how opaque its pixels are, from 0 to 255, as a browser does. */
+  class Opacity {
+    width = 0;
+    height = 0;
+    pixels = new Float64Array(0);
+    globalAlpha = 1;
+    globalCompositeOperation = "source-over";
+    getContext = () => this;
+    putImageData(image: { data: Uint8ClampedArray }) {
+      this.pixels = Float64Array.from({ length: this.width * this.height }, (_, i) => image.data[4 * i + 3]);
+    }
+    drawImage(from: Opacity) {
+      const before = this.pixels;
+      this.pixels = from.pixels.map((pixel, i) => {
+        const added = Math.round(pixel * this.globalAlpha);
+        if (this.globalCompositeOperation === "copy") return added;
+        const under = before[i] ?? 0;
+        if (this.globalCompositeOperation === "lighter") return Math.min(255, under + added);
+        return Math.round(added + under * (1 - added / 255));
+      });
+    }
+  }
+
+  it("is as opaque just before the picture changes as just after, and solid where both are (issue 372)", async () => {
+    vi.resetModules();
+    vi.stubGlobal(
+      "ImageData",
+      class {
+        constructor(readonly data: Uint8ClampedArray) {}
+      }
+    );
+    vi.stubGlobal("document", { createElement: () => new Opacity() });
+    const { drawFire } = await import("./fire");
+    for (const kind of ["nuke", "plain", "funky"] as const) {
+      /** The opacity of the ball at a place in its film, counted in pictures. */
+      const at = (picture: number) => {
+        let drawn = new Float64Array(0);
+        const context = new Proxy({} as Record<string, unknown>, {
+          get: (kept, name: string) =>
+            name === "drawImage" ? (image: Opacity) => (drawn = image.pixels.slice()) : (kept[name] ?? (() => {}))
+        });
+        const ball = { x: 0, y: 0, radius: 40, full: 40, margin: 0, age: picture / (FRAMES - 1), seed: 0.3, part: 0 };
+        drawFire(context as unknown as CanvasRenderingContext2D, kind, ball, 1, false, SMOKE);
+        return drawn;
+      };
+      for (let picture = 10; picture < FRAMES; picture++) {
+        const [whole, before, after] = [picture - 1, picture - 0.001, picture].map((place) => at(place + 1e-9));
+        const jump = Math.max(...before.map((pixel, i) => Math.abs(pixel - after[i])));
+        expect([kind, picture, jump <= 2]).toEqual([kind, picture, true]);
+        // The solid part stays solid between the two: no sky of the crater through it
+        const between = at(picture - 0.37);
+        expect(between.some((pixel, i) => whole[i] === 255 && after[i] === 255 && pixel < 255)).toBe(false);
+      }
+    }
+  });
+});
+
 describe("the pictures that are made ahead of time", () => {
   afterEach(() => vi.unstubAllGlobals());
 
