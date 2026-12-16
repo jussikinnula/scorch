@@ -12,6 +12,14 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.116.2 – 2026-12-16
+
+### Fixed
+
+- When the connection is lost during a round, an online player and the phone of a hotseat game are told so in the place of the turn, until it is back, and what cannot be sent is out of use.
+- The guidance, its target and the Contact Trigger stay chosen when the shot could not be sent.
+- A double tap on Done in the Auto Defense turn no longer fires a shot.
+
 ## 0.116.1 – 2026-12-15
 
 ### Changed

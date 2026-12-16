@@ -12,6 +12,8 @@ interface Props {
   onSelect: (weapon: string) => void;
   /** The seconds left of the player's own turn, shown at the top of the open list, which covers where they are told. */
   time?: number | null;
+  /** Whether no weapon can be chosen now, e.g. without a connection: an open list closes. */
+  disabled?: boolean;
 }
 
 /**
@@ -19,7 +21,7 @@ interface Props {
  * weapon with its icon, as the status bar of the original does, and opens a list of them. The list is
  * a group of radio buttons, so the arrows move in it as in any such group.
  */
-export default function WeaponControl({ selected, counts, onSelect, time = null }: Props) {
+export default function WeaponControl({ selected, counts, onSelect, time = null, disabled = false }: Props) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -33,6 +35,10 @@ export default function WeaponControl({ selected, counts, onSelect, time = null 
     if (open) list.current?.querySelector<HTMLInputElement>("input:checked")?.focus();
   }, [open]);
 
+  useEffect(() => {
+    if (disabled) setOpen(false);
+  }, [disabled]);
+
   /** Closes the list. With the keyboard the button has the focus again; with the mouse nothing has, so the arrows aim. */
   const close = (keyboard: boolean) => {
     setOpen(false);
@@ -41,7 +47,7 @@ export default function WeaponControl({ selected, counts, onSelect, time = null 
   };
 
   return (
-    <div className={`weapon arms${open ? " arms--open" : ""}`}>
+    <div className={`weapon arms${open ? " arms--open" : ""}`} inert={disabled}>
       <span className="weapon__label" aria-hidden="true">
         Weapon
       </span>
