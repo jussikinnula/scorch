@@ -76,7 +76,8 @@ export function gameOutcome(players: PlayerInfo[], settings: Pick<RoomSettings, 
 export default function Standings({ players, scoring, self, money = false, teams = false }: Props) {
   const label = money ? "Money" : scoring === "greedy" ? "Net worth" : "Score";
   return (
-    <ol className="standings">
+    // How many rows there are, for a list whose rows share the height there is (index.css)
+    <ol className="standings" style={{ "--players": players.length } as React.CSSProperties}>
       {ranked(players, scoring).map((player) => (
         <li key={player.id}>
           <span className="players__color" style={{ background: playerColor(player.id) }} />
