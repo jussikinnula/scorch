@@ -275,7 +275,8 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
       ) : null;
     return (
       <section className="view results big-screen">
-        <TornCorner corner="bottom-left" />
+        {/* At the right, where nothing is under the standings: New game is at the left (#348) */}
+        <TornCorner />
         <h2>{winner ? <>{winner} wins the game</> : "It's a draw!"}</h2>
         <p className="note">
           {state.round} {state.round === 1 ? "round" : "rounds"} played

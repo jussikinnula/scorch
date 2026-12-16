@@ -375,6 +375,77 @@ describe("the phone of a hotseat game", () => {
   });
 });
 
+describe("the keys of a phone outside the hotseat controller (#347)", () => {
+  const UPRIGHT = "@media (max-width: 600px) and (orientation: portrait)";
+  const SIDEWAYS = "@media (orientation: landscape) and (max-height: 500px) and (min-width: 520px)";
+  const BOTH = `@media (max-width: 600px) and (orientation: portrait),
+  (orientation: landscape) and (max-height: 500px) and (min-width: 520px)`;
+
+  it("answer in 44 px around the key, where the key itself is lower", () => {
+    for (const key of [
+      ".stepper .button",
+      ".shop__items .button--small",
+      ".players__player .button",
+      ".home__games .button",
+      ".lobby__top .view__back",
+      ".view__back > .button"
+    ]) {
+      expect(ruleIn(BOTH, key), key).toMatch(/position: relative;/);
+      const area = ruleIn(BOTH, `${key}::after`);
+      expect(area, key).toMatch(/inset: calc\(50% - 1\.375rem\) min\(0px, 50% - 1\.375rem\);/);
+      expect(area, key).toMatch(/content: "";/);
+    }
+    // The tips of the switches at the top of a page are in ::after
+    expect(ruleIn(BOTH, ".app__header .button::before")).toMatch(/inset: calc\(50% - 1\.375rem\) /);
+  });
+
+  it("have their rows so far apart that no two areas overlap", () => {
+    // A key of 28 px, and half of the gap at each side of it
+    for (const row of [".settings .settings__page", ".settings__page > .stepper", ".lobby > .stepper"]) {
+      expect(Number(/gap: ([\d.]+)rem;/.exec(ruleIn(BOTH, row))![1]), row).toBeGreaterThanOrEqual((44 - 28) / 16);
+    }
+    expect(ruleIn(SIDEWAYS, ".view:has(.settings__page) .settings__page")).toMatch(/gap: 1rem;/);
+    // One's own team has no room around it there, between the way back and the tabs
+    expect(ruleIn(SIDEWAYS, ".screen__controls > .stepper .button::after")).toMatch(/content: none;/);
+  });
+
+  it("are as high as a thumb needs where the page has the room: the tabs of the settings", () => {
+    expect(ruleIn(UPRIGHT, ".settings__tab")).toMatch(/min-height: calc\(2\.75rem \+ 3px\);/);
+    // Held sideways where the tabs are on one row
+    const ONE_ROW = "@media (orientation: landscape) and (max-height: 500px) and (min-width: 800px)";
+    expect(ruleIn(ONE_ROW, ".view:has(.settings__page) .settings__tab")).toMatch(
+      /min-height: calc\(2\.75rem \+ 3px\);/
+    );
+  });
+
+  it("are as high as a thumb needs in the panel of a round, but where it would scroll", () => {
+    const bar = ".controller.online .bar";
+    const upright = css.indexOf(`${bar} :is(.arms__button, .bar__aim > .button--small, .gear > .button) {`);
+    expect(css.slice(upright, css.indexOf("}", upright))).toMatch(/min-height: 2\.75rem;/);
+    expect(css).toContain(`${bar} :is(.bar__aim, .bar__aim > .gear) > .button--small {\n    min-height: 2.75rem;\n  }`);
+    // 320x568 has no room for three higher rows, nor a lower one for a higher weapon over FIRE
+    const LOW = "@media (max-width: 600px) and (max-height: 600px) and (orientation: portrait)";
+    expect(ruleIn(LOW, `${bar} .guidance .weapon__select`)).toMatch(/--menu-height: 2\.25rem;/);
+    const LOWER = "@media (max-width: 600px) and (max-height: 567px) and (orientation: portrait)";
+    expect(ruleIn(LOWER, `${bar} .bar__aim .arms__button`)).toMatch(/min-height: 2\.25rem;/);
+  });
+});
+
+describe("what covers something else (#348)", () => {
+  it("is not the prompt of Auto Defense on a phone held upright: the turn tells one who waits the same", () => {
+    const waits = ruleIn(
+      "@media (max-width: 600px) and (orientation: portrait)",
+      ".defense--field:not(.defense--mine)"
+    );
+    expect(waits).toMatch(/display: none;/);
+  });
+
+  it("is not a torn corner: it is at the right of a plate, and the keys of a page are at the left", () => {
+    expect(rule(".torn")).toMatch(/right: 0;/);
+    expect(css).not.toContain(".torn--");
+  });
+});
+
 describe("a large phone held sideways (#366, #352)", () => {
   /** Where each rule of exactly this selector that sets the size of the text is, with its media query. */
   const sizes = (selector: string) => {
