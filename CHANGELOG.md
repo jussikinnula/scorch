@@ -12,6 +12,17 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.116.10 – 2026-12-16
+
+### Changed
+
+- On a phone held upright the note that others are raising their shields is no longer over the field: whose turn it is and the clock are in the controls under it.
+
+### Fixed
+
+- On a phone many keys are easier to hit: those of the settings of a game and their tabs, the filters of Online games, Join, Remove, "Back to the front page", the switches at the top of a page, Sell and Buy, the weapon, Inventory and Contact Trigger.
+- On the big screen the torn corner of the final result no longer touches "New game".
+
 ## 0.116.9 – 2026-12-16
 
 ### Fixed
