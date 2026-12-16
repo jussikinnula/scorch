@@ -121,7 +121,14 @@ export default function Shop({
           </button>
         ))}
       </div>
-      <div className="shop__pages" role="tabpanel" id="shop-page" aria-labelledby={`shop-tab-${shown}`}>
+      {/* Another page is another box, so that it opens at its top and not where the last one was scrolled to (#365) */}
+      <div
+        key={pages[shown].heading}
+        className="shop__pages"
+        role="tabpanel"
+        id="shop-page"
+        aria-labelledby={`shop-tab-${shown}`}
+      >
         <ul className="shop__items">
           {pages[shown].items.map((weapon) => {
             const owned = counts[weapon.id] ?? 0;

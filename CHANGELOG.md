@@ -12,6 +12,22 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.116.8 – 2026-12-16
+
+### Changed
+
+- In the shop on a phone held upright the way out of the game is only its picture, so that your name fits beside it.
+
+### Fixed
+
+- The host of an online game sees "Start the game" without a scroll on a phone, held upright or sideways, however many players there are.
+- The lobby of an online game opens at its top on a phone, for the host and for those who join.
+- On the big screen of a hotseat game a long name ends in dots, and no longer drops the players and "Start the game" under the QR code.
+- Another tab of the shop or of the settings of a game opens at its top, not where the last one was scrolled to.
+- On a low phone held sideways the tanks to choose from are in sight when a new online game is set up, and in a game of teams the settings have more room.
+- On a narrow phone the menus of Reassign players are in line.
+- On a phone the letters g, y and p are whole in the list of the players, a long name does not cut the emblem of its team, the name of the game does not touch the keys beside it, and the lines of a game in Online games do not touch each other.
+
 ## 0.116.7 – 2026-12-16
 
 ### Changed

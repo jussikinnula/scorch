@@ -160,4 +160,27 @@ describe("Shop", () => {
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     expect(screen.queryByText(/Auto Defense raises/)).not.toBeInTheDocument();
   });
+
+  it("opens another page at its top, and leaves the list where it is when something is bought (#365)", () => {
+    const shop = (missile: number) => (
+      <Shop
+        money={490000}
+        counts={{ missile }}
+        ready={false}
+        time={null}
+        armsLevel={4}
+        onBuy={() => {}}
+        onSell={() => {}}
+        onReady={() => {}}
+      />
+    );
+    const { rerender } = render(shop(0));
+    screen.getByRole("tabpanel").scrollTop = 300;
+    rerender(shop(5));
+    expect(screen.getByRole("tabpanel").scrollTop).toBe(300);
+    rerender(shop(0));
+    expect(screen.getByRole("tabpanel").scrollTop).toBe(300);
+    fireEvent.click(screen.getByRole("tab", { name: "Miscellaneous" }));
+    expect(screen.getByRole("tabpanel").scrollTop).toBe(0);
+  });
 });

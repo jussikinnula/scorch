@@ -103,6 +103,64 @@ describe("a phone held upright (#324)", () => {
   });
 });
 
+describe("the lobby and the settings of a game on a phone", () => {
+  const UPRIGHT = "@media (max-width: 600px) and (orientation: portrait)";
+  const SIDEWAYS = "@media (orientation: landscape) and (max-height: 500px) and (min-width: 520px)";
+  const LOWEST = "@media (orientation: landscape) and (max-height: 345px) and (min-width: 520px)";
+
+  it("has the button that starts the game at the foot of the screen, and the page ends over it (#343)", () => {
+    const bar = ruleIn(UPRIGHT, ":root .play__lobby .screen__controls");
+    expect(bar).toMatch(/position: fixed;/);
+    expect(bar).toMatch(/inset: auto 0 0;/);
+    const height = Number(/height: calc\(([\d.]+)rem \+ env\(safe-area-inset-bottom\)\);/.exec(bar)![1]);
+    const page = ruleIn(UPRIGHT, ".app:has(.play__lobby .screen__controls)");
+    const room = Number(/padding-bottom: calc\(([\d.]+)rem \+ env\(safe-area-inset-bottom\)\);/.exec(page)![1]);
+    expect(room).toBeGreaterThanOrEqual(height);
+  });
+
+  it("has the players and the invitation side by side on every phone held sideways (#343)", () => {
+    const columns = /@media ([^{]*) \{\n {2}\.play__side:has\(> \.play__lobby\) \{\n {4}display: grid;/.exec(css);
+    expect(columns?.[1]).toContain("(orientation: landscape) and (max-height: 500px) and (min-width: 520px)");
+  });
+
+  it("keeps the players of the big screen beside the QR code, however long their names are (#346)", () => {
+    expect(rule(".screen__room")).toMatch(/min-width: 0;/);
+    expect(rule(".screen")).toMatch(/flex-wrap: wrap;/);
+    expect(rule(".players__name")).toMatch(/text-overflow: ellipsis;/);
+  });
+
+  it("gives the first row of the tanks its room held sideways: the note goes among the settings (#353)", () => {
+    expect(rule(".setup__fixed")).toMatch(/display: none;/);
+    expect(ruleIn(SIDEWAYS, ".setup__fixed")).toMatch(/display: block;/);
+    expect(ruleIn(SIDEWAYS, ".view:has(.setup__fixed) .setup__start .note")).toMatch(/display: none;/);
+    // The lowest have the name beside its field too
+    expect(ruleIn(LOWEST, ".view:has(.settings__page) .setup__choices:has(> input)")).toMatch(/flex-flow: row wrap;/);
+  });
+
+  it("has one's own team on one row over the tabs held sideways (#367)", () => {
+    expect(ruleIn(SIDEWAYS, ".view:has(.settings__page) .screen__controls > .stepper")).toMatch(/flex-wrap: nowrap;/);
+  });
+
+  it("gives the longest word of a name in Reassign players its room on the narrowest phones (#351)", () => {
+    const NARROWEST = "@media (max-width: 400px)";
+    expect(ruleIn(NARROWEST, ".reassign__tank")).toMatch(/gap: 0\.4rem;/);
+    expect(ruleIn(NARROWEST, ".reassign__tank > span")).toMatch(/min-width: 0;/);
+  });
+
+  it("keeps the small things apart on a phone held upright (#348)", () => {
+    // The line under a row is not over the lower parts of g, y and p
+    expect(rule(".players__name")).toMatch(/padding-bottom: 0\.15em;/);
+    expect(rule(".players__player > .team")).toMatch(/flex: none;/);
+    expect(ruleIn("@media (max-width: 600px)", ".app__header")).toMatch(/gap: 0\.5rem;/);
+    expect(ruleIn("@media (max-width: 600px)", ".app__title")).toMatch(/flex: none;/);
+    expect(ruleIn("@media (max-width: 600px)", ".home__games small")).toMatch(/line-height: 1\.35;/);
+    // The way out of the shop is only its picture, so that the name has the room
+    expect(ruleIn("@media (max-width: 480px)", ".view.controller:has(.shop) .controller__leave")).toMatch(
+      /font-size: 0;/
+    );
+  });
+});
+
 describe("the menus of the guidance on a phone (#339)", () => {
   const BOTH = `@media (max-width: 600px) and (orientation: portrait),
   (orientation: landscape) and (max-height: 500px) and (min-width: 520px)`;
