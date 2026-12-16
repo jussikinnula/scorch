@@ -793,6 +793,7 @@ export default function Controller({
                   opener={openInventory}
                   closer={closeInventory}
                   notice={defending ? defenseNotice("inventory") : undefined}
+                  shieldsFirst={defending}
                   time={myTime}
                   contact={triggers > 0 && <ContactControl count={triggers} armed={triggered} onArm={setContact} />}
                   contactArmed={triggered}

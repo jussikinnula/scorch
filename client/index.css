@@ -2644,10 +2644,11 @@ input::placeholder {
   min-height: 3.3rem;
 }
 
-/* A question that has to be answered before anything else: a plate in the middle, over everything */
+/* A question that has to be answered before anything else: a plate in the middle, over everything, also over the key
+   that opened it, which is lifted while it is pointed at (.button[data-tip], #342) */
 .ask {
   position: fixed;
-  z-index: 30;
+  z-index: 32;
   inset: 0;
   display: flex;
   align-items: center;
@@ -3851,6 +3852,11 @@ select option,
     min-width: 7rem;
   }
 
+  /* So that "Retreat from the round" is on one line at 320 px */
+  .gear__list .button--pictured {
+    padding-inline: 0.75rem;
+  }
+
   .gear__threshold output {
     flex: 1;
     justify-content: center;
@@ -3868,6 +3874,24 @@ select option,
     max-height: 100%;
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+}
+
+/* Where a plate scrolls inside itself, the way out of a list stays at its lower edge, in sight (#367) */
+@media (max-width: 600px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) {
+  .ask__plate:has(> .gear__list) {
+    padding-bottom: 0;
+    scroll-padding-bottom: 4.5rem;
+  }
+
+  .gear__list + .ask__answers {
+    position: sticky;
+    z-index: 1;
+    bottom: 0;
+    margin-inline: -1.5rem;
+    padding: 0.6rem 1.5rem;
+    background: var(--ui-face-flat);
+    box-shadow: 0 -1px 0 var(--ui-line-soft);
   }
 }
 
@@ -4078,6 +4102,10 @@ select option,
   .controller.online .bar__tools .button {
     width: auto;
     min-height: 2.25rem;
+  }
+
+  /* Not the keys of the dialogs that these open, which are in the bar too (#348) */
+  .controller.online .bar__tools .button:not(:where(.ask *)) {
     padding: 0.2rem;
   }
 
@@ -4967,9 +4995,8 @@ select option,
   }
 
   /* The buttons keep the height that a finger needs: the room comes from the plate around them */
-  .ask__plate:has(.system__list) {
+  .ask__plate:has(> .gear__list) {
     padding-top: 0.9rem;
-    padding-bottom: 0.9rem;
   }
 
   .gear__list.system__list .system__sound {

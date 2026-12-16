@@ -12,6 +12,15 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.116.4 – 2026-12-16
+
+### Fixed
+
+- The button that opened the System menu or "Leave the game?" is no longer drawn over it, where it could cover the key that leaves the game.
+- In the Auto Defense turn the Inventory opens with the shields first, so that they are in view also on a phone held sideways.
+- On a phone Close of the Inventory and of the System menu stays in sight while the list scrolls.
+- On a phone the keys of the dialogs that are opened in a round, such as Leave and Cancel, are as large as those of the other dialogs.
+
 ## 0.116.3 – 2026-12-16
 
 ### Changed
