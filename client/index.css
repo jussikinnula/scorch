@@ -1381,9 +1381,49 @@ a.button {
   margin-top: 2rem;
 }
 
+/* The keys are as high as a thumb needs, 44 px, with a clear gap between them: they are pressed against the clock
+   (#347) */
+.controller--playing
+  :is(.aim__step, .arms__button, .guidance .weapon__select, .guidance .button, .move__button, .gear .button),
+.controller--playing > .button--small {
+  min-height: 2.75rem;
+}
+
+.controller--playing :is(.gear, .guidance__targets) {
+  gap: 0.5rem;
+}
+
+.controller--playing > .button--small {
+  display: block;
+  margin-top: 0.5rem;
+}
+
+.controller--playing .move {
+  margin-top: 0.5rem;
+}
+
+.controller--playing :is(.move__button, .gear__threshold .button) {
+  min-width: 2.75rem;
+}
+
+/* That is more than a small phone has room for. The key that ends the turn never scrolls away: it stays at the lower
+   edge, and the rest scrolls behind it until its own place is reached (#336) */
+.controller--playing .fire {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
+  /* A strip of the plate between it and the key that is scrolled to above it */
+  --ui-fire-glow: 0 -0.5rem 0 var(--ui-face-flat);
+}
+
+/* What is scrolled to, as the field of what to say, does not stop behind it */
+.app:has(.controller--playing) > main {
+  scroll-padding-bottom: 5.5rem;
+}
+
 @media (max-height: 640px) {
   .controller--playing .aim__dial {
-    height: clamp(4.5rem, 17dvh, 12rem);
+    height: clamp(4.5rem, 15.5dvh, 12rem);
   }
 
   .controller--playing .fire {
@@ -1393,7 +1433,7 @@ a.button {
 
 /* Less air around the page, to leave the room to the controls */
 .app:has(.controller--playing) {
-  padding: 0.75rem 1rem;
+  padding: 0.75rem 1rem max(0.75rem, env(safe-area-inset-bottom));
   gap: 0.5rem;
 }
 
@@ -4699,11 +4739,47 @@ select option,
   }
 
   .view.controller--playing .fire {
+    /* No higher than the gap between the rows here */
+    --ui-fire-glow: 0 -0.25rem 0 var(--ui-face-flat);
     padding: 0.6rem;
   }
 
   .view.controller--playing > .say {
     margin-top: 0.5rem;
+  }
+
+  /* The prompt of the Auto Defense turn is as wide as the page, over the controls: in half of it the settings of the
+     parachutes were wider than the prompt (#357), and as it is lower there, more of it is in sight over Done (#358) */
+  .view.controller--playing > .defense {
+    grid-row: 1 / span 2;
+    grid-column: 1 / -1;
+  }
+
+  .view.controller--playing > .error ~ .defense {
+    grid-row: 2;
+  }
+
+  .view.controller--playing > .defense :is(p, .gear) {
+    max-width: none;
+  }
+
+  .view.controller--playing:has(> .defense) > :is(.controller__top, .controller__energy) {
+    grid-row: 3;
+  }
+
+  .view.controller--playing:has(> .defense) > .aim {
+    grid-row: 4 / span 6;
+  }
+
+  /* Clear of the notch, at whichever side it is (#359): the shop and the final result have rules of their own */
+  .app--controller {
+    padding-right: max(1.5rem, env(safe-area-inset-right));
+    padding-left: max(1.5rem, env(safe-area-inset-left));
+  }
+
+  .app:has(.controller--playing) {
+    padding-right: max(1rem, env(safe-area-inset-right));
+    padding-left: max(1rem, env(safe-area-inset-left));
   }
 }
 
@@ -4719,7 +4795,14 @@ select option,
   }
 
   .view.controller--playing .fire {
+    --ui-fire-glow: 0 -0.125rem 0 var(--ui-face-flat);
     padding: 0.4rem;
+  }
+
+  /* There is no room for higher keys here, but for those that are scrolled to */
+  .view.controller--playing :is(.aim__step, .arms__button, .guidance .weapon__select, .guidance .button, .move__button),
+  .view.controller--playing > .button--small {
+    min-height: 0;
   }
 }
 

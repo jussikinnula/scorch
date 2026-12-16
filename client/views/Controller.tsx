@@ -205,6 +205,13 @@ export default function Controller({
     // The phone tells that the turn has come, also to one who is looking at the big screen
     if (acting || defending) window.navigator.vibrate?.(200);
   }, [acting, defending]);
+  // The shields of the Auto Defense turn may have been scrolled to: after it the phone of a hotseat game is back at its
+  // top, where the turn and its clock are (#358)
+  const page = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const scroller = page.current?.closest("main");
+    if (defending && scroller) return () => void (scroller.scrollTop = 0);
+  }, [defending]);
   // The seconds left of the player's own turn, which the lists that cover the bar show too (issue 265)
   const myTime = acting ? turnTime : null;
   const hurried = isHurried(myTime);
@@ -928,6 +935,7 @@ export default function Controller({
 
   return (
     <section
+      ref={page}
       className={`view controller${state.phase === "playing" ? " controller--playing" : state.phase === "finished" ? " controller--finished" : ""}`}
     >
       <div className="controller__top">
