@@ -401,9 +401,13 @@ export function extendPartTrace(
     trace.told.map(({ x, y }) => ({ x, y }));
 }
 
-/** Takes away the traces of the bombs that weapons threw, all of them at once. */
-export function dropPartTraces(traces: Map<number, Trace>) {
-  for (const [id, trace] of traces) if (trace.part !== undefined) traces.delete(id);
+/**
+ * Takes away the traces of the bombs that weapons threw, all of them at once.
+ *
+ * @param others The ids of those of another weapon that still throws, which stay.
+ */
+export function dropPartTraces(traces: Map<number, Trace>, others: ReadonlySet<number> = new Set()) {
+  for (const [id, trace] of traces) if (trace.part !== undefined && !others.has(id)) traces.delete(id);
 }
 
 /**
@@ -725,29 +729,103 @@ export function smoothedTop(terrain: Terrain, x: number, top: number, bottom: nu
 }
 
 /**
- * Adds the outline of all the dirt to the path of the canvas, a shape for each piece of dirt of each column. The sides
- * and the bottom of a piece are at whole pixels of the canvas: an edge between two pixels would be drawn half
+ * A piece of the dirt of a column as it is drawn, in pixels of the canvas: its sides, the heights of its top at them,
+ * and its bottom. The sides and the bottom are at whole pixels: an edge between two pixels would be drawn half
  * see-through, which shows as stripes between the columns. Only the top is smoothed (smoothedTop): it slopes from one
- * column to the next, and the canvas softens it where it goes between pixels. The shapes go round the same way, so
- * that where they touch the dirt is filled without a seam.
+ * column to the next, and the canvas softens it where it goes between pixels.
+ *
+ * @param i Where the piece is in its column: the index of its top.
+ */
+function drawnPiece(terrain: Terrain, x: number, i: number, { scale, left, top }: Layout) {
+  const column = terrain[x];
+  const [atLeft, atRight] = smoothedTop(terrain, x, column[i], column[i + 1]);
+  // A top that is not smoothed stays at a whole pixel, as the sides do
+  const y = (at: number) => (at === column[i] ? Math.round(top + at * scale) : top + at * scale);
+  return {
+    from: Math.floor(left + x * scale),
+    to: Math.ceil(left + (x + 1) * scale),
+    atLeft: y(atLeft),
+    atRight: y(atRight),
+    bottom: Math.round(top + column[i + 1] * scale)
+  };
+}
+
+/**
+ * Adds the outline of all the dirt to the path of the canvas, a shape for each piece of dirt of each column
+ * (drawnPiece). The shapes go round the same way, so that where they touch the dirt is filled without a seam.
  */
 export function dirtOutline(context: CanvasRenderingContext2D, terrain: Terrain, layout: Layout) {
-  const { scale, left, top } = layout;
   terrain.forEach((column, x) => {
-    const from = Math.floor(left + x * scale);
-    const to = Math.ceil(left + (x + 1) * scale);
     for (let i = 0; i + 1 < column.length; i += 2) {
-      const [atLeft, atRight] = smoothedTop(terrain, x, column[i], column[i + 1]);
-      // A top that is not smoothed stays at a whole pixel, as the sides do
-      const y = (at: number) => (at === column[i] ? Math.round(top + at * scale) : top + at * scale);
-      const bottom = Math.round(top + column[i + 1] * scale);
-      context.moveTo(from, y(atLeft));
-      context.lineTo(to, y(atRight));
+      const { from, to, atLeft, atRight, bottom } = drawnPiece(terrain, x, i, layout);
+      context.moveTo(from, atLeft);
+      context.lineTo(to, atRight);
       context.lineTo(to, bottom);
       context.lineTo(from, bottom);
       context.closePath();
     }
   });
+}
+
+/**
+ * The line where the sky over the land ends, from the left to the right, in pixels of the canvas: the top of the dirt
+ * exactly as dirtOutline draws it, and no further down than a depth (in pixels of the field). Light that is added to
+ * the sky after the land is drawn is cut along it: cut along the surface in pixels of the field instead, it lit the
+ * edge of the land, which reaches up to a pixel further (issue 373).
+ *
+ * The columns are drawn out to whole pixels, so two of them, or more on a small canvas, can share a pixel: there the
+ * highest of them is the edge.
+ */
+export function skyLine(terrain: Terrain, layout: Layout, depth: number) {
+  const lowest = layout.top + depth * layout.scale;
+  const first = Math.floor(layout.left);
+  const pixels = Math.max(0, Math.ceil(layout.left + terrain.length * layout.scale) - first);
+  // The tops in each pixel across: the height of each at the left and the right of the pixel
+  const tops: [number, number][][] = Array.from({ length: pixels }, () => []);
+  terrain.forEach((column, x) => {
+    if (column.length < 2) return;
+    const { from, to, atLeft, atRight } = drawnPiece(terrain, x, 0, layout);
+    const at = (pixel: number) => atLeft + ((atRight - atLeft) * (pixel - from)) / (to - from);
+    for (let pixel = from; pixel < to; pixel++) tops[pixel - first]?.push([at(pixel), at(pixel + 1)]);
+  });
+  const line: { x: number; y: number }[] = [];
+  tops.forEach((lines, pixel) => {
+    /** The highest of the tops a part of the way across the pixel. */
+    const highest = (part: number) =>
+      lines.reduce((y, [atLeft, atRight]) => Math.min(y, atLeft + (atRight - atLeft) * part), lowest);
+    const x = first + pixel;
+    line.push({ x, y: highest(0) });
+    if (lines.length > 1) {
+      // Where the one that is highest on the left goes under the one that is highest on the right
+      const [a, b] = [0, 1].map((side) => lines.reduce((best, each) => (each[side] < best[side] ? each : best)));
+      const part = (b[0] - a[0]) / (b[0] - a[0] + a[1] - b[1]);
+      if (part > 0 && part < 1) line.push({ x: x + part, y: highest(part) });
+    }
+    line.push({ x: x + 1, y: highest(1) });
+  });
+  return line;
+}
+
+/** The sky over the land as a shape to cut light with, kept for its terrain. */
+const openSkies = new WeakMap<Terrain, { key: string; shape: Path2D }>();
+
+/**
+ * The sky over the land of a field down to a depth (in pixels of the field), as a shape in pixels of the canvas
+ * (skyLine). It is made again only when the dirt, or the size or the place of the field on the canvas, changes.
+ */
+export function openSky(terrain: Terrain, layout: Layout, depth: number) {
+  const key = `${layout.scale} ${layout.left} ${layout.top} ${depth}`;
+  const made = openSkies.get(terrain);
+  if (made?.key === key) return made.shape;
+  const shape = new Path2D();
+  const line = skyLine(terrain, layout, depth);
+  const top = Math.floor(layout.top);
+  shape.moveTo(line[0]?.x ?? 0, top);
+  for (const { x, y } of line) shape.lineTo(x, y);
+  shape.lineTo(line[line.length - 1]?.x ?? 0, top);
+  shape.closePath();
+  openSkies.set(terrain, { key, shape });
+  return shape;
 }
 
 /**
@@ -2230,7 +2308,7 @@ export default function Field({
         followed.current
       );
       // The aurora of a night sky in some rounds, and its shooting stars over it
-      drawAurora(context, field, Date.now(), soft);
+      drawAurora(context, field, Date.now(), soft, layout);
       drawSkyMotion(context, field, Date.now(), 1 / layout.scale, soft);
       // The smoke of the explosions blown by the wind, over the sky and under everything on the field
       if (smoky) {
@@ -2249,7 +2327,7 @@ export default function Field({
       }
       // The flash of a nuke lights the sky and the ground under what is on them, much softer when less motion is asked for
       flashed.current = followFlash(flashed.current, action?.explosions ?? [], now);
-      drawFlash(context, flashed.current, now, field, !!still?.matches);
+      drawFlash(context, flashed.current, now, field, !!still?.matches, layout);
       // The tanks as they are shown: one whose ground went is on its way down
       const seconds = Math.min(0.1, (now - drawnAt.current) / 1000);
       drawnAt.current = now;

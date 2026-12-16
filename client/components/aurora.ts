@@ -6,7 +6,7 @@
  */
 import type { FieldState } from "../../shared/protocol";
 import type { Terrain } from "../../shared/sim/terrain";
-import { smoothedTop } from "./Field";
+import { Layout, openSky } from "./Field";
 
 /** A number from 0 to 1 for two whole numbers, the same for the same two. */
 function hash2(a: number, b: number) {
@@ -193,37 +193,6 @@ function landTop(terrain: Terrain, height: number) {
 }
 
 /**
- * The lower edge of the sky over the land of a field down to a depth, in pixels of the field: for each column the
- * height at its left and its right edge. It is the surface of the dirt as it is drawn (smoothedTop), so that the
- * aurora comes down to the land with neither a gap nor a step.
- */
-export function skyEdge(terrain: Terrain, height: number, depth: number): [number, number][] {
-  return terrain.map((column, x) => {
-    if (column.length < 2) return [Math.min(depth, height), Math.min(depth, height)];
-    const [atLeft, atRight] = smoothedTop(terrain, x, column[0], column[1]);
-    return [Math.min(depth, atLeft), Math.min(depth, atRight)];
-  });
-}
-
-/** The sky over the land of a field down to a depth, as a shape to cut the aurora with, made once for its terrain. */
-const skies = new WeakMap<Terrain, { depth: number; shape: Path2D }>();
-
-function skyShape(terrain: Terrain, height: number, depth: number) {
-  const made = skies.get(terrain);
-  if (made && made.depth === depth) return made.shape;
-  const shape = new Path2D();
-  shape.moveTo(0, 0);
-  skyEdge(terrain, height, depth).forEach(([atLeft, atRight], x) => {
-    shape.lineTo(x, atLeft);
-    shape.lineTo(x + 1, atRight);
-  });
-  shape.lineTo(terrain.length, 0);
-  shape.closePath();
-  skies.set(terrain, { depth, shape });
-  return shape;
-}
-
-/**
  * How bright a column of a band is at a time (seconds), from 0 to 1: faded at the ends of the band, with rays that
  * brighten and fade, light that pulses along it in waves and flares up here and there, and the whole of it breathing.
  * The phases place the band: the last is the middle of it across the sky.
@@ -248,8 +217,16 @@ let canvas: HTMLCanvasElement | null = null;
  * a small picture, faded out at the bottom so that no edge shows, and spread over the top of the field, so that they
  * are soft and cost little; they are added to the light of the sky, so the stars show through them, and the land is
  * in front of them. With less motion it moves much slower.
+ *
+ * @param layout Where the field is on the canvas: the aurora is cut along the land as it is drawn there (openSky).
  */
-export function drawAurora(context: CanvasRenderingContext2D, field: FieldState, time: number, soft: boolean) {
+export function drawAurora(
+  context: CanvasRenderingContext2D,
+  field: FieldState,
+  time: number,
+  soft: boolean,
+  layout: Layout
+) {
   if (typeof document === "undefined" || field.scenery?.sky !== "stars") return;
   const seed = field.scenery.seed;
   const look = auroraOf(seed);
@@ -304,7 +281,12 @@ export function drawAurora(context: CanvasRenderingContext2D, field: FieldState,
   // The land is in front of it: where a hill reaches up into it, the aurora is cut along the land
   const depth = AURORA_DEPTH * field.height;
   context.save();
-  if (landTop(field.terrain, field.height) < depth) context.clip(skyShape(field.terrain, field.height, depth));
+  if (landTop(field.terrain, field.height) < depth) {
+    const place = context.getTransform();
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.clip(openSky(field.terrain, layout, depth));
+    context.setTransform(place);
+  }
   context.globalCompositeOperation = "lighter";
   context.imageSmoothingEnabled = true;
   context.drawImage(canvas, 0, 0, field.width, depth);

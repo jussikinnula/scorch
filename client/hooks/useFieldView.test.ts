@@ -10,8 +10,12 @@ import {
   explosionTime,
   funkyFlight,
   funkyUp,
-  SPEED_PER_POWER
+  Shot,
+  SPEED_PER_POWER,
+  stepShots,
+  STEPS_PER_SECOND
 } from "../../shared/sim/shots";
+import { groundAt } from "../../shared/sim/terrain";
 import { noAction, traceLook } from "../components/Field";
 import { Api } from "./useApiConnection";
 import { useFieldView } from "./useFieldView";
@@ -463,6 +467,106 @@ describe("useFieldView", () => {
     expect(trace.points[trace.points.length - 1]).toEqual({ x: 754, y: 534 });
     expect(trace.points.length).toBeGreaterThan(3);
     expect(Math.min(...trace.points.map((point) => point.y))).toBeGreaterThanOrEqual(534);
+  });
+
+  it("starts the trace of each thrown bomb from its own Funky Bomb, also when several go on at once (issue 382)", () => {
+    // One alone, and two at different distances
+    for (const apart of [null, 60, 200, 700]) {
+      let receive: (message: ServerMessage) => void = () => {};
+      const api: Api = {
+        connected: true,
+        mismatch: null,
+        send: () => true,
+        subscribe: (listener) => {
+          receive = listener;
+          return () => {};
+        }
+      };
+      const field = createField([0, 1], () => 0.5, 0, "none");
+      // With no tanks, so that none blows up with an explosion of its own
+      field.tanks = [];
+      const { result, unmount } = renderHook(() => useFieldView(api, "test"));
+      act(() => receive({ type: "field", field: structuredClone(field) }));
+      let next = 1;
+      const bomb = (x: number, high: number): Shot => ({
+        id: next++,
+        owner: 0,
+        weapon: "funky-bomb",
+        x,
+        y: groundAt(field.terrain, x, field.height, false) - high,
+        vx: 0,
+        vy: 60
+      });
+      // The second lands a little after the first
+      let shots = [bomb(300, 30), ...(apart === null ? [] : [bomb(300 + apart, 70)])];
+      // Where each went off, by the id of its shot, and where each of its bombs did, as the simulation has it
+      const from = new Map<number, { x: number; y: number }>();
+      const ends: { group: number; part: number; x: number; y: number }[] = [];
+      const seen = new Map<object, number>();
+      let balls = 0;
+      const checked: number[] = [];
+      for (let tick = 0; tick < 2000 && shots.length > 0; tick++) {
+        for (let step = 0; step < (STEPS_PER_SECOND * SHOTS_INTERVAL) / 1000; step++) {
+          const before = shots;
+          const stepped = stepShots(field, shots, () => next++);
+          shots = stepped.shots;
+          for (const event of stepped.events) {
+            if (event.event !== "explode") continue;
+            const { x, y, radius, weapon, part } = event;
+            const near = (a: { x: number; y: number }) => Math.hypot(a.x - x, a.y - y);
+            if (part !== undefined) {
+              const thrown = before.filter((shot) => shot.part === part && !shot.settlement);
+              const gone = thrown.filter(
+                (shot) => !shots.some((left) => left.id === shot.id && left.part !== undefined && !left.settlement)
+              );
+              if (gone.length === 1) ends.push({ group: gone[0].blastGroup!, part, x, y });
+            } else if (radius <= 40) {
+              const all = before.filter((shot) => !shot.last && shot.part === undefined && !shot.settlement);
+              from.set(all.sort((a, b) => near(a) - near(b))[0].id, { x, y });
+            } else balls++;
+            act(() => receive({ type: "explode", x, y, radius, weapon, ...(part === undefined ? {} : { part }) }));
+            // The traces of the other one stay when the first is over
+            if (apart !== null && part === undefined && radius > 40 && balls === 1) {
+              const left = [...result.current.action.traces.values()];
+              const other = [...from.values()].find((place) => near(place) > 2)!;
+              expect(left.every((trace) => trace.told![0].x === other.x)).toBe(true);
+              if (shots.some((shot) => shot.last)) expect(left.length).toBeGreaterThan(0);
+            }
+          }
+        }
+        const told = shots
+          .filter((shot) => !shot.landing && !shot.settlement && !shot.wait && !shot.last)
+          .map(({ id, owner, weapon, x, y, part }) => ({
+            id,
+            owner,
+            weapon,
+            x: Math.round(x),
+            y: Math.round(y),
+            ...(part === undefined ? {} : { part })
+          }));
+        act(() => receive({ type: "shots", shots: told }));
+        // The field forgets an explosion when it is over, which the first ball is before the last bombs are thrown
+        const { action } = result.current;
+        for (const each of action.explosions) if (!seen.has(each)) seen.set(each, tick);
+        action.explosions = action.explosions.filter((each) => (tick - seen.get(each)!) * SHOTS_INTERVAL < 1200);
+        for (const [index, { group, part, x, y }] of ends.entries()) {
+          const trace = [...action.traces.values()].find((each) => {
+            const last = each.points[each.points.length - 1];
+            return each.part === part && last.x === x && last.y === y;
+          });
+          if (!trace) continue;
+          checked.push(index);
+          expect({ apart, group, part, ...trace.told![0] }).toEqual({ apart, group, part, ...from.get(group)! });
+        }
+      }
+      const count = apart === null ? 1 : 2;
+      expect(from.size).toBe(count);
+      expect(balls).toBe(count);
+      expect(ends.length).toBeGreaterThanOrEqual(5 * count);
+      // Each of them had a trace, the last ones too
+      expect(new Set(checked).size).toBe(ends.length);
+      unmount();
+    }
   });
 
   it("draws the trail of a Smoke Tracer as the other traces: a pixel of the original wide, in the colour of the tank", () => {

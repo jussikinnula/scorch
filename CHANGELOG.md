@@ -12,6 +12,15 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.116.6 – 2026-12-16
+
+### Fixed
+
+- The smoke at the end of a Baby Nuke, a Nuke and the other explosions of fire thins evenly, and no longer jerks.
+- The light of an aurora, and the flash of a nuke in the sky, no longer light up a thin line along the edge of the land.
+- The trace of every bomb of a Funky Bomb starts where the Funky Bomb went off: those of the last bombs started in the air, or were missing.
+- When several Funky Bombs go off at the same time, the traces of their bombs are no longer mixed up.
+
 ## 0.116.5 – 2026-12-16
 
 ### Fixed
