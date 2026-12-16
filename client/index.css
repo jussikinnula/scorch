@@ -360,10 +360,14 @@ a.button {
 }
 
 /* In a low window (a phone held sideways) the pages are tight, and so is the front page, so that the ways to play
-   are in sight */
+   are in sight. Held sideways such a phone may have a notch at its side: every page keeps clear of it here, unless it
+   has a padding of its own further down (#364, #359) */
 @media (max-height: 500px) {
   .app {
-    padding: 0.75rem 1rem;
+    --side-left: max(1rem, env(safe-area-inset-left, 0px));
+    --side-right: max(1rem, env(safe-area-inset-right, 0px));
+    padding: max(0.75rem, env(safe-area-inset-top)) var(--side-right) max(0.75rem, env(safe-area-inset-bottom))
+      var(--side-left);
     gap: 0.75rem;
   }
 
@@ -375,12 +379,21 @@ a.button {
     margin-top: 0;
   }
 
+  /* 5rem is the gaps between them and a little air */
   .home__way {
-    width: min(16rem, (100vw - 7rem) / 3);
+    --way: min(16rem, (100vw - 5rem - var(--side-left) - var(--side-right)) / 3);
+    width: var(--way);
   }
 
+  /* The longest text, "Start a hotseat game", is ten times as wide as its letters are large. It stays on one line: on
+     a narrow key the letters are smaller, and the key is as high as with the larger ones (#334) */
   .home__way .button {
-    padding: 0.6rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.6rem;
+    padding: 0.4rem 0.25rem;
+    font-size: min(1.15rem, (var(--way) - 1rem) / 10);
   }
 
   .view .home__way p {
@@ -1404,9 +1417,49 @@ a.button {
   margin-top: 2rem;
 }
 
+/* The keys are as high as a thumb needs, 44 px, with a clear gap between them: they are pressed against the clock
+   (#347) */
+.controller--playing
+  :is(.aim__step, .arms__button, .guidance .weapon__select, .guidance .button, .move__button, .gear .button),
+.controller--playing > .button--small {
+  min-height: 2.75rem;
+}
+
+.controller--playing :is(.gear, .guidance__targets) {
+  gap: 0.5rem;
+}
+
+.controller--playing > .button--small {
+  display: block;
+  margin-top: 0.5rem;
+}
+
+.controller--playing .move {
+  margin-top: 0.5rem;
+}
+
+.controller--playing :is(.move__button, .gear__threshold .button) {
+  min-width: 2.75rem;
+}
+
+/* That is more than a small phone has room for. The key that ends the turn never scrolls away: it stays at the lower
+   edge, and the rest scrolls behind it until its own place is reached (#336) */
+.controller--playing .fire {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
+  /* A strip of the plate between it and the key that is scrolled to above it */
+  --ui-fire-glow: 0 -0.5rem 0 var(--ui-face-flat);
+}
+
+/* What is scrolled to, as the field of what to say, does not stop behind it */
+.app:has(.controller--playing) > main {
+  scroll-padding-bottom: 5.5rem;
+}
+
 @media (max-height: 640px) {
   .controller--playing .aim__dial {
-    height: clamp(4.5rem, 17dvh, 12rem);
+    height: clamp(4.5rem, 15.5dvh, 12rem);
   }
 
   .controller--playing .fire {
@@ -1416,7 +1469,7 @@ a.button {
 
 /* Less air around the page, to leave the room to the controls */
 .app:has(.controller--playing) {
-  padding: 0.75rem 1rem;
+  padding: 0.75rem 1rem max(0.75rem, env(safe-area-inset-bottom));
   gap: 0.5rem;
 }
 
@@ -2422,7 +2475,9 @@ input::placeholder {
   display: contents;
 }
 
-.bar__aim[inert] > * {
+.bar__aim[inert] > *,
+.aim[inert],
+.arms[inert] {
   opacity: 0.6;
 }
 
@@ -2477,6 +2532,42 @@ input::placeholder {
 .online__result .standings {
   max-width: none;
   margin: 0;
+}
+
+/* On a phone all the rows are in view, with ten players too (#341): the list is there for a few seconds, and nothing
+   tells that it scrolls. The rows share the height that the window has for them, up to their usual height, and their
+   text follows it (--players is told by Standings, so another list can do the same) */
+@media (max-width: 600px) and (orientation: portrait),
+  (orientation: landscape) and (max-height: 500px) and (min-width: 520px) {
+  .online__result {
+    padding: 0.5rem 0.75rem;
+  }
+
+  .online__result p {
+    margin: 0 0 0.25rem;
+  }
+
+  .online__result .standings {
+    --row: min(2.15rem, (100dvh - 5.5rem) / var(--players));
+    gap: 0;
+    font-size: clamp(0.75rem, var(--row) * 0.56, 1rem);
+  }
+
+  .online__result .standings li {
+    box-sizing: border-box;
+    min-height: var(--row);
+    padding-block: 0.1rem;
+  }
+}
+
+/* Held upright the field is too low for them: the plate goes on from it over the controls, which do nothing until the
+   next round */
+@media (max-width: 600px) and (orientation: portrait) {
+  .online__result {
+    top: 0.5rem;
+    transform: translateX(-50%);
+    max-height: calc(100dvh - 1rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
 }
 
 .online .field--boxed {
@@ -2657,10 +2748,11 @@ input::placeholder {
   min-height: 3.3rem;
 }
 
-/* A question that has to be answered before anything else: a plate in the middle, over everything */
+/* A question that has to be answered before anything else: a plate in the middle, over everything, also over the key
+   that opened it, which is lifted while it is pointed at (.button[data-tip], #342) */
 .ask {
   position: fixed;
-  z-index: 30;
+  z-index: 32;
   inset: 0;
   display: flex;
   align-items: center;
@@ -3090,6 +3182,25 @@ input::placeholder {
   margin: 0;
 }
 
+/* A phone held sideways has no height to spare: the plate is as high as main, down to the lower edge of the screen, and
+   the list has what its heading leaves (#363) */
+@media (max-height: 500px) {
+  .view.changelog {
+    gap: 0.5rem;
+    height: 100%;
+    max-height: none;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .changelog .lobby__top {
+    margin-bottom: 0;
+  }
+
+  .changelog .changelog__list {
+    padding: 0.5rem 0.75rem;
+  }
+}
+
 .changelog__list {
   display: flex;
   flex: 1;
@@ -3158,6 +3269,26 @@ input::placeholder {
   font-size: 0.85rem;
 }
 
+/* On a phone held sideways the page of the online games is tighter, so that the way to a new game is in sight when
+   there are none to join (#367) */
+@media (max-height: 500px) {
+  .app--online .view.lobby {
+    padding: 0.75rem 1rem;
+  }
+
+  .app--online .lobby__top {
+    margin-bottom: 0.5rem;
+  }
+
+  .app--online .lobby > .note {
+    margin: 0.5rem 0;
+  }
+
+  .app--online .lobby__create {
+    margin-top: 0.5rem;
+  }
+}
+
 /* The energy of the player's own tank runs down to what is left, as the bar over the tank does */
 .controller__energy span {
   transition: width 0.8s linear;
@@ -3206,8 +3337,8 @@ select option,
 }
 
 /* The bar of a round looks as the status bar of the original: a grey face lit from above, black text
-   with no windows or lamps, and the power and the angle first, then the name in the colour of the
-   tank. Its controls still take a click or a tap, as grey buttons of the same face. */
+   with no windows or lamps, and the power and the angle first, then the name with the colour of the
+   tank before it. Its controls still take a click or a tap, as grey buttons of the same face. */
 .online .bar {
   --text: #000;
   --dim: #3c3c3c;
@@ -3241,6 +3372,11 @@ select option,
   overflow: hidden;
   font-weight: 400;
   text-overflow: ellipsis;
+}
+
+.bar__name .players__color {
+  margin-right: 0.35em;
+  vertical-align: -0.1em;
 }
 
 .online .bar__max {
@@ -3864,6 +4000,11 @@ select option,
     min-width: 7rem;
   }
 
+  /* So that "Retreat from the round" is on one line at 320 px */
+  .gear__list .button--pictured {
+    padding-inline: 0.75rem;
+  }
+
   .gear__threshold output {
     flex: 1;
     justify-content: center;
@@ -3881,6 +4022,24 @@ select option,
     max-height: 100%;
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+}
+
+/* Where a plate scrolls inside itself, the way out of a list stays at its lower edge, in sight (#367) */
+@media (max-width: 600px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) {
+  .ask__plate:has(> .gear__list) {
+    padding-bottom: 0;
+    scroll-padding-bottom: 4.5rem;
+  }
+
+  .gear__list + .ask__answers {
+    position: sticky;
+    z-index: 1;
+    bottom: 0;
+    margin-inline: -1.5rem;
+    padding: 0.6rem 1.5rem;
+    background: var(--ui-face-flat);
+    box-shadow: 0 -1px 0 var(--ui-line-soft);
   }
 }
 
@@ -4054,15 +4213,23 @@ select option,
     max-width: none;
   }
 
+  /* The rows of padding put its text in the middle: a browser that draws the menu itself (WebKit) leaves the text at
+     the top of a menu that is higher than its text (#339) */
   .controller.online .bar .guidance .weapon__select {
-    padding: 0.2rem 0.5rem;
+    --menu-height: 2.25rem;
+    padding: calc((var(--menu-height) - 1em) / 2 - 2px) 0.5rem;
+    line-height: 1;
+    white-space: nowrap;
     border: 2px solid;
     border-color: #dfdfdf #3c3c3c #3c3c3c #dfdfdf;
   }
 
-  .controller.online .bar .button--small,
-  .controller.online .bar .guidance .weapon__select {
+  .controller.online .bar .button--small {
     min-height: 2.25rem;
+  }
+
+  .controller.online .bar .guidance .weapon__select {
+    min-height: var(--menu-height);
   }
 
   .controller.online .bar .gear {
@@ -4091,6 +4258,10 @@ select option,
   .controller.online .bar__tools .button {
     width: auto;
     min-height: 2.25rem;
+  }
+
+  /* Not the keys of the dialogs that these open, which are in the bar too (#348) */
+  .controller.online .bar__tools .button:not(:where(.ask *)) {
     padding: 0.2rem;
   }
 
@@ -4196,31 +4367,45 @@ select option,
     overflow: visible;
   }
 
-  /* The two smaller choices share the row after FIRE */
-  .controller.online .bar__aim > .guidance,
-  .controller.online .bar__aim > .guidance + .button {
-    grid-column: auto;
-  }
-
-  /* A guidance system with no Contact Trigger beside it has the row */
-  .controller.online .bar__aim > .guidance:has(+ :not(.button)) {
-    grid-column: 1 / -1;
-  }
-
-  /* With a target to choose there are two menus, which have the row too: in half a row the name of a tank did not fit
-     its menu. Where they do not fit side by side either, they are one under the other (#324) */
-  .controller.online .bar__aim > .guidance:has(> .weapon + .weapon),
-  .controller.online .bar__aim > .guidance:has(> .weapon + .weapon) + .button {
-    grid-column: 1 / -1;
+  /* The two smaller choices share the row after FIRE: the Contact Trigger is as wide as its words, and the menu of the
+     guidance has the rest, so that the name of the system is on one line (#339). The menu of the target has the next
+     row: in half a row the name of a tank did not fit it (#324) */
+  .controller.online .bar {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .controller.online .bar .guidance {
-    flex-wrap: wrap;
+    display: contents;
   }
 
-  .controller.online .bar .guidance .weapon {
-    flex: 1 1 11.25rem;
-    width: auto;
+  .controller.online .bar .guidance > .weapon:first-child,
+  .controller.online .bar__aim > .guidance + .button {
+    order: 5;
+    grid-column: auto;
+    min-width: 0;
+  }
+
+  .controller.online .bar .guidance > .weapon:first-child {
+    grid-column-start: 1;
+  }
+
+  .controller.online .bar .guidance > .weapon + .weapon {
+    order: 6;
+    grid-column: 1 / -1;
+  }
+
+  /* A guidance system with no Contact Trigger beside it has the row */
+  .controller.online .bar__aim > .guidance:has(+ :not(.button)) > .weapon:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .controller.online .bar .guidance .weapon__select {
+    font-size: clamp(0.875rem, 4.2vw, 1rem);
+  }
+
+  .controller.online .bar__aim > .guidance + .button {
+    padding-inline: 0.5rem;
+    font-size: clamp(0.875rem, 4.2vw, 1.125rem);
   }
 }
 
@@ -4262,6 +4447,54 @@ select option,
   margin-left: 0.4em;
   border-radius: 50%;
   background: var(--ui-accent);
+}
+
+/* A low phone held upright: one who owns something for the round has more than fits under the field, and the panel has
+   the two pages of a phone held sideways, so that nothing scrolls, neither FIRE nor the turn with its clock (#345,
+   #350). What is needed for a shot and the keys of the pages stay where they are. One who owns nothing has it all on
+   one page, and so has a higher phone. 880 px, as a phone of up to that with a notch and a home bar (the game opened
+   from its home screen) has no more room than one of 800 without them. */
+@media (max-width: 600px) and (orientation: portrait) and ((max-height: 880px) or ((min-width: 480px) and (max-height: 940px))) {
+  /* What is on the other page, and not its dialogs, as held sideways */
+  .online--owns .bar:not(.bar--more) .bar__aim > :is(.move, .guidance, .button:not(.fire)),
+  .online--owns .bar:not(.bar--more) .bar__aim > .gear > :not(.ask),
+  .online--owns .bar:not(.bar--more) > .bar__tools > :not(.ask),
+  .online--owns .bar--more .bar__aim > :is(.bar__group:not(.move), .arms, .fire) {
+    display: none;
+  }
+
+  .online--owns .bar:not(.bar--more) :is(.gear, .bar__tools) {
+    display: contents;
+  }
+
+  .online--owns .bar__pages {
+    display: flex;
+    flex: none;
+    gap: 0.35rem;
+    padding: 0.3rem 0.5rem max(0.3rem, env(safe-area-inset-bottom));
+    background: var(--ui-face-flat);
+  }
+
+  .online--owns:has(.online__rest) .bar__pages {
+    padding-bottom: 0.3rem;
+  }
+
+  .online--owns .bar__pages > .button {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 2.75rem;
+    margin: 0;
+    padding: 0.2rem;
+    font-size: 1.125rem;
+  }
+
+  /* The edge of the screen is under the keys of the pages, not under the panel */
+  .controller.online--owns .bar {
+    padding-bottom: 0.3rem;
+  }
 }
 
 /* Held sideways: the panel is narrow and as high as the screen, and has two pages (#325): the aim, the weapon and FIRE,
@@ -4455,12 +4688,17 @@ select option,
   }
 
   .controller.online .bar :is(.bar__aim, .bar__aim > .gear, .bar__tools) > .button--small,
-  .controller.online .bar .guidance .weapon__select,
   .controller.online .bar__tools > .button,
   .controller.online .bar__pages > .button {
     min-height: 2.125rem;
     padding: 0.15rem 0.25rem;
     font-size: 0.875rem;
+  }
+
+  .controller.online .bar .guidance .weapon__select {
+    --menu-height: 2.125rem;
+    padding-inline: 0.25rem;
+    font-size: 0.8125rem;
   }
 
   /* The small keys are one row. The sound is in the System menu */
@@ -4512,14 +4750,46 @@ select option,
   }
 
   .controller.online .bar :is(.bar__aim, .bar__aim > .gear, .bar__tools) > .button--small,
-  .controller.online .bar .guidance .weapon__select,
   .controller.online .bar__tools > .button,
   .controller.online .bar__pages > .button {
     min-height: 2rem;
   }
 
+  .controller.online .bar .guidance .weapon__select {
+    --menu-height: 2rem;
+  }
+
   .controller.online .bar .fire {
     min-height: 3.125rem;
+  }
+}
+
+/* A phone with the bars of its browser in view can be lower still, also with a home bar under the keys of the pages: the
+   turn, the weapon and FIRE give up what they can, and what is held or pressed often is still 44 px (#355). Not on one
+   of 568x320, which has neither and where everything fits */
+@media (orientation: landscape) and (max-height: 325px) and (min-width: 600px) {
+  .controller.online .bar {
+    gap: 0.125rem;
+  }
+
+  .controller.online .bar > .bar__status {
+    line-height: 1;
+  }
+
+  /* Two lines of its smaller text and the padding */
+  .controller.online .bar > .bar__turn {
+    min-height: 2.05rem;
+    padding: 0.125rem 0.25rem;
+    font-size: 0.8125rem;
+  }
+
+  .controller.online .bar .arms__button {
+    min-height: 2.75rem;
+    padding-block: 0.1rem;
+  }
+
+  .controller.online .bar .fire {
+    min-height: 2.75rem;
   }
 }
 
@@ -4752,11 +5022,47 @@ select option,
   }
 
   .view.controller--playing .fire {
+    /* No higher than the gap between the rows here */
+    --ui-fire-glow: 0 -0.25rem 0 var(--ui-face-flat);
     padding: 0.6rem;
   }
 
   .view.controller--playing > .say {
     margin-top: 0.5rem;
+  }
+
+  /* The prompt of the Auto Defense turn is as wide as the page, over the controls: in half of it the settings of the
+     parachutes were wider than the prompt (#357), and as it is lower there, more of it is in sight over Done (#358) */
+  .view.controller--playing > .defense {
+    grid-row: 1 / span 2;
+    grid-column: 1 / -1;
+  }
+
+  .view.controller--playing > .error ~ .defense {
+    grid-row: 2;
+  }
+
+  .view.controller--playing > .defense :is(p, .gear) {
+    max-width: none;
+  }
+
+  .view.controller--playing:has(> .defense) > :is(.controller__top, .controller__energy) {
+    grid-row: 3;
+  }
+
+  .view.controller--playing:has(> .defense) > .aim {
+    grid-row: 4 / span 6;
+  }
+
+  /* Clear of the notch, at whichever side it is (#359): the shop and the final result have rules of their own */
+  .app--controller {
+    padding-right: max(1.5rem, env(safe-area-inset-right));
+    padding-left: max(1.5rem, env(safe-area-inset-left));
+  }
+
+  .app:has(.controller--playing) {
+    padding-right: max(1rem, env(safe-area-inset-right));
+    padding-left: max(1rem, env(safe-area-inset-left));
   }
 }
 
@@ -4772,7 +5078,14 @@ select option,
   }
 
   .view.controller--playing .fire {
+    --ui-fire-glow: 0 -0.125rem 0 var(--ui-face-flat);
     padding: 0.4rem;
+  }
+
+  /* There is no room for higher keys here, but for those that are scrolled to */
+  .view.controller--playing :is(.aim__step, .arms__button, .guidance .weapon__select, .guidance .button, .move__button),
+  .view.controller--playing > .button--small {
+    min-height: 0;
   }
 }
 
@@ -4937,9 +5250,8 @@ select option,
   }
 
   /* The buttons keep the height that a finger needs: the room comes from the plate around them */
-  .ask__plate:has(.system__list) {
+  .ask__plate:has(> .gear__list) {
     padding-top: 0.9rem;
-    padding-bottom: 0.9rem;
   }
 
   .gear__list.system__list .system__sound {
@@ -5005,6 +5317,12 @@ select option,
 /* The note of the button that starts the game, among the settings: only on a phone held sideways (below) */
 .setup__fixed {
   display: none;
+}
+
+/* Why the game was not created, over the button that was pressed (#340) */
+.setup__start .error {
+  margin: 0;
+  color: var(--error);
 }
 
 /* Where the page scrolls, the button that starts the game stays in sight at the foot of main, on a strip of the
@@ -5322,6 +5640,16 @@ select option,
 
   .setup__fixed {
     display: block;
+  }
+
+  /* The error takes the place of the note, so that the name and the tanks keep their room (#340) */
+  .view:has(.settings__page) .setup__start .note:has(+ .error) {
+    display: none;
+  }
+
+  .view:has(.settings__page) .setup__start .error {
+    font-size: 0.8125rem;
+    line-height: 1.3;
   }
 
   .view:has(.settings__page) .setup__start .button--primary {
@@ -6297,13 +6625,16 @@ body {
   margin-bottom: 0.6rem;
 }
 
-/* The last seconds of one's own turn are red, in the lists and in the lamp of the turn, in both looks */
+/* The last seconds of one's own turn are red, in the lists and in the lamp of the turn, in both looks. So is a lost
+   connection, which is told in the place of the turn */
 :root .clock--hurry,
 :root
   :is(
     .bar .bar__turn--mine.bar__turn--hurry,
     .online .bar .bar__turn--mine.bar__turn--hurry,
-    .controller__turn--mine.controller__turn--hurry
+    .controller__turn--mine.controller__turn--hurry,
+    .bar__turn--lost,
+    .controller__turn--lost
   ) {
   background: #d12a1f;
   color: #fff;

@@ -9,6 +9,7 @@
  * and that blows up as one, give one flash, and no other flash comes for a while after it.
  */
 import type { Terrain } from "../../shared/sim/terrain";
+import { Layout, openSky } from "./Field";
 
 /** The weapons that flash when they go off, and how brightly: the nuclear ones, a Baby Nuke less than a Nuke. */
 const STRENGTHS: Record<string, number> = { "baby-nuke": 0.6, nuke: 1 };
@@ -88,27 +89,31 @@ export const SOFT_FLASH = 0.2;
 
 /**
  * Draws the flash, under the tanks, the explosions and the texts, so that the names and the bars stay readable on
- * it: light added to the sky and to the dirt near the blast. Drawn in pixels of the field.
+ * it: light added to the sky and to the dirt near the blast.
+ *
+ * @param layout Where the field is on the canvas: the light of the sky is cut along the land as it is drawn there.
  */
 export function drawFlash(
   context: CanvasRenderingContext2D,
   flash: Flash | null,
   now: number,
   field: { width: number; height: number; terrain: Terrain },
-  soft: boolean
+  soft: boolean,
+  layout: Layout
 ) {
   if (!flash) return;
   const level = flashLevel(now - flash.at) * flash.strength * (soft ? SOFT_FLASH : 1);
   if (level <= 0) return;
   // The light is painted once for each flash and only blended in each frame: a gradient clipped to the sky, made
   // again in every frame, costs a 4K screen its frame rate
-  const lit = picture(context, field, `${flash.x},${flash.y},${flash.radius}`, (light) =>
-    paintLight(light, flash, field)
+  const { canvas, left, top } = picture(field, layout, `${flash.x},${flash.y},${flash.radius}`, (light) =>
+    paintLight(light, flash, field, layout)
   );
   context.save();
+  context.setTransform(1, 0, 0, 1, 0, 0);
   context.globalCompositeOperation = "lighter";
   context.globalAlpha = level;
-  context.drawImage(lit, 0, 0, field.width, field.height);
+  context.drawImage(canvas, left, top);
   context.restore();
 }
 
@@ -119,10 +124,12 @@ export function drawFlash(
 function paintLight(
   context: CanvasRenderingContext2D,
   flash: Flash,
-  field: { width: number; height: number; terrain: Terrain }
+  field: { width: number; height: number; terrain: Terrain },
+  layout: Layout
 ) {
   context.save();
-  context.clip(skyPath(field.terrain, field.width));
+  context.clip(openSky(field.terrain, layout, field.height));
+  context.transform(layout.scale, 0, 0, layout.scale, layout.left, layout.top);
   const sky = context.createLinearGradient(0, 0, 0, field.height);
   sky.addColorStop(0, "rgb(110, 110, 125)");
   sky.addColorStop(0.5, "rgb(60, 56, 52)");
@@ -130,6 +137,8 @@ function paintLight(
   context.fillStyle = sky;
   context.fillRect(0, 0, field.width, field.height);
   context.restore();
+  context.save();
+  context.transform(layout.scale, 0, 0, layout.scale, layout.left, layout.top);
   const reach = Math.max(160, flash.radius * 4);
   const glow = context.createRadialGradient(flash.x, flash.y, 0, flash.x, flash.y, reach);
   glow.addColorStop(0, "rgba(255, 230, 180, 0.5)");
@@ -138,52 +147,37 @@ function paintLight(
   context.globalCompositeOperation = "lighter";
   context.fillStyle = glow;
   context.fillRect(flash.x - reach, flash.y - reach, 2 * reach, 2 * reach);
+  context.restore();
 }
 
-type Painted = { key: string; width: number; height: number; canvas: HTMLCanvasElement };
+/** A picture of the field and where its top left corner is on the canvas. */
+type Painted = { key: string; left: number; top: number; canvas: HTMLCanvasElement };
 const lights = new WeakMap<Terrain, Painted>();
 
-/** A picture of the field, painted once for its terrain, its size and a key, and then only drawn. */
+/**
+ * A picture of the field, painted once for its terrain, its place on the canvas and a key, and then only drawn. Its
+ * pixels are those of the canvas, so that what is cut along the land stays there, and it is painted in them: a
+ * smaller picture scaled up in every frame costs more than this.
+ */
 function picture(
-  context: CanvasRenderingContext2D,
   field: { width: number; height: number; terrain: Terrain },
-  key: string,
+  layout: Layout,
+  of: string,
   paint: (context: CanvasRenderingContext2D) => void
 ) {
-  // As many pixels as the field has on the canvas: a smaller picture scaled up in every frame costs more than this
-  const scale = context.getTransform().a || 1;
-  const width = Math.max(1, Math.ceil(field.width * scale));
-  const height = Math.max(1, Math.ceil(field.height * scale));
+  const key = `${of} ${layout.scale} ${layout.left} ${layout.top}`;
   const old = lights.get(field.terrain);
-  if (old && old.key === key && old.width === width && old.height === height) return old.canvas;
+  if (old?.key === key) return old;
+  const [left, top] = [Math.floor(layout.left), Math.floor(layout.top)];
   const canvas = old?.canvas ?? document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = Math.max(1, Math.ceil(layout.left + field.width * layout.scale) - left);
+  canvas.height = Math.max(1, Math.ceil(layout.top + field.height * layout.scale) - top);
   const painting = canvas.getContext("2d");
   if (painting) {
-    painting.setTransform(width / field.width, 0, 0, height / field.height, 0, 0);
+    painting.setTransform(1, 0, 0, 1, -left, -top);
     paint(painting);
   }
-  lights.set(field.terrain, { key, width, height, canvas });
-  return canvas;
-}
-
-const skies = new WeakMap<Terrain, Path2D>();
-
-/** The shape of the sky: the field above the top of the dirt of each column. Made once for each terrain. */
-function skyPath(terrain: Terrain, width: number) {
-  const made = skies.get(terrain);
-  if (made) return made;
-  const path = new Path2D();
-  path.moveTo(0, 0);
-  path.lineTo(width, 0);
-  for (let x = terrain.length - 1; x >= 0; x--) {
-    const top = terrain[x]?.[0] ?? Infinity;
-    const y = Number.isFinite(top) ? top : 10000;
-    path.lineTo(x + 1, y);
-    path.lineTo(x, y);
-  }
-  path.closePath();
-  skies.set(terrain, path);
-  return path;
+  const painted = { key, left, top, canvas };
+  lights.set(field.terrain, painted);
+  return painted;
 }

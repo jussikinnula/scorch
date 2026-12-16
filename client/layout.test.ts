@@ -59,11 +59,21 @@ describe("a phone held upright (#324)", () => {
     expect(turn).toMatch(/overflow: visible;/);
   });
 
-  it("gives the menus of a guidance system and its target the row, so that the name of a tank fits its menu", () => {
-    expect(ruleIn(UPRIGHT, ".controller.online .bar__aim > .guidance:has(> .weapon + .weapon)")).toMatch(
-      /grid-column: 1 \/ -1;/
-    );
-    expect(ruleIn(UPRIGHT, ".controller.online .bar .guidance")).toMatch(/flex-wrap: wrap;/);
+  it("gives the menu of the target a row of its own, so that the name of a tank fits it", () => {
+    expect(ruleIn(UPRIGHT, ".controller.online .bar .guidance > .weapon + .weapon")).toMatch(/grid-column: 1 \/ -1;/);
+  });
+
+  it("puts the menu of the guidance beside the Contact Trigger, which is only as wide as its words (#339)", () => {
+    // The menu has all the width that the button leaves, and can be narrower than its longest choice: so it does not run
+    // under the button
+    expect(ruleIn(UPRIGHT, ".controller.online .bar")).toMatch(/grid-template-columns: minmax\(0, 1fr\) auto;/);
+    for (const part of [
+      ".controller.online .bar .guidance > .weapon:first-child",
+      ".controller.online .bar__aim > .guidance + .button"
+    ]) {
+      const beside = ruleIn(UPRIGHT, part);
+      expect(beside, part).toMatch(/order: 5;\s*grid-column: auto;\s*min-width: 0;/);
+    }
   });
 
   it("lets a long name in the standings go on to the next line, and never pushes the numbers out", () => {
@@ -151,6 +161,69 @@ describe("the lobby and the settings of a game on a phone", () => {
   });
 });
 
+describe("the menus of the guidance on a phone (#339)", () => {
+  const BOTH = `@media (max-width: 600px) and (orientation: portrait),
+  (orientation: landscape) and (max-height: 500px) and (min-width: 520px)`;
+  const SIDEWAYS = "@media (orientation: landscape) and (max-height: 500px) and (min-width: 520px)";
+  const LOWEST = "@media (orientation: landscape) and (max-height: 345px) and (min-width: 520px)";
+  const menu = ".controller.online .bar .guidance .weapon__select";
+
+  it("have their text on one line, put in the middle by the padding and not by the browser", () => {
+    const rule = ruleIn(BOTH, menu);
+    expect(rule).toMatch(/padding: calc\(\(var\(--menu-height\) - 1em\) \/ 2 - 2px\) /);
+    expect(rule).toMatch(/line-height: 1;/);
+    expect(rule).toMatch(/white-space: nowrap;/);
+    expect(rule).toMatch(/min-height: var\(--menu-height\);/);
+    // Held sideways the height is another, and the padding follows it: none of its own, which put the text too high
+    for (const block of [SIDEWAYS, LOWEST]) {
+      const low = ruleIn(block, menu);
+      expect(low, block).toMatch(/--menu-height: [\d.]+rem;/);
+      expect(low, block).not.toMatch(/min-height:|padding:|padding-block:/);
+    }
+  });
+});
+
+describe("the two pages of a low phone held upright (#345, #350)", () => {
+  const LOW =
+    "@media (max-width: 600px) and (orientation: portrait) and ((max-height: 880px) or ((min-width: 480px) and (max-height: 940px)))";
+  const hidden = /display: none;/;
+
+  it("have the shot, or everything else, for one who owns something", () => {
+    const aim = ".online--owns .bar:not(.bar--more)";
+    expect(ruleIn(LOW, `${aim} .bar__aim > :is(.move, .guidance, .button:not(.fire))`)).toMatch(hidden);
+    expect(ruleIn(LOW, `${aim} .bar__aim > .gear > :not(.ask)`)).toMatch(hidden);
+    expect(ruleIn(LOW, `${aim} > .bar__tools > :not(.ask)`)).toMatch(hidden);
+    expect(ruleIn(LOW, ".online--owns .bar--more .bar__aim > :is(.bar__group:not(.move), .arms, .fire)")).toMatch(
+      hidden
+    );
+  });
+
+  it("have their keys under the panel, where they do not scroll, large enough for a thumb", () => {
+    expect(ruleIn(LOW, ".online--owns .bar__pages")).toMatch(/display: flex;\s*flex: none;/);
+    expect(ruleIn(LOW, ".online--owns .bar__pages > .button")).toMatch(/min-height: 2\.75rem;/);
+  });
+});
+
+describe("the result of a round on a phone (#341)", () => {
+  const BOTH = `@media (max-width: 600px) and (orientation: portrait),
+  (orientation: landscape) and (max-height: 500px) and (min-width: 520px)`;
+  const UPRIGHT = "@media (max-width: 600px) and (orientation: portrait)";
+
+  it("shares the height of the window between the rows of the players", () => {
+    const list = ruleIn(BOTH, ".online__result .standings");
+    expect(list).toMatch(/--row: min\([\d.]+rem, \(100dvh - [\d.]+rem\) \/ var\(--players\)\);/);
+    expect(list).toMatch(/gap: 0;/);
+    expect(list).toMatch(/font-size: clamp\(0\.75rem, var\(--row\) \* 0\.56, 1rem\);/);
+    expect(ruleIn(BOTH, ".online__result .standings li")).toMatch(/min-height: var\(--row\);/);
+  });
+
+  it("may go over the controls on a phone held upright, where the field is too low for it", () => {
+    const plate = ruleIn(UPRIGHT, ".online__result");
+    expect(plate).toMatch(/top: 0\.5rem;/);
+    expect(plate).toMatch(/max-height: calc\(100dvh - /);
+  });
+});
+
 describe("a phone held sideways (#325)", () => {
   const LOW = "@media (orientation: landscape) and (max-height: 500px)";
   const SIDEWAYS = `${LOW} and (min-width: 520px)`;
@@ -190,6 +263,23 @@ describe("a phone held sideways (#325)", () => {
     expect(turn).toMatch(/overflow: visible;/);
     // Two lines of 0.875rem and the padding
     expect(Number(/min-height: ([\d.]+)rem;/.exec(turn)![1])).toBeGreaterThanOrEqual(2 * 0.875 * 1.1 + 0.5);
+  });
+
+  it("gives up what it can of the turn, the weapon and FIRE on the lowest screens, and keeps them large enough (#355)", () => {
+    const LOWEST = "@media (orientation: landscape) and (max-height: 325px) and (min-width: 600px)";
+    const turn = ruleIn(LOWEST, ".controller.online .bar > .bar__turn");
+    const text = Number(/font-size: ([\d.]+)rem;/.exec(turn)![1]);
+    const height = Number(/min-height: ([\d.]+)rem;/.exec(turn)![1]);
+    // Still two lines of its text and the padding
+    expect(height).toBeGreaterThanOrEqual(2 * text * 1.1 + 0.25);
+    const weapon = Number(/min-height: ([\d.]+)rem;/.exec(ruleIn(LOWEST, ".controller.online .bar .arms__button"))![1]);
+    const fire = Number(/min-height: ([\d.]+)rem;/.exec(ruleIn(LOWEST, ".controller.online .bar .fire"))![1]);
+    for (const key of [weapon, fire]) expect(key).toBeGreaterThanOrEqual(2.75);
+    // The page Aim at 800x300 with a home bar of 21 px: the name, the turn, the power and the angle, the weapon, FIRE,
+    // the gaps and the edge of the panel, over the keys of the pages
+    const gap = Number(/gap: ([\d.]+)rem;/.exec(ruleIn(LOWEST, ".controller.online .bar"))![1]);
+    const aim = 16 + 16 * (height + 2 * 2.75 + weapon + fire + 5 * gap) + 5;
+    expect(aim).toBeLessThanOrEqual(300 - 21 - 32 - 4);
   });
 
   it("writes the name of the weapon on a line of its own, so that it is not cut", () => {
@@ -242,6 +332,49 @@ describe("a phone held sideways (#325)", () => {
   });
 });
 
+describe("the phone of a hotseat game", () => {
+  const SIDEWAYS = "@media (orientation: landscape) and (max-height: 500px) and (min-width: 520px)";
+  const playing = ".controller--playing";
+
+  it("keeps the key that ends the turn at the lower edge while the rest scrolls (#336)", () => {
+    const rules = [...css.matchAll(/^\.controller--playing \.fire \{([^}]*)\}/gm)].map((match) => match[1]).join("");
+    expect(rules).toMatch(/position: sticky;/);
+    expect(rules).toMatch(/bottom: 0;/);
+    // Nothing between it and the part of the page that scrolls may cut what is outside of it: it would stick to that
+    expect(rule(".view.controller--playing")).not.toMatch(/overflow/);
+  });
+
+  it("has keys as high as a thumb needs, with a clear gap between them (#347)", () => {
+    const keys = /^\.controller--playing\n {2}:is\(([^)]*)\),\n([^{]*)\{([^}]*)\}/m.exec(css)!;
+    for (const key of [
+      ".aim__step",
+      ".arms__button",
+      ".guidance .weapon__select",
+      ".guidance .button",
+      ".move__button",
+      ".gear .button"
+    ]) {
+      expect(keys[1].split(", ")).toContain(key);
+    }
+    expect(keys[2]).toContain(`${playing} > .button--small`);
+    expect(keys[3]).toMatch(/min-height: 2\.75rem;/);
+    expect(rule(`${playing} :is(.gear, .guidance__targets)`)).toMatch(/gap: 0\.5rem;/);
+    expect(css).toMatch(/^\.controller--playing > \.button--small \{\s*display: block;\s*margin-top: 0\.5rem;/m);
+  });
+
+  it("gives the prompt of Auto Defense the whole width held sideways, as its parachute settings need (#357)", () => {
+    expect(ruleIn(SIDEWAYS, `.view${playing} > .defense`)).toMatch(/grid-column: 1 \/ -1;/);
+  });
+
+  it("keeps clear of the notch held sideways (#359)", () => {
+    for (const page of [".app--controller", `.app:has(${playing})`]) {
+      const padding = ruleIn(SIDEWAYS, page);
+      expect(padding).toMatch(/padding-right: max\([\d.]+rem, env\(safe-area-inset-right\)\);/);
+      expect(padding).toMatch(/padding-left: max\([\d.]+rem, env\(safe-area-inset-left\)\);/);
+    }
+  });
+});
+
 describe("a large phone held sideways (#366, #352)", () => {
   /** Where each rule of exactly this selector that sets the size of the text is, with its media query. */
   const sizes = (selector: string) => {
@@ -264,6 +397,47 @@ describe("a large phone held sideways (#366, #352)", () => {
     const rules = sizes(":root:has(.view.controller--playing)");
     expect(rules.length).toBeGreaterThan(0);
     for (const rule of rules) expect(rule[1]).toContain("(min-height: 501px)");
+  });
+});
+
+describe("the pages outside a round on a phone held sideways (#334, #363, #364, #359, #367)", () => {
+  const LOW = "@media (max-height: 500px)";
+
+  it("keeps every page clear of the notch at its side, with the padding of the app", () => {
+    const app = ruleIn(LOW, ".app");
+    expect(app).toMatch(/--side-left: max\(1rem, env\(safe-area-inset-left, 0px\)\);/);
+    expect(app).toMatch(/--side-right: max\(1rem, env\(safe-area-inset-right, 0px\)\);/);
+    expect(app.replace(/\s+/g, " ")).toMatch(
+      /padding: max\([^;]*\) var\(--side-right\) max\([^;]*\) var\(--side-left\);/
+    );
+    // The three ways to play share what is left between the notches, so that none goes to a row of its own
+    expect(ruleIn(LOW, ".home__way")).toMatch(/100vw - 5rem - var\(--side-left\) - var\(--side-right\)/);
+  });
+
+  it("makes the letters of the ways to play smaller on a narrow key, and the keys no lower", () => {
+    const key = ruleIn(LOW, ".home__way .button");
+    expect(key).toMatch(/font-size: min\(1\.15rem, \(var\(--way\) - 1rem\) \/ 10\);/);
+    expect(key).toMatch(/min-height: 2\.6rem;/);
+    // Two of the keys are links, which do not put their text in the middle of their height as a button does
+    expect(key).toMatch(/display: flex;\s*align-items: center;/);
+  });
+
+  it("gives What's new the height of the screen, and the list what its heading leaves", () => {
+    const page = ruleIn(LOW, ".view.changelog");
+    expect(page).toMatch(/[^-]height: 100%;/);
+    expect(page).toMatch(/max-height: none;/);
+    expect(rule(".changelog__list")).toMatch(/flex: 1;/);
+  });
+
+  it("writes why a game was not created in red, and in the place of the note where there is no room for both", () => {
+    expect(rule(".setup__start .error")).toMatch(/color: var\(--error\);/);
+    const sideways = "@media (orientation: landscape) and (max-height: 500px) and (min-width: 520px)";
+    expect(ruleIn(sideways, ".view:has(.settings__page) .setup__start .note:has(+ .error)")).toMatch(/display: none;/);
+  });
+
+  it("has Online games tighter, so that Create a game is in sight", () => {
+    expect(ruleIn(LOW, ".app--online .view.lobby")).toMatch(/padding: 0\.75rem 1rem;/);
+    expect(ruleIn(LOW, ".app--online .lobby__create")).toMatch(/margin-top: 0\.5rem;/);
   });
 });
 
@@ -413,6 +587,33 @@ describe("the layout of the pages", () => {
 
   it("lifts a key that shows its tip over the field that comes after the bar", () => {
     expect(rule(".button[data-tip]:is(:hover, :focus-visible)")).toContain("z-index: 31;");
+  });
+
+  it("opens a dialog over the key that opened it, which is still lifted for its tip (#342)", () => {
+    const layer = (selector: string) => Number(/z-index: (\d+);/.exec(rule(selector))![1]);
+    expect(layer(".ask")).toBeGreaterThan(layer(".button[data-tip]:is(:hover, :focus-visible)"));
+  });
+
+  it("keeps Close of the Inventory and of the System menu in sight where they scroll (#367)", () => {
+    const SCROLLS =
+      "@media (max-width: 600px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px)";
+    const answers = ruleIn(SCROLLS, ".gear__list + .ask__answers");
+    expect(answers).toMatch(/position: sticky;/);
+    expect(answers).toMatch(/bottom: 0;/);
+    // On a face of its own: the list goes under it
+    expect(answers).toMatch(/background: var\(--ui-face-flat\);/);
+    // At the very edge of the plate, which a padding under it would lift it from
+    expect(ruleIn(SCROLLS, ".ask__plate:has(> .gear__list)")).toMatch(/padding-bottom: 0;/);
+    expect(ruleIn("@media (max-height: 480px)", ".ask__plate:has(> .gear__list)")).not.toMatch(/padding-bottom/);
+  });
+
+  it("gives the keys of a dialog their own padding, not that of the small keys of the bar it is in (#348)", () => {
+    const PANEL = /@media [^{]*\{\s*\.controller\.online \.bar \{\s*display: grid;[\s\S]*?\n\}\n/.exec(css)![0];
+    const small = [...PANEL.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(
+      (match) => /\.bar__tools [^,{]*\.button/.test(match[1]) && /padding/.test(match[2])
+    );
+    expect(small).toHaveLength(1);
+    expect(small[0][1]).toContain(".controller.online .bar__tools .button:not(:where(.ask *))");
   });
 
   it("opens the chosen tab into its page, over the line at the top of it", () => {

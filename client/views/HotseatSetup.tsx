@@ -3,6 +3,7 @@ import React, { FormEvent, useRef, useState } from "react";
 import { defaultSettings, RoomSettings } from "../../shared/protocol";
 import LobbySettings from "../components/LobbySettings";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
+import { bringIntoView } from "../bringIntoView";
 import { navigate } from "../routes";
 import { saveHostKey } from "../session";
 import ViewTop from "../components/ViewTop";
@@ -55,17 +56,13 @@ export default function HotseatSetup({ api }: Props) {
 
   const create = (event: FormEvent) => {
     event.preventDefault();
+    setProblem(null);
     setCreating(api.send({ type: "create", mode: "hotseat" }));
   };
 
   return (
     <section className="view lobby">
       <ViewTop title="New hotseat game" />
-      {problem && (
-        <p className="error" role="alert">
-          {problem}
-        </p>
-      )}
       <form onSubmit={create}>
         <div className="screen__controls">
           <LobbySettings settings={settings} players={0} current={() => wanted.current} change={change} />
@@ -74,6 +71,12 @@ export default function HotseatSetup({ api }: Props) {
           <p className="note">
             The QR code for joining is shown when the game is opened. The settings stay as they are chosen here.
           </p>
+          {/* Beside the button that was pressed: the top of the page may be out of view (#340) */}
+          {problem && (
+            <p className="error" role="alert" ref={bringIntoView}>
+              {problem}
+            </p>
+          )}
           <button className="button button--primary" disabled={!api.connected || creating}>
             Open the game
           </button>

@@ -1,8 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import React from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ClientMessage, defaultSettings, PlayerInfo, RoomState, ServerMessage } from "../../shared/protocol";
+import { PLAYER_COLORS } from "../colors";
 import { Api } from "../hooks/useApiConnection";
 import { savePlayerKey } from "../session";
 import Controller from "./Controller";
@@ -227,8 +230,13 @@ describe("the Auto Defense turn at the start of a round", () => {
       startsIn: null,
       again: null
     };
-    const counts: Record<string, number> = self === 0 ? { "auto-defense": 1, shield: 2 } : { shield: 2 };
-    render(<Controller api={api} room="test" online={mode === "online"} localPlayerKey="key" />);
+    const counts: Record<string, number> =
+      self === 0 ? { "auto-defense": 1, "contact-trigger": 1, battery: 1, shield: 2 } : { shield: 2 };
+    render(
+      <main>
+        <Controller api={api} room="test" online={mode === "online"} localPlayerKey="key" />
+      </main>
+    );
     const tell = (message: ServerMessage) => listeners.forEach((listener) => listener(message));
     afterTurn = () =>
       act(() => tell({ type: "room", state: { ...state, defense: null, turn: { player: 1, time: 45000 } } }));
@@ -298,6 +306,21 @@ describe("the Auto Defense turn at the start of a round", () => {
     expect(screen.queryByRole("status", { name: "Your Auto Defense" })).toBeNull();
   });
 
+  it("has the shields first in the inventory of the Auto Defense turn, and in their own place in that of an ordinary turn (#356)", () => {
+    turn("online", 0);
+    const order = () =>
+      within(screen.getByRole("dialog", { name: "Inventory" }))
+        .getAllByRole("button", { name: /^(Use|Contact)/ })
+        .map((button) => button.getAttribute("aria-label") ?? "Contact");
+    const defense = order();
+    expect(defense[0]).toBe("Use Shield");
+    afterTurn();
+    fireEvent.click(screen.getByRole("button", { name: "Inventory" }));
+    const ordinary = order();
+    expect(ordinary.at(-1)).toBe("Use Shield");
+    expect([...ordinary].sort()).toEqual([...defense].sort());
+  });
+
   it("closes the inventory it opened when the turn ends", () => {
     turn("online", 0);
     expect(screen.getByRole("dialog", { name: "Inventory" })).toBeInTheDocument();
@@ -322,6 +345,17 @@ describe("the Auto Defense turn at the start of a round", () => {
     expect(order()).toEqual(["Your Auto Defense", "Accessories", "Energy"]);
     afterTurn();
     expect(order()).toEqual(["Turn", "Energy", "Accessories"]);
+  });
+
+  it("is back at the top of the phone of a hotseat game after it, where the turn and its clock are (#358)", () => {
+    turn("hotseat", 0);
+    const main = screen.getByRole("main");
+    main.scrollTop = 120;
+    // Not while it lasts: the player is choosing a shield
+    fireEvent.click(screen.getByRole("button", { name: "Use Shield" }));
+    expect(main.scrollTop).toBe(120);
+    afterTurn();
+    expect(main.scrollTop).toBe(0);
   });
 });
 
@@ -680,7 +714,10 @@ describe("the two pages of the controls on a phone held sideways (#325)", () => 
   afterEach(cleanup);
 
   /** Ann in a round against Bob, on her own turn at first. */
-  const round = (localPlayerKey?: string) => {
+  const round = (
+    localPlayerKey?: string,
+    counts: Record<string, number> = { missile: 5, shield: 1, "contact-trigger": 2 }
+  ) => {
     const listeners = new Set<(message: ServerMessage) => void>();
     const sent: ClientMessage[] = [];
     const api: Api = {
@@ -739,12 +776,12 @@ describe("the two pages of the controls on a phone held sideways (#325)", () => 
     tell({
       type: "weapons",
       selected: "missile",
-      counts: { missile: 5, shield: 1, "contact-trigger": 2 },
+      counts,
       parachutes: { deployed: true, threshold: 5 }
     });
     const more = () => container.querySelector(".bar")!.classList.contains("bar--more");
     const open = (name: RegExp) => fireEvent.click(screen.getByRole("button", { name }));
-    return { more, open, turnOf, sent };
+    return { more, open, turnOf, sent, tell, container };
   };
 
   it("shows the shot first, and turns back to it when the turn is over, not when it begins", () => {
@@ -804,5 +841,324 @@ describe("the two pages of the controls on a phone held sideways (#325)", () => 
     cleanup();
     round("key");
     expect(screen.queryByRole("button", { name: "Say something to the others" })).toBeNull();
+  });
+
+  it("are there on a low phone held upright only for one who owns what is on the second page (#345)", () => {
+    const owns = (counts: Record<string, number>) => {
+      cleanup();
+      const { container, tell } = round(undefined, counts);
+      const has = () => container.querySelector(".controller")!.classList.contains("online--owns");
+      return { has, tell };
+    };
+    // A weapon is on the page of the shot, and Auto Defense has no control in a round
+    expect(owns({}).has()).toBe(false);
+    expect(owns({ missile: 5, "auto-defense": 1 }).has()).toBe(false);
+    for (const item of ["fuel", "heat-guidance", "contact-trigger", "shield", "battery", "parachute"]) {
+      expect(owns({ [item]: 1 }).has(), item).toBe(true);
+    }
+    // The last shield, which is up, can still be lowered
+    const last = owns({});
+    last.tell({ type: "energy", energy: 100, shield: 50 });
+    expect(last.has()).toBe(true);
+  });
+
+  it("tells the list of the result how many rows share its height (#341)", () => {
+    const { container, tell } = round();
+    tell({ type: "roundOver", round: 1, winner: 0 });
+    const list = container.querySelector<HTMLElement>(".online__result .standings")!;
+    expect(list.style.getPropertyValue("--players")).toBe("2");
+  });
+});
+
+describe("the name of the player in the bar of a round (#344)", () => {
+  afterEach(() => {
+    cleanup();
+    delete document.documentElement.dataset.theme;
+  });
+
+  const css = readFileSync(resolve(process.cwd(), "client", "index.css"), "utf8");
+
+  /** The relative luminance of a colour, and the contrast of two, as WCAG 2 has them. */
+  const channels = (color: string) =>
+    color.startsWith("#")
+      ? [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16))
+      : color.match(/\d+/g)!.slice(0, 3).map(Number);
+  const luminance = (color: string) => {
+    const [r, g, b] = channels(color).map((value) => {
+      const part = value / 255;
+      return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a: string, b: string) => {
+    const [dark, light] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+    return (light + 0.05) / (dark + 0.05);
+  };
+  /** Both ends of the face of the bar in a look. */
+  const faces = (root: string) => {
+    const face = new RegExp(
+      `^${root} \\{[^}]*--ui-face: linear-gradient\\(180deg, (#\\w{6}) 0%, (#\\w{6}) 100%\\);`,
+      "m"
+    );
+    return face.exec(css)!.slice(1);
+  };
+
+  it("can be read with every colour by day and by night, and has the colour in a square before it", () => {
+    const style = document.createElement("style");
+    style.textContent = css;
+    document.head.append(style);
+    try {
+      PLAYER_COLORS.forEach((color, id) => {
+        const listeners = new Set<(message: ServerMessage) => void>();
+        const api: Api = {
+          connected: true,
+          mismatch: null,
+          send: () => true,
+          subscribe: (listener) => {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+          }
+        };
+        const player = { connected: true, wins: 0, money: 0, score: 0, interest: 0, tank: "tank", team: 0 } as const;
+        const state: RoomState = {
+          room: "test",
+          mode: "online",
+          phase: "playing",
+          settings: defaultSettings(),
+          players: [{ ...player, id, name: "Ann" }],
+          screen: false,
+          round: 1,
+          turn: null,
+          volley: null,
+          defense: null,
+          wind: 0,
+          walls: "none",
+          alive: [id],
+          shop: null,
+          host: id,
+          public: false,
+          startsIn: null,
+          again: null
+        };
+        const { container, unmount } = render(<Controller api={api} room="test" online localPlayerKey="key" />);
+        act(() => {
+          listeners.forEach((listener) => listener({ type: "joined", room: "test", id, playerKey: "key" }));
+          listeners.forEach((listener) => listener({ type: "room", state }));
+        });
+        const name = container.querySelector<HTMLElement>(".bar__name")!;
+        expect(name).toHaveTextContent("Ann");
+        for (const [theme, root] of [
+          ["day", ":root"],
+          ["night", ':root\\[data-theme="night"\\]']
+        ]) {
+          document.documentElement.dataset.theme = theme;
+          for (const face of faces(root)) {
+            expect(contrast(getComputedStyle(name).color, face), `${color} ${theme}`).toBeGreaterThanOrEqual(4.5);
+          }
+        }
+        const square = name.querySelector<HTMLElement>(".players__color")!;
+        expect(channels(square.style.background), color).toEqual(channels(color));
+        unmount();
+      });
+    } finally {
+      style.remove();
+    }
+  });
+});
+
+describe("the controls when something comes in between (#337, #354)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  const LOST = "Connection lost. Reconnecting…";
+  const player = (id: number, name: string): PlayerInfo => ({
+    id,
+    name,
+    connected: true,
+    wins: 0,
+    money: 0,
+    score: 0,
+    interest: 0,
+    tank: "tank",
+    team: 0
+  });
+
+  /** Ann in a round against Bob, on her own turn at first, with a connection that can be lost. */
+  const round = (mode: "online" | "hotseat", change: Partial<RoomState> = {}) => {
+    const listeners = new Set<(message: ServerMessage) => void>();
+    const sent: ClientMessage[] = [];
+    const line = { open: true };
+    const subscribe: Api["subscribe"] = (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    };
+    const send: Api["send"] = (message) => {
+      if (line.open) sent.push(message);
+      return line.open;
+    };
+    const page = (connected: boolean) => (
+      <Controller
+        api={{ connected, mismatch: null, send, subscribe }}
+        room="test"
+        online={mode === "online"}
+        localPlayerKey="key"
+      />
+    );
+    const tell = (message: ServerMessage) => act(() => listeners.forEach((listener) => listener(message)));
+    const state: RoomState = {
+      room: "test",
+      mode,
+      phase: "playing",
+      settings: { ...defaultSettings(), tunnelling: true },
+      players: [player(0, "Ann"), player(1, "Bob")],
+      screen: mode === "hotseat",
+      round: 1,
+      turn: { player: 0, time: 30000 },
+      volley: null,
+      defense: null,
+      wind: 0,
+      walls: "none",
+      alive: [0, 1],
+      shop: null,
+      host: 0,
+      public: false,
+      startsIn: null,
+      again: null,
+      ...change
+    };
+    const { rerender } = render(page(true));
+    tell({ type: "joined", room: "test", id: 0, playerKey: "key" });
+    tell({ type: "room", state });
+    tell({ type: "aim", id: 0, angle: 60, power: 500 });
+    tell({
+      type: "weapons",
+      selected: "missile",
+      counts: { missile: 5, shield: 1, "horz-guidance": 1, "contact-trigger": 2, fuel: 10 },
+      parachutes: { deployed: true, threshold: 5 }
+    });
+    return {
+      sent,
+      line,
+      /** The connection is lost, or comes back, and the page is told of it. */
+      connect: (connected: boolean) => {
+        line.open = connected;
+        rerender(page(connected));
+      },
+      room: (next: Partial<RoomState>) => tell({ type: "room", state: { ...state, ...next } }),
+      destroy: () => tell({ type: "energy", energy: 0, shield: 0 }),
+      fired: () => sent.filter((message) => message.type === "fire")
+    };
+  };
+  const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+
+  for (const mode of ["online", "hotseat"] as const) {
+    it(`tells in the place of the turn that the connection is lost, until it is back (${mode})`, () => {
+      const { connect } = round(mode);
+      expect(screen.queryByText(LOST)).toBeNull();
+      expect(screen.getByRole("status", { name: "Turn" })).toHaveTextContent(/^Your turn/);
+      connect(false);
+      expect(screen.getByText(LOST)).toBeVisible();
+      // The turn and its clock would stand still
+      expect(screen.queryByRole("status", { name: "Turn" })).toBeNull();
+      connect(true);
+      expect(screen.queryByText(LOST)).toBeNull();
+      expect(screen.getByRole("status", { name: "Turn" })).toHaveTextContent(/^Your turn/);
+      expect(screen.getByRole("button", { name: "Fire" })).toBeEnabled();
+    });
+
+    it(`tells it in every way to play, and when the tank is destroyed (${mode})`, () => {
+      for (const turns of ["classic", "synchronous", "live"] as const) {
+        const { connect, destroy } = round(mode, { turn: null, settings: { ...defaultSettings(), turns } });
+        connect(false);
+        expect(screen.getAllByText(LOST)).toHaveLength(1);
+        connect(true);
+        destroy();
+        connect(false);
+        expect(screen.getAllByText(LOST)).toHaveLength(1);
+        cleanup();
+      }
+    });
+
+    it(`has what would send something out of use while there is no connection (${mode})`, () => {
+      const { connect, sent } = round(mode);
+      connect(false);
+      const before = sent.length;
+      expect(screen.getByRole("button", { name: "Wait" })).toBeDisabled();
+      expect(screen.queryByRole("button", { name: "Fire" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Move left" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Weapon" }).closest("[inert]")).not.toBeNull();
+      // The aim stays as the server knows it
+      press("More power");
+      expect(screen.getByRole("status", { name: "Power value" })).toHaveTextContent("500");
+      fireEvent.keyDown(window, { key: "ArrowUp" });
+      fireEvent.keyDown(window, { key: " " });
+      expect(screen.getByRole("status", { name: "Power value" })).toHaveTextContent("500");
+      connect(true);
+      expect(sent.slice(before).map((message) => message.type)).toEqual(["resume"]);
+      press("More power");
+      expect(screen.getByRole("status", { name: "Power value" })).toHaveTextContent("505");
+    });
+
+    it(`keeps what was chosen for a shot that did not leave, and not after one that did (${mode})`, () => {
+      const { line, connect, fired } = round(mode);
+      const guidance = () => screen.getByRole("combobox", { name: "Guidance" });
+      fireEvent.change(guidance(), { target: { value: "horz-guidance" } });
+      press(/^Contact/);
+      const targeted = screen.queryByRole("combobox", { name: "Target" });
+      if (targeted) fireEvent.change(targeted, { target: { value: "1" } });
+      else if (screen.queryByRole("group", { name: "Target" })) press("Bob");
+      // The connection is gone, and the page does not know it yet
+      line.open = false;
+      press("Fire");
+      expect(fired()).toEqual([]);
+      expect(guidance()).toHaveValue("horz-guidance");
+      expect(screen.getByRole("button", { name: /^Contact/ })).toHaveAttribute("aria-pressed", "true");
+      connect(false);
+      connect(true);
+      press("Fire");
+      expect(fired()).toEqual([{ type: "fire", guidance: "horz-guidance", target: 1, contact: true }]);
+      expect(guidance()).toHaveValue("");
+      expect(screen.getByRole("button", { name: /^Contact/ })).toHaveAttribute("aria-pressed", "false");
+    });
+
+    it(`does not fire with the second tap of a double tap on Done (${mode})`, () => {
+      const { room, fired, sent } = round(mode, { turn: null, defense: { time: 20000, owners: [0], done: [] } });
+      press("Done");
+      room({ turn: { player: 0, time: 30000 }, defense: null });
+      // FIRE is there at once, and takes no press yet: neither of a finger nor of a key
+      act(() => vi.advanceTimersByTime(250));
+      press("Fire");
+      fireEvent.keyDown(window, { key: " " });
+      expect(fired()).toEqual([]);
+      expect(sent.filter((message) => message.type === "done")).toHaveLength(1);
+      act(() => vi.advanceTimersByTime(300));
+      press("Fire");
+      expect(fired()).toHaveLength(1);
+    });
+
+    it(`fires at once when one's turn begins in any other way (${mode})`, () => {
+      const { room, fired } = round(mode, { turn: { player: 1, time: 30000 } });
+      room({ turn: { player: 0, time: 30000 } });
+      press("Fire");
+      expect(fired()).toHaveLength(1);
+    });
+  }
+
+  it("closes the lists that would cover the lost connection", () => {
+    const { connect } = round("online");
+    press("Weapon");
+    expect(screen.getByRole("radiogroup", { name: "Weapons" })).toBeInTheDocument();
+    connect(false);
+    expect(screen.queryByRole("radiogroup", { name: "Weapons" })).toBeNull();
+    connect(true);
+    press("Inventory");
+    expect(screen.getByRole("dialog", { name: "Inventory" })).toBeInTheDocument();
+    connect(false);
+    expect(screen.queryByRole("dialog", { name: "Inventory" })).toBeNull();
   });
 });

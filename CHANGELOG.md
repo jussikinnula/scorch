@@ -28,6 +28,69 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 - On a narrow phone the menus of Reassign players are in line.
 - On a phone the letters g, y and p are whole in the list of the players, a long name does not cut the emblem of its team, the name of the game does not touch the keys beside it, and the lines of a game in Online games do not touch each other.
 
+## 0.116.7 – 2026-12-16
+
+### Changed
+
+- On a low phone held upright the controls of an online and a single player round are on two pages, Aim and More, for a player who owns something for the round, so that FIRE and the turn with its clock are always in view.
+- Your name in the bar of a round is in the colour of the other text, with a square of your colour before it, so that it can be read in every colour by day and by night.
+
+### Fixed
+
+- On a phone the result of a round online and in single player has all the players in view, with ten players too.
+- On a phone held upright the menu of the guidance and the Contact Trigger are beside each other with nothing covered, and the name of the guidance is on one line.
+- In Safari the text of the menus of the guidance and its target is in the middle of them.
+- On the lowest phones held sideways FIRE and the last row of More no longer go under the keys Aim and More.
+
+## 0.116.6 – 2026-12-16
+
+### Fixed
+
+- The smoke at the end of a Baby Nuke, a Nuke and the other explosions of fire thins evenly, and no longer jerks.
+- The light of an aurora, and the flash of a nuke in the sky, no longer light up a thin line along the edge of the land.
+- The trace of every bomb of a Funky Bomb starts where the Funky Bomb went off: those of the last bombs started in the air, or were missing.
+- When several Funky Bombs go off at the same time, the traces of their bombs are no longer mixed up.
+
+## 0.116.5 – 2026-12-16
+
+### Fixed
+
+- On a small phone held sideways the three ways to play on the front page have keys of the same height, with the text of each on one line.
+- When the server cannot create a new online or hotseat game, the reason is told beside the button that was pressed, not out of view at the top of the page.
+- On a phone held sideways What's new uses the whole height of the screen.
+- On a phone held sideways the front page, Online games, What's new, the lobby of an online game and joining a game keep clear of the notch.
+- On a phone held sideways Create a game is wholly in view when there are no online games to join.
+
+## 0.116.4 – 2026-12-16
+
+### Fixed
+
+- The button that opened the System menu or "Leave the game?" is no longer drawn over it, where it could cover the key that leaves the game.
+- In the Auto Defense turn the Inventory opens with the shields first, so that they are in view also on a phone held sideways.
+- On a phone Close of the Inventory and of the System menu stays in sight while the list scrolls.
+- On a phone the keys of the dialogs that are opened in a round, such as Leave and Cancel, are as large as those of the other dialogs.
+
+## 0.116.3 – 2026-12-16
+
+### Changed
+
+- The keys on the phone of a hotseat game are larger and further apart, so that a thumb hits the right one.
+
+### Fixed
+
+- On the phone of a hotseat game FIRE and Done are always in sight, at the lower edge of the screen, whatever you own.
+- On a phone held sideways the settings of the parachutes fit in the prompt of Auto Defense in a hotseat game.
+- When the Auto Defense turn ends, the phone of a hotseat game is back at its top, where the turn and its clock are.
+- The controls of a hotseat game keep clear of the notch of a phone held sideways.
+
+## 0.116.2 – 2026-12-16
+
+### Fixed
+
+- When the connection is lost during a round, an online player and the phone of a hotseat game are told so in the place of the turn, until it is back, and what cannot be sent is out of use.
+- The guidance, its target and the Contact Trigger stay chosen when the shot could not be sent.
+- A double tap on Done in the Auto Defense turn no longer fires a shot.
+
 ## 0.116.1 – 2026-12-15
 
 ### Changed
