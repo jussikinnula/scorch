@@ -12,6 +12,13 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.116.9 – 2026-12-16
+
+### Fixed
+
+- On a phone the names of the tanks, what is said and the wind are large enough to be read on the field, held upright or sideways, and so are the numbers of the teams.
+- On a phone the names keep clear of each other, of the tanks and of the wind, also with ten players: a name that is not right at its tank has a line to it in the colour of the tank.
+
 ## 0.116.8 – 2026-12-16
 
 ### Changed
