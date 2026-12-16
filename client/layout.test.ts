@@ -357,6 +357,33 @@ describe("the layout of the pages", () => {
     expect(rule(".button[data-tip]:is(:hover, :focus-visible)")).toContain("z-index: 31;");
   });
 
+  it("opens a dialog over the key that opened it, which is still lifted for its tip (#342)", () => {
+    const layer = (selector: string) => Number(/z-index: (\d+);/.exec(rule(selector))![1]);
+    expect(layer(".ask")).toBeGreaterThan(layer(".button[data-tip]:is(:hover, :focus-visible)"));
+  });
+
+  it("keeps Close of the Inventory and of the System menu in sight where they scroll (#367)", () => {
+    const SCROLLS =
+      "@media (max-width: 600px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px)";
+    const answers = ruleIn(SCROLLS, ".gear__list + .ask__answers");
+    expect(answers).toMatch(/position: sticky;/);
+    expect(answers).toMatch(/bottom: 0;/);
+    // On a face of its own: the list goes under it
+    expect(answers).toMatch(/background: var\(--ui-face-flat\);/);
+    // At the very edge of the plate, which a padding under it would lift it from
+    expect(ruleIn(SCROLLS, ".ask__plate:has(> .gear__list)")).toMatch(/padding-bottom: 0;/);
+    expect(ruleIn("@media (max-height: 480px)", ".ask__plate:has(> .gear__list)")).not.toMatch(/padding-bottom/);
+  });
+
+  it("gives the keys of a dialog their own padding, not that of the small keys of the bar it is in (#348)", () => {
+    const PANEL = /@media [^{]*\{\s*\.controller\.online \.bar \{\s*display: grid;[\s\S]*?\n\}\n/.exec(css)![0];
+    const small = [...PANEL.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(
+      (match) => /\.bar__tools [^,{]*\.button/.test(match[1]) && /padding/.test(match[2])
+    );
+    expect(small).toHaveLength(1);
+    expect(small[0][1]).toContain(".controller.online .bar__tools .button:not(:where(.ask *))");
+  });
+
   it("opens the chosen tab into its page, over the line at the top of it", () => {
     expect(css).toMatch(/:root :is\(\.settings__tab, \.shop__tab\) \{\s*margin-bottom: -3px;/);
     expect(css).toMatch(/:root :is\(\.settings__tab--chosen, \.shop__tab--chosen\) \{\s*z-index: 1;/);

@@ -227,7 +227,8 @@ describe("the Auto Defense turn at the start of a round", () => {
       startsIn: null,
       again: null
     };
-    const counts: Record<string, number> = self === 0 ? { "auto-defense": 1, shield: 2 } : { shield: 2 };
+    const counts: Record<string, number> =
+      self === 0 ? { "auto-defense": 1, "contact-trigger": 1, battery: 1, shield: 2 } : { shield: 2 };
     render(<Controller api={api} room="test" online={mode === "online"} localPlayerKey="key" />);
     const tell = (message: ServerMessage) => listeners.forEach((listener) => listener(message));
     afterTurn = () =>
@@ -296,6 +297,21 @@ describe("the Auto Defense turn at the start of a round", () => {
     expect(screen.queryByRole("dialog", { name: "Inventory" })).toBeNull();
     // The prompt goes with the turn
     expect(screen.queryByRole("status", { name: "Your Auto Defense" })).toBeNull();
+  });
+
+  it("has the shields first in the inventory of the Auto Defense turn, and in their own place in that of an ordinary turn (#356)", () => {
+    turn("online", 0);
+    const order = () =>
+      within(screen.getByRole("dialog", { name: "Inventory" }))
+        .getAllByRole("button", { name: /^(Use|Contact)/ })
+        .map((button) => button.getAttribute("aria-label") ?? "Contact");
+    const defense = order();
+    expect(defense[0]).toBe("Use Shield");
+    afterTurn();
+    fireEvent.click(screen.getByRole("button", { name: "Inventory" }));
+    const ordinary = order();
+    expect(ordinary.at(-1)).toBe("Use Shield");
+    expect([...ordinary].sort()).toEqual([...defense].sort());
   });
 
   it("closes the inventory it opened when the turn ends", () => {

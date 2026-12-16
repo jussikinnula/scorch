@@ -33,6 +33,8 @@ interface Props {
   closer?: React.MutableRefObject<(() => void) | null>;
   /** Shown at the top of the list when it is open, e.g. the prompt of the Auto Defense turn. */
   notice?: React.ReactNode;
+  /** Whether the shields come first in the open list: in the Auto Defense turn, which is short and is for them. */
+  shieldsFirst?: boolean;
   /** The seconds left of the player's own turn, shown at the top of the open list, which covers where they are told. */
   time?: number | null;
   /**
@@ -67,6 +69,7 @@ export default function GearControl({
   opener,
   closer,
   notice,
+  shieldsFirst = false,
   time = null,
   contact,
   contactArmed = false,
@@ -121,7 +124,7 @@ export default function GearControl({
       <small>Shield</small> <span className="bar__digits bar__digits--3">{shield}</span>
     </span>
   );
-  const items = owned.map((accessory) =>
+  const item = (accessory: (typeof ACCESSORIES)[number]) =>
     accessory.kind === "parachute" ? (
       <React.Fragment key={accessory.id}>
         <span className="gear__worn" aria-label="Parachutes">
@@ -178,8 +181,9 @@ export default function GearControl({
       >
         {accessory.name} × {counts[accessory.id]}
       </button>
-    )
-  );
+    );
+  const first = shieldsFirst ? owned.filter((accessory) => accessory.kind === "shield") : [];
+  const items = owned.filter((accessory) => !first.includes(accessory)).map(item);
 
   // A shield that is up can be taken down: it is not got back
   const lower = lowers && (
@@ -229,6 +233,7 @@ export default function GearControl({
             <TurnClock seconds={time} />
             {notice}
             <div className="gear__list">
+              {first.map(item)}
               {contact && <div className="gear__contact">{contact}</div>}
               {worn}
               {lower}
