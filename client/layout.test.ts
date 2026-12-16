@@ -59,11 +59,21 @@ describe("a phone held upright (#324)", () => {
     expect(turn).toMatch(/overflow: visible;/);
   });
 
-  it("gives the menus of a guidance system and its target the row, so that the name of a tank fits its menu", () => {
-    expect(ruleIn(UPRIGHT, ".controller.online .bar__aim > .guidance:has(> .weapon + .weapon)")).toMatch(
-      /grid-column: 1 \/ -1;/
-    );
-    expect(ruleIn(UPRIGHT, ".controller.online .bar .guidance")).toMatch(/flex-wrap: wrap;/);
+  it("gives the menu of the target a row of its own, so that the name of a tank fits it", () => {
+    expect(ruleIn(UPRIGHT, ".controller.online .bar .guidance > .weapon + .weapon")).toMatch(/grid-column: 1 \/ -1;/);
+  });
+
+  it("puts the menu of the guidance beside the Contact Trigger, which is only as wide as its words (#339)", () => {
+    // The menu has all the width that the button leaves, and can be narrower than its longest choice: so it does not run
+    // under the button
+    expect(ruleIn(UPRIGHT, ".controller.online .bar")).toMatch(/grid-template-columns: minmax\(0, 1fr\) auto;/);
+    for (const part of [
+      ".controller.online .bar .guidance > .weapon:first-child",
+      ".controller.online .bar__aim > .guidance + .button"
+    ]) {
+      const beside = ruleIn(UPRIGHT, part);
+      expect(beside, part).toMatch(/order: 5;\s*grid-column: auto;\s*min-width: 0;/);
+    }
   });
 
   it("lets a long name in the standings go on to the next line, and never pushes the numbers out", () => {
@@ -90,6 +100,69 @@ describe("a phone held upright (#324)", () => {
     const name = rule(".controller__name-text");
     expect(name).toMatch(/min-width: 0;/);
     expect(name).toMatch(/text-overflow: ellipsis;/);
+  });
+});
+
+describe("the menus of the guidance on a phone (#339)", () => {
+  const BOTH = `@media (max-width: 600px) and (orientation: portrait),
+  (orientation: landscape) and (max-height: 500px) and (min-width: 520px)`;
+  const SIDEWAYS = "@media (orientation: landscape) and (max-height: 500px) and (min-width: 520px)";
+  const LOWEST = "@media (orientation: landscape) and (max-height: 345px) and (min-width: 520px)";
+  const menu = ".controller.online .bar .guidance .weapon__select";
+
+  it("have their text on one line, put in the middle by the padding and not by the browser", () => {
+    const rule = ruleIn(BOTH, menu);
+    expect(rule).toMatch(/padding: calc\(\(var\(--menu-height\) - 1em\) \/ 2 - 2px\) /);
+    expect(rule).toMatch(/line-height: 1;/);
+    expect(rule).toMatch(/white-space: nowrap;/);
+    expect(rule).toMatch(/min-height: var\(--menu-height\);/);
+    // Held sideways the height is another, and the padding follows it: none of its own, which put the text too high
+    for (const block of [SIDEWAYS, LOWEST]) {
+      const low = ruleIn(block, menu);
+      expect(low, block).toMatch(/--menu-height: [\d.]+rem;/);
+      expect(low, block).not.toMatch(/min-height:|padding:|padding-block:/);
+    }
+  });
+});
+
+describe("the two pages of a low phone held upright (#345, #350)", () => {
+  const LOW =
+    "@media (max-width: 600px) and (orientation: portrait) and ((max-height: 880px) or ((min-width: 480px) and (max-height: 940px)))";
+  const hidden = /display: none;/;
+
+  it("have the shot, or everything else, for one who owns something", () => {
+    const aim = ".online--owns .bar:not(.bar--more)";
+    expect(ruleIn(LOW, `${aim} .bar__aim > :is(.move, .guidance, .button:not(.fire))`)).toMatch(hidden);
+    expect(ruleIn(LOW, `${aim} .bar__aim > .gear > :not(.ask)`)).toMatch(hidden);
+    expect(ruleIn(LOW, `${aim} > .bar__tools > :not(.ask)`)).toMatch(hidden);
+    expect(ruleIn(LOW, ".online--owns .bar--more .bar__aim > :is(.bar__group:not(.move), .arms, .fire)")).toMatch(
+      hidden
+    );
+  });
+
+  it("have their keys under the panel, where they do not scroll, large enough for a thumb", () => {
+    expect(ruleIn(LOW, ".online--owns .bar__pages")).toMatch(/display: flex;\s*flex: none;/);
+    expect(ruleIn(LOW, ".online--owns .bar__pages > .button")).toMatch(/min-height: 2\.75rem;/);
+  });
+});
+
+describe("the result of a round on a phone (#341)", () => {
+  const BOTH = `@media (max-width: 600px) and (orientation: portrait),
+  (orientation: landscape) and (max-height: 500px) and (min-width: 520px)`;
+  const UPRIGHT = "@media (max-width: 600px) and (orientation: portrait)";
+
+  it("shares the height of the window between the rows of the players", () => {
+    const list = ruleIn(BOTH, ".online__result .standings");
+    expect(list).toMatch(/--row: min\([\d.]+rem, \(100dvh - [\d.]+rem\) \/ var\(--players\)\);/);
+    expect(list).toMatch(/gap: 0;/);
+    expect(list).toMatch(/font-size: clamp\(0\.75rem, var\(--row\) \* 0\.56, 1rem\);/);
+    expect(ruleIn(BOTH, ".online__result .standings li")).toMatch(/min-height: var\(--row\);/);
+  });
+
+  it("may go over the controls on a phone held upright, where the field is too low for it", () => {
+    const plate = ruleIn(UPRIGHT, ".online__result");
+    expect(plate).toMatch(/top: 0\.5rem;/);
+    expect(plate).toMatch(/max-height: calc\(100dvh - /);
   });
 });
 
@@ -132,6 +205,23 @@ describe("a phone held sideways (#325)", () => {
     expect(turn).toMatch(/overflow: visible;/);
     // Two lines of 0.875rem and the padding
     expect(Number(/min-height: ([\d.]+)rem;/.exec(turn)![1])).toBeGreaterThanOrEqual(2 * 0.875 * 1.1 + 0.5);
+  });
+
+  it("gives up what it can of the turn, the weapon and FIRE on the lowest screens, and keeps them large enough (#355)", () => {
+    const LOWEST = "@media (orientation: landscape) and (max-height: 325px) and (min-width: 600px)";
+    const turn = ruleIn(LOWEST, ".controller.online .bar > .bar__turn");
+    const text = Number(/font-size: ([\d.]+)rem;/.exec(turn)![1]);
+    const height = Number(/min-height: ([\d.]+)rem;/.exec(turn)![1]);
+    // Still two lines of its text and the padding
+    expect(height).toBeGreaterThanOrEqual(2 * text * 1.1 + 0.25);
+    const weapon = Number(/min-height: ([\d.]+)rem;/.exec(ruleIn(LOWEST, ".controller.online .bar .arms__button"))![1]);
+    const fire = Number(/min-height: ([\d.]+)rem;/.exec(ruleIn(LOWEST, ".controller.online .bar .fire"))![1]);
+    for (const key of [weapon, fire]) expect(key).toBeGreaterThanOrEqual(2.75);
+    // The page Aim at 800x300 with a home bar of 21 px: the name, the turn, the power and the angle, the weapon, FIRE,
+    // the gaps and the edge of the panel, over the keys of the pages
+    const gap = Number(/gap: ([\d.]+)rem;/.exec(ruleIn(LOWEST, ".controller.online .bar"))![1]);
+    const aim = 16 + 16 * (height + 2 * 2.75 + weapon + fire + 5 * gap) + 5;
+    expect(aim).toBeLessThanOrEqual(300 - 21 - 32 - 4);
   });
 
   it("writes the name of the weapon on a line of its own, so that it is not cut", () => {

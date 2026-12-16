@@ -147,7 +147,7 @@ export default function Controller({
   const acting = myTurn || setting;
   // The Auto Defense turn at the start of a round: its owners put up their shields, all at once, before the first shot
   const defense = state?.defense ?? null;
-  // Held sideways the panel of a round has two pages (#325): the aim, the weapon and FIRE, or everything else. It turns
+  // Held sideways, and upright on a low phone, the panel of a round has two pages (#325, #345): the aim, the weapon and FIRE, or everything else. It turns
   // back by itself when the turn of the player is over, and with a new round. Not when the turn begins: a key would
   // come under the finger of a player who is choosing something on the other page
   const [more, setMore] = useState(false);
@@ -682,8 +682,17 @@ export default function Controller({
     // A round of an online game, as in the original: a narrow bar with what the player needs to aim
     // and fire, and the playing field under it with the rest of the window
     const name = (id: number) => state.players.find((player) => player.id === id)?.name ?? "?";
+    // Whether the player has something for the page More of a low phone held upright (index.css): all that has a
+    // control in a round, which is everything but Auto Defense. A shield that is up can be lowered
+    const owns =
+      shield > 0 ||
+      triggers > 0 ||
+      ACCESSORIES.some(
+        ({ id, kind }) =>
+          (weapons?.counts[id] ?? 0) > 0 && kind !== "auto" && kind !== "trigger" && (kind !== "fuel" || mobile)
+      );
     return (
-      <section className={`controller online${localPlayerKey ? " online--solo" : ""}`}>
+      <section className={`controller online${localPlayerKey ? " online--solo" : ""}${owns ? " online--owns" : ""}`}>
         <div
           ref={aimBar}
           className={`bar${more ? " bar--more" : ""}`}
@@ -691,10 +700,13 @@ export default function Controller({
             result?.barHeight ? ({ "--round-bar-height": `${result.barHeight}px` } as React.CSSProperties) : undefined
           }
         >
-          {/* As in the status bar of the original: the name in the colour of the tank, and the most power
-              it can fire with, which is ten times its energy. The wind is written on the field. */}
+          {/* As in the status bar of the original: the name, and the most power it can fire with, which is ten
+              times its energy. The original writes the name in the colour of the tank: here that colour is a square
+              before it, as in the lists, since many of them cannot be read on the bar (#344). The wind is written on
+              the field. */}
           <div className="bar__status">
-            <h2 className="bar__name" style={{ color: playerColor(me.id) }}>
+            <h2 className="bar__name">
+              <span className="players__color" style={{ background: playerColor(me.id) }} />
               {me.name}
             </h2>
             <p className="bar__max">
@@ -828,7 +840,7 @@ export default function Controller({
             {!localPlayerKey && <SayButton onSay={(text) => api.send({ type: "say", text })} />}
           </div>
         </div>
-        {/* Only on a phone held sideways (index.css) */}
+        {/* Only on a phone held sideways, or a low one held upright (index.css) */}
         <div className="bar__pages" role="group" aria-label="Page of the controls">
           {[false, true].map((page) => (
             <button

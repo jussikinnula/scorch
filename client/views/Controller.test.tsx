@@ -1,8 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import React from "react";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ClientMessage, defaultSettings, PlayerInfo, RoomState, ServerMessage } from "../../shared/protocol";
+import { PLAYER_COLORS } from "../colors";
 import { Api } from "../hooks/useApiConnection";
 import { savePlayerKey } from "../session";
 import Controller from "./Controller";
@@ -680,7 +683,10 @@ describe("the two pages of the controls on a phone held sideways (#325)", () => 
   afterEach(cleanup);
 
   /** Ann in a round against Bob, on her own turn at first. */
-  const round = (localPlayerKey?: string) => {
+  const round = (
+    localPlayerKey?: string,
+    counts: Record<string, number> = { missile: 5, shield: 1, "contact-trigger": 2 }
+  ) => {
     const listeners = new Set<(message: ServerMessage) => void>();
     const sent: ClientMessage[] = [];
     const api: Api = {
@@ -739,12 +745,12 @@ describe("the two pages of the controls on a phone held sideways (#325)", () => 
     tell({
       type: "weapons",
       selected: "missile",
-      counts: { missile: 5, shield: 1, "contact-trigger": 2 },
+      counts,
       parachutes: { deployed: true, threshold: 5 }
     });
     const more = () => container.querySelector(".bar")!.classList.contains("bar--more");
     const open = (name: RegExp) => fireEvent.click(screen.getByRole("button", { name }));
-    return { more, open, turnOf, sent };
+    return { more, open, turnOf, sent, tell, container };
   };
 
   it("shows the shot first, and turns back to it when the turn is over, not when it begins", () => {
@@ -804,5 +810,127 @@ describe("the two pages of the controls on a phone held sideways (#325)", () => 
     cleanup();
     round("key");
     expect(screen.queryByRole("button", { name: "Say something to the others" })).toBeNull();
+  });
+
+  it("are there on a low phone held upright only for one who owns what is on the second page (#345)", () => {
+    const owns = (counts: Record<string, number>) => {
+      cleanup();
+      const { container, tell } = round(undefined, counts);
+      const has = () => container.querySelector(".controller")!.classList.contains("online--owns");
+      return { has, tell };
+    };
+    // A weapon is on the page of the shot, and Auto Defense has no control in a round
+    expect(owns({}).has()).toBe(false);
+    expect(owns({ missile: 5, "auto-defense": 1 }).has()).toBe(false);
+    for (const item of ["fuel", "heat-guidance", "contact-trigger", "shield", "battery", "parachute"]) {
+      expect(owns({ [item]: 1 }).has(), item).toBe(true);
+    }
+    // The last shield, which is up, can still be lowered
+    const last = owns({});
+    last.tell({ type: "energy", energy: 100, shield: 50 });
+    expect(last.has()).toBe(true);
+  });
+
+  it("tells the list of the result how many rows share its height (#341)", () => {
+    const { container, tell } = round();
+    tell({ type: "roundOver", round: 1, winner: 0 });
+    const list = container.querySelector<HTMLElement>(".online__result .standings")!;
+    expect(list.style.getPropertyValue("--players")).toBe("2");
+  });
+});
+
+describe("the name of the player in the bar of a round (#344)", () => {
+  afterEach(() => {
+    cleanup();
+    delete document.documentElement.dataset.theme;
+  });
+
+  const css = readFileSync(resolve(process.cwd(), "client", "index.css"), "utf8");
+
+  /** The relative luminance of a colour, and the contrast of two, as WCAG 2 has them. */
+  const channels = (color: string) =>
+    color.startsWith("#")
+      ? [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16))
+      : color.match(/\d+/g)!.slice(0, 3).map(Number);
+  const luminance = (color: string) => {
+    const [r, g, b] = channels(color).map((value) => {
+      const part = value / 255;
+      return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a: string, b: string) => {
+    const [dark, light] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+    return (light + 0.05) / (dark + 0.05);
+  };
+  /** Both ends of the face of the bar in a look. */
+  const faces = (root: string) => {
+    const face = new RegExp(
+      `^${root} \\{[^}]*--ui-face: linear-gradient\\(180deg, (#\\w{6}) 0%, (#\\w{6}) 100%\\);`,
+      "m"
+    );
+    return face.exec(css)!.slice(1);
+  };
+
+  it("can be read with every colour by day and by night, and has the colour in a square before it", () => {
+    const style = document.createElement("style");
+    style.textContent = css;
+    document.head.append(style);
+    try {
+      PLAYER_COLORS.forEach((color, id) => {
+        const listeners = new Set<(message: ServerMessage) => void>();
+        const api: Api = {
+          connected: true,
+          mismatch: null,
+          send: () => true,
+          subscribe: (listener) => {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+          }
+        };
+        const player = { connected: true, wins: 0, money: 0, score: 0, interest: 0, tank: "tank", team: 0 } as const;
+        const state: RoomState = {
+          room: "test",
+          mode: "online",
+          phase: "playing",
+          settings: defaultSettings(),
+          players: [{ ...player, id, name: "Ann" }],
+          screen: false,
+          round: 1,
+          turn: null,
+          volley: null,
+          defense: null,
+          wind: 0,
+          walls: "none",
+          alive: [id],
+          shop: null,
+          host: id,
+          public: false,
+          startsIn: null,
+          again: null
+        };
+        const { container, unmount } = render(<Controller api={api} room="test" online localPlayerKey="key" />);
+        act(() => {
+          listeners.forEach((listener) => listener({ type: "joined", room: "test", id, playerKey: "key" }));
+          listeners.forEach((listener) => listener({ type: "room", state }));
+        });
+        const name = container.querySelector<HTMLElement>(".bar__name")!;
+        expect(name).toHaveTextContent("Ann");
+        for (const [theme, root] of [
+          ["day", ":root"],
+          ["night", ':root\\[data-theme="night"\\]']
+        ]) {
+          document.documentElement.dataset.theme = theme;
+          for (const face of faces(root)) {
+            expect(contrast(getComputedStyle(name).color, face), `${color} ${theme}`).toBeGreaterThanOrEqual(4.5);
+          }
+        }
+        const square = name.querySelector<HTMLElement>(".players__color")!;
+        expect(channels(square.style.background), color).toEqual(channels(color));
+        unmount();
+      });
+    } finally {
+      style.remove();
+    }
   });
 });

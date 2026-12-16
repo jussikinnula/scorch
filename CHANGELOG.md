@@ -12,6 +12,20 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.116.7 – 2026-12-16
+
+### Changed
+
+- On a low phone held upright the controls of an online and a single player round are on two pages, Aim and More, for a player who owns something for the round, so that FIRE and the turn with its clock are always in view.
+- Your name in the bar of a round is in the colour of the other text, with a square of your colour before it, so that it can be read in every colour by day and by night.
+
+### Fixed
+
+- On a phone the result of a round online and in single player has all the players in view, with ten players too.
+- On a phone held upright the menu of the guidance and the Contact Trigger are beside each other with nothing covered, and the name of the guidance is on one line.
+- In Safari the text of the menus of the guidance and its target is in the middle of them.
+- On the lowest phones held sideways FIRE and the last row of More no longer go under the keys Aim and More.
+
 ## 0.116.1 – 2026-12-15
 
 ### Changed
