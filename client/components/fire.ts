@@ -111,19 +111,24 @@ export const filmTime = (age: number, soft: boolean) => clamp(soft ? 0.25 + 0.75
 let melted: HTMLCanvasElement | null = null;
 
 /**
- * A picture of a film melted into the next one. Put together in the size of the pictures and then drawn once: to draw
- * both of them, turned and enlarged, takes a phone that draws without a GPU twice the time.
+ * A picture of a film melted into the next one: so much of the one less as there is of the other more, added
+ * together, so that where they are partly clear the opacity goes evenly from the one to the other. The next laid over
+ * the whole of the first let the first show through it to the end, so that the smoke grew thicker and fell back each
+ * time the picture changed (issue 372). Put together in the size of the pictures and then drawn once: to draw both of
+ * them, turned and enlarged, takes a phone that draws without a GPU twice the time.
  */
 function melt(first: HTMLCanvasElement, next: HTMLCanvasElement, much: number) {
   melted ??= document.createElement("canvas");
   if (melted.width !== first.width) melted.width = melted.height = first.width;
   const context = melted.getContext("2d");
   if (!context) return first;
-  context.globalAlpha = 1;
+  // In whole steps of the opacity of a pixel, so that the two shares of what is solid in both add up to solid
+  const share = Math.round(much * 255);
   context.globalCompositeOperation = "copy";
+  context.globalAlpha = (255 - share) / 255;
   context.drawImage(first, 0, 0);
-  context.globalCompositeOperation = "source-over";
-  context.globalAlpha = much;
+  context.globalCompositeOperation = "lighter";
+  context.globalAlpha = share / 255;
   context.drawImage(next, 0, 0);
   return melted;
 }

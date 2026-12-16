@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { drawFlash, Flash, FLASH_REST, FLASH_TIME, flashLevel, followFlash, SOFT_FLASH } from "./nukeFlash";
+import { skyLine } from "./Field";
 
 const boom = (weapon: string, at: number, x = 300, radius = 150) => ({ x, y: 200, radius, weapon, at });
 
@@ -76,7 +77,7 @@ describe("the flash of a nuke", () => {
     const context = {
       globalAlpha: 1,
       globalCompositeOperation: "source-over",
-      getTransform: () => ({ a: 2 }),
+      setTransform() {},
       save() {},
       restore() {},
       drawImage() {
@@ -84,15 +85,55 @@ describe("the flash of a nuke", () => {
       }
     };
     const field = { width: 640, height: 360, terrain: [[200, 360]] };
+    const layout = { scale: 2, left: 0, top: 0 };
     const flash: Flash = { at: 0, x: 0, y: 200, radius: 150, strength: 1 };
-    drawFlash(context as unknown as CanvasRenderingContext2D, null, 50, field, false);
-    drawFlash(context as unknown as CanvasRenderingContext2D, flash, FLASH_TIME, field, false);
+    drawFlash(context as unknown as CanvasRenderingContext2D, null, 50, field, false, layout);
+    drawFlash(context as unknown as CanvasRenderingContext2D, flash, FLASH_TIME, field, false, layout);
     expect(drawn).toEqual([]);
-    drawFlash(context as unknown as CanvasRenderingContext2D, flash, 45, field, false);
-    drawFlash(context as unknown as CanvasRenderingContext2D, flash, 45, field, true);
+    drawFlash(context as unknown as CanvasRenderingContext2D, flash, 45, field, false, layout);
+    drawFlash(context as unknown as CanvasRenderingContext2D, flash, 45, field, true, layout);
     expect(drawn).toEqual([
       { alpha: flashLevel(45), operation: "lighter" },
       { alpha: flashLevel(45) * SOFT_FLASH, operation: "lighter" }
     ]);
+  });
+
+  it("is cut along the land as it is drawn, in whole pixels of the canvas (issue 373)", () => {
+    class Shape {
+      points: number[][] = [];
+      moveTo(...point: number[]) {
+        this.points.push(point);
+      }
+      lineTo = this.moveTo;
+      closePath() {}
+    }
+    vi.stubGlobal("Path2D", Shape);
+    const calls: { name: string; values: unknown[] }[] = [];
+    const context = new Proxy({} as Record<string, unknown>, {
+      get: (kept, name: string) =>
+        kept[name] ??
+        ((...values: unknown[]) => {
+          calls.push({ name, values });
+          return { addColorStop() {} };
+        })
+    });
+    const canvas = { width: 0, height: 0, getContext: () => context };
+    vi.spyOn(document, "createElement").mockReturnValue(canvas as unknown as HTMLCanvasElement);
+    const terrain = [60, 58.5, 41, 30, 38, 50].map((top) => [top, 100]);
+    const field = { width: terrain.length, height: 100, terrain };
+    const layout = { scale: 1.37, left: 12.5, top: 3.25 };
+    const flash: Flash = { at: 0, x: 3, y: 40, radius: 20, strength: 1 };
+    drawFlash(context as unknown as CanvasRenderingContext2D, flash, 45, field, false, layout);
+    // Painted and drawn with no part of a pixel between its pixels and those of the canvas
+    const named = (name: string) => calls.filter((call) => call.name === name).map((call) => call.values);
+    expect(named("setTransform")).toEqual([
+      [1, 0, 0, 1, -12, -3],
+      [1, 0, 0, 1, 0, 0]
+    ]);
+    expect(named("drawImage")).toEqual([[canvas, 12, 3]]);
+    const line = skyLine(terrain, layout, field.height).map(({ x, y }) => [x, y]);
+    expect((named("clip")[0][0] as Shape).points.slice(1, -1)).toEqual(line);
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 });

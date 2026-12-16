@@ -10,6 +10,8 @@ interface Props {
   maxPower: number;
   /** The colour of the tank of the player. */
   color: string;
+  /** Whether the aim cannot be changed now, e.g. without a connection. */
+  disabled?: boolean;
   onChange: (aim: { angle?: number; power?: number }) => void;
 }
 
@@ -33,7 +35,7 @@ const point = (angle: number, distance: number) => ({
  * The controls of the aim of a tank: a dial that is dragged to turn the turret, a slider for the
  * power, and buttons for fine adjustment of both.
  */
-export default function AimControl({ angle, power, maxPower, color, onChange }: Props) {
+export default function AimControl({ angle, power, maxPower, color, disabled = false, onChange }: Props) {
   const dial = useRef<SVGSVGElement>(null);
 
   const setAngle = (value: number) => onChange({ angle: clamp(Math.round(value), MIN_ANGLE, MAX_ANGLE) });
@@ -55,7 +57,7 @@ export default function AimControl({ angle, power, maxPower, color, onChange }: 
   const elevation = angle <= 90 ? angle : 180 - angle;
 
   return (
-    <div className="aim">
+    <div className="aim" inert={disabled}>
       <svg
         ref={dial}
         className="aim__dial"
