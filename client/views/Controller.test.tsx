@@ -228,7 +228,11 @@ describe("the Auto Defense turn at the start of a round", () => {
       again: null
     };
     const counts: Record<string, number> = self === 0 ? { "auto-defense": 1, shield: 2 } : { shield: 2 };
-    render(<Controller api={api} room="test" online={mode === "online"} localPlayerKey="key" />);
+    render(
+      <main>
+        <Controller api={api} room="test" online={mode === "online"} localPlayerKey="key" />
+      </main>
+    );
     const tell = (message: ServerMessage) => listeners.forEach((listener) => listener(message));
     afterTurn = () =>
       act(() => tell({ type: "room", state: { ...state, defense: null, turn: { player: 1, time: 45000 } } }));
@@ -322,6 +326,17 @@ describe("the Auto Defense turn at the start of a round", () => {
     expect(order()).toEqual(["Your Auto Defense", "Accessories", "Energy"]);
     afterTurn();
     expect(order()).toEqual(["Turn", "Energy", "Accessories"]);
+  });
+
+  it("is back at the top of the phone of a hotseat game after it, where the turn and its clock are (#358)", () => {
+    turn("hotseat", 0);
+    const main = screen.getByRole("main");
+    main.scrollTop = 120;
+    // Not while it lasts: the player is choosing a shield
+    fireEvent.click(screen.getByRole("button", { name: "Use Shield" }));
+    expect(main.scrollTop).toBe(120);
+    afterTurn();
+    expect(main.scrollTop).toBe(0);
   });
 });
 

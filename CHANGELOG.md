@@ -12,6 +12,19 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.116.3 – 2026-12-16
+
+### Changed
+
+- The keys on the phone of a hotseat game are larger and further apart, so that a thumb hits the right one.
+
+### Fixed
+
+- On the phone of a hotseat game FIRE and Done are always in sight, at the lower edge of the screen, whatever you own.
+- On a phone held sideways the settings of the parachutes fit in the prompt of Auto Defense in a hotseat game.
+- When the Auto Defense turn ends, the phone of a hotseat game is back at its top, where the turn and its clock are.
+- The controls of a hotseat game keep clear of the notch of a phone held sideways.
+
 ## 0.116.1 – 2026-12-15
 
 ### Changed
