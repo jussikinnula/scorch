@@ -3,6 +3,7 @@ import React, { FormEvent, useRef, useState } from "react";
 import { defaultSettings, MAX_NAME_LENGTH, RoomSettings } from "../../shared/protocol";
 import LobbySettings from "../components/LobbySettings";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
+import { bringIntoView } from "../bringIntoView";
 import { navigate, toHash } from "../routes";
 import TankPicker from "../components/TankPicker";
 import { loadName, loadTank, saveName, savePlayerKey, saveTank } from "../session";
@@ -44,17 +45,13 @@ export default function NewGame({ api }: Props) {
 
   const create = (event: FormEvent) => {
     event.preventDefault();
+    setProblem(null);
     setCreating(api.send({ type: "create", mode: "online", name: name.trim(), public: open, settings, tank }));
   };
 
   return (
     <section className="view lobby">
       <h2>New online game</h2>
-      {problem && (
-        <p className="error" role="alert">
-          {problem}
-        </p>
-      )}
       <form className="home__online" onSubmit={create}>
         <div className="setup__choices">
           <label htmlFor="online-name">Your name</label>
@@ -108,6 +105,12 @@ export default function NewGame({ api }: Props) {
           <p className="note">
             The settings cannot be changed after the game has been created: the others choose it by them.
           </p>
+          {/* Beside the button that was pressed: the top of the page may be out of view (#340) */}
+          {problem && (
+            <p className="error" role="alert" ref={bringIntoView}>
+              {problem}
+            </p>
+          )}
           <button className="button button--primary" disabled={!api.connected || creating || name.trim() === ""}>
             Start an online game
           </button>
