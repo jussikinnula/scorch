@@ -12,6 +12,16 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.116.5 – 2026-12-16
+
+### Fixed
+
+- On a small phone held sideways the three ways to play on the front page have keys of the same height, with the text of each on one line.
+- When the server cannot create a new online or hotseat game, the reason is told beside the button that was pressed, not out of view at the top of the page.
+- On a phone held sideways What's new uses the whole height of the screen.
+- On a phone held sideways the front page, Online games, What's new, the lobby of an online game and joining a game keep clear of the notch.
+- On a phone held sideways Create a game is wholly in view when there are no online games to join.
+
 ## 0.116.1 – 2026-12-15
 
 ### Changed

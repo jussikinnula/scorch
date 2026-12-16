@@ -209,6 +209,47 @@ describe("a large phone held sideways (#366, #352)", () => {
   });
 });
 
+describe("the pages outside a round on a phone held sideways (#334, #363, #364, #359, #367)", () => {
+  const LOW = "@media (max-height: 500px)";
+
+  it("keeps every page clear of the notch at its side, with the padding of the app", () => {
+    const app = ruleIn(LOW, ".app");
+    expect(app).toMatch(/--side-left: max\(1rem, env\(safe-area-inset-left, 0px\)\);/);
+    expect(app).toMatch(/--side-right: max\(1rem, env\(safe-area-inset-right, 0px\)\);/);
+    expect(app.replace(/\s+/g, " ")).toMatch(
+      /padding: max\([^;]*\) var\(--side-right\) max\([^;]*\) var\(--side-left\);/
+    );
+    // The three ways to play share what is left between the notches, so that none goes to a row of its own
+    expect(ruleIn(LOW, ".home__way")).toMatch(/100vw - 5rem - var\(--side-left\) - var\(--side-right\)/);
+  });
+
+  it("makes the letters of the ways to play smaller on a narrow key, and the keys no lower", () => {
+    const key = ruleIn(LOW, ".home__way .button");
+    expect(key).toMatch(/font-size: min\(1\.15rem, \(var\(--way\) - 1rem\) \/ 10\);/);
+    expect(key).toMatch(/min-height: 2\.6rem;/);
+    // Two of the keys are links, which do not put their text in the middle of their height as a button does
+    expect(key).toMatch(/display: flex;\s*align-items: center;/);
+  });
+
+  it("gives What's new the height of the screen, and the list what its heading leaves", () => {
+    const page = ruleIn(LOW, ".view.changelog");
+    expect(page).toMatch(/[^-]height: 100%;/);
+    expect(page).toMatch(/max-height: none;/);
+    expect(rule(".changelog__list")).toMatch(/flex: 1;/);
+  });
+
+  it("writes why a game was not created in red, and in the place of the note where there is no room for both", () => {
+    expect(rule(".setup__start .error")).toMatch(/color: var\(--error\);/);
+    const sideways = "@media (orientation: landscape) and (max-height: 500px) and (min-width: 520px)";
+    expect(ruleIn(sideways, ".view:has(.settings__page) .setup__start .note:has(+ .error)")).toMatch(/display: none;/);
+  });
+
+  it("has Online games tighter, so that Create a game is in sight", () => {
+    expect(ruleIn(LOW, ".app--online .view.lobby")).toMatch(/padding: 0\.75rem 1rem;/);
+    expect(ruleIn(LOW, ".app--online .lobby__create")).toMatch(/margin-top: 0\.5rem;/);
+  });
+});
+
 describe("the layout of the pages", () => {
   it("writes the pages in Oxanium, with the font of the original behind it for the arrows it lacks", () => {
     const root = /:root \{[^}]*font-family: ([^;]*);/g;

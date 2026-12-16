@@ -360,10 +360,14 @@ a.button {
 }
 
 /* In a low window (a phone held sideways) the pages are tight, and so is the front page, so that the ways to play
-   are in sight */
+   are in sight. Held sideways such a phone may have a notch at its side: every page keeps clear of it here, unless it
+   has a padding of its own further down (#364, #359) */
 @media (max-height: 500px) {
   .app {
-    padding: 0.75rem 1rem;
+    --side-left: max(1rem, env(safe-area-inset-left, 0px));
+    --side-right: max(1rem, env(safe-area-inset-right, 0px));
+    padding: max(0.75rem, env(safe-area-inset-top)) var(--side-right) max(0.75rem, env(safe-area-inset-bottom))
+      var(--side-left);
     gap: 0.75rem;
   }
 
@@ -375,12 +379,21 @@ a.button {
     margin-top: 0;
   }
 
+  /* 5rem is the gaps between them and a little air */
   .home__way {
-    width: min(16rem, (100vw - 7rem) / 3);
+    --way: min(16rem, (100vw - 5rem - var(--side-left) - var(--side-right)) / 3);
+    width: var(--way);
   }
 
+  /* The longest text, "Start a hotseat game", is ten times as wide as its letters are large. It stays on one line: on
+     a narrow key the letters are smaller, and the key is as high as with the larger ones (#334) */
   .home__way .button {
-    padding: 0.6rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.6rem;
+    padding: 0.4rem 0.25rem;
+    font-size: min(1.15rem, (var(--way) - 1rem) / 10);
   }
 
   .view .home__way p {
@@ -3035,6 +3048,25 @@ input::placeholder {
   margin: 0;
 }
 
+/* A phone held sideways has no height to spare: the plate is as high as main, down to the lower edge of the screen, and
+   the list has what its heading leaves (#363) */
+@media (max-height: 500px) {
+  .view.changelog {
+    gap: 0.5rem;
+    height: 100%;
+    max-height: none;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .changelog .lobby__top {
+    margin-bottom: 0;
+  }
+
+  .changelog .changelog__list {
+    padding: 0.5rem 0.75rem;
+  }
+}
+
 .changelog__list {
   display: flex;
   flex: 1;
@@ -3101,6 +3133,26 @@ input::placeholder {
 .lobby__top .view__back {
   padding: 0.4rem 0.9rem;
   font-size: 0.85rem;
+}
+
+/* On a phone held sideways the page of the online games is tighter, so that the way to a new game is in sight when
+   there are none to join (#367) */
+@media (max-height: 500px) {
+  .app--online .view.lobby {
+    padding: 0.75rem 1rem;
+  }
+
+  .app--online .lobby__top {
+    margin-bottom: 0.5rem;
+  }
+
+  .app--online .lobby > .note {
+    margin: 0.5rem 0;
+  }
+
+  .app--online .lobby__create {
+    margin-top: 0.5rem;
+  }
 }
 
 /* The energy of the player's own tank runs down to what is left, as the bar over the tank does */
@@ -4947,6 +4999,12 @@ select option,
   gap: 0.75rem;
 }
 
+/* Why the game was not created, over the button that was pressed (#340) */
+.setup__start .error {
+  margin: 0;
+  color: var(--error);
+}
+
 /* Where the page scrolls, the button that starts the game stays in sight at the foot of main, on a strip of the
    same metal */
 @media (max-height: calc(34rem - 1px)) {
@@ -5253,6 +5311,16 @@ select option,
 
   .view:has(.settings__page) .setup__start .note {
     font-size: 0.6875rem;
+  }
+
+  /* The error takes the place of the note, so that the name and the tanks keep their room (#340) */
+  .view:has(.settings__page) .setup__start .note:has(+ .error) {
+    display: none;
+  }
+
+  .view:has(.settings__page) .setup__start .error {
+    font-size: 0.8125rem;
+    line-height: 1.3;
   }
 
   .view:has(.settings__page) .setup__start .button--primary {
