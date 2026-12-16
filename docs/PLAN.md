@@ -272,6 +272,8 @@ A phone that shows the field too (an online game or single player) has the contr
 
 The phone of a hotseat game, which does not show the field, has all of its controls on one page that scrolls. The key that ends the turn (FIRE, or Done in the Auto Defense turn) stays at the lower edge of the screen while the rest scrolls behind it, so the other keys can be at least 44 pixels high on a small phone too; only on a phone held sideways that is 345 pixels high or less are those beside the dial and over FIRE lower. After the Auto Defense turn the page is back at its top, where the turn and its clock are.
 
+The other keys of a phone answer a tap in 44 pixels of height as well, where the page has the room (`client/index.css`, "Keys for a thumb"): some are as high as that, and others look lower and answer in an area around them. The lower ones are the tabs of the settings where they are on two rows held sideways, and some of the keys of a round and of the shop, where higher ones would make the panel scroll.
+
 - When dead: a text field for the speech bubbles.
 - Later (phase 5): the controller shows the damage of one's own tank. The picture of the tank gets holes, scratches and wreckage as the energy goes down, and a DANGER light blinks on the gauges when the damage is critical.
 - The screen is kept awake (Wake Lock), because the player looks at the TV for long stretches.

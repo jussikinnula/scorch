@@ -6,8 +6,6 @@ import { startSparks } from "./sparks";
 const EDGE = "M100 24 L91 32 L86 27 L77 42 L68 40 L62 54 L52 56 L48 68 L38 70 L36 84 L27 100";
 
 interface Props {
-  /** Which corner of the plate is torn. */
-  corner?: "bottom-right" | "bottom-left";
   /** Whether sparks come from the wires now and then. */
   sparks?: boolean;
   /** The shortest and the longest wait between two bursts of sparks, in milliseconds. */
@@ -19,7 +17,7 @@ interface Props {
  * tear bent back, and now and then sparks from the end of a wire. It is laid over the corner of a plate that is
  * placed relative (the class `torn`), and takes no clicks.
  */
-export default function TornCorner({ corner = "bottom-right", sparks = true, every = [20000, 70000] }: Props) {
+export default function TornCorner({ sparks = true, every = [20000, 70000] }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const id = useId();
   useEffect(() => {
@@ -29,7 +27,7 @@ export default function TornCorner({ corner = "bottom-right", sparks = true, eve
   }, [sparks, every[0], every[1]]);
 
   return (
-    <span className={`torn torn--${corner}`} aria-hidden="true">
+    <span className="torn" aria-hidden="true">
       <svg viewBox="0 0 100 100">
         <defs>
           <linearGradient id={`${id}board`} x1="0" y1="0" x2="1" y2="1">
