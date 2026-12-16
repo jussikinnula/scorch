@@ -184,6 +184,49 @@ describe("a phone held sideways (#325)", () => {
   });
 });
 
+describe("the phone of a hotseat game", () => {
+  const SIDEWAYS = "@media (orientation: landscape) and (max-height: 500px) and (min-width: 520px)";
+  const playing = ".controller--playing";
+
+  it("keeps the key that ends the turn at the lower edge while the rest scrolls (#336)", () => {
+    const rules = [...css.matchAll(/^\.controller--playing \.fire \{([^}]*)\}/gm)].map((match) => match[1]).join("");
+    expect(rules).toMatch(/position: sticky;/);
+    expect(rules).toMatch(/bottom: 0;/);
+    // Nothing between it and the part of the page that scrolls may cut what is outside of it: it would stick to that
+    expect(rule(".view.controller--playing")).not.toMatch(/overflow/);
+  });
+
+  it("has keys as high as a thumb needs, with a clear gap between them (#347)", () => {
+    const keys = /^\.controller--playing\n {2}:is\(([^)]*)\),\n([^{]*)\{([^}]*)\}/m.exec(css)!;
+    for (const key of [
+      ".aim__step",
+      ".arms__button",
+      ".guidance .weapon__select",
+      ".guidance .button",
+      ".move__button",
+      ".gear .button"
+    ]) {
+      expect(keys[1].split(", ")).toContain(key);
+    }
+    expect(keys[2]).toContain(`${playing} > .button--small`);
+    expect(keys[3]).toMatch(/min-height: 2\.75rem;/);
+    expect(rule(`${playing} :is(.gear, .guidance__targets)`)).toMatch(/gap: 0\.5rem;/);
+    expect(css).toMatch(/^\.controller--playing > \.button--small \{\s*display: block;\s*margin-top: 0\.5rem;/m);
+  });
+
+  it("gives the prompt of Auto Defense the whole width held sideways, as its parachute settings need (#357)", () => {
+    expect(ruleIn(SIDEWAYS, `.view${playing} > .defense`)).toMatch(/grid-column: 1 \/ -1;/);
+  });
+
+  it("keeps clear of the notch held sideways (#359)", () => {
+    for (const page of [".app--controller", `.app:has(${playing})`]) {
+      const padding = ruleIn(SIDEWAYS, page);
+      expect(padding).toMatch(/padding-right: max\([\d.]+rem, env\(safe-area-inset-right\)\);/);
+      expect(padding).toMatch(/padding-left: max\([\d.]+rem, env\(safe-area-inset-left\)\);/);
+    }
+  });
+});
+
 describe("a large phone held sideways (#366, #352)", () => {
   /** Where each rule of exactly this selector that sets the size of the text is, with its media query. */
   const sizes = (selector: string) => {
@@ -396,6 +439,33 @@ describe("the layout of the pages", () => {
 
   it("lifts a key that shows its tip over the field that comes after the bar", () => {
     expect(rule(".button[data-tip]:is(:hover, :focus-visible)")).toContain("z-index: 31;");
+  });
+
+  it("opens a dialog over the key that opened it, which is still lifted for its tip (#342)", () => {
+    const layer = (selector: string) => Number(/z-index: (\d+);/.exec(rule(selector))![1]);
+    expect(layer(".ask")).toBeGreaterThan(layer(".button[data-tip]:is(:hover, :focus-visible)"));
+  });
+
+  it("keeps Close of the Inventory and of the System menu in sight where they scroll (#367)", () => {
+    const SCROLLS =
+      "@media (max-width: 600px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px)";
+    const answers = ruleIn(SCROLLS, ".gear__list + .ask__answers");
+    expect(answers).toMatch(/position: sticky;/);
+    expect(answers).toMatch(/bottom: 0;/);
+    // On a face of its own: the list goes under it
+    expect(answers).toMatch(/background: var\(--ui-face-flat\);/);
+    // At the very edge of the plate, which a padding under it would lift it from
+    expect(ruleIn(SCROLLS, ".ask__plate:has(> .gear__list)")).toMatch(/padding-bottom: 0;/);
+    expect(ruleIn("@media (max-height: 480px)", ".ask__plate:has(> .gear__list)")).not.toMatch(/padding-bottom/);
+  });
+
+  it("gives the keys of a dialog their own padding, not that of the small keys of the bar it is in (#348)", () => {
+    const PANEL = /@media [^{]*\{\s*\.controller\.online \.bar \{\s*display: grid;[\s\S]*?\n\}\n/.exec(css)![0];
+    const small = [...PANEL.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(
+      (match) => /\.bar__tools [^,{]*\.button/.test(match[1]) && /padding/.test(match[2])
+    );
+    expect(small).toHaveLength(1);
+    expect(small[0][1]).toContain(".controller.online .bar__tools .button:not(:where(.ask *))");
   });
 
   it("opens the chosen tab into its page, over the line at the top of it", () => {
