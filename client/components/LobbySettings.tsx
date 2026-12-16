@@ -873,7 +873,14 @@ export default function LobbySettings({
           </button>
         ))}
       </div>
-      <div className="settings__page" role="tabpanel" id="settings-page" aria-labelledby={`settings-tab-${shown}`}>
+      {/* Another page is another box, so that it opens at its top and not where the last one was scrolled to (#365) */}
+      <div
+        key={shown}
+        className="settings__page"
+        role="tabpanel"
+        id="settings-page"
+        aria-labelledby={`settings-tab-${shown}`}
+      >
         {groups[shown]}
       </div>
     </div>

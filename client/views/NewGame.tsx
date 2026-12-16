@@ -11,6 +11,9 @@ interface Props {
   api: Api;
 }
 
+/** Why the settings are chosen here and not in the lobby. */
+const FIXED = "The settings cannot be changed after the game has been created: the others choose it by them.";
+
 /** Setting up a new online game: who starts it, who can join it, and its settings. */
 export default function NewGame({ api }: Props) {
   const [name, setName] = useState(loadName);
@@ -100,14 +103,14 @@ export default function NewGame({ api }: Props) {
                     ? "Anyone can find this game in Online games."
                     : "This game is private and can be joined with its invitation link."}
                 </p>
+                {/* On a low window the note over the button is here, where it takes no room from the tanks (#353) */}
+                <p className="note setup__fixed">{FIXED}</p>
               </>
             }
           />
         </div>
         <div className="setup__start">
-          <p className="note">
-            The settings cannot be changed after the game has been created: the others choose it by them.
-          </p>
+          <p className="note">{FIXED}</p>
           <button className="button button--primary" disabled={!api.connected || creating || name.trim() === ""}>
             Start an online game
           </button>

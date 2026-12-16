@@ -32,8 +32,9 @@ export default function PlayerList({ players, self, onKick, teams = false }: Pro
           <span className="players__name">
             {player.name}
             {player.id === self && " (you)"}
-            {teams && <TeamMark team={player.team} />}
           </span>
+          {/* Beside the name and not in it: a long name ends in an ellipsis, and the emblem stays whole */}
+          {teams && <TeamMark team={player.team} />}
           {!player.connected && <span className="players__status">Disconnected</span>}
           {onKick && player.id !== self && (
             <button

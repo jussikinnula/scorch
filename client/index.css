@@ -516,6 +516,8 @@ a.button {
 }
 
 .players__name {
+  /* The line of the row is under the lower parts of g, y and p, not over them (#348) */
+  padding-bottom: 0.15em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -530,6 +532,12 @@ a.button {
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
+}
+
+/* The emblem of the team is beside the name: a name that is cut does not cut it too */
+.players__player > .team {
+  flex: none;
+  margin-left: -0.2em;
 }
 
 /* The button of a row stays on the right */
@@ -583,6 +591,9 @@ a.button {
 
 .screen__room {
   flex: 1 1 20rem;
+  /* The column is not as wide as its longest name: it would go under the QR code, with the button that starts the
+     game (#346). The name ends in an ellipsis instead */
+  min-width: 0;
 }
 
 .screen__room h2 {
@@ -652,6 +663,18 @@ a.button {
   flex: none;
   padding: 0.4rem 0.5rem;
   font-size: 1rem;
+}
+
+/* On the narrowest phones the longest word of a name (Poolshark) has its room, and pushes its menu nowhere (#351) */
+@media (max-width: 400px) {
+  .reassign__tank,
+  .reassign__tank > span {
+    gap: 0.4rem;
+  }
+
+  .reassign__tank > span {
+    min-width: 0;
+  }
 }
 
 /* On a wide screen the settings have room beside their column: a choice of many stays on one row
@@ -1440,6 +1463,22 @@ a.button {
 .home__games small {
   display: block;
   color: var(--dim);
+}
+
+/* The lines of a game that go on to the next one do not touch each other (#348). Where the name of the host and how many
+   players there are do not fit one line, each has its own */
+@media (max-width: 600px) {
+  .home__games li > span,
+  .home__games small {
+    line-height: 1.35;
+  }
+}
+
+@media (max-width: 400px) {
+  .home__games li strong {
+    display: block;
+    margin-left: 0;
+  }
 }
 
 /* An online game: the field and the controls on the same page. On a wide screen they are side by
@@ -2536,9 +2575,25 @@ input::placeholder {
     right: 0.6rem;
   }
 
+  /* The way out is only its picture, as during a round, so that the name has the room (#348) */
+  .view.controller:has(.shop) .controller__leave {
+    gap: 0;
+    padding: 0.45rem;
+    font-size: 0;
+  }
+
+  .view.controller:has(.shop) .controller__leave .icon {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .view.controller:has(.shop) .controller__name {
+    font-size: 1.25rem;
+  }
+
   /* The name ends where the way out begins, and is not under it (#324) */
   .view.controller:has(.shop) .controller__top {
-    padding-right: 9.75rem;
+    padding-right: 2.75rem;
   }
 }
 
@@ -4947,6 +5002,11 @@ select option,
   gap: 0.75rem;
 }
 
+/* The note of the button that starts the game, among the settings: only on a phone held sideways (below) */
+.setup__fixed {
+  display: none;
+}
+
 /* Where the page scrolls, the button that starts the game stays in sight at the foot of main, on a strip of the
    same metal */
 @media (max-height: calc(34rem - 1px)) {
@@ -5255,6 +5315,15 @@ select option,
     font-size: 0.6875rem;
   }
 
+  /* The note is among the settings here: over the button it took the room of the tanks (#353) */
+  .view:has(.setup__fixed) .setup__start .note {
+    display: none;
+  }
+
+  .setup__fixed {
+    display: block;
+  }
+
   .view:has(.settings__page) .setup__start .button--primary {
     width: 100%;
     padding: 0.6rem 0.4rem;
@@ -5327,9 +5396,66 @@ select option,
   }
 }
 
+/* The lowest of them, such as a small phone or one with the bars of its browser: the first row of the tanks is in view,
+   and the top of the next tells that there are more (#353) */
+@media (orientation: landscape) and (max-height: 345px) and (min-width: 520px) {
+  .view:has(.settings__page) .setup__choices:has(> input) {
+    flex-flow: row wrap;
+    align-items: center;
+  }
+
+  .view:has(.settings__page) .setup__choices > input {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+
+  .view:has(.settings__page) .setup__choices > .tank-picker {
+    flex: 1 1 100%;
+  }
+
+  /* The pictures tell what it is, and the name of the group is there for those who do not see them */
+  .view:has(.settings__page) .setup__choices > input ~ .tank-picker > span {
+    display: none;
+  }
+}
+
+/* In a game of teams one's own team is on one row over the tabs, so that the settings keep their room (#367). On a
+   page without room for a column of the names a computer, and a number where it fits, has its name beside it all the
+   same */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 520px) {
+  .view:has(.settings__page) .screen__controls > .stepper {
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    font-size: 0.8125rem;
+    white-space: nowrap;
+  }
+
+  .view:has(.settings__page) .screen__controls > .stepper .button {
+    padding-block: 0.15rem;
+    font-size: 0.8125rem;
+  }
+
+  @container (max-width: 34rem) {
+    .settings__page .solo__kind > span {
+      flex: 1 0 auto;
+      width: auto;
+    }
+  }
+
+  @container (min-width: 23rem) and (max-width: 34rem) {
+    .settings__page > .stepper:has(> output) > span:first-child {
+      flex: 1 0 auto;
+      width: auto;
+    }
+  }
+}
+
 /* The lobby of an online game on a wide window, or a phone held sideways: the players and the invitation side by
    side, so that the button that starts the game is in sight without scrolling */
-@media (min-width: 1200px) and (min-height: 34rem), (min-width: 700px) and (max-height: calc(34rem - 1px)) {
+@media (min-width: 1200px) and (min-height: 34rem),
+  (min-width: 700px) and (max-height: calc(34rem - 1px)),
+  (orientation: landscape) and (max-height: 500px) and (min-width: 520px) {
   .play__side:has(> .play__lobby) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -6352,6 +6478,96 @@ body {
   }
 }
 
+/* Held upright the lobby of an online game is higher than the screen: the button that starts it is at the foot of the
+   screen, where the host sees it from the first (#343). The page ends over it, so that it covers nothing */
+@media (max-width: 600px) and (orientation: portrait) {
+  .app:has(.play__lobby .screen__controls) {
+    padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+  }
+
+  :root .play__lobby .screen__controls {
+    position: fixed;
+    z-index: 1;
+    inset: auto 0 0;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 0.25rem;
+    height: calc(5.5rem + env(safe-area-inset-bottom));
+    margin: 0;
+    padding: 0.4rem max(0.5rem, env(safe-area-inset-right)) calc(0.4rem + env(safe-area-inset-bottom))
+      max(0.5rem, env(safe-area-inset-left));
+    background: var(--ui-face-flat);
+    box-shadow: 0 -1px 0 var(--ui-line);
+  }
+
+  .play__lobby .screen__controls .button--primary {
+    flex: none;
+    padding: 0.6rem 1rem;
+  }
+
+  .play__lobby .screen__controls .note {
+    margin: 0;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    text-align: center;
+  }
+}
+
+/* What is over the list of the players and under it is kept tight on a phone, so that the link that invites the others
+   comes sooner (#343) */
+@media (max-width: 600px) and (orientation: portrait),
+  (orientation: landscape) and (max-height: 500px) and (min-width: 520px) and (max-width: 699px) {
+  .play__side:has(> .play__lobby) .controller__name {
+    margin-bottom: 0.5rem;
+  }
+
+  .play__side:has(> .play__lobby) .controller__status {
+    margin: 0 0 0.5rem;
+    font-size: 1rem;
+  }
+
+  .play__side:has(> .play__lobby) .controller__leave {
+    margin-top: 0.25rem;
+  }
+}
+
+/* On a small phone held sideways the two columns of the lobby are narrow and low: what is around them is kept tight */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 520px) and (max-width: 699px) {
+  .app:has(.play__lobby) {
+    padding: max(0.4rem, env(safe-area-inset-top)) max(0.5rem, env(safe-area-inset-right))
+      max(0.4rem, env(safe-area-inset-bottom)) max(0.5rem, env(safe-area-inset-left));
+    gap: 0.4rem;
+  }
+
+  .play__side:has(> .play__lobby) {
+    gap: 0.5rem;
+  }
+
+  .play__side:has(> .play__lobby) > .view {
+    padding: 0.75rem;
+  }
+
+  .play__side:has(> .play__lobby) .controller__name {
+    font-size: 1.25rem;
+  }
+
+  :root .play__lobby .screen__controls {
+    align-items: stretch;
+    margin: 0.5rem -0.75rem 0;
+    padding: 0.4rem 0.75rem;
+  }
+
+  .play__lobby .screen__controls .button--primary {
+    padding: 0.5rem;
+    font-size: 1.125rem;
+  }
+
+  .play__lobby .screen__controls .note {
+    line-height: 1.2;
+  }
+}
+
 /* A warning has the stripes of a hazard at its left edge: the note of a server that is being updated, and the note
    of a destroyed tank */
 :root :is(.app__mismatch, .online__eliminated) {
@@ -6407,7 +6623,13 @@ body {
   }
 
   .app__header {
+    gap: 0.5rem;
     min-width: 0;
+  }
+
+  /* The version gives way to it, and the keys do not touch it (#348) */
+  .app__title {
+    flex: none;
   }
 
   .connection {

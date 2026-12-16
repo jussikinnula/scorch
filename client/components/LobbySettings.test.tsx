@@ -29,6 +29,25 @@ describe("the size of the explosions in the settings", () => {
   });
 });
 
+describe("a page of the settings", () => {
+  afterEach(cleanup);
+
+  it("opens at its top, and stays where it is when a setting on it is changed (#365)", () => {
+    const settings = defaultSettings();
+    const page = (slope: number) => {
+      const now = { ...settings, slope };
+      return <LobbySettings settings={now} players={1} current={() => now} change={vi.fn()} />;
+    };
+    const { rerender } = render(page(20));
+    openGroup("Landscape");
+    screen.getByRole("tabpanel").scrollTop = 180;
+    rerender(page(30));
+    expect(screen.getByRole("tabpanel").scrollTop).toBe(180);
+    openGroup("Game");
+    expect(screen.getByRole("tabpanel").scrollTop).toBe(0);
+  });
+});
+
 describe("the land in the settings", () => {
   afterEach(cleanup);
 

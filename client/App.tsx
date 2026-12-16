@@ -11,6 +11,7 @@ import SoundControls from "./components/SoundControls";
 import VersionLabel from "./components/VersionLabel";
 import ThemeButton from "./components/ThemeButton";
 import { useFullScreenChoice } from "./fullScreen";
+import { usePageTop } from "./hooks/usePageTop";
 import { useRoute } from "./hooks/useRoute";
 import { privacyUrl } from "./routes";
 import { useThemeOnPage } from "./theme";
@@ -50,6 +51,8 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
   useFullScreenChoice();
   useThemeOnPage();
   const route = useRoute();
+  const main = useRef<HTMLElement>(null);
+  usePageTop(route, main);
   // The privacy policy is a page of its own (client/privacy): an old link to it in the hash leads there
   useEffect(() => {
     if (route.view === "privacy") window.location.replace(privacyUrl());
@@ -109,7 +112,7 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
           </button>
         </p>
       )}
-      <main>
+      <main ref={main}>
         {solo && (
           <Suspense fallback={<p role="status">Loading single player…</p>}>
             <Solo />
