@@ -338,6 +338,8 @@ The original writes everything in the text font of the display card, 8 by 16 pix
 
 **What is written on the playing field is in Oxanium too**, also our own (Jussi's choice in 0.82.0): the names over the tanks, the wind, the power of the teams and what the tanks say (`FIELD_FONT` in `client/components/Field.tsx`), so that the field and the bar around it read as one game. The names and the power are in the bold weight, a pixel smaller (15 px of the field), so that they keep the room they had; the wind keeps its measured size and place.
 
+**On a small field what is written on it has a least size on the screen**, also our own (issue 338): the field is scaled to its place on the page, and on a phone its texts were about 4 pixels high. The names, the speech bubbles and the numbers of the power of the teams are at least 10 pixels of the page high and the wind 12 (`LEAST_TEXT` and `LEAST_WIND` in `client/components/fieldText.ts`), which is more than the size above only on a field under about 850 pixels wide. They are then larger than there is room for over each tank, so a name goes to the nearest place, over, beside or under its tank, where it covers no other name, no tank and not the wind, with a thin line in the colour of the tank when it is not right at it; the arrow of the turn and the tick of a set shot stay between the tank and its name. The bubbles do the same, and stay clear of the names too when there is room. On a larger field everything is where it was.
+
 **What stays in the font of the original:** the arrows and triangles (← → ▲ ▼ ◀ ▶), which Oxanium does not have, on the pages and in the wind.
 
 ## Measured

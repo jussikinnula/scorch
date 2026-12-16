@@ -58,6 +58,19 @@ import {
 } from "./wrecks";
 import { auroraOf, drawAurora, drawAuroraHaze } from "./aurora";
 import { drawSkyMotion } from "./skyBodies";
+import {
+  Box,
+  CROSS_TAIL,
+  followTexts,
+  LEAST_WIND,
+  lineTo,
+  nothingPlaced,
+  Obstacle,
+  Placed,
+  textGrowth,
+  TEXT_SIZE,
+  Wanted
+} from "./fieldText";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
 import { hash } from "./dirtTexture";
 import { drawBurnt, groundPicture, pictureScale } from "./groundPicture";
@@ -1062,12 +1075,17 @@ function drawFineEmblem(context: CanvasRenderingContext2D, team: Team, left: num
   context.restore();
 }
 
+/** The font of the names, so many times larger than usual, and how wide the dark edge around them is. */
+const nameFont = (growth: number) => `600 ${TEXT_SIZE * growth}px ${FIELD_FONT}`;
+const NAME_EDGE = 3;
+
 /**
  * Writes the name of a player over its tank. In a game of teams the name is in the colour of its team, and the
  * emblem of the team is before it in the same colour. The colours of the tanks stay those of the players.
  *
  * @param y The baseline of the name.
  * @param wreck Whether the tank is destroyed: the name and the emblem are faint, and the name has no outline.
+ * @param growth How many times larger than usual it is written, on a small field (`textGrowth`).
  */
 function drawLabel(
   context: CanvasRenderingContext2D,
@@ -1075,26 +1093,28 @@ function drawLabel(
   teams: boolean,
   x: number,
   y: number,
-  wreck: boolean
+  wreck: boolean,
+  growth = 1
 ) {
   const team = teams ? TEAM_LIST[player.team] : undefined;
-  context.font = `600 15px ${FIELD_FONT}`;
+  const [side, gap] = [EMBLEM_LABEL * growth, EMBLEM_GAP * growth];
+  context.font = nameFont(growth);
   context.textAlign = "center";
   // The emblem and the name are centred over the tank together: the emblem first
-  const middle = x + (team ? (EMBLEM_GAP + EMBLEM_LABEL) / 2 : 0);
+  const middle = x + (team ? (gap + side) / 2 : 0);
   const alpha = context.globalAlpha;
   if (wreck) {
     context.globalAlpha = alpha * 0.45;
   } else {
-    context.lineWidth = 3;
+    context.lineWidth = NAME_EDGE * growth;
     context.strokeStyle = "rgba(0, 0, 0, 0.6)";
     context.strokeText(player.name, middle, y);
   }
   context.fillStyle = team ? team.colours.main : "#fff";
   context.fillText(player.name, middle, y);
   if (team) {
-    const left = Math.round(middle - context.measureText(player.name).width / 2 - EMBLEM_GAP - EMBLEM_LABEL);
-    drawEmblem(context, team, left, Math.round(y - EMBLEM_LABEL + 2), EMBLEM_LABEL);
+    const left = Math.round(middle - context.measureText(player.name).width / 2 - gap - side);
+    drawEmblem(context, team, left, Math.round(y - side + 2 * growth), side);
   }
   context.globalAlpha = alpha;
 }
@@ -1234,7 +1254,8 @@ function drawTeamPower(
   field: FieldState,
   players: PlayerInfo[],
   actual: ReadonlyMap<number, number>,
-  bites: ReadonlyMap<number, number>
+  bites: ReadonlyMap<number, number>,
+  growth = 1
 ) {
   const teams = Object.fromEntries(players.map((player) => [player.id, player.team]));
   // The power as the bars of the tanks show it, running down after a hit, and as it is: between them is the bite
@@ -1251,6 +1272,12 @@ function drawTeamPower(
   const bar = left + POWER_EMBLEM + count;
   const middle = top + POWER_EMBLEM / 2;
   context.save();
+  if (growth !== 1) {
+    // On a small field all of it is larger, from the middle of the bottom edge, so that the numbers can be read
+    context.translate(field.width / 2, field.height);
+    context.scale(growth, growth);
+    context.translate(-field.width / 2, -field.height);
+  }
   context.font = `600 ${POWER_FONT}px ${FIELD_FONT}`;
   context.textAlign = "center";
   context.textBaseline = "middle";
@@ -1295,8 +1322,110 @@ function drawTeamPower(
   context.restore();
 }
 
+/** The room the power of the teams takes at the bottom of the field, so many times larger than usual. */
+function powerBox(field: Pick<FieldState, "width" | "height">, growth: number): Box {
+  const half = (POWER_BAR / 2 + POWER_COUNT + POWER_EMBLEM) * growth;
+  const middle = field.width / 2;
+  const top = field.height - (POWER_BOTTOM + POWER_EMBLEM) * growth;
+  return { left: middle - half, top, right: middle + half, bottom: field.height };
+}
+
 /** How long the field has to go undrawn for what was destroyed in between to be an old wreck, in milliseconds. */
 const UNSEEN = 2000;
+
+/** How much of the size of the names is over the line they stand on, and how much under it. */
+const NAME_ABOVE = 0.78;
+const NAME_BELOW = 0.22;
+/** How high the arrow of the turn or the tick of a set shot is with the room around it, in pixels of the field. */
+const SIGN_ROOM = 18;
+
+/** The texts of a small field: how much larger than usual they are, and where they are. */
+interface SmallTexts {
+  growth: number;
+  /** Each tank with what stands over it but its name. */
+  tanks: Map<number, Box>;
+  names: Map<number, Box>;
+  /** What a speech bubble must not cover. */
+  obstacles: Obstacle[];
+}
+
+/**
+ * Finds the places of the names on a small field, where they are larger than there is room for over each tank: clear
+ * of each other, of the tanks, of the wind and of the power of the teams. The arrow of the turn and the tick of a set
+ * shot are between a tank and its name there, as the name may be elsewhere.
+ */
+function placeNames(
+  context: CanvasRenderingContext2D,
+  field: FieldState,
+  players: PlayerInfo[],
+  teams: boolean,
+  growth: number,
+  wind: Box,
+  power: Box | null,
+  signed: (id: number) => boolean,
+  hangs: (id: number) => boolean,
+  wrecked: (id: number) => boolean,
+  placed: Placed
+): SmallTexts {
+  context.font = nameFont(growth);
+  const tanks = new Map<number, Box>();
+  for (const tank of field.tanks) {
+    const half = Math.max(widthOf(tank) / 2, tank.shield > 0 ? RING_INSIDE + 2 * SHIELD_PIXEL : 18);
+    const over = wrecked(tank.id)
+      ? TANK_HEIGHT
+      : labelLift(tank, hangs(tank.id)) + TANK_BAR_TOP + 1 + (signed(tank.id) ? SIGN_ROOM * growth : 0);
+    tanks.set(tank.id, { left: tank.x - half, top: tank.y - over, right: tank.x + half, bottom: tank.y });
+  }
+  // The tanks that are left choose first, the lowest of them before the others: the names go up from there
+  const wanted = [...field.tanks]
+    .sort((a, b) => Number(wrecked(a.id)) - Number(wrecked(b.id)) || b.y - a.y || a.id - b.id)
+    .flatMap((tank): Wanted[] => {
+      const player = players.find((candidate) => candidate.id === tank.id);
+      if (!player) return [];
+      const emblem = teams ? EMBLEM_GAP + EMBLEM_LABEL : 0;
+      return [
+        {
+          id: tank.id,
+          width: context.measureText(player.name).width + (NAME_EDGE + emblem) * growth,
+          height: (NAME_ABOVE + NAME_BELOW) * TEXT_SIZE * growth,
+          tank: tanks.get(tank.id)!
+        }
+      ];
+    });
+  const fixed = [{ box: wind, weight: 3 }, ...(power ? [{ box: power, weight: 2 }] : [])];
+  const obstacles = [...fixed, ...[...tanks.values()].map((box) => ({ box, weight: 2 }))];
+  const names = followTexts(placed, wanted, obstacles, field, growth);
+  return {
+    growth,
+    tanks,
+    names,
+    obstacles: [...obstacles, ...[...names.values()].map((box) => ({ box, weight: 1 }))]
+  };
+}
+
+/** Draws a thin line from each name that is not right at its tank to the tank, in the colour of the tank. */
+function drawNameLines(context: CanvasRenderingContext2D, texts: SmallTexts, wrecked: (id: number) => boolean) {
+  const { growth, names, tanks } = texts;
+  context.save();
+  context.lineCap = "round";
+  for (const [id, box] of names) {
+    const { from, to } = lineTo(tanks.get(id)!, box, (TEXT_SIZE * growth) / 2);
+    if (Math.hypot(to.x - from.x, to.y - from.y) < 4 * growth) continue;
+    context.globalAlpha = wrecked(id) ? 0.45 : 1;
+    for (const [colour, width] of [
+      ["rgba(0, 0, 0, 0.6)", 3],
+      [playerColor(id), 1.5]
+    ] as const) {
+      context.strokeStyle = colour;
+      context.lineWidth = width * growth;
+      context.beginPath();
+      context.moveTo(from.x, from.y);
+      context.lineTo(to.x, to.y);
+      context.stroke();
+    }
+  }
+  context.restore();
+}
 
 function drawTanks(
   context: CanvasRenderingContext2D,
@@ -1311,14 +1440,23 @@ function drawTanks(
   bites?: ReadonlyMap<number, number>,
   allowance?: Allowance,
   dead?: ReadonlyMap<number, Dead>,
-  cloth?: { seen: Parachutes; wind: number; soft: boolean }
+  cloth?: { seen: Parachutes; wind: number; soft: boolean },
+  texts?: SmallTexts | null
 ) {
+  const growth = texts?.growth ?? 1;
+  /** Writes the name of a player over its tank, or on a small field where there is room for it. */
+  const label = (player: PlayerInfo, x: number, y: number, wreck: boolean) => {
+    const box = texts?.names.get(player.id);
+    if (!box) return drawLabel(context, player, teams, x, y, wreck);
+    const line = box.bottom - NAME_BELOW * TEXT_SIZE * growth;
+    drawLabel(context, player, teams, (box.left + box.right) / 2, line, wreck, growth);
+  };
   for (const tank of field.tanks) {
     const player = players.find((candidate) => candidate.id === tank.id);
     const one = dead?.get(tank.id);
     if (one && isWreck(one, now)) {
       drawDead(context, tank, player?.tank ?? DEFAULT_TANK, playerColor(tank.id), one, allowance);
-      if (player) drawLabel(context, player, teams, tank.x, tank.y - TANK_HEIGHT - 6, true);
+      if (player) label(player, tank.x, tank.y - TANK_HEIGHT - 6, true);
       continue;
     }
     const color = playerColor(tank.id);
@@ -1383,21 +1521,23 @@ function drawTanks(
     // The name of the player over the tank: the original has none, but on a shared screen it tells
     // whose tank is whose
     if (player) {
-      drawLabel(context, player, teams, tank.x, tank.y - over - 11, false);
+      label(player, tank.x, tank.y - over - 11, false);
     }
+    // On a small field the arrow or the tick is right over the energy bar, under the name
+    const signTop = tank.y - over - TANK_BAR_TOP - 15 * growth;
     if (tank.id === turn) {
       // An arrow that bobs above the tank whose turn it is
-      const top = tank.y - over - 44 + Math.sin(now / 200) * 3;
+      const top = (texts ? signTop : tank.y - over - 44) + Math.sin(now / 200) * 3;
       context.fillStyle = "#fff";
       context.beginPath();
-      context.moveTo(tank.x - 8, top);
-      context.lineTo(tank.x + 8, top);
-      context.lineTo(tank.x, top + 12);
+      context.moveTo(tank.x - 8 * growth, top);
+      context.lineTo(tank.x + 8 * growth, top);
+      context.lineTo(tank.x, top + 12 * growth);
       context.fill();
     }
     if (ready?.includes(tank.id)) {
       // A tick above a tank whose shot is set, where the arrow of a turn would be: it stays still
-      const top = tank.y - over - 44;
+      const top = texts ? signTop : tank.y - over - 44;
       context.lineCap = "round";
       context.lineJoin = "round";
       for (const [colour, width] of [
@@ -1405,11 +1545,11 @@ function drawTanks(
         ["#3ddc84", 3]
       ] as const) {
         context.strokeStyle = colour;
-        context.lineWidth = width;
+        context.lineWidth = width * growth;
         context.beginPath();
-        context.moveTo(tank.x - 8, top + 6);
-        context.lineTo(tank.x - 2, top + 12);
-        context.lineTo(tank.x + 9, top);
+        context.moveTo(tank.x - 8 * growth, top + 6 * growth);
+        context.lineTo(tank.x - 2 * growth, top + 12 * growth);
+        context.lineTo(tank.x + 9 * growth, top);
         context.stroke();
       }
       context.lineCap = "butt";
@@ -1451,17 +1591,56 @@ const WIND_COLOR = "#a2a2ff";
 /** The edge around the wind, the same as around the names. Our own (#255). */
 const WIND_EDGE = "rgba(0, 0, 0, 0.6)";
 
-/** Writes the wind in the top right corner of the field, as the original does, in pixels of the canvas. */
-export function drawWind(context: CanvasRenderingContext2D, field: FieldState, layout: Layout, wind: number) {
+/**
+ * Where the wind is written and how large, in pixels of the canvas: its top right corner.
+ *
+ * @param ratio How many pixels of the canvas a pixel of the page is: the wind has a least size on the page.
+ */
+export function windPlace(field: Pick<FieldState, "width" | "height">, layout: Layout, ratio: number) {
   // The original writes it 8 pixels high in its 440 rows, 20 from the right edge and 11 from the top
   const unit = (layout.scale * field.height) / 440;
-  const size = Math.max(12, Math.round(11 * unit));
-  context.font = `500 ${size}px ${FIELD_FONT}`;
+  return {
+    size: Math.max(Math.round(LEAST_WIND * ratio), Math.round(11 * unit)),
+    x: layout.left + field.width * layout.scale - 20 * unit,
+    y: layout.top + 10 * unit
+  };
+}
+
+/** The room the wind takes, in pixels of the field. */
+function windBox(
+  context: CanvasRenderingContext2D,
+  field: FieldState,
+  layout: Layout,
+  wind: number,
+  ratio: number
+): Box {
+  const { size, x, y } = windPlace(field, layout, ratio);
+  context.font = windFont(size);
+  const width = context.measureText(windText(wind)).width;
+  const edge = size / 10;
+  return {
+    left: (x - width - edge - layout.left) / layout.scale,
+    top: (y - edge - layout.top) / layout.scale,
+    right: (x + edge - layout.left) / layout.scale,
+    bottom: (y + size + edge - layout.top) / layout.scale
+  };
+}
+
+const windFont = (size: number) => `500 ${size}px ${FIELD_FONT}`;
+
+/** Writes the wind in the top right corner of the field, as the original does, in pixels of the canvas. */
+export function drawWind(
+  context: CanvasRenderingContext2D,
+  field: FieldState,
+  layout: Layout,
+  wind: number,
+  ratio = 1
+) {
+  const { size, x, y } = windPlace(field, layout, ratio);
+  context.font = windFont(size);
   context.textAlign = "right";
   context.textBaseline = "top";
   const text = windText(wind);
-  const x = layout.left + field.width * layout.scale - 20 * unit;
-  const y = layout.top + 10 * unit;
   // The light blue of the original is lost on a light sky: a dark edge, as the names have, keeps it read on any (#255)
   context.lineWidth = Math.max(2, size / 5);
   context.lineJoin = "round";
@@ -1501,40 +1680,106 @@ export function wrapText(text: string, fits: (line: string) => boolean) {
   return lines;
 }
 
-function drawBubbles(context: CanvasRenderingContext2D, field: FieldState, bubbles: Bubbles) {
-  context.font = `500 15px ${FIELD_FONT}`;
+/** A speech bubble that is shown: what it says in lines, and on a small field where it is and what it points at. */
+interface Bubble {
+  tank: TankState;
+  lines: string[];
+  width: number;
+  height: number;
+  place?: Box;
+  anchor?: Box;
+}
+
+const bubbleFont = (growth: number) => `500 ${TEXT_SIZE * growth}px ${FIELD_FONT}`;
+
+/**
+ * The speech bubbles to draw. On a small field they get places where they cover neither each other nor the names, the
+ * tanks and the wind.
+ */
+function placeBubbles(
+  context: CanvasRenderingContext2D,
+  field: FieldState,
+  bubbles: Bubbles,
+  texts: SmallTexts | null,
+  placed: Placed
+): Bubble[] {
+  const growth = texts?.growth ?? 1;
+  context.font = bubbleFont(growth);
+  const said = field.tanks.flatMap((tank) => {
+    const text = bubbles[tank.id];
+    if (text === undefined) return [];
+    const lines = wrapText(text, (line) => context.measureText(line).width <= BUBBLE_WIDTH * growth);
+    const width = Math.max(...lines.map((line) => context.measureText(line).width)) + 2 * BUBBLE_PADDING * growth;
+    return [{ tank, lines, width, height: (lines.length * BUBBLE_LINE + 2 * BUBBLE_PADDING) * growth }];
+  });
+  if (!texts) return said;
+  const anchored = said.map((bubble) => ({ ...bubble, anchor: bubbleAnchor(texts, bubble.tank.id) }));
+  const wanted = anchored.map(({ tank, width, height, anchor }) => ({ id: tank.id, width, height, tank: anchor }));
+  const places = followTexts(placed, wanted, texts.obstacles, field, growth, BUBBLE_TAIL * growth, CROSS_TAIL);
+  return anchored.map((bubble) => ({ ...bubble, place: places.get(bubble.tank.id) }));
+}
+
+/** Draws the tails of the bubbles of a small field, which are under the names, as they may have to go past one. */
+function drawTails(context: CanvasRenderingContext2D, bubbles: readonly Bubble[], growth: number) {
+  context.fillStyle = "#fff";
+  for (const { place, anchor } of bubbles) {
+    if (!place || !anchor) continue;
+    const { from, to } = lineTo(anchor, place, 14 * growth);
+    const beside = from.y > place.top && from.y < place.bottom;
+    const [dx, dy] = beside ? [0, 6 * growth] : [6 * growth, 0];
+    // It starts a little inside the bubble, so that no line is seen between them
+    const x = from.x + (beside ? Math.sign(from.x - to.x) * growth : 0);
+    const y = from.y + (beside ? 0 : Math.sign(from.y - to.y) * growth);
+    context.beginPath();
+    context.moveTo(x - dx, y - dy);
+    context.lineTo(to.x, to.y);
+    context.lineTo(x + dx, y + dy);
+    context.fill();
+  }
+}
+
+function drawBubbles(context: CanvasRenderingContext2D, field: FieldState, bubbles: readonly Bubble[], growth: number) {
+  context.font = bubbleFont(growth);
   context.textAlign = "center";
   context.textBaseline = "middle";
 
-  for (const tank of field.tanks) {
-    const text = bubbles[tank.id];
-    if (text === undefined) continue;
-
-    const lines = wrapText(text, (line) => context.measureText(line).width <= BUBBLE_WIDTH);
-    const width = Math.max(...lines.map((line) => context.measureText(line).width)) + 2 * BUBBLE_PADDING;
-    const height = lines.length * BUBBLE_LINE + 2 * BUBBLE_PADDING;
+  for (const { tank, lines, width, height, place } of bubbles) {
     // The bubble is above the name of the tank, and stays inside the field
     const tip = { x: tank.x, y: tank.y - TANK_HEIGHT - TURRET_LENGTH - 26 };
-    const left = Math.min(field.width - width - 4, Math.max(4, tank.x - width / 2));
-    const top = Math.max(4, tip.y - 8 - height);
+    const left = place?.left ?? Math.min(field.width - width - 4, Math.max(4, tank.x - width / 2));
+    const top = place?.top ?? Math.max(4, tip.y - BUBBLE_TAIL - height);
 
     context.fillStyle = "#fff";
     context.beginPath();
-    context.roundRect(left, top, width, height, 8);
+    context.roundRect(left, top, width, height, 8 * growth);
     context.fill();
-    // The tail points at the tank
-    context.beginPath();
-    context.moveTo(tip.x - 6, top + height - 1);
-    context.lineTo(tip.x, tip.y);
-    context.lineTo(tip.x + 6, top + height - 1);
-    context.fill();
+    if (!place) {
+      // The tail points at the tank
+      context.beginPath();
+      context.moveTo(tip.x - 6, top + height - 1);
+      context.lineTo(tip.x, tip.y);
+      context.lineTo(tip.x + 6, top + height - 1);
+      context.fill();
+    }
 
     context.fillStyle = "#101018";
     lines.forEach((line, index) => {
-      context.fillText(line, left + width / 2, top + BUBBLE_PADDING + BUBBLE_LINE * (index + 0.5));
+      context.fillText(line, left + width / 2, top + (BUBBLE_PADDING + BUBBLE_LINE * (index + 0.5)) * growth);
     });
   }
   context.textBaseline = "alphabetic";
+}
+
+/** How far the tail of a bubble reaches from it, in pixels of the field. */
+const BUBBLE_TAIL = 8;
+
+/** What the bubble of a tank points at on a small field: the tank, with its name where that is right over it. */
+function bubbleAnchor({ tanks, names, growth }: SmallTexts, id: number): Box {
+  const tank = tanks.get(id)!;
+  const name = names.get(id);
+  const middle = (tank.left + tank.right) / 2;
+  const over = name && name.left < middle && name.right > middle && Math.abs(tank.top - name.bottom) < 4 * growth;
+  return over ? { ...tank, top: name.top } : tank;
 }
 
 /** The side of a pixel of the original on the field: the line of a shield is as thick as one, or two for a thick one. */
@@ -2141,6 +2386,9 @@ export default function Field({
   const dead = useRef<{ seed?: number; at: number; tanks: Map<number, Dead> }>({ at: 0, tanks: new Map() });
   // The flash of a nuke that is shown, or was last shown
   const flashed = useRef<Flash | null>(null);
+  // Where the names and the speech bubbles of a small field are
+  const placedNames = useRef(nothingPlaced());
+  const placedBubbles = useRef(nothingPlaced());
   const { width, height } = useCanvasSize(canvas, boxed);
   // What to draw is kept where the drawing of each frame finds the latest of it
   const scene = useRef({
@@ -2375,6 +2623,35 @@ export default function Field({
       // One new picture of a tank is painted in a frame, so that no frame waits for all of them
       const allowance = { left: 1 };
       const cloth = { seen: chutes.current, wind: blown.wind, soft };
+      // On a small field what is written on it is larger than usual, and where there is room for it
+      const ratio = window.devicePixelRatio || 1;
+      const growth = textGrowth(layout.scale, ratio);
+      const powerGrowth = textGrowth(layout.scale, ratio, POWER_FONT);
+      const wrecked = (id: number) => {
+        const one = gone.tanks.get(id);
+        return one !== undefined && isWreck(one, now);
+      };
+      const texts =
+        growth > 1
+          ? placeNames(
+              context,
+              seen,
+              players,
+              teams,
+              growth,
+              windBox(context, field, layout, wind ?? field.wind, ratio),
+              teams ? powerBox(field, powerGrowth) : null,
+              (id) => id === turn || !!ready?.includes(id),
+              (id) => hanging.has(id),
+              wrecked,
+              placedNames.current
+            )
+          : null;
+      const said = bubbles ? placeBubbles(context, seen, bubbles, texts, placedBubbles.current) : [];
+      if (texts) {
+        drawTails(context, said, growth);
+        drawNameLines(context, texts, wrecked);
+      }
       drawTanks(
         context,
         seen,
@@ -2388,12 +2665,13 @@ export default function Field({
         bites.current,
         allowance,
         gone.tanks,
-        cloth
+        cloth,
+        texts
       );
       prepareDead(context, seen.tanks, gone.tanks, typeOf, playerColor, soft, allowance);
       const tint = smokeColor(field.scenery?.sky);
       drawWreckFires(context, seen.tanks, gone.tanks, typeOf, playerColor, now, 1 / layout.scale, soft, tint);
-      if (teams) drawTeamPower(context, seen, players, actual, bites.current);
+      if (teams) drawTeamPower(context, seen, players, actual, bites.current, powerGrowth);
       const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;
       if (action) {
         drawBurns(context, action, field.terrain, field.height, now, hasCeiling(field), soft);
@@ -2414,9 +2692,9 @@ export default function Field({
         );
       }
       if (mark) drawMark(context, mark, now, minDot);
-      if (bubbles) drawBubbles(context, seen, bubbles);
+      drawBubbles(context, seen, said, growth);
       context.restore();
-      drawWind(context, field, layout, wind ?? field.wind);
+      drawWind(context, field, layout, wind ?? field.wind, ratio);
       if (edgeShown(walls ?? field.walls, cast)) drawEdge(context, field, layout, walls ?? field.walls);
       frame = window.requestAnimationFrame(draw);
     };
