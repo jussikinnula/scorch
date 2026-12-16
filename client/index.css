@@ -2423,7 +2423,9 @@ input::placeholder {
   display: contents;
 }
 
-.bar__aim[inert] > * {
+.bar__aim[inert] > *,
+.aim[inert],
+.arms[inert] {
   opacity: 0.6;
 }
 
@@ -6254,13 +6256,16 @@ body {
   margin-bottom: 0.6rem;
 }
 
-/* The last seconds of one's own turn are red, in the lists and in the lamp of the turn, in both looks */
+/* The last seconds of one's own turn are red, in the lists and in the lamp of the turn, in both looks. So is a lost
+   connection, which is told in the place of the turn */
 :root .clock--hurry,
 :root
   :is(
     .bar .bar__turn--mine.bar__turn--hurry,
     .online .bar .bar__turn--mine.bar__turn--hurry,
-    .controller__turn--mine.controller__turn--hurry
+    .controller__turn--mine.controller__turn--hurry,
+    .bar__turn--lost,
+    .controller__turn--lost
   ) {
   background: #d12a1f;
   color: #fff;

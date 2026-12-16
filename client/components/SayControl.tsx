@@ -5,10 +5,12 @@ import { MAX_SAY_LENGTH, SAY_INTERVAL } from "../../shared/protocol";
 interface Props {
   /** Says the text. Returns false if it could not be sent. */
   onSay: (text: string) => boolean;
+  /** Whether nothing can be said now, e.g. without a connection. What is being written stays. */
+  disabled?: boolean;
 }
 
 /** A field for writing a short text, which is shown in a speech bubble above the tank of the player. */
-export default function SayControl({ onSay }: Props) {
+export default function SayControl({ onSay, disabled = false }: Props) {
   const [text, setText] = useState("");
   // After a bubble the player must wait a moment before the next one
   const [waiting, setWaiting] = useState(false);
@@ -37,7 +39,7 @@ export default function SayControl({ onSay }: Props) {
         autoComplete="off"
         enterKeyHint="send"
       />
-      <button className="button" disabled={waiting || text.trim() === ""}>
+      <button className="button" disabled={disabled || waiting || text.trim() === ""}>
         Say
       </button>
     </form>
@@ -48,7 +50,7 @@ export default function SayControl({ onSay }: Props) {
  * Say behind a button, for where there is no room to write: it opens over the round, and closes when the text has been
  * said. At the top of the screen, as the keyboard of a phone takes the rest.
  */
-export function SayButton({ onSay }: Props) {
+export function SayButton({ onSay, disabled }: Props) {
   const [open, setOpen] = useState(false);
   const plate = useRef<HTMLDivElement>(null);
 
@@ -86,6 +88,7 @@ export function SayButton({ onSay }: Props) {
             onClick={(event) => event.stopPropagation()}
           >
             <SayControl
+              disabled={disabled}
               onSay={(text) => {
                 const said = onSay(text);
                 if (said) setOpen(false);

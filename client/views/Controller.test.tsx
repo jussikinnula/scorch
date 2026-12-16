@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import React from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ClientMessage, defaultSettings, PlayerInfo, RoomState, ServerMessage } from "../../shared/protocol";
 import { Api } from "../hooks/useApiConnection";
@@ -819,5 +819,202 @@ describe("the two pages of the controls on a phone held sideways (#325)", () => 
     cleanup();
     round("key");
     expect(screen.queryByRole("button", { name: "Say something to the others" })).toBeNull();
+  });
+});
+
+describe("the controls when something comes in between (#337, #354)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  const LOST = "Connection lost. Reconnecting…";
+  const player = (id: number, name: string): PlayerInfo => ({
+    id,
+    name,
+    connected: true,
+    wins: 0,
+    money: 0,
+    score: 0,
+    interest: 0,
+    tank: "tank",
+    team: 0
+  });
+
+  /** Ann in a round against Bob, on her own turn at first, with a connection that can be lost. */
+  const round = (mode: "online" | "hotseat", change: Partial<RoomState> = {}) => {
+    const listeners = new Set<(message: ServerMessage) => void>();
+    const sent: ClientMessage[] = [];
+    const line = { open: true };
+    const subscribe: Api["subscribe"] = (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    };
+    const send: Api["send"] = (message) => {
+      if (line.open) sent.push(message);
+      return line.open;
+    };
+    const page = (connected: boolean) => (
+      <Controller
+        api={{ connected, mismatch: null, send, subscribe }}
+        room="test"
+        online={mode === "online"}
+        localPlayerKey="key"
+      />
+    );
+    const tell = (message: ServerMessage) => act(() => listeners.forEach((listener) => listener(message)));
+    const state: RoomState = {
+      room: "test",
+      mode,
+      phase: "playing",
+      settings: { ...defaultSettings(), tunnelling: true },
+      players: [player(0, "Ann"), player(1, "Bob")],
+      screen: mode === "hotseat",
+      round: 1,
+      turn: { player: 0, time: 30000 },
+      volley: null,
+      defense: null,
+      wind: 0,
+      walls: "none",
+      alive: [0, 1],
+      shop: null,
+      host: 0,
+      public: false,
+      startsIn: null,
+      again: null,
+      ...change
+    };
+    const { rerender } = render(page(true));
+    tell({ type: "joined", room: "test", id: 0, playerKey: "key" });
+    tell({ type: "room", state });
+    tell({ type: "aim", id: 0, angle: 60, power: 500 });
+    tell({
+      type: "weapons",
+      selected: "missile",
+      counts: { missile: 5, shield: 1, "horz-guidance": 1, "contact-trigger": 2, fuel: 10 },
+      parachutes: { deployed: true, threshold: 5 }
+    });
+    return {
+      sent,
+      line,
+      /** The connection is lost, or comes back, and the page is told of it. */
+      connect: (connected: boolean) => {
+        line.open = connected;
+        rerender(page(connected));
+      },
+      room: (next: Partial<RoomState>) => tell({ type: "room", state: { ...state, ...next } }),
+      destroy: () => tell({ type: "energy", energy: 0, shield: 0 }),
+      fired: () => sent.filter((message) => message.type === "fire")
+    };
+  };
+  const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+
+  for (const mode of ["online", "hotseat"] as const) {
+    it(`tells in the place of the turn that the connection is lost, until it is back (${mode})`, () => {
+      const { connect } = round(mode);
+      expect(screen.queryByText(LOST)).toBeNull();
+      expect(screen.getByRole("status", { name: "Turn" })).toHaveTextContent(/^Your turn/);
+      connect(false);
+      expect(screen.getByText(LOST)).toBeVisible();
+      // The turn and its clock would stand still
+      expect(screen.queryByRole("status", { name: "Turn" })).toBeNull();
+      connect(true);
+      expect(screen.queryByText(LOST)).toBeNull();
+      expect(screen.getByRole("status", { name: "Turn" })).toHaveTextContent(/^Your turn/);
+      expect(screen.getByRole("button", { name: "Fire" })).toBeEnabled();
+    });
+
+    it(`tells it in every way to play, and when the tank is destroyed (${mode})`, () => {
+      for (const turns of ["classic", "synchronous", "live"] as const) {
+        const { connect, destroy } = round(mode, { turn: null, settings: { ...defaultSettings(), turns } });
+        connect(false);
+        expect(screen.getAllByText(LOST)).toHaveLength(1);
+        connect(true);
+        destroy();
+        connect(false);
+        expect(screen.getAllByText(LOST)).toHaveLength(1);
+        cleanup();
+      }
+    });
+
+    it(`has what would send something out of use while there is no connection (${mode})`, () => {
+      const { connect, sent } = round(mode);
+      connect(false);
+      const before = sent.length;
+      expect(screen.getByRole("button", { name: "Wait" })).toBeDisabled();
+      expect(screen.queryByRole("button", { name: "Fire" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Move left" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Weapon" }).closest("[inert]")).not.toBeNull();
+      // The aim stays as the server knows it
+      press("More power");
+      expect(screen.getByRole("status", { name: "Power value" })).toHaveTextContent("500");
+      fireEvent.keyDown(window, { key: "ArrowUp" });
+      fireEvent.keyDown(window, { key: " " });
+      expect(screen.getByRole("status", { name: "Power value" })).toHaveTextContent("500");
+      connect(true);
+      expect(sent.slice(before).map((message) => message.type)).toEqual(["resume"]);
+      press("More power");
+      expect(screen.getByRole("status", { name: "Power value" })).toHaveTextContent("505");
+    });
+
+    it(`keeps what was chosen for a shot that did not leave, and not after one that did (${mode})`, () => {
+      const { line, connect, fired } = round(mode);
+      const guidance = () => screen.getByRole("combobox", { name: "Guidance" });
+      fireEvent.change(guidance(), { target: { value: "horz-guidance" } });
+      press(/^Contact/);
+      const targeted = screen.queryByRole("combobox", { name: "Target" });
+      if (targeted) fireEvent.change(targeted, { target: { value: "1" } });
+      else if (screen.queryByRole("group", { name: "Target" })) press("Bob");
+      // The connection is gone, and the page does not know it yet
+      line.open = false;
+      press("Fire");
+      expect(fired()).toEqual([]);
+      expect(guidance()).toHaveValue("horz-guidance");
+      expect(screen.getByRole("button", { name: /^Contact/ })).toHaveAttribute("aria-pressed", "true");
+      connect(false);
+      connect(true);
+      press("Fire");
+      expect(fired()).toEqual([{ type: "fire", guidance: "horz-guidance", target: 1, contact: true }]);
+      expect(guidance()).toHaveValue("");
+      expect(screen.getByRole("button", { name: /^Contact/ })).toHaveAttribute("aria-pressed", "false");
+    });
+
+    it(`does not fire with the second tap of a double tap on Done (${mode})`, () => {
+      const { room, fired, sent } = round(mode, { turn: null, defense: { time: 20000, owners: [0], done: [] } });
+      press("Done");
+      room({ turn: { player: 0, time: 30000 }, defense: null });
+      // FIRE is there at once, and takes no press yet: neither of a finger nor of a key
+      act(() => vi.advanceTimersByTime(250));
+      press("Fire");
+      fireEvent.keyDown(window, { key: " " });
+      expect(fired()).toEqual([]);
+      expect(sent.filter((message) => message.type === "done")).toHaveLength(1);
+      act(() => vi.advanceTimersByTime(300));
+      press("Fire");
+      expect(fired()).toHaveLength(1);
+    });
+
+    it(`fires at once when one's turn begins in any other way (${mode})`, () => {
+      const { room, fired } = round(mode, { turn: { player: 1, time: 30000 } });
+      room({ turn: { player: 0, time: 30000 } });
+      press("Fire");
+      expect(fired()).toHaveLength(1);
+    });
+  }
+
+  it("closes the lists that would cover the lost connection", () => {
+    const { connect } = round("online");
+    press("Weapon");
+    expect(screen.getByRole("radiogroup", { name: "Weapons" })).toBeInTheDocument();
+    connect(false);
+    expect(screen.queryByRole("radiogroup", { name: "Weapons" })).toBeNull();
+    connect(true);
+    press("Inventory");
+    expect(screen.getByRole("dialog", { name: "Inventory" })).toBeInTheDocument();
+    connect(false);
+    expect(screen.queryByRole("dialog", { name: "Inventory" })).toBeNull();
   });
 });

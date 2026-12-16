@@ -25,6 +25,14 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 - When the Auto Defense turn ends, the phone of a hotseat game is back at its top, where the turn and its clock are.
 - The controls of a hotseat game keep clear of the notch of a phone held sideways.
 
+## 0.116.2 – 2026-12-16
+
+### Fixed
+
+- When the connection is lost during a round, an online player and the phone of a hotseat game are told so in the place of the turn, until it is back, and what cannot be sent is out of use.
+- The guidance, its target and the Contact Trigger stay chosen when the shot could not be sent.
+- A double tap on Done in the Auto Defense turn no longer fires a shot.
+
 ## 0.116.1 – 2026-12-15
 
 ### Changed
