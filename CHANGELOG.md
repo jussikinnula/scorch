@@ -12,6 +12,23 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.118.0 – 2026-12-17
+
+### Added
+
+- The leaderboard shows the tank of each player, and the one who leads has a golden plate and a halo of rays: everyone in a shared lead, and the whole team in a game of teams.
+- After a round you see what it changed: the sums count up, the rows glide to their new places, and each row tells how many places the player rose or fell and what the round gave it.
+- At the end of a game the winner is shown large in the halo: the tank of the player, or the emblem of the team.
+
+### Changed
+
+- The result of a round comes sooner, 0.8 seconds after its end, but not before the last explosion has been seen.
+- At the end of a game on a phone the buttons are in a tidy row, and the text is as large as the number of players leaves room for.
+
+### Fixed
+
+- In single player the list no longer says "You (you)".
+
 ## 0.117.2 – 2026-12-17
 
 ### Changed
