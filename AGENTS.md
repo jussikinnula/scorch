@@ -44,11 +44,20 @@ What is to be done is in the GitHub issues of the repository, not in a list in t
 - A pull request that finishes an issue says so in its description, e.g. `Closes #23`, so that the merge closes the issue.
 - Something new to do becomes an issue, with what the original does, what has to be decided and whether the protocol changes. `docs/PLAN.md` is for what the game is and how it is built, and is changed when that changes.
 
+## Several pull requests at once
+
+Pull requests are merged one at a time, by the owner of the project. When several are open, often each from an agent session of its own, they wait in a queue, and only the one whose turn it is follows `main`. Updating them all after each merge is work that the next merge undoes, and each update runs the CI and the preview again.
+
+- **While a pull request waits**, do not merge `main` into it, and do not set its version or its release in the changelog. It can be finished, tried on its preview and corrected all the same. Its CI check of the version fails until its turn, and that is expected.
+- **When its turn comes**, that is when the one before it has been merged, do it all once: merge `main`, set the version, run the checks and push. Then it is tried a last time and merged.
+- **Update it earlier only when there is a reason**: it conflicts with `main` so that its preview is not deployed and somebody needs the preview, or it needs something that has just come to `main`.
+- **A session that coordinates others** decides the order, tells only the next session that its turn has come and which number to take, and tells the others nothing. It also says of each pull request whether it is a trial page to choose from, which is not to be merged, or finished work.
+
 ## Versions and the changelog
 
 Every pull request that is merged to `main` raises the version and adds a release to `CHANGELOG.md`, so that two builds of `main` never have the same version. The version of the game is the one in `package.json` of `main`: nothing else, such as a tag, stores it. It is also in two places at the top of `package-lock.json`; `client/changelog.test.ts` fails when they and the newest release of the changelog differ, and `npm run check:version` (run by the CI for a pull request) fails when the version is not newer than that of `main`.
 
-**Set the version last.** While a branch is worked on, leave the version and the changelog alone. When the branch is ready to be merged, bring it up to date with `main` first, then choose the number from what the whole branch changes, and add the release with the date of that day. Another branch may have taken the next number in between: then the check fails, and the number is chosen again.
+**Set the version last.** While a branch is worked on, leave the version and the changelog alone. When the turn of the branch to be merged has come, bring it up to date with `main` first, then choose the number from what the whole branch changes, and add the release with the date of that day. Another branch may have taken the next number in between: then the check fails, and the number is chosen again.
 
 - **Major** (x.0.0): something that changes the game fundamentally (a new way to play, for example), or a protocol that an older client or server cannot be used with at all.
 - **Minor** (1.x.0): the protocol grows, so that the game needs an updated client, or small new features and changes.
