@@ -3,7 +3,7 @@ import { drawApart, jitter } from "./chance";
 import { ENGINE_RELEASE, makeEngine } from "./engine";
 import type { LaunchSound } from "./events";
 import type { Bus } from "./mixer";
-import { playRadio, RadioSound } from "./radio";
+import { openChannel } from "./radio";
 import { blowUp, Breakup, land, Landing, makeSteel, Steel, strain } from "./wreck";
 
 /**
@@ -256,14 +256,8 @@ export class Effects {
   private broke: Breakup | null = null;
   private blows: number[] = [];
   private lands: number[] = [];
-  /** The trial of the sound of a speech bubble (issue 316): what is heard, and when bubbles were heard. */
-  private radio: RadioSound = "now";
+  /** When speech bubbles were heard. */
   private bubbles: number[] = [];
-
-  /** Which variant is heard, from the page #/bubble-sounds. */
-  setRadio(sound: RadioSound) {
-    this.radio = sound;
-  }
 
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
@@ -413,10 +407,10 @@ export class Effects {
    * comes soon after others is softer, so that many tanks that talk do not pile up.
    */
   bubble() {
-    if (this.radio === "now" || this.often("bubble")) return;
+    if (this.often("bubble")) return;
     const audio = this.audio();
     if (!audio || !this.noise) return;
-    playRadio(this.radio, audio.context, audio.out, this.noise, this.together(this.bubbles, BUBBLES_TOGETHER, 1));
+    openChannel(audio.context, audio.out, this.noise, this.together(this.bubbles, BUBBLES_TOGETHER, 1));
   }
 
   /** How loud one more of a sound is, from 0 to 1: the more of them there were just now, the softer. It counts as made now. */

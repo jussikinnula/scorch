@@ -16,6 +16,7 @@ import { defaultSettings, ROUND_PAUSE } from "../../shared/protocol";
 import { parseRoute } from "../routes";
 import { loadHostKey, loadPlayerKey, loadTank, saveHostKey } from "../session";
 import { RESTARTED } from "../notice";
+import { effects } from "../sound/sound";
 
 // These tests run the real backend. The frontend is one end of a hotseat game, and bare clients
 // of the WebSocket API are the others.
@@ -496,8 +497,12 @@ describe("a hotseat game", () => {
       const aim = `45° ← · ${energy * 10}`;
       await vi.waitFor(() => expect(screen.getByLabelText("Aim of Bob")).toHaveTextContent(aim), FIND);
 
+      // The big screen is where a bubble is heard
+      const bubble = vi.spyOn(effects, "bubble");
       bob.send({ type: "say", text: "Eat this!" });
       expect(await screen.findByLabelText("Speech bubble of Bob", {}, FIND)).toHaveTextContent("Eat this!");
+      expect(bubble).toHaveBeenCalledTimes(1);
+      bubble.mockRestore();
 
       cleanup();
       render(<App apiUrl={backend.url} />);

@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.117.0 – 2026-12-17
+
+### Added
+
+- A speech bubble is heard: a radio opens its channel for a moment, with a little static and a short beep, when a tank talks and when a player says something. In a hotseat game it comes from the big screen.
+
 ## 0.116.10 – 2026-12-16
 
 ### Changed
