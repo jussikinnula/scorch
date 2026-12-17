@@ -585,9 +585,7 @@ const skies = new Map<string, { picture: HTMLCanvasElement; dirt: string }>();
  */
 function skyLayer(field: FieldState, width: number, height: number, layout: Layout) {
   const { scale, left, top } = layout;
-  // The moon is in the phase of its day, so the sky of a Stars round is drawn again on a new day
-  const day = field.scenery?.sky === "stars" ? Math.floor(Date.now() / 86_400_000) : 0;
-  const key = `${JSON.stringify(field.scenery ?? null)} ${day} ${field.width} ${field.height} ${width} ${height} ${scale} ${left} ${top}`;
+  const key = `${JSON.stringify(field.scenery ?? null)} ${field.width} ${field.height} ${width} ${height} ${scale} ${left} ${top}`;
   const made = skies.get(key);
   if (made) return made;
   const picture = document.createElement("canvas");
