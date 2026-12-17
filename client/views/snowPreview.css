@@ -1,0 +1,168 @@
+/* The trial of snowfall (issue 387, the page #/snow). Loaded only with that page: every rule is
+   under .snow, so the game does not change. */
+
+.snow {
+  align-self: center;
+  width: 100%;
+  max-width: 120rem;
+  margin: 0 auto;
+  padding: 0 0.5rem 4rem;
+}
+
+.snow > h2 {
+  margin: 0 0 0.5rem;
+  color: #e8a020;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.snow__note,
+.snow__about {
+  max-width: 60rem;
+  margin: 0 0 0.75rem;
+  color: var(--dim);
+  line-height: 1.5;
+}
+
+.snow__about {
+  margin-top: 1rem;
+  padding-left: 1.2rem;
+}
+
+.snow__about strong {
+  color: var(--text);
+  font-weight: 400;
+}
+
+.snow__controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0.75rem 0;
+}
+
+.snow__choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.snow__label {
+  min-width: 4.5rem;
+  color: var(--dim);
+}
+
+.snow__button {
+  padding: 0.25rem 0.65rem;
+  border: 1px solid var(--dim);
+  border-radius: 0.3rem;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.snow__button--on {
+  border-color: #e8a020;
+  background: #e8a020;
+  color: #000;
+}
+
+.snow__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-right: 0.6rem;
+}
+
+.snow__rate {
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.snow__panes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+  gap: 0.75rem;
+}
+
+.snow__pane {
+  margin: 0;
+}
+
+.snow__pane figcaption {
+  margin-bottom: 0.25rem;
+  color: var(--text);
+}
+
+.snow__pane .field--boxed {
+  display: block;
+  aspect-ratio: var(--shape);
+  border-radius: 0.5rem;
+}
+
+.snow__over {
+  position: fixed;
+  z-index: 11;
+  bottom: 0.5rem;
+  left: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  align-items: flex-start;
+  color: #fff;
+  text-shadow: 0 0 3px #000;
+}
+
+.snow__over .snow__label,
+.snow__over .snow__rate {
+  color: #fff;
+}
+
+.snow__over .snow__button:not(.snow__button--on) {
+  background: rgb(0 0 0 / 60%);
+  color: #fff;
+}
+
+/* As wide as a phone held upright shows the field */
+.snow__panes--phone {
+  grid-template-columns: repeat(auto-fit, 390px);
+}
+
+@media (max-width: 420px) {
+  .snow__panes--phone {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.snow__rounds {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 0.6rem;
+  max-width: 60rem;
+  margin: 0.5rem 0;
+  color: var(--dim);
+}
+
+.snow__round {
+  position: relative;
+  height: 1.1rem;
+  background: rgb(128 128 128 / 18%);
+}
+
+.snow__shower {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: #9fb4e6;
+}
+
+.snow__shower--0 {
+  opacity: 0.4;
+}
+
+.snow__shower--1 {
+  opacity: 0.7;
+}

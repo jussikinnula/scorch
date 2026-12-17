@@ -52,6 +52,7 @@ import {
   drawDead,
   drawWreckFires,
   followDead,
+  isCold,
   isWreck,
   prepareDead,
   WreckSounds
@@ -80,6 +81,10 @@ import { drawSmokes, followSmoke, hasBlownSmoke, smokeColor, SmokeSource } from 
 import { followSkyWind, SkyWindFollow } from "./skyWind";
 import { drawParachute, followParachutes, noParachutes, PARACHUTE_HEIGHT, Parachutes, poseOf } from "./parachute";
 import { drawThinClouds, hasThinClouds } from "./thinClouds";
+import { drawWreckSnow, followNewSnow, NewSnow } from "./newSnow";
+import { drawSnowClouds, hasSnowClouds, SNOW_CLOUD_DEPTH, SnowClouds } from "./snowCloud";
+import { drawFlakes, SnowTrial } from "./snowfall";
+import { SnowLayer, snowOver } from "./snowLayer";
 import { windText } from "./Wind";
 import { Bubbles } from "../hooks/useBubbles";
 
@@ -507,6 +512,8 @@ interface Props {
   sounds?: WreckSounds;
   /** How many times the usual pace the round goes at now. Without it, always the usual one. */
   pace?: () => number;
+  /** A trial of snowfall (issue 387, the page #/snow), and of less motion without the setting of the device. */
+  trial?: { snow?: SnowTrial; soft?: boolean };
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -2346,14 +2353,16 @@ export default function Field({
   mark = null,
   onPoint,
   sounds,
-  pace
+  pace,
+  trial
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
     of: number[][];
     width: number;
     height: number;
-    picture: HTMLCanvasElement;
+    /** The sky and the terrain, drawn when they are first asked for. */
+    picture: HTMLCanvasElement | null;
     /** The terrain alone, without the sky, drawn again over the thin clouds behind it, and the top of its highest hill. */
     land: HTMLCanvasElement | null;
     highest: number;
@@ -2389,6 +2398,10 @@ export default function Field({
   // Where the names and the speech bubbles of a small field are
   const placedNames = useRef(nothingPlaced());
   const placedBubbles = useRef(nothingPlaced());
+  // The clouds that bring snow, and the new snow on the ground, as they were in the last frame
+  const snowClouds = useRef<SnowClouds | null>(null);
+  const newSnow = useRef<NewSnow | null>(null);
+  const snowLayer = useRef<SnowLayer | null>(null);
   const { width, height } = useCanvasSize(canvas, boxed);
   // What to draw is kept where the drawing of each frame finds the latest of it
   const scene = useRef({
@@ -2406,7 +2419,8 @@ export default function Field({
     teams,
     cast,
     sounds,
-    pace
+    pace,
+    trial
   });
   scene.current = {
     field,
@@ -2423,7 +2437,8 @@ export default function Field({
     teams,
     cast,
     sounds,
-    pace
+    pace,
+    trial
   };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
@@ -2463,7 +2478,7 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast } =
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast, trial } =
         scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
@@ -2488,7 +2503,7 @@ export default function Field({
           of: field.terrain,
           width,
           height,
-          picture: drawBackground(field, width, height, layout, true),
+          picture: null,
           land: null,
           highest: Math.min(...field.terrain.map((column) => column[0] ?? field.height)),
           painted: fine?.version,
@@ -2499,7 +2514,9 @@ export default function Field({
         background.current!.land = drawBackground(field, width, height, layout, false);
 
       const now = performance.now();
-      const soft = !!still?.matches;
+      const soft = !!still?.matches || !!trial?.soft;
+      const snow = trial?.snow;
+      const snowing = snow?.weather(0);
       // How far the wind has blown the smoke and drifted the clouds
       const blown = (windFollowed.current = followSkyWind(
         windFollowed.current,
@@ -2510,26 +2527,49 @@ export default function Field({
       ));
       // In the rain of a storm, drops tint the top of the dirt bluish here and there, fading: the background with
       // the specks on it, of which a strip is drawn anew in each tick of their clock
-      let ground = background.current!.picture;
-      if (field.scenery?.sky === "storm") {
+      const both = () => (background.current!.picture ??= drawBackground(field, width, height, layout, true));
+      const landAlone = () => (background.current!.land ??= drawBackground(field, width, height, layout, false));
+      let ground: HTMLCanvasElement | null = null;
+      if (field.scenery?.sky === "storm" && !snow) {
         const { seed } = field.scenery;
         const seen = specksAt(seed, showers(seed), Date.now(), speckColumns(field.width), specks.current);
-        const over = wetGroundOver(ground, wetted.current, field, layout, seen.specks, seen.tick, smoothedTop);
+        const over = wetGroundOver(both(), wetted.current, field, layout, seen.specks, seen.tick, smoothedTop);
         ground = over.picture;
         wetted.current = over.layer;
       } else wetted.current = null;
 
+      if (snow && snowing) {
+        // It comes to lie on a wreck when that has burnt out
+        const cold = [...dead.current.tanks].filter(([, one]) => isCold(one, now)).map(([id]) => id);
+        newSnow.current = followNewSnow(newSnow.current, field, snow.ground, snowing, cold, now, snow.pace);
+        snowLayer.current = snowOver(
+          background.current!,
+          { width, height },
+          { sky: () => skyLayer(field, width, height, layout).picture, land: landAlone, background: both },
+          snowLayer.current,
+          field,
+          layout,
+          hasSnowClouds(field.scenery?.sky) ? snowing.cover : 0,
+          newSnow.current,
+          smoothedTop,
+          now
+        );
+        ground = snowLayer.current?.picture ?? null;
+      }
       context.setTransform(1, 0, 0, 1, 0, 0);
       context.clearRect(0, 0, width, height);
-      context.drawImage(ground, 0, 0);
+      context.drawImage(ground ?? both(), 0, 0);
       const land = background.current!.land;
-      if (cloudy && land) {
+      // The fair weather clouds are gone when those that bring snow are there
+      const fair = snowing ? Math.max(0, 1 - snowing.cover * 2.5) : 1;
+      if (cloudy && land && fair > 0) {
         // The clouds over the sky, and the land again over them, only as far down as the clouds reach
         context.save();
         context.setTransform(layout.scale, 0, 0, layout.scale, layout.left, layout.top);
         context.beginPath();
         context.rect(0, 0, field.width, field.height);
         context.clip();
+        context.globalAlpha = fair;
         const reach = drawThinClouds(context, field, blown.clouds, layout.scale);
         context.restore();
         // Between the top of the highest hill and the bottom of the clouds
@@ -2553,11 +2593,37 @@ export default function Field({
         wind ?? field.wind,
         layout.scale,
         soft,
-        followed.current
+        followed.current,
+        // Where it snows, the rain of a storm is snow
+        ...(snow ? [{ level: 0, strength: 0 }] : [])
       );
       // The aurora of a night sky in some rounds, and its shooting stars over it
+      if (snowing) context.globalAlpha = 1 - snowing.cover;
       drawAurora(context, field, Date.now(), soft, layout);
       drawSkyMotion(context, field, Date.now(), 1 / layout.scale, soft);
+      context.globalAlpha = 1;
+      if (snow && snowing && snowing.cover > 0 && hasSnowClouds(field.scenery?.sky)) {
+        context.save();
+        const depth = (SNOW_CLOUD_DEPTH * field.height) / 440;
+        if (background.current!.highest < depth) {
+          // Where the land reaches up into the clouds, they are behind it
+          context.setTransform(1, 0, 0, 1, 0, 0);
+          context.clip(openSky(field.terrain, layout, depth));
+          context.setTransform(layout.scale, 0, 0, layout.scale, layout.left, layout.top);
+        }
+        snowClouds.current = drawSnowClouds(
+          context,
+          field,
+          snow.clouds,
+          snowing,
+          wind ?? field.wind,
+          blown.clouds,
+          layout.scale,
+          now,
+          snowClouds.current
+        );
+        context.restore();
+      }
       // The smoke of the explosions blown by the wind, over the sky and under everything on the field
       if (smoky) {
         const seed = field.scenery?.seed ?? 0;
@@ -2576,6 +2642,21 @@ export default function Field({
       // The flash of a nuke lights the sky and the ground under what is on them, much softer when less motion is asked for
       flashed.current = followFlash(flashed.current, action?.explosions ?? [], now);
       drawFlash(context, flashed.current, now, field, !!still?.matches, layout);
+      if (snow) {
+        const dense = window.devicePixelRatio || 1;
+        drawFlakes(
+          context,
+          field,
+          snow.flakes,
+          Date.now() / 1000,
+          blown.blown,
+          blown.wind,
+          snow.weather,
+          1 / layout.scale,
+          dense,
+          soft
+        );
+      }
       // The tanks as they are shown: one whose ground went is on its way down
       const seconds = Math.min(0.1, (now - drawnAt.current) / 1000);
       drawnAt.current = now;
@@ -2668,6 +2749,17 @@ export default function Field({
         cloth,
         texts
       );
+      if (snow && newSnow.current) {
+        for (const tank of seen.tanks) {
+          const lies = newSnow.current.wrecks.get(tank.id);
+          const one = gone.tanks.get(tank.id);
+          if (!lies || !one || !isWreck(one, now)) continue;
+          const key = [seed, tank.id, typeOf(tank.id), tank.angle > 90].join(" ");
+          drawWreckSnow(context, tank, key, lies, field.scenery?.sky ?? "plain", (own) =>
+            drawDead(own, tank, typeOf(tank.id), playerColor(tank.id), one)
+          );
+        }
+      }
       prepareDead(context, seen.tanks, gone.tanks, typeOf, playerColor, soft, allowance);
       const tint = smokeColor(field.scenery?.sky);
       drawWreckFires(context, seen.tanks, gone.tanks, typeOf, playerColor, now, 1 / layout.scale, soft, tint);
