@@ -29,15 +29,17 @@ import PlayerList from "../components/PlayerList";
 import SayControl, { SayButton } from "../components/SayControl";
 import Shop from "../components/Shop";
 import DefenseNotice from "../components/DefenseNotice";
-import { WinnerPortrait } from "../components/Leaderboard";
 import Standings, { gameOutcome, rankOf, resultPlayers } from "../components/Standings";
+import { resultAppears } from "../components/standingsMotion";
 import { TeamName, TeamPicker } from "../components/TeamMark";
 import { isHurried } from "../components/TurnClock";
 import WeaponControl from "../components/WeaponControl";
+import WinnerPortrait from "../components/WinnerPortrait";
 import Wind from "../components/Wind";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
 import { useBubbles } from "../hooks/useBubbles";
 import { useCountdown } from "../hooks/useCountdown";
+import { useRoundChange } from "../hooks/useRoundChange";
 import { useThrottled } from "../hooks/useThrottled";
 import { useForAWhile } from "../hooks/useForAWhile";
 import { leaveNotice, RESTARTED } from "../notice";
@@ -144,6 +146,8 @@ export default function Controller({
     team?: number;
     barHeight?: number;
   } | null>(null);
+  /** How the players were when that round began. */
+  const change = useRoundChange(api, room);
   const aimBar = useRef<HTMLDivElement>(null);
   // The turns of the classic mode: whose it is, and how long that player still has
   const turn = state?.turn ?? null;
@@ -642,7 +646,7 @@ export default function Controller({
   const outcome = state?.phase === "finished" ? gameOutcome(resultPlayers(state), state.settings) : null;
   const winner = outcome?.winner ?? null;
   // Whether the game is played in teams: not when everyone is in the same one
-  const teams = state ? teamsInPlay(state.settings.teams, state.players) !== "none" : false;
+  const teams = state ? teamsInPlay(state.settings.teams, state.players) : "none";
   /** What tells who won the round that just ended. */
   const roundResult = (ended: { winner: number | null; team?: number }) =>
     ended.team !== undefined ? (
@@ -924,14 +928,14 @@ export default function Controller({
             </p>
           )}
           {result && (
-            <div className="online__result" role="alert">
+            <div className="online__result" role="alert" style={resultAppears}>
               <p>
                 {roundResult(result)}{" "}
                 {state.round < state.settings.rounds
                   ? "The next round starts in a moment."
                   : "That was the last round."}
               </p>
-              <Standings players={state.players} scoring={scoring} self={me.id} teams={teams} />
+              <Standings players={state.players} scoring={scoring} self={me.id} teams={teams} before={change} />
             </div>
           )}
         </div>
@@ -993,7 +997,7 @@ export default function Controller({
         </>
       )}
       {state.phase === "playing" && result && (
-        <Standings players={state.players} scoring={scoring} self={me.id} teams={teams} />
+        <Standings players={state.players} scoring={scoring} self={me.id} teams={teams} before={change} />
       )}
       {/* When a round is over the tank has nothing to do: its controls come back with the next round */}
       {state.phase === "playing" && aim && energy > 0 && !result && (
@@ -1150,7 +1154,7 @@ export default function Controller({
               "Nobody won more rounds than the others."
             )}
           </p>
-          <WinnerPortrait tank={winner?.tank} id={winner?.id} team={outcome?.team} />
+          <WinnerPortrait outcome={outcome} />
           <Standings players={resultPlayers(state)} scoring={scoring} self={me.id} teams={teams} />
           {again && (
             <p className="controller__again" role="status" aria-label="Play again">

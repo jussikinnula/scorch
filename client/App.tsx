@@ -28,8 +28,6 @@ import Play from "./views/Play";
 import Screen from "./views/Screen";
 
 const Solo = lazy(() => import("./views/Solo"));
-const LeaderboardPreview = lazy(() => import("./views/LeaderboardPreview"));
-const LeaderboardStage = lazy(() => import("./views/LeaderboardStage"));
 const BubbleSounds = lazy(() => import("./views/BubbleSounds"));
 
 interface Props {
@@ -62,9 +60,7 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
   }, [route.view]);
   // A page view for each view, without the code of a room (client/analytics.ts)
   useEffect(() => trackPage(route), [route.view]);
-  // The trial of the leaderboard has no server either, and its stage stands for the views it shows
-  const trial = route.view === "leaderboard";
-  const solo = route.view === "solo" || trial;
+  const solo = route.view === "solo";
   const api = useApiConnection(solo ? "" : apiUrl);
   // The pages before a game play the title music. A game chooses its own music (Screen and Controller),
   // and a phone that is the controller of a hotseat game is silent: the big screen plays for everyone.
@@ -77,7 +73,7 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
   useMusic(outside ? "title" : null, outside || route.view === "join");
 
   return (
-    <div ref={root} className={`app app--${trial && route.stage ? "solo" : route.view}`}>
+    <div ref={root} className={`app app--${route.view}`}>
       <header className="app__header">
         <h1 className="app__title">
           {/* The name is a drawing: its text is the name of the drawing, which is also the name of the link */}
@@ -118,12 +114,7 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         </p>
       )}
       <main ref={main}>
-        {trial && (
-          <Suspense fallback={<p role="status">Loading the trial…</p>}>
-            {route.stage ? <LeaderboardStage choice={route.choice} /> : <LeaderboardPreview choice={route.choice} />}
-          </Suspense>
-        )}
-        {solo && !trial && (
+        {solo && (
           <Suspense fallback={<p role="status">Loading single player…</p>}>
             <Solo />
           </Suspense>

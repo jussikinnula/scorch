@@ -212,9 +212,12 @@ describe("the result of a round on a phone (#341)", () => {
   it("shares the height of the window between the rows of the players", () => {
     const list = ruleIn(BOTH, ".online__result .standings");
     expect(list).toMatch(/--row: min\([\d.]+rem, \(100dvh - [\d.]+rem\) \/ var\(--players\)\);/);
-    expect(list).toMatch(/gap: 0;/);
-    expect(list).toMatch(/font-size: clamp\(0\.75rem, var\(--row\) \* 0\.56, 1rem\);/);
-    expect(ruleIn(BOTH, ".online__result .standings li")).toMatch(/min-height: var\(--row\);/);
+    // The gap between the plates of the rows is a part of the share of a row
+    expect(list).toMatch(/gap: 0\.25em;/);
+    expect(list).toMatch(/font-size: clamp\(0\.75rem, var\(--row\) \* 0\.56, min\(1rem, 4\.2vw\)\);/);
+    const row = ruleIn(BOTH, ".online__result .standings li");
+    expect(row).toMatch(/min-height: calc\(var\(--row\) - 0\.25em\);/);
+    expect(row).toMatch(/padding-block: 0;/);
   });
 
   it("may go over the controls on a phone held upright, where the field is too low for it", () => {
@@ -316,6 +319,31 @@ describe("a phone held sideways (#325)", () => {
     expect(list).toMatch(/overflow-y: auto;/);
   });
 
+  it("has the keys of the end of a game in a row of one height under both columns (#335)", () => {
+    const row = ruleIn(
+      SIDEWAYS,
+      ".view.controller--finished:has(.standings) > :is(.controller__end, .controller__leave)"
+    );
+    expect(row).toMatch(/grid-column: 1 \/ -1;/);
+    const key = ruleIn(SIDEWAYS, ".view.controller--finished .controller__end > .button");
+    expect(key).toMatch(/flex: 1 1 0;/);
+    expect(key).toMatch(/min-height: 2\.75rem;/);
+  });
+
+  it("shares the height over the keys between the players, whose text is larger the fewer they are (#335)", () => {
+    const list = ruleIn(SIDEWAYS, ".view.controller--finished > .standings");
+    const [, least, over, most] =
+      /--row: clamp\(([\d.]+)rem, \(100dvh - ([\d.]+)rem\) \/ var\(--players\), ([\d.]+)rem\);/.exec(list)!.map(Number);
+    expect(list).toMatch(/font-size: clamp\(0\.75rem, min\(var\(--row\) \* 0\.56, 2\.45vw\), 1\.5rem\);/);
+    const row = ruleIn(SIDEWAYS, ".view.controller--finished > .standings li");
+    expect(row).toMatch(/min-height: calc\(var\(--row\) - 0\.25em\);/);
+    expect(row).toMatch(/padding-block: 0;/);
+    // On a screen of 844x390 ten rows are no higher than their share, and two are as high as a row gets
+    const share = (players: number) => (390 / 16 - over) / players;
+    expect(share(10)).toBeGreaterThan(least);
+    expect(share(2)).toBeGreaterThan(most);
+  });
+
   it("never lets a dialog be higher than the screen: it scrolls inside itself", () => {
     const plate = ruleIn(LOW, ".ask__plate");
     expect(plate).toMatch(/max-height: 100%;/);
@@ -329,6 +357,17 @@ describe("a phone held sideways (#325)", () => {
     const page = ruleIn(SIDEWAYS, ".view:has(.settings__page) .settings__page");
     expect(page).toMatch(/min-height: 0;/);
     expect(page).toMatch(/overflow-y: auto;/);
+  });
+});
+
+describe("the keys of the end of a game (#335)", () => {
+  it("are in one row, or one under another and all as wide, and never in two rows of different lengths", () => {
+    // Where the keys need more than there is, the basis is far over the whole width, and otherwise below nothing
+    const key = rule(".controller__end > .button");
+    expect(key).toMatch(/flex: 1 1 calc\(\(var\(--keys\) - 100%\) \* 999\);/);
+    expect(key).toMatch(/max-width: 100%;/);
+    expect(rule(".controller__end")).toMatch(/--keys: 24rem;/);
+    expect(rule(".controller__end:has(> .button:nth-child(3))")).toMatch(/--keys: 35rem;/);
   });
 });
 
