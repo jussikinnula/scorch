@@ -6,6 +6,7 @@
  */
 import { BombIcon, SHOTS_INTERVAL, ShotState } from "../../shared/protocol";
 import { findWeapon } from "../../shared/weapons";
+import { funkyIndex } from "./fireFilm";
 import { CASE, Kind, Rgb, Shape, shapeOf, Surface } from "../projectileShapes";
 
 type Way = { x: number; y: number };
@@ -263,9 +264,9 @@ function kept(key: string, make: () => Picture | null) {
 }
 
 const shapes = new Map<string, Shape | null>();
-/** The shape of one of the projectiles of a weapon, made once. */
-function shapeFor(weapon: string, kind: Kind) {
-  const key = `${weapon}|${typeof kind === "object" ? kind.part % 6 : kind}`;
+/** The shape of one of the projectiles of a weapon, made once, and for the bombs of a Funky Bomb once for each hue. */
+export function shapeFor(weapon: string, kind: Kind) {
+  const key = `${weapon}|${typeof kind === "object" ? funkyIndex(kind.part) : kind}`;
   let shape = shapes.get(key);
   if (shape === undefined) shapes.set(key, (shape = shapeOf(weapon, kind)));
   return { key, shape };

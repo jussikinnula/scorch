@@ -4,6 +4,7 @@
  * painted, turned and kept by components/projectiles.ts. A missile has its nose at 0, 0 and its body to the left of
  * it, as its nose is what hits. What is round has its middle there.
  */
+import { FUNKY_HUES, funkyIndex } from "./components/fireFilm";
 
 export type Rgb = readonly [number, number, number];
 
@@ -311,9 +312,7 @@ function frog(length: number, r: number): Part[] {
   ];
 }
 
-const FUNKY = ["#ff3030", "#ff8a1f", "#ff2fd0", "#ffd23f", "#c040ff", "#ff5a9a"].map(rgb);
-
-/** A ball of small mirrors in the colours of the Funky Bomb. */
+/** A ball of small mirrors in the hues that the bombs of the Funky Bomb burn in. */
 const mirrorBall = (r: number): Part =>
   ball(r, ({ x, y, z }) => {
     const [row, column] = [
@@ -321,7 +320,7 @@ const mirrorBall = (r: number): Part =>
       Math.floor((Math.atan2(x, z) / Math.PI) * 7 + 20)
     ];
     const pick = chance(row, column);
-    const color = FUNKY[(row * 2 + column + Math.floor(pick * 2)) % FUNKY.length];
+    const color = FUNKY_HUES[funkyIndex(row * 2 + column + Math.floor(pick * 2))];
     const glint = chance(column, row + 7) > 0.8;
     return { color: glint ? mix(color, [255, 255, 255], 0.7) : color, gloss: 1.2, glow: glint ? 0.5 : 0.22 };
   });
@@ -569,7 +568,8 @@ export type Kind = "whole" | "warhead" | { part: number };
 /** The shape of a weapon in flight, or null for one that stays a point of light (the tracers) or does not fly. */
 export function shapeOf(weapon: string, kind: Kind = "whole"): Shape | null {
   if (typeof kind === "object") {
-    const color = FUNKY[kind.part % FUNKY.length];
+    // The hue of its explosion, so that it is seen which bomb went off where
+    const color = FUNKY_HUES[funkyIndex(kind.part)];
     return round(
       3.4,
       [

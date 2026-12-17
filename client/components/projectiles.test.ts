@@ -6,6 +6,8 @@ import { createRandom } from "../../shared/sim/random";
 import { launch, Shot, stepShots } from "../../shared/sim/shots";
 import { WEAPONS } from "../../shared/weapons";
 import { Shape, shapeOf } from "../projectileShapes";
+import { filmOf } from "./fire";
+import { FUNKY_HUES } from "./fireFilm";
 import {
   followFlights,
   GROWTH_MOST,
@@ -15,6 +17,7 @@ import {
   paintShape,
   pictureSize,
   PROJECTILE_SIZE,
+  shapeFor,
   tailOf
 } from "./projectiles";
 
@@ -101,6 +104,23 @@ describe("the shapes of the weapons in flight", () => {
     }
     expect(dirt[1].back).toBeGreaterThan(dirt[0].back * 1.2);
     expect(dirt[2].back).toBeGreaterThan(dirt[1].back * 1.2);
+  });
+
+  it("have the hue of its explosion for each bomb of a Funky Bomb, of up to ten (issue 383)", () => {
+    for (let part = 0; part < 10; part++) {
+      const shape = shapeFor("funky-bomb", { part }).shape!;
+      const hue = FUNKY_HUES[filmOf("funky", 0.3, part).hue];
+      expect(shape.light!.color, `bomb ${part}`).toEqual(hue);
+      // The ball itself too: of the four hues its own is the nearest to its colour
+      // (with the white of its band and its gleam taken away)
+      const strongest = (color: readonly number[]) => {
+        const least = Math.min(...color);
+        return color.map((value) => (value - least) / (Math.max(...color) - least));
+      };
+      const own = strongest(colorOf(shape));
+      const away = FUNKY_HUES.map((each) => Math.hypot(...strongest(each).map((value, c) => value - own[c])));
+      expect(FUNKY_HUES[away.indexOf(Math.min(...away))], `bomb ${part}`).toEqual(hue);
+    }
   });
 });
 
