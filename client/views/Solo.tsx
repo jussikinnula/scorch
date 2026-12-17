@@ -7,7 +7,6 @@ import TankPicker from "../components/TankPicker";
 import { TeamPicker } from "../components/TeamMark";
 import { loadTank, saveTank } from "../session";
 import AdBanner from "../components/AdBanner";
-import { takeTrialRound } from "../sound/radio";
 import { useMusic } from "../sound/sound";
 import { COMPUTER_KINDS, ComputerChoice, KIND_NAMES } from "../solo/aim";
 import {
@@ -77,23 +76,6 @@ export default function Solo() {
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   useEffect(() => () => current.current?.close(), []);
   useMusic("title", !match);
-
-  const start = () => {
-    current.current = createSoloMatch(wanted.current, kinds, {
-      tank,
-      ...computers,
-      ...(wanted.current.teams === "none" ? {} : { teams })
-    });
-    setAssignments(current.current.assignments());
-    setMatch(current.current);
-  };
-  // The trial of the sound of a speech bubble (issue 316) starts a round in which every tank talks each time it can
-  useEffect(() => {
-    if (!takeTrialRound()) return;
-    wanted.current = { ...wanted.current, talkingTanks: "all", talkProbability: 100 };
-    setSettings(wanted.current);
-    start();
-  }, []);
 
   const changeSettings = () => {
     current.current?.close();
@@ -211,7 +193,13 @@ export default function Solo() {
           event.preventDefault();
           if (current.current || uneven) return;
           saveTank(tank);
-          start();
+          current.current = createSoloMatch(wanted.current, kinds, {
+            tank,
+            ...computers,
+            ...(wanted.current.teams === "none" ? {} : { teams })
+          });
+          setAssignments(current.current.assignments());
+          setMatch(current.current);
         }}
       >
         <div className="setup__choices">

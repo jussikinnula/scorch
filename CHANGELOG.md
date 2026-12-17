@@ -12,6 +12,43 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.118.0 – 2026-12-17
+
+### Added
+
+- The leaderboard shows the tank of each player, and the one who leads has a golden plate and a halo of rays: everyone in a shared lead, and the whole team in a game of teams.
+- After a round you see what it changed: the sums count up, the rows glide to their new places, and each row tells how many places the player rose or fell and what the round gave it.
+- At the end of a game the winner is shown large in the halo: the tank of the player, or the emblem of the team.
+
+### Changed
+
+- The result of a round comes sooner, 0.8 seconds after its end, but not before the last explosion has been seen.
+- At the end of a game on a phone the buttons are in a tidy row, and the text is as large as the number of players leaves room for.
+
+### Fixed
+
+- In single player the list no longer says "You (you)".
+
+## 0.117.2 – 2026-12-17
+
+### Changed
+
+- Work under the hood: nothing new to see.
+
+## 0.117.1 – 2026-12-17
+
+### Fixed
+
+- On a phone held sideways Aim and More are as high as a thumb needs, and so are the guidance, the menu, Leave, the full screen and Say where the window has the room.
+- When your turn ends while you drive with the fuel on a phone, a press that comes a moment too late no longer changes the power of your next shot.
+- On the phone of a hotseat game the fuel is in the middle of its box, with room above the word.
+
+## 0.117.0 – 2026-12-17
+
+### Added
+
+- A speech bubble is heard: a radio opens its channel for a moment, with a little static and a short beep, when a tank talks and when a player says something. In a hotseat game it comes from the big screen.
+
 ## 0.116.10 – 2026-12-16
 
 ### Changed

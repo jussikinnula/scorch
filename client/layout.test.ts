@@ -165,7 +165,6 @@ describe("the menus of the guidance on a phone (#339)", () => {
   const BOTH = `@media (max-width: 600px) and (orientation: portrait),
   (orientation: landscape) and (max-height: 500px) and (min-width: 520px)`;
   const SIDEWAYS = "@media (orientation: landscape) and (max-height: 500px) and (min-width: 520px)";
-  const LOWEST = "@media (orientation: landscape) and (max-height: 345px) and (min-width: 520px)";
   const menu = ".controller.online .bar .guidance .weapon__select";
 
   it("have their text on one line, put in the middle by the padding and not by the browser", () => {
@@ -175,11 +174,9 @@ describe("the menus of the guidance on a phone (#339)", () => {
     expect(rule).toMatch(/white-space: nowrap;/);
     expect(rule).toMatch(/min-height: var\(--menu-height\);/);
     // Held sideways the height is another, and the padding follows it: none of its own, which put the text too high
-    for (const block of [SIDEWAYS, LOWEST]) {
-      const low = ruleIn(block, menu);
-      expect(low, block).toMatch(/--menu-height: [\d.]+rem;/);
-      expect(low, block).not.toMatch(/min-height:|padding:|padding-block:/);
-    }
+    const low = ruleIn(SIDEWAYS, menu);
+    expect(low).toMatch(/--menu-height: var\(--more-key\);/);
+    expect(low).not.toMatch(/min-height:|padding:|padding-block:/);
   });
 });
 
@@ -295,6 +292,45 @@ describe("a phone held sideways (#325)", () => {
     expect(ruleIn(SIDEWAYS, ".controller.online")).toMatch(/--touch: clamp\(2\.75rem, /);
   });
 
+  it("makes Aim and More as high as a thumb needs, and then the rows of More, as far as the window has room (#360)", () => {
+    const LOWER = "@media (orientation: landscape) and (max-height: 345px) and (min-width: 520px)";
+    const LOWEST = "@media (orientation: landscape) and (max-height: 325px) and (min-width: 600px)";
+    const bar = ".controller.online .bar";
+    expect(ruleIn(SIDEWAYS, ".controller.online .bar__pages > .button")).toMatch(/min-height: var\(--page-key\);/);
+    expect(ruleIn(SIDEWAYS, ".controller.online .bar__tools > .button")).toMatch(/min-height: var\(--more-key\);/);
+    expect(ruleIn(LOWEST, `${bar} :is(.bar__aim, .bar__aim > .gear) > .button--small`)).toMatch(
+      /min-height: var\(--more-key\);/
+    );
+    /** How high a kind of key is in a window, in px, by the sum in its rule: what is over the edge less the rest, shared. */
+    const height = (kind: "page" | "more", width: number, window: number, homeBar = 0) => {
+      const block = window <= 325 && width >= 600 ? LOWEST : window <= 345 ? LOWER : SIDEWAYS;
+      const sum = new RegExp(
+        `--${kind}-key: clamp\\(([\\d.]+)rem, \\(?var\\(--over-edge\\) - ([\\d.]+)rem(?:\\) / (\\d))?, ([\\d.]+)rem\\);`
+      ).exec(ruleIn(block, ".controller.online"))!;
+      expect(sum, `${block} ${kind}`).not.toBeNull();
+      const [least, rest, share, most] = [sum[1], sum[2], sum[3] ?? "1", sum[4]].map(Number);
+      return Math.min(16 * most, Math.max(16 * least, (window - Math.max(4, homeBar) - 16 * rest) / share));
+    };
+    for (const [width, window] of [
+      [568, 320],
+      [667, 375],
+      [740, 360],
+      [800, 390],
+      [844, 390],
+      [932, 430],
+      [956, 376],
+      [844, 330],
+      [800, 300]
+    ]) {
+      expect(height("page", width, window), `${width}x${window}`).toBe(44);
+      if (window >= 360) expect(height("more", width, window), `${width}x${window}`).toBeGreaterThanOrEqual(40);
+    }
+    // Over a home bar too, but for the lowest, where the page Aim would need a scroll for it
+    expect(height("page", 740, 360, 21)).toBe(44);
+    expect(height("page", 844, 330, 21)).toBeGreaterThanOrEqual(40);
+    expect(height("page", 800, 300, 21)).toBe(32);
+  });
+
   it("puts the field and the panel in the middle, with the right side clear of the notch", () => {
     expect(css.replace(/\s+/g, " ")).toContain(
       "grid-template-columns: minmax(0, 1fr) min(var(--solo-field-width), 100% - 11rem - var(--solo-right)) 11rem minmax(var(--solo-right), 1fr);"
@@ -399,6 +435,16 @@ describe("the phone of a hotseat game", () => {
     expect(keys[3]).toMatch(/min-height: 2\.75rem;/);
     expect(rule(`${playing} :is(.gear, .guidance__targets)`)).toMatch(/gap: 0\.5rem;/);
     expect(css).toMatch(/^\.controller--playing > \.button--small \{\s*display: block;\s*margin-top: 0\.5rem;/m);
+  });
+
+  it("has the word and the number of the fuel in the middle of a box as high as its arrows (#362)", () => {
+    const fuel = rule(`${playing} .move__fuel`);
+    expect(fuel).toMatch(/align-self: stretch;/);
+    expect(fuel).toMatch(/justify-content: center;/);
+    expect(fuel).toMatch(/line-height: 1;/);
+    // On the lowest phones the arrows are lower than the box, which keeps the height it had there: FIRE is under it
+    expect(fuel).toMatch(/min-height: 2\.25rem;/);
+    expect(rule(`${playing} .move__fuel .bar__digits`)).toMatch(/text-align: center;/);
   });
 
   it("gives the prompt of Auto Defense the whole width held sideways, as its parachute settings need (#357)", () => {

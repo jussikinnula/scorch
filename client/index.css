@@ -1725,6 +1725,21 @@ a.button {
   min-width: 2.75rem;
 }
 
+/* The fuel is as high as its arrows, with the word and the number in the middle of it: the word was tight against its
+   upper edge (#362). The lines are no higher than their letters, so that the lowest phones have the air too, and the
+   word, with the smaller letters, has the rest of it above */
+.controller--playing .move__fuel {
+  align-self: stretch;
+  justify-content: center;
+  min-height: 2.25rem;
+  padding-top: 1px;
+  line-height: 1;
+}
+
+.controller--playing .move__fuel .bar__digits {
+  text-align: center;
+}
+
 /* That is more than a small phone has room for. The key that ends the turn never scrolls away: it stays at the lower
    edge, and the rest scrolls behind it until its own place is reached (#336) */
 .controller--playing .fire {
@@ -4784,6 +4799,13 @@ select option,
 @media (orientation: landscape) and (max-height: 500px) and (min-width: 520px) {
   .controller.online {
     --touch: clamp(2.75rem, 11.5dvh, 3rem);
+    /* What is left of the height over the edge under Aim and More, or over the home bar */
+    --over-edge: calc(100dvh - max(0.25rem, env(safe-area-inset-bottom)));
+    /* The keys that are not among the first of a shot are as high as the window has room for, up to 44 px (#360): Aim
+       and More first, which are pressed in nearly every turn, and then the rows of More that share what is left. What is
+       taken off is the height of all the rest of the panel with everything owned, a shield up and a target to choose */
+    --page-key: clamp(2rem, var(--over-edge) - 18.0625rem, 2.75rem);
+    --more-key: clamp(2.125rem, (var(--over-edge) - 14.3125rem) / 3, 2.75rem);
   }
 
   .controller.online .bar {
@@ -4971,13 +4993,17 @@ select option,
   .controller.online .bar :is(.bar__aim, .bar__aim > .gear, .bar__tools) > .button--small,
   .controller.online .bar__tools > .button,
   .controller.online .bar__pages > .button {
-    min-height: 2.125rem;
+    min-height: var(--more-key);
     padding: 0.15rem 0.25rem;
     font-size: 0.875rem;
   }
 
+  .controller.online .bar__pages > .button {
+    min-height: var(--page-key);
+  }
+
   .controller.online .bar .guidance .weapon__select {
-    --menu-height: 2.125rem;
+    --menu-height: var(--more-key);
     padding-inline: 0.25rem;
     font-size: 0.8125rem;
   }
@@ -5025,23 +5051,26 @@ select option,
 
 /* On the lowest phones the rows are closer together, so that the guidance and its target fit with the rest */
 @media (orientation: landscape) and (max-height: 345px) and (min-width: 520px) {
+  .controller.online {
+    --page-key: clamp(2rem, var(--over-edge) - 16.8125rem, 2.75rem);
+    --more-key: clamp(2rem, (var(--over-edge) - 13.8125rem) / 3, 2.75rem);
+  }
+
   .controller.online .bar {
     gap: 0.1875rem;
     padding-block: max(0.1875rem, env(safe-area-inset-top)) 0;
   }
 
-  .controller.online .bar :is(.bar__aim, .bar__aim > .gear, .bar__tools) > .button--small,
-  .controller.online .bar__tools > .button,
-  .controller.online .bar__pages > .button {
-    min-height: 2rem;
-  }
-
-  .controller.online .bar .guidance .weapon__select {
-    --menu-height: 2rem;
+  .controller.online .bar > .bar__status {
+    line-height: 1;
   }
 
   .controller.online .bar .fire {
-    min-height: 3.125rem;
+    min-height: 3rem;
+  }
+
+  .controller.online .bar__pages {
+    padding-top: 0.1875rem;
   }
 }
 
@@ -5049,12 +5078,14 @@ select option,
    turn, the weapon and FIRE give up what they can, and what is held or pressed often is still 44 px (#355). Not on one
    of 568x320, which has neither and where everything fits */
 @media (orientation: landscape) and (max-height: 325px) and (min-width: 600px) {
-  .controller.online .bar {
-    gap: 0.125rem;
+  .controller.online {
+    --page-key: clamp(2rem, var(--over-edge) - 15.4375rem, 2.75rem);
+    /* The Inventory is one of them here */
+    --more-key: clamp(2rem, (var(--over-edge) - 10.375rem) / 4, 2.75rem);
   }
 
-  .controller.online .bar > .bar__status {
-    line-height: 1;
+  .controller.online .bar {
+    gap: 0.125rem;
   }
 
   /* Two lines of its smaller text and the padding */
@@ -7660,10 +7691,10 @@ body {
   }
 }
 
-/* The lowest of them, with a home bar under the keys of the pages, have no room for it (#355) */
+/* The lowest of them, with a home bar under the keys of the pages, have no room for it (#355): as high as the others */
 @media (orientation: landscape) and (max-height: 325px) and (min-width: 600px) {
   .controller.online .bar :is(.bar__aim, .bar__aim > .gear) > .button--small {
-    min-height: 2rem;
+    min-height: var(--more-key);
   }
 }
 

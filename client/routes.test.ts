@@ -60,6 +60,8 @@ describe("the routes", () => {
     expect(parseRoute("#/online/new/extra")).toEqual({ view: "home" });
     expect(parseRoute("#/screen/abc/extra")).toEqual({ view: "home" });
     expect(parseRoute("#/unknown/abc")).toEqual({ view: "home" });
+    // The trial of the sound of a speech bubble (issue 316), which is over
+    expect(parseRoute("#/bubble-sounds")).toEqual({ view: "home" });
     expect(parseRoute("#/join/<script>")).toEqual({ view: "home" });
   });
 
@@ -72,7 +74,6 @@ describe("the routes", () => {
       { view: "solo" },
       { view: "changelog" },
       { view: "privacy" },
-      { view: "bubble-sounds" },
       { view: "screen", room: "abc" },
       { view: "play", room: "abc" },
       { view: "controller", room: "abc" },

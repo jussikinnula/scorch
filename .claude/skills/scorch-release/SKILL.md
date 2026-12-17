@@ -11,7 +11,7 @@ The versions are counted from 0.1.0, which is everything made before 4 December 
 
 ## When to do this
 
-Last, when the branch is ready to be merged. While a branch is worked on, leave the version and the changelog alone: the number depends on everything the branch ends up changing, and another branch may take the next number in between.
+Last, when the turn of the branch to be merged has come. When several pull requests are open, only the next one to be merged is brought up to date and gets a version (see "Several pull requests at once" in `AGENTS.md`). While a branch is worked on, leave the version and the changelog alone: the number depends on everything the branch ends up changing, and another branch may take the next number in between.
 
 1. Bring the branch up to date with `main` first (Jussi does the git part; ask him if it is not).
 2. Read the version of `main`: `git show origin/main:package.json | grep '"version"'`. The new version is counted from that, not from what the branch has.
