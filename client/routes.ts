@@ -18,6 +18,8 @@ export type Route =
    * linked from anywhere. The choice is in the address, e.g. #/leaderboard/211013 (client/leaderboardTrial.ts).
    */
   | { view: "leaderboard"; choice?: string; stage?: boolean }
+  /** A trial of the sound of a speech bubble (issue 316). Not linked from anywhere. */
+  | { view: "bubble-sounds" }
   /** The lobby of the online games: the public games that wait for players, and the way to a new one. */
   | { view: "online" }
   /** Setting up a new online game. */
@@ -45,6 +47,7 @@ export function parseRoute(hash: string): Route {
   if (view === "leaderboard" && rest.length === 0 && /^s?\d*$/.test(id ?? "")) {
     return { view: "leaderboard", choice: (id ?? "").replace("s", ""), stage: (id ?? "").startsWith("s") };
   }
+  if (view === "bubble-sounds" && !id && rest.length === 0) return { view: "bubble-sounds" };
   if (view === "hotseat" && !id && rest.length === 0) return { view: "hotseat" };
   if (view === "online" && rest.length === 0) {
     if (id === undefined || id === "") return { view: "online" };
@@ -68,6 +71,7 @@ export function toHash(route: Route): string {
   if (route.view === "leaderboard") {
     return `#/leaderboard${route.choice || route.stage ? `/${route.stage ? "s" : ""}${route.choice ?? ""}` : ""}`;
   }
+  if (route.view === "bubble-sounds") return "#/bubble-sounds";
   if (route.view === "online") return "#/online";
   if (route.view === "new") return "#/online/new";
   if (route.view === "hotseat") return "#/hotseat";
