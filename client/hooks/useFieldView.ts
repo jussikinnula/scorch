@@ -6,6 +6,7 @@ import { TANK_HEIGHT } from "../../shared/sim/field";
 import { hasCeiling } from "../../shared/sim/terrain";
 import { findWeapon } from "../../shared/weapons";
 import { dropPartTraces, eraseTraces, extendPartTrace, noAction, Trace } from "../components/Field";
+import { struckBy } from "../components/electric";
 import { effects, soundSettings } from "../sound/sound";
 import {
   absorbed,
@@ -186,8 +187,11 @@ export function useFieldView(api: Api, room: string) {
       });
       if (weapon !== "lightning") wentOff.current++;
       blasted.current = true;
-      if (weapon === "lightning") effects.thunder();
-      else effects.zap();
+      if (weapon === "lightning") {
+        effects.thunder();
+        // A tank that it struck crackles after it
+        if (struckBy(message, fieldNow.current?.tanks ?? [])) effects.struck();
+      } else effects.zap();
     } else if (message.type === "burn") {
       // What still spreads is told again and again: the latest telling is all of it
       const { id, x, depths, weapon } = message;

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { canMove, PLAYER_TANK_TYPES } from "../../shared/protocol";
 import { drawApart, jitter } from "./chance";
+import { CRACKLE_AFTER } from "./crackle";
 import { Effects, EFFECTS_VOLUME, shieldPitch } from "./effects";
 import type { Bus } from "./mixer";
 
@@ -105,6 +106,7 @@ describe("the sound effects", () => {
     effects.launch("shot");
     effects.fall(0.5);
     effects.thunder();
+    effects.struck();
     effects.setFlightTone(true);
     effects.flight(440);
     effects.explode(40);
@@ -231,6 +233,19 @@ describe("the sound effects", () => {
     expect(way.map(({ gain }) => gain.value)).toContain(EFFECTS_VOLUME);
   });
 
+  it("let a tank that lightning struck crackle three times, after the crack of the thunder and for under a second", () => {
+    const effects = new Effects();
+    effects.setEnabled(true);
+    effects.struck();
+    const zaps = FakeContext.sources.map((source) => [source.start.mock.calls[0][0] as number, stopsAt(source)]);
+    expect(zaps).toHaveLength(3);
+    expect(zaps[0][0]).toBeCloseTo(10 + CRACKLE_AFTER);
+    const lengths = zaps.map(([from, to]) => to - from);
+    expect(lengths[0]).toBeGreaterThan(lengths[1]);
+    expect(lengths[1]).toBeGreaterThan(lengths[2]);
+    for (const [, to] of zaps) expect(to).toBeLessThan(11);
+  });
+
   it("make the same sound once for what happens to many at once, and again a moment later", () => {
     const effects = new Effects();
     effects.setEnabled(true);
@@ -255,7 +270,8 @@ describe("the sound effects", () => {
       () => effects.battery(),
       () => effects.bounce(),
       () => effects.push(),
-      () => effects.thunder()
+      () => effects.thunder(),
+      () => effects.struck()
     ]) {
       make();
       const made = FakeContext.oscillators.length;

@@ -18,7 +18,6 @@ import { findAccessory } from "../../shared/accessories";
 import { FIELD_WIDTH, TANK_HEIGHT, TURRET_LENGTH, widthOf } from "../../shared/sim/field";
 import {
   BURN_TIME,
-  DEATH_BEAM,
   DEATH_BEAM_TIME,
   EXPLOSION_GROWTH,
   explosionTime,
@@ -71,6 +70,8 @@ import {
   TEXT_SIZE,
   Wanted
 } from "./fieldText";
+import { drawStruck, followStruck, Struck } from "./electric";
+import { BEAM_LINGER, drawPlasmaBeam } from "./plasmaBeam";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
 import { hash } from "./dirtTexture";
 import { drawBurnt, groundPicture, pictureScale } from "./groundPicture";
@@ -1950,13 +1951,6 @@ export function tracePoints(trace: Pick<Trace, "points" | "told">, flying: { x: 
 
 /** How long a beam is shown, in milliseconds. */
 export const BEAM_TIME = 450;
-/** The stripes of that beam, from the edge to the middle, as it flickers in the original: light blue and white. */
-const DEATH_BEAM_LOOKS = [
-  ["#5050e8", "#a0a0ff", "#ffffff"],
-  ["#7878ff", "#d0d0ff", "#a0a0ff"],
-  ["#a0a0ff", "#ffffff", "#e8e8ff"]
-];
-
 /**
  * Until when the explosions that went off are seen, or the last of them was, on the clock of performance.now(): the
  * balls, the beams and the flames, and the tanks that the field blows up by itself. Not the smoke and the embers they
@@ -1969,17 +1963,6 @@ export const explosionsUntil = (action: Action, scale: ExplosionScale = "normal"
     ...action.beams.map((beam) => beam.at + beamTime(beam)),
     ...action.burns.map((burn) => burn.at + BURN_TIME)
   );
-
-function drawDeathBeam(context: CanvasRenderingContext2D, beam: Action["beams"][number], now: number) {
-  const look = DEATH_BEAM_LOOKS[Math.floor((now - beam.at) / 60) % DEATH_BEAM_LOOKS.length];
-  const top = Math.min(beam.y1, beam.y2);
-  const height = Math.abs(beam.y2 - beam.y1);
-  look.forEach((color, stripe) => {
-    const half = DEATH_BEAM * (1 - stripe / look.length);
-    context.fillStyle = color;
-    context.fillRect(beam.x1 - half, top, 2 * half, height);
-  });
-}
 
 /**
  * How long a strike of lightning is shown, in milliseconds. Our own value: in the original it was on
@@ -1998,14 +1981,16 @@ function drawBeams(
   context: CanvasRenderingContext2D,
   action: Action,
   now: number,
-  field: { width: number; height: number },
+  field: { width: number; height: number; terrain: Terrain },
   pixel: number,
   soft: boolean
 ) {
-  action.beams = action.beams.filter((beam) => now - beam.at < beamTime(beam));
+  // The shaft of a death beam glows for a moment after the beam: nothing waits for that (explosionsUntil)
+  action.beams = action.beams.filter((beam) => now - beam.at < beamTime(beam) + (beam.death ? BEAM_LINGER : 0));
   for (const beam of action.beams) {
     if (beam.death) {
-      drawDeathBeam(context, beam, now);
+      // A tube of plasma, whose shaft glows for a moment after it (issue 376)
+      drawPlasmaBeam(context, beam, now - beam.at, field, pixel, soft);
       continue;
     }
     if (beam.lightning) {
@@ -2433,6 +2418,9 @@ export default function Field({
   const drawnAt = useRef(performance.now());
   // The tanks that were destroyed, of which round they are and when they were last followed (issue 299)
   const dead = useRef<{ seed?: number; at: number; tanks: Map<number, Dead> }>({ at: 0, tanks: new Map() });
+  // The tanks that lightning struck a moment ago, and the bolts that were looked at for it
+  const struck = useRef<Struck[]>([]);
+  const struckSeen = useRef(new WeakSet<object>());
   // The flash of a nuke that is shown, or was last shown
   const flashed = useRef<Flash | null>(null);
   // Where the names and the speech bubbles of a small field are
@@ -2726,6 +2714,15 @@ export default function Field({
       if (action) {
         drawBurns(context, action, field.terrain, field.height, now, hasCeiling(field), soft);
         drawBeams(context, action, now, field, 1 / layout.scale, soft);
+        // A tank that lightning struck glows and crackles for a moment (issue 377)
+        struck.current = followStruck(struck.current, struckSeen.current, action.beams, field.tanks, now);
+        for (const strike of struck.current) {
+          const tank = seen.tanks.find(({ id }) => id === strike.id);
+          if (!tank || isWreck(gone.tanks.get(tank.id), now)) continue;
+          const look = shieldLook(tank);
+          const ring = tank.shield > 0 && look.shape === "ring" ? shieldRing(tank, look, field.terrain) : null;
+          drawStruck(context, { tank, type: typeOf(tank.id), ring }, strike, now - strike.at, 1 / layout.scale, soft);
+        }
         drawAction(
           context,
           action,

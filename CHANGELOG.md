@@ -12,6 +12,16 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.121.0 – 2026-12-17
+
+### Added
+
+- A tank that lightning strikes glows along its edges and crackles for about a second, with arcs that run along the ring of its shield, and the crackle is heard after the thunder.
+
+### Changed
+
+- The blue beam of a destroyed tank is a tube of plasma: two strands wind around a white-hot core, red sparks fly from the dirt it burns through, and the edges of its shaft glow for a moment after it.
+
 ## 0.120.0 – 2026-12-17
 
 ### Added

@@ -338,7 +338,7 @@ export interface BoltLine {
 }
 
 /** A jagged line from one point to another: each piece's middle moved aside by chance, again and again. */
-function jagged(random: () => number, from: Point, to: Point, rough: number, depth: number): Point[] {
+export function jagged(random: () => number, from: Point, to: Point, rough: number, depth: number): Point[] {
   let points = [from, to];
   for (let pass = 0; pass < depth; pass++) {
     const next: Point[] = [points[0]];
