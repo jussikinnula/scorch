@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { BURNS, filmPixels, FireKind, FUNKY_HUES, Picture, REACH, Rgb, shapeOf, smokeOf } from "./fireFilm";
+import {
+  BURNS,
+  DyeId,
+  DYES,
+  filmPixels,
+  FireKind,
+  FUNKY_HUES,
+  Picture,
+  REACH,
+  Rgb,
+  shapeOf,
+  smokeOf
+} from "./fireFilm";
 
 const KINDS: FireKind[] = ["plain", "funky", "nuke"];
 const SMOKE: Rgb = [90, 84, 80];
@@ -77,5 +89,26 @@ describe("the films of the fires (issue 301)", () => {
     expect(late[1][2]).toBeGreaterThan(late[1][1] * 2);
     const plain = mean(filmPixels(picture({ frame: 20 })));
     expect(Math.max(...plain) - Math.min(...plain)).toBeLessThan(30);
+  });
+});
+
+describe("the looks of the trial of the hues of a Funky Bomb (issue 383)", () => {
+  const frames = [2, 6, 10, 14, 18];
+  const light = ([red, green, blue]: number[]) => 0.299 * red + 0.587 * green + 0.114 * blue;
+
+  it("burn no brighter than now at their brightest, and are never white", () => {
+    const brightest = (dye?: DyeId) =>
+      Math.max(
+        ...FUNKY_HUES.flatMap((_, hue) =>
+          frames.map((frame) => light(mean(filmPixels(picture({ kind: "funky", hue, film: hue % 2, frame, dye })))))
+        )
+      );
+    const now = brightest();
+    for (const dye of Object.keys(DYES) as DyeId[]) expect(brightest(dye)).toBeLessThanOrEqual(now);
+  });
+
+  it("change only the bombs of a Funky Bomb", () => {
+    for (const kind of ["plain", "nuke"] as const)
+      expect(filmPixels(picture({ kind, dye: "tinted" }))).toEqual(filmPixels(picture({ kind })));
   });
 });

@@ -1,0 +1,155 @@
+/* The trial of the hues of a Funky Bomb (issue 383, the page #/funky). Loaded only with that page: every rule is
+   under .funky, so the game does not change. */
+
+.funky {
+  align-self: center;
+  width: 100%;
+  max-width: 120rem;
+  margin: 0 auto;
+  padding: 0 0.5rem 4rem;
+}
+
+.funky > h2 {
+  margin: 0 0 0.5rem;
+  color: #e8a020;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.funky__note,
+.funky__about {
+  max-width: 60rem;
+  margin: 0 0 0.75rem;
+  color: var(--dim);
+  line-height: 1.5;
+}
+
+.funky__about {
+  margin-top: 1rem;
+  padding-left: 1.2rem;
+}
+
+.funky__about strong {
+  color: var(--text);
+  font-weight: 400;
+}
+
+.funky__controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0.75rem 0;
+}
+
+.funky__choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.funky__label {
+  min-width: 4.5rem;
+  color: var(--dim);
+}
+
+.funky__button {
+  padding: 0.25rem 0.65rem;
+  border: 1px solid var(--dim);
+  border-radius: 0.3rem;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.funky__button--on {
+  border-color: #e8a020;
+  background: #e8a020;
+  color: #000;
+}
+
+.funky__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-right: 0.6rem;
+}
+
+.funky__rate {
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.funky__panes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 34rem), 1fr));
+  gap: 0.75rem;
+}
+
+.funky__pane {
+  margin: 0;
+}
+
+.funky__pane figcaption {
+  margin-bottom: 0.25rem;
+  color: var(--text);
+}
+
+/* A pane shows the whole field, or the part of it around the shot with the field larger than the pane */
+.funky__window {
+  overflow: hidden;
+  border-radius: 0.5rem;
+}
+
+.funky__field .field--boxed {
+  display: block;
+  aspect-ratio: var(--shape);
+  border-radius: 0;
+}
+
+.funky__over {
+  position: fixed;
+  z-index: 11;
+  bottom: 0.5rem;
+  left: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  align-items: flex-start;
+  color: #fff;
+  text-shadow: 0 0 3px #000;
+}
+
+.funky__over .funky__label,
+.funky__over .funky__rate {
+  color: #fff;
+}
+
+.funky__over .funky__button:not(.funky__button--on) {
+  background: rgb(0 0 0 / 60%);
+  color: #fff;
+}
+
+/* As wide as a phone held upright shows the field */
+.funky__panes--phone {
+  grid-template-columns: repeat(auto-fill, minmax(0, 23rem));
+}
+
+.funky__pane figcaption .funky__button {
+  margin-left: 0.5rem;
+  padding: 0 0.5rem;
+  font-size: 0.85em;
+}
+
+.funky__moments {
+  margin: 0 0 0.75rem;
+}
+
+.funky__strip {
+  display: block;
+  width: 100%;
+  max-width: 90rem;
+  border-radius: 0.5rem;
+}

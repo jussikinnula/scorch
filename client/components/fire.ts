@@ -10,6 +10,7 @@ import type { FilmMessage } from "./film.worker";
 import {
   chance,
   clamp,
+  DyeId,
   filmPixels,
   FILMS,
   fireColor,
@@ -35,7 +36,8 @@ const filmSize = (pixels: number) =>
   FILM_SIZES.find((each) => each * 1.6 >= pixels) ?? FILM_SIZES[FILM_SIZES.length - 1];
 
 const films = new Map<string, HTMLCanvasElement>();
-const keyOf = ({ kind, hue, film, frame, size, smoke }: Picture) => [kind, hue, film, frame, size, ...smoke].join("|");
+const keyOf = ({ kind, hue, film, frame, size, smoke, dye }: Picture) =>
+  [kind, hue, film, frame, size, ...smoke, dye ?? ""].join("|");
 
 /** Keeps a picture, from its pixels or from what makes them. */
 function keep(picture: Picture, pixels: () => Uint8ClampedArray<ArrayBuffer>) {
@@ -59,15 +61,19 @@ export function filmOf(kind: FireKind, seed: number, part: number) {
 }
 
 /** The pictures of the explosions that can come, the first to be made first. Each is there once. */
-export function picturesFor(balls: { kind: FireKind; radius: number }[], smoke: Rgb, scale: number): Picture[] {
+export function picturesFor(
+  balls: { kind: FireKind; radius: number; dye?: DyeId }[],
+  smoke: Rgb,
+  scale: number
+): Picture[] {
   const wanted = new Map<string, Picture>();
-  for (const { kind, radius } of balls) {
+  for (const { kind, radius, dye } of balls) {
     const size = filmSize(2 * REACH * radius * scale);
     for (let film = 0; film < FILMS; film++)
       for (let frame = 0; frame < FRAMES; frame++)
         for (let hue = 0; hue < (kind === "funky" ? FUNKY_HUES.length : 1); hue++) {
           if (kind === "funky" && hue % FILMS !== film) continue;
-          const picture = { kind, hue, film, frame, size, smoke };
+          const picture = { kind, hue, film, frame, size, smoke, dye };
           wanted.set(keyOf(picture), picture);
         }
   }
@@ -81,7 +87,7 @@ export function picturesFor(balls: { kind: FireKind; radius: number }[], smoke: 
  *
  * @param scale Pixels of the screen for a pixel of the field: how fine the pictures have to be.
  */
-export function prepareFilms(balls: { kind: FireKind; radius: number }[], smoke: Rgb, scale: number) {
+export function prepareFilms(balls: { kind: FireKind; radius: number; dye?: DyeId }[], smoke: Rgb, scale: number) {
   const wanted = picturesFor(balls, smoke, scale);
   const keys = new Set(wanted.map(keyOf));
   for (const key of films.keys()) if (!keys.has(key)) films.delete(key);
@@ -149,14 +155,15 @@ export function drawFire(
   pixel: number,
   soft: boolean,
   smoke: Rgb,
-  wisp = 0
+  wisp = 0,
+  dye?: DyeId
 ) {
   const { x, y, radius, full, margin, age, seed, part } = ball;
   const half = REACH * (radius + margin) * (1 + 0.16 * wisp);
   const size = filmSize((2 * REACH * full) / pixel);
   const at = filmTime(age, soft) * (FRAMES - 1);
   const frame = Math.min(FRAMES - 1, Math.floor(at));
-  const picture = { kind, ...filmOf(kind, seed, part), size, smoke };
+  const picture = { kind, ...filmOf(kind, seed, part), size, smoke, dye: kind === "funky" ? dye : undefined };
   const first = pictureOf({ ...picture, frame });
   const next = frame + 1 < FRAMES ? pictureOf({ ...picture, frame: frame + 1 }) : null;
   const fade = (soft ? 1 - 0.5 * rise(age, 0.75, 1) : 1) * (1 - wisp) ** 1.6;
