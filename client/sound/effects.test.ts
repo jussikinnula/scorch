@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { canMove, PLAYER_TANK_TYPES } from "../../shared/protocol";
 import { drawApart, jitter } from "./chance";
-import { Effects, shieldPitch } from "./effects";
+import { Effects, EFFECTS_VOLUME, shieldPitch } from "./effects";
+import type { Bus } from "./mixer";
 
 /** A value of a node of the sound, which only remembers what it was told. */
 const param = () => ({
@@ -118,6 +119,7 @@ describe("the sound effects", () => {
     effects.battery();
     effects.tankBlows({ ball: true, plates: 2, turret: true, seen: false });
     effects.partLands({ turret: true, size: 1, hard: 1, first: true });
+    effects.bubble();
     expect(FakeContext.oscillators).toHaveLength(0);
     expect(FakeContext.sources).toHaveLength(0);
   });
@@ -185,6 +187,48 @@ describe("the sound effects", () => {
     clock += 60;
     expect(second).toBeLessThan(alone);
     expect(land().level).toBeLessThan(second);
+  });
+
+  it("open a radio channel for each speech bubble, one for those at once, and softer the more there are", () => {
+    const effects = new Effects();
+    effects.setEnabled(true);
+    const say = () => {
+      const [gains, beeps] = [FakeContext.gains.length, FakeContext.oscillators.length];
+      effects.bubble();
+      return { beeps: FakeContext.oscillators.length - beeps, level: FakeContext.gains[gains]?.gain.value };
+    };
+    // The first makes what the effects are made with too. It is static that a beep ends
+    expect(say().beeps).toBe(1);
+    expect(FakeContext.sources).toHaveLength(1);
+    const [beep] = FakeContext.oscillators;
+    expect(beep.start.mock.calls[0][0]).toBeGreaterThan(FakeContext.sources[0].start.mock.calls[0][0] as number);
+    expect(stopsAt(beep)).toBeLessThan(10.3);
+    expect(say().beeps).toBe(0);
+    clock += 1000;
+    const alone = say();
+    expect(alone.beeps).toBe(1);
+    clock += 250;
+    const second = say();
+    expect(second.level).toBeLessThan(alone.level);
+    clock += 250;
+    expect(say().level).toBeLessThan(second.level);
+    // And as loud as ever once it has been quiet for a moment
+    clock += 1000;
+    expect(say()).toEqual(alone);
+  });
+
+  it("play a speech bubble through the volume of the effects and the master bus of the device", () => {
+    const context = new FakeContext();
+    const input = node();
+    const effects = new Effects(() => ({ context, input }) as unknown as Bus);
+    effects.setEnabled(true);
+    effects.bubble();
+    const way: FakeNode[] = [FakeContext.oscillators[0]];
+    while (way[way.length - 1].connect.mock.calls.length > 0) {
+      way.push(way[way.length - 1].connect.mock.calls[0][0] as FakeNode);
+    }
+    expect(way[way.length - 1]).toBe(input);
+    expect(way.map(({ gain }) => gain.value)).toContain(EFFECTS_VOLUME);
   });
 
   it("make the same sound once for what happens to many at once, and again a moment later", () => {

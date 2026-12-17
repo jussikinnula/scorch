@@ -2,12 +2,13 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import React from "react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { ClientMessage, defaultSettings, PlayerInfo, RoomState, ServerMessage } from "../../shared/protocol";
 import { PLAYER_COLORS } from "../colors";
 import { Api } from "../hooks/useApiConnection";
 import { savePlayerKey } from "../session";
+import { effects } from "../sound/sound";
 import Controller from "./Controller";
 
 const ads = vi.hoisted(() => ({ afterShop: vi.fn() }));
@@ -649,8 +650,17 @@ describe("the time of one's own turn while a list covers the bar (issue 265)", (
         parachutes: { deployed: true, threshold: 5 }
       });
     });
-    return { sent, vibrate };
+    return { sent, vibrate, tell };
   };
+
+  it("is silent on the phone of a hotseat game when its player says something: the big screen is heard", () => {
+    const bubble = vi.spyOn(effects, "bubble");
+    const { tell } = round("hotseat", 0);
+    act(() => tell({ type: "say", id: 0, text: "Catch!" }));
+    expect(document.body).toHaveTextContent("Catch!");
+    expect(bubble).not.toHaveBeenCalled();
+    bubble.mockRestore();
+  });
 
   it("shows the time left at the top of the open weapon list, and warns in red in the last ten seconds", () => {
     for (const mode of ["online", "hotseat"] as const) {
@@ -797,6 +807,39 @@ describe("the two pages of the controls on a phone held sideways (#325)", () => 
     expect(more()).toBe(true);
     open(/^Aim$/);
     expect(more()).toBe(false);
+  });
+
+  it("takes no press on the steps of the aim just after the panel has turned back by itself (#361)", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    const { more, open, turnOf, sent } = round(undefined, { missile: 5, fuel: 10 });
+    const power = () => screen.getByRole("status", { name: "Power value" }).textContent;
+    const aims = () => sent.filter((message) => message.type === "aim").length;
+    open(/^More$/);
+    open(/^Move right$/);
+    turnOf(1);
+    expect(more()).toBe(false);
+    // The arrow of the fuel was where + of the power is now, and the one who drives presses on
+    open(/^More power$/);
+    act(() => void vi.advanceTimersByTime(800));
+    open(/^More power$/);
+    open(/^Turn the turret left$/);
+    expect(power()).toBe("500");
+    expect(aims()).toBe(0);
+    // And after it the aim is changed while the other plays, as before
+    act(() => void vi.advanceTimersByTime(300));
+    open(/^More power$/);
+    expect(power()).toBe("505");
+    // One who had the page of the aim open all the time is not held up
+    turnOf(0);
+    turnOf(1);
+    open(/^More power$/);
+    expect(power()).toBe("510");
+    // Nor one who turns the page back on purpose
+    open(/^More$/);
+    open(/^Aim$/);
+    open(/^More power$/);
+    expect(power()).toBe("515");
   });
 
   it("keeps the inventory open when the page turns under it", () => {

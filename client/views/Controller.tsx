@@ -57,6 +57,14 @@ const DESTROYED_NOTE_TIME = 4000;
  */
 const AFTER_DONE_TIME = 500;
 
+/**
+ * For how long the steps of the aim take no press after the panel has gone back to them by itself, in milliseconds: they
+ * come to the place of the arrows of the fuel, and one who was driving when the turn ended would change the power of the
+ * next shot unnoticed (issue 361). A value of our own: the time to see that the tank has stopped and that the panel is
+ * another one. It is longer than AFTER_DONE_TIME, as it is not only for a tap that is already on its way.
+ */
+const AFTER_TURN_BACK_TIME = 1000;
+
 interface Props {
   api: Api;
   room: string;
@@ -160,9 +168,19 @@ export default function Controller({
   // back by itself when the turn of the player is over, and with a new round. Not when the turn begins: a key would
   // come under the finger of a player who is choosing something on the other page
   const [more, setMore] = useState(false);
+  // The moment after the panel has turned back by itself (AFTER_TURN_BACK_TIME). Set together with the page, so that the
+  // steps of the aim are never drawn as ones that take a press before it
+  const [turnedBack, setTurnedBack] = useState(false);
   useEffect(() => {
-    if (!acting) setMore(false);
+    if (acting) return;
+    setMore(false);
+    if (more) setTurnedBack(true);
   }, [acting, state?.round]);
+  useEffect(() => {
+    if (!turnedBack) return;
+    const timer = window.setTimeout(() => setTurnedBack(false), AFTER_TURN_BACK_TIME);
+    return () => window.clearTimeout(timer);
+  }, [turnedBack]);
   const defending = defense !== null && self !== null && defense.owners.includes(self) && !defense.done.includes(self);
   // The moment after the fire button has been Done (AFTER_DONE_TIME). It is set while drawing and not in an effect, so
   // that the button is never drawn as one that fires before it
@@ -765,7 +783,7 @@ export default function Controller({
                 angle={aim.angle}
                 power={aim.power}
                 maxPower={energy * 10}
-                disabled={energy <= 0 || result !== null || amReady || offline}
+                disabled={energy <= 0 || result !== null || amReady || offline || turnedBack}
                 onChange={changeAim}
               />
               {weapons && (
