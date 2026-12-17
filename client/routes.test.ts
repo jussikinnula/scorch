@@ -14,7 +14,6 @@ describe("the routes", () => {
     expect(parseRoute("#/changelog")).toEqual({ view: "changelog" });
     expect(parseRoute("#/privacy")).toEqual({ view: "privacy" });
     expect(parseRoute("#/symbols")).toEqual({ view: "symbols" });
-    expect(parseRoute("#/projectiles")).toEqual({ view: "projectiles" });
     expect(parseRoute("#/screen/abc")).toEqual({ view: "screen", room: "abc" });
     expect(parseRoute("#/play/abc")).toEqual({ view: "play", room: "abc" });
     expect(parseRoute("#/controller/abc")).toEqual({ view: "controller", room: "abc" });
@@ -56,6 +55,8 @@ describe("the routes", () => {
     expect(parseRoute("#/parachutes")).toEqual({ view: "home" });
     // Nor is that of the sounds of a tank that blows up (issue 315): the one that was chosen is in the game
     expect(parseRoute("#/tank-sounds")).toEqual({ view: "home" });
+    // Nor is the trial page of the weapons in flight (issue 374): their pictures are in the game
+    expect(parseRoute("#/projectiles")).toEqual({ view: "home" });
     expect(parseRoute("#/online/old")).toEqual({ view: "home" });
     expect(parseRoute("#/changelog/1.0.0")).toEqual({ view: "home" });
     expect(parseRoute("#/online/new/extra")).toEqual({ view: "home" });
@@ -75,7 +76,6 @@ describe("the routes", () => {
       { view: "solo" },
       { view: "changelog" },
       { view: "privacy" },
-      { view: "projectiles" },
       { view: "screen", room: "abc" },
       { view: "play", room: "abc" },
       { view: "controller", room: "abc" },

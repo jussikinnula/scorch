@@ -4,25 +4,9 @@
  * only placed. Which way a projectile flies is worked out from the places it was told at; the flight, the hit and the
  * damage know nothing of this.
  */
-import { SHOTS_INTERVAL, ShotState } from "../../shared/protocol";
+import { BombIcon, SHOTS_INTERVAL, ShotState } from "../../shared/protocol";
 import { findWeapon } from "../../shared/weapons";
-import { FINE_ICONS } from "../fineIcons";
-import { CASE, Humour, Rgb, Shape, shapeOf, ShapeOptions, Surface } from "../projectileShapes";
-
-/** How the shapes are painted: as lit metal, as a drawing with an edge, or as the icons of the shop. */
-export type ProjectileStyle = "metal" | "drawn" | "shop";
-
-/** The choices of the trial page. */
-export interface ProjectileLook extends ShapeOptions {
-  style: ProjectileStyle;
-  /** How many times the size of the shapes. */
-  size: number;
-  humour: Humour;
-  /** The flame behind what has an engine: none, a small one, or a large one that throws light. */
-  fire: "none" | "small" | "glow";
-  /** What Bomb Icon Small draws: the pictures at half the size, or the dot of now. */
-  small: "half" | "dot";
-}
+import { CASE, Kind, Rgb, Shape, shapeOf, Surface } from "../projectileShapes";
 
 type Way = { x: number; y: number };
 
@@ -158,28 +142,19 @@ const light = (() => {
 })();
 
 /** The colour of a surface under the light, for a shape that is turned by an angle. */
-function lit(surface: Surface, cos: number, sin: number, style: ProjectileStyle, out: Float64Array) {
-  const { color, gloss, glow } = surface;
-  const nx = surface.nx * cos - surface.ny * sin;
-  const ny = surface.nx * sin + surface.ny * cos;
-  const toward = nx * light.x + ny * light.y + surface.nz * light.z;
-  let shade: number;
-  let gleam = 0;
-  if (style === "shop") shade = 1;
-  else if (style === "drawn") {
-    shade = toward > 0.82 ? 1.2 : toward > 0.18 ? 1 : 0.64;
-    if (gloss > 0.5 && toward > 0.955) gleam = 110;
-  } else {
-    // The sky from above, a little light from the ground, and darker towards the edge
-    shade = 0.3 + 0.95 * Math.max(0, toward) + 0.12 * Math.max(0, ny) + 0.1 * (1 - surface.nz) * Math.max(0, -ny);
-    const half = 2 * toward * surface.nz - light.z;
-    gleam = gloss * 170 * Math.pow(Math.max(0, half), 14) + gloss * 40 * Math.pow(Math.max(0, toward), 6);
-  }
-  shade = Math.max(shade, glow * 1.1);
+function lit({ nx: sx, ny: sy, nz, color, gloss, glow }: Surface, cos: number, sin: number, out: Float64Array) {
+  const nx = sx * cos - sy * sin;
+  const ny = sx * sin + sy * cos;
+  const toward = nx * light.x + ny * light.y + nz * light.z;
+  // The sky from above, a little light from the ground, and darker towards the edge
+  const sky = 0.3 + 0.95 * Math.max(0, toward) + 0.12 * Math.max(0, ny) + 0.1 * (1 - nz) * Math.max(0, -ny);
+  const half = 2 * toward * nz - light.z;
+  const gleam = gloss * 170 * Math.pow(Math.max(0, half), 14) + gloss * 40 * Math.pow(Math.max(0, toward), 6);
+  const shade = Math.max(sky, glow * 1.1);
   for (let i = 0; i < 3; i++) out[i] = color[i] * shade + gleam;
 }
 
-export interface Picture {
+interface Picture {
   canvas: HTMLCanvasElement;
   /** Where the point of the projectile is on it, and how many of its pixels a pixel of the field is. */
   x: number;
@@ -188,11 +163,11 @@ export interface Picture {
 }
 
 /** The pixels of a shape turned by an angle: red, green, blue and alpha, and where its point is on them. */
-export function paintShape(shape: Shape, angle: number, phase: number, scale: number, style: ProjectileStyle) {
+export function paintShape(shape: Shape, angle: number, phase: number, scale: number) {
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
   const { back, ahead, half } = shape;
   // The corners of the box of the shape, turned, with room for the edge
-  const edge = (style === "metal" ? 0.5 : 0.75) + 1 / scale;
+  const edge = 0.5 + 1 / scale;
   const corners = [-back, ahead].flatMap((x) => [-half, half].map((y) => [x * cos - y * sin, x * sin + y * cos]));
   const left = Math.floor((Math.min(...corners.map(([x]) => x)) - edge) * scale);
   const top = Math.floor((Math.min(...corners.map(([, y]) => y)) - edge) * scale);
@@ -215,7 +190,7 @@ export function paintShape(shape: Shape, angle: number, phase: number, scale: nu
         let surface: Surface | null = null;
         for (const part of parts) if ((surface = part(x, y, phase))) break;
         if (!surface) continue;
-        lit(surface, cos, sin, style, color);
+        lit(surface, cos, sin, color);
         r += color[0];
         g += color[1];
         b += color[2];
@@ -227,26 +202,16 @@ export function paintShape(shape: Shape, angle: number, phase: number, scale: nu
       values.set([r / n, g / n, b / n, 255 * cover[at]], at * 4);
     }
   }
-  outline(values, cover, wide, high, scale, style);
+  outline(values, cover, wide, high, scale);
   return { values, wide, high, left, top };
 }
 
-/**
- * An edge around a picture, so that it is seen over every sky: a soft dark one around lit metal, a black line around a
- * drawing, and a light one around the black icons of the shop.
- */
-function outline(
-  values: Uint8ClampedArray,
-  cover: Float32Array,
-  wide: number,
-  high: number,
-  scale: number,
-  style: ProjectileStyle
-) {
-  const reach = Math.max(0.8, (style === "metal" ? 0.35 : 0.6) * scale);
+/** How dark the edge around a picture is (0 to 255), and how strong. */
+const EDGE = { tone: 12, strength: 0.5 };
+/** A soft dark edge around a picture, so that it is seen over every sky. */
+function outline(values: Uint8ClampedArray, cover: Float32Array, wide: number, high: number, scale: number) {
+  const reach = Math.max(0.8, 0.35 * scale);
   const around = Math.ceil(reach);
-  const tone = style === "shop" ? 245 : style === "metal" ? 12 : 18;
-  const strength = style === "metal" ? 0.5 : 0.95;
   for (let row = 0; row < high; row++) {
     for (let column = 0; column < wide; column++) {
       const at = row * wide + column;
@@ -261,22 +226,20 @@ function outline(
         }
       }
       const own = cover[at];
-      const under = most * strength * (1 - own);
+      const under = most * EDGE.strength * (1 - own);
       const alpha = own + under;
       if (alpha <= 0) continue;
-      for (let i = 0; i < 3; i++) values[at * 4 + i] = (values[at * 4 + i] * own + tone * under) / alpha;
+      for (let i = 0; i < 3; i++) values[at * 4 + i] = (values[at * 4 + i] * own + EDGE.tone * under) / alpha;
       values[at * 4 + 3] = 255 * alpha;
     }
   }
 }
 
 /** Into how many directions a turn is cut: between two of them a picture is turned as it is placed. */
-export const WAYS = 48;
+const WAYS = 48;
 /** How many pictures are kept at the most. They are small, and a flight needs about twenty. */
 const KEPT = 2500;
 const pictures = new Map<string, Picture | null>();
-/** How many pictures have been painted, for the trial page and the tests. */
-export const painted = { count: 0, ms: 0 };
 
 function toCanvas(values: Uint8ClampedArray, wide: number, high: number) {
   const canvas = document.createElement("canvas");
@@ -293,92 +256,19 @@ function kept(key: string, make: () => Picture | null) {
   let picture = pictures.get(key);
   if (picture === undefined) {
     if (pictures.size >= KEPT) pictures.clear();
-    const from = performance.now();
     picture = make();
-    painted.count++;
-    painted.ms += performance.now() - from;
     pictures.set(key, picture);
   }
   return picture;
 }
 
 const shapes = new Map<string, Shape | null>();
-type Kind = Parameters<typeof shapeOf>[2];
-/** The shape of a weapon by the look, made once. */
-function shapeFor(weapon: string, look: ShapeOptions, kind: Kind) {
-  const key = `${weapon}|${look.humour}|${look.dirt}|${typeof kind === "object" ? kind.part % 6 : kind}`;
+/** The shape of one of the projectiles of a weapon, made once. */
+function shapeFor(weapon: string, kind: Kind) {
+  const key = `${weapon}|${typeof kind === "object" ? kind.part % 6 : kind}`;
   let shape = shapes.get(key);
-  if (shape === undefined) shapes.set(key, (shape = shapeOf(weapon, look, kind)));
+  if (shape === undefined) shapes.set(key, (shape = shapeOf(weapon, kind)));
   return { key, shape };
-}
-
-/**
- * The icons of the shop that are a picture of the thing itself, and how they fly: those that point stay along the
- * flight, and those that do not stay upright or turn over. The other icons are a drawing of what the weapon does.
- */
-const ICONS: Record<string, "points" | "upright" | "turns"> = {
-  "baby-missile": "points",
-  missile: "points",
-  "baby-nuke": "points",
-  nuke: "points",
-  "funky-bomb": "turns",
-  "deaths-head": "upright",
-  napalm: "upright",
-  "hot-napalm": "upright",
-  "baby-roller": "turns",
-  roller: "turns",
-  "heavy-roller": "turns",
-  "riot-bomb": "turns",
-  "heavy-riot-bomb": "turns",
-  "dirt-clod": "turns",
-  "dirt-ball": "turns",
-  "ton-of-dirt": "turns",
-  "liquid-dirt": "upright"
-};
-/** How many pixels of the field a pixel of an icon is in flight. In the original's size it would be two. */
-const ICON_SIZE = 1.5;
-/** The middle of an icon, around which it turns: that of its cell, but for a few that are drawn beside it. */
-const ICON_MIDDLE: Record<string, readonly [number, number]> = {
-  "baby-roller": [7, 6],
-  roller: [8, 5],
-  "heavy-roller": [7.5, 6],
-  "riot-bomb": [8.5, 6.5],
-  "heavy-riot-bomb": [8.5, 6.5],
-  "dirt-clod": [7, 5],
-  "ton-of-dirt": [7.5, 6.5]
-};
-
-/** An icon of the shop as a picture, with a light edge, so that its black is seen at night too. */
-function paintIcon(weapon: string, scale: number): Picture | null {
-  const s = scale * ICON_SIZE;
-  const size = Math.ceil(19 * s);
-  const canvas = document.createElement("canvas");
-  [canvas.width, canvas.height] = [size, size];
-  const context = canvas.getContext("2d");
-  if (!context || typeof Path2D === "undefined") return null;
-  const [mx, my] = ICON_MIDDLE[weapon] ?? [7.5, 5.5];
-  context.setTransform(s, 0, 0, s, size / 2 - mx * s, size / 2 - my * s);
-  context.lineJoin = "round";
-  for (const pass of ["edge", "icon"] as const) {
-    for (const shape of FINE_ICONS[weapon]) {
-      const path = new Path2D(shape.d);
-      if (shape.fill) {
-        context.fillStyle = shape.fill;
-        context.strokeStyle = "#f5f5f0";
-        context.lineWidth = 0.9;
-        if (pass === "edge") context.stroke(path);
-        else context.fill(path, "evenodd");
-      }
-      if (shape.stroke) {
-        context.setLineDash(pass === "icon" && shape.dash ? shape.dash.split(" ").map(Number) : []);
-        context.lineDashOffset = shape.offset ?? 0;
-        context.strokeStyle = pass === "edge" ? "#f5f5f0" : shape.stroke;
-        context.lineWidth = (shape.width ?? 1) + (pass === "edge" ? 0.9 : 0);
-        context.stroke(path);
-      }
-    }
-  }
-  return { canvas, x: size / 2, y: size / 2, scale };
 }
 
 /** Places a picture at a point of the field, turned by an angle and as many times its size. */
@@ -397,13 +287,12 @@ function pictureOf(
   shape: Shape,
   angle: number,
   phase: number,
-  scale: number,
-  style: ProjectileStyle
+  scale: number
 ): { picture: Picture | null; rest: number } {
   const way = Math.round((angle / FULL) * WAYS);
   const index = ((way % WAYS) + WAYS) % WAYS;
-  const picture = kept(`${key}|${style}|${scale}|${index}|${phase}`, () => {
-    const { values, wide, high, left, top } = paintShape(shape, (index * FULL) / WAYS, phase, scale, style);
+  const picture = kept(`${key}|${scale}|${index}|${phase}`, () => {
+    const { values, wide, high, left, top } = paintShape(shape, (index * FULL) / WAYS, phase, scale);
     const canvas = toCanvas(values, wide, high);
     return canvas && { canvas, x: -left, y: -top, scale };
   });
@@ -432,8 +321,8 @@ function glowPicture([r, g, b]: Rgb): Picture | null {
 }
 
 /** A tongue of flame that points to the left from its root: 1 long and 1 wide. */
-function flamePicture(style: ProjectileStyle): Picture | null {
-  return kept(`flame|${style === "metal"}`, () => {
+function flamePicture(): Picture | null {
+  return kept("flame", () => {
     const [wide, high] = [96, 48];
     const values = new Uint8ClampedArray(wide * high * 4);
     for (let row = 0; row < high; row++) {
@@ -444,13 +333,8 @@ function flamePicture(style: ProjectileStyle): Picture | null {
         const inside = half > 0 ? 1 - across / half : 0;
         if (inside <= 0) continue;
         const heat = inside * (1.15 - t);
-        let alpha = Math.min(1, inside * 2.2) * Math.min(1, (1 - t) * 2.4);
-        let [r, g, b] = [255, 90 + 190 * heat, 20 + 230 * Math.max(0, heat - 0.35)];
-        if (style !== "metal") {
-          // A drawn flame: yellow in red, with an edge
-          [r, g, b] = heat > 0.42 ? [255, 226, 90] : [240, 80, 24];
-          alpha = Math.min(1, inside * 9);
-        }
+        const alpha = Math.min(1, inside * 2.2) * Math.min(1, (1 - t) * 2.4);
+        const [r, g, b] = [255, 90 + 190 * heat, 20 + 230 * Math.max(0, heat - 0.35)];
         values.set([r, g, b, 255 * alpha], (row * wide + column) * 4);
       }
     }
@@ -459,16 +343,24 @@ function flamePicture(style: ProjectileStyle): Picture | null {
   });
 }
 
+/** How many times the size of their shapes the projectiles are drawn: a Missile is 12 pixels of the field long. */
+export const PROJECTILE_SIZE = 0.75;
 /** Between which sizes the pictures grow on a small screen, and from how small a field on. Our own values. */
-export const SMALL_FIELD = 0.75;
+const SMALL_FIELD = 0.75;
 export const GROWTH_MOST = 2.2;
+/** How many times as large as by Bomb Icon Big the pictures are, or null for what has none: Small is the dot. */
+const BY_ICON: Record<BombIcon, number | null> = { big: 1, small: null, invisible: null };
+
 /**
- * How many times larger than usual the projectiles are drawn on a small field, so that a missile can be told from a
- * nuke on a phone.
+ * How many times the size of their shapes the projectiles are drawn by the Bomb Icon, or null when they are not drawn
+ * as pictures. They are larger on a small field, so that a missile can be told from a nuke on a phone.
  *
  * @param cssPixel How many pixels of the field a pixel of the page is.
  */
-export const projectileGrowth = (cssPixel: number) => Math.min(GROWTH_MOST, Math.max(1, SMALL_FIELD * cssPixel));
+export function pictureSize(icon: BombIcon, cssPixel: number) {
+  const by = BY_ICON[icon];
+  return by && by * PROJECTILE_SIZE * Math.min(GROWTH_MOST, Math.max(1, SMALL_FIELD * cssPixel));
+}
 
 /** Which of the projectiles of a weapon one is, as the shapes know them. */
 const kindOf = (shot: ShotState, flight: Flight): Kind =>
@@ -478,30 +370,29 @@ const kindOf = (shot: ShotState, flight: Flight): Kind =>
  * Where the tail of a projectile starts: behind it, so that the colour of its player is seen and not covered by it.
  * That of what is round starts in its middle.
  */
-export function tailOf(shot: ShotState, flight: Flight, { look, at, now, growth }: ProjectileView): Way {
-  const { shape } = shapeFor(shot.weapon, look, kindOf(shot, flight));
-  const icon = look.style === "shop" && ICONS[shot.weapon] && ICONS[shot.weapon] !== "points";
-  if (!shape || shape.tumbles || icon) return { x: shot.x, y: shot.y };
-  const back = shape.back * 0.9 * look.size * growth;
+export function tailOf(shot: ShotState, flight: Flight, { at, now, size }: ProjectileView): Way {
+  const { shape } = shapeFor(shot.weapon, kindOf(shot, flight));
+  if (!shape || shape.tumbles) return { x: shot.x, y: shot.y };
+  const back = shape.back * 0.9 * size;
   const heading = headingOf(flight, at, now);
   return { x: shot.x - Math.cos(heading) * back, y: shot.y - Math.sin(heading) * back };
 }
 
 /** Whether a projectile has a picture. The tracers have none, and stay a dot. */
-export const isPictured = (shot: ShotState, flight: Flight, look: ProjectileLook) =>
-  shapeFor(shot.weapon, look, kindOf(shot, flight)).shape !== null;
+export const isPictured = (shot: ShotState, flight: Flight) =>
+  shapeFor(shot.weapon, kindOf(shot, flight)).shape !== null;
 
 /** The height a roller is told at over the ground it rolls on (ROLLER_HEIGHT in shared/sim/shots.ts). */
 const ROLLS_AT = 3;
 
 export interface ProjectileView {
-  look: ProjectileLook;
   /** The time of the last telling and the clock of the field, in milliseconds. */
   at: number;
   now: number;
-  /** How many pixels of the canvas a pixel of the field is, and how many times the usual size they are drawn. */
+  /** How many pixels of the canvas a pixel of the field is. */
   scale: number;
-  growth: number;
+  /** How many times the size of their shapes they are drawn (pictureSize). */
+  size: number;
   soft: boolean;
 }
 
@@ -512,17 +403,16 @@ export function drawProjectile(
   context: CanvasRenderingContext2D,
   shot: ShotState,
   flight: Flight,
-  { look, at, now, scale, growth, soft }: ProjectileView
+  { at, now, scale, size: usual, soft }: ProjectileView
 ): boolean {
   const weapon = findWeapon(shot.weapon);
-  const kind = kindOf(shot, flight);
-  const { key, shape } = shapeFor(shot.weapon, look, kind);
+  const { key, shape } = shapeFor(shot.weapon, kindOf(shot, flight));
   if (!shape) return false;
   // What has spilled or pours out is seen by itself: nothing flies any more
   if (shot.landed && (weapon?.kind === "napalm" || weapon?.kind === "liquid")) return true;
 
   const digs = !!shot.landed && (weapon?.kind === "digger" || weapon?.kind === "sandhog");
-  const size = growth * look.size * (digs ? 0.6 : 1);
+  const size = usual * (digs ? 0.6 : 1);
   const progress = Math.min(1, Math.max(0, (now - at) / SHOTS_INTERVAL));
   const heading = headingOf(flight, at, now);
   const { x } = shot;
@@ -537,17 +427,13 @@ export function drawProjectile(
   const turned = (flight.turned + flight.turning * progress) / (shot.landed ? shape.half * size : 45);
   const angle = shape.tumbles ? turned : heading;
 
-  // Brown missiles are asked for in place of the lumps that the shop shows
-  const shown = look.style === "shop" && kind === "whole" ? ICONS[shot.weapon] : undefined;
-  const icon = look.dirt === "missile" && (weapon?.kind === "dirt" || weapon?.kind === "liquid") ? undefined : shown;
-
   const glows = shape.light;
-  if (glows && look.style !== "shop") {
+  if (glows) {
     const picture = glowPicture(glows.color);
     const breath = soft ? 1 : 0.9 + 0.1 * Math.sin(now / 45 + shot.id);
     if (picture) {
       const alpha = context.globalAlpha;
-      context.globalAlpha = alpha * glows.strength * (look.fire === "glow" ? 1 : 0.6) * breath;
+      context.globalAlpha = alpha * glows.strength * breath;
       context.globalCompositeOperation = "lighter";
       const [gx, gy] = [x + Math.cos(angle) * glows.x * size, y + Math.sin(angle) * glows.x * size];
       place(context, picture, gx, gy, 0, glows.reach * size);
@@ -555,12 +441,11 @@ export function drawProjectile(
       context.globalAlpha = alpha;
     }
   }
-  if (shape.flame && look.fire !== "none" && !shot.landed && (!icon || icon === "points")) {
+  if (shape.flame && !shot.landed) {
     const { x: root, width, length } = shape.flame;
-    const large = look.fire === "glow";
     const flicker = soft ? 1 : 0.85 + 0.2 * Math.sin(now / 23 + shot.id * 2) + 0.12 * Math.sin(now / 11 + shot.id);
     const [fx, fy] = [x + Math.cos(heading) * root * size, y + Math.sin(heading) * root * size];
-    const light = large && look.style !== "shop" && glowPicture([255, 170, 80]);
+    const light = glowPicture([255, 170, 80]);
     if (light) {
       context.globalAlpha = 0.5 * flicker;
       context.globalCompositeOperation = "lighter";
@@ -568,9 +453,9 @@ export function drawProjectile(
       context.globalCompositeOperation = "source-over";
       context.globalAlpha = 1;
     }
-    const picture = flamePicture(look.style);
+    const picture = flamePicture();
     if (picture) {
-      const long = length * (large ? 1 : 0.6) * flicker * size;
+      const long = length * flicker * size;
       context.save();
       context.translate(fx, fy);
       context.rotate(heading);
@@ -580,18 +465,9 @@ export function drawProjectile(
     }
   }
 
-  if (icon) {
-    const picture = kept(`icon|${shot.weapon}|${sharp}`, () => paintIcon(shot.weapon, sharp));
-    if (!picture) return false;
-    // The nose of an icon that points is 4.5 of its pixels ahead of its middle
-    const ahead = icon === "points" ? 4.6 * ICON_SIZE * size : 0;
-    const turn = icon === "points" ? heading : icon === "turns" ? turned : 0;
-    place(context, picture, x - Math.cos(heading) * ahead, y - Math.sin(heading) * ahead, turn, size);
-    return true;
-  }
   const phases = shape.phases;
   const phase = phases && !soft ? (Math.floor(now / 35) % phases) / phases : 0;
-  const { picture, rest } = pictureOf(key, shape, angle, phase, sharp, look.style);
+  const { picture, rest } = pictureOf(key, shape, angle, phase, sharp);
   if (!picture) return false;
   place(context, picture, x, y, rest, size);
   return true;
@@ -601,17 +477,16 @@ export function drawProjectile(
 export function drawCases(
   context: CanvasRenderingContext2D,
   flights: Flights,
-  { look, now, scale, growth }: Omit<ProjectileView, "at" | "soft">
+  { now, scale, size }: Omit<ProjectileView, "at" | "soft">
 ) {
   flights.cases = flights.cases.filter((each) => now - each.at < CASE_TIME);
-  const size = growth * look.size;
   const sharp = Math.max(0.5, Math.ceil(scale * size * 4) / 4);
   for (const { x, y, angle, speed, at } of flights.cases) {
     const t = Math.max(0, now - at) / 1000;
     for (const side of [-1, 1]) {
       const [ox, oy] = [-Math.sin(angle) * side, Math.cos(angle) * side];
       const turn = angle + (side === 1 ? Math.PI : 0) + side * t * 7;
-      const { picture, rest } = pictureOf("case", CASE, turn, 0, sharp, look.style);
+      const { picture, rest } = pictureOf("case", CASE, turn, 0, sharp);
       if (!picture) continue;
       context.globalAlpha = Math.min(1, (2 * (CASE_TIME / 1000 - t)) / (CASE_TIME / 1000));
       const px = x + speed.x * t * 0.55 + ox * (2 + 42 * t);
@@ -620,22 +495,4 @@ export function drawCases(
     }
     context.globalAlpha = 1;
   }
-}
-
-/**
- * Draws a weapon in flight by itself, e.g. beside its name: pointing the way told, with its nose or middle at the
- * point.
- */
-export function drawWeapon(
-  context: CanvasRenderingContext2D,
-  weapon: string,
-  x: number,
-  y: number,
-  heading: number,
-  view: Omit<ProjectileView, "at">,
-  kind: { warhead?: boolean; part?: number } = {}
-) {
-  const flight: Flight = { from: heading, to: heading, turned: heading * 45, turning: 0, warhead: !!kind.warhead };
-  const shot: ShotState = { id: 1, owner: 0, weapon, x, y, ...(kind.part === undefined ? {} : { part: kind.part }) };
-  return drawProjectile(context, shot, flight, { ...view, at: view.now });
 }

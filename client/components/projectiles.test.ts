@@ -5,7 +5,7 @@ import { createField } from "../../shared/sim/field";
 import { createRandom } from "../../shared/sim/random";
 import { launch, Shot, stepShots } from "../../shared/sim/shots";
 import { WEAPONS } from "../../shared/weapons";
-import { Humour, shapeOf } from "../projectileShapes";
+import { Shape, shapeOf } from "../projectileShapes";
 import {
   followFlights,
   GROWTH_MOST,
@@ -13,20 +13,11 @@ import {
   isPictured,
   noFlights,
   paintShape,
-  ProjectileLook,
-  projectileGrowth,
-  ProjectileStyle,
+  pictureSize,
+  PROJECTILE_SIZE,
   tailOf
 } from "./projectiles";
 
-const LOOK: ProjectileLook = {
-  style: "metal",
-  size: 1,
-  humour: "wink",
-  fire: "small",
-  dirt: "lump",
-  small: "dot"
-};
 const shot = (id: number, x: number, y: number, more: Partial<ShotState> = {}): ShotState => ({
   id,
   owner: 0,
@@ -41,17 +32,14 @@ describe("the shapes of the weapons in flight", () => {
   const still = ["charge", "plasma", "laser", "tracer"];
 
   it("are there for every weapon that flies, and not for the tracers and what does not fly", () => {
-    for (const { id, kind } of WEAPONS)
-      for (const humour of ["none", "wink", "full"] as Humour[])
-        for (const dirt of ["lump", "missile"] as const)
-          expect(shapeOf(id, { humour, dirt }) !== null, `${id}, ${humour}`).toBe(!still.includes(kind));
+    for (const { id, kind } of WEAPONS) expect(shapeOf(id) !== null, id).toBe(!still.includes(kind));
   });
 
   it("have their nose, or their middle when they are round, at the point that hits", () => {
     for (const { id } of WEAPONS) {
-      const shape = shapeOf(id, LOOK);
+      const shape = shapeOf(id);
       if (!shape) continue;
-      const { values, wide, high, left, top } = paintShape(shape, 0, 0, 2, "metal");
+      const { values, wide, high, left, top } = paintShape(shape, 0, 0, 2);
       let [first, last] = [Infinity, -Infinity];
       for (let i = 0; i < wide * high; i++) {
         if (values[i * 4 + 3] < 200) continue;
@@ -66,26 +54,53 @@ describe("the shapes of the weapons in flight", () => {
   });
 
   it("are not cut off at the edge of their picture", () => {
-    for (const style of ["metal", "drawn", "shop"] as ProjectileStyle[])
-      for (const { id } of WEAPONS)
-        for (const humour of ["wink", "full"] as Humour[]) {
-          const shape = shapeOf(id, { ...LOOK, humour });
-          if (!shape) continue;
-          const { values, wide, high } = paintShape(shape, 0.7, 0, 1.5, style);
-          for (let x = 0; x < wide; x++)
-            for (const y of [0, high - 1]) expect(values[(y * wide + x) * 4 + 3], `${id} ${style}`).toBeLessThan(200);
-        }
+    for (const { id } of WEAPONS) {
+      const shape = shapeOf(id);
+      if (!shape) continue;
+      const { values, wide, high } = paintShape(shape, 0.7, 0, 1.5);
+      for (let x = 0; x < wide; x++)
+        for (const y of [0, high - 1]) expect(values[(y * wide + x) * 4 + 3], id).toBeLessThan(200);
+      for (let y = 0; y < high; y++)
+        for (const x of [0, wide - 1]) expect(values[(y * wide + x) * 4 + 3], id).toBeLessThan(200);
+    }
   });
 
   it("are lit from above, whichever way they fly", () => {
-    const shape = shapeOf("missile", LOOK)!;
+    const shape = shapeOf("missile")!;
     for (const angle of [0, Math.PI]) {
-      const { values, wide, left, top } = paintShape(shape, angle, 0, 4, "metal");
+      const { values, wide, left, top } = paintShape(shape, angle, 0, 4);
       const light = (x: number, y: number) =>
         values[((Math.round(y * 4) - top) * wide + Math.round(x * 4) - left) * 4 + 1];
       const x = angle === 0 ? -7 : 7;
       expect(light(x, -1.2)).toBeGreaterThan(light(x, 1.6) + 30);
     }
+  });
+
+  /** The colour of a shape on the whole: red, green and blue. */
+  const colorOf = (shape: Shape) => {
+    const { values } = paintShape(shape, 0, 0, 2);
+    const sum = [0, 0, 0, 0];
+    for (let i = 0; i < values.length; i += 4) {
+      if (values[i + 3] !== 255) continue;
+      for (const c of [0, 1, 2]) sum[c] += values[i + c];
+      sum[3]++;
+    }
+    return sum.slice(0, 3).map((value) => value / sum[3]);
+  };
+
+  it("are brown for what throws dirt, and the larger the more of it there is", () => {
+    const dirt = ["dirt-clod", "dirt-ball", "ton-of-dirt"].map((id) => shapeOf(id)!);
+    for (const shape of [...dirt, shapeOf("liquid-dirt")!]) {
+      const [r, g, b] = colorOf(shape);
+      expect(r).toBeGreaterThan(g * 1.15);
+      expect(g).toBeGreaterThan(b * 1.15);
+    }
+    for (const id of ["baby-missile", "missile"]) {
+      const [, g, b] = colorOf(shapeOf(id)!);
+      expect(g).toBeLessThan(b * 1.15);
+    }
+    expect(dirt[1].back).toBeGreaterThan(dirt[0].back * 1.2);
+    expect(dirt[2].back).toBeGreaterThan(dirt[1].back * 1.2);
   });
 });
 
@@ -153,7 +168,7 @@ describe("followFlights", () => {
 
 describe("how a projectile is placed", () => {
   const flight = { from: 0, to: 0, turned: 0, turning: 0, warhead: false };
-  const view = { look: LOOK, at: 0, now: 0, scale: 1, growth: 1, soft: false };
+  const view = { at: 0, now: 0, scale: 1, size: 1, soft: false };
 
   it("has its tail behind it, and that of a ball in its middle", () => {
     const tail = tailOf(shot(1, 100, 50), flight, view);
@@ -163,15 +178,20 @@ describe("how a projectile is placed", () => {
   });
 
   it("leaves the tracers as points of light", () => {
-    expect(isPictured(shot(1, 0, 0, { weapon: "tracer" }), flight, LOOK)).toBe(false);
-    expect(isPictured(shot(1, 0, 0, { weapon: "smoke-tracer" }), flight, LOOK)).toBe(false);
-    expect(isPictured(shot(1, 0, 0), flight, LOOK)).toBe(true);
+    expect(isPictured(shot(1, 0, 0, { weapon: "tracer" }), flight)).toBe(false);
+    expect(isPictured(shot(1, 0, 0, { weapon: "smoke-tracer" }), flight)).toBe(false);
+    expect(isPictured(shot(1, 0, 0), flight)).toBe(true);
   });
 
   it("is larger on the small field of a phone, up to a point, and as usual on a desktop and a TV", () => {
-    expect(projectileGrowth(1)).toBe(1);
-    expect(projectileGrowth(1280 / 1920)).toBe(1);
-    expect(projectileGrowth(1280 / 620)).toBeCloseTo(1.55, 1);
-    expect(projectileGrowth(1280 / 200)).toBe(GROWTH_MOST);
+    expect(pictureSize("big", 1)).toBe(PROJECTILE_SIZE);
+    expect(pictureSize("big", 1280 / 1920)).toBe(PROJECTILE_SIZE);
+    expect(pictureSize("big", 1280 / 620)! / PROJECTILE_SIZE).toBeCloseTo(1.55, 1);
+    expect(pictureSize("big", 1280 / 200)! / PROJECTILE_SIZE).toBeCloseTo(GROWTH_MOST);
+  });
+
+  it("has a picture by Bomb Icon Big, and none by Small, which is the dot, and by Invisible", () => {
+    expect(pictureSize("small", 1)).toBeNull();
+    expect(pictureSize("invisible", 1)).toBeNull();
   });
 });

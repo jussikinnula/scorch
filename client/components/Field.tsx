@@ -85,8 +85,7 @@ import {
   followFlights,
   isPictured,
   noFlights,
-  ProjectileLook,
-  projectileGrowth,
+  pictureSize,
   tailOf
 } from "./projectiles";
 import { drawParachute, followParachutes, noParachutes, PARACHUTE_HEIGHT, Parachutes, poseOf } from "./parachute";
@@ -518,8 +517,6 @@ interface Props {
   sounds?: WreckSounds;
   /** How many times the usual pace the round goes at now. Without it, always the usual one. */
   pace?: () => number;
-  /** A trial of the weapons in flight as pictures (issue 374, the page #/projectiles), on a clock that can run slower. */
-  trial?: { look?: ProjectileLook; clock?: () => number; soft?: boolean };
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -2038,8 +2035,8 @@ function drawBurns(
 /**
  * How large the dot of a projectile in flight is, as a radius in pixels of the field, or null when it
  * is not drawn at all (the Bomb Icon of the original: Invisible, Small or Big). The sizes are our
- * own: big is the dot the game has always had, and small is half of it. A tracer is only a light,
- * smaller than what does harm.
+ * own: small is half of big, which is only for what has no picture (projectiles.ts), as the tracers.
+ * A tracer is only a light, smaller than what does harm.
  */
 export function shotDot(icon: BombIcon, tracer: boolean, minDot: number) {
   if (icon === "invisible") return null;
@@ -2060,27 +2057,20 @@ function drawAction(
   soft = false,
   smoke = true,
   sky?: Sky,
-  trial?: { look: ProjectileLook; flights: Flights; tanks: TankState[]; cssPixel: number }
+  seen?: { flights: Flights; tanks: TankState[]; cssPixel: number }
 ) {
   const shots = placeShots(action, now);
-  if (trial) {
+  // The weapons are drawn as what they are by the Bomb Icon (projectiles.ts), and else as a dot
+  const size = seen && pictureSize(bombIcon, seen.cssPixel);
+  const view = seen && size && { at: action.at, now, scale: 1 / pixel, size, soft };
+  if (view) {
     const barrelOf = (owner: number) => {
-      const tank = trial.tanks.find(({ id }) => id === owner);
+      const tank = seen.tanks.find(({ id }) => id === owner);
       return tank && (-tank.angle * Math.PI) / 180;
     };
-    followFlights(trial.flights, action, barrelOf, fieldWidth);
+    followFlights(seen.flights, action, barrelOf, fieldWidth);
+    drawCases(context, seen.flights, view);
   }
-  // The pictures of the trial, of which Small is a half of Big, or the dot as before
-  const pictured = trial && bombIcon !== "invisible" && (bombIcon === "big" || trial.look.small === "half");
-  const view = pictured && {
-    look: trial.look,
-    at: action.at,
-    now,
-    scale: 1 / pixel,
-    growth: projectileGrowth(trial.cssPixel) * (bombIcon === "small" ? 0.5 : 1),
-    soft
-  };
-  if (view) drawCases(context, trial!.flights, view);
   sweepPartTraces(action, shots, now);
   for (const [id, trace] of action.traces) {
     const flying = shots.find((shot) => shot.id === id);
@@ -2123,7 +2113,7 @@ function drawAction(
       continue;
     }
     const tail = tails.get(shot.id) ?? [];
-    const flight = view && trial!.flights.of.get(shot.id);
+    const flight = view ? seen.flights.of.get(shot.id) : undefined;
     tail.push(flight && view ? tailOf(shot, flight, view) : { x: shot.x, y: shot.y });
     if (tail.length > TAIL_LENGTH) tail.shift();
     tails.set(shot.id, tail);
@@ -2138,7 +2128,7 @@ function drawAction(
     });
     context.globalAlpha = 1;
     // Over the tails of all of them, as the warheads of a MIRV fly close together at first
-    if (flight && view && isPictured(shot, flight, view.look)) {
+    if (flight && view && isPictured(shot, flight)) {
       pictures.push(() => drawProjectile(context, shot, flight, view));
       continue;
     }
@@ -2386,8 +2376,7 @@ export default function Field({
   mark = null,
   onPoint,
   sounds,
-  pace,
-  trial
+  pace
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2415,7 +2404,7 @@ export default function Field({
   // Where the drifting cloud of a storm and the lean of its rain were in the last frame
   const followed = useRef<StormFollow | null>(null);
   const tails = useRef(new Map<number, { x: number; y: number }[]>());
-  // Which way the projectiles fly, for the trial of their pictures
+  // Which way the projectiles fly, for their pictures
   const flights = useRef(noFlights());
   const shown = useRef(new Map<number, Shown>());
   // The parachutes that are seen, with the clock they move by
@@ -2449,8 +2438,7 @@ export default function Field({
     teams,
     cast,
     sounds,
-    pace,
-    trial
+    pace
   });
   scene.current = {
     field,
@@ -2467,8 +2455,7 @@ export default function Field({
     teams,
     cast,
     sounds,
-    pace,
-    trial
+    pace
   };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
@@ -2508,7 +2495,7 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast, trial } =
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast } =
         scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
@@ -2544,8 +2531,8 @@ export default function Field({
       if (cloudy && !background.current!.land)
         background.current!.land = drawBackground(field, width, height, layout, false);
 
-      const now = trial?.clock?.() ?? performance.now();
-      const soft = !!still?.matches || !!trial?.soft;
+      const now = performance.now();
+      const soft = !!still?.matches;
       // How far the wind has blown the smoke and drifted the clouds
       const blown = (windFollowed.current = followSkyWind(
         windFollowed.current,
@@ -2735,8 +2722,7 @@ export default function Field({
           soft,
           !smoky,
           field.scenery?.sky,
-          trial?.look && {
-            look: trial.look,
+          {
             flights: flights.current,
             tanks: field.tanks,
             cssPixel: (window.devicePixelRatio || 1) / layout.scale
