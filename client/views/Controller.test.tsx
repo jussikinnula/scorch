@@ -8,6 +8,7 @@ import { ClientMessage, defaultSettings, PlayerInfo, RoomState, ServerMessage } 
 import { PLAYER_COLORS } from "../colors";
 import { Api } from "../hooks/useApiConnection";
 import { savePlayerKey } from "../session";
+import { effects } from "../sound/sound";
 import Controller from "./Controller";
 
 const ads = vi.hoisted(() => ({ afterShop: vi.fn() }));
@@ -649,8 +650,17 @@ describe("the time of one's own turn while a list covers the bar (issue 265)", (
         parachutes: { deployed: true, threshold: 5 }
       });
     });
-    return { sent, vibrate };
+    return { sent, vibrate, tell };
   };
+
+  it("is silent on the phone of a hotseat game when its player says something: the big screen is heard", () => {
+    const bubble = vi.spyOn(effects, "bubble");
+    const { tell } = round("hotseat", 0);
+    act(() => tell({ type: "say", id: 0, text: "Catch!" }));
+    expect(document.body).toHaveTextContent("Catch!");
+    expect(bubble).not.toHaveBeenCalled();
+    bubble.mockRestore();
+  });
 
   it("shows the time left at the top of the open weapon list, and warns in red in the last ten seconds", () => {
     for (const mode of ["online", "hotseat"] as const) {

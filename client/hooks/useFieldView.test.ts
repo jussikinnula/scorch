@@ -729,4 +729,29 @@ describe("useFieldView", () => {
     view.unmount();
     expect(heard.silence).toHaveBeenCalledTimes(2);
   });
+
+  it("hears each new speech bubble once, also one with the same text", () => {
+    let receive: (message: ServerMessage) => void = () => {};
+    const api: Api = {
+      connected: true,
+      mismatch: null,
+      send: () => true,
+      subscribe: (listener) => {
+        receive = listener;
+        return () => {};
+      }
+    };
+    const view = renderHook(() => useFieldView(api, "test"));
+    Object.values(heard).forEach((sound) => sound.mockClear());
+    act(() => receive({ type: "say", id: 1, text: "Catch!" }));
+    expect(heard.bubble).toHaveBeenCalledTimes(1);
+    // Drawn again, it is still the same bubble
+    view.rerender();
+    expect(heard.bubble).toHaveBeenCalledTimes(1);
+    act(() => receive({ type: "say", id: 1, text: "Catch!" }));
+    expect(heard.bubble).toHaveBeenCalledTimes(2);
+    act(() => receive({ type: "say", id: 0, text: "Missed." }));
+    expect(heard.bubble).toHaveBeenCalledTimes(3);
+    expect(view.result.current.bubbles).toEqual({ 0: "Missed.", 1: "Catch!" });
+  });
 });
