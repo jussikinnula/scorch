@@ -488,6 +488,10 @@ const RISES = 62;
 /** How far a wind of 100 leans the smoke at its top, in pixels of the field. */
 const LEANS = 46;
 
+/** Whether a wreck has burnt out and no longer smokes, so that snow can lie on it (issue 387). */
+export const isCold = (one: Dead, now: number) =>
+  one.cold || (one.blew !== null && now - one.blew > FIRE.smokes * 1000);
+
 /** The colour of the smoke of what burns: black, and a little lighter by day. */
 export function sootColor(sky: Sky) {
   return [40, 37, 36].map((part, i) => Math.round(part * Math.min(1.35, LIGHT[sky][i]))) as Rgb;

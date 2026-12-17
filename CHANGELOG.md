@@ -12,6 +12,14 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.123.0 – 2026-12-17
+
+### Added
+
+- Now and then it snows on the mountains of snow and ice: grey clouds drift in with the wind, and fine snow falls from them, light, medium or heavy. A strong wind can turn heavy snow into a snowstorm.
+- While it snows, craters and burnt-out wrecks slowly turn white.
+- The snow shows how the wind blows: it falls nearly straight down in a calm and nearly level in a strong wind.
+
 ## 0.122.0 – 2026-12-17
 
 ### Changed
