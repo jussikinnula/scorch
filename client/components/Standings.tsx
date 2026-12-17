@@ -1,9 +1,11 @@
-import React from "react";
+import React, { useContext } from "react";
 
 import { PlayerInfo, RoomSettings, RoomState, ScoringMode } from "../../shared/protocol";
 import { teamsInPlay } from "../../shared/teams";
 import { playerColor } from "../colors";
+import { LeaderboardTrial } from "../leaderboardTrial";
 import { formatMoney } from "../money";
+import Leaderboard from "./Leaderboard";
 import TeamMark from "./TeamMark";
 
 interface Props {
@@ -74,6 +76,9 @@ export function gameOutcome(players: PlayerInfo[], settings: Pick<RoomSettings, 
  * scoring their net worth) and the rounds each has won.
  */
 export default function Standings({ players, scoring, self, money = false, teams = false }: Props) {
+  // Only the page of the trial sets it (issue 317)
+  const trial = useContext(LeaderboardTrial);
+  if (trial) return <Leaderboard {...{ players, scoring, self, money, teams, trial }} />;
   const label = money ? "Money" : scoring === "greedy" ? "Net worth" : "Score";
   return (
     // How many rows there are, for a list whose rows share the height there is (index.css)

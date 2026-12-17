@@ -13,6 +13,11 @@ export type Route =
   | { view: "privacy" }
   /** A trial of the icons of the weapons without pixels, beside the pixels (issue 145). Not linked from anywhere. */
   | { view: "symbols" }
+  /**
+   * A trial of the leaderboard (issues 317 and 335): the page with the choices, or with stage only what they show. Not
+   * linked from anywhere. The choice is in the address, e.g. #/leaderboard/211013 (client/leaderboardTrial.ts).
+   */
+  | { view: "leaderboard"; choice?: string; stage?: boolean }
   /** The lobby of the online games: the public games that wait for players, and the way to a new one. */
   | { view: "online" }
   /** Setting up a new online game. */
@@ -37,6 +42,9 @@ export function parseRoute(hash: string): Route {
   if (view === "changelog" && !id && rest.length === 0) return { view: "changelog" };
   if (view === "privacy" && !id && rest.length === 0) return { view: "privacy" };
   if (view === "symbols" && !id && rest.length === 0) return { view: "symbols" };
+  if (view === "leaderboard" && rest.length === 0 && /^s?\d*$/.test(id ?? "")) {
+    return { view: "leaderboard", choice: (id ?? "").replace("s", ""), stage: (id ?? "").startsWith("s") };
+  }
   if (view === "hotseat" && !id && rest.length === 0) return { view: "hotseat" };
   if (view === "online" && rest.length === 0) {
     if (id === undefined || id === "") return { view: "online" };
@@ -57,6 +65,9 @@ export function toHash(route: Route): string {
   if (route.view === "changelog") return "#/changelog";
   if (route.view === "privacy") return "#/privacy";
   if (route.view === "symbols") return "#/symbols";
+  if (route.view === "leaderboard") {
+    return `#/leaderboard${route.choice || route.stage ? `/${route.stage ? "s" : ""}${route.choice ?? ""}` : ""}`;
+  }
   if (route.view === "online") return "#/online";
   if (route.view === "new") return "#/online/new";
   if (route.view === "hotseat") return "#/hotseat";

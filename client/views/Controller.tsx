@@ -29,6 +29,7 @@ import PlayerList from "../components/PlayerList";
 import SayControl, { SayButton } from "../components/SayControl";
 import Shop from "../components/Shop";
 import DefenseNotice from "../components/DefenseNotice";
+import { WinnerPortrait } from "../components/Leaderboard";
 import Standings, { gameOutcome, rankOf, resultPlayers } from "../components/Standings";
 import { TeamName, TeamPicker } from "../components/TeamMark";
 import { isHurried } from "../components/TurnClock";
@@ -1149,6 +1150,7 @@ export default function Controller({
               "Nobody won more rounds than the others."
             )}
           </p>
+          <WinnerPortrait tank={winner?.tank} id={winner?.id} team={outcome?.team} />
           <Standings players={resultPlayers(state)} scoring={scoring} self={me.id} teams={teams} />
           {again && (
             <p className="controller__again" role="status" aria-label="Play again">

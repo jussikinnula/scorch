@@ -1,0 +1,796 @@
+/* The trial of the leaderboard (issues 317 and 335, the page #/leaderboard). Loaded only with that page, and every rule
+   is under what only the trial has, so the game does not change. */
+
+/* The list: columns that are as wide in every row, so that the numbers are under each other */
+
+.board {
+  position: relative;
+  isolation: isolate;
+}
+
+:root .board > .board__row {
+  position: relative;
+  gap: 0.6em;
+}
+
+.board__row > * {
+  flex: none;
+}
+
+.board__row > .standings__name {
+  flex: 1 1 0;
+}
+
+.board .standings__money {
+  box-sizing: content-box;
+  min-width: calc(var(--sum) * 0.98);
+  text-align: right;
+}
+
+.board .standings__wins {
+  min-width: var(--won);
+  text-align: right;
+}
+
+.board__gain {
+  min-width: calc(var(--gain) * 0.98);
+  color: var(--ui-ok);
+  font-size: 0.75em;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.board__gain--loss {
+  color: var(--ui-error);
+}
+
+.board__move {
+  min-width: 2.1em;
+  color: var(--ui-ok);
+  font-size: 0.75em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.board__move svg {
+  width: 0.65em;
+  margin-right: 0.2em;
+  vertical-align: 0.02em;
+}
+
+.board__move--down {
+  color: var(--ui-dim);
+  font-weight: 500;
+}
+
+.board__place {
+  min-width: 1.2em;
+  color: var(--ui-dim);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* The faces of a row are behind its text: what it always has, what lifts it over the others, and that of the leader */
+.board__plate,
+.board__lift,
+.board__lead,
+.board__halo--row {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: var(--ui-radius-small);
+  pointer-events: none;
+}
+
+.board__row {
+  z-index: 0;
+  isolation: isolate;
+}
+
+.board__lift {
+  inset: 0 -0.35em;
+  background: var(--ui-face-flat);
+  box-shadow: 0 0.25em 0.7em rgba(0, 0, 0, 0.45);
+  opacity: 0;
+}
+
+.board__row--leads {
+  z-index: 1;
+}
+
+/* The player: the colour, or its tank in the colour */
+
+.board__mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.board__mark .players__color {
+  position: relative;
+}
+
+.board__mark--tank {
+  width: 2.4em;
+  height: 1.35em;
+}
+
+.board__mark--tank canvas {
+  position: relative;
+  width: 2.4em;
+  height: auto;
+}
+
+/* The halo, as large as two rows: it is behind the tank, and over the faces of the rows beside it */
+
+.board__halo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+}
+
+.halo {
+  position: absolute;
+  inset: calc(var(--halo, 4.6em) / -2);
+  pointer-events: none;
+}
+
+.halo > * {
+  position: absolute;
+  inset: 0;
+  display: none;
+}
+
+.halo > .halo__own {
+  display: block;
+}
+
+.halo__light {
+  position: absolute;
+  inset: 0;
+  background-size: 100% 100%;
+}
+
+.halo--rays .halo__light,
+.halo--corona .halo__light {
+  animation: halo-turns calc(48s * var(--slow, 1)) linear infinite;
+}
+
+.halo--rays .halo__light + .halo__light,
+.halo--corona .halo__light + .halo__light {
+  animation-duration: calc(67s * var(--slow, 1));
+  animation-direction: reverse;
+}
+
+.halo--ring {
+  --halo: 3.5em;
+}
+
+.halo--corona {
+  --halo: 4.4em;
+}
+
+.halo--gold {
+  --halo: 3.7em;
+}
+
+.halo__metal {
+  position: absolute;
+  inset: 0;
+  mask-size: 100% 100%;
+}
+
+.halo__gleam {
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(transparent 0 76%, rgba(255, 252, 225, 0.6) 88%, transparent 100%);
+  animation: halo-turns calc(6s * var(--slow, 1)) linear infinite;
+}
+
+.halo--still :is(.halo__light, .halo__gleam) {
+  animation: none;
+}
+
+@keyframes halo-turns {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .halo :is(.halo__light, .halo__gleam) {
+    animation: none;
+  }
+}
+
+/* Around the whole row: the light rises from behind the mark and goes across the row, with a lit edge */
+
+.board .board__halo--row {
+  inset: 0;
+  width: auto;
+  height: auto;
+  overflow: hidden;
+  box-shadow:
+    inset 0 0 0 0.09em rgba(240, 150, 10, 0.85),
+    inset 0 0 0.8em rgba(255, 176, 46, 0.55);
+}
+
+.board__halo--row .halo {
+  --halo: 22em;
+  inset: auto;
+  top: calc(50% - var(--halo) / 2);
+  left: calc(3em - var(--halo) / 2);
+  width: var(--halo);
+  height: var(--halo);
+}
+
+.board__halo--row .halo--rays {
+  opacity: 0.35;
+}
+
+/* A ring and the metal are too large for a row: there they are only its edge */
+.board__halo--row :is(.halo--ring, .halo--gold) {
+  display: none;
+}
+
+/* 0 · Now: as the game has it, also with what is chosen beside it */
+
+.board--now .board__place,
+.board--now .board__plate,
+.board--now .board__lead {
+  display: none;
+}
+
+.board--now:not(:has(.board__mark--tank, .board__halo)) > .board__row {
+  gap: 0.75rem;
+}
+
+/* A · Lines */
+
+.board--lines .board__row--leads :is(.standings__name, .board__place, .standings__money) {
+  color: var(--ui-text);
+  font-weight: 700;
+}
+
+/* B · Plates: each row is raised from the face as the keys are, with an edge in the colour of the player */
+
+:root .board--plates {
+  gap: 0.3em;
+}
+
+:root .board--plates > .board__row {
+  padding: 0.3em 0.7em 0.3em 0.75em;
+  border: 0;
+  color: var(--ui-key-text);
+}
+
+.board--plates .board__plate {
+  border-left: 0.32em solid var(--player);
+  background: var(--ui-key);
+  box-shadow: var(--ui-key-shadow);
+}
+
+.board--plates .board__lift {
+  inset: 0;
+  background: none;
+  box-shadow: 0 0.35em 0.9em rgba(0, 0, 0, 0.6);
+}
+
+.board--plates .board__lead {
+  left: 0.32em;
+  border-radius: 0 var(--ui-radius-small) var(--ui-radius-small) 0;
+  background: linear-gradient(180deg, #f9dc8c 0%, #ecbb4c 55%, #dba032 100%);
+  box-shadow:
+    inset 0 1px 0 #fffbe9,
+    inset 0 0 0 1px rgba(122, 78, 0, 0.55);
+}
+
+[data-theme="night"] .board--plates .board__lead {
+  background: linear-gradient(180deg, #6d5322 0%, #4c3813 60%, #3c2b0c 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 226, 150, 0.45),
+    inset 0 0 0 1px rgba(255, 190, 70, 0.55);
+}
+
+/* On the gilded plate the light is the pale one of the night, by day too, and what the round gave is in a deeper green */
+.board--plates .halo > .halo__day {
+  display: none;
+}
+
+.board--plates .halo > .halo__night {
+  display: block;
+}
+
+:root:not([data-theme="night"]) .board--plates .board__row--leads {
+  --ui-ok: #0a5a24;
+  --ui-dim: #33291a;
+}
+
+/* C · Lit board: dark by day too, so its colours and its light are those of the night */
+
+:root .board--board {
+  gap: 0;
+  padding: 0.35em 0.8em;
+  border-radius: var(--ui-radius-small);
+  background: linear-gradient(180deg, #08090d, #11131a);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.8),
+    inset 0 0.15em 0.6em #000,
+    0 1px 0 rgba(255, 255, 255, 0.35);
+  color: #eef0f6;
+  --ui-dim: #969bad;
+  --ui-ok: #6fe07a;
+  --ui-error: #ff7b70;
+  --ui-text: #fff;
+}
+
+:root .board--board > .board__row {
+  border-bottom-color: rgba(255, 255, 255, 0.12);
+}
+
+.board--board :is(.standings__money, .standings__wins) {
+  color: #ffb938;
+  text-shadow: 0 0 0.5em rgba(255, 160, 30, 0.55);
+}
+
+.board--board .board__lift {
+  background: #1d202b;
+  box-shadow:
+    0 0.25em 0.7em #000,
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+.board--board .halo > .halo__day {
+  display: none;
+}
+
+.board--board .halo > .halo__night {
+  display: block;
+}
+
+.board--board .board__row--leads .standings__name {
+  color: #ffe2a0;
+}
+
+/* D · Colours */
+
+:root .board--colours {
+  gap: 0.18em;
+}
+
+:root .board--colours > .board__row {
+  padding-inline: 0.6em;
+  border: 0;
+}
+
+.board--colours .board__plate {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--player) 62%, transparent),
+    color-mix(in srgb, var(--player) 22%, transparent) 55%,
+    color-mix(in srgb, var(--player) 12%, transparent)
+  );
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.board--colours .board__row--leads .standings__name,
+.board--colours .board__row--leads .board__place {
+  font-weight: 700;
+}
+
+.board--colours .board__place {
+  color: inherit;
+}
+
+/* Where the list is narrow what the round gave goes under the sum, in small text: the name needs the width */
+@media (max-width: 600px) and (orientation: portrait) {
+  .board--gains > .board__row {
+    padding-bottom: 0.75em;
+  }
+
+  .board--gains .board__gain {
+    position: absolute;
+    right: calc(var(--won) + 0.6em + var(--row-edge, 0em));
+    bottom: 0.1em;
+    font-size: 0.7em;
+    line-height: 1;
+  }
+
+  .board--gains .board__move {
+    position: absolute;
+    right: calc(var(--won) + 0.6em + var(--row-edge, 0em) + var(--gain) * 1.05);
+    bottom: 0.1em;
+    font-size: 0.7em;
+    line-height: 1;
+  }
+
+  /* A name of 16 letters and a large sum beside each other, on the narrowest too */
+  :root :is(.online__result, .controller) .board {
+    font-size: min(1rem, 4.2vw);
+  }
+
+  .board--plates {
+    --row-edge: 1em;
+  }
+
+  .board--colours {
+    --row-edge: 0.8em;
+  }
+
+  :root .board--plates.board--gains > .board__row {
+    padding-bottom: 0.85em;
+  }
+
+  :root .board > .board__row {
+    gap: 0.45em;
+  }
+
+  .board__place {
+    min-width: 1em;
+  }
+}
+
+/* On a phone the rows share the height there is (--row, index.css): the gap between plates is a part of it */
+@media (max-width: 600px) and (orientation: portrait),
+  (orientation: landscape) and (max-height: 500px) and (min-width: 520px) {
+  :root .board--plates > .board__row {
+    padding-block: 0;
+  }
+
+  :root :is(.online__result, .controller--finished) .board--plates > .board__row {
+    min-height: calc(var(--row) - 0.25em);
+  }
+
+  :root .board--plates,
+  :root .view.controller--finished > .board--plates {
+    gap: 0.25em;
+  }
+}
+
+/* The lowest phones held sideways have no width for both: what the round gave goes, and the sum tells it by counting */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 700px) {
+  .online__result .board__gain {
+    display: none;
+  }
+}
+
+/* The text over the list is over the light of the first row too */
+:is(.online__result, .controller) > p {
+  position: relative;
+  z-index: 1;
+}
+
+/* A · the larger first row of the winner */
+
+.board--first-large > .board__row:first-child {
+  font-size: 1.5em;
+}
+
+/* The plate of a result, which waits and appears as slowly as the rest */
+
+.online__result,
+.game__result {
+  animation-duration: calc(0.4s * var(--slow, 1));
+  animation-delay: calc(var(--appears, 1.5s) * var(--slow, 1));
+}
+
+/* What the light of the first and of the last row has over the edge of the list is cut by the plate, and never scrolls it */
+.online__result:has(.board) {
+  overflow: clip auto;
+}
+
+/* B · the portrait of the winner: at the top right, beside how the game ended, where nothing else is */
+
+.controller--finished,
+.results {
+  position: relative;
+}
+
+.portrait {
+  --halo: 8.5rem;
+  position: absolute;
+  top: 1rem;
+  right: 2.5rem;
+  display: grid;
+  place-items: center;
+  width: calc(var(--halo) * 0.8);
+  height: calc(var(--halo) * 0.62);
+}
+
+.portrait canvas {
+  position: relative;
+  width: calc(var(--halo) * 0.62);
+  height: auto;
+}
+
+.portrait__emblem {
+  position: relative;
+  width: calc(var(--halo) * 0.4);
+}
+
+.portrait .halo {
+  --halo: inherit;
+  inset: auto;
+  top: calc(50% - var(--halo) / 2);
+  left: calc(50% - var(--halo) / 2);
+  width: var(--halo);
+  height: var(--halo);
+}
+
+@media (max-width: 600px) and (orientation: portrait) {
+  .portrait {
+    --halo: 6.5rem;
+    top: 0.1rem;
+    right: 0.4rem;
+  }
+}
+
+/* As high as the list of now, so that the rest of the results stays in the window of a TV */
+:root .results .board--plates {
+  gap: 0.2em;
+}
+
+:root .results .board--plates > .board__row {
+  padding-block: 0.06em;
+}
+
+/* The end of a game (#335): the keys in one row, all as high, or one under another and all as wide. The width the keys
+   need is compared with the width there is, so that they are never in two rows of different lengths */
+
+[data-ending="new"] .controller__end {
+  --keys: 24rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.6rem;
+}
+
+[data-ending="new"] .controller__end:has(> .button:nth-child(3)) {
+  --keys: 35rem;
+}
+
+[data-ending="new"] .controller__end > .button {
+  flex: 1 1 calc((var(--keys) - 100%) * 999);
+  justify-content: center;
+  max-width: 100%;
+  margin: 0;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Held upright: the text is as large as a long name and a large sum let it be, and smaller when the rows are many */
+@media (max-width: 600px) and (orientation: portrait) {
+  [data-ending="new"] .controller--finished .standings {
+    --row: clamp(1.9rem, (100dvh - 24rem) / var(--players), 3.2rem);
+    gap: 0;
+    font-size: clamp(0.8rem, min(var(--row) * 0.5, 4.6vw), 1.3rem);
+  }
+
+  [data-ending="new"] .controller--finished .standings li {
+    box-sizing: border-box;
+    min-height: var(--row);
+  }
+
+  [data-ending="new"] .controller--finished .standings.board--plates li {
+    min-height: calc(var(--row) - 0.25em);
+  }
+}
+
+/* Held sideways: the keys are a row under both columns, and the rows of the players share the height over them */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 520px) {
+  [data-ending="new"] .view.controller--finished:has(.standings) {
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  }
+
+  [data-ending="new"] .view.controller--finished > .standings {
+    --row: clamp(1.1rem, (100dvh - 8.6rem) / var(--players), 3rem);
+    grid-row: 1 / 5;
+    font-size: clamp(0.75rem, min(var(--row) * 0.56, 2.45vw), 1.5rem);
+  }
+
+  [data-ending="new"] .view.controller--finished > .standings li {
+    box-sizing: border-box;
+    min-height: var(--row);
+  }
+
+  [data-ending="new"] .view.controller--finished > .standings.board--plates li {
+    min-height: calc(var(--row) - 0.25em);
+  }
+
+  [data-ending="new"] .view.controller--finished:has(.standings) > .controller__end {
+    grid-row: 5;
+    grid-column: 1 / -1;
+  }
+
+  [data-ending="new"] .view.controller--finished .controller__end > .button {
+    flex: 1 1 0;
+    min-height: 2.75rem;
+  }
+
+  .view.controller--finished > .portrait {
+    --halo: min(11rem, 46dvh);
+    position: relative;
+    inset: auto;
+    grid-row: 4;
+    align-self: center;
+    justify-self: center;
+  }
+}
+
+/* The remote of a cast game has no room of its own between the list and the text under it */
+@media (max-width: 600px) {
+  .board + .again {
+    margin-top: 0.8rem;
+  }
+}
+
+/* The keys of the stage itself, when it has the whole screen */
+.stage-keys {
+  position: fixed;
+  z-index: 100;
+  right: 0.4rem;
+  bottom: 0.4rem;
+  display: flex;
+  gap: 0.3rem;
+}
+
+.stage-keys button {
+  padding: 0.3rem 0.6rem;
+  border: 1px solid #777;
+  border-radius: 0.3rem;
+  background: rgba(0, 0, 0, 0.75);
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+}
+
+/* The page with the choices */
+
+.trial {
+  width: 100%;
+  max-width: 110rem;
+  margin: 0 auto;
+  padding: 0 0.5rem 4rem;
+  color: #e8e9ee;
+}
+
+.trial > :is(h2, h3) {
+  margin: 1.2rem 0 0.5rem;
+  color: #e8a020;
+}
+
+/* Where there is room the game is beside the choices and stays in view */
+@media (min-width: 1100px) {
+  .trial__all {
+    display: grid;
+    grid-template-columns: minmax(20rem, 2fr) minmax(0, 3fr);
+    gap: 1rem;
+    align-items: start;
+  }
+
+  .trial__all > .trial__box {
+    position: sticky;
+    top: 0;
+    max-height: calc(100vh - 6rem);
+  }
+
+  .trial__all .trial__label {
+    flex: 1 1 100%;
+  }
+}
+
+.trial__note,
+.trial__about {
+  max-width: 60rem;
+  margin: 0 0 0.75rem;
+  color: #b3b7c6;
+  line-height: 1.5;
+}
+
+.trial__about {
+  margin-top: 1rem;
+  padding-left: 1.2rem;
+}
+
+.trial__about strong {
+  color: #fff;
+}
+
+.trial__controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0.75rem 0;
+  font-size: 0.8rem;
+}
+
+.trial__controls--scene {
+  padding-top: 0.6rem;
+  border-top: 1px solid #444857;
+}
+
+.trial__choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.trial__label {
+  min-width: 10.5rem;
+  color: #b3b7c6;
+}
+
+.trial__button {
+  padding: 0.3rem 0.65rem;
+  border: 1px solid #6a6f80;
+  border-radius: 0.3rem;
+  background: transparent;
+  color: #e8e9ee;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.trial__button--on {
+  border-color: #e8a020;
+  background: #e8a020;
+  color: #000;
+}
+
+.trial__box {
+  overflow: hidden;
+}
+
+.trial__box iframe {
+  display: block;
+  border: 1px solid #444857;
+  transform-origin: 0 0;
+}
+
+.trial__samples {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr));
+  gap: 1rem;
+}
+
+.trial__sample {
+  margin: 0;
+}
+
+.trial__sample figcaption {
+  margin-bottom: 0.3rem;
+  color: #b3b7c6;
+}
+
+.trial .trial__plate {
+  max-width: none;
+  margin: 0;
+  padding: 1rem 1.2rem;
+}
+
+.trial__plate .standings {
+  margin: 0;
+}
+
+/* On a phone the round comes before the choices, and the name of a choice is above its keys */
+@media (max-width: 700px) {
+  .trial__all {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .trial__all > :has(> .trial__box),
+  .trial__all > .trial__box {
+    order: -1;
+  }
+
+  .trial__label {
+    width: 100%;
+  }
+}

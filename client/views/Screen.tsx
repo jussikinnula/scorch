@@ -9,6 +9,7 @@ import AgainStatus from "../components/AgainStatus";
 import PlayerList from "../components/PlayerList";
 import QrCode from "../components/QrCode";
 import Wind from "../components/Wind";
+import { WinnerPortrait } from "../components/Leaderboard";
 import Standings, { gameOutcome, resultPlayers } from "../components/Standings";
 import { TeamName } from "../components/TeamMark";
 import TestPhoneButton from "../components/TestPhoneButton";
@@ -281,6 +282,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
         <p className="note">
           {state.round} {state.round === 1 ? "round" : "rounds"} played
         </p>
+        <WinnerPortrait tank={outcome?.winner?.tank} id={outcome?.winner?.id} team={outcome?.team} />
         <Standings players={resultPlayers(state)} scoring={settings.scoring} teams={teams} />
         <AgainStatus state={state} />
         <AgainJoin state={state} token={token} />

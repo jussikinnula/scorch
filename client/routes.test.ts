@@ -75,7 +75,9 @@ describe("the routes", () => {
       { view: "screen", room: "abc" },
       { view: "play", room: "abc" },
       { view: "controller", room: "abc" },
-      { view: "join", token: "xyz" }
+      { view: "join", token: "xyz" },
+      { view: "leaderboard", choice: "", stage: false },
+      { view: "leaderboard", choice: "2130", stage: true }
     ];
     for (const route of routes) expect(parseRoute(toHash(route))).toEqual(route);
   });
