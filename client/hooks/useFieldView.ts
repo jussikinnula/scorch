@@ -105,8 +105,11 @@ export function useFieldView(api: Api, room: string) {
     } else if (message.type === "roundOver") {
       effects.silence();
       setResult({ round: message.round, winner: message.winner, team: message.team });
-    } else if (message.type === "say") say(message.id, message.text);
-    else if (message.type === "shots") {
+    } else if (message.type === "say") {
+      say(message.id, message.text);
+      // Heard where the field is shown: in a hotseat game from the big screen, and not from the phone of the one who said it
+      effects.bubble();
+    } else if (message.type === "shots") {
       followThrown(throwers.current, message.shots);
       // A Tracer and a Smoke Tracer leave a trace of its path, and with Trace Paths on everything does
       for (const shot of message.shots) {

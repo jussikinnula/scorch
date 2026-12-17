@@ -3,6 +3,7 @@ import { drawApart, jitter } from "./chance";
 import { ENGINE_RELEASE, makeEngine } from "./engine";
 import type { LaunchSound } from "./events";
 import type { Bus } from "./mixer";
+import { playRadio, RadioSound } from "./radio";
 import { blowUp, Breakup, land, Landing, makeSteel, Steel, strain } from "./wreck";
 
 /**
@@ -131,6 +132,8 @@ const STRAIN_TIME = 1.15;
 /** Tanks that blow up, and parts that land, so soon after each other that each is softer than the one before, in milliseconds. */
 const BLOWS_TOGETHER = 900;
 const LANDS_TOGETHER = 400;
+/** Speech bubbles so soon after each other that each is softer than the one before, in milliseconds. */
+const BUBBLES_TOGETHER = 900;
 /** The least time between two parts that are heard to land, in milliseconds. */
 const LAND_GAP = 28;
 
@@ -253,6 +256,14 @@ export class Effects {
   private broke: Breakup | null = null;
   private blows: number[] = [];
   private lands: number[] = [];
+  /** The trial of the sound of a speech bubble (issue 316): what is heard, and when bubbles were heard. */
+  private radio: RadioSound = "now";
+  private bubbles: number[] = [];
+
+  /** Which variant is heard, from the page #/bubble-sounds. */
+  setRadio(sound: RadioSound) {
+    this.radio = sound;
+  }
 
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
@@ -395,6 +406,17 @@ export class Effects {
     this.steel ??= makeSteel(audio.context);
     const share = this.together(this.lands, LANDS_TOGETHER, 0.5);
     land(audio.context, audio.out, this.noise, this.steel, landing, share);
+  }
+
+  /**
+   * A speech bubble appears above a tank: a radio is heard for a moment. Bubbles at the same moment are one, and one that
+   * comes soon after others is softer, so that many tanks that talk do not pile up.
+   */
+  bubble() {
+    if (this.radio === "now" || this.often("bubble")) return;
+    const audio = this.audio();
+    if (!audio || !this.noise) return;
+    playRadio(this.radio, audio.context, audio.out, this.noise, this.together(this.bubbles, BUBBLES_TOGETHER, 1));
   }
 
   /** How loud one more of a sound is, from 0 to 1: the more of them there were just now, the softer. It counts as made now. */

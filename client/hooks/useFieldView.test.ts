@@ -46,6 +46,7 @@ const heard = vi.hoisted(() => {
     "flight",
     "rolling",
     "digging",
+    "bubble",
     "silence"
   ] as const;
   return Object.fromEntries(sounds.map((sound) => [sound, vi.fn()])) as Record<
