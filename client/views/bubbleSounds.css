@@ -1,0 +1,86 @@
+/* The trial of the sound of a speech bubble (issue 316, the page #/bubble-sounds). Loaded only with that page: every rule
+   is under a class that only it has, so the game does not change. */
+
+.bubble-sounds {
+  align-self: center;
+  width: 100%;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 0 0.5rem 4rem;
+}
+
+.bubble-sounds h3 {
+  margin: 1.25rem 0 0.5rem;
+  color: #e8a020;
+  font-weight: 400;
+}
+
+.bubble-sounds__warning {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #e8a020;
+}
+
+/* The field stays in sight while the sounds under it are tried */
+.bubble-sounds__stage {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  padding: 0.25rem 0 0.5rem;
+  background: var(--background);
+}
+
+.bubble-sounds__field {
+  aspect-ratio: 960 / 330;
+  max-height: 45vh;
+  margin: 0 auto;
+}
+
+.bubble-sounds__field .field--boxed {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.bubble-sounds__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  margin-top: 0.5rem;
+}
+
+.bubble-sounds__choice {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.bubble-sounds__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bubble-sounds__variant {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  width: 100%;
+  height: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #555;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bubble-sounds__variant--chosen {
+  border-color: #e8a020;
+  box-shadow: inset 0 0 0 1px #e8a020;
+}
