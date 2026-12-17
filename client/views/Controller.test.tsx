@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import React from "react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { ClientMessage, defaultSettings, PlayerInfo, RoomState, ServerMessage } from "../../shared/protocol";
 import { PLAYER_COLORS } from "../colors";
@@ -797,6 +797,39 @@ describe("the two pages of the controls on a phone held sideways (#325)", () => 
     expect(more()).toBe(true);
     open(/^Aim$/);
     expect(more()).toBe(false);
+  });
+
+  it("takes no press on the steps of the aim just after the panel has turned back by itself (#361)", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    const { more, open, turnOf, sent } = round(undefined, { missile: 5, fuel: 10 });
+    const power = () => screen.getByRole("status", { name: "Power value" }).textContent;
+    const aims = () => sent.filter((message) => message.type === "aim").length;
+    open(/^More$/);
+    open(/^Move right$/);
+    turnOf(1);
+    expect(more()).toBe(false);
+    // The arrow of the fuel was where + of the power is now, and the one who drives presses on
+    open(/^More power$/);
+    act(() => void vi.advanceTimersByTime(800));
+    open(/^More power$/);
+    open(/^Turn the turret left$/);
+    expect(power()).toBe("500");
+    expect(aims()).toBe(0);
+    // And after it the aim is changed while the other plays, as before
+    act(() => void vi.advanceTimersByTime(300));
+    open(/^More power$/);
+    expect(power()).toBe("505");
+    // One who had the page of the aim open all the time is not held up
+    turnOf(0);
+    turnOf(1);
+    open(/^More power$/);
+    expect(power()).toBe("510");
+    // Nor one who turns the page back on purpose
+    open(/^More$/);
+    open(/^Aim$/);
+    open(/^More power$/);
+    expect(power()).toBe("515");
   });
 
   it("keeps the inventory open when the page turns under it", () => {
