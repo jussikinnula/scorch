@@ -44,7 +44,7 @@ import { drawFlash, Flash, followFlash } from "./nukeFlash";
 import { drawFlames, LINGER } from "./flames";
 import { materialPicture } from "./materialPicture";
 import { dirtColor, drawScenery } from "./Scenery";
-import { drawBlast, lingerOf, prepareBlasts } from "./blasts";
+import { ballTime, drawBlast, lingerOf, prepareBlasts } from "./blasts";
 import {
   Dead,
   drawBehindWrecks,
@@ -79,6 +79,16 @@ import { lightUp } from "./skyLight";
 import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
 import { drawSmokes, followSmoke, hasBlownSmoke, smokeColor, SmokeSource } from "./smoke";
 import { followSkyWind, SkyWindFollow } from "./skyWind";
+import {
+  drawCases,
+  drawProjectile,
+  Flights,
+  followFlights,
+  isPictured,
+  noFlights,
+  pictureSize,
+  tailOf
+} from "./projectiles";
 import { drawParachute, followParachutes, noParachutes, PARACHUTE_HEIGHT, Parachutes, poseOf } from "./parachute";
 import { drawThinClouds, hasThinClouds } from "./thinClouds";
 import { windText } from "./Wind";
@@ -114,6 +124,11 @@ export interface Action {
    * coming down under it: by the id of the tank, how low it comes down (its y after the fall).
    */
   parachutes: Map<number, number>;
+  /**
+   * Until when the fire of a tank that blows up with no explosion told of it is seen, on the clock of performance.now():
+   * the field draws it by itself, and writes it here (followDead).
+   */
+  blowsUntil?: number;
 }
 
 export interface Trace {
@@ -586,9 +601,7 @@ const skies = new Map<string, { picture: HTMLCanvasElement; dirt: string }>();
  */
 function skyLayer(field: FieldState, width: number, height: number, layout: Layout) {
   const { scale, left, top } = layout;
-  // The moon is in the phase of its day, so the sky of a Stars round is drawn again on a new day
-  const day = field.scenery?.sky === "stars" ? Math.floor(Date.now() / 86_400_000) : 0;
-  const key = `${JSON.stringify(field.scenery ?? null)} ${day} ${field.width} ${field.height} ${width} ${height} ${scale} ${left} ${top}`;
+  const key = `${JSON.stringify(field.scenery ?? null)} ${field.width} ${field.height} ${width} ${height} ${scale} ${left} ${top}`;
   const made = skies.get(key);
   if (made) return made;
   const picture = document.createElement("canvas");
@@ -1939,10 +1952,26 @@ export function tracePoints(trace: Pick<Trace, "points" | "told">, flying: { x: 
 /** How long a beam is shown, in milliseconds. */
 export const BEAM_TIME = 450;
 /**
+ * Until when the explosions that went off are seen, or the last of them was, on the clock of performance.now(): the
+ * balls, the beams and the flames, and the tanks that the field blows up by itself. Not the smoke and the embers they
+ * leave, which go on for longer.
+ */
+export const explosionsUntil = (action: Action, scale: ExplosionScale = "normal") =>
+  Math.max(
+    action.blowsUntil ?? 0,
+    ...action.explosions.filter(({ weapon }) => showsExplosion(weapon)).map((one) => one.at + ballTime(one, scale)),
+    ...action.beams.map((beam) => beam.at + beamTime(beam)),
+    ...action.burns.map((burn) => burn.at + BURN_TIME)
+  );
+
+/**
  * How long a strike of lightning is shown, in milliseconds. Our own value: in the original it was on
  * the screen for well under a tenth of a second, which is too short to see where it struck.
  */
 export const LIGHTNING_TIME = 450;
+
+const beamTime = ({ death, lightning }: Action["beams"][number]) =>
+  death ? DEATH_BEAM_TIME : lightning ? LIGHTNING_TIME : BEAM_TIME;
 
 /**
  * Draws the beams that are shown now, lightning among them. field is the size of the field, pixel a pixel of the
@@ -1956,9 +1985,8 @@ function drawBeams(
   pixel: number,
   soft: boolean
 ) {
-  action.beams = action.beams.filter(
-    (beam) => now - beam.at < (beam.death ? DEATH_BEAM_TIME + BEAM_LINGER : beam.lightning ? LIGHTNING_TIME : BEAM_TIME)
-  );
+  // The shaft of a death beam glows for a moment after the beam: nothing waits for that (explosionsUntil)
+  action.beams = action.beams.filter((beam) => now - beam.at < beamTime(beam) + (beam.death ? BEAM_LINGER : 0));
   for (const beam of action.beams) {
     if (beam.death) {
       // A tube of plasma, whose shaft glows for a moment after it (issue 376)
@@ -2009,8 +2037,8 @@ function drawBurns(
 /**
  * How large the dot of a projectile in flight is, as a radius in pixels of the field, or null when it
  * is not drawn at all (the Bomb Icon of the original: Invisible, Small or Big). The sizes are our
- * own: big is the dot the game has always had, and small is half of it. A tracer is only a light,
- * smaller than what does harm.
+ * own: small is half of big, which is only for what has no picture (projectiles.ts), as the tracers.
+ * A tracer is only a light, smaller than what does harm.
  */
 export function shotDot(icon: BombIcon, tracer: boolean, minDot: number) {
   if (icon === "invisible") return null;
@@ -2030,9 +2058,21 @@ function drawAction(
   pixel = 1,
   soft = false,
   smoke = true,
-  sky?: Sky
+  sky?: Sky,
+  seen?: { flights: Flights; tanks: TankState[]; cssPixel: number }
 ) {
   const shots = placeShots(action, now);
+  // The weapons are drawn as what they are by the Bomb Icon (projectiles.ts), and else as a dot
+  const size = seen && pictureSize(bombIcon, seen.cssPixel);
+  const view = seen && size && { at: action.at, now, scale: 1 / pixel, size, soft };
+  if (view) {
+    const barrelOf = (owner: number) => {
+      const tank = seen.tanks.find(({ id }) => id === owner);
+      return tank && (-tank.angle * Math.PI) / 180;
+    };
+    followFlights(seen.flights, action, barrelOf, fieldWidth);
+    drawCases(context, seen.flights, view);
+  }
   sweepPartTraces(action, shots, now);
   for (const [id, trace] of action.traces) {
     const flying = shots.find((shot) => shot.id === id);
@@ -2057,6 +2097,7 @@ function drawAction(
 
   for (const id of tails.keys()) if (!shots.some((shot) => shot.id === id)) tails.delete(id);
 
+  const pictures: (() => void)[] = [];
   for (const shot of shots) {
     const dot = shotDot(bombIcon, findWeapon(shot.weapon)?.kind === "tracer", minDot);
     // An invisible projectile shows nothing of itself: no dot, no tail and no mark at the edge
@@ -2074,7 +2115,8 @@ function drawAction(
       continue;
     }
     const tail = tails.get(shot.id) ?? [];
-    tail.push({ x: shot.x, y: shot.y });
+    const flight = view ? seen.flights.of.get(shot.id) : undefined;
+    tail.push(flight && view ? tailOf(shot, flight, view) : { x: shot.x, y: shot.y });
     if (tail.length > TAIL_LENGTH) tail.shift();
     tails.set(shot.id, tail);
 
@@ -2087,11 +2129,17 @@ function drawAction(
       context.fill();
     });
     context.globalAlpha = 1;
+    // Over the tails of all of them, as the warheads of a MIRV fly close together at first
+    if (flight && view && isPictured(shot, flight)) {
+      pictures.push(() => drawProjectile(context, shot, flight, view));
+      continue;
+    }
     context.fillStyle = "#fff";
     context.beginPath();
     context.arc(shot.x, shot.y, dot, 0, 2 * Math.PI);
     context.fill();
   }
+  for (const draw of pictures) draw();
 
   // The last ball of a Funky Bomb is plasma, and lingers as plasma does
   const lasts = (explosion: Action["explosions"][number]) =>
@@ -2358,6 +2406,8 @@ export default function Field({
   // Where the drifting cloud of a storm and the lean of its rain were in the last frame
   const followed = useRef<StormFollow | null>(null);
   const tails = useRef(new Map<number, { x: number; y: number }[]>());
+  // Which way the projectiles fly, for their pictures
+  const flights = useRef(noFlights());
   const shown = useRef(new Map<number, Shown>());
   // The parachutes that are seen, with the clock they move by
   const chutes = useRef(noParachutes());
@@ -2455,6 +2505,7 @@ export default function Field({
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
         tails.current.clear();
+        flights.current = noFlights();
         shown.current.clear();
         chutes.current.of.clear();
         flashed.current = null;
@@ -2684,7 +2735,12 @@ export default function Field({
           1 / layout.scale,
           soft,
           !smoky,
-          field.scenery?.sky
+          field.scenery?.sky,
+          {
+            flights: flights.current,
+            tanks: field.tanks,
+            cssPixel: (window.devicePixelRatio || 1) / layout.scale
+          }
         );
       }
       if (mark) drawMark(context, mark, now, minDot);
