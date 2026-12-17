@@ -1880,9 +1880,6 @@ export function placeShots(action: Pick<Action, "shots" | "previous" | "at">, no
   });
 }
 
-/** The colours of the bombs that a Funky Bomb throws, of their traces and of their explosions. */
-export const PART_COLORS = ["#ff3030", "#ff8a1f", "#ff2fd0", "#ff5a9a", "#ffd23f", "#c040ff"];
-const partColor = (part: number) => PART_COLORS[part % PART_COLORS.length];
 /** The colour of the traces of the bombs that a weapon throws: the pale blue of the original, measured. */
 const PART_TRACE_COLOR = "#7979ff";
 /**
@@ -2156,10 +2153,7 @@ function drawAction(
     // The ball of fire grows fast to its full size and then fades
     const age = (now - explosion.at) / lasts(explosion);
     const radius = Math.max(1, explosion.radius * Math.min(1, age / EXPLOSION_GROWTH));
-    const colors =
-      explosion.part === undefined
-        ? EXPLOSION_COLORS[findWeapon(explosion.weapon)?.kind ?? "blast"]
-        : ["#fff", partColor(explosion.part), partColor(explosion.part)];
+    const colors = EXPLOSION_COLORS[findWeapon(explosion.weapon)?.kind ?? "blast"];
     const fire = context.createRadialGradient(explosion.x, explosion.y, 0, explosion.x, explosion.y, radius);
     fire.addColorStop(0, colors[0]);
     fire.addColorStop(0.4, colors[1]);

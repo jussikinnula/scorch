@@ -12,6 +12,13 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.122.0 – 2026-12-17
+
+### Changed
+
+- The bombs of a Funky Bomb burn in gold, violet, red and rose, with smoke, glow and light in their own colour, so that they are easy to tell apart.
+- Each bomb of a Funky Bomb flies in the colour it will burn in, and the Funky Bomb itself has the same four colours.
+
 ## 0.121.0 – 2026-12-17
 
 ### Added
