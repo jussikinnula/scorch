@@ -1,23 +1,31 @@
-import type { CSSProperties } from "react";
-
+import { ROUND_PAUSE } from "../../shared/protocol";
 import { formatMoney } from "../money";
 
+/** How long after the end of a round the plate with its result appears, in milliseconds. */
+export const RESULT_APPEARS = 800;
 /**
- * How long the plate with the result of a round waits before it appears, in milliseconds: the last explosion is
- * watched first. What the list does starts from there.
+ * How long the plate waits at the most for an explosion that is still seen (useResultPlate), in milliseconds from the
+ * end of the round. Enough for the largest at the usual Scale; a nuke at a larger Scale is seen for longer than there is.
  */
-export const RESULT_APPEARS = 1500;
-
-/** The delay for the styles of the plate (index.css), so that it is written in one place. */
-export const resultAppears = { "--result-appears": `${RESULT_APPEARS}ms` } as CSSProperties;
+export const RESULT_LATEST = 2000;
+/** How long the new standings stand still at the least before the next round, in milliseconds, however late the plate came. */
+export const RESULT_READ = 2000;
 
 /**
  * When each part of the change starts and how long it is, in milliseconds from when the plate begins to appear: the
  * old standings are read, the sums count up, the rows go to their places, and the light comes to the one who leads.
- * All of it is over in a little more than two seconds: the result is shown for ROUND_PAUSE.
+ * All of it is over in a little more than two seconds, and sooner when the plate came late (paceOf).
  */
 const TIMES = { read: 550, count: 800, move: 1200, moving: 750, light: 350 };
 const ARRIVED = TIMES.move + TIMES.moving;
+/** How long all of the change is at the usual pace. */
+export const CHANGE_TIME = ARRIVED - 150 + TIMES.light;
+
+/**
+ * How many times its usual pace the change is played at, when the plate came so long after the end of the round: what a
+ * late plate takes is taken from the change, and not from the time there is to read the new standings.
+ */
+export const paceOf = (waited: number) => Math.max(1, CHANGE_TIME / Math.max(1, ROUND_PAUSE - waited - RESULT_READ));
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
@@ -42,8 +50,10 @@ interface Change {
   /** Who led before the round, and who leads now. */
   led: ReadonlySet<number>;
   leads: ReadonlySet<number>;
-  /** When the list appeared (performance.now()): what should have been done by now is done at once. */
+  /** When the change starts (performance.now()): what should have been done by now is done at once. */
   since: number;
+  /** How many times its usual pace it is played at (paceOf). */
+  pace?: number;
 }
 
 /**
@@ -53,7 +63,7 @@ interface Change {
  *
  * @returns Stops it, and leaves the list as it is now.
  */
-export function playChange(list: HTMLElement, { earlier, ids, led, leads, since }: Change) {
+export function playChange(list: HTMLElement, { earlier, ids, led, leads, since, pace = 1 }: Change) {
   if (typeof list.animate !== "function") return;
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
 
@@ -64,7 +74,9 @@ export function playChange(list: HTMLElement, { earlier, ids, led, leads, since 
   const gone = performance.now() - since;
   const play = (of: Element | null, frames: Keyframe[], at: number, duration: number, easing = "ease-out") => {
     if (of)
-      running.push(of.animate(frames, { delay: RESULT_APPEARS + at - gone, duration, easing, fill: "backwards" }));
+      running.push(
+        of.animate(frames, { delay: at / pace - gone, duration: duration / pace, easing, fill: "backwards" })
+      );
   };
 
   // Where a row was, from where it is: the rows are not all as high, as a long name takes two lines
@@ -127,7 +139,7 @@ export function playChange(list: HTMLElement, { earlier, ids, led, leads, since 
   };
   let frame = 0;
   const step = () => {
-    const share = shareAt(performance.now() - since - RESULT_APPEARS);
+    const share = shareAt((performance.now() - since) * pace);
     write(share);
     if (share.counted < 1 || share.moved < 1) frame = requestAnimationFrame(step);
   };

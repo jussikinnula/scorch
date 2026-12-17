@@ -3,12 +3,14 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { defaultSettings, PlayerInfo, ROUND_PAUSE, RoomState, ServerMessage, TeamMode } from "../../shared/protocol";
+import { explosionTime } from "../../shared/sim/shots";
 import { Api } from "../hooks/useApiConnection";
 import { saveHostKey, savePlayerKey } from "../session";
 import Controller from "../views/Controller";
+import Play from "../views/Play";
 import Screen from "../views/Screen";
 import Standings, { leadersOf } from "./Standings";
-import { countAt, RESULT_APPEARS, shareAt } from "./standingsMotion";
+import { countAt, paceOf, RESULT_APPEARS, RESULT_LATEST, RESULT_READ, shareAt } from "./standingsMotion";
 import WinnerPortrait from "./WinnerPortrait";
 
 vi.mock("../sound/sound", async (original) => ({
@@ -110,14 +112,26 @@ describe("the standings after a round (#317)", () => {
   });
 
   it("are done while the result is shown, with time left to read them", () => {
-    render(<Standings players={AFTER} scoring="standard" before={{ round: 3, players: BEFORE }} />);
-    expect(played.length).toBeGreaterThan(0);
-    for (const { delay, duration } of played) {
-      expect(delay).toBeGreaterThanOrEqual(RESULT_APPEARS);
-      expect(delay + duration).toBeLessThanOrEqual(ROUND_PAUSE - 1000);
+    // A plate that came late has less time for the change, and as much to be read
+    for (const waited of [RESULT_APPEARS, 1500, RESULT_LATEST]) {
+      cleanup();
+      played = [];
+      const before = { round: 3, players: BEFORE };
+      const { unmount } = render(
+        <Standings players={AFTER} scoring="standard" before={before} pace={paceOf(waited)} />
+      );
+      expect(played.length).toBeGreaterThan(0);
+      const left = ROUND_PAUSE - waited - RESULT_READ;
+      for (const { delay, duration } of played) expect(delay + duration).toBeLessThanOrEqual(left + 1);
+      vi.advanceTimersByTime(left + 32);
+      const money = screen.getByLabelText("Score of Cid");
+      expect(money.querySelector("[aria-hidden]"), String(waited)).toHaveTextContent("$13,500");
+      unmount();
     }
+    // Usually nothing has to be hurried, and one that came when there is hardly any time is there at once
+    expect(paceOf(RESULT_APPEARS)).toBe(1);
+    expect(paceOf(ROUND_PAUSE)).toBeGreaterThan(100);
     expect(shareAt(0)).toEqual({ counted: 0, moved: 0 });
-    expect(shareAt(ROUND_PAUSE - 1000 - RESULT_APPEARS)).toEqual({ counted: 1, moved: 1 });
     expect(countAt("money", 1000, 1555, 0.5)).toBe(1280);
     expect(countAt("money", 1000, 1555, 1)).toBe(1555);
   });
@@ -198,7 +212,9 @@ describe("the portrait of the winner", () => {
   });
 });
 
-describe.each(["a player", "the big screen"])("the result of a round for %s", (who) => {
+describe.each(["a player", "the big screen", "the phone of a hotseat game"])("the result of a round for %s", (who) => {
+  const online = who === "a player";
+  const onField = who !== "the phone of a hotseat game";
   /** The view in a room, from the shop before the round or, as after a reload, from the middle of the round. */
   const open = (from: "shop" | "round") => {
     const listeners = new Set<(message: ServerMessage) => void>();
@@ -217,11 +233,11 @@ describe.each(["a player", "the big screen"])("the result of a round for %s", (w
         type: "room",
         state: {
           room: "test",
-          mode: who === "a player" ? "online" : "hotseat",
+          mode: online ? "online" : "hotseat",
           phase,
           settings: { ...defaultSettings(), rounds: 9 },
           players,
-          screen: who !== "a player",
+          screen: !online,
           round,
           turn: null,
           volley: null,
@@ -238,7 +254,8 @@ describe.each(["a player", "the big screen"])("the result of a round for %s", (w
       });
     savePlayerKey("test", "key");
     saveHostKey("test", "key");
-    render(who === "a player" ? <Controller api={api} room="test" online /> : <Screen api={api} room="test" />);
+    if (online) render(<Play api={api} room="test" />);
+    else render(onField ? <Screen api={api} room="test" /> : <Controller api={api} room="test" />);
     tell({ type: "joined", room: "test", id: 0, playerKey: "key" });
     if (from === "shop") room("shop", 3, BEFORE);
     room("playing", 3, BEFORE);
@@ -246,6 +263,9 @@ describe.each(["a player", "the big screen"])("the result of a round for %s", (w
     return { tell, room };
   };
   const over: ServerMessage = { type: "roundOver", round: 3, winner: 2 };
+  /** Until the plate is there when no explosion is waited for. */
+  const appears = () => act(() => void vi.advanceTimersByTime(RESULT_APPEARS));
+  const plate = () => document.querySelector(".online__result, .game__result");
   const numbers = () => [
     row("Cid").querySelector("[data-count=money]")?.getAttribute("data-from"),
     row("Cid").querySelector("[data-count=money]")?.getAttribute("data-to")
@@ -259,6 +279,7 @@ describe.each(["a player", "the big screen"])("the result of a round for %s", (w
       if (first === "result") tell(over);
       room("playing", 3, AFTER);
       if (first === "state") tell(over);
+      appears();
       expect(numbers(), first).toEqual(["5000", "13500"]);
       expect(moving(), first).toEqual([
         ["0", "translateY(-20px)"],
@@ -271,6 +292,7 @@ describe.each(["a player", "the big screen"])("the result of a round for %s", (w
     const { tell, room } = open("shop");
     tell(over);
     room("playing", 3, AFTER);
+    appears();
     const once = played.length;
     act(() => vi.advanceTimersByTime(2500));
     room("playing", 3, [AFTER[0], { ...AFTER[1], connected: false }, AFTER[2]]);
@@ -282,6 +304,7 @@ describe.each(["a player", "the big screen"])("the result of a round for %s", (w
     tell({ type: "energy", energy: 70, shield: 0 });
     tell({ type: "roundOver", round: 4, winner: 2 });
     room("playing", 4, [AFTER[0], AFTER[1], { ...AFTER[2], wins: 3, score: 20000 }]);
+    appears();
     expect(numbers()).toEqual(["13500", "20000"]);
     expect(played.length).toBeGreaterThan(once);
   });
@@ -290,15 +313,53 @@ describe.each(["a player", "the big screen"])("the result of a round for %s", (w
     const { tell, room } = open("round");
     tell(over);
     room("playing", 3, AFTER);
+    appears();
     expect(played).toEqual([]);
     expect(screen.getByLabelText("Score of Cid")).toHaveTextContent(/^\$13,500$/);
     expect(document.querySelector(".standings__gain")).toBeNull();
   });
 
-  it("waits on the plate for as long as the list does", () => {
+  if (!onField) {
+    it("starts the change on the phone when the plate comes to the big screen", () => {
+      const { tell } = open("shop");
+      tell(over);
+      expect(played.length).toBeGreaterThan(0);
+      for (const { delay } of played) expect(delay).toBeGreaterThanOrEqual(RESULT_APPEARS);
+    });
+    return;
+  }
+
+  it("is on a plate that comes a moment after the end of the round, with no explosion to wait for", () => {
     const { tell } = open("shop");
+    // One that is over by then is not waited for
+    tell({ type: "explode", x: 100, y: 100, radius: 20, weapon: "baby-missile" });
     tell(over);
-    const plate = document.querySelector<HTMLElement>(".online__result, .game__result")!;
-    expect(plate.style.getPropertyValue("--result-appears")).toBe(`${RESULT_APPEARS}ms`);
+    act(() => vi.advanceTimersByTime(RESULT_APPEARS - 1));
+    expect(plate()).toBeNull();
+    act(() => vi.advanceTimersByTime(1));
+    expect(plate()).not.toBeNull();
+  });
+
+  it("waits with the plate until the last explosion has been seen", () => {
+    const { tell } = open("shop");
+    // As when the round is hurried: the nuke is seen for 2.3 seconds, and the round is over 0.6 seconds after it went off
+    tell({ type: "explode", x: 100, y: 100, radius: 150, weapon: "nuke" });
+    act(() => vi.advanceTimersByTime(600));
+    tell(over);
+    act(() => vi.advanceTimersByTime(explosionTime(150, "nuke") - 600 - 2));
+    expect(plate()).toBeNull();
+    act(() => vi.advanceTimersByTime(4));
+    expect(plate()).not.toBeNull();
+  });
+
+  it("does not wait for ever: the plate comes while there is time to read it", () => {
+    const { tell } = open("shop");
+    // At the largest Scale a nuke is seen for longer than there is
+    tell({ type: "explode", x: 100, y: 100, radius: 450, weapon: "nuke" });
+    tell(over);
+    act(() => vi.advanceTimersByTime(RESULT_LATEST - 1));
+    expect(plate()).toBeNull();
+    act(() => vi.advanceTimersByTime(2));
+    expect(plate()).not.toBeNull();
   });
 });

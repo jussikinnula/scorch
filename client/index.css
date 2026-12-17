@@ -911,9 +911,9 @@ a.button {
   text-align: center;
 }
 
-/* The result of a round waits a moment: the last explosion is watched first (RESULT_APPEARS, standingsMotion.ts) */
+/* The result of a round is put on the page a moment after its end: the last explosion is watched first (useResultPlate) */
 .game__result {
-  animation: result-appears 0.4s ease-out var(--result-appears) both;
+  animation: result-appears 0.4s ease-out both;
 }
 
 @keyframes result-appears {
@@ -2792,7 +2792,7 @@ input::placeholder {
     0 0 0 1px #0a0a0c,
     0 6px 18px rgba(0, 0, 0, 0.55);
   color: var(--ink);
-  animation: result-appears 0.4s ease-out var(--result-appears) both;
+  animation: result-appears 0.4s ease-out both;
 }
 
 /* On a phone the plate goes nearly from edge to edge: its rows need the width (#324) */

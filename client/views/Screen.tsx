@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 
 import { MIN_PLAYERS } from "../../shared/protocol";
 import { teamsInPlay } from "../../shared/teams";
-import Field from "../components/Field";
+import Field, { explosionsUntil } from "../components/Field";
 import FullScreenButton from "../components/FullScreenButton";
 import AgainJoin from "../components/AgainJoin";
 import AgainStatus from "../components/AgainStatus";
@@ -11,13 +11,14 @@ import QrCode from "../components/QrCode";
 import Wind from "../components/Wind";
 import WinnerPortrait from "../components/WinnerPortrait";
 import Standings, { gameOutcome, resultPlayers } from "../components/Standings";
-import { resultAppears } from "../components/standingsMotion";
+import { paceOf } from "../components/standingsMotion";
 import { TeamName } from "../components/TeamMark";
 import TestPhoneButton from "../components/TestPhoneButton";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
 import { useCountdown } from "../hooks/useCountdown";
 import { useFieldView } from "../hooks/useFieldView";
 import { useGameAnalytics } from "../hooks/useGameAnalytics";
+import { useResultPlate } from "../hooks/useResultPlate";
 import { useRoundChange } from "../hooks/useRoundChange";
 import { trackOf } from "../sound/music";
 import { effects, setSound, useMusic, useSound } from "../sound/sound";
@@ -72,6 +73,7 @@ const PROBLEMS: Record<Problem, string> = {
 export default function Screen({ api, room, playerTesting = false }: Props) {
   const { state, field, bubbles, action, flying, result, clearTraces } = useFieldView(api, room);
   const change = useRoundChange(api, room);
+  const plate = useResultPlate(result, () => explosionsUntil(action, field?.scale));
   // Whether a TV that this computer cast the screen to has taken the room over (issue 248): then the TV is the
   // screen, and this computer its remote control
   const [onTv, setOnTv] = useState(false);
@@ -402,8 +404,8 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
             </p>
           )}
         </div>
-        {result && (
-          <div className="game__result" role="alert" style={resultAppears}>
+        {result && plate !== null && (
+          <div className="game__result" role="alert">
             <span>
               Round {result.round} of {settings.rounds}
             </span>
@@ -416,7 +418,13 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
             ) : (
               `${players.find((player) => player.id === result.winner)?.name ?? "?"} wins`
             )}
-            <Standings players={players} scoring={settings.scoring} teams={teams} before={change} />
+            <Standings
+              players={players}
+              scoring={settings.scoring}
+              teams={teams}
+              before={change}
+              pace={paceOf(plate)}
+            />
           </div>
         )}
         {!api.connected && (

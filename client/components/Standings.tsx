@@ -25,6 +25,10 @@ interface Props {
    * the round changed, and moves from the old order to the new.
    */
   before?: RoundStart | null;
+  /** How long after the list appeared that starts, in milliseconds. */
+  delay?: number;
+  /** How many times its usual pace that is played at (`paceOf`). */
+  pace?: number;
 }
 
 /**
@@ -107,7 +111,16 @@ const widthOf = (text: string) => text.replace(/,/g, "").length + (text.match(/,
  * After a round (`before`) the sums count up, and the rows go from their old places to the new ones (standingsMotion.ts).
  * The page has the new order and the new numbers from the start: what moves is only seen, and never read out.
  */
-export default function Standings({ players, scoring, self, money = false, teams = "none", before = null }: Props) {
+export default function Standings({
+  players,
+  scoring,
+  self,
+  money = false,
+  teams = "none",
+  before = null,
+  delay = 0,
+  pace = 1
+}: Props) {
   const list = useRef<HTMLOListElement>(null);
   const order = ranked(players, scoring);
   const ids = order.map(({ id }) => id);
@@ -125,7 +138,7 @@ export default function Standings({ players, scoring, self, money = false, teams
   useLayoutEffect(() => {
     if (!before || !list.current) return;
     if (appeared.current?.before !== before) appeared.current = { before, at: performance.now() };
-    return playChange(list.current, { earlier, ids, led, leads, since: appeared.current.at });
+    return playChange(list.current, { earlier, ids, led, leads, since: appeared.current.at + delay, pace });
   }, [before, told]);
 
   // In single player the name of the player is "You" already
