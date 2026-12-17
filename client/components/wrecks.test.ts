@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { FieldState, TankState } from "../../shared/protocol";
 import { TANK_HEIGHT } from "../../shared/sim/field";
 import { DEATH_DELAY, STEPS_PER_SECOND } from "../../shared/sim/shots";
-import { noAction } from "./Field";
+import { explosionsUntil, noAction } from "./Field";
 import {
   BIT_STEP,
   bitsOf,
@@ -169,6 +169,22 @@ describe("what is heard of a tank that blows up", () => {
 
   it("has a bang of its own when nothing else goes off", () => {
     expect(listen("drop").tankBlows).toHaveBeenCalledWith(expect.objectContaining({ ball: true }));
+  });
+
+  it("tells until when its own bang is seen, also before it comes (#317)", () => {
+    const dead = new Map<number, Dead>();
+    const action = noAction();
+    const seen = (now: number) => {
+      follow(dead, tankAt(100), now, action);
+      return explosionsUntil(action);
+    };
+    const first = seen(1000);
+    // It still has to spin, and then its fire has to burn
+    expect(first).toBeGreaterThan(1000 + DELAY + 400);
+    let last = 0;
+    for (let now = 1016; now < 3000; now += 16) last = seen(now);
+    expect(dead.get(1)).toMatchObject({ ball: true });
+    expect(Math.abs(last - first)).toBeLessThan(40);
   });
 
   it("is only the blow-up when less motion is asked for, as nothing is seen to land", () => {

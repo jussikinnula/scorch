@@ -16,6 +16,7 @@ import {
   FireKind,
   FRAMES,
   FUNKY_HUES,
+  funkyIndex,
   Picture,
   REACH,
   rise,
@@ -54,7 +55,7 @@ const pictureOf = (picture: Picture) => films.get(keyOf(picture)) ?? keep(pictur
  * turn, and each hue has one film: four hues of every film would be twice the pictures.
  */
 export function filmOf(kind: FireKind, seed: number, part: number) {
-  const hue = kind === "funky" ? ((part % FUNKY_HUES.length) + FUNKY_HUES.length) % FUNKY_HUES.length : 0;
+  const hue = kind === "funky" ? funkyIndex(part) : 0;
   return { hue, film: kind === "funky" ? hue % FILMS : Math.floor(seed * 64) % FILMS };
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BURNS, filmPixels, FireKind, FUNKY_HUES, Picture, REACH, Rgb, shapeOf, smokeOf } from "./fireFilm";
+import { BURNS, filmPixels, FireKind, FRAMES, FUNKY_HUES, Picture, REACH, Rgb, shapeOf, smokeOf } from "./fireFilm";
 
 const KINDS: FireKind[] = ["plain", "funky", "nuke"];
 const SMOKE: Rgb = [90, 84, 80];
@@ -72,10 +72,44 @@ describe("the films of the fires (issue 301)", () => {
     expect(smokeOf(picture({}))).toEqual(SMOKE);
     expect(smokeOf(picture({ kind: "nuke" }))).toEqual(SMOKE);
     const late = FUNKY_HUES.map((_, hue) => mean(filmPixels(picture({ kind: "funky", hue, frame: 17 }))));
-    // Orange has more green than blue, magenta more blue than green
-    expect(late[0][1]).toBeGreaterThan(late[0][2]);
-    expect(late[1][2]).toBeGreaterThan(late[1][1] * 2);
+    // Gold has more green than blue, violet more blue than red, red little of both, and rose more blue than green
+    expect(late[0][1]).toBeGreaterThan(late[0][2] * 2);
+    expect(late[1][2]).toBeGreaterThan(late[1][0] * 1.3);
+    expect(late[2][0]).toBeGreaterThan(Math.max(late[2][1], late[2][2]) * 2.5);
+    expect(late[3][2]).toBeGreaterThan(late[3][1] * 1.3);
     const plain = mean(filmPixels(picture({ frame: 20 })));
     expect(Math.max(...plain) - Math.min(...plain)).toBeLessThan(30);
+  });
+
+  it("make the bombs of a Funky Bomb easy to tell apart, sooner than their fire is out (issue 383)", () => {
+    for (const [frame, least] of [
+      [6, 20],
+      [10, 35],
+      [14, 45]
+    ]) {
+      const colors = FUNKY_HUES.map((_, hue) =>
+        mean(filmPixels(picture({ kind: "funky", hue, film: hue % 2, frame })))
+      );
+      colors.forEach((a, i) => {
+        for (const b of colors.slice(i + 1))
+          expect(Math.hypot(...a.map((part, c) => part - b[c]))).toBeGreaterThan(least);
+      });
+    }
+  });
+
+  it("keep the smoke of a Funky Bomb far dimmer than its fire, so that it is no flash (issue 383)", () => {
+    /** The relative luminance of a colour, as the guidelines for flashes count it, from 0 to 1. */
+    const luminance = (color: number[]) =>
+      color
+        .map((part) => (part <= 10 ? part / 3294 : ((part / 255 + 0.055) / 1.055) ** 2.4))
+        .reduce((sum, part, i) => sum + part * [0.2126, 0.7152, 0.0722][i], 0);
+    FUNKY_HUES.forEach((_, hue) => {
+      const ball = Array.from({ length: FRAMES }, (_, frame) =>
+        luminance(mean(filmPixels(picture({ kind: "funky", hue, film: hue % 2, frame }))))
+      );
+      // The balls in the measured hues, before issue 383, were 0.35 at their brightest
+      expect(Math.max(...ball)).toBeLessThan(0.35);
+      for (const late of ball.slice(12)) expect(late).toBeLessThan(0.18);
+    });
   });
 });

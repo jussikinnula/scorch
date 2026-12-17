@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { createField } from "../../shared/sim/field";
 import { createRandom } from "../../shared/sim/random";
-import Field, { drawWind, edgeWidth, layoutField, windPlace } from "./Field";
+import Field, { noAction, drawWind, edgeWidth, layoutField, windPlace } from "./Field";
 
 /** A display of a density, which tells the queries of the page when its density changes, as a browser does. */
 function display(ratio: number) {
@@ -185,5 +185,84 @@ describe("The texts on a small field (#338)", () => {
     for (const name of names) expect(texts.get(name)).toBe(15);
     expect(texts.get("◀ Wind: 97")).toBe(18);
     expect(texts.get("3")).toBe(21);
+  });
+});
+
+describe("The weapons in flight by the Bomb Icon (#374)", () => {
+  const [at, ahead] = [
+    { x: 400, y: 100 },
+    { x: 700, y: 100 }
+  ];
+
+  /** What is drawn of a missile and a tracer in flight: the radius of their dots, and how many pictures at the missile. */
+  function drawn(bombIcon: "big" | "small" | "invisible") {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1280);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(720);
+    onTestFinished(() => void vi.restoreAllMocks());
+    let frame = () => {};
+    vi.stubGlobal("requestAnimationFrame", (next: () => void) => ((frame = next), 1));
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    vi.stubGlobal(
+      "ImageData",
+      class {
+        data: Uint8ClampedArray;
+        constructor(
+          public width: number,
+          public height: number
+        ) {
+          this.data = new Uint8ClampedArray(width * height * 4);
+        }
+      }
+    );
+    const dots: { x: number; radius: number }[] = [];
+    let pictures = 0;
+    let place = { x: NaN, y: NaN };
+    const context: Record<string | symbol, unknown> = {
+      font: "",
+      translate: (x: number, y: number) => (place = { x, y }),
+      restore: () => (place = { x: NaN, y: NaN }),
+      drawImage: () => {
+        if (place.x === at.x && place.y === at.y) pictures++;
+      },
+      arc: (x: number, y: number, radius: number) => {
+        if (context.fillStyle === "#fff" && [at.x, ahead.x].includes(x) && y === 100) dots.push({ x, radius });
+      },
+      getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+      measureText: () => ({ width: 10 }),
+      createLinearGradient: () => ({ addColorStop: () => {} }),
+      createRadialGradient: () => ({ addColorStop: () => {} }),
+      createImageData: (w: number, h: number) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
+      getImageData: (_x: number, _y: number, w: number, h: number) => ({
+        width: w,
+        height: h,
+        data: new Uint8ClampedArray(w * h * 4)
+      })
+    };
+    const all = new Proxy(context, { get: (of, name) => (name in of ? of[name] : () => {}) });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(all as never);
+    const shots = [
+      { id: 1, owner: 0, weapon: "missile", ...at },
+      { id: 2, owner: 0, weapon: "tracer", ...ahead }
+    ];
+    const action = { ...noAction(), shots, previous: shots, at: 0 };
+    render(<Field field={{ ...createField([0, 1], createRandom(1)), bombIcon }} players={[]} action={action} />);
+    dots.length = pictures = 0;
+    frame();
+    cleanup();
+    return { dots, pictures };
+  }
+
+  it("are a picture by Big, where the tracer stays a light", () => {
+    expect(drawn("big")).toEqual({ dots: [{ x: ahead.x, radius: 1.5 }], pictures: 1 });
+  });
+
+  it("are the small dot by Small, and nothing at all by Invisible", () => {
+    const { dots, pictures } = drawn("small");
+    expect(pictures).toBe(0);
+    expect(dots).toEqual([
+      { x: at.x, radius: 1.5 },
+      { x: ahead.x, radius: expect.any(Number) }
+    ]);
+    expect(drawn("invisible")).toEqual({ dots: [], pictures: 0 });
   });
 });

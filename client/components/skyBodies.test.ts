@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   hasMoon,
@@ -7,8 +7,10 @@ import {
   METEORS_MOST,
   meteorsAt,
   MOON_CHANCE,
+  MOON_FULL,
+  MOON_FULL_CHANCE,
   MOON_THINNEST,
-  moonPhaseOn,
+  moonPhase,
   moonPixels,
   moonPlace
 } from "./skyBodies";
@@ -70,15 +72,34 @@ describe("the moon", () => {
     }
   });
 
-  it("is in the phase of the real moon on the day, the same all day", () => {
-    // A full moon on 24 April 2024, a first quarter on 15 April and a new moon on 8 April
-    expect(moonPhaseOn(Date.UTC(2024, 3, 24, 3)).lit).toBeGreaterThan(0.97);
-    const quarter = moonPhaseOn(Date.UTC(2024, 3, 15, 20));
-    expect(quarter.lit).toBeGreaterThan(0.4);
-    expect(quarter.lit).toBeLessThan(0.6);
-    expect(quarter.waxing).toBe(true);
-    expect(moonPhaseOn(Date.UTC(2024, 3, 8, 12)).lit).toBe(MOON_THINNEST);
-    expect(moonPhaseOn(Date.UTC(2024, 3, 15, 0, 1))).toEqual(moonPhaseOn(Date.UTC(2024, 3, 15, 23, 59)));
+  it("is in a phase from the seed only, the same on every day and every screen", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(Date.UTC(2024, 3, 8));
+      const before = Array.from({ length: 50 }, (_, seed) => moonPhase(seed));
+      vi.setSystemTime(Date.UTC(2024, 3, 24));
+      expect(Array.from({ length: 50 }, (_, seed) => moonPhase(seed))).toEqual(before);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("is in every phase from a thin crescent to full, waxing or waning, and full in one round of five", () => {
+    // The rounds that have a moon: the phase must not go with whether there is one
+    const phases = Array.from({ length: 20_000 }, (_, seed) => seed)
+      .filter(hasMoon)
+      .map(moonPhase);
+    const share = (which: (phase: (typeof phases)[number]) => boolean) => phases.filter(which).length / phases.length;
+    expect(Math.abs(share(({ lit }) => lit >= MOON_FULL) - MOON_FULL_CHANCE)).toBeLessThan(0.02);
+    expect(Math.abs(share(({ waxing }) => waxing) - 0.5)).toBeLessThan(0.03);
+    expect(phases.every(({ lit }) => lit >= MOON_THINNEST && lit <= 1)).toBe(true);
+    // Each tenth of the disc comes up on both sides
+    for (let tenth = 1; tenth < 10; tenth++) {
+      for (const side of [true, false]) {
+        const here = share(({ lit, waxing }) => waxing === side && Math.floor(lit * 10) === tenth);
+        expect(here, `${tenth} tenths, ${side ? "waxing" : "waning"}`).toBeGreaterThan(0.015);
+      }
+    }
   });
 
   it("is lit as much as its phase, darker towards the line between day and night", () => {

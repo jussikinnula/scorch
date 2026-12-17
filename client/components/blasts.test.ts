@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { EXPLOSION_SCALES } from "../../shared/protocol";
 import { EXPLOSION_GROWTH, explosionTime } from "../../shared/sim/shots";
@@ -19,7 +19,7 @@ import {
   smokeLevel
 } from "./blasts";
 import { FUNKY_WISP_LINGER, WISP_LINGER } from "./fire";
-import { REACH } from "./fireFilm";
+import { FUNKY_HUES, REACH } from "./fireFilm";
 
 const at = 1000;
 const missile = { x: 300, y: 400, radius: 40, weapon: "missile", at };
@@ -107,6 +107,32 @@ describe("the looks of the explosions", () => {
         drawBlast(drawn.context, explosion, at + time, scale, pixel, false);
         expect(drawn.widths.at(-1)! / 2 / REACH).toBeCloseTo(explosion.radius * size + CRATER_EDGE * size + pixel);
       }
+    }
+  });
+
+  it("lights what is around a bomb of a Funky Bomb in its hue, and around the others as fire does (issue 383)", async () => {
+    vi.resetModules();
+    const colors: string[] = [];
+    const light = { addColorStop: (place: number, color: string) => place === 0 && colors.push(color) };
+    const picture = { createRadialGradient: () => light, fillRect: () => {} };
+    const canvas = vi
+      .spyOn(HTMLCanvasElement.prototype, "getContext")
+      .mockImplementation(() => picture as unknown as null);
+    vi.doMock("./fire", async (original) => ({ ...(await original<typeof import("./fire")>()), drawFire: () => {} }));
+    try {
+      const fresh = await import("./blasts");
+      /** The colour of the light of an explosion that is drawn for the first time. */
+      const lightOf = (explosion: typeof missile & { part?: number }) => {
+        colors.length = 0;
+        fresh.drawBlast(recorder().context, explosion, at + 150, "normal", 1, false);
+        return colors[0]?.match(/\d+/g)?.slice(0, 3).map(Number);
+      };
+      expect([0, 1, 2, 3].map((part) => lightOf({ ...bomb, part }))).toEqual(FUNKY_HUES);
+      expect(lightOf(missile)).toEqual([255, 130, 40]);
+      expect(lightOf(lastBall)).toEqual([255, 96, 26]);
+    } finally {
+      canvas.mockRestore();
+      vi.doUnmock("./fire");
     }
   });
 

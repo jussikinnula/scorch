@@ -2,7 +2,7 @@ import React, { useRef, useState } from "react";
 
 import { MIN_PLAYERS } from "../../shared/protocol";
 import { teamsInPlay } from "../../shared/teams";
-import Field from "../components/Field";
+import Field, { explosionsUntil } from "../components/Field";
 import SettingsSummary from "../components/SettingsSummary";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
 import { useCountdown } from "../hooks/useCountdown";
@@ -92,6 +92,7 @@ export default function Play({ api, room, localPlayerKey, onSettings, reassign, 
           onClear={clearTraces}
           reassign={reassign}
           fastForward={fastForward}
+          seenUntil={() => explosionsUntil(action, field?.scale)}
           storm={field?.scenery?.sky === "storm"}
           endActions={
             host ? (

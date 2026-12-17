@@ -2,7 +2,8 @@ import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { defaultSettings, RoomState, ServerMessage, SHOTS_INTERVAL } from "../../shared/protocol";
-import { createField } from "../../shared/sim/field";
+import { createField, TANK_HEIGHT } from "../../shared/sim/field";
+import { createRandom } from "../../shared/sim/random";
 import {
   DEATH_KINDS,
   deathShot,
@@ -43,6 +44,7 @@ const heard = vi.hoisted(() => {
     "push",
     "dirt",
     "thunder",
+    "struck",
     "flight",
     "rolling",
     "digging",
@@ -414,6 +416,33 @@ describe("useFieldView", () => {
     });
     expect(heard.thunder).toHaveBeenCalledTimes(1);
     expect(heard.zap).toHaveBeenCalledTimes(1);
+    // It struck the ground, so no tank crackles
+    expect(heard.struck).not.toHaveBeenCalled();
+  });
+
+  it("lets a tank crackle that lightning strikes, after the thunder", () => {
+    let receive: (message: ServerMessage) => void = () => {};
+    const api: Api = {
+      connected: true,
+      mismatch: null,
+      send: () => true,
+      subscribe: (listener) => {
+        receive = listener;
+        return () => {};
+      }
+    };
+    renderHook(() => useFieldView(api, "test"));
+    const field = createField([1, 2], createRandom(1));
+    const { x, y } = field.tanks[0];
+    heard.thunder.mockClear();
+    heard.struck.mockClear();
+    act(() => {
+      receive({ type: "field", field });
+      receive({ type: "beam", x1: x, y1: 0, x2: x, y2: y - TANK_HEIGHT, weapon: "lightning" });
+    });
+    expect(heard.thunder).toHaveBeenCalledTimes(1);
+    expect(heard.struck).toHaveBeenCalledTimes(1);
+    expect(heard.thunder.mock.invocationCallOrder[0]).toBeLessThan(heard.struck.mock.invocationCallOrder[0]);
   });
 
   it("draws the trace of a bomb of a Funky Bomb that went off before it was ever told", () => {

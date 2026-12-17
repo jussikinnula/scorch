@@ -26,7 +26,7 @@ import {
 } from "../../shared/sim/shots";
 import { findWeapon, WEAPONS } from "../../shared/weapons";
 import { EMBERS_LINGER, drawEmbers, drawFire, FUNKY_WISP_LINGER, prepareFilms, WISP_LINGER } from "./fire";
-import { FireKind, Rgb } from "./fireFilm";
+import { FireKind, FUNKY_HUES, funkyIndex, Rgb } from "./fireFilm";
 
 export type Explosion = { x: number; y: number; radius: number; weapon: string; part?: number; at: number };
 
@@ -371,10 +371,13 @@ function drawShock(context: CanvasRenderingContext2D, explosion: Explosion, time
   context.stroke();
 }
 
-/** The colour of the light of each fire on what is around it, and how strong it is at most. */
-const LIGHTS: Record<FireKind, { color: Rgb; level: number }> = {
+/**
+ * The colour of the light of each fire on what is around it, and how strong it is at most. Without a colour it is
+ * that of the hue of the bomb, of a Funky Bomb.
+ */
+const LIGHTS: Record<FireKind, { color: Rgb | null; level: number }> = {
   plain: { color: [255, 130, 40], level: 0.32 },
-  funky: { color: [255, 130, 40], level: 0.38 },
+  funky: { color: null, level: 0.38 },
   nuke: { color: [255, 96, 26], level: 0.6 }
 };
 const PLASMA_LIGHT: Rgb = [255, 70, 20];
@@ -431,7 +434,8 @@ export function drawBlast(
     const seed = seedOf(explosion);
     // Its light dies down as the fire does, before the ball is gone
     const { color, level } = LIGHTS[fire];
-    drawGlow(context, x, y, radius * (fire === "nuke" ? 1.6 : 2), color, level * smooth(clamp((0.8 - age) / 0.7)));
+    const light = color ?? FUNKY_HUES[funkyIndex(explosion.part ?? 0)];
+    drawGlow(context, x, y, radius * (fire === "nuke" ? 1.6 : 2), light, level * smooth(clamp((0.8 - age) / 0.7)));
     // What it throws comes out from behind it
     if (fire !== "nuke" && !soft)
       drawEmbers(context, { x, y, full: explosion.radius, seed }, time, lasts + EMBERS_LINGER);

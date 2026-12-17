@@ -302,21 +302,47 @@ export function fireColor(heat: number): Rgb {
   return [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
 }
 
-/** The four hues of a Funky Bomb, as measured from the original (docs/ORIGINAL.md, "The Funky Bomb"). */
+/**
+ * The four hues of the bombs of a Funky Bomb: gold, violet, red and rose. They are our own, further apart than those
+ * measured from the original, so that the bombs are told apart (docs/ORIGINAL.md, "The look of the explosions").
+ */
 export const FUNKY_HUES: Rgb[] = [
-  [255, 130, 40],
-  [255, 0, 255],
-  [255, 48, 48],
-  [255, 0, 121]
+  [255, 168, 36],
+  [150, 60, 255],
+  [255, 36, 24],
+  [255, 70, 175]
 ];
 
+/** Which of the hues a bomb of a Funky Bomb has, by its number: they take them in turn. */
+export const funkyIndex = (part: number) => ((part % FUNKY_HUES.length) + FUNKY_HUES.length) % FUNKY_HUES.length;
+
+/**
+ * How bright each hue is in the smoke: a dim gold is brown, and a bright rose is paint. No brighter than this, or the
+ * ball that goes off over the smoke of another, or the smoke over the night sky, is more of a flash (issue 383).
+ */
+const FUNKY_BRIGHT = [0.74, 0.78, 0.72, 0.64];
+
 /** How strongly the smoke of a Funky Bomb is dyed in the hue of its bomb, from 0 to 1. */
-const DYED = 0.85;
+const DYED = 0.94;
+/** How far what glows behind that smoke has the hue, from 0 (fire) to 1. */
+const GLOW_DYED = 0.9;
+
+/** How light a colour looks, as the eye weighs it, from 0 to 255. */
+const lightness = ([red, green, blue]: Rgb) => 0.299 * red + 0.587 * green + 0.114 * blue;
+
+/** Fire in a hue, as hot as told: about as dark and as light as plain fire is there, so that it is no brighter flash. */
+function hueFire(heat: number, hue: Rgb): Rgb {
+  const fire = fireColor(heat);
+  const level = lightness(fire) / Math.max(1, lightness(hue));
+  // Where the hue alone cannot be as light as the fire, it pales into the colour of the fire
+  const pale = 0.8 * clamp((level - 1) / 1.5);
+  return hue.map((part, i) => mix(part * Math.min(1, level), fire[i], pale)) as Rgb;
+}
 
 /** The colour that the fire ends in: that of the smoke under this sky, or for a bomb of a Funky Bomb its dyed smoke. */
 export function smokeOf({ kind, hue, smoke }: Pick<Picture, "kind" | "hue" | "smoke">): Rgb {
   if (kind !== "funky") return smoke;
-  return smoke.map((part, i) => mix(part, FUNKY_HUES[hue][i] * 0.6, DYED)) as Rgb;
+  return smoke.map((part, i) => mix(part, FUNKY_HUES[hue][i] * FUNKY_BRIGHT[hue], DYED)) as Rgb;
 }
 
 // The ways to burn
@@ -340,8 +366,8 @@ const PLAIN: Burn = {
 };
 export const BURNS: Record<FireKind, Burn> = {
   plain: PLAIN,
-  // A little less soot at first, so that its fire is seen before its coloured smoke
-  funky: { ...PLAIN, soot: 0.24 },
+  // It soots over sooner than a shell, as its smoke is what has the hue
+  funky: { ...PLAIN, soot: 0.31, sootEnd: 0.91 },
   // Finer and slower, as what is large looks, and it burns longer
   nuke: {
     hot: 0.84,
@@ -371,14 +397,26 @@ export interface Picture {
   smoke: Rgb;
 }
 
+/** What dyed smoke pales to in the light. */
+const PALE = 190;
 const TABLE = 64;
+const tableOf = (color: (heat: number) => Rgb) => Array.from({ length: TABLE }, (_, i) => color(i / (TABLE - 1)));
 let table: Rgb[] | null = null;
+/** What glows behind the smoke of each hue of a Funky Bomb, by how hot it is. */
+let glowing: Rgb[][] | null = null;
 let shaped: { key: string; shape: Shape } | null = null;
 
 /** The pixels of a picture, as an ImageData has them. */
 export function filmPixels(picture: Picture): Uint8ClampedArray<ArrayBuffer> {
-  table ??= Array.from({ length: TABLE }, (_, i) => fireColor(i / (TABLE - 1)));
-  const { kind, film, frame, size } = picture;
+  table ??= tableOf(fireColor);
+  glowing ??= FUNKY_HUES.map((hue, i) => {
+    // As the smoke, what glows is dimmed where the hue would be neon
+    const calm = hue.map((part) => part * (FUNKY_BRIGHT[i] + 0.08)) as Rgb;
+    return tableOf((heat) => fireColor(heat).map((part, c) => mix(part, hueFire(heat, calm)[c], GLOW_DYED)) as Rgb);
+  });
+  const { kind, film, frame, size, hue } = picture;
+  const dyed = kind === "funky";
+  const inside = dyed ? glowing[hue] : table;
   const burn = BURNS[kind];
   const t = frame / (FRAMES - 1);
   // The same shape in another hue is not worked out again
@@ -388,21 +426,25 @@ export function filmPixels(picture: Picture): Uint8ClampedArray<ArrayBuffer> {
   const own = smokeOf(picture);
   // The soot of a fire is darker than the smoke it ends in
   const dark = mix(burn.dark, 1, t * t);
-  const glows = 0.65 * (1 - rise(t, 0.7, 1));
+  // A hue is darker than fire, so it may glow more and still be no lighter
+  const glows = (dyed ? 0.92 : 0.65) * (1 - rise(t, 0.7, 1));
   const data = new Uint8ClampedArray(size * size * 4);
   for (let at = 0; at < alpha.length; at++) {
     if (alpha[at] <= 0.004) continue;
     const step = clamp(heat[at]) * (TABLE - 1);
     const color = table[step | 0];
     // What glows behind the soot shines through it redder than it is
-    const behind = table[(step * 0.62) | 0];
+    const behind = inside[(step * 0.62) | 0];
     const glow = clamp(heat[at] - 0.12) * glows;
     const lit = light[at];
+    // Dyed smoke is paler where the light falls on it, and darker in its folds: one colour all over looks like paint
+    const pale = dyed ? 0.2 * rise(lit, 0.55, 1.15) : 0;
+    const shade = dyed ? 0.3 + 0.84 * lit : 0.5 + 0.62 * lit;
     const pixel = at * 4;
     for (let i = 0; i < 3; i++)
       data[pixel + i] = mix(
         color[i] * (0.8 + 0.2 * lit),
-        own[i] * dark * (0.5 + 0.62 * lit) + behind[i] * glow,
+        mix(own[i], PALE, pale) * dark * shade + behind[i] * glow,
         soot[at]
       );
     data[pixel + 3] = 255 * alpha[at];

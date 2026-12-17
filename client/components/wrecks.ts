@@ -8,7 +8,7 @@
  */
 import { FieldState, Sky, TankState, TankType } from "../../shared/protocol";
 import { TANK_HEIGHT, TANK_WIDTHS } from "../../shared/sim/field";
-import { DEATH_DELAY, STEPS_PER_SECOND } from "../../shared/sim/shots";
+import { DEATH_DELAY, explosionTime, STEPS_PER_SECOND } from "../../shared/sim/shots";
 import { Allowance } from "../tankPaint";
 import { drawScrap, drawTurret, drawWreck, prepareWreck, turretOf, WRECK_LOOKS, WreckLook } from "../wreckPaint";
 import { blastKind, drawBlast, drawGlow } from "./blasts";
@@ -87,6 +87,7 @@ const EARLY = 300;
 const EARLY_SEEN = 150;
 /** How large the fire of a tank that blows up is: about the tank itself, so that it is not taken for a weapon. */
 const BALL = 17;
+const BALL_TIME = explosionTime(BALL);
 /** How fast what flies falls, in pixels a second each second, and how much of its speed it keeps when it bounces. */
 const FALLS = 330;
 const BOUNCE = 0.28;
@@ -304,6 +305,7 @@ export function followDead(
   sounds?: WreckSounds,
   pace = 1
 ) {
+  let blows = 0;
   const seed = field.scenery?.seed ?? 0;
   const bits = (tank: TankState, { blow }: End) => bitsOf(blow, tank, typeOf(tank.id), seed, soft, field);
   for (const tank of field.tanks) {
@@ -352,6 +354,9 @@ export function followDead(
         }
       }
     }
+    // One that has not blown up yet does so at the latest when the patience with it is over
+    if (one.blew === null) blows = Math.max(blows, now + (DELAY + PATIENCE * pace - one.waited) / pace + BALL_TIME);
+    else if (one.ball) blows = Math.max(blows, one.blew + BALL_TIME);
     one.buried ||= one.blew !== null && isBuried(tank, field);
     const steps = Math.max(0, Math.floor((now - one.at) / 1000 / BIT_STEP));
     const heard =
@@ -367,6 +372,7 @@ export function followDead(
     moveBits(one.bits, Math.min(steps, AT_REST), field, heard);
     one.at += steps * BIT_STEP * 1000;
   }
+  action.blowsUntil = blows;
 }
 
 /** Whether a tank that was destroyed is drawn as its wreck yet: from just after it went off, behind its fire. */

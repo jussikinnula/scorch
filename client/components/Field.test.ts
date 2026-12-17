@@ -4,6 +4,7 @@ import { SHOTS_INTERVAL } from "../../shared/protocol";
 import { createField } from "../../shared/sim/field";
 import { SCORCH_REACH } from "../../shared/sim/terrain";
 import {
+  DEATH_BEAM_TIME,
   DEATH_KINDS,
   deathShot,
   explosionTime,
@@ -16,6 +17,8 @@ import {
 
 import {
   edgeShown,
+  explosionsUntil,
+  noAction,
   arcOf,
   extendPartTrace,
   funkyArc,
@@ -988,5 +991,13 @@ describe("the edge of the field", () => {
     expect(edgeShown("none", true)).toBe(false);
     for (const walls of ["concrete", "padded", "rubber", "spring", "wraparound"] as const)
       expect(edgeShown(walls, true)).toBe(true);
+  });
+});
+
+describe("until when the explosions are seen", () => {
+  it("is the end of the beam of a destroyed tank, and not of the glow its shaft has after it (#376)", () => {
+    const action = noAction();
+    action.beams.push({ x1: 100, y1: 0, x2: 100, y2: 720, at: 1000, death: true });
+    expect(explosionsUntil(action)).toBe(1000 + DEATH_BEAM_TIME);
   });
 });
