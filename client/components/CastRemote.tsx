@@ -60,7 +60,7 @@ export function remoteStatus(state: RoomState | null): string | null {
 export default function CastRemote({ state, token, connected, problem, onCommand, onStop }: Props) {
   const joinUrl = token && toUrl({ view: "join", token });
   const players = state?.players ?? [];
-  const teams = state ? teamsInPlay(state.settings.teams, players) !== "none" : false;
+  const teams = state ? teamsInPlay(state.settings.teams, players) : "none";
   const phase = state?.phase;
 
   const { castVolume } = useSound();

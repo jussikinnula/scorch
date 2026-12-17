@@ -911,9 +911,9 @@ a.button {
   text-align: center;
 }
 
-/* The result of a round waits a moment: the last explosion is watched first */
+/* The result of a round is put on the page a moment after its end: the last explosion is watched first (useResultPlate) */
 .game__result {
-  animation: result-appears 0.4s ease-out 1.5s both;
+  animation: result-appears 0.4s ease-out both;
 }
 
 @keyframes result-appears {
@@ -963,36 +963,240 @@ a.button {
   z-index: 0;
 }
 
-/* The standings of a game: the players and the rounds they have won */
+/* The standings of a game: the place, the tank and the name of each player, and in columns the points and the rounds it
+   has won. Each row is a plate, raised from the face as the keys are, with an edge in the colour of the player */
 
 .standings {
+  position: relative;
+  isolation: isolate;
   list-style: none;
   margin: 1rem 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 0.3em;
   font-size: 1.25rem;
   font-weight: 400;
   text-align: left;
 }
 
 .standings li {
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.6em;
+  padding: 0.3em 0.7em 0.3em 0.75em;
+  color: var(--ui-key-text);
+}
+
+.standings li > * {
+  flex: none;
+}
+
+/* The light of the one who leads is over the plates beside it */
+.standings .standings__leads {
+  z-index: 1;
 }
 
 /* A name that is too long for its row goes on to the next line, and the numbers after it stay in the row (#324) */
+.standings li > .standings__name {
+  flex: 1 1 0;
+}
+
 .standings__name {
-  flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
+.standings__place {
+  min-width: 1.2em;
+  color: var(--ui-dim);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
 .standings__wins {
+  min-width: var(--won);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
+  text-align: right;
+}
+
+/* The faces of a row, behind its text: its plate, the shadow while it is lifted over the others, and the gilded plate */
+.standings__plate,
+.standings__lift,
+.standings__gilt {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: var(--ui-radius-small);
+  pointer-events: none;
+}
+
+.standings__plate {
+  border-left: 0.32em solid var(--player);
+  background: var(--ui-key);
+  box-shadow: var(--ui-key-shadow);
+}
+
+.standings__lift {
+  box-shadow: 0 0.35em 0.9em rgba(0, 0, 0, 0.6);
+  opacity: 0;
+}
+
+.standings__gilt {
+  left: 0.32em;
+  border-radius: 0 var(--ui-radius-small) var(--ui-radius-small) 0;
+  background: linear-gradient(180deg, #f9dc8c 0%, #ecbb4c 55%, #dba032 100%);
+  box-shadow:
+    inset 0 1px 0 #fffbe9,
+    inset 0 0 0 1px rgba(122, 78, 0, 0.55);
+}
+
+[data-theme="night"] .standings__gilt {
+  background: linear-gradient(180deg, #6d5322 0%, #4c3813 60%, #3c2b0c 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 226, 150, 0.45),
+    inset 0 0 0 1px rgba(255, 190, 70, 0.55);
+}
+
+/* On the gilded plate of the day the quiet texts are darker */
+:root:not([data-theme="night"]) .standings__leads {
+  --ui-ok: #0a5a24;
+  --ui-dim: #33291a;
+}
+
+.standings__tank {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.4em;
+  height: 1.35em;
+}
+
+.standings__tank canvas {
+  position: relative;
+  width: 2.4em;
+  height: auto;
+}
+
+/* The halo is behind the tank, and over the plates of the rows beside it */
+.standings__halo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+}
+
+.halo {
+  position: absolute;
+  inset: calc(var(--halo, 4.6em) / -2);
+  pointer-events: none;
+}
+
+.halo__light {
+  position: absolute;
+  inset: 0;
+  background-size: 100% 100%;
+  animation: halo-turns 48s linear infinite;
+}
+
+.halo__light + .halo__light {
+  animation-duration: 67s;
+  animation-direction: reverse;
+}
+
+@keyframes halo-turns {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .halo__light {
+    animation: none;
+  }
+}
+
+/* What the round changed: how many places the player rose or fell, and what it gained */
+.standings__move,
+.standings__gain {
+  color: var(--ui-ok);
+  font-size: 0.75em;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.standings__move {
+  min-width: 2.1em;
+  font-weight: 700;
+}
+
+.standings__move svg {
+  width: 0.65em;
+  margin-right: 0.2em;
+  vertical-align: 0.02em;
+}
+
+.standings__move--down {
+  color: var(--ui-dim);
+  font-weight: 500;
+}
+
+.standings__gain {
+  min-width: calc(var(--gain) * 0.98);
+}
+
+.standings__gain--loss {
+  color: var(--ui-error);
+}
+
+/* The winner of a game, large in the halo at the top right, beside how the game ended */
+.controller--finished,
+.results {
+  position: relative;
+}
+
+.portrait {
+  --halo: 8.5rem;
+  position: absolute;
+  top: 1rem;
+  right: 2.5rem;
+  display: grid;
+  place-items: center;
+  width: calc(var(--halo) * 0.8);
+  height: calc(var(--halo) * 0.62);
+}
+
+.portrait canvas {
+  position: relative;
+  width: calc(var(--halo) * 0.62);
+  height: auto;
+}
+
+.portrait__emblem {
+  position: relative;
+  width: calc(var(--halo) * 0.4);
+}
+
+.portrait .halo {
+  inset: auto;
+  top: calc(50% - var(--halo) / 2);
+  left: calc(50% - var(--halo) / 2);
+  width: var(--halo);
+  height: var(--halo);
+}
+
+@media (max-width: 600px) and (orientation: portrait) {
+  .portrait {
+    --halo: 6.5rem;
+    top: 0.1rem;
+    right: 0.4rem;
+  }
 }
 
 .results {
@@ -1004,21 +1208,69 @@ a.button {
   font-size: 2.5rem;
 }
 
+/* Close together, so that the rest of the results stays in the window of a TV */
 .results .standings {
+  gap: 0.2em;
   margin: 1.5rem 0 2rem;
   font-size: 1.5rem;
 }
 
+.results .standings li {
+  padding-block: 0.06em;
+}
+
 /* On a phone the rows are in smaller text, close together, so that a name of 16 letters fits one line beside its
-   numbers on all but the narrowest */
+   numbers */
 @media (max-width: 480px) {
   .standings,
   .results .standings {
-    font-size: 1rem;
+    font-size: min(1rem, 4.2vw);
+  }
+}
+
+/* Where the list is narrow the name needs the width: what the round changed goes under the sum, in small text */
+@media (max-width: 600px) and (orientation: portrait) {
+  .standings li {
+    gap: 0.45em;
   }
 
-  .standings li {
-    gap: 0.5rem;
+  .standings__place {
+    min-width: 1em;
+  }
+
+  /* As wide for all when one of them has two digits */
+  .standings:has(> :nth-child(10)) .standings__place {
+    min-width: 1.35em;
+  }
+
+  :root .standings.standings--gains li {
+    padding-bottom: 0.85em;
+  }
+
+  .standings__gain,
+  .standings__move {
+    position: absolute;
+    right: calc(var(--won) + 1.6em);
+    bottom: 0.1em;
+    font-size: 0.7em;
+    line-height: 1;
+  }
+
+  .standings__move {
+    right: calc(var(--won) + 1.6em + var(--gain) * 1.05);
+  }
+}
+
+/* The text over the list is over the light of the first row too */
+:is(.online__result, .controller) > p {
+  position: relative;
+  z-index: 1;
+}
+
+/* The remote of a cast game has no room of its own between the list and the text under it */
+@media (max-width: 600px) {
+  .standings + .again {
+    margin-top: 0.8rem;
   }
 }
 
@@ -1136,16 +1388,45 @@ a.button {
   margin-top: 2rem;
 }
 
-/* When the game is over: playing again first, and leaving last, on one row under the standings */
+/* When the game is over: playing again first, and leaving last, under the standings. The keys are in one row, all as high,
+   or one under another, all as wide (#335): the width they need is compared with the width there is, so that they are
+   never in two rows of different lengths */
 .controller__end {
+  --keys: 24rem;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  align-items: stretch;
+  gap: 0.6rem;
   margin-top: 2rem;
 }
 
-.controller__end .controller__leave {
-  margin: 0 0 0 auto;
+.controller__end:has(> .button:nth-child(3)) {
+  --keys: 35rem;
+}
+
+.controller__end > .button {
+  flex: 1 1 calc((var(--keys) - 100%) * 999);
+  justify-content: center;
+  max-width: 100%;
+  margin: 0;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Held upright the text of the list is as large as the longest name (--letters) beside a large sum lets it be, and
+   smaller when the rows are many */
+@media (max-width: 600px) and (orientation: portrait) {
+  .controller--finished .standings {
+    --row: clamp(1.9rem, (100dvh - 24rem) / var(--players), 3.2rem);
+    gap: 0.25em;
+    font-size: clamp(0.8rem, min(var(--row) * 0.5, 4.6vw, 86vw / (13.4 + var(--letters) * 0.53)), 1.3rem);
+  }
+
+  .controller--finished .standings li {
+    box-sizing: border-box;
+    min-height: calc(var(--row) - 0.25em);
+    padding-block: 0;
+  }
 }
 
 .controller__again {
@@ -1263,8 +1544,10 @@ a.button {
 
 .standings__money {
   flex: none;
+  min-width: calc(var(--sum) * 0.98);
   color: var(--dim);
   font-variant-numeric: tabular-nums;
+  text-align: right;
   white-space: nowrap;
 }
 
@@ -2101,20 +2384,9 @@ input::placeholder {
 /* Lines between the rows of a list: a groove in the plate */
 .home__games li,
 .shop__items li,
-.players__player,
-.standings li {
+.players__player {
   border-bottom: 1px solid var(--metal-shade);
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
-}
-
-/* The rows of the standings have room above and below their line, and the last has none: a line is between rows */
-.standings li {
-  padding: 0.35rem 0;
-}
-
-.standings li:last-child {
-  border-bottom: none;
-  box-shadow: none;
 }
 
 .qr {
@@ -2520,9 +2792,11 @@ input::placeholder {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: min(32rem, 90%);
+  /* A name of 16 letters, what it gained and a large sum are on one row */
+  width: min(38rem, 90%);
   max-height: calc(100% - 1rem);
-  overflow: auto;
+  /* What the light of a row has over the edge is cut, and never scrolls it */
+  overflow: hidden auto;
   padding: 1rem 1.5rem;
   --text: var(--ink);
   --dim: var(--ink-dim);
@@ -2533,7 +2807,7 @@ input::placeholder {
     0 0 0 1px #0a0a0c,
     0 6px 18px rgba(0, 0, 0, 0.55);
   color: var(--ink);
-  animation: result-appears 0.4s ease-out 1.5s both;
+  animation: result-appears 0.4s ease-out both;
 }
 
 /* On a phone the plate goes nearly from edge to edge: its rows need the width (#324) */
@@ -2551,7 +2825,7 @@ input::placeholder {
 
 /* On a phone all the rows are in view, with ten players too (#341): the list is there for a few seconds, and nothing
    tells that it scrolls. The rows share the height that the window has for them, up to their usual height, and their
-   text follows it (--players is told by Standings, so another list can do the same) */
+   text follows it (--players is told by Standings, so another list can do the same). The gap is a part of --row */
 @media (max-width: 600px) and (orientation: portrait),
   (orientation: landscape) and (max-height: 500px) and (min-width: 520px) {
   .online__result {
@@ -2564,14 +2838,21 @@ input::placeholder {
 
   .online__result .standings {
     --row: min(2.15rem, (100dvh - 5.5rem) / var(--players));
-    gap: 0;
-    font-size: clamp(0.75rem, var(--row) * 0.56, 1rem);
+    gap: 0.25em;
+    font-size: clamp(0.75rem, var(--row) * 0.56, min(1rem, 4.2vw));
   }
 
   .online__result .standings li {
     box-sizing: border-box;
-    min-height: var(--row);
-    padding-block: 0.1rem;
+    min-height: calc(var(--row) - 0.25em);
+    padding-block: 0;
+  }
+}
+
+/* The lowest phones held sideways have no width for it: the sum tells what the round gave by counting */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 700px) {
+  .online__result .standings__gain {
+    display: none;
   }
 }
 
@@ -5517,7 +5798,7 @@ select option,
   .view.controller--finished:has(.standings) {
     display: grid;
     flex: 1;
-    grid-template-rows: auto auto auto auto minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     gap: 0.4rem 1rem;
     box-sizing: border-box;
@@ -5544,34 +5825,50 @@ select option,
     font-size: 0.9375rem;
   }
 
+  /* A row under both columns, high enough for a thumb */
   .view.controller--finished:has(.standings) > :is(.controller__end, .controller__leave) {
     grid-row: 5;
-    align-self: end;
+    grid-column: 1 / -1;
+    justify-self: start;
     gap: 0.4rem;
   }
 
-  .view.controller--finished .controller__end .button {
-    margin: 0;
+  .view.controller--finished:has(.standings) > .controller__end {
+    justify-self: stretch;
+  }
+
+  .view.controller--finished .controller__end > .button {
+    flex: 1 1 0;
+    min-height: 2.75rem;
     padding: 0.5rem 0.75rem;
     font-size: 0.9375rem;
   }
 
-  .view.controller--finished .controller__end .button--primary {
-    flex: 1 1 100%;
+  .view.controller--finished > .portrait {
+    --halo: min(11rem, 46dvh);
+    position: relative;
+    inset: auto;
+    grid-row: 4;
+    align-self: center;
+    justify-self: center;
   }
 
+  /* The rows share the height over the keys, and their text follows it, so that all ten are in view (#335) */
   .view.controller--finished > .standings {
-    grid-row: 1 / -1;
+    --row: clamp(1.1rem, (100dvh - 8.6rem) / var(--players), 3rem);
+    grid-row: 1 / 5;
     grid-column: 2;
-    gap: 0;
+    gap: 0.25em;
     min-height: 0;
     overflow-y: auto;
-    font-size: 1rem;
+    font-size: clamp(0.75rem, min(var(--row) * 0.56, 2.45vw), 1.5rem);
     scrollbar-width: thin;
   }
 
   .view.controller--finished > .standings li {
-    padding-block: 0.125rem;
+    box-sizing: border-box;
+    min-height: calc(var(--row) - 0.25em);
+    padding-block: 0;
   }
 }
 
@@ -6144,7 +6441,7 @@ body {
   font-weight: 700;
 }
 
-:root :is(.standings li, .players__player, .home__games li) {
+:root :is(.players__player, .home__games li) {
   border-bottom-color: var(--ui-line);
   box-shadow: none;
 }

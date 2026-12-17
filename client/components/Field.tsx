@@ -45,7 +45,7 @@ import { drawFlash, Flash, followFlash } from "./nukeFlash";
 import { drawFlames, LINGER } from "./flames";
 import { materialPicture } from "./materialPicture";
 import { dirtColor, drawScenery } from "./Scenery";
-import { drawBlast, lingerOf, prepareBlasts } from "./blasts";
+import { ballTime, drawBlast, lingerOf, prepareBlasts } from "./blasts";
 import {
   Dead,
   drawBehindWrecks,
@@ -123,6 +123,11 @@ export interface Action {
    * coming down under it: by the id of the tank, how low it comes down (its y after the fall).
    */
   parachutes: Map<number, number>;
+  /**
+   * Until when the fire of a tank that blows up with no explosion told of it is seen, on the clock of performance.now():
+   * the field draws it by itself, and writes it here (followDead).
+   */
+  blowsUntil?: number;
 }
 
 export interface Trace {
@@ -595,9 +600,7 @@ const skies = new Map<string, { picture: HTMLCanvasElement; dirt: string }>();
  */
 function skyLayer(field: FieldState, width: number, height: number, layout: Layout) {
   const { scale, left, top } = layout;
-  // The moon is in the phase of its day, so the sky of a Stars round is drawn again on a new day
-  const day = field.scenery?.sky === "stars" ? Math.floor(Date.now() / 86_400_000) : 0;
-  const key = `${JSON.stringify(field.scenery ?? null)} ${day} ${field.width} ${field.height} ${width} ${height} ${scale} ${left} ${top}`;
+  const key = `${JSON.stringify(field.scenery ?? null)} ${field.width} ${field.height} ${width} ${height} ${scale} ${left} ${top}`;
   const made = skies.get(key);
   if (made) return made;
   const picture = document.createElement("canvas");
@@ -1954,6 +1957,19 @@ const DEATH_BEAM_LOOKS = [
   ["#a0a0ff", "#ffffff", "#e8e8ff"]
 ];
 
+/**
+ * Until when the explosions that went off are seen, or the last of them was, on the clock of performance.now(): the
+ * balls, the beams and the flames, and the tanks that the field blows up by itself. Not the smoke and the embers they
+ * leave, which go on for longer.
+ */
+export const explosionsUntil = (action: Action, scale: ExplosionScale = "normal") =>
+  Math.max(
+    action.blowsUntil ?? 0,
+    ...action.explosions.filter(({ weapon }) => showsExplosion(weapon)).map((one) => one.at + ballTime(one, scale)),
+    ...action.beams.map((beam) => beam.at + beamTime(beam)),
+    ...action.burns.map((burn) => burn.at + BURN_TIME)
+  );
+
 function drawDeathBeam(context: CanvasRenderingContext2D, beam: Action["beams"][number], now: number) {
   const look = DEATH_BEAM_LOOKS[Math.floor((now - beam.at) / 60) % DEATH_BEAM_LOOKS.length];
   const top = Math.min(beam.y1, beam.y2);
@@ -1971,6 +1987,9 @@ function drawDeathBeam(context: CanvasRenderingContext2D, beam: Action["beams"][
  */
 export const LIGHTNING_TIME = 450;
 
+const beamTime = ({ death, lightning }: Action["beams"][number]) =>
+  death ? DEATH_BEAM_TIME : lightning ? LIGHTNING_TIME : BEAM_TIME;
+
 /**
  * Draws the beams that are shown now, lightning among them. field is the size of the field, pixel a pixel of the
  * screen in pixels of the field, and soft whether less motion is asked for.
@@ -1983,9 +2002,7 @@ function drawBeams(
   pixel: number,
   soft: boolean
 ) {
-  action.beams = action.beams.filter(
-    (beam) => now - beam.at < (beam.death ? DEATH_BEAM_TIME : beam.lightning ? LIGHTNING_TIME : BEAM_TIME)
-  );
+  action.beams = action.beams.filter((beam) => now - beam.at < beamTime(beam));
   for (const beam of action.beams) {
     if (beam.death) {
       drawDeathBeam(context, beam, now);

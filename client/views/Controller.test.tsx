@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 
 import { ClientMessage, defaultSettings, PlayerInfo, RoomState, ServerMessage } from "../../shared/protocol";
 import { PLAYER_COLORS } from "../colors";
+import { RESULT_APPEARS } from "../components/standingsMotion";
 import { Api } from "../hooks/useApiConnection";
 import { savePlayerKey } from "../session";
 import { effects } from "../sound/sound";
@@ -907,7 +908,10 @@ describe("the two pages of the controls on a phone held sideways (#325)", () => 
 
   it("tells the list of the result how many rows share its height (#341)", () => {
     const { container, tell } = round();
+    vi.useFakeTimers();
     tell({ type: "roundOver", round: 1, winner: 0 });
+    act(() => vi.advanceTimersByTime(RESULT_APPEARS));
+    vi.useRealTimers();
     const list = container.querySelector<HTMLElement>(".online__result .standings")!;
     expect(list.style.getPropertyValue("--players")).toBe("2");
   });
