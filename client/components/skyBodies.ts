@@ -107,22 +107,31 @@ export interface MoonPhase {
   waxing: boolean;
 }
 
-const DAY = 86_400_000;
-/** How long the moon takes from a new moon to the next, in days, and a new moon: that of 6 January 2000, 18:14 UTC. */
-const MONTH = 29.530588853;
-const NEW_MOON = Date.UTC(2000, 0, 6, 18, 14);
 /** The thinnest crescent drawn: near a new moon, the real one is not seen at all. */
 export const MOON_THINNEST = 0.1;
+/** A moon lit at least this much is full to the eye. */
+export const MOON_FULL = 0.95;
+/**
+ * How many of the moons are full: our own value, a little more than the one in seven that chance alone would give, as
+ * a full moon is the finest.
+ */
+export const MOON_FULL_CHANCE = 0.2;
+
+/** How far from full the moon has gone round, in radians, when a part of its disc is lit: 0 when full. */
+const angleOf = (lit: number) => Math.acos(2 * lit - 1);
 
 /**
- * The phase of the moon on the day (UTC) of a time: that of the real moon at the middle of the day. So it stays the
- * same through a game, every screen draws the same, and it changes from one day to the next as the real one does.
+ * The phase of the moon of a round, from its seed (issue 391), so that different nights have different moons and every
+ * screen draws the same: full in MOON_FULL_CHANCE of them, and otherwise anywhere on its way round from a thin
+ * crescent to nearly full, as likely waxing as waning.
  */
-export function moonPhaseOn(time: number): MoonPhase {
-  const noon = Math.floor(time / DAY) * DAY + DAY / 2;
-  const age = ((((noon - NEW_MOON) / DAY) % MONTH) + MONTH) % MONTH;
-  const lit = (1 - Math.cos((2 * Math.PI * age) / MONTH)) / 2;
-  return { lit: Math.max(MOON_THINNEST, lit), waxing: age < MONTH / 2 };
+export function moonPhase(seed: number): MoonPhase {
+  const random = numbers(seed, 2774);
+  const [full, along, side] = [random() < MOON_FULL_CHANCE, random(), random()];
+  // Evenly along its way round, as the real one goes, and not evenly by how much is lit
+  const [from, to] = full ? [0, angleOf(MOON_FULL)] : [angleOf(MOON_FULL), angleOf(MOON_THINNEST)];
+  const lit = (1 + Math.cos(from + (to - from) * along)) / 2;
+  return { lit, waxing: side < 0.5 };
 }
 
 /** The radius of the moon in rows of the original. */
