@@ -12,13 +12,19 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
-## 0.116.11 – 2026-12-17
+## 0.117.1 – 2026-12-17
 
 ### Fixed
 
 - On a phone held sideways Aim and More are as high as a thumb needs, and so are the guidance, the menu, Leave, the full screen and Say where the window has the room.
 - When your turn ends while you drive with the fuel on a phone, a press that comes a moment too late no longer changes the power of your next shot.
 - On the phone of a hotseat game the fuel is in the middle of its box, with room above the word.
+
+## 0.117.0 – 2026-12-17
+
+### Added
+
+- A speech bubble is heard: a radio opens its channel for a moment, with a little static and a short beep, when a tank talks and when a player says something. In a hotseat game it comes from the big screen.
 
 ## 0.116.10 – 2026-12-16
 

@@ -164,6 +164,7 @@ The original makes its sounds with the PC speaker: beeps, and optionally a tone 
 
 - A launch sound when a weapon is fired and an explosion when it hits, both of which vary by weapon: a Baby Missile is a pop, a Nuke is not.
 - Sounds for the other events of a round: a tank falling, a shield hit, dirt landing, a death.
+- A radio that is heard for a moment with each speech bubble, the same for Talking Tanks and the chat (issue 316).
 - The flight tone of the original, as a setting.
 
 The sounds are played on the device that shows the playing field (the TV in a hotseat game), from the events the server sends (see PROTOCOL.md). A browser lets a page make sound only after the user has touched it, so the sound is unlocked by the click that creates or starts the game. Sounds come last, in phase 5.

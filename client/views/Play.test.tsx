@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ClientMessage, defaultSettings, PlayerInfo, RoomState, ServerMessage } from "../../shared/protocol";
 import { createField } from "../../shared/sim/field";
 import { Api } from "../hooks/useApiConnection";
+import { effects } from "../sound/sound";
 import Play from "./Play";
 
 vi.mock("../sound/sound", async (original) => ({
@@ -85,7 +86,7 @@ describe("the target of a guidance system in a game that shows the field", () =>
     canvas.width = 640;
     canvas.height = 360;
     canvas.getBoundingClientRect = () => new DOMRect(20, 100, 640, 360);
-    return { canvas, sent, field };
+    return { canvas, sent, field, receive };
   };
   /** A click on the canvas at a point of the field. */
   const clickField = (canvas: HTMLCanvasElement, x: number, y: number) =>
@@ -112,6 +113,16 @@ describe("the target of a guidance system in a game that shows the field", () =>
     // None is chosen after the shot, and the field is not pointed at any more
     expect(lists()).toHaveLength(1);
     expect(canvas).not.toHaveClass("field--pointing");
+  });
+
+  it("hears what the player says once, though both the field and the controls are told of it", () => {
+    const bubble = vi.spyOn(effects, "bubble").mockImplementation(() => {});
+    const { receive } = play({});
+    act(() => receive({ type: "say", id: 0, text: "Catch!" }));
+    expect(bubble).toHaveBeenCalledTimes(1);
+    act(() => receive({ type: "say", id: 1, text: "Missed." }));
+    expect(bubble).toHaveBeenCalledTimes(2);
+    bubble.mockRestore();
   });
 
   it("goes back from a point to a tank by its name, and to no target", () => {
