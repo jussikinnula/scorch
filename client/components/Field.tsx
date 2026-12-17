@@ -71,6 +71,8 @@ import {
   TEXT_SIZE,
   Wanted
 } from "./fieldText";
+import { ArcLook, drawStruck, followStruck, RingLook, Struck } from "./electric";
+import { BEAM_LINGER, BeamLook, drawPlasmaBeam } from "./plasmaBeam";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
 import { hash } from "./dirtTexture";
 import { drawBurnt, groundPicture, pictureScale } from "./groundPicture";
@@ -503,10 +505,21 @@ interface Props {
    * system: the field is then something to point at.
    */
   onPoint?: (point: FieldPoint) => void;
+  /** A trial of electric light (issues 377 and 376, the page #/electric), on a clock that can run slower. */
+  trial?: ElectricTrial;
   /** Told when a tank is seen to blow up and when what flew from it lands, so that it is heard then. */
   sounds?: WreckSounds;
   /** How many times the usual pace the round goes at now. Without it, always the usual one. */
   pace?: () => number;
+}
+
+/** The looks of the trial of electric light. Without a look it is drawn as it is in the game now. */
+export interface ElectricTrial {
+  arcs?: ArcLook;
+  ring?: RingLook;
+  beam?: BeamLook;
+  clock?: () => number;
+  soft?: boolean;
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -1969,14 +1982,20 @@ function drawBeams(
   context: CanvasRenderingContext2D,
   action: Action,
   now: number,
-  field: { width: number; height: number },
+  field: { width: number; height: number; terrain: Terrain },
   pixel: number,
-  soft: boolean
+  soft: boolean,
+  look?: BeamLook
 ) {
+  const deathTime = DEATH_BEAM_TIME + (look ? BEAM_LINGER : 0);
   action.beams = action.beams.filter(
-    (beam) => now - beam.at < (beam.death ? DEATH_BEAM_TIME : beam.lightning ? LIGHTNING_TIME : BEAM_TIME)
+    (beam) => now - beam.at < (beam.death ? deathTime : beam.lightning ? LIGHTNING_TIME : BEAM_TIME)
   );
   for (const beam of action.beams) {
+    if (beam.death && look) {
+      drawPlasmaBeam(context, look, beam, now - beam.at, field, pixel, soft);
+      continue;
+    }
     if (beam.death) {
       drawDeathBeam(context, beam, now);
       continue;
@@ -2346,7 +2365,8 @@ export default function Field({
   mark = null,
   onPoint,
   sounds,
-  pace
+  pace,
+  trial
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2384,6 +2404,8 @@ export default function Field({
   const drawnAt = useRef(performance.now());
   // The tanks that were destroyed, of which round they are and when they were last followed (issue 299)
   const dead = useRef<{ seed?: number; at: number; tanks: Map<number, Dead> }>({ at: 0, tanks: new Map() });
+  // The tanks that lightning struck, on the trial of electric light
+  const struck = useRef<{ tanks: Struck[]; seen: WeakSet<object> }>({ tanks: [], seen: new WeakSet() });
   // The flash of a nuke that is shown, or was last shown
   const flashed = useRef<Flash | null>(null);
   // Where the names and the speech bubbles of a small field are
@@ -2406,7 +2428,8 @@ export default function Field({
     teams,
     cast,
     sounds,
-    pace
+    pace,
+    trial
   });
   scene.current = {
     field,
@@ -2423,7 +2446,8 @@ export default function Field({
     teams,
     cast,
     sounds,
-    pace
+    pace,
+    trial
   };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
@@ -2463,7 +2487,7 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast } =
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast, trial } =
         scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
@@ -2498,8 +2522,8 @@ export default function Field({
       if (cloudy && !background.current!.land)
         background.current!.land = drawBackground(field, width, height, layout, false);
 
-      const now = performance.now();
-      const soft = !!still?.matches;
+      const now = trial?.clock?.() ?? performance.now();
+      const soft = trial?.soft ?? !!still?.matches;
       // How far the wind has blown the smoke and drifted the clouds
       const blown = (windFollowed.current = followSkyWind(
         windFollowed.current,
@@ -2675,7 +2699,28 @@ export default function Field({
       const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;
       if (action) {
         drawBurns(context, action, field.terrain, field.height, now, hasCeiling(field), soft);
-        drawBeams(context, action, now, field, 1 / layout.scale, soft);
+        drawBeams(context, action, now, field, 1 / layout.scale, soft, trial?.beam);
+        if (trial?.arcs) {
+          const pixel = 1 / layout.scale;
+          struck.current.tanks = followStruck(
+            struck.current.tanks,
+            struck.current.seen,
+            action.beams,
+            field.tanks,
+            now
+          );
+          for (const strike of struck.current.tanks) {
+            const tank = seen.tanks.find(({ id }) => id === strike.id);
+            if (!tank || isWreck(gone.tanks.get(tank.id), now)) continue;
+            const look = shieldLook(tank);
+            const ringed = trial.ring === "ring" && tank.shield > 0 && look.shape === "ring";
+            const ring = ringed ? shieldRing(tank, look, field.terrain) : null;
+            const ground = (x: number) => groundBelow(field.terrain, Math.round(x), tank.y - TANK_HEIGHT, field.height);
+            const stage = { tank, type: typeOf(tank.id), ground, ring };
+            const fierce = field.tanks.some(({ id, energy }) => id === tank.id && energy <= 0);
+            drawStruck(context, trial.arcs, stage, strike, now - strike.at, pixel, fierce, soft);
+          }
+        }
         drawAction(
           context,
           action,
