@@ -26,9 +26,7 @@ interface SnowSky {
 export const SNOW_SKIES: Partial<Record<Sky, SnowSky>> = {
   plain: { lit: [140, 146, 162], shade: [78, 84, 102], haze: [90, 96, 114], hazy: 0.95 },
   shaded: { lit: [182, 189, 204], shade: [112, 120, 140], haze: [128, 136, 155], hazy: 0.95 },
-  stars: { lit: [58, 65, 88], shade: [26, 30, 44], haze: [35, 40, 57], hazy: 0.96 },
-  sunset: { lit: [206, 168, 160], shade: [116, 94, 112], haze: [160, 130, 138], hazy: 0.84 },
-  black: { lit: [56, 58, 66], shade: [18, 19, 23], haze: [32, 33, 39], hazy: 0.86 }
+  stars: { lit: [58, 65, 88], shade: [26, 30, 44], haze: [35, 40, 57], hazy: 0.96 }
 };
 
 /** Whether snow clouds are drawn on a sky: the Stormy sky has a cloud of its own. */
