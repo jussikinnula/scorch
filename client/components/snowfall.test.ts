@@ -1,8 +1,19 @@
 import { describe, expect, it } from "vitest";
 
+import { Scenery, SKIES } from "../../shared/protocol";
 import { followNewSnow, snowDepths } from "./newSnow";
-import { coverAt } from "./snowCloud";
-import { flakesNow, showerAt, showerOf, SHOWER_SLOT, SnowWeather, snowWeather } from "./snowfall";
+import { coverAt, hasSnowClouds } from "./snowCloud";
+import {
+  FLAKE_KINDS,
+  flakesNow,
+  showerAt,
+  showerOf,
+  SHOWER_SLOT,
+  SNOWY_SKIES,
+  snowsIn,
+  SnowWeather,
+  snowWeather
+} from "./snowfall";
 
 const field = {
   width: 1280,
@@ -11,7 +22,34 @@ const field = {
   scenery: { sky: "plain" as const, ground: "snow" as const, seed: 387, mountain: "snow" as const }
 };
 const always = (strength: number) => (): SnowWeather => ({ cover: 1, fall: 1, strength });
-const count = (kinds: ReturnType<typeof flakesNow>) => kinds.reduce((sum, { flakes }) => sum + flakes.length, 0);
+const count = (kinds: ReturnType<typeof flakesNow>) => kinds.reduce((sum, flakes) => sum + flakes.length, 0);
+
+describe("the rounds that have snow", () => {
+  const share = (scenery: Omit<Scenery, "seed">) => {
+    const rounds = Array.from({ length: 6000 }, (_, i) => ({ ...scenery, seed: Math.imul(i + 1, 2654435761) >>> 0 }));
+    return rounds.filter(snowsIn).length / rounds.length;
+  };
+
+  it("are one in three on the mountains of snow and ice, by the seed", () => {
+    for (const mountain of ["snow", "ice"] as const)
+      for (const sky of ["plain", "shaded", "stars", "storm"] as const) {
+        expect(share({ sky, ground: "earth", mountain })).toBeGreaterThan(0.31);
+        expect(share({ sky, ground: "earth", mountain })).toBeLessThan(0.36);
+      }
+  });
+
+  it("are none on other land, nor under a Sunset, a Black sky or in the Cavern", () => {
+    expect(share({ sky: "plain", ground: "snow" })).toBe(0);
+    expect(share({ sky: "plain", ground: "earth", mountain: "rock" })).toBe(0);
+    for (const sky of ["sunset", "black", "cavern"] as const)
+      expect(share({ sky, ground: "earth", mountain: "snow" })).toBe(0);
+    expect(snowsIn(undefined)).toBe(false);
+  });
+
+  it("have clouds that bring it under every sky but the Stormy one, which has its own", () => {
+    for (const sky of SKIES) if (SNOWY_SKIES.includes(sky)) expect(hasSnowClouds(sky)).toBe(sky !== "storm");
+  });
+});
 
 describe("when it snows", () => {
   it("comes from the seed and the clock, under clouds that are there before the first flake and after the last", () => {
@@ -29,42 +67,76 @@ describe("when it snows", () => {
     }
   });
 
-  it("is a snowstorm only in a hard wind", () => {
+  it("is light in four showers of ten, medium in a third and heavy in a quarter", () => {
+    const showers = Array.from({ length: 8000 }, (_, slot) => showerOf(11, slot)).filter((shower) => !!shower);
+    const part = (strength: number) => showers.filter((shower) => shower.strength === strength).length / showers.length;
+    expect(part(0)).toBeCloseTo(0.4, 1);
+    expect(part(1)).toBeCloseTo(0.35, 1);
+    expect(part(2)).toBeCloseTo(0.25, 1);
+  });
+
+  it("is a snowstorm only in a wind of 60 or more, and grows into one without a jump", () => {
     const most = (wind: number) =>
       Math.max(...Array.from({ length: 4000 }, (_, i) => snowWeather(3, i * 7, wind).strength));
     expect(most(20)).toBe(2);
+    expect(most(50)).toBe(2);
+    expect(most(60)).toBe(3);
     expect(most(-90)).toBe(3);
+    for (let wind = 45; wind < 65; wind += 0.5) expect(most(wind + 0.5) - most(wind)).toBeLessThan(0.12);
   });
 });
 
 describe("the flakes", () => {
   it("are the same on every screen, and more the harder it snows", () => {
-    expect(flakesNow(field, 1000, 3, 20, always(1))).toEqual(flakesNow(field, 1000, 3, 20, always(1)));
-    const many = [0, 1, 2, 3].map((strength) => count(flakesNow(field, 1000, 3, 20, always(strength))));
+    expect(flakesNow(field, 1000, 3, always(1))).toEqual(flakesNow(field, 1000, 3, always(1)));
+    const many = [0, 1, 2, 3].map((strength) => count(flakesNow(field, 1000, 3, always(strength))));
     for (let i = 1; i < 4; i++) expect(many[i]).toBeGreaterThan(many[i - 1] * 1.2);
-    expect(count(flakesNow(field, 1000, 3, 20, always(2), true))).toBeLessThan(many[2] / 3);
+    expect(count(flakesNow(field, 1000, 3, always(2), true))).toBeLessThan(many[2] / 3);
   });
 
   it("come down from the clouds when a shower begins, and none appears in the middle of the air", () => {
     // Snow that began 4 seconds ago has not come further than the fastest flake falls in that time
     const began = (ago: number): SnowWeather => ({ cover: 1, fall: ago <= 4 ? 1 : 0, strength: 3 });
     const row = field.height / 440;
-    const kinds = flakesNow(field, 5000, 0, 0, began);
+    const kinds = flakesNow(field, 5000, 0, began);
     expect(count(kinds)).toBeGreaterThan(50);
-    for (const { flakes } of kinds) for (const { y } of flakes) expect(y / row).toBeLessThan(52 + 4.5 * 60 * 1.2);
+    for (const flakes of kinds) for (const { y } of flakes) expect(y / row).toBeLessThan(52 + 4.5 * 60 * 1.2);
+  });
+
+  it("that are new in the air when a growing wind makes the snow heavier are faint at first", () => {
+    const places = (strength: number) =>
+      new Map(flakesNow(field, 1000, 3, always(strength), true).flatMap((of) => of.map((one) => [one.y, one.alpha])));
+    const [before, after] = [places(2), places(2.05)];
+    const come = [...after].filter(([y]) => !before.has(y));
+    expect(come.length).toBeGreaterThan(0);
+    for (const [, alpha] of come) expect(alpha).toBeLessThan(0.5);
+  });
+
+  it("are gone with the clouds, also those that still sink slowly with less motion", () => {
+    const clear = (ago: number): SnowWeather => ({ cover: ago < 1 ? 0 : 1, fall: 1, strength: 2 });
+    expect(count(flakesNow(field, 1000, 3, clear, true))).toBe(0);
   });
 
   it("are taken by the wind the way it blows, and nearly level in a strong one", () => {
-    const speeds = flakesNow(field, 1000, 0, -150, always(1)).map(({ speed }) => speed);
-    for (const { x, y } of speeds) {
-      expect(x).toBeLessThan(0);
-      expect(-x).toBeGreaterThan(2 * y);
-    }
+    // Two pictures a tenth of a second apart, in a wind of 150 to the left, without the swing of each flake
+    const [one, two] = [0, 0.1].map((later) => {
+      const blown = (-150 / 100) * later;
+      return flakesNow({ ...field, terrain: [] }, 1000 + later, blown, always(1), true);
+    });
+    FLAKE_KINDS.forEach((_, k) => {
+      const moves = one[k].slice(0, 5).map(({ r, x, y }) => {
+        const same = two[k].find((other) => other.r === r && Math.abs(other.x - x) < 100);
+        return same ? { x: same.x - x, y: same.y - y } : null;
+      });
+      const seen = moves.filter((move) => !!move && move.y > 0);
+      expect(seen.length).toBeGreaterThan(0);
+      for (const move of seen) expect(-move!.x).toBeGreaterThan(2 * move!.y);
+    });
   });
 
   it("that are far are gone where they come down to the land", () => {
-    const [far, middle] = flakesNow(field, 1000, 3, 20, always(3));
-    for (const { y } of [...far.flakes, ...middle.flakes]) expect(y).toBeLessThanOrEqual(500);
+    const [far, middle] = flakesNow(field, 1000, 3, always(3));
+    for (const { y } of [...far, ...middle]) expect(y).toBeLessThanOrEqual(500);
   });
 });
 
@@ -82,28 +154,32 @@ describe("the new snow", () => {
   const crater = field.terrain.map((column, x) => (x >= 600 && x < 660 ? [540, 720] : column));
 
   it("lies only where the dirt has changed, the more the longer it snows", () => {
-    let snow = followNewSnow(null, field, "wrecks", snowing, [], 0);
-    snow = followNewSnow(snow, field, "wrecks", snowing, [], 60_000);
+    let snow = followNewSnow(null, field, snowing, [], 0);
+    snow = followNewSnow(snow, field, snowing, [], 60_000);
     expect(Math.max(...snowDepths(snow))).toBe(0);
     const blown = { ...field, terrain: crater };
-    snow = followNewSnow(snow, blown, "wrecks", snowing, [], 60_001);
-    const early = snowDepths(followNewSnow(snow, blown, "wrecks", snowing, [], 72_000))[630];
-    const later = snowDepths(followNewSnow(snow, blown, "wrecks", snowing, [4], 100_000));
+    snow = followNewSnow(snow, blown, snowing, [], 60_001);
+    const early = snowDepths(followNewSnow(snow, blown, snowing, [], 72_000))[630];
+    const later = snowDepths(followNewSnow(snow, blown, snowing, [4], 100_000));
     expect(later[630]).toBeGreaterThan(early);
     expect(later[300]).toBe(0);
     // And it is gone where the dirt is blown open again
-    followNewSnow(snow, { ...field, terrain: field.terrain }, "wrecks", { ...snowing, fall: 0 }, [], 100_001);
+    followNewSnow(snow, { ...field, terrain: field.terrain }, { ...snowing, fall: 0 }, [], 100_001);
     expect(snowDepths(snow)[630]).toBe(0);
   });
 
-  it("does not come while it does not snow, and lies on the wrecks only when it is to", () => {
-    const dry = { ...snowing, fall: 0 };
-    const on = (look: "craters" | "wrecks", weather: SnowWeather) =>
-      followNewSnow(followNewSnow(null, field, look, weather, [], 0), field, look, weather, [4], 20_000).wrecks.get(
-        4
-      ) ?? 0;
-    expect(on("wrecks", dry)).toBe(0);
-    expect(on("craters", snowing)).toBe(0);
-    expect(on("wrecks", snowing)).toBeGreaterThan(0.5);
+  it("comes to lie on the wrecks that have burnt out, but not while it does not snow", () => {
+    const on = (weather: SnowWeather) =>
+      followNewSnow(followNewSnow(null, field, weather, [], 0), field, weather, [4], 20_000).wrecks.get(4) ?? 0;
+    expect(on({ ...snowing, fall: 0 })).toBe(0);
+    expect(on(snowing)).toBeGreaterThan(0.5);
+  });
+
+  it("is of its own round: the next one begins with none", () => {
+    let snow = followNewSnow(null, field, snowing, [], 0);
+    snow = followNewSnow(snow, { ...field, terrain: crater }, snowing, [4], 60_000);
+    const next = followNewSnow(snow, { ...field, scenery: { ...field.scenery, seed: 388 } }, snowing, [], 60_100);
+    expect(Math.max(...snowDepths(next))).toBe(0);
+    expect(next.wrecks.size).toBe(0);
   });
 });

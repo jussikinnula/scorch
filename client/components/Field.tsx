@@ -83,7 +83,7 @@ import { drawParachute, followParachutes, noParachutes, PARACHUTE_HEIGHT, Parach
 import { drawThinClouds, hasThinClouds } from "./thinClouds";
 import { drawWreckSnow, followNewSnow, NewSnow } from "./newSnow";
 import { drawSnowClouds, hasSnowClouds, SNOW_CLOUD_DEPTH, SnowClouds } from "./snowCloud";
-import { drawFlakes, SnowTrial } from "./snowfall";
+import { drawFlakes, snowsIn, snowWeather, WeatherAgo } from "./snowfall";
 import { SnowLayer, snowOver } from "./snowLayer";
 import { windText } from "./Wind";
 import { Bubbles } from "../hooks/useBubbles";
@@ -512,8 +512,6 @@ interface Props {
   sounds?: WreckSounds;
   /** How many times the usual pace the round goes at now. Without it, always the usual one. */
   pace?: () => number;
-  /** A trial of snowfall (issue 387, the page #/snow), and of less motion without the setting of the device. */
-  trial?: { snow?: SnowTrial; soft?: boolean };
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -2353,8 +2351,7 @@ export default function Field({
   mark = null,
   onPoint,
   sounds,
-  pace,
-  trial
+  pace
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2419,8 +2416,7 @@ export default function Field({
     teams,
     cast,
     sounds,
-    pace,
-    trial
+    pace
   });
   scene.current = {
     field,
@@ -2437,8 +2433,7 @@ export default function Field({
     teams,
     cast,
     sounds,
-    pace,
-    trial
+    pace
   };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
@@ -2478,7 +2473,7 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast, trial } =
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast } =
         scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
@@ -2514,9 +2509,7 @@ export default function Field({
         background.current!.land = drawBackground(field, width, height, layout, false);
 
       const now = performance.now();
-      const soft = !!still?.matches || !!trial?.soft;
-      const snow = trial?.snow;
-      const snowing = snow?.weather(0);
+      const soft = !!still?.matches;
       // How far the wind has blown the smoke and drifted the clouds
       const blown = (windFollowed.current = followSkyWind(
         windFollowed.current,
@@ -2525,6 +2518,11 @@ export default function Field({
         Date.now(),
         soft
       ));
+      // The snow that falls now and then in some of the rounds on a mountain
+      const snow: WeatherAgo | null = snowsIn(field.scenery)
+        ? (ago) => snowWeather(field.scenery!.seed, Date.now() / 1000 - ago, blown.wind)
+        : null;
+      const snowing = snow?.(0);
       // In the rain of a storm, drops tint the top of the dirt bluish here and there, fading: the background with
       // the specks on it, of which a strip is drawn anew in each tick of their clock
       const both = () => (background.current!.picture ??= drawBackground(field, width, height, layout, true));
@@ -2538,10 +2536,10 @@ export default function Field({
         wetted.current = over.layer;
       } else wetted.current = null;
 
-      if (snow && snowing) {
+      if (snowing) {
         // It comes to lie on a wreck when that has burnt out
         const cold = [...dead.current.tanks].filter(([, one]) => isCold(one, now)).map(([id]) => id);
-        newSnow.current = followNewSnow(newSnow.current, field, snow.ground, snowing, cold, now, snow.pace);
+        newSnow.current = followNewSnow(newSnow.current, field, snowing, cold, now);
         snowLayer.current = snowOver(
           background.current!,
           { width, height },
@@ -2555,7 +2553,7 @@ export default function Field({
           now
         );
         ground = snowLayer.current?.picture ?? null;
-      }
+      } else newSnow.current = snowLayer.current = snowClouds.current = null;
       context.setTransform(1, 0, 0, 1, 0, 0);
       context.clearRect(0, 0, width, height);
       context.drawImage(ground ?? both(), 0, 0);
@@ -2602,7 +2600,7 @@ export default function Field({
       drawAurora(context, field, Date.now(), soft, layout);
       drawSkyMotion(context, field, Date.now(), 1 / layout.scale, soft);
       context.globalAlpha = 1;
-      if (snow && snowing && snowing.cover > 0 && hasSnowClouds(field.scenery?.sky)) {
+      if (snowing && snowing.cover > 0 && hasSnowClouds(field.scenery?.sky)) {
         context.save();
         const depth = (SNOW_CLOUD_DEPTH * field.height) / 440;
         if (background.current!.highest < depth) {
@@ -2614,7 +2612,6 @@ export default function Field({
         snowClouds.current = drawSnowClouds(
           context,
           field,
-          snow.clouds,
           snowing,
           wind ?? field.wind,
           blown.clouds,
@@ -2644,18 +2641,7 @@ export default function Field({
       drawFlash(context, flashed.current, now, field, !!still?.matches, layout);
       if (snow) {
         const dense = window.devicePixelRatio || 1;
-        drawFlakes(
-          context,
-          field,
-          snow.flakes,
-          Date.now() / 1000,
-          blown.blown,
-          blown.wind,
-          snow.weather,
-          1 / layout.scale,
-          dense,
-          soft
-        );
+        drawFlakes(context, field, Date.now() / 1000, blown.blown, snow, 1 / layout.scale, dense, soft);
       }
       // The tanks as they are shown: one whose ground went is on its way down
       const seconds = Math.min(0.1, (now - drawnAt.current) / 1000);
@@ -2749,7 +2735,7 @@ export default function Field({
         cloth,
         texts
       );
-      if (snow && newSnow.current) {
+      if (newSnow.current) {
         for (const tank of seen.tanks) {
           const lies = newSnow.current.wrecks.get(tank.id);
           const one = gone.tanks.get(tank.id);

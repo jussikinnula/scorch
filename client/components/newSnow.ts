@@ -1,14 +1,14 @@
 /**
- * New snow on what is bare (issue 387), our own: while it snows, the craters and the wrecks on a snow mountain slowly
- * turn white again. It is only drawn, in the top of the dirt as it is: the land is as high as before, and what falls
+ * New snow on what is bare (issue 387), our own: while it snows, the craters and the wrecks that have burnt out slowly
+ * turn white. It is only drawn, in the top of the dirt as it is: the land is as high as before, and what falls
  * or is blown open takes its snow with it.
  *
  * How much has fallen on a place is followed from when the dirt there last changed. A page that comes in later does not
- * know when that was, and sees craters that are still bare until it has snowed on them.
+ * know when that was, and sees the older craters bare until the dirt there changes again.
  */
 import type { FieldState, Sky } from "../../shared/protocol";
 import type { Terrain } from "../../shared/sim/terrain";
-import type { NewSnowLook, SnowWeather } from "./snowfall";
+import type { SnowWeather } from "./snowfall";
 import { hash } from "./stormCloud";
 
 type Light = [number, number, number];
@@ -50,7 +50,6 @@ export function whitens({ fall, strength }: SnowWeather) {
 /** The new snow of a round: how much lies on each column of the field, from 0 to 1, or -1 where none is to lie. */
 export interface NewSnow {
   seed: number;
-  look: NewSnowLook;
   terrain: Terrain;
   tops: Float32Array;
   lies: Float32Array;
@@ -68,23 +67,15 @@ const topsOf = (field: Pick<FieldState, "terrain" | "height">) =>
 export function followNewSnow(
   before: NewSnow | null,
   field: Pick<FieldState, "terrain" | "height" | "scenery">,
-  look: NewSnowLook,
   weather: SnowWeather,
   bareWrecks: readonly number[],
-  now: number,
-  pace = 1
+  now: number
 ): NewSnow {
   const seed = field.scenery?.seed ?? 0;
-  if (
-    !before ||
-    before.seed !== seed ||
-    before.look !== look ||
-    before.tops.length !== field.terrain.length ||
-    now < before.at
-  ) {
+  if (!before || before.seed !== seed || before.tops.length !== field.terrain.length || now < before.at) {
     const tops = topsOf(field);
-    const lies = new Float32Array(tops.length).fill(look === "all" ? 0 : -1);
-    return { seed, look, terrain: field.terrain, tops, lies, wrecks: new Map(), at: now, fallen: 0 };
+    const lies = new Float32Array(tops.length).fill(-1);
+    return { seed, terrain: field.terrain, tops, lies, wrecks: new Map(), at: now, fallen: 0 };
   }
   if (field.terrain !== before.terrain) {
     const tops = topsOf(field);
@@ -94,14 +85,13 @@ export function followNewSnow(
     before.tops = tops;
     before.terrain = field.terrain;
   }
-  const more = (whitens(weather) * pace * (now - before.at)) / 1000;
+  const more = (whitens(weather) * (now - before.at)) / 1000;
   before.at = now;
-  if (more > 0 && look !== "none") {
+  if (more > 0) {
     if (before.lies.some((amount) => amount >= 0)) before.fallen += more;
     for (let x = 0; x < before.lies.length; x++)
       if (before.lies[x] >= 0) before.lies[x] = Math.min(1, before.lies[x] + more);
-    if (look !== "craters")
-      for (const id of bareWrecks) before.wrecks.set(id, Math.min(1, (before.wrecks.get(id) ?? 0) + more));
+    for (const id of bareWrecks) before.wrecks.set(id, Math.min(1, (before.wrecks.get(id) ?? 0) + more));
   }
   return before;
 }

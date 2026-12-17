@@ -7,13 +7,16 @@
  * yet only their thickest parts are seen, so they grow out of wisps and do not slide in as a sheet.
  */
 import type { FieldState, Sky } from "../../shared/protocol";
-import type { SnowCloudLook, SnowWeather } from "./snowfall";
+import type { SnowWeather } from "./snowfall";
 import { drawWrapped } from "./storm";
-import { CLOUD_BAND, cloudPixels, wrappedFbm } from "./stormCloud";
+import { wrappedFbm } from "./stormCloud";
 
 type Light = [number, number, number];
 
-/** The light of each sky on the clouds that snow, where they are lit and where not, and what the sky behind them turns to and how much. */
+/**
+ * The light of each sky on the clouds that snow, where they are lit and where not, and what the sky behind them turns to
+ * and how much. Which of them it snows from is in SNOWY_SKIES in snowfall.ts.
+ */
 interface SnowSky {
   lit: Light;
   shade: Light;
@@ -50,46 +53,24 @@ interface CloudShape {
   light: Float32Array;
 }
 
-/** The clouds of a round, `across` points wide to go round the field, and a point to a row high. */
-export function snowCloudShape(look: SnowCloudLook, seed: number, across: number): CloudShape {
+/**
+ * The clouds of a round, `across` points wide to go round the field, and a point to a row high: an even grey lid that
+ * thins out unevenly towards its lower edge, with a faint roll of lighter and darker bands.
+ */
+export function snowCloudShape(seed: number, across: number): CloudShape {
   const down = SNOW_CLOUD_DEPTH;
   const thick = new Float32Array(across * down);
   const light = new Float32Array(across * down);
-  if (look === "heaped") {
-    // The billows of the cloud of a storm, in paler light
-    const made = cloudPixels(seed ^ 0x387, across);
-    const stretch = SNOW_CLOUD_DEPTH / CLOUD_BAND;
-    const step = made.down / (CLOUD_BAND * stretch);
-    for (let y = 0; y < down; y++) {
-      const row = Math.min(made.down - 1, Math.floor(y * step));
-      for (let x = 0; x < across; x++) {
-        const at = (row * made.across + Math.floor((x * made.across) / across)) * 4;
-        thick[y * across + x] = made.image[at + 3] / 255;
-        light[y * across + x] = clamp((made.image[at] - 8) / 120) ** 0.8;
-      }
-    }
-    return { across, down, thick, light };
-  }
   for (let y = 0; y < down; y++) {
     for (let x = 0; x < across; x++) {
       const at = y * across + x;
       // Bent by a slow noise, so that nothing in it is straight
       const bend = (wrappedFbm(seed + 5, x, y / 60, across, 90, 2) - 0.5) * 26;
-      const wide = wrappedFbm(seed + 1, x, (y + bend) / 34, across, look === "even" ? 170 : 120, 4);
+      const wide = wrappedFbm(seed + 1, x, (y + bend) / 34, across, 170, 4);
       const fine = wrappedFbm(seed + 2, x, (y + bend) / 13, across, 38, 4);
-      if (look === "even") {
-        // A lid, thinning out unevenly towards its lower edge, with a faint roll of lighter and darker bands
-        const edge = 66 + 60 * (wide - 0.5) + 26 * (fine - 0.5);
-        thick[at] = 1 - smooth(edge - 34, edge + 26, y);
-        light[at] = clamp(0.5 + 1.1 * (wide - 0.5) + 0.5 * (fine - 0.5) + 0.22 * (y / down));
-      } else {
-        // Banks with gaps between them, and torn rags under them
-        const bank = wide * 0.72 + fine * 0.28;
-        const high = 1 - smooth(46, down - 6, y);
-        thick[at] = smooth(0.42, 0.62, bank + 0.16 * (high - 0.5)) * (0.15 + 0.85 * high);
-        // The thinner, the more light comes through; the thick middle is dark
-        light[at] = clamp(0.95 - 0.75 * smooth(0.45, 0.72, bank) + 0.5 * (fine - 0.5));
-      }
+      const edge = 66 + 60 * (wide - 0.5) + 26 * (fine - 0.5);
+      thick[at] = 1 - smooth(edge - 34, edge + 26, y);
+      light[at] = clamp(0.5 + 1.1 * (wide - 0.5) + 0.5 * (fine - 0.5) + 0.22 * (y / down));
     }
   }
   return { across, down, thick, light };
@@ -169,7 +150,6 @@ export function skyHaze(context: CanvasRenderingContext2D, sky: Sky, cover: numb
 export function drawSnowClouds(
   context: CanvasRenderingContext2D,
   field: FieldState,
-  look: SnowCloudLook,
   weather: SnowWeather,
   wind: number,
   offset: number,
@@ -182,12 +162,12 @@ export function drawSnowClouds(
   const row = field.height / 440;
   const across = Math.round(field.width / row);
   const [wide, high] = [Math.round(field.width * scale), Math.round(SNOW_CLOUD_DEPTH * row * scale)];
-  const key = `${look} ${field.scenery.seed} ${field.scenery.sky} ${across} ${wide} ${high}`;
+  const key = `${field.scenery.seed} ${field.scenery.sky} ${across} ${wide} ${high}`;
   let clouds = before;
   if (!clouds || clouds.key !== key) {
     const canvas = (width: number, height: number) =>
       Object.assign(document.createElement("canvas"), { width: Math.max(1, width), height: Math.max(1, height) });
-    const shape = snowCloudShape(look, field.scenery.seed, across);
+    const shape = snowCloudShape(field.scenery.seed, across);
     const [picture, large] = [canvas(across, SNOW_CLOUD_DEPTH), canvas(wide, high)];
     clouds = { key, shape, picture, large, cover: -1, at: -Infinity, from: 0, coming: true };
   }
