@@ -1,6 +1,6 @@
 import type { TankType } from "../../shared/protocol";
 import { drawApart, jitter } from "./chance";
-import { Crackle, CRACKLE_AFTER, crackleOf } from "./crackle";
+import { crackle, CRACKLE_AFTER } from "./crackle";
 import { ENGINE_RELEASE, makeEngine } from "./engine";
 import type { LaunchSound } from "./events";
 import type { Bus } from "./mixer";
@@ -605,12 +605,12 @@ export class Effects {
     this.rumble(context, out, 300, 50, now + 0.35, 1, 0.35);
   }
 
-  /** A tank that lightning struck crackles, a moment after the crack of the thunder: the trial of the page #/electric. */
-  struck(sound: Crackle) {
-    if (sound === "now" || this.often("struck")) return;
+  /** A tank that lightning struck crackles, a moment after the crack of the thunder. */
+  struck() {
+    if (this.often("struck")) return;
     const audio = this.audio();
     if (!audio || !this.noise) return;
-    crackleOf(sound, audio.context, audio.out, this.noise, audio.context.currentTime + CRACKLE_AFTER);
+    crackle(audio.context, audio.out, this.noise, audio.context.currentTime + CRACKLE_AFTER);
   }
 
   /**

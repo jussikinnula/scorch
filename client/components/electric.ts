@@ -1,7 +1,7 @@
 /**
- * The trial of electric light (issues 377 and 376, the hidden page #/electric): the arcs that jump over a tank that
- * lightning has struck. They are lines as jagged as the bolt itself (storm.ts), between points on the outline of the
- * tank, along its barrel, on the ring of its shield and on the ground beside it. Each lives for less than a tenth of a
+ * A tank that lightning has struck (issue 377, our own): for about a second its edges glow blue and violet, as the fire
+ * on the masts of a ship in a storm, with brushes of fine light at them and at the tips of its barrels, and arcs that run
+ * along the ring of its shield. They are lines as jagged as the bolt itself (storm.ts). Each lives for about a tenth of a
  * second and is then another, and they come in bursts that die away. All of it is only drawn, from the place of the
  * strike and how long ago it was, so that every screen shows the same.
  */
@@ -16,16 +16,10 @@ import { hash } from "./stormCloud";
 
 type Point = { x: number; y: number };
 
-/** The arcs to choose from: fine ones on the hull, into the ground, leaping off it, and a glow with brushes of light. */
-export type ArcLook = "fine" | "ground" | "leap" | "glow";
-/** Where the arcs run on a tank with a shield: along its ring, or on the tank as without one. */
-export type RingLook = "ring" | "tank";
-
-/** How long the arcs are seen after the strike, in milliseconds, and those of a tank that the strike destroyed. */
+/** How long the light is seen on a tank after the strike, in milliseconds. */
 export const ARCS_TIME = 1050;
-export const FIERCE_TIME = 1250;
 
-// Lines of electricity, shared by the arcs of a tank and the strands of the beam
+// Lines of electricity
 
 /** A line of electricity: how bright it is, from 0 to 1, and how wide, as a share of the others. */
 export interface Arc {
@@ -44,9 +38,8 @@ const CORE = "238, 244, 255";
  * glow that is added, and a near white core. Lines of about the same brightness are one path, so that many cost little.
  *
  * @param core How wide the core is, in pixels of the field.
- * @param halo How strong the halo is: none for lines that are in the light of the beam already, as it costs the most.
  */
-export function drawArcs(context: CanvasRenderingContext2D, arcs: readonly Arc[], core: number, halo = 0.3) {
+function drawArcs(context: CanvasRenderingContext2D, arcs: readonly Arc[], core: number) {
   const steps = new Map<number, Arc[]>();
   for (const arc of arcs) {
     const step = Math.round(clamp(arc.level) * 5) * 10 + (arc.width > 0.7 ? 1 : 0);
@@ -57,11 +50,10 @@ export function drawArcs(context: CanvasRenderingContext2D, arcs: readonly Arc[]
   context.lineCap = "round";
   context.lineJoin = "round";
   for (const [color, width, alpha, added] of [
-    [HALO, 5.5, halo, false],
+    [HALO, 5.5, 0.3, false],
     [GLOW, 2.4, 0.5, true],
     [CORE, 1, 1, false]
   ] as const) {
-    if (alpha === 0) continue;
     context.globalCompositeOperation = added ? "lighter" : "source-over";
     for (const [step, lines] of steps) {
       const level = Math.floor(step / 10) / 5;
@@ -123,7 +115,7 @@ export interface Struck {
 type Strike = { x2: number; y2: number; at: number; lightning?: boolean };
 
 /** The tank a bolt ended on, if any: a bolt that strikes a tank ends at the top of it, and one that misses in the ground. */
-export const struckBy = (beam: Strike, tanks: readonly TankState[]) =>
+export const struckBy = (beam: Pick<Strike, "x2" | "y2">, tanks: readonly TankState[]) =>
   tanks.find((tank) => Math.abs(tank.x - beam.x2) <= widthOf(tank) / 2 && Math.abs(tank.y - TANK_HEIGHT - beam.y2) < 1);
 
 /** Follows the tanks that were struck: adds those of the bolts not seen before, and lets go those whose arcs are over. */
@@ -140,7 +132,7 @@ export function followStruck(
     const tank = struckBy(beam, tanks);
     return tank ? [{ id: tank.id, x: beam.x2, at: beam.at }] : [];
   });
-  return [...struck.filter(({ at }) => now - at < FIERCE_TIME && now >= at), ...added];
+  return [...struck.filter(({ at }) => now - at < ARCS_TIME && now >= at), ...added];
 }
 
 // How strong the arcs are
@@ -149,23 +141,18 @@ export function followStruck(
 const burst = (age: number, at: number, time: number) => (age < at ? 0 : Math.exp(-(((age - at) / time) ** 2)));
 
 /**
- * How many of the arcs are seen at an age, from 0 to 1. A struck tank crackles at once, a few times more, each less, and
- * is quiet. One that the strike destroyed crackles on and ever harder, until it explodes.
+ * How much of the light is seen at an age, from 0 to 1. A struck tank crackles at once, a few times more, each less, and
+ * is quiet.
  */
-export function arcLevel(age: number, fierce = false) {
+export function arcLevel(age: number) {
   const after = age - LEADER;
-  if (after < 0) return 0;
-  if (fierce) {
-    if (after > FIERCE_TIME - LEADER) return 0;
-    return 0.5 * burst(after, 0, 170) + 0.35 + 0.65 * clamp(after / 1050) ** 1.6;
-  }
-  if (age >= ARCS_TIME) return 0;
+  if (after < 0 || age >= ARCS_TIME) return 0;
   const level = Math.max(burst(after, 0, 230), 0.72 * burst(after, 330, 120), 0.5 * burst(after, 560, 90));
   return Math.max(level, 0.34 * burst(after, 790, 70)) * (1 - rise(age, ARCS_TIME - 120, ARCS_TIME));
 }
 
 /** How bright the calm glow is that is seen in place of the arcs when less motion is asked for: one slow pulse. */
-export const calmLevel = (age: number, time = ARCS_TIME) => rise(age, 0, 200) * (1 - rise(age, 350, time));
+export const calmLevel = (age: number) => rise(age, 0, 200) * (1 - rise(age, 350, ARCS_TIME));
 
 // Where they run
 
@@ -205,9 +192,7 @@ function shapeOf(type: TankType, angle: number): Shape {
 export interface Stage {
   tank: Pick<TankState, "x" | "y" | "angle">;
   type: TankType;
-  /** How high the ground is at a column, as a y of the field. */
-  ground: (x: number) => number;
-  /** The ring of its shield, where it is in the air, if the arcs run along it. */
+  /** The ring of its shield, where it is in the air, if it has one. */
   ring?: { middle: Point; radius: number; arcs: readonly { from: number; to: number }[] } | null;
 }
 
@@ -221,55 +206,12 @@ function bowed(random: () => number, from: Point, to: Point, bow: number, rough:
   });
 }
 
-type Kind = "hull" | "barrel" | "earth" | "leap" | "brush";
-
-/** How an arc is drawn: how many there are at most, and how likely each kind of them is. */
-const LOOKS: Record<ArcLook, { count: number; kinds: [Kind, number][]; glow: number; rim: number; sparks: number }> = {
-  fine: {
-    count: 7,
-    kinds: [
-      ["hull", 0.5],
-      ["barrel", 0.28],
-      ["earth", 0.22]
-    ],
-    glow: 0.3,
-    rim: 0,
-    sparks: 4
-  },
-  ground: {
-    count: 8,
-    kinds: [
-      ["earth", 0.6],
-      ["hull", 0.25],
-      ["barrel", 0.15]
-    ],
-    glow: 0.34,
-    rim: 0,
-    sparks: 6
-  },
-  leap: {
-    count: 10,
-    kinds: [
-      ["leap", 0.45],
-      ["barrel", 0.2],
-      ["hull", 0.15],
-      ["earth", 0.2]
-    ],
-    glow: 0.5,
-    rim: 0.2,
-    sparks: 12
-  },
-  glow: {
-    count: 11,
-    kinds: [
-      ["brush", 0.75],
-      ["hull", 0.25]
-    ],
-    glow: 0.45,
-    rim: 0.9,
-    sparks: 0
-  }
-};
+/** How many arcs there are at most. */
+const ARCS = 11;
+/** How many of them run along the ring of a shield, as a share, if there is one. */
+const ON_RING = 0.72;
+/** How many of those on the tank are brushes of light, as a share. The rest run over its hull. */
+const BRUSHES = 0.75;
 
 /** The barrels of a tank, each from where it turns to its tip. */
 function barrelsOf({ tank, type }: Stage): [Point, Point][] {
@@ -281,59 +223,27 @@ function barrelsOf({ tank, type }: Stage): [Point, Point][] {
   });
 }
 
-/** The lines of one arc, the second of them a fork of it. */
-function arcLines(random: () => number, kind: Kind, stage: Stage, reach: number): Point[][] {
-  const { tank, type, ground } = stage;
+/** A point of the outline of a tank, by chance, on the field. */
+function edgeOf({ tank, type }: Stage, random: () => number): Point {
   const { outline } = shapeOf(type, tank.angle);
-  const pick = () => {
-    const { x, y } = outline[Math.floor(random() * outline.length)];
-    return { x: tank.x + x, y: tank.y + y };
-  };
-  const from = pick();
-  if (kind === "hull") {
-    // Over the plates to another edge of the hull, not too near and not all the way across
-    let to = pick();
-    for (let tries = 0; tries < 6 && Math.abs(Math.hypot(to.x - from.x, to.y - from.y) - 11) > 5; tries++) to = pick();
-    return [bowed(random, from, to, 1 + random() * 2.5, 0.3)];
-  }
-  if (kind === "barrel") {
-    const barrels = barrelsOf(stage);
-    const [root, tip] = barrels[Math.floor(random() * barrels.length)];
-    const [a, b] = random() < 0.6 ? [0.1, 1] : [0.45 + random() * 0.2, 1.06];
-    const on = (t: number) => ({ x: root.x + (tip.x - root.x) * t, y: root.y + (tip.y - root.y) * t });
-    const line = jagged(random, on(a), on(b), 0.34, 3);
-    // Or from its tip down to the hull
-    return random() < 0.3 ? [bowed(random, on(1), from, 2, 0.26)] : [line];
-  }
-  if (kind === "earth") {
-    const side = random() < 0.5 ? -1 : 1;
-    const half = TANK_WIDTHS[type] / 2;
-    const start = { x: tank.x + side * half * (0.7 + 0.28 * random()), y: tank.y - 2.5 - 4 * random() };
-    const far = half + 3 + reach * (0.25 + 0.75 * random());
-    const end = { x: tank.x + side * far, y: ground(tank.x + side * far) };
-    // It keeps to the ground, as the current spreads in it
-    const line = bowed(random, start, end, -1 + random() * 3, 0.24).map((point, i, all) => ({
-      x: point.x,
-      y: Math.min(point.y, ground(point.x) + (i === all.length - 1 ? 0.5 : -0.4))
-    }));
-    if (random() > 0.55) return [line];
-    const fork = line[Math.floor(line.length * 0.5)];
-    const to = fork.x + side * (4 + random() * 7);
-    return [line, jagged(random, fork, { x: to, y: ground(to) + 0.5 }, 0.3, 2)];
-  }
-  if (kind === "leap") {
-    let to = pick();
-    for (let tries = 0; tries < 5 && Math.abs(to.x - from.x) < 7; tries++) to = pick();
-    const line = bowed(random, from, to, 4 + random() * 8, 0.42);
-    if (random() < 0.45) return [line];
-    // A hair of light that leaves it and ends in the air
-    const root = line[Math.floor(line.length * (0.3 + 0.4 * random()))];
-    const end = { x: root.x + (random() - 0.5) * 14, y: root.y - 3 - random() * 6 };
-    return [line, jagged(random, root, end, 0.3, 2)];
-  }
-  // A brush: a few hairs of light from a point of the tank, most of them from the tip of a barrel
+  const { x, y } = outline[Math.floor(random() * outline.length)];
+  return { x: tank.x + x, y: tank.y + y };
+}
+
+/** An arc over the plates of a tank, from one edge of it to another: not too near, and not all the way across. */
+function hullLine(random: () => number, stage: Stage): Point[] {
+  const from = edgeOf(stage, random);
+  let to = edgeOf(stage, random);
+  for (let tries = 0; tries < 6 && Math.abs(Math.hypot(to.x - from.x, to.y - from.y) - 11) > 5; tries++)
+    to = edgeOf(stage, random);
+  return bowed(random, from, to, 1 + random() * 2.5, 0.3);
+}
+
+/** A brush: a few hairs of light that leave a point of the tank, often the tip of a barrel, and end in the air. */
+function brushLines(random: () => number, stage: Stage): Point[][] {
+  const { tank } = stage;
   const barrels = barrelsOf(stage);
-  const root = random() < 0.4 ? barrels[Math.floor(random() * barrels.length)][1] : from;
+  const root = random() < 0.4 ? barrels[Math.floor(random() * barrels.length)][1] : edgeOf(stage, random);
   const away = Math.atan2(root.y - (tank.y - 5), root.x - tank.x);
   return Array.from({ length: 3 }, (_, i) => {
     const turn = away + (i - 1) * 0.5 + (random() - 0.5) * 0.4;
@@ -346,7 +256,6 @@ function arcLines(random: () => number, kind: Kind, stage: Stage, reach: number)
 /** An arc from one place of the ring of a shield to another: it leaps clear of the ring, or it would be lost in its light. */
 function ringLine(random: () => number, ring: NonNullable<Stage["ring"]>): Point[] {
   const arc = ring.arcs[Math.floor(random() * ring.arcs.length)];
-  if (!arc) return [];
   const span = Math.min(arc.to - arc.from, 0.5 + random() * 1.3);
   const start = arc.from + random() * (arc.to - arc.from - span);
   const count = Math.max(4, Math.round(span * 11));
@@ -361,66 +270,26 @@ function ringLine(random: () => number, ring: NonNullable<Stage["ring"]>): Point
 }
 
 /** The arcs that are seen on a struck tank at an age, in milliseconds. */
-export function arcsOf(look: ArcLook, stage: Stage, strike: Pick<Struck, "id" | "x">, age: number, fierce = false) {
-  const dense = arcLevel(age, fierce);
+export function arcsOf(stage: Stage, strike: Pick<Struck, "id" | "x">, age: number) {
+  const dense = arcLevel(age);
   if (dense <= 0) return [];
-  const { count, kinds } = LOOKS[look];
   const seed = Math.round(strike.x * 7919) + strike.id * 131;
-  const all = Math.round(count * (fierce ? 1.7 : 1));
-  const reach = fierce ? 26 : look === "ground" ? 24 : 11;
   const arcs: Arc[] = [];
-  for (let i = 0; i < all; i++) {
+  for (let i = 0; i < ARCS; i++) {
     // Each arc goes out and comes again elsewhere at moments of its own
     const life = 55 + 55 * hash(seed, i, 3);
     const at = age / life + hash(seed, i, 4);
     const slot = Math.floor(at);
     const random = createRandom((hash(seed + i * 977, slot, 5) * 2 ** 32) | 0);
     if (random() > dense * 0.95) continue;
-    const level = (0.55 + 0.45 * random()) * (1 - 0.55 * (at - slot)) * (0.6 + 0.4 * Math.min(1, dense));
-    let drawn = random();
-    const kind = kinds.find(([, share]) => (drawn -= share) < 0)?.[0] ?? kinds[0][0];
-    const onRing = stage.ring && stage.ring.arcs.length > 0 && random() < 0.72;
-    const lines = onRing ? [ringLine(random, stage.ring!)] : arcLines(random, kind, stage, reach);
-    const wide = kind === "brush" ? 0.5 : 1;
-    lines.forEach((points, k) =>
-      arcs.push({ points, level: level * (k && kind !== "brush" ? 0.7 : 1), width: k ? 0.5 : wide })
-    );
+    const level = (0.55 + 0.45 * random()) * (1 - 0.55 * (at - slot)) * (0.6 + 0.4 * dense);
+    const brush = random() < BRUSHES;
+    if (stage.ring && stage.ring.arcs.length > 0 && random() < ON_RING)
+      arcs.push({ points: ringLine(random, stage.ring), level, width: 1 });
+    else if (brush) for (const points of brushLines(random, stage)) arcs.push({ points, level, width: 0.5 });
+    else arcs.push({ points: hullLine(random, stage), level, width: 1 });
   }
   return arcs;
-}
-
-/** Draws the few sparks a strike throws: white at first, then yellow, pulled down and gone in half a second. */
-function drawStrikeSparks(
-  context: CanvasRenderingContext2D,
-  from: Point,
-  count: number,
-  age: number,
-  seed: number,
-  ground: (x: number) => number
-) {
-  const seconds = (age - LEADER) / 1000;
-  if (seconds <= 0 || seconds > 0.7) return;
-  context.save();
-  context.globalCompositeOperation = "lighter";
-  context.lineCap = "round";
-  for (let i = 0; i < count; i++) {
-    const left = 1 - seconds / (0.3 + 0.35 * hash(seed, i, 11));
-    if (left <= 0) continue;
-    const angle = -Math.PI * (0.08 + 0.84 * hash(seed, i, 12));
-    const speed = 45 + 75 * hash(seed, i, 13);
-    const [vx, vy] = [Math.cos(angle) * speed, Math.sin(angle) * speed + 260 * seconds];
-    const x = from.x + vx * seconds;
-    const y = from.y + (Math.sin(angle) * speed + 130 * seconds) * seconds;
-    if (y > ground(x)) continue;
-    const long = Math.min(0.035 * left, seconds * 0.35);
-    context.strokeStyle = left > 0.6 ? `rgba(235, 242, 255, ${left})` : `rgba(255, 214, 130, ${left * 1.3})`;
-    context.lineWidth = 0.25 + 0.4 * left * hash(seed, i, 14);
-    context.beginPath();
-    context.moveTo(x, y);
-    context.lineTo(x - vx * long, y - vy * long);
-    context.stroke();
-  }
-  context.restore();
 }
 
 /** Draws the light on the edges of a tank, as of the glow that wraps the masts of a ship in a storm. */
@@ -455,42 +324,34 @@ function drawRim(context: CanvasRenderingContext2D, stage: Stage, level: number,
 }
 
 /**
- * Draws a tank that was struck: its light on what is near it, its arcs and the sparks of the strike.
+ * Draws the light on a tank that was struck, on what is near it, on its edges, and its arcs.
  *
- * @param age How long ago the bolt began, in milliseconds: the arcs come with its bright stroke.
+ * @param age How long ago the bolt began, in milliseconds: the light comes with its bright stroke.
  * @param pixel A pixel of the screen in pixels of the field.
- * @param fierce Whether the strike destroyed it: its arcs are more and grow until it explodes.
  * @param soft Whether less motion is asked for: then it only glows, with one slow pulse.
  */
 export function drawStruck(
   context: CanvasRenderingContext2D,
-  look: ArcLook,
   stage: Stage,
   strike: Pick<Struck, "id" | "x">,
   age: number,
   pixel: number,
-  fierce: boolean,
   soft: boolean
 ) {
-  const { tank, ground } = stage;
-  const { glow, rim, sparks } = LOOKS[look];
-  const core = Math.max(1.1 * pixel, 0.62) * (fierce ? 1.25 : 1);
+  const { tank } = stage;
+  const core = Math.max(1.1 * pixel, 0.62);
   if (soft) {
-    const level = calmLevel(age, fierce ? FIERCE_TIME : ARCS_TIME);
+    const level = calmLevel(age);
     drawLight(context, tank.x, tank.y - 7, 38, "90, 130, 255", 0.5 * level);
     drawRim(context, stage, 0.45 * level, core);
     return;
   }
-  const dense = arcLevel(age, fierce);
-  if (dense > 0) {
-    const arcs = arcsOf(look, stage, strike, age, fierce);
-    // The light of the tank is that of the arcs that are seen
-    const lit = Math.min(1, arcs.reduce((sum, { level, width }) => sum + level * width, 0) / 5);
-    const light = glow * (0.45 * Math.min(1, dense) + 0.55 * lit) * (fierce ? 1.5 : 1);
-    drawLight(context, tank.x, tank.y - 7, fierce ? 58 : 44, "80, 120, 255", light);
-    drawRim(context, stage, Math.max(rim, fierce ? 0.5 : 0) * (0.6 * Math.min(1, dense) + 0.4 * lit), core);
-    drawArcs(context, arcs, core);
-  }
-  const from = { x: strike.x, y: tank.y - TANK_HEIGHT };
-  drawStrikeSparks(context, from, sparks * (fierce ? 2 : 1), age, Math.round(strike.x * 31) + strike.id, ground);
+  const dense = arcLevel(age);
+  if (dense <= 0) return;
+  const arcs = arcsOf(stage, strike, age);
+  // The light of the tank is that of the arcs that are seen
+  const lit = Math.min(1, arcs.reduce((sum, { level, width }) => sum + level * width, 0) / 5);
+  drawLight(context, tank.x, tank.y - 7, 44, "80, 120, 255", 0.45 * (0.45 * dense + 0.55 * lit));
+  drawRim(context, stage, 0.9 * (0.6 * dense + 0.4 * lit), core);
+  drawArcs(context, arcs, core);
 }
