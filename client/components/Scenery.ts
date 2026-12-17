@@ -1,6 +1,6 @@
 import { Scenery } from "../../shared/protocol";
 import { createRandom } from "../../shared/sim/random";
-import { drawMoon, drawSun, hasMoon, moonPhaseOn } from "./skyBodies";
+import { drawMoon, drawSun, hasMoon, moonPhase } from "./skyBodies";
 import { drawStars } from "./stars";
 import { CloudPicture, paintCloud } from "./stormCloud";
 
@@ -199,8 +199,7 @@ export function drawScenery(
   top: number,
   width: number,
   height: number,
-  scenery: Scenery = { sky: "sunset", ground: "earth", seed: 0 },
-  time = Date.now()
+  scenery: Scenery = { sky: "sunset", ground: "earth", seed: 0 }
 ) {
   const { sky, seed } = scenery;
   const random = createRandom(seed);
@@ -222,8 +221,8 @@ export function drawScenery(
     context.fillRect(left, top, width, height);
     // As many stars as in the original, but soft points of our own that do not grow with the screen (issue 292)
     drawStars(context, left, top, width, height, seed, window.devicePixelRatio || 1);
-    // The moon of our own in some rounds (issue 277), in the phase of the real one on the day
-    if (hasMoon(seed)) drawMoon(context, left, top, width, height, moonPhaseOn(time), seed);
+    // The moon of our own in some rounds (issue 277), in a phase of its own for each round (issue 391)
+    if (hasMoon(seed)) drawMoon(context, left, top, width, height, moonPhase(seed), seed);
   } else if (sky === "sunset") {
     drawGradient(context, left, top, width, height, bandStops(SUNSET));
     // A sun half set in the middle of the bottom, as wide as half the field is high. The original has it in some of
