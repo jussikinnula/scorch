@@ -493,7 +493,7 @@ export default function FunkyPreview() {
   );
 
   return (
-    <section className="funky" ref={fields}>
+    <section className={full ? "funky funky--full" : "funky"} ref={fields}>
       <h2>The hues of a Funky Bomb</h2>
       <p className="funky__note">
         A trial page: which of these should the game have? Press a field to fire at that place. The shots are played by

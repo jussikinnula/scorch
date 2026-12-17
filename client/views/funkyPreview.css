@@ -153,3 +153,10 @@
   max-width: 90rem;
   border-radius: 0.5rem;
 }
+
+/* The field in the whole window leaves room over and under it on a phone held upright: no text shows there */
+.funky--full > h2,
+.funky--full > .funky__note,
+.funky--full > .funky__about {
+  display: none;
+}
