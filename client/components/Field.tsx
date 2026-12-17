@@ -78,6 +78,16 @@ import { lightUp } from "./skyLight";
 import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
 import { drawSmokes, followSmoke, hasBlownSmoke, smokeColor, SmokeSource } from "./smoke";
 import { followSkyWind, SkyWindFollow } from "./skyWind";
+import {
+  drawCases,
+  drawProjectile,
+  Flights,
+  followFlights,
+  isPictured,
+  noFlights,
+  pictureSize,
+  tailOf
+} from "./projectiles";
 import { drawParachute, followParachutes, noParachutes, PARACHUTE_HEIGHT, Parachutes, poseOf } from "./parachute";
 import { drawThinClouds, hasThinClouds } from "./thinClouds";
 import { windText } from "./Wind";
@@ -2042,8 +2052,8 @@ function drawBurns(
 /**
  * How large the dot of a projectile in flight is, as a radius in pixels of the field, or null when it
  * is not drawn at all (the Bomb Icon of the original: Invisible, Small or Big). The sizes are our
- * own: big is the dot the game has always had, and small is half of it. A tracer is only a light,
- * smaller than what does harm.
+ * own: small is half of big, which is only for what has no picture (projectiles.ts), as the tracers.
+ * A tracer is only a light, smaller than what does harm.
  */
 export function shotDot(icon: BombIcon, tracer: boolean, minDot: number) {
   if (icon === "invisible") return null;
@@ -2063,9 +2073,21 @@ function drawAction(
   pixel = 1,
   soft = false,
   smoke = true,
-  sky?: Sky
+  sky?: Sky,
+  seen?: { flights: Flights; tanks: TankState[]; cssPixel: number }
 ) {
   const shots = placeShots(action, now);
+  // The weapons are drawn as what they are by the Bomb Icon (projectiles.ts), and else as a dot
+  const size = seen && pictureSize(bombIcon, seen.cssPixel);
+  const view = seen && size && { at: action.at, now, scale: 1 / pixel, size, soft };
+  if (view) {
+    const barrelOf = (owner: number) => {
+      const tank = seen.tanks.find(({ id }) => id === owner);
+      return tank && (-tank.angle * Math.PI) / 180;
+    };
+    followFlights(seen.flights, action, barrelOf, fieldWidth);
+    drawCases(context, seen.flights, view);
+  }
   sweepPartTraces(action, shots, now);
   for (const [id, trace] of action.traces) {
     const flying = shots.find((shot) => shot.id === id);
@@ -2090,6 +2112,7 @@ function drawAction(
 
   for (const id of tails.keys()) if (!shots.some((shot) => shot.id === id)) tails.delete(id);
 
+  const pictures: (() => void)[] = [];
   for (const shot of shots) {
     const dot = shotDot(bombIcon, findWeapon(shot.weapon)?.kind === "tracer", minDot);
     // An invisible projectile shows nothing of itself: no dot, no tail and no mark at the edge
@@ -2107,7 +2130,8 @@ function drawAction(
       continue;
     }
     const tail = tails.get(shot.id) ?? [];
-    tail.push({ x: shot.x, y: shot.y });
+    const flight = view ? seen.flights.of.get(shot.id) : undefined;
+    tail.push(flight && view ? tailOf(shot, flight, view) : { x: shot.x, y: shot.y });
     if (tail.length > TAIL_LENGTH) tail.shift();
     tails.set(shot.id, tail);
 
@@ -2120,11 +2144,17 @@ function drawAction(
       context.fill();
     });
     context.globalAlpha = 1;
+    // Over the tails of all of them, as the warheads of a MIRV fly close together at first
+    if (flight && view && isPictured(shot, flight)) {
+      pictures.push(() => drawProjectile(context, shot, flight, view));
+      continue;
+    }
     context.fillStyle = "#fff";
     context.beginPath();
     context.arc(shot.x, shot.y, dot, 0, 2 * Math.PI);
     context.fill();
   }
+  for (const draw of pictures) draw();
 
   // The last ball of a Funky Bomb is plasma, and lingers as plasma does
   const lasts = (explosion: Action["explosions"][number]) =>
@@ -2391,6 +2421,8 @@ export default function Field({
   // Where the drifting cloud of a storm and the lean of its rain were in the last frame
   const followed = useRef<StormFollow | null>(null);
   const tails = useRef(new Map<number, { x: number; y: number }[]>());
+  // Which way the projectiles fly, for their pictures
+  const flights = useRef(noFlights());
   const shown = useRef(new Map<number, Shown>());
   // The parachutes that are seen, with the clock they move by
   const chutes = useRef(noParachutes());
@@ -2485,6 +2517,7 @@ export default function Field({
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
         tails.current.clear();
+        flights.current = noFlights();
         shown.current.clear();
         chutes.current.of.clear();
         flashed.current = null;
@@ -2705,7 +2738,12 @@ export default function Field({
           1 / layout.scale,
           soft,
           !smoky,
-          field.scenery?.sky
+          field.scenery?.sky,
+          {
+            flights: flights.current,
+            tanks: field.tanks,
+            cssPixel: (window.devicePixelRatio || 1) / layout.scale
+          }
         );
       }
       if (mark) drawMark(context, mark, now, minDot);

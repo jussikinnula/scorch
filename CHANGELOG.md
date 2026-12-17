@@ -12,6 +12,17 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.120.0 – 2026-12-17
+
+### Added
+
+- The weapons in flight look like what they are, each pointing the way it flies: missiles with a flame that lights the air, nukes, glowing napalm, rolling balls, drills and brown missiles full of dirt. A MIRV opens into its warheads.
+- You can now see which weapon is coming before it lands. With the Bomb Icon set to Small every weapon is the same dot as before, so nobody can tell, and Invisible shows nothing.
+
+### Changed
+
+- The tail in the colour of the player starts behind the weapon, and the weapons are drawn larger on the small field of a phone.
+
 ## 0.119.0 – 2026-12-17
 
 ### Changed
