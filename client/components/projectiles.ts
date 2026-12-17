@@ -348,18 +348,17 @@ export const PROJECTILE_SIZE = 0.75;
 /** Between which sizes the pictures grow on a small screen, and from how small a field on. Our own values. */
 const SMALL_FIELD = 0.75;
 export const GROWTH_MOST = 2.2;
-/** How many times as large as by Bomb Icon Big the pictures are, or null for what has none: Small is the dot. */
-const BY_ICON: Record<BombIcon, number | null> = { big: 1, small: null, invisible: null };
 
 /**
  * How many times the size of their shapes the projectiles are drawn by the Bomb Icon, or null when they are not drawn
- * as pictures. They are larger on a small field, so that a missile can be told from a nuke on a phone.
+ * as pictures: only Big has them, as Small is a dot that does not tell the weapon. They are larger on a small field, so
+ * that a missile can be told from a nuke on a phone.
  *
  * @param cssPixel How many pixels of the field a pixel of the page is.
  */
 export function pictureSize(icon: BombIcon, cssPixel: number) {
-  const by = BY_ICON[icon];
-  return by && by * PROJECTILE_SIZE * Math.min(GROWTH_MOST, Math.max(1, SMALL_FIELD * cssPixel));
+  if (icon !== "big") return null;
+  return PROJECTILE_SIZE * Math.min(GROWTH_MOST, Math.max(1, SMALL_FIELD * cssPixel));
 }
 
 /** Which of the projectiles of a weapon one is, as the shapes know them. */
