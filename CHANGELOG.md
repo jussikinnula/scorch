@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.124.0 – 2026-12-18
+
+### Added
+
+- The screen of a phone stays on during a game, so it no longer locks while you wait for your turn.
+
 ## 0.123.1 – 2026-12-18
 
 ### Changed

@@ -43,6 +43,7 @@ import { useResultPlate } from "../hooks/useResultPlate";
 import { useRoundChange } from "../hooks/useRoundChange";
 import { useThrottled } from "../hooks/useThrottled";
 import { useForAWhile } from "../hooks/useForAWhile";
+import { useWakeLock } from "../hooks/useWakeLock";
 import { leaveNotice, RESTARTED } from "../notice";
 import { navigate } from "../routes";
 import { Ending, trackOf } from "../sound/music";
@@ -229,6 +230,10 @@ export default function Controller({
     readying.current = true;
     adBreaks.afterShop(sendReady);
   };
+  // The screen stays awake while the player waits for others, from the lobby to the end of the game (#421): on a hotseat
+  // phone while its player watches the big screen, and on the page of an online game or single player while the shots
+  // of the others fly. Not on the result of a game, which may be left on the table
+  useWakeLock(state !== null && problem === null && state.phase !== "finished");
   useEffect(() => {
     // The phone tells that the turn has come, also to one who is looking at the big screen
     if (acting || defending) window.navigator.vibrate?.(200);

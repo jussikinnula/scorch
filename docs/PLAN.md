@@ -280,7 +280,7 @@ The other keys of a phone answer a tap in 44 pixels of height as well, where the
 
 - When dead: a text field for the speech bubbles.
 - Not built: the controller showing the damage of one's own tank (the picture of the tank with holes, scratches and wreckage as the energy goes down, and a DANGER light on the gauges when the damage is critical). The tanks on the field do show their damage (4.7, "The tanks").
-- Not built: keeping the screen of the phone awake (Wake Lock), though the player looks at the TV for long stretches. The phone vibrates on its turn where the browser can.
+- The screen is kept awake (Screen Wake Lock, `client/hooks/useWakeLock.ts`), because the player looks at the TV for long stretches (#421). The controller asks for the lock from the lobby to the end of the game, asks again when the page is visible again (the browser drops the lock when the page is hidden), and releases it on the result of the game and when the page is left. The page of an online game and of single player do the same, as their player too waits on the shots of the others without touching the phone. Where the API is missing or the lock is refused (an old browser, a page that is not HTTPS, low battery), the phone dims as before and nothing is told.
 
 In the online view and in single player the same controls are below the playing field, and on a desktop the keys work as well, as in the original (ORIGINAL.md, "Keys in a round"): the arrows aim, Shift finely, the space bar or Enter fires, Tab changes the weapon, B uses a battery, I opens the inventory, and F makes the arrows move the tank until F or Escape. A and D move the tank at any time.
 
