@@ -50,6 +50,33 @@ node tools/perf/stats.mjs out.jsonl
 
 Other programs on the machine disturb the numbers. Each run is begun when fewer than five cores are busy, and played again (up to four times) when others took more during it; what is still disturbed is marked so. That check does not see the GPU: close what uses it (a video, another browser) before measuring with `gpu`. Run each cell three times or more and read the medians: one run is an indication, not a result.
 
+## Targets
+
+- A 60 Hz screen shows every frame (60 fps, p95 16.7 ms) in a quiet round at every quality, on every screen.
+- In the heavy scenes (ten tanks blow up, Funky Bombs, shots into a snowstorm) a phone slowed four times without its graphics chip stays above 50 fps at Balanced, with a handful of frames over 33 ms at most; "everything at once" is allowed to fall lower.
+- The canvases do not grow round after round, and neither does the heap beyond a few MB.
+
+## Results of 0.125.0
+
+On 18 December 2026, a MacBook with Apple silicon, while other programs kept 1.5 to 3 cores busy: an indication, not a precise result. The median of two runs on `phone-soft-4`, one run on the others. fps over the scene (in its worst second) and frames over 33 ms:
+
+| `phone-soft-4`                  | 0.123.0      | Ultra        | Balanced     | Performance  |
+| ------------------------------- | ------------ | ------------ | ------------ | ------------ |
+| blast blow10                    | 21 (4) · 21  | 39 (22) · 11 | 54 (45) · 5  | 58 (50) · 1  |
+| worst all                       | 17 (6) · 86  | 20 (10) · 99 | 36 (17) · 42 | 46 (24) · 12 |
+| beams funky                     | 29 (5) · 26  | 45 (30) · 9  | 58 (50) · 1  | 60 (59) · 0  |
+| day mirv                        | 43 (7) · 15  | 55 (45) · 3  | 58 (48) · 2  | 58 (50) · 2  |
+| snow shots                      | 36 (20) · 29 | 38 (27) · 15 | 51 (41) · 4  | 58 (49) · 1  |
+| aurora quiet                    | 40 (34) · 0  | 44 (42) · 0  | 60 (59) · 0  | 60 (59) · 0  |
+| start of a round, longest frame | 0.67–1.13 s  | 0.65–1.15 s  | 0.52–0.83 s  | 0.42–0.70 s  |
+| canvas                          | 2004×1170    | 2004×1170    | 1336×780     | 1002×585     |
+
+- Ultra against 0.123.0 is what drawing only the changed columns of the background gained, with the same pixels.
+- `phone-gpu-4`: 0.123.0 already about 58 fps; Balanced and Performance 58–60 with 0–2 frames over 33 ms where 0.123.0 had 2–8. The start of a round 380–600 ms, now 330–530 ms.
+- `uhd-gpu`: 58–60 fps at every quality; Balanced draws all of 4K.
+- Memory over 14 rounds (`phone-soft-4`, Auto): the heap grows from about 7.5 to 10 MB in both, with no climb that would be a leak; the canvases take 120–200 MB in 0.123.0 and 60–100 MB now.
+- A frame of 150–230 ms at the first explosion of a scene, at every quality and with the graphics chip too, is the `AudioContext` made at the first sound. A real game makes it earlier, for the music of the lobby.
+
 ## On a real device
 
 The bench does not replace a real phone or TV: play a round there at each quality (System menu, "Graphics") and watch the explosions, the start of a round and a snowstorm.
