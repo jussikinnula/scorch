@@ -12,6 +12,13 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.126.0 – 2026-12-18
+
+### Added
+
+- A new hotseat, online or single player game starts with the settings of the last game of that kind on this device, single player with its computer opponents too.
+- The settings of a new game can be saved as a named preset, chosen again on any setup page, renamed and deleted, and Defaults brings back the settings of a new game.
+
 ## 0.125.0 – 2026-12-18
 
 ### Added
