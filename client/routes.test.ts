@@ -11,6 +11,8 @@ describe("the routes", () => {
     expect(parseRoute("#/online/new")).toEqual({ view: "new" });
     expect(parseRoute("#/hotseat")).toEqual({ view: "hotseat" });
     expect(parseRoute("#/solo")).toEqual({ view: "solo" });
+    expect(parseRoute("#/tutorial")).toEqual({ view: "tutorial" });
+    expect(parseRoute("#/tutorial/x")).toEqual({ view: "home" });
     expect(parseRoute("#/changelog")).toEqual({ view: "changelog" });
     expect(parseRoute("#/privacy")).toEqual({ view: "privacy" });
     expect(parseRoute("#/symbols")).toEqual({ view: "symbols" });
@@ -78,6 +80,7 @@ describe("the routes", () => {
       { view: "new" },
       { view: "hotseat" },
       { view: "solo" },
+      { view: "tutorial" },
       { view: "changelog" },
       { view: "privacy" },
       { view: "screen", room: "abc" },

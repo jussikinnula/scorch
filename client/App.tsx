@@ -28,6 +28,7 @@ import Play from "./views/Play";
 import Screen from "./views/Screen";
 
 const Solo = lazy(() => import("./views/Solo"));
+const Tutorial = lazy(() => import("./views/Tutorial"));
 
 interface Props {
   /** The address of the backend. The default is the one given in the build. */
@@ -59,7 +60,8 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
   }, [route.view]);
   // A page view for each view, without the code of a room (client/analytics.ts)
   useEffect(() => trackPage(route), [route.view]);
-  const solo = route.view === "solo";
+  // Single player and the tutorial run the rules in the page, with no server
+  const solo = route.view === "solo" || route.view === "tutorial";
   const api = useApiConnection(solo ? "" : apiUrl);
   // The pages before a game play the title music. A game chooses its own music (Screen and Controller),
   // and a phone that is the controller of a hotseat game is silent: the big screen plays for everyone.
@@ -113,9 +115,14 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         </p>
       )}
       <main ref={main}>
-        {solo && (
+        {route.view === "solo" && (
           <Suspense fallback={<p role="status">Loading single player…</p>}>
             <Solo />
+          </Suspense>
+        )}
+        {route.view === "tutorial" && (
+          <Suspense fallback={<p role="status">Loading the tutorial…</p>}>
+            <Tutorial />
           </Suspense>
         )}
         {route.view === "home" && <Home api={api} />}

@@ -84,6 +84,12 @@ Nothing technical prevents more. The limits are practical: the width of the fiel
 
 To be tested: the live mode may need a lower maximum than the classic mode, because many simultaneous explosions on a small field can make the round short and chaotic. Until that is tested, the maximum is 10 in both.
 
+### 2.5 The tutorial
+
+A tutorial for new players (issue 414, `#/tutorial`, offered on the front page): missions that teach the game by playing it, one thing at a time, in the browser alone as single player. A mission is a round of single player with the usual rules, on a field set up for it, against a practice target that does not fire. Its field is always the same: the land, the places of the tanks and the wind are set by the mission (the `scene` option of the rules, which the rooms of the server do not have), and everything else drawn comes from a fixed seed. A practice round is in the live mode, so that the player never waits for a turn of the target. A mission is done only by what happens on the field: a shot counts when it is in the air, and the target is hit when its energy goes down (`client/tutorial/judge.ts`). After a miss the player is told what to change (more or less power, higher over a hill, the wind), never the aim itself; a mission has a number of shots, and when they are used up it can be tried again on the same field. What is done is remembered on the device, and the tutorial can be started over.
+
+Built so far: the first three missions, First shot, Over the hill and Against the wind. Not built yet: buying in the shop with a small budget, a shield or moving with fuel, and a first battle against a computer tank; the list of missions shows them as coming.
+
 ## 3. The game
 
 [ORIGINAL.md](ORIGINAL.md) lists what the original has. This chapter says what is taken from it and when.

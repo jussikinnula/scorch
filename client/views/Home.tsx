@@ -11,6 +11,8 @@ import { VERSION } from "../changelog";
 import { FineEmblem } from "../components/TeamMark";
 import FrontPicture from "../components/FrontPicture";
 import CodeInput, { emptyCode } from "../components/CodeInput";
+import { MISSIONS } from "../tutorial/missions";
+import { loadDone } from "../tutorial/progress";
 
 interface Props {
   api: Api;
@@ -21,6 +23,8 @@ export default function Home({ api }: Props) {
   // The games this device can return to, e.g. after its page was closed by accident
   const [player] = useState(loadLastPlayer);
   const [host] = useState(loadLastHost);
+  // How far this device has come in the tutorial: it is offered to everyone, and goes on where it was left
+  const [tutorialDone] = useState(() => MISSIONS.filter((mission) => loadDone().includes(mission.id)).length);
   // A hotseat game is set up first: its room and QR code are made when it is opened to the players
   const create = () => navigate({ view: "hotseat" });
 
@@ -59,6 +63,15 @@ export default function Home({ api }: Props) {
             )}
           </p>
         )}
+        <p className="home__tutorial">
+          <a className="button" href={toHash({ view: "tutorial" })}>
+            {tutorialDone === 0
+              ? "New here? Play the tutorial"
+              : tutorialDone < MISSIONS.length
+                ? `Continue the tutorial (${tutorialDone}/${MISSIONS.length})`
+                : "Tutorial"}
+          </a>
+        </p>
         <div className="home__ways">
           <div className="home__way">
             <a className="button button--primary" href={toHash({ view: "solo" })}>

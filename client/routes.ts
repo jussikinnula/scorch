@@ -7,6 +7,8 @@ export type Route =
   | { view: "home" }
   /** A game against computer tanks on this device. */
   | { view: "solo" }
+  /** The tutorial: missions against a practice target on this device, which teach the game. */
+  | { view: "tutorial" }
   /** What is new in each version of the game. */
   | { view: "changelog" }
   /** Leads to the privacy policy, which is a page of its own (privacyUrl). */
@@ -34,6 +36,7 @@ const ID = /^[A-Za-z0-9_-]{1,64}$/;
 export function parseRoute(hash: string): Route {
   const [view, id, ...rest] = hash.replace(/^#\/?/, "").split("/");
   if (view === "solo" && !id && rest.length === 0) return { view: "solo" };
+  if (view === "tutorial" && !id && rest.length === 0) return { view: "tutorial" };
   if (view === "changelog" && !id && rest.length === 0) return { view: "changelog" };
   if (view === "privacy" && !id && rest.length === 0) return { view: "privacy" };
   if (view === "symbols" && !id && rest.length === 0) return { view: "symbols" };
@@ -54,6 +57,7 @@ export function parseRoute(hash: string): Route {
 export function toHash(route: Route): string {
   if (route.view === "home") return "#/";
   if (route.view === "solo") return "#/solo";
+  if (route.view === "tutorial") return "#/tutorial";
   if (route.view === "changelog") return "#/changelog";
   if (route.view === "privacy") return "#/privacy";
   if (route.view === "symbols") return "#/symbols";

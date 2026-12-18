@@ -141,6 +141,13 @@ export function createSoloMatch(
      * order. Those that are not told are put in teams as the players of any game are.
      */
     teams?: readonly number[];
+    /**
+     * Whether the computer tanks never fire: the practice targets of the tutorial. They still shop and get ready,
+     * so that a game with a shop goes on.
+     */
+    holdFire?: boolean;
+    /** The names of the opponents in order, in place of those of their kinds: e.g. "Target" in the tutorial. */
+    names?: readonly string[];
   } & Partial<ComputerOptions>
 ) {
   const {
@@ -148,6 +155,8 @@ export function createSoloMatch(
     teams,
     computersBuy = true,
     fastComputers = false,
+    holdFire = false,
+    names: givenNames,
     ...roomOptions
   } = options ?? {};
   // The rules run the flights faster and the computers think for a shorter time, but in the same order
@@ -161,7 +170,7 @@ export function createSoloMatch(
   // A computer player has the name of its kind, as in the original; an Unknown does not tell
   const nameOf = (choice: ComputerChoice, id: number) =>
     `${choice === "unknown" ? "Computer" : KIND_NAMES[choice]} ${id}`;
-  const bots = chosen.map((choice, index) => nameOf(choice, index + 1));
+  const bots = chosen.map((choice, index) => givenNames?.[index] ?? nameOf(choice, index + 1));
   const members = [HUMAN, ...bots];
   /**
    * The tanks a computer plays, by the id of the player (the human is 0, and is here while a computer plays its
@@ -323,7 +332,7 @@ export function createSoloMatch(
     }
 
     const ready =
-      state.phase === "playing" && !roundOver && field && !state.defense
+      state.phase === "playing" && !roundOver && field && !state.defense && !holdFire
         ? field.tanks
             .filter(
               ({ id, energy }) =>
