@@ -176,7 +176,7 @@ describe("useFieldView", () => {
       );
       expect(heard.flight.mock.calls[heard.flight.mock.calls.length - 1][0]).toBeCloseTo(1010 + 74 * 10);
       act(() => receive({ type: "shots", shots: [] }));
-      expect(heard.flight).toHaveBeenLastCalledWith(null);
+      expect(heard.flight).toHaveBeenLastCalledWith(null, undefined);
     } finally {
       chosen.flightSounds = "height";
     }
@@ -238,6 +238,41 @@ describe("useFieldView", () => {
     expect(heard.shieldHit).toHaveBeenCalledTimes(1);
   });
 
+  it("hears each effect where it happens on the field: a shot at its tank, an explosion and a hit where they are (issue 411)", () => {
+    let receive: (message: ServerMessage) => void = () => {};
+    const api: Api = {
+      connected: true,
+      mismatch: null,
+      send: () => true,
+      subscribe: (listener) => {
+        receive = listener;
+        return () => {};
+      }
+    };
+    const field = createField([0, 1], () => 0.5, 0, "none");
+    const [first, second] = field.tanks;
+    const where = (x: number) => x / field.width;
+    renderHook(() => useFieldView(api, "test"));
+    act(() => receive({ type: "field", field }));
+    Object.values(heard).forEach((sound) => sound.mockClear());
+    act(() =>
+      receive({
+        type: "shots",
+        shots: [{ id: 7, owner: first.id, weapon: "missile", x: first.x + 3, y: first.y - TANK_HEIGHT - 4 }]
+      })
+    );
+    expect(heard.launch.mock.calls).toEqual([["shot", where(first.x + 3)]]);
+    act(() => receive({ type: "explode", x: second.x + 6, y: second.y - 5, radius: 40, weapon: "missile" }));
+    expect(heard.explode.mock.calls).toEqual([[40, where(second.x + 6)]]);
+    // The clang is of the tank, where it stands
+    expect(heard.tankHit.mock.calls[0][1]).toBe(where(second.x));
+    // A speech bubble above a tank is heard from it
+    act(() => receive({ type: "say", id: first.id, text: "Hi" }));
+    expect(heard.bubble.mock.calls).toEqual([[where(first.x)]]);
+    expect(where(first.x)).toBeLessThan(0.5);
+    expect(where(second.x)).toBeGreaterThan(0.5);
+  });
+
   it("hears a tank drive with the engine of its type, put up a shield and use a battery (issue 300)", () => {
     let receive: (message: ServerMessage) => void = () => {};
     const api: Api = {
@@ -270,16 +305,21 @@ describe("useFieldView", () => {
     Object.values(heard).forEach((sound) => sound.mockClear());
     told({ x: second.x + 2 });
     told({ x: second.x + 4 });
-    expect(heard.driving.mock.calls).toEqual([["hover"], ["hover"]]);
+    // Heard where the tank is, as a share of the width of the field (issue 411)
+    const where = (x: number) => x / field.width;
+    expect(heard.driving.mock.calls).toEqual([
+      ["hover", where(second.x + 2)],
+      ["hover", where(second.x + 4)]
+    ]);
     told({ x: second.x + 4, energy: 70 });
     expect(heard.battery).toHaveBeenCalledTimes(1);
     told({ x: second.x + 4, energy: 70, shield: 200, shieldMax: 200 });
-    expect(heard.shieldUp.mock.calls).toEqual([[200]]);
+    expect(heard.shieldUp.mock.calls).toEqual([[200, where(second.x + 4)]]);
     expect(heard.driving).toHaveBeenCalledTimes(2);
     expect(heard.shieldHit).not.toHaveBeenCalled();
     act(() => receive({ type: "explode", x: second.x, y: second.y, radius: 40, weapon: "missile" }));
     told({ x: second.x + 4, energy: 70 });
-    expect(heard.shieldDown.mock.calls).toEqual([[200]]);
+    expect(heard.shieldDown.mock.calls).toEqual([[200, where(second.x + 4)]]);
     expect(heard.battery).toHaveBeenCalledTimes(1);
   });
 
@@ -307,7 +347,7 @@ describe("useFieldView", () => {
         shots: [{ id: 1, owner: 0, weapon: "baby-missile", x: first.x + 10, y: first.y - 40 }]
       });
     });
-    expect(heard.launch.mock.calls).toEqual([["pop"]]);
+    expect(heard.launch.mock.calls).toEqual([["pop", expect.any(Number)]]);
     // The tone of the original: 1,010 Hz where the shot left, the top of the tank, and higher above it
     const pitch = heard.flight.mock.calls[heard.flight.mock.calls.length - 1][0] as number;
     expect(pitch).toBeGreaterThan(1010);
@@ -334,7 +374,7 @@ describe("useFieldView", () => {
     expect(heard.destroyed).toHaveBeenCalledTimes(1);
     expect(heard.fall).toHaveBeenCalledTimes(1);
     expect(heard.fall.mock.calls[0][0]).toBeCloseTo(Math.sqrt(100 / 900));
-    expect(heard.flight).toHaveBeenLastCalledWith(null);
+    expect(heard.flight).toHaveBeenLastCalledWith(null, undefined);
     expect(result.current.field?.tanks[1].energy).toBe(0);
 
     // The same tanks told again are not heard again
@@ -393,7 +433,7 @@ describe("useFieldView", () => {
     expect(heard.chirp).toHaveBeenCalledTimes(1);
     expect(heard.chirp.mock.calls[0][0]).toBeCloseTo(funkyFlight(field, funkyUp(field, 400)));
     expect(heard.chirp.mock.calls[0][1]).toBeGreaterThanOrEqual(1);
-    expect(heard.flight).toHaveBeenLastCalledWith(null);
+    expect(heard.flight).toHaveBeenLastCalledWith(null, undefined);
     act(() => {
       receive({ type: "explode", x: 640, y: 400, radius: 30, weapon: "funky-bomb", part: 0 });
       receive({ type: "shots", shots: [] });
@@ -405,7 +445,7 @@ describe("useFieldView", () => {
     expect(arc.told).toHaveLength(4);
     expect(arc.told![3]).toEqual({ x: 640, y: 400 });
     act(() => receive({ type: "explode", x: 600, y: 400, radius: 80, weapon: "funky-bomb" }));
-    expect(heard.nuke.mock.calls).toEqual([[80, explosionTime(80, "funky-bomb", true) / 1000]]);
+    expect(heard.nuke.mock.calls).toEqual([[80, explosionTime(80, "funky-bomb", true) / 1000, expect.any(Number)]]);
     expect(heard.funkyBall).toHaveBeenCalledTimes(2);
     expect(heard.explode).not.toHaveBeenCalled();
 
@@ -672,7 +712,7 @@ describe("useFieldView", () => {
     heard.destroyed.mockClear();
     const tanks = [{ ...field.tanks[0], energy: 0 }, field.tanks[1]];
     act(() => receive({ type: "terrain", changes: [], tanks }));
-    expect(heard.destroyed.mock.calls).toEqual([[4]]);
+    expect(heard.destroyed.mock.calls).toEqual([[4, expect.any(Number)]]);
   });
 
   it("does not hear the explosion of a destroyed tank as a shot that is fired and lands", () => {
@@ -702,12 +742,12 @@ describe("useFieldView", () => {
       act(() => receive({ type: "shots", shots: [{ id, owner: 1, weapon, x, y }] }));
       act(() => receive({ type: "shots", shots: [] }));
       expect([death, heard.launch.mock.calls, heard.click.mock.calls]).toEqual([death, [], []]);
-      expect(heard.flight).toHaveBeenLastCalledWith(null);
+      expect(heard.flight).toHaveBeenLastCalledWith(null, undefined);
       expect(heard.flight.mock.calls.every(([pitch]) => pitch === null)).toBe(true);
       // A shot of the tank that is left is heard as before
       const shot = { id: 8, owner: 1, weapon: "missile", x: other.x, y: other.y - 20 };
       act(() => receive({ type: "shots", shots: [shot] }));
-      expect(heard.launch).toHaveBeenCalledWith("shot");
+      expect(heard.launch).toHaveBeenCalledWith("shot", expect.any(Number));
       act(() => receive({ type: "shots", shots: [] }));
       expect(heard.click).toHaveBeenCalledTimes(1);
       view.unmount();
@@ -734,7 +774,7 @@ describe("useFieldView", () => {
       // In the air a roller is only flying
       receive({ type: "shots", shots: [{ id: 1, weapon: "heavy-roller", ...at }] });
     });
-    expect(heard.rolling).toHaveBeenLastCalledWith(null);
+    expect(heard.rolling).toHaveBeenLastCalledWith(null, undefined);
     // On the ground it rolls, and the heads of a digger dig beside it
     act(() =>
       receive({
@@ -745,13 +785,13 @@ describe("useFieldView", () => {
         ]
       })
     );
-    expect(heard.rolling).toHaveBeenLastCalledWith(1);
-    expect(heard.digging).toHaveBeenLastCalledWith(0);
+    expect(heard.rolling).toHaveBeenLastCalledWith(1, expect.any(Number));
+    expect(heard.digging).toHaveBeenLastCalledWith(0, expect.any(Number));
     // The heads are done, the roller goes off
     act(() => receive({ type: "shots", shots: [{ id: 1, weapon: "heavy-roller", ...at, landed: true }] }));
-    expect(heard.digging).toHaveBeenLastCalledWith(null);
+    expect(heard.digging).toHaveBeenLastCalledWith(null, undefined);
     act(() => receive({ type: "shots", shots: [] }));
-    expect(heard.rolling).toHaveBeenLastCalledWith(null);
+    expect(heard.rolling).toHaveBeenLastCalledWith(null, undefined);
 
     act(() => receive({ type: "roundOver", round: 1, winner: 0 }));
     expect(heard.silence).toHaveBeenCalledTimes(1);

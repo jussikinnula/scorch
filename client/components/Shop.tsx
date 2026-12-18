@@ -5,6 +5,7 @@ import { buyOffer, isForSale, isUseless, Item, priceNow, sellCount, sellPrice } 
 import { RoomSettings } from "../../shared/protocol";
 import { WEAPONS } from "../../shared/weapons";
 import { formatMoney } from "../money";
+import ItemInfo from "./ItemInfo";
 import WeaponIcon from "./WeaponIcon";
 
 interface Props {
@@ -66,6 +67,8 @@ export default function Shop({
   onReady
 }: Props) {
   const [page, setPage] = useState(0);
+  // The item whose entry of the reference is open over the shop, if any
+  const [info, setInfo] = useState<string | null>(null);
   const hidden = (item: Item) => settings !== undefined && !settings.uselessItems && isUseless(item, settings);
   // What is sold at this arms level and is of use, and what the player has though it is not
   const pages = PAGES.map((each) => ({
@@ -150,7 +153,16 @@ export default function Shop({
                   {owned}
                 </span>
                 <WeaponIcon id={weapon.id} />
-                <span className="shop__name">{weapon.name}</span>
+                {/* The name tells what the item does: its entry of the reference opens over the shop */}
+                <button
+                  type="button"
+                  className="shop__name"
+                  aria-label={`What ${weapon.name} does`}
+                  title="What it does"
+                  onClick={() => setInfo(weapon.id)}
+                >
+                  {weapon.name}
+                </button>
                 {prices === undefined ? (
                   priceCell
                 ) : (
@@ -198,6 +210,7 @@ export default function Shop({
           })}
         </ul>
       </div>
+      {info && <ItemInfo id={info} onClose={() => setInfo(null)} />}
       {/* The bottom row stays where it is, under the list */}
       <div className="shop__foot">
         <button className="button button--primary shop__ready" onClick={onReady} disabled={ready}>

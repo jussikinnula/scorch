@@ -31,12 +31,12 @@ describe("the front page", () => {
     ]);
     expect(within(menu).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "#/settings");
     expect(within(menu).getByRole("link", { name: "What's new" })).toHaveAttribute("href", "#/changelog");
-    // The places kept for the tutorial (#414) and the weapon reference (#415) cannot be chosen yet
+    expect(within(menu).getByRole("link", { name: "Weapons" })).toHaveAttribute("href", "#/reference");
+    // The place kept for the tutorial (#414) cannot be chosen yet
     expect(within(menu).getByRole("button", { name: "Learn to play" })).toBeDisabled();
     expect(within(menu).getByRole("button", { name: "Learn to play" })).toHaveAccessibleDescription(
       "Aim, fire and shop, one step at a time. Soon"
     );
-    expect(within(menu).getByRole("button", { name: "Weapons" })).toBeDisabled();
   });
 
   it("cannot set up a hotseat game without the server", () => {
@@ -50,7 +50,9 @@ describe("the front page", () => {
     expect(screen.getByRole("link", { name: "Single player" })).toHaveFocus();
     fireEvent.keyDown(window, { key: "ArrowDown" });
     fireEvent.keyDown(window, { key: "ArrowDown" });
-    // Learn to play and Weapons are passed while they cannot be chosen
+    // Learn to play is passed while it cannot be chosen
+    fireEvent.keyDown(window, { key: "ArrowDown" });
+    expect(screen.getByRole("link", { name: "Weapons" })).toHaveFocus();
     fireEvent.keyDown(window, { key: "ArrowDown" });
     expect(screen.getByRole("link", { name: "Settings" })).toHaveFocus();
   });
