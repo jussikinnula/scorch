@@ -15,6 +15,7 @@ import {
   TankState
 } from "../../shared/protocol";
 import { TANK_HEIGHT } from "../../shared/sim/field";
+import { groundAt } from "../../shared/sim/terrain";
 import { ballisticPower } from "../../shared/sim/ballistic";
 import { turretTip } from "../../shared/sim/shots";
 import { DEFAULT_WEAPON, findWeapon, MAX_CHARGE, POWER_PER_BATTERY } from "../../shared/weapons";
@@ -40,6 +41,11 @@ export type Step =
       power?: number;
       /** How much of the power that hits the other tank is used, to show what a guidance system corrects. */
       off?: number;
+      /**
+       * Whether it is aimed at the slope above the other tank instead of at the tank, so that it lands up there and
+       * rolls down to it: for a roller.
+       */
+      uphill?: boolean;
       guidance?: string;
       contact?: boolean;
     }
@@ -84,6 +90,8 @@ export function sceneOf(id: string): Scene | null {
       case "disrupter":
         // A Missile burrows and leaves the dirt over its hole hanging, which the Earth Disrupter brings down
         return { steps: [shot("missile"), shot(id, { angle: 90, power: 300 })], settings: { suspendDirt: 100 } };
+      case "roller":
+        return { steps: [shot(id, { uphill: true })] };
       case "riot":
       case "dirt":
       case "digger":
@@ -149,6 +157,32 @@ const LINGER = 2200;
 /** The angle of a usual shot, in degrees above the ground. */
 const ARC = 55;
 
+/** How far up the slope beside the other tank a roller is aimed at the most, in pixels of the field. */
+const SLOPE_REACH = 200;
+
+/**
+ * The point at the top of the slope that goes down to a tank, on the side of it where the slope is the higher: where
+ * a roller that lands rolls down to the tank. The tank itself is stepped over, and the slope is followed as long as
+ * the ground rises.
+ */
+export function slopeAbove(field: Pick<FieldState, "terrain" | "height" | "width">, tank: Pick<TankState, "x">) {
+  const climb = (direction: number) => {
+    let x = tank.x + direction * TANK_HEIGHT;
+    let top = groundAt(field.terrain, x, field.height);
+    while (Math.abs(x - tank.x) < SLOPE_REACH && x + direction >= 0 && x + direction < field.width) {
+      const next = groundAt(field.terrain, x + direction * 2, field.height);
+      // Higher ground is a smaller y
+      if (next > top) break;
+      x += direction * 2;
+      top = next;
+    }
+    return { x, y: top, rise: groundAt(field.terrain, tank.x, field.height) - top };
+  };
+  const [left, right] = [climb(-1), climb(1)];
+  const best = left.rise >= right.rise ? left : right;
+  return { x: Math.round(best.x), y: best.y };
+}
+
 /** The messages after which the field is still busy. */
 const BUSY: readonly ServerMessage["type"][] = ["shots", "explode", "terrain", "burn", "beam"];
 
@@ -162,6 +196,8 @@ export interface Demo {
   close: () => void;
   /** The items that a tank has used up in the scene so far, by their ids: what shows that it did what it is for. */
   used: () => ReadonlySet<string>;
+  /** How far each shot that landed went along the ground after it landed, sideways, in pixels of the field. */
+  rolled: () => readonly number[];
 }
 
 /**
@@ -184,6 +220,9 @@ export function playScene(scene: Scene, onDone: () => void): Demo {
   // What each tank has of each item, to tell what was used
   const owned = new Map<string, Record<string, number>>();
   const used = new Set<string>();
+  // Where each shot that landed was first seen on the ground, and how far sideways it has gone from there
+  const landedAt = new Map<number, number>();
+  const rolledBy = new Map<number, number>();
   const listeners = new Set<(message: ServerMessage) => void>();
   // What the field is told before it listens is kept for it
   const kept: ServerMessage[] = [];
@@ -216,6 +255,14 @@ export function playScene(scene: Scene, onDone: () => void): Demo {
       if (message.type === "field") field = message.field;
       if (message.type === "terrain" && field) field = { ...field, tanks: message.tanks };
       if (BUSY.includes(message.type)) busyAt = Date.now();
+      if (message.type === "shots") {
+        for (const each of message.shots) {
+          if (!each.landed) continue;
+          const from = landedAt.get(each.id) ?? each.x;
+          landedAt.set(each.id, from);
+          rolledBy.set(each.id, Math.max(rolledBy.get(each.id) ?? 0, Math.abs(each.x - from)));
+        }
+      }
       if (message.type === "room" && message.state.phase === "shop") later(shop, 0);
       if (message.type === "room" && message.state.phase === "playing" && !started) {
         started = true;
@@ -250,7 +297,8 @@ export function playScene(scene: Scene, onDone: () => void): Demo {
     const lift = step.angle ?? ARC;
     const angle = right ? lift : 180 - lift;
     if (step.power !== undefined) return { angle, power: step.power };
-    const hits = field ? ballisticPower(field, { ...self, angle }, other) : null;
+    const target = step.uphill && field ? slopeAbove(field, other) : other;
+    const hits = field ? ballisticPower(field, { ...self, angle }, target) : null;
     return { angle, power: Math.round((hits ?? 500) * (step.off ?? 1)) };
   }
 
@@ -318,6 +366,7 @@ export function playScene(scene: Scene, onDone: () => void): Demo {
       for (const message of kept.splice(0)) listeners.forEach((listener) => listener(message));
     },
     used: () => used,
+    rolled: () => [...rolledBy.values()],
     close() {
       closed = true;
       for (const timer of timers) clearTimeout(timer);

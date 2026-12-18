@@ -91,8 +91,9 @@ describe("the scenes of the items", () => {
     demo.start();
     for (let time = 0; time < 60000 && !done; time += 100) await vi.advanceTimersByTimeAsync(100);
     const used = new Set(demo.used());
+    const rolled = [...demo.rolled()];
     demo.close();
-    return { done, used };
+    return { done, used, rolled };
   }
 
   const shown = ITEMS.filter((item) => sceneOf(item.id) !== null).map((item) => item.id);
@@ -105,5 +106,13 @@ describe("the scenes of the items", () => {
     const { done, used } = await play(id);
     expect(done).toBe(true);
     expect([...used]).toContain(id);
+  });
+
+  const rollers = WEAPONS.filter((weapon) => weapon.kind === "roller").map((weapon) => weapon.id);
+
+  it.each(rollers)("lands %s on the slope above the target, and it rolls down a good way", async (id) => {
+    const { rolled } = await play(id);
+    // In pixels of the field: as far as a few tanks are wide
+    expect(Math.max(0, ...rolled)).toBeGreaterThan(60);
   });
 });
