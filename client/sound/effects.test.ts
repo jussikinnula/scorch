@@ -807,12 +807,12 @@ describe("the sound effects", () => {
 
     it("pan what goes off to where it is, and lift all that is panned as the pan needs", () => {
       const effects = new Effects();
-      effects.setStereo("wide");
+      effects.setStereo("stereo");
       effects.setEnabled(true);
       effects.explode(60, 0);
       effects.tankHit(40, 1);
       effects.click();
-      expect(pans()).toEqual([expect.closeTo(-0.7), expect.closeTo(0.7), 0]);
+      expect(pans()).toEqual([expect.closeTo(-0.35), expect.closeTo(0.35), 0]);
       const lift = FakeContext.gains.find((made) => made.gain.value === Math.SQRT2)!;
       for (const panner of PanningContext.panners) expect(panner.connect).toHaveBeenCalledWith(lift);
       // The lift goes to the volume of the effects
@@ -832,17 +832,17 @@ describe("the sound effects", () => {
       expect(PanningContext.panners.length).toBeLessThanOrEqual(PLACE_STEPS + 1);
     });
 
-    it("spread what is heard now as wide as is chosen, and all from the middle in mono", () => {
+    it("move what is heard now to the middle in mono, and back to its place in stereo", () => {
       const effects = new Effects();
-      effects.setStereo("narrow");
+      effects.setStereo("stereo");
       effects.setEnabled(true);
       effects.explode(60, 0);
       expect(pans()[0]).toBeCloseTo(-0.35);
       effects.setStereo("mono");
       expect(PanningContext.panners[0].pan.setTargetAtTime).toHaveBeenLastCalledWith(0, 10, expect.any(Number));
-      effects.setStereo("wide");
+      effects.setStereo("stereo");
       expect(PanningContext.panners[0].pan.setTargetAtTime).toHaveBeenLastCalledWith(
-        expect.closeTo(-0.7),
+        expect.closeTo(-0.35),
         10,
         expect.any(Number)
       );
@@ -852,15 +852,15 @@ describe("the sound effects", () => {
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
       try {
         const effects = new Effects();
-        effects.setStereo("wide");
+        effects.setStereo("stereo");
         effects.setEnabled(true);
         effects.driving("tank", 0.1);
         const panner = PanningContext.panners[0];
-        expect(panner.pan.value).toBeCloseTo(-0.56);
+        expect(panner.pan.value).toBeCloseTo(-0.28);
         effects.driving("tank", 0.9);
         // The same engine, gliding to where the tank is now
         expect(PanningContext.panners).toHaveLength(1);
-        expect(panner.pan.setTargetAtTime).toHaveBeenLastCalledWith(expect.closeTo(0.56), 10, expect.any(Number));
+        expect(panner.pan.setTargetAtTime).toHaveBeenLastCalledWith(expect.closeTo(0.28), 10, expect.any(Number));
         vi.advanceTimersByTime(3000);
         const first = [...FakeContext.oscillators, ...FakeContext.sources].find((made) => made.onended)!;
         first.onended!();
@@ -872,13 +872,13 @@ describe("the sound effects", () => {
 
     it("move the flight tone with what flies, with one panner however long it flies", () => {
       const effects = new Effects();
-      effects.setStereo("wide");
+      effects.setStereo("stereo");
       effects.setEnabled(true);
       effects.setFlightTone(true);
       for (let step = 0; step <= 10; step++) effects.flight(1000 + step * 50, step / 10);
       expect(PanningContext.panners).toHaveLength(1);
       expect(PanningContext.panners[0].pan.setTargetAtTime).toHaveBeenLastCalledWith(
-        expect.closeTo(0.7),
+        expect.closeTo(0.35),
         10,
         expect.any(Number)
       );

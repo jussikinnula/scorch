@@ -68,7 +68,7 @@ describe("SoundControls", () => {
       // The volumes are remembered with the switches, untouched by them
       volume: "desktop",
       castVolume: "tv",
-      stereo: "narrow"
+      stereo: "stereo"
     });
   });
 

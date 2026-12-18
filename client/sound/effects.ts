@@ -265,7 +265,7 @@ export class Effects {
   /** When speech bubbles were heard. */
   private bubbles: number[] = [];
   /** How wide the effects are spread (stereo.ts). */
-  private stereo: Stereo = "narrow";
+  private stereo: Stereo = "stereo";
   /**
    * Where the panned sounds go, lifted as the pan needs (PAN_MAKEUP), and the panners of the sounds that do not move,
    * one for each step across the field, made when one is first needed. Null when the browser cannot pan: then every

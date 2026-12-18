@@ -9,30 +9,40 @@
  * controller of a hotseat game plays no effects.
  */
 
-/** How wide the effects are spread: wide, narrow, or all from the middle. */
-export type Stereo = "wide" | "narrow" | "mono";
+/** Whether the effects are spread by where they happen, or all heard from the middle. */
+export type Stereo = "stereo" | "mono";
 
 /** The ways in the order the switch steps through them. */
-export const STEREOS: readonly Stereo[] = ["wide", "narrow", "mono"];
+export const STEREOS: readonly Stereo[] = ["stereo", "mono"];
 
 /** The way the switch goes to next. */
 export function nextStereo(now: Stereo): Stereo {
-  return STEREOS[(STEREOS.indexOf(now) + 1) % STEREOS.length];
+  return now === "stereo" ? "mono" : "stereo";
 }
 
 /** The name of the switch, which tells how the effects are heard now. */
 export function stereoName(now: Stereo) {
-  return now === "mono" ? "Mono sound" : `Stereo: ${now}`;
+  return now === "mono" ? "Mono sound" : "Stereo sound";
 }
 
 /**
- * How far to a side a sound at the edge of the field is panned, from 0 (the middle) to 1 (only one speaker). Neither
- * goes all the way, so that a sound at the edge is still heard from a speaker on the other side: from a TV whose
- * speakers are on one side, from one earbud. With the pan of equal power of the browser, a sound at the edge is on
- * the far side 5 dB (narrow) or 12 dB (wide) softer than on the near side, and a mono speaker plays it 0.3 dB
- * (narrow) or 1.4 dB (wide) softer than one in the middle.
+ * A saved choice of how the effects are heard. Before there was only stereo and mono, the trial of PR 431 had a wide and
+ * a narrow stereo: both are stereo now.
  */
-export const STEREO_SPREAD: Record<Stereo, number> = { wide: 0.7, narrow: 0.35, mono: 0 };
+export function readStereo(saved: unknown): Stereo | undefined {
+  if (saved === "mono") return "mono";
+  if (saved === "stereo" || saved === "wide" || saved === "narrow") return "stereo";
+  return undefined;
+}
+
+/**
+ * How far to a side a sound at the edge of the field is panned, from 0 (the middle) to 1 (only one speaker). It does
+ * not go all the way, so that a sound at the edge is still heard from a speaker on the other side: from a TV whose
+ * speakers are on one side, from one earbud. With the pan of equal power of the browser, a sound at the edge is 5 dB
+ * softer on the far side than on the near side, and a mono speaker plays it 0.3 dB softer than one in the middle.
+ * Chosen by ear on a trial page (PR 431) of this, a wide one of 0.7 and mono: the narrow one was the best.
+ */
+export const STEREO_WIDTH = 0.35;
 
 /**
  * How many steps across the field a sound can be placed at, besides the edges. The sounds that do not move share a
@@ -68,7 +78,7 @@ export function placeStep(at: number | undefined) {
  */
 export function panOf(at: number | undefined, stereo: Stereo) {
   // Plus nothing, so that the middle is 0 and not -0
-  return (clamp(at ?? 0.5) * 2 - 1) * STEREO_SPREAD[stereo] + 0;
+  return stereo === "mono" ? 0 : (clamp(at ?? 0.5) * 2 - 1) * STEREO_WIDTH + 0;
 }
 
 /** The mean place of some things on a field, or undefined when there are none. */

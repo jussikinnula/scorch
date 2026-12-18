@@ -41,14 +41,15 @@ describe("the sound settings", () => {
     expect(await loaded({ volume: 11, castVolume: "max" })).toMatchObject({ volume: "desktop", castVolume: "tv" });
   });
 
-  it("spreads the effects narrow at first, and reads how wide they were saved to be (issue 411)", async () => {
-    expect((await loaded({})).stereo).toBe("narrow");
-    expect((await loaded({ stereo: "wide" })).stereo).toBe("wide");
+  it("has the effects in stereo at first, and reads stereo or mono as it was saved (issue 411)", async () => {
+    expect((await loaded({})).stereo).toBe("stereo");
     expect((await loaded({ stereo: "mono" })).stereo).toBe("mono");
-    expect((await loaded({ stereo: "surround" })).stereo).toBe("narrow");
+    // The wide and the narrow stereo of the trial page are stereo
+    expect((await loaded({ stereo: "wide" })).stereo).toBe("stereo");
+    expect((await loaded({ stereo: "surround" })).stereo).toBe("stereo");
   });
 
-  it("tells the effects how wide to spread when it is chosen", async () => {
+  it("tells the effects whether they are in stereo when it is chosen", async () => {
     vi.resetModules();
     const { setSound } = await import("./sound");
     const { Effects } = await import("./effects");

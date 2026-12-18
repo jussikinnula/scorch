@@ -8,7 +8,8 @@ import {
   PLACE_STEPS,
   placeOf,
   placeStep,
-  STEREO_SPREAD,
+  readStereo,
+  STEREO_WIDTH,
   stereoName
 } from "./stereo";
 
@@ -21,17 +22,15 @@ const db = (value: number) => 20 * Math.log10(value);
 
 describe("where an effect is heard (issue 411)", () => {
   it("pans the left edge of the field to the left, the middle to the middle and the right edge to the right", () => {
-    for (const way of ["wide", "narrow"] as const) {
-      expect(panOf(0, way)).toBeCloseTo(-STEREO_SPREAD[way]);
-      expect(panOf(0.5, way)).toBe(0);
-      expect(panOf(1, way)).toBeCloseTo(STEREO_SPREAD[way]);
-      expect(panOf(0.25, way)).toBeCloseTo(-STEREO_SPREAD[way] / 2);
-    }
-    expect(STEREO_SPREAD.wide).toBeGreaterThan(STEREO_SPREAD.narrow);
+    expect(STEREO_WIDTH).toBe(0.35);
+    expect(panOf(0, "stereo")).toBeCloseTo(-STEREO_WIDTH);
+    expect(panOf(0.5, "stereo")).toBe(0);
+    expect(panOf(1, "stereo")).toBeCloseTo(STEREO_WIDTH);
+    expect(panOf(0.25, "stereo")).toBeCloseTo(-STEREO_WIDTH / 2);
   });
 
   it("hears what has no place, and everything in mono, from the middle", () => {
-    expect(panOf(undefined, "wide")).toBe(0);
+    expect(panOf(undefined, "stereo")).toBe(0);
     for (const at of [0, 0.3, 1]) expect(panOf(at, "mono")).toBe(0);
   });
 
@@ -40,29 +39,25 @@ describe("where an effect is heard (issue 411)", () => {
     expect(placeOf(1200, 1000)).toBe(1);
     expect(placeOf(250, 1000)).toBe(0.25);
     expect(placeOf(10, 0)).toBe(0.5);
-    expect(panOf(-3, "wide")).toBeCloseTo(-STEREO_SPREAD.wide);
+    expect(panOf(-3, "stereo")).toBeCloseTo(-STEREO_WIDTH);
   });
 
   it("never takes a sound at the edge away from the speaker on the other side", () => {
-    for (const way of ["wide", "narrow"] as const) {
-      const { left, right } = sides(panOf(1, way));
-      expect(db(right / left)).toBeLessThan(13);
-      expect(left).toBeGreaterThan(0.25);
-    }
+    const { left, right } = sides(panOf(1, "stereo"));
+    expect(db(right / left)).toBeCloseTo(5, 0);
+    expect(left).toBeGreaterThan(0.6);
   });
 
   it("is as loud in the middle as before, and about as loud from a mono speaker anywhere", () => {
     // Before, a sound of one channel was played at full on both sides
-    const middle = sides(panOf(0.5, "wide"));
+    const middle = sides(panOf(0.5, "stereo"));
     expect(middle.left).toBeCloseTo(1);
     expect(middle.right).toBeCloseTo(1);
-    for (const way of ["wide", "narrow"] as const) {
-      const edge = sides(panOf(0, way));
-      // A mono speaker plays the mean of the two
-      expect(db((edge.left + edge.right) / 2)).toBeGreaterThan(-1.5);
-      // And the power of the two together stays that of the middle
-      expect(edge.left ** 2 + edge.right ** 2).toBeCloseTo(2);
-    }
+    const edge = sides(panOf(0, "stereo"));
+    // A mono speaker plays the mean of the two
+    expect(db((edge.left + edge.right) / 2)).toBeGreaterThan(-0.5);
+    // And the power of the two together stays that of the middle
+    expect(edge.left ** 2 + edge.right ** 2).toBeCloseTo(2);
   });
 
   it("places what does not move at one of a few steps, the middle when it has no place", () => {
@@ -78,11 +73,18 @@ describe("where an effect is heard (issue 411)", () => {
     expect(meanPlace([100, 300], 1000)).toBeCloseTo(0.2);
   });
 
-  it("steps the switch through wide, narrow and mono, and names each", () => {
-    expect(nextStereo("wide")).toBe("narrow");
-    expect(nextStereo("narrow")).toBe("mono");
-    expect(nextStereo("mono")).toBe("wide");
-    expect(stereoName("wide")).toBe("Stereo: wide");
+  it("switches between stereo and mono, and names each", () => {
+    expect(nextStereo("stereo")).toBe("mono");
+    expect(nextStereo("mono")).toBe("stereo");
+    expect(stereoName("stereo")).toBe("Stereo sound");
     expect(stereoName("mono")).toBe("Mono sound");
+  });
+
+  it("reads the wide and the narrow stereo of the trial as stereo, and nothing else it does not know", () => {
+    expect(readStereo("wide")).toBe("stereo");
+    expect(readStereo("narrow")).toBe("stereo");
+    expect(readStereo("stereo")).toBe("stereo");
+    expect(readStereo("mono")).toBe("mono");
+    expect(readStereo("surround")).toBeUndefined();
   });
 });

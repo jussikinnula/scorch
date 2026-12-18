@@ -181,17 +181,15 @@ describe("SystemMenu", () => {
   });
 
   describe("Stereo (issue 411)", () => {
-    afterEach(() => setSound({ effects: true, stereo: "narrow" }));
+    afterEach(() => setSound({ effects: true, stereo: "stereo" }));
 
-    it("is a switch in the menu with its picture that steps through wide, narrow and mono, and is remembered", () => {
-      setSound({ stereo: "wide" });
+    it("is a switch in the menu with its picture, stereo at first and mono when pressed, and is remembered", () => {
       render(<SystemMenu compact />);
       fireEvent.click(screen.getByRole("button", { name: "System menu" }));
-      const wide = screen.getByRole("button", { name: "Stereo: wide" });
-      expect(wide).toHaveAttribute("aria-pressed", "true");
-      expect(wide.querySelector("svg.icon")).not.toBeNull();
-      fireEvent.click(wide);
-      fireEvent.click(screen.getByRole("button", { name: "Stereo: narrow" }));
+      const stereo = screen.getByRole("button", { name: "Stereo sound" });
+      expect(stereo).toHaveAttribute("aria-pressed", "true");
+      expect(stereo.querySelector("svg.icon")).not.toBeNull();
+      fireEvent.click(stereo);
       expect(screen.getByRole("button", { name: "Mono sound" })).toHaveAttribute("aria-pressed", "false");
       expect(JSON.parse(window.localStorage.getItem("scorch.sound") ?? "{}")).toMatchObject({ stereo: "mono" });
     });
@@ -200,7 +198,7 @@ describe("SystemMenu", () => {
       setSound({ effects: false });
       render(<SystemMenu />);
       fireEvent.click(screen.getByRole("button", { name: "Menu" }));
-      expect(screen.getByRole("button", { name: "Stereo: narrow" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Stereo sound" })).toBeDisabled();
     });
   });
 

@@ -211,7 +211,7 @@ export default function SystemMenu({
                 <FlightToneIcon off={flightSounds === "off"} />
                 {flightSoundsName(flightSounds)}
               </button>
-              {/* Where the effects are heard from (issue 411): wide, narrow or all from the middle. Of the effects too */}
+              {/* Where the effects are heard from (issue 411): where they happen, or all from the middle. Of the effects too */}
               <button
                 type="button"
                 className={`button button--pictured${stereo !== "mono" ? " button--chosen" : ""}`}

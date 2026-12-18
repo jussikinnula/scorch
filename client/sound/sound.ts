@@ -3,7 +3,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { Effects } from "./effects";
 import { Mixer, Volume, VOLUMES } from "./mixer";
 import { Music, Track, tracksOf } from "./music";
-import { Stereo, STEREOS } from "./stereo";
+import { readStereo, Stereo } from "./stereo";
 
 /**
  * The sound of this device: the music and the effects, each on or off as the user has chosen, and
@@ -51,7 +51,7 @@ const DEFAULTS: SoundSettings = {
   flightSounds: "off",
   volume: "desktop",
   castVolume: "tv",
-  stereo: "narrow"
+  stereo: "stereo"
 };
 
 const isVolume = (value: unknown): value is Volume => VOLUMES.includes(value as Volume);
@@ -72,7 +72,7 @@ function load(): SoundSettings {
         : (older ?? DEFAULTS.flightSounds),
       volume: isVolume(saved.volume) ? saved.volume : DEFAULTS.volume,
       castVolume: isVolume(saved.castVolume) ? saved.castVolume : DEFAULTS.castVolume,
-      stereo: STEREOS.includes(saved.stereo as Stereo) ? (saved.stereo as Stereo) : DEFAULTS.stereo
+      stereo: readStereo(saved.stereo) ?? DEFAULTS.stereo
     };
   } catch {
     return DEFAULTS;
