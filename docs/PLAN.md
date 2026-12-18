@@ -130,6 +130,8 @@ The prices, the bundle sizes and the blast radii are those of the original (chec
 
 **Accessories** (phase 4, done): Parachute, Battery, Mag Deflector, Shield, Force Shield, Heavy Shield, Super Mag, Auto Defense, Fuel Tank, Contact Trigger and the guidance systems Heat, Ballistic, Horizontal, Vertical and Lazy Boy. The target of a guidance system is chosen on the controller by tapping the name of an opponent, or, where the player has the field on the page, by clicking or tapping any point of the field.
 
+**The reference of the weapons and the accessories** (issue 415, done): a page reached from the front page ("Weapons and accessories", `#/reference`, and `#/reference/<id>` for one item), with every weapon and accessory grouped by what it does, and a search. An item has its icon, a line of what it is, a scene of it, its numbers, how it is used, and how it differs from the items most like it. The numbers are read from the data of the game (`client/arsenal/facts.ts`), and what depends on the settings (the price of Auto Defense, the batteries of the energy weapons, Explosion Scale, Free Market) is told with the setting; the texts are words only (`client/arsenal/entries.ts`), which a test checks, as it checks that every item has an entry. The scene is a small round of the real game (`client/arsenal/demo.ts`): the rules of `server/rooms.ts`, as single player runs them, with no backend, drawn by the field of the game, where one tank uses the item on another; it plays again and again, and where less motion is asked for it waits for its button. A weapon with an explosion also has its size drawn beside a tank, on the same scale for all. In the shop the name of an item opens its entry over the shop, so that nothing of the game is left or paused, and the whole reference opens in a tab of its own from there.
+
 ### 3.5 Economy and scoring
 
 The economy of the original is taken as it is, with all of its settings for the host (the Economics menu, see ORIGINAL.md):
@@ -413,7 +415,7 @@ The versions are counted from 0.1.0, which is everything made before 4 December 
 - **Reports of errors** (#191), done: the errors of the players' pages and of the server go to Sentry (the projects `scorch-frontend` and `scorch-server`), chosen after comparing it with Dash0 (no free plan) and GlitchTip. Errors and logs (the warnings and errors of the console), and a replay of a session that had an error, with every text masked; no tracing. Nothing that tells who the player is: no address, no cookies or headers, the codes of rooms taken out of the addresses. Only a production build at the root of the site reports (`SENTRY_DSN`, see `README.md`), and its source maps go to Sentry, not to the site.
 - **Full screen for the whole game** (#175), not only the field, so that the game looks like a game from the front page on. Done ("Full screen for the whole game" above).
 
-Still open for 1.0.0, each an issue of its own: stereo sound (#411), remembering the settings of new games (#412), a playable tutorial (#414), a visual reference of the weapons and accessories (#415), and bringing the documentation up to date (#416). The list in GitHub is the one that counts.
+Still open for 1.0.0, each an issue of its own: stereo sound (#411), remembering the settings of new games (#412), a playable tutorial (#414), and bringing the documentation up to date (#416). The list in GitHub is the one that counts.
 
 After 1.0.0, soon: whether to have a freemium model, with credits and a subscription (#176), and mobile apps, Steam and other platforms (#177).
 

@@ -9,6 +9,8 @@ export type Route =
   | { view: "solo" }
   /** What is new in each version of the game. */
   | { view: "changelog" }
+  /** The weapons and the accessories, and what each does (issue 415). The item is the one opened, by its id. */
+  | { view: "reference"; item?: string }
   /** Leads to the privacy policy, which is a page of its own (privacyUrl). */
   | { view: "privacy" }
   /** A trial of the icons of the weapons without pixels, beside the pixels (issue 145). Not linked from anywhere. */
@@ -36,6 +38,10 @@ export function parseRoute(hash: string): Route {
   if (view === "solo" && !id && rest.length === 0) return { view: "solo" };
   if (view === "changelog" && !id && rest.length === 0) return { view: "changelog" };
   if (view === "privacy" && !id && rest.length === 0) return { view: "privacy" };
+  if (view === "reference" && rest.length === 0) {
+    if (!id) return { view: "reference" };
+    if (ID.test(id)) return { view: "reference", item: id };
+  }
   if (view === "symbols" && !id && rest.length === 0) return { view: "symbols" };
   if (view === "hotseat" && !id && rest.length === 0) return { view: "hotseat" };
   if (view === "online" && rest.length === 0) {
@@ -56,6 +62,7 @@ export function toHash(route: Route): string {
   if (route.view === "solo") return "#/solo";
   if (route.view === "changelog") return "#/changelog";
   if (route.view === "privacy") return "#/privacy";
+  if (route.view === "reference") return route.item ? `#/reference/${route.item}` : "#/reference";
   if (route.view === "symbols") return "#/symbols";
   if (route.view === "online") return "#/online";
   if (route.view === "new") return "#/online/new";

@@ -12,6 +12,8 @@ describe("the routes", () => {
     expect(parseRoute("#/hotseat")).toEqual({ view: "hotseat" });
     expect(parseRoute("#/solo")).toEqual({ view: "solo" });
     expect(parseRoute("#/changelog")).toEqual({ view: "changelog" });
+    expect(parseRoute("#/reference")).toEqual({ view: "reference" });
+    expect(parseRoute("#/reference/heavy-roller")).toEqual({ view: "reference", item: "heavy-roller" });
     expect(parseRoute("#/privacy")).toEqual({ view: "privacy" });
     expect(parseRoute("#/symbols")).toEqual({ view: "symbols" });
     expect(parseRoute("#/screen/abc")).toEqual({ view: "screen", room: "abc" });
@@ -63,6 +65,7 @@ describe("the routes", () => {
     expect(parseRoute("#/projectiles")).toEqual({ view: "home" });
     expect(parseRoute("#/online/old")).toEqual({ view: "home" });
     expect(parseRoute("#/changelog/1.0.0")).toEqual({ view: "home" });
+    expect(parseRoute("#/reference/missile/more")).toEqual({ view: "home" });
     expect(parseRoute("#/online/new/extra")).toEqual({ view: "home" });
     expect(parseRoute("#/screen/abc/extra")).toEqual({ view: "home" });
     expect(parseRoute("#/unknown/abc")).toEqual({ view: "home" });
@@ -79,6 +82,8 @@ describe("the routes", () => {
       { view: "hotseat" },
       { view: "solo" },
       { view: "changelog" },
+      { view: "reference" },
+      { view: "reference", item: "missile" },
       { view: "privacy" },
       { view: "screen", room: "abc" },
       { view: "play", room: "abc" },

@@ -736,7 +736,7 @@ function detonate(
 }
 
 /** The least radius of a Plasma Blast, with no batteries, in pixels of the original game: as in its manual. */
-const PLASMA_LEAST = 10;
+export const PLASMA_LEAST = 10;
 
 /**
  * A Plasma Blast goes off: a burst of energy around the tank that fired it, the larger and the

@@ -1,0 +1,109 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { ACCESSORIES } from "../../shared/accessories";
+import { ITEMS } from "../../shared/economy";
+import { MAX_ENERGY } from "../../shared/protocol";
+import { WEAPONS } from "../../shared/weapons";
+import { playScene, sceneOf } from "./demo";
+import { ENTRIES, GROUPS, ORDER, REFERENCE_ITEMS } from "./entries";
+import { factsOf, reachOf } from "./facts";
+
+describe("the entries of the reference", () => {
+  it("has an entry and a group for every weapon and accessory of the game, and nothing else", () => {
+    const ids = ITEMS.map((item) => item.id).sort();
+    expect(Object.keys(ENTRIES).sort()).toEqual(ids);
+    expect([...ORDER].sort()).toEqual(ids);
+    expect(REFERENCE_ITEMS).toHaveLength(ITEMS.length);
+  });
+
+  it("puts each item in one group, and the weapons before the accessories", () => {
+    expect(new Set(ORDER).size).toBe(ORDER.length);
+    const lastWeapon = Math.max(...WEAPONS.map((weapon) => ORDER.indexOf(weapon.id)));
+    const firstAccessory = Math.min(...ACCESSORIES.map((accessory) => ORDER.indexOf(accessory.id)));
+    expect(lastWeapon).toBeLessThan(firstAccessory);
+    for (const group of GROUPS) expect(group.items.length).toBeGreaterThan(0);
+  });
+
+  it("writes no number by hand: those come from the data of the game", () => {
+    for (const [id, entry] of Object.entries(ENTRIES)) {
+      for (const text of [entry.summary, ...entry.use, entry.compare ?? ""]) {
+        // The numbers put in from the data are written as words, which a digit here would mean was not done
+        expect(text, id).not.toMatch(/\d/);
+      }
+    }
+    for (const group of GROUPS) expect(group.about).not.toMatch(/\d/);
+  });
+});
+
+describe("the facts of an item", () => {
+  it("are read from its data", () => {
+    const missile = factsOf(WEAPONS.find((weapon) => weapon.id === "missile")!);
+    expect(missile).toContainEqual(expect.objectContaining({ label: "Explosion radius", value: "20" }));
+    expect(missile).toContainEqual(expect.objectContaining({ label: "Damage", value: `Up to 75 of ${MAX_ENERGY}` }));
+    expect(missile).toContainEqual(expect.objectContaining({ label: "Reload in Live", value: "5 s" }));
+    expect(missile).toContainEqual(
+      expect.objectContaining({ label: "Price", value: "$1,875 for 5", note: "$375 each" })
+    );
+    expect(missile).toContainEqual(expect.objectContaining({ label: "Arms level", value: "Every game" }));
+  });
+
+  it("follow the data when it changes", () => {
+    const changed = { ...WEAPONS.find((weapon) => weapon.id === "nuke")!, price: 15000, radius: 80, reload: 30 };
+    const facts = factsOf(changed);
+    expect(facts).toContainEqual(expect.objectContaining({ label: "Price", value: "$15,000 for 1" }));
+    expect(facts).toContainEqual(expect.objectContaining({ label: "Explosion radius", value: "80" }));
+    expect(facts).toContainEqual(expect.objectContaining({ label: "Reload in Live", value: "30 s" }));
+  });
+
+  it("tell what depends on the game instead of one fixed number", () => {
+    const autoDefense = factsOf(ACCESSORIES.find((accessory) => accessory.id === "auto-defense")!);
+    expect(autoDefense.find((fact) => fact.label === "Price")?.note).toMatch(/rounds left/);
+    const plasma = factsOf(WEAPONS.find((weapon) => weapon.id === "plasma-blast")!);
+    expect(plasma.find((fact) => fact.label === "Explosion radius")?.value).toBe("10 to 75");
+    expect(factsOf(WEAPONS[0]).find((fact) => fact.label === "Price")?.value).toBe("Free");
+  });
+
+  it("are there for every item, with its price and arms level", () => {
+    for (const item of ITEMS) {
+      const labels = factsOf(item).map((fact) => fact.label);
+      expect(labels, item.id).toContain("Price");
+      expect(labels, item.id).toContain("Arms level");
+    }
+  });
+
+  it("draw the size of the explosions of the weapons that have one", () => {
+    expect(reachOf(WEAPONS.find((weapon) => weapon.id === "leap-frog")!)).toBe(30);
+    expect(reachOf(WEAPONS.find((weapon) => weapon.id === "laser")!)).toBeNull();
+    expect(reachOf(WEAPONS.find((weapon) => weapon.id === "digger")!)).toBeNull();
+  });
+});
+
+describe("the scenes of the items", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Plays the scene of an item to its end, at most a minute of its time, and tells what was used in it. */
+  async function play(id: string) {
+    vi.useFakeTimers();
+    let done = false;
+    const demo = playScene(sceneOf(id)!, () => (done = true));
+    demo.start();
+    for (let time = 0; time < 60000 && !done; time += 100) await vi.advanceTimersByTimeAsync(100);
+    const used = new Set(demo.used());
+    demo.close();
+    return { done, used };
+  }
+
+  const shown = ITEMS.filter((item) => sceneOf(item.id) !== null).map((item) => item.id);
+
+  it("has a scene for every item but Auto Defense, whose turn is at the start of a round", () => {
+    expect(ITEMS.map((item) => item.id).filter((id) => !shown.includes(id))).toEqual(["auto-defense"]);
+  });
+
+  it.each(shown)("uses %s in its scene, played by the rules of the game, and ends", async (id) => {
+    const { done, used } = await play(id);
+    expect(done).toBe(true);
+    expect([...used]).toContain(id);
+  });
+});

@@ -111,6 +111,8 @@ export default function Home({ api }: Props) {
           </p>
         )}
         <p className="home__version">
+          <a href={toHash({ view: "reference" })}>Weapons and accessories</a>
+          {" · "}
           <a href={toHash({ view: "changelog" })}>Version {VERSION} · What&apos;s new</a>
           {" · "}
           <a href={privacyUrl()}>Privacy</a>

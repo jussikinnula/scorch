@@ -7712,3 +7712,335 @@ body {
     display: none;
   }
 }
+
+/* The reference of the weapons and the accessories (issue 415): the list beside the item that is open, each in a
+   screen of its own that scrolls inside the page, as the list of What's new */
+.reference {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-height: calc(100dvh - 9rem);
+}
+
+.reference h2 {
+  margin: 0;
+}
+
+.reference__body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
+  gap: 1rem;
+  min-height: 0;
+}
+
+.reference__index,
+.reference__item {
+  --text: #e8f7ec;
+  --dim: #8fb89a;
+  min-height: 0;
+  padding: 1rem;
+  overflow-y: auto;
+  border: 2px solid;
+  border-color: var(--metal-dark) var(--metal-light) var(--metal-light) var(--metal-dark);
+  background: #06080c;
+  color: #c8f5d2;
+}
+
+.reference__search {
+  width: 100%;
+  margin-bottom: 0.5rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid #3b4250;
+  border-radius: 2px;
+  background: #11151c;
+  color: var(--text);
+  font: inherit;
+}
+
+.reference__group h3 {
+  margin: 1rem 0 0.15rem;
+  color: #ffb52e;
+  font-size: 0.95rem;
+  text-transform: uppercase;
+}
+
+.reference__about {
+  margin: 0 0 0.4rem;
+  color: #8fb89a;
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+.reference__group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.view.reference .reference__index a.reference__link {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.3rem 0.4rem;
+  border-radius: 2px;
+  color: #e8f7ec;
+  text-decoration: none;
+}
+
+.view.reference .reference__index a.reference__link:hover,
+.view.reference .reference__index a.reference__link:focus-visible {
+  background: #182230;
+}
+
+.view.reference .reference__index a.reference__link[aria-current="page"] {
+  background: #233247;
+  color: #fff;
+}
+
+/* The icons are drawn for the grey of the shop of the original: they keep a tile of it */
+.reference__link .icon,
+.entry__icon .icon {
+  flex: none;
+  width: 1.75em;
+  height: 1.5em;
+  padding: 0.1em 0.15em;
+  border-radius: 2px;
+  background: var(--metal);
+}
+
+.reference__name {
+  flex: 1;
+}
+
+.reference__price {
+  color: #7dff9a;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The way back to the list is for a phone, where the item has the whole page */
+.view.reference .reference__item a.reference__back {
+  display: none;
+  margin-bottom: 0.75rem;
+  color: #7dff9a;
+}
+
+.reference__intro h3 {
+  margin: 0 0 0.5rem;
+  color: #ffb52e;
+}
+
+.reference__intro li,
+.reference__intro p {
+  max-width: 65ch;
+  line-height: 1.5;
+}
+
+@media (max-width: 760px) {
+  .reference {
+    max-height: none;
+  }
+
+  .reference__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reference__index,
+  .reference__item {
+    overflow: visible;
+  }
+
+  .reference--open .reference__index {
+    display: none;
+  }
+
+  .reference:not(.reference--open) .reference__item {
+    display: none;
+  }
+
+  .view.reference .reference__item a.reference__back {
+    display: inline-block;
+  }
+}
+
+/* A phone held sideways: the list and the item still side by side, the page as high as the screen */
+@media (max-height: 500px) and (min-width: 761px) {
+  .view.reference {
+    gap: 0.5rem;
+    height: 100%;
+    max-height: none;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .reference .lobby__top {
+    margin-bottom: 0;
+  }
+}
+
+/* One item of the reference, on the page and in the dialog of the shop */
+.entry {
+  max-width: 46rem;
+  color: #c8f5d2;
+  line-height: 1.5;
+}
+
+.entry p {
+  color: #c8f5d2;
+}
+
+.entry__head {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.entry__head h3 {
+  margin: 0;
+  color: #ffb52e;
+  font-size: 1.5rem;
+}
+
+.entry .entry__icon .icon {
+  display: block;
+  width: 4rem;
+  height: 3.4rem;
+}
+
+.entry__group {
+  margin: 0;
+  color: #8fb89a;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+}
+
+.entry .entry__summary {
+  color: #fff;
+  font-size: 1.1rem;
+}
+
+.entry__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.5rem 1rem;
+  margin: 1rem 0;
+}
+
+.entry__facts div {
+  padding: 0.4rem 0.6rem;
+  border-left: 3px solid #2f6b40;
+  background: #0d1418;
+}
+
+.entry__facts dt {
+  color: #8fb89a;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+}
+
+.entry__facts dd {
+  margin: 0;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+.entry__facts small {
+  display: block;
+  color: #9aa7ad;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.entry__compare {
+  color: #d8e8dc;
+}
+
+.entry__compare strong {
+  color: #7dff9a;
+}
+
+.blast-size {
+  display: block;
+  width: min(100%, 20rem);
+  height: auto;
+  margin: 0.5rem 0;
+}
+
+/* The scene of an item: a small field of the game, as wide as the entry */
+.demo {
+  margin: 0.75rem 0;
+}
+
+.demo__field {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid #2a3340;
+  background: #000;
+}
+
+.demo__field > .demo__still {
+  width: 100%;
+  height: 100%;
+}
+
+/* The whole field, larger than the box, moved so that the tanks are in it */
+.demo__frame {
+  transform-origin: 0 0;
+}
+
+.demo__frame > .field--boxed {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+
+.demo__still {
+  background: linear-gradient(180deg, #0b1424 0%, #1d2c48 70%, #3a2f22 70%, #2a2218 100%);
+}
+
+.demo--loading {
+  aspect-ratio: 16 / 9;
+  background: #0b1424;
+}
+
+.demo__caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.4rem;
+  color: #8fb89a;
+  font-size: 0.85rem;
+}
+
+/* The entry of an item over the shop: as large as the window lets it be, and scrolled inside */
+.ask__plate.item-info {
+  --text: #e8f7ec;
+  width: min(46rem, 100%);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  border-color: var(--metal-dark) var(--metal-light) var(--metal-light) var(--metal-dark);
+  background: #06080c;
+  color: #c8f5d2;
+}
+
+.ask__plate.item-info p {
+  color: #c8f5d2;
+}
+
+.item-info__foot {
+  flex-wrap: wrap;
+}
+
+/* The name of an item in the shop opens what it does: it is still read as the name */
+button.shop__name {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+  cursor: help;
+}
