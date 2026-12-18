@@ -3,7 +3,7 @@
  * page for every path, so the view is in the hash of the address, e.g. https://.../#/join/abc123.
  */
 export type Route =
-  /** The front page: the name of the game, and the two ways to play. */
+  /** The front page: the name of the game, and its menu. */
   | { view: "home" }
   /** A game against computer tanks on this device. */
   | { view: "solo" }
@@ -11,6 +11,8 @@ export type Route =
   | { view: "changelog" }
   /** The weapons and the accessories, and what each does (issue 415). The item is the one opened, by its id. */
   | { view: "reference"; item?: string }
+  /** The settings of this device, from the front page: the same as in the System menu of a game (issue 427). */
+  | { view: "settings" }
   /** Leads to the privacy policy, which is a page of its own (privacyUrl). */
   | { view: "privacy" }
   /** A trial of the icons of the weapons without pixels, beside the pixels (issue 145). Not linked from anywhere. */
@@ -37,6 +39,7 @@ export function parseRoute(hash: string): Route {
   const [view, id, ...rest] = hash.replace(/^#\/?/, "").split("/");
   if (view === "solo" && !id && rest.length === 0) return { view: "solo" };
   if (view === "changelog" && !id && rest.length === 0) return { view: "changelog" };
+  if (view === "settings" && !id && rest.length === 0) return { view: "settings" };
   if (view === "privacy" && !id && rest.length === 0) return { view: "privacy" };
   if (view === "reference" && rest.length === 0) {
     if (!id) return { view: "reference" };
@@ -61,6 +64,7 @@ export function toHash(route: Route): string {
   if (route.view === "home") return "#/";
   if (route.view === "solo") return "#/solo";
   if (route.view === "changelog") return "#/changelog";
+  if (route.view === "settings") return "#/settings";
   if (route.view === "privacy") return "#/privacy";
   if (route.view === "reference") return route.item ? `#/reference/${route.item}` : "#/reference";
   if (route.view === "symbols") return "#/symbols";
