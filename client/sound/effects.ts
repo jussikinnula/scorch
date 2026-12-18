@@ -5,6 +5,7 @@ import { ENGINE_RELEASE, makeEngine } from "./engine";
 import type { LaunchSound } from "./events";
 import type { Bus } from "./mixer";
 import { openChannel } from "./radio";
+import { PAN_MAKEUP, panOf, placeStep, PLACE_STEPS, Stereo } from "./stereo";
 import { blowUp, Breakup, land, Landing, makeSteel, Steel, strain } from "./wreck";
 
 /**
@@ -26,6 +27,8 @@ const SAME_GAP = 90;
 const FLIGHT_VOLUME = 0.07;
 /** How long the flight tone goes on after its pitch was last told, in seconds: it never hangs when the telling stops. */
 const FLIGHT_HOLD = 0.25;
+/** How fast a sound that moves follows where it is told to be, in seconds: it glides and does not jump. */
+const PAN_GLIDE = 0.05;
 
 /**
  * The chirp of a thrown bomb: from where it starts, up to where it turns, and how low it dips between two sweeps, in
@@ -172,6 +175,8 @@ interface Held {
   nodes: AudioNode[];
   /** What else happens when it is told again: an engine is at full speed until a moment, and slows down from there. */
   told?(now: number, until: number): void;
+  /** Where it is heard: it moves with what makes it. Null when the browser cannot pan. */
+  panner: StereoPannerNode | null;
   /** Lets it go when it has not been told for a while: the telling can stop without a word, as when a view is left. */
   timer: ReturnType<typeof setTimeout> | null;
 }
@@ -245,7 +250,7 @@ export class Effects {
   private made = new Map<string, number>();
   private flightTone = false;
   /** The one voice of the flight tone, once it has been heard: it is silent between the shots. */
-  private flying: { oscillator: OscillatorNode; gain: GainNode } | null = null;
+  private flying: { oscillator: OscillatorNode; gain: GainNode; panner: StereoPannerNode | null } | null = null;
   /** The sounds that go on now, one of each however many make it. */
   private held = new Map<HeldSound, Held>();
   /** Which tank drives: its engine is that of its type. */
@@ -259,6 +264,24 @@ export class Effects {
   private lands: number[] = [];
   /** When speech bubbles were heard. */
   private bubbles: number[] = [];
+  /** How wide the effects are spread (stereo.ts). */
+  private stereo: Stereo = "narrow";
+  /**
+   * Where the panned sounds go, lifted as the pan needs (PAN_MAKEUP), and the panners of the sounds that do not move,
+   * one for each step across the field, made when one is first needed. Null when the browser cannot pan: then every
+   * sound is heard from the middle, as it was before.
+   */
+  private placed: GainNode | null = null;
+  private panners = new Map<number, StereoPannerNode>();
+
+  /** How wide the effects are spread. What is heard now moves there at once, what moves when it is next told. */
+  setStereo(stereo: Stereo) {
+    this.stereo = stereo;
+    if (!this.context) return;
+    for (const [step, panner] of this.panners) {
+      panner.pan.setTargetAtTime(panOf(step / PLACE_STEPS, stereo), this.context.currentTime, PAN_GLIDE);
+    }
+  }
 
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
@@ -292,9 +315,9 @@ export class Effects {
    * splits, a hollow knock for a roller, a dull thud for what moves dirt, a whoosh for napalm and a
    * blip for a tracer.
    */
-  launch(sound: LaunchSound) {
+  launch(sound: LaunchSound, at?: number) {
     if (sound === "none" || this.often(`launch-${sound}`)) return;
-    const audio = this.audio();
+    const audio = this.audio(at);
     if (!audio) return;
     const { context, out } = audio;
     const now = context.currentTime;
@@ -341,9 +364,9 @@ export class Effects {
    *
    * @param time How long the tank falls, in seconds.
    */
-  fall(time: number) {
+  fall(time: number, at?: number) {
     if (this.often("fall")) return;
-    const audio = this.audio();
+    const audio = this.audio(at);
     if (!audio) return;
     const { context, out } = audio;
     const now = context.currentTime;
@@ -359,9 +382,9 @@ export class Effects {
    *
    * @param pace How many times the usual pace the round goes at: the sooner it blows up, the shorter it creaks.
    */
-  destroyed(pace = 1) {
+  destroyed(pace = 1, at?: number) {
     if (this.often("destroyed")) return;
-    const audio = this.audio();
+    const audio = this.audio(at);
     if (!audio || !this.noise) return;
     this.steel ??= makeSteel(audio.context);
     strain(audio.context, audio.out, this.noise, this.steel, STRAIN_TIME / pace);
@@ -374,12 +397,24 @@ export class Effects {
    * @param ball Whether it has a ball of fire of its own, as what it goes up in has none: then it bangs too.
    * @param seen Whether what flies is seen, and told as it lands. With less motion asked for it is not, and lands by chance.
    */
-  tankBlows({ ball, plates, turret, seen }: { ball: boolean; plates: number; turret: boolean; seen: boolean }) {
+  tankBlows({
+    ball,
+    plates,
+    turret,
+    seen,
+    at
+  }: {
+    ball: boolean;
+    plates: number;
+    turret: boolean;
+    seen: boolean;
+    at?: number;
+  }) {
     if (this.often("tank-blows")) return;
-    const audio = this.audio();
+    const audio = this.audio(at);
     if (!audio || !this.noise) return;
     const { context, out } = audio;
-    if (ball) this.explode(TANK_BLAST);
+    if (ball) this.explode(TANK_BLAST, at);
     this.steel ??= makeSteel(context);
     const share = this.together(this.blows, BLOWS_TOGETHER, 1);
     this.broke = blowUp(context, out, this.noise, this.steel, this.broke, share);
@@ -392,11 +427,11 @@ export class Effects {
   }
 
   /** A plate or a turret of a tank that blew up comes down on the ground: it clatters, the harder the louder. */
-  partLands(landing: Landing) {
+  partLands(landing: Landing, at?: number) {
     if (!this.enabled) return;
     const last = this.lands[this.lands.length - 1] ?? -Infinity;
     if (!landing.turret && performance.now() - last < LAND_GAP) return;
-    const audio = this.audio();
+    const audio = this.audio(at);
     if (!audio || !this.noise) return;
     this.steel ??= makeSteel(audio.context);
     const share = this.together(this.lands, LANDS_TOGETHER, 0.5);
@@ -407,9 +442,9 @@ export class Effects {
    * A speech bubble appears above a tank: a radio is heard for a moment. Bubbles at the same moment are one, and one that
    * comes soon after others is softer, so that many tanks that talk do not pile up.
    */
-  bubble() {
+  bubble(at?: number) {
     if (this.often("bubble")) return;
-    const audio = this.audio();
+    const audio = this.audio(at);
     if (!audio || !this.noise) return;
     openChannel(audio.context, audio.out, this.noise, this.together(this.bubbles, BUBBLES_TOGETHER, 1));
   }
@@ -427,9 +462,9 @@ export class Effects {
    * A shield takes a hit: a zap, an arc of bright noise that sparks on and off many times, unevenly, over a low buzz. Its
    * length and its pitch differ a little each time.
    */
-  shieldHit() {
+  shieldHit(at?: number) {
     if (this.often("shield-hit")) return;
-    const audio = this.audio();
+    const audio = this.audio(at);
     if (!audio) return;
     const { context, out } = audio;
     const now = context.currentTime;
@@ -445,9 +480,9 @@ export class Effects {
    *
    * @param damage How much energy the explosion takes from the tank, from 0 to 100.
    */
-  tankHit(damage: number) {
+  tankHit(damage: number, at?: number) {
     if (damage <= 0 || this.often("tank-hit")) return;
-    const audio = this.audio();
+    const audio = this.audio(at);
     if (!audio) return;
     const { context, out } = audio;
     const now = context.currentTime;
@@ -467,9 +502,9 @@ export class Effects {
    * A tank drives: its engine, for as long as it is told, a step at a time. It starts with the first step, runs on over
    * the steps that follow, and stops a moment after the last. It has one voice however many drive.
    */
-  driving(type: TankType) {
+  driving(type: TankType, at?: number) {
     this.driver = type;
-    this.keep("drive", 0);
+    this.keep("drive", 0, at);
   }
 
   /**
@@ -477,9 +512,9 @@ export class Effects {
    *
    * @param strength How much damage it takes before it is gone: the stronger, the lower.
    */
-  shieldUp(strength: number) {
+  shieldUp(strength: number, at?: number) {
     if (this.often("shield-up")) return;
-    const audio = this.audio();
+    const audio = this.audio(at);
     if (!audio) return;
     const { context, out } = audio;
     const now = context.currentTime;
@@ -512,9 +547,9 @@ export class Effects {
    *
    * @param strength How much damage it took when it was put up: the stronger, the lower.
    */
-  shieldDown(strength: number) {
+  shieldDown(strength: number, at?: number) {
     if (this.often("shield-down")) return;
-    const audio = this.audio();
+    const audio = this.audio(at);
     if (!audio) return;
     const { context, out } = audio;
     const now = context.currentTime;
@@ -536,9 +571,9 @@ export class Effects {
   }
 
   /** A battery gives a tank some of its energy back: a ratchet that turns, and a clank of metal that is set in place. */
-  battery() {
+  battery(at?: number) {
     if (this.often("battery")) return;
-    const audio = this.audio();
+    const audio = this.audio(at);
     if (!audio) return;
     const { context, out } = audio;
     const now = context.currentTime;
@@ -557,9 +592,9 @@ export class Effects {
   }
 
   /** A Force Shield throws a projectile back: a springy tone that jumps up. */
-  bounce() {
+  bounce(at?: number) {
     if (this.often("bounce")) return;
-    const audio = this.audio();
+    const audio = this.audio(at);
     if (!audio) return;
     const { context, out } = audio;
     const now = context.currentTime;
@@ -568,9 +603,9 @@ export class Effects {
   }
 
   /** A Mag Deflector pushes a projectile away: a low hum that swells upwards. */
-  push() {
+  push(at?: number) {
     if (this.often("push")) return;
-    const audio = this.audio();
+    const audio = this.audio(at);
     if (!audio) return;
     const { context, out } = audio;
     const now = context.currentTime;
@@ -583,9 +618,9 @@ export class Effects {
    *
    * @param amount How much dirt, from 0 (a little) to 1 (a lot).
    */
-  dirt(amount: number) {
+  dirt(amount: number, at?: number) {
     if (this.often("dirt")) return;
-    const audio = this.audio();
+    const audio = this.audio(at);
     if (!audio) return;
     const { context, out } = audio;
     const size = Math.min(1, Math.max(0, amount));
@@ -593,9 +628,9 @@ export class Effects {
   }
 
   /** Lightning strikes: a sharp crack, then thunder that rolls away. */
-  thunder() {
+  thunder(at?: number) {
     if (this.often("thunder")) return;
-    const audio = this.audio();
+    const audio = this.audio(at);
     if (!audio) return;
     const { context, out } = audio;
     const now = context.currentTime;
@@ -606,9 +641,9 @@ export class Effects {
   }
 
   /** A tank that lightning struck crackles, a moment after the crack of the thunder. */
-  struck() {
+  struck(at?: number) {
     if (this.often("struck")) return;
-    const audio = this.audio();
+    const audio = this.audio(at);
     if (!audio || !this.noise) return;
     crackle(audio.context, audio.out, this.noise, audio.context.currentTime + CRACKLE_AFTER);
   }
@@ -621,7 +656,7 @@ export class Effects {
    *
    * @param pitch In hertz, or null when nothing flies.
    */
-  flight(pitch: number | null) {
+  flight(pitch: number | null, at?: number) {
     if (pitch === null || !this.flightTone || !this.enabled) {
       if (!this.flying || !this.context) return;
       const now = this.context.currentTime;
@@ -629,7 +664,7 @@ export class Effects {
       this.flying.gain.gain.setTargetAtTime(0, now, 0.02);
       return;
     }
-    const audio = this.audio();
+    const audio = this.bare();
     if (!audio) return;
     const { context, out } = audio;
     const now = context.currentTime;
@@ -644,11 +679,16 @@ export class Effects {
         filter.frequency.value = 2400;
         const gain = context.createGain();
         gain.gain.setValueAtTime(0, now);
-        oscillator.connect(filter).connect(gain).connect(out);
+        const panner = this.moving(context, at);
+        oscillator
+          .connect(filter)
+          .connect(gain)
+          .connect(panner ?? out);
         oscillator.start(now);
-        this.flying = { oscillator, gain };
+        this.flying = { oscillator, gain, panner };
       }
-      const { oscillator, gain } = this.flying;
+      const { oscillator, gain, panner } = this.flying;
+      this.follow(panner, at, now);
       hold(oscillator.frequency, now);
       oscillator.frequency.setTargetAtTime(pitch, now, 0.03);
       hold(gain.gain, now);
@@ -664,8 +704,8 @@ export class Effects {
    * nothing after them. The larger the explosion, the longer and deeper it is. Each is brighter or duller, and shorter
    * or longer, than the one before it.
    */
-  explode(radius: number) {
-    const audio = this.audio();
+  explode(radius: number, at?: number) {
+    const audio = this.audio(at);
     if (!audio) return;
     const { context, out } = audio;
     const now = context.currentTime;
@@ -700,8 +740,8 @@ export class Effects {
    *
    * @param time How long the explosion is shown, in seconds.
    */
-  nuke(radius: number, time: number) {
-    const audio = this.audio();
+  nuke(radius: number, time: number, at?: number) {
+    const audio = this.audio(at);
     if (!audio) return;
     const { context, out } = audio;
     const now = context.currentTime;
@@ -727,8 +767,8 @@ export class Effects {
    * @param time How long the bomb flies, in seconds.
    * @param sweeps How many times the chirp sweeps up and down.
    */
-  chirp(time: number, sweeps: number) {
-    const audio = this.audio();
+  chirp(time: number, sweeps: number, at?: number) {
+    const audio = this.audio(at);
     if (!audio || time <= 0) return;
     const { context, out } = audio;
     const now = context.currentTime;
@@ -759,8 +799,8 @@ export class Effects {
    *
    * @param time How long the ball grows, in seconds.
    */
-  funkyBall(time: number) {
-    const audio = this.audio();
+  funkyBall(time: number, at?: number) {
+    const audio = this.audio(at);
     if (!audio || time <= 0) return;
     const { context, out } = audio;
     const now = context.currentTime;
@@ -782,8 +822,8 @@ export class Effects {
   }
 
   /** A Plasma Blast: a rising hum of energy that breaks into a crackle. */
-  plasma(radius: number) {
-    const audio = this.audio();
+  plasma(radius: number, at?: number) {
+    const audio = this.audio(at);
     if (!audio) return;
     const { context, out } = audio;
     const now = context.currentTime;
@@ -798,8 +838,8 @@ export class Effects {
    * the body of the flames, embers that pop on top, and a short tail. Hot Napalm roars louder and sizzles hotter, with
    * a quicker flicker. It lasts about as long as the flames are shown.
    */
-  burn(hot: boolean) {
-    const audio = this.audio();
+  burn(hot: boolean, at?: number) {
+    const audio = this.audio(at);
     if (!audio) return;
     const { context, out } = audio;
     const now = context.currentTime;
@@ -822,8 +862,8 @@ export class Effects {
    * @param weight How heavy the heaviest that rolls is, from 0 (a Baby Roller) to 1 (a Heavy Roller): the heavier, the
    * deeper and slower. Null when none rolls: it falls silent at once.
    */
-  rolling(weight: number | null) {
-    this.keep("roll", weight);
+  rolling(weight: number | null, at?: number) {
+    this.keep("roll", weight, at);
   }
 
   /**
@@ -833,18 +873,18 @@ export class Effects {
    * @param weight How heavy the heaviest that digs is, from 0 (a Baby Digger) to 1 (a Heavy one): the heavier, the
    * lower. Null when none digs: it falls silent at once.
    */
-  digging(weight: number | null) {
-    this.keep("dig", weight);
+  digging(weight: number | null, at?: number) {
+    this.keep("dig", weight, at);
   }
 
-  /** Starts a sound that goes on, or keeps it going; or, with null, lets it go. */
-  private keep(kind: HeldSound, weight: number | null) {
+  /** Starts a sound that goes on, or keeps it going; or, with null, lets it go. It moves to where it is told to be. */
+  private keep(kind: HeldSound, weight: number | null, at?: number) {
     const held = this.held.get(kind);
     if (weight === null || !this.enabled) {
       if (held) this.letGo(kind, held, !this.enabled);
       return;
     }
-    const audio = this.audio();
+    const audio = this.bare();
     if (!audio) return;
     const { context, out } = audio;
     const now = context.currentTime;
@@ -852,14 +892,20 @@ export class Effects {
       let sound = held;
       if (!sound) {
         const size = Math.min(1, Math.max(0, weight));
+        // Its own panner, which is let go with it
+        const panner = this.moving(context, at);
+        const to = panner ?? out;
         sound =
           kind === "roll"
-            ? this.roll(context, out, now, size)
+            ? this.roll(context, to, now, size)
             : kind === "dig"
-              ? this.dig(context, out, now, size)
-              : this.drive(context, out, now);
+              ? this.dig(context, to, now, size)
+              : this.drive(context, to, now);
+        sound.panner = panner;
+        if (panner) sound.nodes.push(panner);
         this.held.set(kind, sound);
       }
+      this.follow(sound.panner, at, now);
       // Up while it is told, and down by itself a moment after the last telling, on the clock of the sound
       const gain = sound.envelope.gain;
       hold(gain, now);
@@ -915,7 +961,7 @@ export class Effects {
     const envelope = context.createGain();
     envelope.gain.setValueAtTime(0, at);
     envelope.connect(out);
-    return { envelope, level, release, least: at + least, sources: [], nodes: [envelope], timer: null };
+    return { envelope, level, release, least: at + least, sources: [], nodes: [envelope], timer: null, panner: null };
   }
 
   /** Noise that goes on, from anywhere in the second of noise. */
@@ -1020,16 +1066,16 @@ export class Effects {
   }
 
   /** A beam: a short tone that falls from high to low. */
-  zap() {
-    const audio = this.audio();
+  zap(at?: number) {
+    const audio = this.audio(at);
     if (!audio) return;
     const { context, out } = audio;
     this.tone(context, out, "sawtooth", 1800, 220, context.currentTime, 0.3, 0.35);
   }
 
   /** Something lands without exploding: a small click. */
-  click() {
-    const audio = this.audio();
+  click(at?: number) {
+    const audio = this.audio(at);
     if (!audio) return;
     const { context, out } = audio;
     const now = performance.now();
@@ -1047,8 +1093,17 @@ export class Effects {
     return false;
   }
 
-  /** What the sounds are made with, when the effects are on and the browser can make sound. */
-  private audio() {
+  /**
+   * What the sounds are made with, when the effects are on and the browser can make sound: where a sound goes is
+   * the panner of its place, or of the middle when it has none, and the bus of the effects when the browser cannot pan.
+   */
+  private audio(at?: number) {
+    const audio = this.bare();
+    return audio && { context: audio.context, out: this.pannerAt(audio.context, at) };
+  }
+
+  /** What the sounds are made with, and the bus of the effects itself, for a sound that has a panner of its own. */
+  private bare() {
     if (!this.enabled) return null;
     try {
       if (!this.context) {
@@ -1062,6 +1117,11 @@ export class Effects {
         // Loud sounds on top of each other are pressed together and not let through as they are
         const limiter = this.context.createDynamicsCompressor();
         this.out.connect(limiter).connect(bus ? bus.input : this.context.destination);
+        if (typeof this.context.createStereoPanner === "function") {
+          this.placed = this.context.createGain();
+          this.placed.gain.value = PAN_MAKEUP;
+          this.placed.connect(this.out);
+        }
         // A second of noise, to cut the rumbles from
         this.noise = this.context.createBuffer(1, this.context.sampleRate, this.context.sampleRate);
         const samples = this.noise.getChannelData(0);
@@ -1072,6 +1132,36 @@ export class Effects {
     } catch {
       return null;
     }
+  }
+
+  /** The panner of a place, shared by all that is heard there. Without panning, the bus of the effects. */
+  private pannerAt(context: AudioContext, at: number | undefined): AudioNode {
+    if (!this.placed || !this.out) return this.out as AudioNode;
+    const step = placeStep(at);
+    let panner = this.panners.get(step);
+    if (!panner) {
+      panner = context.createStereoPanner();
+      panner.pan.value = panOf(step / PLACE_STEPS, this.stereo);
+      panner.connect(this.placed);
+      this.panners.set(step, panner);
+    }
+    return panner;
+  }
+
+  /** A panner of a sound that moves, of its own, at its place now. Null when the browser cannot pan. */
+  private moving(context: AudioContext, at: number | undefined): StereoPannerNode | null {
+    if (!this.placed) return null;
+    const panner = context.createStereoPanner();
+    panner.pan.value = panOf(at, this.stereo);
+    panner.connect(this.placed);
+    return panner;
+  }
+
+  /** Glides a sound that moves to where it is told to be. */
+  private follow(panner: StereoPannerNode | null, at: number | undefined, now: number) {
+    if (!panner) return;
+    hold(panner.pan, now);
+    panner.pan.setTargetAtTime(panOf(at, this.stereo), now, PAN_GLIDE);
   }
 
   /** A tone that slides from one pitch to another and dies away. */

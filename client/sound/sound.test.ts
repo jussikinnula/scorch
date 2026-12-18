@@ -41,6 +41,22 @@ describe("the sound settings", () => {
     expect(await loaded({ volume: 11, castVolume: "max" })).toMatchObject({ volume: "desktop", castVolume: "tv" });
   });
 
+  it("spreads the effects narrow at first, and reads how wide they were saved to be (issue 411)", async () => {
+    expect((await loaded({})).stereo).toBe("narrow");
+    expect((await loaded({ stereo: "wide" })).stereo).toBe("wide");
+    expect((await loaded({ stereo: "mono" })).stereo).toBe("mono");
+    expect((await loaded({ stereo: "surround" })).stereo).toBe("narrow");
+  });
+
+  it("tells the effects how wide to spread when it is chosen", async () => {
+    vi.resetModules();
+    const { setSound } = await import("./sound");
+    const { Effects } = await import("./effects");
+    const setStereo = vi.spyOn(Effects.prototype, "setStereo");
+    setSound({ stereo: "mono" });
+    expect(setStereo).toHaveBeenLastCalledWith("mono");
+  });
+
   it("plays at the volume of this device, and changes it when it is chosen", async () => {
     window.localStorage.setItem("scorch.sound", JSON.stringify({ volume: "quiet" }));
     vi.resetModules();

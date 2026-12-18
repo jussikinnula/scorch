@@ -4,6 +4,7 @@ import { canMove, PLAYER_TANK_TYPES } from "../../shared/protocol";
 import { drawApart, jitter } from "./chance";
 import { CRACKLE_AFTER } from "./crackle";
 import { Effects, EFFECTS_VOLUME, shieldPitch } from "./effects";
+import { PLACE_STEPS } from "./stereo";
 import type { Bus } from "./mixer";
 
 /** A value of a node of the sound, which only remembers what it was told. */
@@ -79,6 +80,16 @@ class FakeContext {
   }
   createBuffer() {
     return { getChannelData: () => new Float32Array(100) };
+  }
+}
+
+/** A browser that can pan, too: it counts the panners it makes. */
+class PanningContext extends FakeContext {
+  static panners: (FakeNode & { pan: ReturnType<typeof param> })[] = [];
+  createStereoPanner() {
+    const made = { ...node(), pan: param() };
+    PanningContext.panners.push(made);
+    return made;
   }
 }
 
@@ -770,5 +781,107 @@ describe("the sound effects", () => {
     effects.digging(1);
     expect(FakeContext.sources.length).toBeGreaterThan(before);
     expect(heavy.stop).not.toHaveBeenCalled();
+  });
+
+  describe("where they are heard (issue 411)", () => {
+    beforeEach(() => {
+      PanningContext.panners = [];
+      vi.stubGlobal("AudioContext", PanningContext);
+    });
+
+    /** The pans of the panners that each sound went to, by the order they were made. */
+    const pans = () => PanningContext.panners.map((made) => made.pan.value);
+
+    it("are heard from the middle when the browser cannot pan, as before", () => {
+      vi.stubGlobal("AudioContext", FakeContext);
+      const effects = new Effects();
+      effects.setEnabled(true);
+      effects.explode(60, 0);
+      effects.setFlightTone(true);
+      effects.flight(1000, 1);
+      effects.rolling(1, 0);
+      expect(FakeContext.oscillators.length).toBeGreaterThan(0);
+      // Nothing is lifted for a pan that is not there
+      expect(FakeContext.gains.some((made) => made.gain.value === Math.SQRT2)).toBe(false);
+    });
+
+    it("pan what goes off to where it is, and lift all that is panned as the pan needs", () => {
+      const effects = new Effects();
+      effects.setStereo("wide");
+      effects.setEnabled(true);
+      effects.explode(60, 0);
+      effects.tankHit(40, 1);
+      effects.click();
+      expect(pans()).toEqual([expect.closeTo(-0.7), expect.closeTo(0.7), 0]);
+      const lift = FakeContext.gains.find((made) => made.gain.value === Math.SQRT2)!;
+      for (const panner of PanningContext.panners) expect(panner.connect).toHaveBeenCalledWith(lift);
+      // The lift goes to the volume of the effects
+      expect(lift.connect.mock.calls[0][0]).toMatchObject({ gain: { value: EFFECTS_VOLUME } });
+    });
+
+    it("share a panner for each place, however many go off at once, as the warheads of a MIRV and a Funky Bomb", () => {
+      const effects = new Effects();
+      effects.setEnabled(true);
+      for (let round = 0; round < 20; round++) {
+        for (const at of [0.3, 0.4, 0.5, 0.6, 0.7]) effects.explode(40, at);
+        for (const at of [0.1, 0.2, 0.75, 0.9]) effects.funkyBall(0.5, at);
+        effects.nuke(110, 1.2, 0.5);
+      }
+      expect(PanningContext.panners).toHaveLength(9);
+      // None of them is let go: they are few, and nothing is heard through them once the sounds have stopped
+      expect(PanningContext.panners.length).toBeLessThanOrEqual(PLACE_STEPS + 1);
+    });
+
+    it("spread what is heard now as wide as is chosen, and all from the middle in mono", () => {
+      const effects = new Effects();
+      effects.setStereo("narrow");
+      effects.setEnabled(true);
+      effects.explode(60, 0);
+      expect(pans()[0]).toBeCloseTo(-0.35);
+      effects.setStereo("mono");
+      expect(PanningContext.panners[0].pan.setTargetAtTime).toHaveBeenLastCalledWith(0, 10, expect.any(Number));
+      effects.setStereo("wide");
+      expect(PanningContext.panners[0].pan.setTargetAtTime).toHaveBeenLastCalledWith(
+        expect.closeTo(-0.7),
+        10,
+        expect.any(Number)
+      );
+    });
+
+    it("move a sound that goes on with what makes it, and let its panner go with it", () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        const effects = new Effects();
+        effects.setStereo("wide");
+        effects.setEnabled(true);
+        effects.driving("tank", 0.1);
+        const panner = PanningContext.panners[0];
+        expect(panner.pan.value).toBeCloseTo(-0.56);
+        effects.driving("tank", 0.9);
+        // The same engine, gliding to where the tank is now
+        expect(PanningContext.panners).toHaveLength(1);
+        expect(panner.pan.setTargetAtTime).toHaveBeenLastCalledWith(expect.closeTo(0.56), 10, expect.any(Number));
+        vi.advanceTimersByTime(3000);
+        const first = [...FakeContext.oscillators, ...FakeContext.sources].find((made) => made.onended)!;
+        first.onended!();
+        expect(panner.disconnect).toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("move the flight tone with what flies, with one panner however long it flies", () => {
+      const effects = new Effects();
+      effects.setStereo("wide");
+      effects.setEnabled(true);
+      effects.setFlightTone(true);
+      for (let step = 0; step <= 10; step++) effects.flight(1000 + step * 50, step / 10);
+      expect(PanningContext.panners).toHaveLength(1);
+      expect(PanningContext.panners[0].pan.setTargetAtTime).toHaveBeenLastCalledWith(
+        expect.closeTo(0.7),
+        10,
+        expect.any(Number)
+      );
+    });
   });
 });

@@ -8,6 +8,7 @@ import { findWeapon } from "../../shared/weapons";
 import { dropPartTraces, eraseTraces, extendPartTrace, noAction, Trace } from "../components/Field";
 import { struckBy } from "../components/electric";
 import { effects, soundSettings } from "../sound/sound";
+import { meanPlace, placeOf } from "../sound/stereo";
 import {
   absorbed,
   blastHits,
@@ -17,8 +18,8 @@ import {
   explosionSound,
   fallTime,
   flightPitch,
-  landed,
-  launched,
+  landedShots,
+  launchedShots,
   launchSound,
   leftFrom,
   ROLLING,
@@ -26,7 +27,8 @@ import {
   speedPitch,
   tankSounds,
   thrown,
-  working
+  working,
+  workingShots
 } from "../sound/events";
 import { followThrown, newThrower, Thrower, throwerOf, throwerOfBlast, withoutEnded } from "./funkyBombs";
 import { Api, useApiMessages } from "./useApiConnection";
@@ -64,6 +66,16 @@ export function useFieldView(api: Api, room: string) {
   const leftAt = useRef<number | null>(null);
   // Which tank each player has: the engine is that of its type
   const tankOf = useRef(new Map<number, TankType>());
+  // Where the last thing went off: the dirt that it left in the air lands there
+  const lastBlast = useRef<number | undefined>(undefined);
+
+  // Each effect is heard where it happens on the field (sound/stereo.ts): these tell where that is
+  const width = () => fieldNow.current?.width ?? 0;
+  const placeAt = (x: number) => (fieldNow.current ? placeOf(x, fieldNow.current.width) : undefined);
+  const tankPlace = (id: number, tanks = fieldNow.current?.tanks ?? []) => {
+    const tank = tanks.find((candidate) => candidate.id === id);
+    return tank ? placeAt(tank.x) : undefined;
+  };
 
   // The traces of the bombs that went off before they were told are kept under ids of their own, below zero
   const unseenId = useRef(0);
@@ -109,7 +121,7 @@ export function useFieldView(api: Api, room: string) {
     } else if (message.type === "say") {
       say(message.id, message.text);
       // Heard where the field is shown: in a hotseat game from the big screen, and not from the phone of the one who said it
-      effects.bubble();
+      effects.bubble(tankPlace(message.id));
     } else if (message.type === "shots") {
       followThrown(throwers.current, message.shots);
       // A Tracer and a Smoke Tracer leave a trace of its path, and with Trace Paths on everything does
@@ -141,33 +153,59 @@ export function useFieldView(api: Api, room: string) {
       const before = fired(action.current.shots);
       const now = fired(message.shots);
       const tanks = all.map((tank) => ({ x: tank.x, y: tank.y - TANK_HEIGHT }));
-      // Each sort of weapon is fired with a sound of its own; several of one sort at once are heard as one
-      for (const sound of new Set(launched(before, now, tanks).map(launchSound))) effects.launch(sound);
-      if (fieldNow.current && landed(before, now, fieldNow.current) > wentOff.current) {
+      // Each sort of weapon is fired with a sound of its own; several of one sort at once are heard as one, between them
+      const launches = launchedShots(before, now, tanks);
+      for (const sound of new Set(launches.map((shot) => launchSound(shot.weapon)))) {
+        const these = launches.filter((shot) => launchSound(shot.weapon) === sound);
+        effects.launch(
+          sound,
+          meanPlace(
+            these.map((shot) => shot.x),
+            width()
+          )
+        );
+      }
+      const ended = fieldNow.current ? landedShots(before, now, fieldNow.current) : [];
+      if (fieldNow.current && ended.length > wentOff.current) {
         // What flew into a shield zapped on it; the rest only landed
         const stopped = absorbed(action.current.previous, before, now, fieldNow.current.tanks);
-        if (stopped > 0) effects.shieldHit();
-        else effects.click();
+        const at = meanPlace(
+          ended.map((shot) => shot.x),
+          width()
+        );
+        if (stopped > 0) effects.shieldHit(at);
+        else effects.click(at);
       }
       // The flight tone, when it is on: its pitch follows how high the highest of what flies is above where it left,
       // or how fast the fastest of them moves. Until the speed of a shot that was just fired is known, it is not heard
       leftAt.current = leftFrom(before, now, tanks) ?? leftAt.current;
       if (now.length === 0) leftAt.current = null;
       else leftAt.current ??= Math.max(...now.map((shot) => shot.y));
+      // It is heard between all that flies, and moves with it
+      const airborne = meanPlace(
+        now.filter((shot) => !shot.landed && shot.part === undefined).map((shot) => shot.x),
+        width()
+      );
       if (soundSettings().flightSounds === "speed") {
         const pitch = speedPitch(before, now);
-        if (pitch !== undefined) effects.flight(pitch);
-      } else effects.flight(leftAt.current === null ? null : flightPitch(now, leftAt.current));
-      // A roller rolls and the heads of a digger dig for as long as they are told on the ground, each heard once
-      effects.rolling(working(message.shots, ROLLING));
-      effects.digging(working(message.shots, DIGGING));
+        if (pitch !== undefined) effects.flight(pitch, airborne);
+      } else effects.flight(leftAt.current === null ? null : flightPitch(now, leftAt.current), airborne);
+      // A roller rolls and the heads of a digger dig for as long as they are told on the ground, each heard once,
+      // between all that rolls or digs
+      const where = (kinds: typeof ROLLING) =>
+        meanPlace(
+          workingShots(message.shots, kinds).map((shot) => shot.x),
+          width()
+        );
+      effects.rolling(working(message.shots, ROLLING), where(ROLLING));
+      effects.digging(working(message.shots, DIGGING), where(DIGGING));
       // Each bomb that a Funky Bomb throws chirps as it flies, the longer the higher it is thrown: by how high the
       // Funky Bomb went off. It is a sound of the effects and not of the flight tone, as in the original
       for (const bomb of thrown(before, message.shots)) {
         if (!fieldNow.current) continue;
         const from = throwerOf(throwers.current, bomb);
         const { time, sweeps } = chirp(fieldNow.current, from?.y ?? bomb.y);
-        effects.chirp(time, sweeps);
+        effects.chirp(time, sweeps, placeAt(from?.x ?? bomb.x));
       }
       wentOff.current = 0;
       action.current.previous = action.current.shots;
@@ -187,18 +225,19 @@ export function useFieldView(api: Api, room: string) {
       });
       if (weapon !== "lightning") wentOff.current++;
       blasted.current = true;
+      const along = placeAt((x1 + x2) / 2);
       if (weapon === "lightning") {
-        effects.thunder();
+        effects.thunder(along);
         // A tank that it struck crackles after it
-        if (struckBy(message, fieldNow.current?.tanks ?? [])) effects.struck();
-      } else effects.zap();
+        if (struckBy(message, fieldNow.current?.tanks ?? [])) effects.struck(placeAt(x2));
+      } else effects.zap(along);
     } else if (message.type === "burn") {
       // What still spreads is told again and again: the latest telling is all of it
       const { id, x, depths, weapon } = message;
       wentOff.current++;
       blasted.current = true;
       // The fire is heard once, when it starts: what is told after that is the same fire spreading
-      if (!action.current.burns.some((burn) => burn.id === id)) effects.burn(weapon === "hot-napalm");
+      if (!action.current.burns.some((burn) => burn.id === id)) effects.burn(weapon === "hot-napalm", placeAt(x));
       const burns = action.current.burns.filter((burn) => burn.id !== id);
       action.current.burns = [...burns, { id, x, depths, weapon, at: performance.now() }];
     } else if (message.type === "explode") {
@@ -248,21 +287,25 @@ export function useFieldView(api: Api, room: string) {
       blasted.current = true;
       // A rumble for what explodes, by its size; a thud for dirt; a click for what only digs or flashes
       const sound = explosionSound(weapon, radius, last);
+      const at = placeAt(x);
+      lastBlast.current = at;
       // The roar lasts as long as the explosion is shown: that of the last ball of a Funky Bomb too
-      if (sound === "nuke") effects.nuke(radius, explosionTime(radius, weapon, last) / 1000);
+      if (sound === "nuke") effects.nuke(radius, explosionTime(radius, weapon, last) / 1000, at);
       // A ball of a Funky Bomb is heard while it grows
-      else if (sound === "funky") effects.funkyBall((explosionTime(radius, weapon) * EXPLOSION_GROWTH) / 1000);
-      else if (sound === "plasma") effects.plasma(radius);
-      else if (sound === "explosion") effects.explode(radius);
-      else if (sound === "dirt") effects.dirt(radius / DIRT_MOST);
-      else effects.click();
+      else if (sound === "funky") effects.funkyBall((explosionTime(radius, weapon) * EXPLOSION_GROWTH) / 1000, at);
+      else if (sound === "plasma") effects.plasma(radius, at);
+      else if (sound === "explosion") effects.explode(radius, at);
+      else if (sound === "dirt") effects.dirt(radius / DIRT_MOST, at);
+      else effects.click(at);
       // What it hits is heard with it. Who fired it is not told with an explosion, but with the shot a moment before
       const fired = [...action.current.previous, ...action.current.shots]
         .reverse()
         .find((shot) => shot.weapon === weapon);
-      const { damage, shield } = blastHits({ x, y, radius, weapon }, fieldNow.current?.tanks ?? [], fired?.owner);
-      if (damage > 0) effects.tankHit(damage);
-      if (shield) effects.shieldHit();
+      const hits = blastHits({ x, y, radius, weapon }, fieldNow.current?.tanks ?? [], fired?.owner);
+      // Where the tank is that it hits
+      const hit = hits.x === undefined ? at : placeAt(hits.x);
+      if (hits.damage > 0) effects.tankHit(hits.damage, hit);
+      if (hits.shield) effects.shieldHit(hit);
     } else if (message.type === "terrain") {
       const { changes, tanks, parachutes = [] } = message;
       // A tank whose parachute opened is drawn coming down under it, to where it now is
@@ -279,22 +322,26 @@ export function useFieldView(api: Api, room: string) {
         const burnt = current.burnt ? [...current.burnt] : scorched ? current.terrain.map(() => []) : undefined;
         const fell = settleDirt(terrain, changes, current.height, burnt, hasCeiling(current));
         // The dirt that was left in the air lands
-        if (fell > 0) effects.dirt(fell / DIRT_MOST);
-        // What happened to the tanks is told only by how they are now
+        if (fell > 0) effects.dirt(fell / DIRT_MOST, lastBlast.current);
+        // What happened to the tanks is told only by how they are now, and is heard where the tank is now
         let fall = 0;
+        let fallAt: number | undefined;
         for (const heard of tankSounds(current.tanks, tanks, blasted.current)) {
-          if (heard.sound === "fall") fall = Math.max(fall, fallTime(heard.drop, parachutes.includes(heard.id)));
-          else if (heard.sound === "destroyed") effects.destroyed(api.pace?.());
-          else if (heard.sound === "shield-hit") effects.shieldHit();
-          else if (heard.sound === "shield-down") effects.shieldDown(heard.strength);
-          else if (heard.sound === "shield-up") effects.shieldUp(heard.strength);
-          else if (heard.sound === "battery") effects.battery();
-          else if (heard.sound === "drive") effects.driving(tankOf.current.get(heard.id) ?? DEFAULT_TANK);
-          else if (heard.sound === "bounce") effects.bounce();
-          else effects.push();
+          const at = tankPlace(heard.id, tanks);
+          if (heard.sound === "fall") {
+            const time = fallTime(heard.drop, parachutes.includes(heard.id));
+            if (time > fall) [fall, fallAt] = [time, at];
+          } else if (heard.sound === "destroyed") effects.destroyed(api.pace?.(), at);
+          else if (heard.sound === "shield-hit") effects.shieldHit(at);
+          else if (heard.sound === "shield-down") effects.shieldDown(heard.strength, at);
+          else if (heard.sound === "shield-up") effects.shieldUp(heard.strength, at);
+          else if (heard.sound === "battery") effects.battery(at);
+          else if (heard.sound === "drive") effects.driving(tankOf.current.get(heard.id) ?? DEFAULT_TANK, at);
+          else if (heard.sound === "bounce") effects.bounce(at);
+          else effects.push(at);
         }
         // Tanks that fall together are heard as the one that is the longest on its way down
-        if (fall > 0) effects.fall(fall);
+        if (fall > 0) effects.fall(fall, fallAt);
         // Kept here too: the next message can come before the view is drawn again
         fieldNow.current = { ...current, terrain, burnt, tanks };
         setField((shown) => shown && { ...shown, terrain, burnt, tanks });
