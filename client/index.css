@@ -272,28 +272,6 @@ a.button {
   margin: 0 auto 0.3em;
 }
 
-.home__ways {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 1.5rem;
-}
-
-.home__way {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  width: 16rem;
-}
-
-/* Where the window is wide enough for the three ways side by side but not for three of full width, they narrow
-   rather than one of them going to a row of its own: 7rem is the padding of the page and the gaps between them */
-@media (min-width: 900px) {
-  .home__way {
-    width: min(16rem, (100vw - 7rem) / 3);
-  }
-}
-
 .home__code {
   display: flex;
   flex-direction: column;
@@ -346,13 +324,6 @@ a.button {
   margin: 0;
 }
 
-.home__way .button {
-  width: 100%;
-  padding: 1rem;
-  font-size: 1.15rem;
-}
-
-.view .home__way p,
 .view.home .note {
   margin: 0;
   color: var(--text);
@@ -377,27 +348,6 @@ a.button {
 
   .home__code {
     margin-top: 0;
-  }
-
-  /* 5rem is the gaps between them and a little air */
-  .home__way {
-    --way: min(16rem, (100vw - 5rem - var(--side-left) - var(--side-right)) / 3);
-    width: var(--way);
-  }
-
-  /* The longest text, "Start a hotseat game", is ten times as wide as its letters are large. It stays on one line: on
-     a narrow key the letters are smaller, and the key is as high as with the larger ones (#334) */
-  .home__way .button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 2.6rem;
-    padding: 0.4rem 0.25rem;
-    font-size: min(1.15rem, (var(--way) - 1rem) / 10);
-  }
-
-  .view .home__way p {
-    font-size: 0.85rem;
   }
 
   .view .home__title {
@@ -465,6 +415,98 @@ a.button {
   justify-content: center;
   gap: 0.75rem;
   max-width: none;
+}
+
+/* The menu of the front page (issue 427): the ways to play, then what is around them, one under another */
+.home__menu {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  width: min(27rem, 100%);
+}
+
+.home__group {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.home .home__entry {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  width: 100%;
+  padding: 0.55rem 1rem;
+  text-align: left;
+}
+
+.home__label {
+  font-size: 1.05rem;
+}
+
+.home__group--play .home__label {
+  font-size: 1.2rem;
+}
+
+/* In the colour of its label, lighter: so on brass and on plain buttons, by day and by night */
+.home__text {
+  font-size: 0.8rem;
+  opacity: 0.8;
+}
+
+/* A place kept for what is being made */
+.home__soon {
+  position: absolute;
+  top: 50%;
+  right: 0.75rem;
+  translate: 0 -50%;
+  padding: 0.1rem 0.4rem;
+  border: 1px solid currentColor;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+}
+
+/* Only the ways to play have their line: the rest say what they are in their name */
+.home__group--play .home__entry {
+  padding: 0.65rem 1rem;
+}
+
+.home__group--more .home__text {
+  display: none;
+}
+
+/* In a low window (a phone held sideways) the list would not fit under the name: the ways to play and the rest are
+   two columns side by side */
+@media (max-height: 500px) {
+  .home__menu {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+    gap: 0.75rem;
+    width: min(40rem, 100%);
+  }
+
+  .home .home__entry {
+    padding-block: 0.4rem;
+  }
+
+  .home__text {
+    display: none;
+  }
+}
+
+/* The page of the settings of this device (issue 427): the rows of the System menu, no wider than a list needs */
+.view.settings-page {
+  max-width: 40rem;
+}
+
+.settings-page__list.gear__list {
+  margin-bottom: 0;
 }
 
 /* The lobby of the online games, and the page a new one is set up on */
@@ -2411,8 +2453,7 @@ input::placeholder {
 }
 
 /* The front page keeps its picture: only its buttons are of metal */
-.view.home .note,
-.view .home__way p {
+.view.home .note {
   font-size: 1rem;
 }
 

@@ -22,7 +22,7 @@ In every way of playing the turns go one at a time (classic), all at once with a
 
 What is not in the game, on purpose: computer players in hotseat and online games (only single player has them), accounts, and saving a game. What is still to be done is in the [issues](https://github.com/jussikinnula/scorch/issues); those labelled `1.0.0` are what is left for the first release for everyone.
 
-The quality of the graphics is chosen on each device in the System menu: Auto (the default, which steps down by itself on a slow device), Performance, Balanced or Ultra.
+The settings of a device (the music, the effects, the volume, the day or night look and the quality of the graphics) are on the Settings page of the front page and in the System menu of a game, which are the same settings. The quality of the graphics is Auto (the default, which steps down by itself on a slow device), Performance, Balanced or Ultra.
 
 <!-- To be added when they are ready: the visual reference of the weapons and accessories (#415) and the tutorial (#414). -->
 
