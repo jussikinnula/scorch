@@ -272,28 +272,6 @@ a.button {
   margin: 0 auto 0.3em;
 }
 
-.home__ways {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 1.5rem;
-}
-
-.home__way {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  width: 16rem;
-}
-
-/* Where the window is wide enough for the three ways side by side but not for three of full width, they narrow
-   rather than one of them going to a row of its own: 7rem is the padding of the page and the gaps between them */
-@media (min-width: 900px) {
-  .home__way {
-    width: min(16rem, (100vw - 7rem) / 3);
-  }
-}
-
 .home__code {
   display: flex;
   flex-direction: column;
@@ -346,13 +324,6 @@ a.button {
   margin: 0;
 }
 
-.home .home__way .button {
-  width: 100%;
-  padding: 1rem;
-  font-size: 1.15rem;
-}
-
-.view .home__way p,
 .view.home .note {
   margin: 0;
   color: var(--text);
@@ -377,27 +348,6 @@ a.button {
 
   .home__code {
     margin-top: 0;
-  }
-
-  /* 5rem is the gaps between them and a little air */
-  .home__way {
-    --way: min(16rem, (100vw - 5rem - var(--side-left) - var(--side-right)) / 3);
-    width: var(--way);
-  }
-
-  /* The longest text, "Start a hotseat game", is ten times as wide as its letters are large. It stays on one line: on
-     a narrow key the letters are smaller, and the key is as high as with the larger ones (#334) */
-  .home__way .button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 2.6rem;
-    padding: 0.4rem 0.25rem;
-    font-size: min(1.15rem, (var(--way) - 1rem) / 10);
-  }
-
-  .view .home__way p {
-    font-size: 0.85rem;
   }
 
   .view .home__title {
@@ -521,161 +471,19 @@ a.button {
   text-transform: uppercase;
 }
 
-/* A: one list. Only the ways to play have their line: the rest say what they are in their name */
-.home__menu--list .home__group--play .home__entry {
+/* Only the ways to play have their line: the rest say what they are in their name */
+.home__group--play .home__entry {
   padding: 0.65rem 1rem;
 }
 
-.home__menu--list .home__group--more .home__text {
+.home__group--more .home__text {
   display: none;
-}
-
-/* B: the ways to play as large choices side by side, as they were, and the rest in a short list under them */
-.home__menu--ways {
-  width: 100%;
-}
-
-.home__menu--ways .home__way .home__entry {
-  align-items: center;
-  padding: 1rem;
-  text-align: center;
-}
-
-.home__menu--ways .home__group--more {
-  width: min(16rem, 100%);
-  gap: 0.4rem;
-}
-
-.home__menu--ways .home__group--more .home__entry {
-  align-items: center;
-  padding: 0.45rem 1rem;
-}
-
-.home__menu--ways .home__group--more .home__text {
-  display: none;
-}
-
-.home__menu--ways .home__group--more .home__entry {
-  flex-direction: row;
-  justify-content: center;
-  align-items: center;
-  gap: 0.6rem;
-  white-space: nowrap;
-}
-
-.home__menu--ways .home__group--more .home__soon {
-  position: static;
-  translate: none;
-}
-
-/* C: a plate of its own, as the main menu of the original: rows on the plate rather than buttons, the one pointed at
-   lit, and each with its line beside it */
-.home__menu--plate {
-  gap: 0;
-  width: min(38rem, 100%);
-  padding: 0.75rem;
-  border: 2px solid;
-  border-color: var(--metal-light) var(--metal-dark) var(--metal-dark) var(--metal-light);
-  background: var(--brushed);
-  box-shadow:
-    0 0 0 1px #0a0a0c,
-    0 0.75rem 2rem rgba(0, 0, 0, 0.6);
-}
-
-.home__menu--plate .home__group {
-  gap: 0.25rem;
-}
-
-.home__menu--plate .home__group--more {
-  margin-top: 0.6rem;
-  padding-top: 0.6rem;
-  border-top: 2px groove var(--metal-light);
-}
-
-.home .home__menu--plate .home__entry {
-  display: grid;
-  grid-template-columns: 12.5rem 1fr auto;
-  align-items: baseline;
-  gap: 1rem;
-  padding: 0.5rem 0.75rem 0.5rem 1.75rem;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  text-decoration: none;
-  cursor: pointer;
-  -webkit-user-select: none;
-  user-select: none;
-  touch-action: manipulation;
-}
-
-.home .home__menu--plate .home__entry:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
-/* The ways to play in the brass of what starts things */
-.home__menu--plate .home__entry--primary .home__label {
-  color: #6b4a08;
-  font-weight: 700;
-}
-
-:root[data-theme="night"] .home__menu--plate .home__entry--primary .home__label {
-  color: #f6cf6a;
-}
-
-.home__menu--plate .home__entry::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 0.6rem;
-  border: 0.35rem solid transparent;
-  border-left: 0.5rem solid currentColor;
-  translate: 0 -50%;
-  opacity: 0;
-}
-
-.home .home__menu--plate .home__entry:is(:hover, :focus-visible):not(:disabled) {
-  outline: none;
-  background: #23252b;
-  color: #ffd24a;
-}
-
-.home__menu--plate .home__entry:is(:hover, :focus-visible):not(:disabled) .home__label {
-  color: #ffd24a;
-}
-
-.home__menu--plate .home__entry:is(:hover, :focus-visible):not(:disabled)::before {
-  opacity: 1;
-}
-
-.home__menu--plate .home__group--play .home__label {
-  font-size: 1.25rem;
-}
-
-.home__menu--plate .home__soon {
-  position: static;
-  align-self: center;
-  translate: none;
-}
-
-/* On a phone the line is under the name */
-@media (max-width: 600px) {
-  .home .home__menu--plate .home__entry {
-    grid-template-columns: 1fr;
-    gap: 0.1rem;
-  }
-
-  .home__menu--plate .home__soon {
-    position: absolute;
-    top: 0.7rem;
-  }
 }
 
 /* In a low window (a phone held sideways) the list would not fit under the name: the ways to play and the rest are
    two columns side by side */
 @media (max-height: 500px) {
-  .home__menu:not(.home__menu--ways) {
+  .home__menu {
     display: grid;
     grid-template-columns: 1fr 1fr;
     align-items: start;
@@ -683,49 +491,12 @@ a.button {
     width: min(40rem, 100%);
   }
 
-  .home__menu--plate.home__menu {
-    width: min(44rem, 100%);
-  }
-
-  .home__menu--plate .home__group--more {
-    margin: 0;
-    padding: 0 0 0 0.75rem;
-    border-top: 0;
-    border-left: 2px groove var(--metal-light);
-  }
-
-  .home .home__menu--plate .home__entry {
-    grid-template-columns: 1fr;
-    gap: 0;
-    padding-block: 0.3rem;
-  }
-
   .home .home__entry {
-    padding-block: 0.35rem;
-  }
-
-  .home__menu--list .home__group--play .home__entry {
     padding-block: 0.4rem;
   }
 
   .home__text {
-    font-size: 0.7rem;
-  }
-
-  .home__menu--plate .home__text,
-  .home__menu--list .home__text {
     display: none;
-  }
-
-  .home__menu--ways .home__group--more {
-    flex-direction: row;
-    width: auto;
-  }
-
-  .home__menu--plate .home__soon {
-    position: absolute;
-    top: 50%;
-    translate: 0 -50%;
   }
 }
 
@@ -736,27 +507,6 @@ a.button {
 
 .settings-page__list.gear__list {
   margin-bottom: 0;
-}
-
-/* Only while the layouts of the menu are tried (issue 427) */
-.view .home__trial {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.75rem;
-  margin: 0;
-  font-size: 0.8rem;
-  text-shadow: 0 1px 3px #000;
-}
-
-.home__trial a {
-  color: var(--text);
-}
-
-.home__trial a[aria-current] {
-  color: #ffd24a;
-  font-weight: 700;
-  text-decoration: none;
 }
 
 /* The lobby of the online games, and the page a new one is set up on */
@@ -2668,8 +2418,7 @@ input::placeholder {
 }
 
 /* The front page keeps its picture: only its buttons are of metal */
-.view.home .note,
-.view .home__way p {
+.view.home .note {
   font-size: 1rem;
 }
 

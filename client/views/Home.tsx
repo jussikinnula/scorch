@@ -12,21 +12,17 @@ import { FineEmblem } from "../components/TeamMark";
 import FrontPicture from "../components/FrontPicture";
 import CodeInput, { emptyCode } from "../components/CodeInput";
 import { useMenuKeys } from "../hooks/useMenuKeys";
-import { HOME_LAYOUTS, homeLayout, HomeLayout, homeMenu, MenuEntry } from "./homeMenu";
+import { homeMenu, MenuEntry } from "./homeMenu";
 
 interface Props {
   api: Api;
 }
 
 /** One entry of the menu: a link to a page, or a button where something is done first. */
-function Entry({ entry, layout }: { entry: MenuEntry; layout: HomeLayout }) {
-  // On the plate (layout "plate") the entries are rows of the plate, not buttons on it
-  const kind = layout === "plate" ? "home__row" : `button${entry.primary ? " button--primary" : ""}`;
-  const look = `${kind} home__entry${entry.primary ? " home__entry--primary" : ""}`;
-  // In the big choices on top (layout "ways") the text of a way to play is under its button, as it always was
-  const inside = layout !== "ways" || !entry.primary;
+function Entry({ entry }: { entry: MenuEntry }) {
+  const look = `button home__entry${entry.primary ? " button--primary" : ""}`;
   // The name of an entry is its label: its line and Soon are told as its description, so that it is found by its name
-  const textId = inside && entry.text ? `home-${entry.key}-text` : undefined;
+  const textId = entry.text ? `home-${entry.key}-text` : undefined;
   const soonId = entry.soon ? `home-${entry.key}-soon` : undefined;
   const named = {
     "aria-label": entry.label,
@@ -72,7 +68,6 @@ export default function Home({ api }: Props) {
   const [host] = useState(loadLastHost);
   // A hotseat game is set up first: its room and QR code are made when it is opened to the players
   const create = () => navigate({ view: "hotseat" });
-  const [layout] = useState(() => homeLayout(window.location.search));
   const { play, more } = homeMenu({ connected: api.connected, create });
   const menu = useRef<HTMLElement>(null);
   useMenuKeys(menu);
@@ -112,26 +107,15 @@ export default function Home({ api }: Props) {
             )}
           </p>
         )}
-        <nav ref={menu} className={`home__menu home__menu--${layout}`} aria-label="Menu">
-          {layout === "ways" ? (
-            <div className="home__ways">
-              {play.map((entry) => (
-                <div key={entry.key} className="home__way">
-                  <Entry entry={entry} layout={layout} />
-                  <p>{entry.text}</p>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="home__group home__group--play">
-              {play.map((entry) => (
-                <Entry key={entry.key} entry={entry} layout={layout} />
-              ))}
-            </div>
-          )}
+        <nav ref={menu} className="home__menu" aria-label="Menu">
+          <div className="home__group home__group--play">
+            {play.map((entry) => (
+              <Entry key={entry.key} entry={entry} />
+            ))}
+          </div>
           <div className="home__group home__group--more">
             {more.map((entry) => (
-              <Entry key={entry.key} entry={entry} layout={layout} />
+              <Entry key={entry.key} entry={entry} />
             ))}
           </div>
         </nav>
@@ -193,15 +177,6 @@ export default function Home({ api }: Props) {
             this browser blocks the script of the ads that brings it. Nothing has been stored for ads without a choice.
           </p>
         )}
-        {/* Only while the layouts of the menu are tried (issue 427): goes before the merge */}
-        <p className="home__trial">
-          Menu layout:{" "}
-          {HOME_LAYOUTS.map(({ key, name }) => (
-            <a key={key} href={`?menu=${key}#/`} aria-current={key === layout ? "true" : undefined}>
-              {name}
-            </a>
-          ))}
-        </p>
         {/* The emblems of the two teams, as pictures only: at the edges of a wide page, at its foot on a phone */}
         <div className="home__emblems" aria-hidden="true">
           <FineEmblem team={0} className="home__emblem" />

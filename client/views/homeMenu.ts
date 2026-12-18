@@ -63,18 +63,3 @@ export function homeMenu({ connected, create }: { connected: boolean; create: ()
   ];
   return { play, more };
 }
-
-/** The layouts of the menu that are tried on the preview (issue 427): one of them stays. */
-export type HomeLayout = "list" | "ways" | "plate";
-
-export const HOME_LAYOUTS: { key: HomeLayout; name: string }[] = [
-  { key: "list", name: "A: one list" },
-  { key: "ways", name: "B: ways on top" },
-  { key: "plate", name: "C: menu plate" }
-];
-
-/** The layout asked for in the address (?menu=ways), or the first. */
-export function homeLayout(search: string): HomeLayout {
-  const asked = new URLSearchParams(search).get("menu");
-  return HOME_LAYOUTS.find(({ key }) => key === asked)?.key ?? "list";
-}

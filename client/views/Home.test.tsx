@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { Api } from "../hooks/useApiConnection";
 import Home from "./Home";
-import { homeLayout } from "./homeMenu";
 
 const api = (connected: boolean): Api => ({
   connected,
@@ -54,12 +53,5 @@ describe("the front page", () => {
     // Learn to play and Weapons are passed while they cannot be chosen
     fireEvent.keyDown(window, { key: "ArrowDown" });
     expect(screen.getByRole("link", { name: "Settings" })).toHaveFocus();
-  });
-
-  it("takes the layout of the menu that is tried from the address", () => {
-    expect(homeLayout("")).toBe("list");
-    expect(homeLayout("?menu=ways")).toBe("ways");
-    expect(homeLayout("?menu=plate")).toBe("plate");
-    expect(homeLayout("?menu=nonsense")).toBe("list");
   });
 });
