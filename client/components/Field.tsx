@@ -2006,8 +2006,16 @@ export function traceLines<P extends { x: number; y: number; gap?: boolean }>(po
   return lines;
 }
 
-export function tracePoints(trace: Pick<Trace, "points" | "told">, flying: { x: number; y: number } | undefined) {
-  if (!flying) return trace.points;
+/**
+ * The points a trace is drawn through now. While its projectile flies, the trace reaches to where the projectile is
+ * drawn, between the places it was told at. Once it has landed (a roller that rolls, a digger that digs) the trace
+ * stays where it came down: the server tells no more places of it, and the line must not follow it along the ground.
+ */
+export function tracePoints(
+  trace: Pick<Trace, "points" | "told">,
+  flying: { x: number; y: number; landed?: true } | undefined
+) {
+  if (!flying || flying.landed) return trace.points;
   const told = trace.told;
   if (told && trace.points.length > told.length) {
     // The arc of a thrown bomb: as much of it as the bomb has behind it

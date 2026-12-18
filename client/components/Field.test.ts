@@ -467,6 +467,11 @@ describe("tracePoints", () => {
   it("is all the places that were told once the projectile is gone", () => {
     expect(tracePoints({ points }, undefined)).toEqual(points);
   });
+
+  it("stays where the projectile came down while it rolls, digs or spills on the ground", () => {
+    // A roller rolls on from the last place it was told at in the air: the trace does not follow it (issue 434)
+    expect(tracePoints({ points }, { x: 220, y: 190, landed: true })).toEqual(points);
+  });
 });
 
 describe("the trace of a bomb that a weapon threw", () => {
