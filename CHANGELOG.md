@@ -12,6 +12,17 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.127.0 – 2026-12-18
+
+### Added
+
+- A Settings page, opened from the front page, sets the music, the effects, the flight sounds, the volume, the look and the graphics of this device, the same settings as in the System menu of a game.
+- The front page menu can be gone through with the arrow keys of a keyboard or the remote of a TV, and Enter chooses.
+
+### Changed
+
+- The front page has one menu, one entry under another: the ways to play, then Settings and What's new, with places kept for Learn to play and the weapons.
+
 ## 0.126.0 – 2026-12-18
 
 ### Added
