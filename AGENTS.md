@@ -9,7 +9,7 @@ SCORCH is a browser game after the original Scorched Earth 1.5: hotseat (a big s
 - `client/` – the frontend: React, built with Vite into a static site. The field is drawn on a canvas.
 - `server/` – the backend: Express and one WebSocket (`ws`). The server is authoritative, the rooms are in memory.
 - `shared/` – the protocol, the weapons, the accessories, the economy and the simulation (`shared/sim`).
-- `docs/` – `PLAN.md` (the plan and what is done), `PROTOCOL.md`, `ORIGINAL.md`, `ONLINE.md`.
+- `docs/` – `PLAN.md` (what the game is and how it is built), `PROTOCOL.md`, `ORIGINAL.md`, `ONLINE.md`, and the screenshots of the README (`docs/screenshots`, taken by `tools/screenshots/take.mjs`).
 - `CHANGELOG.md` – what changed in each version. The game shows it on the page "What's new".
 
 ## Checks
@@ -34,7 +34,7 @@ npm test
 - **The simulation is deterministic.** What is random in `shared/sim` comes from the random generator that is passed in, never from `Math.random`.
 - **The protocol has a version** (`PROTOCOL_VERSION` in `shared/protocol.ts`), and `shared/protocol.test.ts` has a fingerprint for each version. When the messages change and the current version is already in `main`, raise the version and add its fingerprint; `docs/PROTOCOL.md` changes with it. The frontend and the backend are deployed separately, and a client and a server of different versions do not play together: say so in the description of the change.
 - **Balance is not changed by the way.** How much a weapon damages, costs or reaches changes only when that is the task. A change to how something looks or is timed must not change what it does.
-- **The docs follow the code.** A feature that is done is marked in `docs/PLAN.md`, and `README.md` tells how the project is used.
+- **The docs follow the code.** A feature that is done is marked in `docs/PLAN.md`, and `README.md` tells how the project is used. Nothing planned is described as done.
 - Comments tell why, in the plain style of the comments already there.
 
 ## Tasks

@@ -2,26 +2,24 @@
 
 How the clients and the server talk to each other. The types of the messages and the limits are in [`shared/protocol.ts`](../shared/protocol.ts), which both sides import; this document tells how they are used and why.
 
-Status: everything up to "Later" is implemented (protocol version 6): the rooms (creating one, joining it with the QR code, the lobby, returning after a lost connection), the playing field, turning the turret, firing in the classic and the live mode, damage, rounds, the end of a game and the speech bubbles.
-
-The scope is the first playable slice of [PLAN.md](PLAN.md): a hotseat room, joining with the QR code, tanks on the screen, turning the turret and the speech bubbles. Firing, the shop and online rooms are sketched at the end, so that this design leaves room for them.
+Status: implemented, protocol version 50 (`PROTOCOL_VERSION`): hotseat and online rooms, the lobby, playing again, returning after a lost connection, the playing field, the three ways of taking turns, the whole arsenal and the accessories, the shop, teams and the speech bubbles. The single player game uses no connection: it runs the rules of the server in the browser. What is still only planned is under "Later". Notes such as "added in version 21" tell when a part of the protocol came.
 
 ## Principles
 
-- **One WebSocket per device**, at `/ws`. Everything goes through it: there is no HTTP API besides the health check.
+- **One WebSocket per device**, at `/ws`. Everything goes through it: there is no HTTP API besides the health check (`/health`) and `/robots.txt`. A connection to another path, or from an origin that is not in `ALLOWED_ORIGINS`, is refused with HTTP 403.
 - **JSON messages with a `type`.** They are small and easy to read while the game is being built. A binary format for the snapshots of a round is a later optimisation, if it is needed.
 - **The server owns the state.** A client sends what the player wants to do, the server decides what happens and tells everyone.
-- **Nothing a client sends is trusted.** Every message is checked with `isClientMessage` before it is looked at. A message from a client is at most 1024 bytes.
+- **Nothing a client sends is trusted.** Every message is checked with `isClientMessage` before it is looked at. A message from a client is at most 1024 bytes; a longer one closes the connection.
 - **The state of a room is sent whole**, not as changes. It is small (at most ten players) and changes rarely, and a whole state cannot get out of step.
 - **Only those who show the playing field get the messages about it.** A controller shows no field, so it is not sent the terrain or the aims of the others.
 
 ## Who is who
 
-| Role       | Device              | Opens                                        | Sees                               |
-| ---------- | ------------------- | -------------------------------------------- | ---------------------------------- |
-| Screen     | A TV, a laptop      | `#/screen/<room>`                            | The playing field, the QR code     |
-| Controller | A phone, a tablet   | `#/join/<token>`, then `#/controller/<room>` | The controls of its own tank       |
-| Player     | Any (online, later) | `#/play/<room>`                              | The playing field and the controls |
+| Role       | Device            | Opens                                        | Sees                               |
+| ---------- | ----------------- | -------------------------------------------- | ---------------------------------- |
+| Screen     | A TV, a laptop    | `#/screen/<room>`                            | The playing field, the QR code     |
+| Controller | A phone, a tablet | `#/join/<token>`, then `#/controller/<room>` | The controls of its own tank       |
+| Player     | Any (online)      | `#/play/<room>`                              | The playing field and the controls |
 
 A connection has at most one role in one room at a time. The screen is the host of a hotseat room: it starts the game, changes the settings and removes players.
 
@@ -44,11 +42,13 @@ Six characters are 887 million codes, and a private online room is behind its co
 
 ```
 client                              server
-  │ ── /ws?protocol=2 ────────────────▶ │
+  │ ── /ws?protocol=50 ───────────────▶ │
   │ ◀──────── hello { protocol } ────── │
   │ ── ping ──────────────────────────▶ │   every 25 s
   │ ◀──────────────────────── pong ──── │
 ```
+
+If no `pong` comes in 10 seconds, the client closes the connection and connects again after 1, 2, 5 and 10 seconds, and then every 15 seconds (`client/api/connection.ts`). The server also pings every connection at the level of the WebSocket every 30 seconds, and closes one that does not answer.
 
 **When the server is updated.** The rooms are in the memory of the server alone, so a new deploy ends every game in progress. When Render stops the old server (with SIGTERM), it closes every connection with the code 1012, "Service Restart" of RFC 6455 (`RESTART_CLOSE_CODE`), before it exits. The client connects again, to the new server, and its room is not there (`no-room`): having been closed with 1012, it says "The server was updated, and this game could not be kept." instead of only that the game has ended. The server does not wait for the games to end: they last much longer than Render waits.
 
@@ -87,9 +87,9 @@ The affected player receives `energy` and field viewers receive updated tanks in
 
 A client and a server talk only if they have the same version of the protocol (`PROTOCOL_VERSION`). The two are deployed separately, and the previews of pull requests use the production server, so they do meet each other in different versions.
 
-- The client tells its version in the address it connects to: `/ws?protocol=2`.
+- The client tells its version in the address it connects to: `/ws?protocol=<PROTOCOL_VERSION>`, e.g. `/ws?protocol=50`.
 - The server tells its version in the greeting: `hello { protocol }`.
-- **The server** greets a client of another version (or one that does not tell its version), so that the client learns the version of the server, and answers its pings. Everything else it sends is refused with the error `wrong-version`, and nothing is done.
+- **The server** greets a client of another version (or one that does not tell its version), so that the client learns the version of the server, and answers its pings. Everything else it sends is refused with the error `wrong-version` (or `bad-message`, when it is not a message of this version at all), and nothing is done.
 - **The client** sends nothing before the greeting, and nothing at all if the version of the greeting is not its own. To the views this is the same as having no connection. The page tells which way it is: if the server is older, it is being updated, and the game goes on by itself when the server comes back with the right version; if the server is newer, the page is an old one and offers to reload itself.
 
 **The version is raised by one whenever the protocol changes**: a message, a field, a limit, or what a message means. A test (`shared/protocol.test.ts`) keeps a fingerprint of the messages, the limits and the checks of each version, and fails when they change without the version being raised. It cannot see a change that is only in what the server does with a message: for those the version is raised by hand.
@@ -110,7 +110,7 @@ screen                              server
 
 The screen stores the host key, moves to `#/screen/<room>` and draws the QR code of `<address of the site>#/join/<token>`.
 
-When the screen is opened again at `#/screen/<room>` (a reload, a lost connection), it sends `host { room, hostKey }` and gets the same three answers. Without the right key the answer is the error `no-session`, and the screen offers to create a new room.
+When the screen is opened again at `#/screen/<room>` (a reload, a lost connection), it sends `host { room, hostKey }` and gets the same answers, and the `field` when a game is on. Without the right key the answer is the error `no-session`, and the screen offers to create a new room.
 
 ### A controller joins
 
@@ -122,13 +122,13 @@ controller                          server                          screen
 ```
 
 - The name is 1–16 characters. If it is taken in the room, the server adds a number to it ("Sprig 2") instead of refusing.
-- `id` is the number of the player in the room, from 0, in the order of joining. It picks the colour of the tank from a fixed palette, as in the original.
+- `id` is the number of the player in the room: the lowest number from 0 that no player of the room has, so a new player takes the colour of one who left. It picks the colour of the tank from a fixed palette, as in the original.
 - The controller stores the player key and moves to `#/controller/<room>`, so that a reload of the page does not depend on a token that has gone stale.
 - Every player has a team (`players[].team`, 0 or 1), which means something only when the room is set to teams (see "Teams"). `join` can tell it (`team`, optional): the player is put in that team while it has less than half of the places of the room, and in the other one after that. Without it the player is put in the smaller of the two teams, in 0 when they are as large.
 
 When the controller is opened again, or its connection returns, it sends `resume { room, playerKey }` and gets `joined` and `room` again. If the room is gone the answer is `no-room`; if the key is not of a player of the room (e.g. the player was removed), `no-session`. In both cases the controller asks the player to scan the QR code.
 
-**A device is one player.** The server knows a device by its player key, and what the player chose before the game (the name, later the tank and the equipment) is kept on the server with the player, not on the device. A device that opens the address of the QR code first asks whether it already is a player of that room: `rejoin { token, playerKey }`, with the key it got last. If it is, the answer is `joined` for the player it is, and the device is not asked for a name; if not, the error `no-session`, and the device shows the form for joining as a new player. So the same device cannot be in a game twice or under another name. A player who wants to change something leaves the game and joins again.
+**A device is one player.** The server knows a device by its player key, and what the player chose before the game (the name, the tank and the team) is kept on the server with the player, not on the device. A device that opens the address of the QR code first asks whether it already is a player of that room: `rejoin { token, playerKey }`, with the key it got last. If it is, the answer is `joined` for the player it is, and the device is not asked for a name; if not, the error `no-session`, and the device shows the form for joining as a new player. So the same device cannot be in a game twice or under another name. A player who wants to change something leaves the game and joins again.
 
 **Nobody new joins once the game has started.** A `join` after that is refused with `wrong-phase`, during a round and in the shop between two rounds alike, and the screen does not show the QR code then. The one exception is the time to play again after a hotseat game (see "Playing again"), when new players join the next game. Those who are players return with `resume` or `rejoin` at any time. The front page of the site offers a device a way back to the game it was last in, for when its page was closed.
 
@@ -149,8 +149,6 @@ The state of the room (`RoomState`) is sent to everyone in the room whenever it 
 | Controller | `team { team }`         | In the lobby  | The player chooses its team, 0 or 1 (see "Teams"). The state of the room tells it to everyone. Refused with `wrong-phase` once the game has started, and with `not-allowed` from one who is not a player or when the teams would not be even after it.                                                                                                                                                                                                                                                               |
 
 The game also starts by itself when the room becomes full.
-
-Joining is open again between the rounds, once the game has rounds.
 
 ### Playing again
 
@@ -177,7 +175,7 @@ During the same time new players can join the next game, from the QR code and th
 - **A controller**: the player stays in the room with `connected: false`, and the tank stays on the field. `resume` brings the player back. The others see the player as disconnected, not as gone: only the screen removing the player, or the player leaving, takes the player out of the game.
 - **The screen**: the room stays, with `screen: false`. The controllers show that the screen is away. `host` brings it back. A room without a screen is removed after five minutes, and with it the keys of its players. The controllers that are connected get the error `no-room`.
 
-**A device that returns is told everything it needs.** After `host` or `resume` the server sends the whole of what that role shows, not only what has changed since: a device that returns may have missed anything, or may be a page that was just reloaded and knows nothing. Today that is the state of the room, for the screen also the join token and the playing field as it is now with the aims of all the tanks, and for a controller the aim of its own tank, how long it still reloads, its energy and its weapons. Each later feature adds its part to this: the playing field for those who show it, and for a player its own aim, energy, money, inventory, turn and reload. Every such addition gets a test that returns in the middle of it (see PLAN.md, Testing).
+**A device that returns is told everything it needs.** After `host` or `resume` the server sends the whole of what that role shows, not only what has changed since: a device that returns may have missed anything, or may be a page that was just reloaded and knows nothing. That is the state of the room, for the screen also the join token and the playing field as it is now with the aims of all the tanks, for a controller the aim of its own tank, how long it still reloads, its energy and its weapons, and for an online player also the code of the room and the `field`. Every such addition gets a test that returns in the middle of it (see PLAN.md, Testing).
 
 ## An online room
 
@@ -197,23 +195,23 @@ player                                server
 - **The lobby is open for five minutes** (`LOBBY_TIME`). The state of the room tells how long is left (`startsIn`, in milliseconds; null outside the lobby and in a hotseat room), and so does each room of the list. When the time is out, the game starts by itself with those who are there; if they are fewer than two, the room is closed, and its player is told `no-room`. The host can start the game sooner, and a room that is full starts at once. After a game, a new lobby has a new five minutes. **Play again** uses the existing `lobby` message and follows it with `start` when enough players remain. A full room starts automatically. The same room, token, host, settings, and remaining player sessions carry over.
 - **The link.** The address `#/join/<code>` is the link to the room, and the code can also be typed. Every player of the room is told the code, at first and on return.
 - **Joining** is the same `join { token, name }` as in hotseat, and only in the lobby. The page of a player is `#/play/<room>`. A player chooses its team with `team`, as in hotseat.
-- **The list of public games.** `list` is answered with `rooms { rooms }`: the public rooms that are in the lobby and not full, each with its `room`, `token`, the name of its `host`, the number of its `players` and its `settings`. Those with the most players come first, as they are the nearest to starting, and the older of two with as many. A room that is full has started, and is not in the list. The front page can show only the games of one way of taking turns. The front page asks for it every five seconds while it is shown. A private room is never in the list.
+- **The list of public games.** `list` is answered with `rooms { rooms }`: the public rooms that are in the lobby and not full, each with its `room`, `token`, the name of its `host`, the number of its `players`, its `settings`, and `startsIn`, how long its lobby is still open. Those with the most players come first, as they are the nearest to starting, and the older of two with as many. A room that is full has started, and is not in the list. The page of the online games (`#/online`) can show only the games of one way of taking turns, and asks for the list every five seconds while it is shown. A private room is never in the list.
 - **Every player shows the field.** What goes to the screen of a hotseat room (`field`, `shots`, `explode`, `terrain`, the `aim` of the others, `say`) goes to every connected player of an online room. A player's own `aim` is not sent back to it. A player who returns gets the whole `field` as it is, with what a controller gets.
 - **When the host goes.** A host that leaves is replaced at once, and one that loses its connection after ten seconds (`HOST_GRACE`) unless it has come back: the player who has been in the room the longest becomes the host, one who is connected if there is one. The one who was the host stays a player.
 - **When players go.** The game goes on to its end with those who are left, also with one. When the last player leaves, the room is removed. A room that nobody is connected to is kept for five minutes, as a hotseat room without its screen.
 
-## Playing: the first slice
+## Playing
 
 ### The field
 
-The server sends the playing field to the screen when the game starts, when the screen returns in the middle of it, and when the tanks on it change (a player leaves or is removed):
+The server sends the playing field to those who show it (the screen, or every player of an online room) at the start of each round, when one of them returns in the middle of it, and when the tanks on it change (a player leaves or is removed):
 
 ```
 field { field: { width, height, terrain, tanks } }
 ```
 
 - The field is `width` × `height` pixels as the `field` tells, the origin in the top left corner: 1280 × 720 unless the room is set to another size (`settings.fieldSize`, below).
-- `terrain` is the dirt column by column: each column is a list of pairs of y coordinates, dirt from the first (inclusive) to the second (exclusive). This is already the format of the bitmap terrain of PLAN.md, which has tunnels and dirt in the air; in the first slice each column has one pair. The terrain of a round is about 12 kB as JSON.
+- `terrain` is the dirt column by column: each column is a list of pairs of y coordinates, dirt from the first (inclusive) to the second (exclusive). This is the format of the bitmap terrain of PLAN.md: a column has one pair or more, as tunnels, dirt in the air and the ceiling of the Cavern make more. The terrain of a round is about 12 kB as JSON.
 - `tanks` has the place and the aim of each tank. The server places the tanks evenly across the field.
 
 The terrain is sent, not generated on each client from a seed, so that the clients do not have to calculate it exactly alike.
@@ -226,11 +224,11 @@ controller                          server                          screen
 ```
 
 - The angle is a whole number of degrees: 0 points right, 90 straight up and 180 left. The original shows 0–90 and a direction; one number from 0 to 180 is the same thing and simpler to send.
-- The power is a whole number from 0 to 1000. Later the maximum of a tank is ten times its energy, and the server clamps the power to it.
+- The power is a whole number from 0 to 1000. The maximum of a tank is ten times its energy, and the server clamps the power to it.
 - A message has the angle, the power or both; what is left out stays as it was.
 - The controller shows its own aim at once and does not wait for the server. It sends at most one `aim` every 50 ms (`AIM_INTERVAL`), always the latest value, so dragging a dial does not flood the connection.
 - The server stores the aim and passes it on to those who show the field, not back to the controller.
-- The server sends an `aim` to a controller only when the controller cannot know the aim of its tank: when the tank is made (the game starts) and when the controller returns with `resume` or `rejoin`. A controller never gets the aims of the other tanks.
+- The server sends an `aim` to a controller only when the controller cannot know the aim of its tank: at the start of each round, when the controller returns with `resume` or `rejoin`, and when Ballistic Guidance sets the power (see "Guidance"). A controller never gets the aims of the other tanks.
 - An `aim` before the game has started is refused with `wrong-phase`.
 
 This is the first input that has to feel immediate, so it is the test of the whole chain: phone → server in Frankfurt → TV. The goal is that the turret on the TV follows the thumb with no delay that the player notices (under about 100 ms).
@@ -267,10 +265,18 @@ controller                          server                          screen
 - With `settings.changingWind` on (Changing Wind of the original, off by default), the wind moves by -5 to 5 whenever the air has cleared after a shot: after every turn in the classic mode, after every volley in the synchronous mode, and in the live mode whenever nothing is flying. The new wind comes in the state of the room.
 - The wind pushes everything in the air sideways, as measured from the original (`WIND_PER_UNIT` in `shared/sim/shots.ts`): a wind of 400 pushes as hard as gravity pulls.
 
-### Walls
+### Settings of the field
 
 - `settings.suspendDirt` (Suspend Dirt of the original, 0–100, 0 by default) is the chance in per cent that the dirt an explosion leaves with nothing under it stays hanging in the air. The server decides it for each explosion: when the dirt falls, the `terrain` message ends with `settle`, and when it hangs there is no `settle` in it. Those who show the field only make the changes they are told. A tank falls to the dirt below it; dirt that hangs above it is not ground. At 0 all dirt always falls.
 - `settings.walls` tells what the edges of the field do to a projectile (Effect of Walls of the original): `none` (the default, as in the original), `concrete`, `padded`, `rubber`, `spring`, `wraparound`, `random` or `erratic`. The walls in effect, which are never `random` or `erratic`, are in the `field` and in the state of the room (`walls`, `none` outside a round), and everyone draws the edge of the field in their colour, as the original does. The concrete, padded, spring, random and erratic walls and the `walls` of the state were added in version 22 of the protocol.
+  - **None**: a projectile flies out. Past a side it is followed for a while and then gone; above the field it comes back down.
+  - **Concrete**: a projectile goes off where it reaches a side or the top of the field. A roller, a digger and a sandhog go off there as they are. A roller goes off at the edge.
+  - **Padded**: the sides and the top throw a projectile back slower than it came. A roller turns back at the edge.
+  - **Rubber**: the sides and the top of the field throw a projectile back as fast as it came. A roller turns back at the edge.
+  - **Spring**: the sides and the top throw a projectile back faster than it came. A roller turns back at the edge.
+  - **Wraparound**: what leaves from one side comes in from the other, at the same height and speed. The top is open. A roller rolls on from the other side.
+  - **Random**: walls are drawn at the start of each round, any of the six as often. **Erratic**: walls are drawn at the start of each round and again whenever the air has cleared after a shot, as the original does before each shot; the new walls come in the state of the room. They are drawn from the random generator of the round, so the server decides them for everyone.
+  - How fast Padded and Spring walls throw a projectile back is in `WALL_BOUNCE` (`shared/sim/shots.ts`, measured from the original: docs/ORIGINAL.md, "Walls").
 - `settings.fieldSize` is the size of the playing field: `small` (640 × 360), `medium` (960 × 540), `large` (1280 × 720, the default) or `huge` (1600 × 900), which is half, three quarters, one and one and a quarter of the large field in both directions (`FIELD_SCALES` in `shared/sim/field.ts`). The field of a round is made for the size, and its `width` and `height` tell it: those who show the field draw it by them and scale it to their screen. Nothing else follows the size: the tanks, the explosions, the speeds and the wind are the same in pixels on every field. Added in version 43 of the protocol.
 - `settings.scale` is the size of the explosions (Scale of the original): `normal` (the default), `medium` or `large`, which make every explosion twice or three times as large, crater and all. It is also in the `field`, and the radius of each `explode` is the one it has at that size. Added in version 21 of the protocol.
 - `settings.tunnelling` (Tunneling of the original, on by default) makes a projectile that lands in the dirt burrow into it before it explodes, as measured from the original: a Missile, a Nuke, a MIRV, a Leap Frog, a Funky Bomb and the Riot Bombs. It is also in the `field` (`tunnelling`; off when it is not told), and those who show the field simulate the flight with it. Added in version 26 of the protocol.
@@ -281,14 +287,6 @@ controller                          server                          screen
 - `settings.viscosity` (Air Viscosity of the original, 0–20, 0 by default) slows down everything that flies, as measured from the original: each step of the original the speed is divided by 1 + viscosity / 36. It is also in the `field` (`viscosity`; 0 when it is not told), and those who show the field simulate the flight with it. Added in version 27 of the protocol.
 - `settings.gravity` (Gravity of the original, 0.2 by default) is how hard gravity pulls what flies, as the number of the original: one of 0.05, 0.1, 0.2, 0.3, 0.5, 1, 2, 5 and 10 (`GRAVITIES`). It is also in the `field` (`gravity`; 0.2 when it is not told), and those who show the field simulate the flight with it. Added in version 28 of the protocol.
 - `settings.borders` (Borders Extend of the original, 0–10000, 75 by default) is how far past the sides of the field a projectile is followed before it counts as a miss, in pixels of the original. It is also in the `field` (`borders`; 75 when it is not told), and those who show the field simulate the flight with it. Added in version 29 of the protocol.
-- **None**: a projectile flies out. Past a side it is followed for a while and then gone; above the field it comes back down.
-- **Concrete**: a projectile goes off where it reaches a side or the top of the field. A roller, a digger and a sandhog go off there as they are. A roller goes off at the edge.
-- **Padded**: the sides and the top throw a projectile back slower than it came. A roller turns back at the edge.
-- **Rubber**: the sides and the top of the field throw a projectile back as fast as it came. A roller turns back at the edge.
-- **Spring**: the sides and the top throw a projectile back faster than it came. A roller turns back at the edge.
-- **Wraparound**: what leaves from one side comes in from the other, at the same height and speed. The top is open. A roller rolls on from the other side.
-- **Random**: walls are drawn at the start of each round, any of the six as often. **Erratic**: walls are drawn at the start of each round and again whenever the air has cleared after a shot, as the original does before each shot; the new walls come in the state of the room. They are drawn from the random generator of the round, so the server decides them for everyone.
-- How fast Padded and Spring walls throw a projectile back is in `WALL_BOUNCE` (`shared/sim/shots.ts`, measured from the original: docs/ORIGINAL.md, "Walls").
 
 ### Weapons
 
@@ -365,7 +363,6 @@ controller                          server                          those who sh
 - **A shield** is put up with `use { item: "shield" }` or `"heavy-shield"`, in place of the one the tank may have had. It takes the damage that the explosions of the shots of others would do to the tank, until it has taken as much as it can (100 for a Shield, 200 for a Heavy Shield: our own numbers). It does not protect from the tank's own shots or from a fall, and it is gone when the round ends. Damage to a shield pays the one who did it as damage to the tank would.
 - **A Force Shield** (`"force-shield"`, 150) is a shield that also deflects: a tank that has one has `deflects: true` among its fields, and those who show the field draw its shield in purple. A projectile of another player that flies into it from outside bounces off it, a little slower and always away to a side, and the shield loses 30 of itself; the tank's own shots go out through it. The server tells the owner of the shield what is left of it with `energy`, and those who show the field with a `terrain`. It takes the damage of explosions as the other shields do, and nothing bounces once it is used up.
 - **A Mag Deflector** (`"mag-deflector"`, 50) and **a Super Mag** (`"super-mag"`, 200) are shields that repel: a tank that has one has `repels`, how hard it pushes as a multiple of gravity (1.6 and 2.6), and they are drawn in blue and in gold. A projectile of another player that is above the tank, within 70 pixels to either side and 220 up, is pushed upwards and on the way it is going, the harder the nearer it is: one that would have come down on the tank flies over it. The shield loses 10 of itself for each projectile it pushes. A tank with a Super Mag also has `laserproof: true`: a Laser does nothing to it while the shield is up. Both take the damage of explosions as the other shields do.
-- A player of an online game is not sent its own `aim` back: its page shows the turret of its own tank from its own controls at once, on anyone's turn.
 - **A parachute** is not used: one opens by itself when the tank falls far enough to lose more of its energy than the safety threshold of the player, and takes all the damage of that fall. A player sets its parachutes with `parachutes { deployed?, threshold? }`: deployed (the default) or passive, with which none opens, and the safety threshold from 1 to 100 (5 by default), as in the Tank Control Panel of the original. It is sent during a round, in the classic mode on the player's own turn before the shot, as `use` is; it is refused with `wrong-phase`, `destroyed` or `not-your-turn` otherwise. It is answered with `weapons`, which always has `parachutes { deployed, threshold }`. The setting stays for the rest of the game. Added in version 34 of the protocol. Those who show the field are told of a parachute that opens in the `terrain` that brings the tank down: its `parachutes` is a list of the ids of the tanks whose parachute opened with that change, and it is left out when none did. Such a tank is drawn coming down under a parachute to where it now is, at a steady speed and in twice the time of a fall without one, and the server keeps the turn open for as long. Added in version 35 of the protocol.
 - `retreat` (no fields) takes the tank of the player out of the round, as the `r` of the original: it has no energy left and blows up a moment later as any destroyed tank does, nobody is paid for it and the player loses nothing. The player is sent `energy`, and those who show the field the tanks (a `terrain` with no changes). In the classic mode it is sent on the player's own turn before the shot, and the turn passes; in the live mode at any time. It is refused with `wrong-phase` outside a round, `destroyed` for a tank that is gone and `not-your-turn`. Added in version 36 of the protocol.
 - `massKill` (no fields) is sent by the host of the room (the screen of a hotseat room, the host of an online one) during a round: every tank that is left is destroyed, and each of their players is paid an even share, rounded down, of what the last one left would have got for surviving. The round ends with no winner (`roundOver` with `winner: null`) when the explosions are over. It is refused with `not-allowed` from anyone else and `wrong-phase` outside a round. Added in version 36 of the protocol.
@@ -492,7 +489,7 @@ controller                          server                          screen
 
 ## Errors
 
-When the server refuses something, it answers `error { code, re }`, where `re` is the type of the message that was refused. An error that is not an answer to a message (`replaced`, a removed player, a removed room) has no `re`.
+When the server refuses something, it answers `error { code, re }`, where `re` is the type of the message that was refused. An error that is not an answer to one message (`replaced`, `left-out`, a removed player or room, too many messages), and `bad-message`, have no `re`.
 
 | Code             | Meaning                                                                                                                                                                                                                                                             |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -504,7 +501,7 @@ When the server refuses something, it answers `error { code, re }`, where `re` i
 | `no-session`     | The key does not open the room.                                                                                                                                                                                                                                     |
 | `room-full`      | The room has its maximum number of players.                                                                                                                                                                                                                         |
 | `busy`           | The server has as many games as it takes: in all (200), online (50), or from this address (5, of which one online).                                                                                                                                                 |
-| `bad-name`       | The name was refused (the word filter, later).                                                                                                                                                                                                                      |
+| `bad-name`       | Not sent yet: kept for a word filter of names.                                                                                                                                                                                                                      |
 | `not-allowed`    | The client is not in a room, or its role may not do this.                                                                                                                                                                                                           |
 | `wrong-phase`    | The room is not in a phase where this can be done, e.g. joining a game that has started.                                                                                                                                                                            |
 | `reloading`      | The tank is still reloading after its last shot.                                                                                                                                                                                                                    |
@@ -515,6 +512,7 @@ When the server refuses something, it answers `error { code, re }`, where `re` i
 | `not-your-turn`  | In the classic mode: it is not the turn of the player, or the player has already fired on this turn. In the synchronous mode: the player is ready, or the shots are in the air. In the Auto Defense turn: firing, or the player is not an owner who is still in it. |
 | `rate-limited`   | Too many messages.                                                                                                                                                                                                                                                  |
 | `replaced`       | Another connection took over this screen or player. The connection is closed.                                                                                                                                                                                       |
+| `left-out`       | The next hotseat game started without this player, who did not choose to play again. Its key no longer works.                                                                                                                                                       |
 
 A connection that sends more than 40 messages within a second gets `rate-limited` once, and the extra messages are dropped.
 
@@ -524,20 +522,7 @@ One address can have 60 connections at a time; more are refused before they are 
 
 ## Later
 
-Sketched only, to check that the design above has room for them. They are designed properly when their phase comes.
+Not built:
 
-- **The live mode** (phase 2): the same `aim` and `fire`; the server answers a `fire` during a reload with an error and tells each player when its reload ends.
-
-### More kinds of projectiles and changes
-
-The same messages carry the rest of the arsenal, because what a weapon does is code in `shared/sim`, not a message:
-
-- A projectile gets more states: burrowing (the Diggers and the Sandhogs, tunnelling).
-- More changes to the terrain: carve or add a wedge (Riot Charge, Dirt Charge). Weapons that change the terrain bit by bit (Liquid Dirt, Napalm, the Diggers) send a run of small changes.
-- More events: a tank that starts to fall, damage from the fall. The effects and the sounds are played from the events.
-- A checksum of the terrain now and then, as a safeguard: a screen whose terrain differs asks for the whole `field` again.
-- Wind, air viscosity, gravity and the walls only affect the calculation on the server.
-
-## Open questions
-
-1. **Who may use the speech bubbles?** PLAN.md says the dead. In this slice nobody dies, so everyone can. Whether the living keep them when the game has deaths is a rule of the server, not of the protocol.
+- A checksum of the terrain now and then, as a safeguard: a screen whose terrain differs would ask for the whole `field` again. The terrains have not been seen to differ so far.
+- A binary format for the snapshots of a round, if JSON turns out to be too large.

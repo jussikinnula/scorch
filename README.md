@@ -1,36 +1,92 @@
 # SCORCH
 
-An artillery game for people only, after the original Scorched Earth: played from a shared big screen with phones as controllers ("hotseat"), or over the network ("online").
+An artillery game in the browser, after the original Scorched Earth 1.5: tanks on a landscape that is blown apart and piles up, wind, the whole arsenal of the original, money and a shop between the rounds. Play it at [scorch.mobile](https://scorch.mobile). It needs no installing and no account.
 
-There is no game yet. What works: a screen creates a hotseat room, phones join it by scanning a QR code or typing its six-character code on the front page, and when the game is started the screen shows a terrain with a tank for each player, whose turret and power the player sets on the phone. The game is played in turns (classic), all at once (live), or so that everyone sets a shot and the shots go off at the same time (synchronous). A player can fire: the shot flies, explodes, leaves a crater and damages the tanks near it. When one tank is left the round ends and a new one starts, and after the last round of the game the final standings are shown. In a hotseat game each phone then has Play again for 30 seconds, and the next game starts with those who chose it, in the same room; new players can join it during that time from the QR code on the results. The land of a round is made from the Bumpiness, Slope and Flatten Peaks of the original, which are settings of a game, or drawn for each round with Random Land. Under the Cavern sky a ceiling of dirt hangs over the field, and some rounds have a scanned mountain of rock, ice or snow, as often as the game is set to. A game can be played in teams (Standard, Corporate or Vicious, as in the original): the players choose their team in the lobby. A player can also write a short text, which is shown in a speech bubble above the tank, and with the setting Talking Tanks the tanks say lines of their own when they fire and when they are destroyed. The plan is in [docs/PLAN.md](docs/PLAN.md), the messages between the frontend and the backend are in [docs/PROTOCOL.md](docs/PROTOCOL.md), and what the original game can do is in [docs/ORIGINAL.md](docs/ORIGINAL.md).
+![A hotseat game on the big screen](docs/screenshots/hotseat-round.jpg)
 
-## Usage
+## Three ways to play
+
+- **Hotseat**: one big screen (a TV, a laptop, a projector) shows the field, and 2 to 10 players join with their phones by scanning its QR code or typing its six-character code on the front page. The phones are the controllers. The big screen can be cast to a TV with Chromecast or Google TV (see "Casting the big screen to a TV").
+- **Online**: everyone plays on a device of their own, which shows both the field and the controls. A game is public (in the list of online games) or private (joined with its link or code).
+- **Single player**: against computer tanks, from Moron to Cyborg as in the original. It runs in the browser alone, with no connection to the server.
+
+| Hotseat lobby                                                      | Hotseat phone                                                  | Online on a phone held sideways                                 |
+| ------------------------------------------------------------------ | -------------------------------------------------------------- | --------------------------------------------------------------- |
+| ![The lobby of a hotseat game](docs/screenshots/hotseat-lobby.jpg) | ![A phone as a controller](docs/screenshots/hotseat-phone.jpg) | ![An online game on a phone](docs/screenshots/online-phone.jpg) |
+
+| Online on a desktop                                                 | Single player                                                               |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| ![An online game on a desktop](docs/screenshots/online-desktop.jpg) | ![Single player against computer tanks](docs/screenshots/single-player.jpg) |
+
+In every way of playing the turns go one at a time (classic), all at once with a reload time for each weapon (live), or so that everyone sets a shot and the shots go off together (synchronous). The settings of a game are those of the menus of the original, in the same groups: the economy, the physics, the land, the walls, the skies, teams and the rest. Talking Tanks, the lines the tanks say by themselves, are in single player only. The graphics, the sounds, the music and the texts are SCORCH's own, and nothing is copied from the files of the original; only the small icons of the weapons follow those of the shop of the original, cell by cell, drawn again as sharp shapes. What is measured from the original and what is our own is written down in [docs/ORIGINAL.md](docs/ORIGINAL.md).
+
+What is not in the game, on purpose: computer players in hotseat and online games (only single player has them), accounts, and saving a game. What is still to be done is in the [issues](https://github.com/jussikinnula/scorch/issues); those labelled `1.0.0` are what is left for the first release for everyone.
+
+<!-- To be added when they are ready: the visual reference of the weapons and accessories (#415), the tutorial (#414), and the graphics quality modes with their measured performance (#413). -->
+
+## Running it
+
+It needs Node 22 and npm 10 (the exact version is in `.node-version`).
+
+```
+npm ci
+npm run dev
+```
+
+This starts the backend and the Vite development server of the frontend: open [http://localhost:4100](http://localhost:4100). The backend is at [http://localhost:4101](http://localhost:4101) (its health check is `/health`). Single player works without the backend, from the frontend alone.
 
 - `npm run dev` = starts the backend and the Vite development server (frontend) -> [http://localhost:4100](http://localhost:4100) (frontend) & [http://localhost:4101](http://localhost:4101) (backend)
 - `npm run dev:client` = starts the Vite development server (frontend). It reads `.env`, if there is one (see `.env.example`)
 - `npm run dev:server` = starts the development server (backend)
 - `npm run start` = starts the backend
 - `npm run start:app` = frontend production build + starts the backend so that it also serves the frontend -> [http://localhost:4101](http://localhost:4101)
-- `npm run build` = build (frontend, production build)
+- `npm run build` = build (frontend, production build, into `dist`)
 - `npm run typecheck` = type check (frontend and backend)
 - `npm run lint` / `npm run lint:fix` = lint (ESLint)
 - `npm run format` / `npm run format:fix` = check format (Prettier)
 - `npm run test` / `npm run test:watch` = run tests (Vitest)
 - `npm run check:version` = check that the version is newer than that of `origin/main` (see `AGENTS.md`)
 
+## Testing
+
+A change is ready when these four pass. The pre-commit hook (`.husky/pre-commit`) and the CI (`.github/workflows/ci.yml`) run the same ones:
+
+```
+npm run lint
+npm run format
+npm run typecheck
+npm test
+```
+
+The tests are next to the code they test (`*.test.ts`, `*.test.tsx`). The tests of the server and of the frontend run against the real backend, started for the test by `startBackend` (`test/backend.ts`), not against a mock. The simulation is deterministic, so a test of a shot gives the same result every time. How a change is made, tested and released is in [AGENTS.md](AGENTS.md).
+
+To try a hotseat game with phones, see "Trying it with phones" below. The screenshots of this README are taken by `tools/screenshots/take.mjs`, which plays the game in a headless Chromium against `npm run dev` (how to run it is at its top); run it again when the look of the game has changed.
+
+## Documentation
+
+| File                                                 | What                                                                                                      |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| [docs/PLAN.md](docs/PLAN.md)                         | What the game is and how it is built: the ways to play, the rules, the architecture, and what was decided |
+| [docs/ONLINE.md](docs/ONLINE.md)                     | How online play is built, and its protections                                                             |
+| [docs/PROTOCOL.md](docs/PROTOCOL.md)                 | The messages between the frontend and the backend                                                         |
+| [docs/ORIGINAL.md](docs/ORIGINAL.md)                 | What was measured from the original game, and what is SCORCH's own                                        |
+| [CHANGELOG.md](CHANGELOG.md)                         | What changed in each version                                                                              |
+| [AGENTS.md](AGENTS.md)                               | The rules of the code, the checks, versions and pull requests, for people and coding agents alike         |
+| [tools/original/README.md](tools/original/README.md) | The scripts that measured the original game                                                               |
+
 ## Structure
 
-| Folder         | What                                                                                                                              |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `client`       | The frontend: React, built with Vite into a static site                                                                           |
-| `server`       | The backend: Express and a WebSocket API (`ws`) at `/ws`, a health check at `/health`                                             |
-| `shared`       | What both use: the messages of the WebSocket API, the data of the game and, later, the simulation                                 |
-| `test`         | Helpers of the tests, e.g. `startBackend`, which runs the real backend for a test                                                 |
-| `docs`         | The plan and the notes about the original game                                                                                    |
-| `CHANGELOG.md` | What changed in each version. The game shows it on the page "What's new" (`#/changelog`); how the version is chosen is at its top |
-| `tools`        | Scripts that are not part of the game: measuring the original game, making the icon and the preview picture                       |
+| Folder         | What                                                                                                                                |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `client`       | The frontend: React, built with Vite into a static site. The field is drawn on a canvas                                             |
+| `server`       | The backend: Express and a WebSocket API (`ws`) at `/ws`, a health check at `/health`. It is authoritative, the rooms are in memory |
+| `shared`       | What both use: the messages of the WebSocket API, the weapons, the accessories, the economy and the simulation (`shared/sim`)       |
+| `test`         | Helpers of the tests, e.g. `startBackend`, which runs the real backend for a test                                                   |
+| `docs`         | The plan, the protocol, the notes about the original game, the logo and the screenshots                                             |
+| `CHANGELOG.md` | What changed in each version. The game shows it on the page "What's new" (`#/changelog`); how the version is chosen is at its top   |
+| `tools`        | Scripts that are not part of the game: measuring the original game, making the icon and the preview picture, the screenshots        |
 
-The frontend is a static site in GitHub Pages, which cannot serve the same page for every path. That is why the view is in the hash of the address (`client/routes.ts`): `#/hotseat` (setting up a hotseat game), `#/screen/<room>`, `#/join/<token>`, `#/controller/<room>`, `#/play/<room>`, `#/online`, `#/online/new`, `#/solo` and `#/changelog`. The privacy policy is a page of its own, `/privacy/` (`client/privacy/index.html`, a second entry of the Vite build), as the consent message of the ads needs an address of its own for it; `#/privacy` leads there.
+The frontend is a static site in GitHub Pages, which cannot serve the same page for every path. That is why the view is in the hash of the address (`client/routes.ts`): `#/hotseat` (setting up a hotseat game), `#/screen/<room>` (its big screen), `#/join/<token>` (where its QR code leads), `#/controller/<room>` (a phone), `#/online` (the list of online games), `#/online/new`, `#/play/<room>` (an online game), `#/solo`, `#/changelog` and `#/symbols` (the icons of the weapons, not linked from anywhere). The privacy policy is a page of its own, `/privacy/` (`client/privacy/index.html`, a second entry of the Vite build), as the consent message of the ads needs an address of its own for it; `#/privacy` leads there.
 
 The single player game (`#/solo`) needs no backend: it runs the rules of the backend (`server/rooms.ts`) in the browser, against computer players (`client/solo`). Its view has the settings of a game and some of its own: the kind of each computer opponent, with the names of the original from Moron to Cyborg, and Unknown (a menu sets all of them at once), Computers Buy (off: the computer players keep their money) and Fast Computers (on: the round goes faster once only computers are left in it, two or more), and in a game of teams the team of the human and of each computer player. During a round, Reassign Players of the System Menu (F1) turns the tank of the player over to a computer and back, and changes the kind of a computer tank. With the setting Free Market, where the prices of the shop follow the demand, the computer players pay the prices of the day as everyone does. It tells the rules which of its players are computers (`isComputer`), so Talking Tanks can be set to Computers there. That is why `server/rooms.ts` and what it imports must not use anything that only Node has.
 
@@ -47,11 +103,12 @@ The picture and the address of a shared link (`og:image`, `og:url`) are always t
 
 ## Trying it with phones
 
-A hotseat game needs a screen and phones that reach the same frontend and backend.
+A hotseat game needs a screen and phones that reach the same frontend and backend. Before a release the game is tried on real phones, at least Safari on an iPhone and Chrome on an Android phone, both held upright and sideways, against a big screen: a hotseat game, an online game and single player.
 
 - With `npm run dev`, open the frontend on the computer by its address in the local network, e.g. `http://192.168.1.20:4100`, not `localhost`: the QR code has the address the page was opened with. In development the frontend uses the backend on the same machine (port 4101), so the phones find it too.
 - In the player testing mode (`PLAYER_TESTING_MODE`, on by default in development) there is a button "Open a test phone" under the QR code. It opens the address of the QR code in a bare window the size of a phone. Each such window is a player of its own, so a game with many players can be tried in one browser, together with real phones.
-- Phones allow some features (keeping the screen awake, vibration) only on HTTPS pages. For those, use a tunnel such as ngrok, or a preview of a pull request.
+- Some features work only on an HTTPS page (or `localhost`): copying the link of an online game, and casting. For those, use a tunnel such as ngrok, or a preview of a pull request. A phone vibrates on its turn on any page, where the browser can (not on an iPhone).
+- The development server allows one online room for an address at a time, and every device in a local network comes from the same address there. For trying several online games at once, start it with a higher limit, e.g. `MAX_ONLINE_ROOMS_PER_ADDRESS=10 npm run dev`.
 - The previews of pull requests use the production backend. A change in the protocol works in a preview only after the backend has been deployed from `main`.
 
 ## Casting the big screen to a TV
@@ -69,7 +126,7 @@ The frontend and the backend are deployed separately: the frontend is a static s
 
 | Variable              | Used by  | Meaning                                                                                                                                                                                                                                                     |
 | --------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `API_URL`             | frontend | The address of the backend, e.g. `https://api.scorch.mobile`. It is given when the frontend is built. Without it the frontend uses, in development, port 4101 of the machine the page came from.                                                            |
+| `API_URL`             | frontend | The address of the backend, `https://api.scorch.mobile` in production. It is given when the frontend is built. Without it the frontend uses, in development, port 4101 of the machine the page came from.                                                   |
 | `PLAYER_TESTING_MODE` | frontend | `true` puts the button "Open a test phone" under the QR code of a hotseat game, `false` leaves it out. It is given when the frontend is built. Without it the button is there in development and not in a build.                                            |
 | `BASE_HREF`           | frontend | The path the site is served at, `/` by default. The previews of pull requests set it.                                                                                                                                                                       |
 | `COMMIT_SHA`          | frontend | The hash of the commit of the build, shown beside the light of the connection, after the version of the game. It is given in the previews of pull requests.                                                                                                 |
@@ -83,6 +140,10 @@ The frontend and the backend are deployed separately: the frontend is a static s
 | `PORT`                | backend  | The port of the server, `4101` by default. Render.com sets it.                                                                                                                                                                                              |
 | `ALLOWED_ORIGINS`     | backend  | The addresses that are allowed to use the API, separated with commas. Everything is allowed if it is not set.                                                                                                                                               |
 | `SERVE_FRONTEND`      | backend  | `true` makes the backend also serve the built frontend from `dist`.                                                                                                                                                                                         |
+| `TRUST_PROXY`         | backend  | `true` takes the address of a client from the `X-Forwarded-For` header of a proxy, as Render.com is (`render.yaml` sets it). The limits per address go by it.                                                                                               |
+| `MAX_ROOMS` …         | backend  | The limits of the server, with their defaults: `MAX_ROOMS` (200), `MAX_ONLINE_ROOMS` (50), `MAX_ROOMS_PER_ADDRESS` (5), `MAX_ONLINE_ROOMS_PER_ADDRESS` (1), `MAX_CONNECTIONS_PER_ADDRESS` (60) and `ONLINE_LOBBY_TIME` (300, in seconds).                   |
+| `SENTRY_ENVIRONMENT`  | backend  | The environment the errors of the server are reported under in Sentry, `production` by default.                                                                                                                                                             |
+| `ROBOTS_ALLOW_ALL`    | backend  | `true` lets search engines read the API (`/robots.txt`). Without it they are told to keep out.                                                                                                                                                              |
 
 ### Deploys
 
@@ -97,7 +158,7 @@ To set them up:
 2. In the settings of the GitHub repository (Secrets and variables -> Actions), add
    - the secret `RENDER_API_KEY`: an API key from the account settings of Render.com
    - the variable `RENDER_SERVICE_ID`: the id of the service (`srv-...`)
-   - the variable `API_URL`: the address of the service, e.g. `https://scorch-api.onrender.com`
+   - the variable `API_URL`: the address of the service, `https://api.scorch.mobile` (a custom domain of the service in Render.com; at first the address Render gives it, `https://<name>.onrender.com`)
    - the variable `PLAYER_TESTING_MODE`: `true` to have the test phones in production
    - the secret `PREVIEW_PUBLISH_TOKEN`: a token that may push to `jussikinnula/scorch-previews` (contents: read and write)
    - the variable `UMAMI_WEBSITE_ID`: the website id of the site in Umami Cloud, to count how the game is played
