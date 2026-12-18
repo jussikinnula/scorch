@@ -15,7 +15,7 @@ describe("the tutorial", () => {
   it("lists the missions, briefs one and starts it with its objective and shots over the field", async () => {
     render(<Tutorial />);
     expect(screen.getByRole("button", { name: "First shot" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "First battle" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "First battle" })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "Start the tutorial" }));
 
     expect(screen.getByRole("heading", { name: "Mission 1: First shot" })).toBeInTheDocument();

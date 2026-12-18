@@ -7791,7 +7791,7 @@ body {
   font-weight: bold;
 }
 
-.mission__shots {
+.mission__left {
   white-space: nowrap;
   opacity: 0.8;
 }
@@ -7801,7 +7801,8 @@ body {
 }
 
 .mission--won .mission__objective {
-  color: var(--lamp);
+  /* Always on the dark panel, whatever the look of the page */
+  color: #6dff8a;
 }
 
 .mission__actions {
@@ -7821,4 +7822,20 @@ body {
     font-size: 1rem;
     padding: 0.75rem;
   }
+
+  /* Over the tabs of the controls (Aim and More), which a tank with gear has at the foot of the page */
+  .online--owns .mission {
+    bottom: calc(max(0.25rem, env(safe-area-inset-bottom)) + 4rem);
+  }
+}
+
+/* At the end of a game of the tutorial (a target or the Moron destroyed): the way on, where Play again would be */
+.mission__end {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.mission__end p {
+  margin: 0;
 }

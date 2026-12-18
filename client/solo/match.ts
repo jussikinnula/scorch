@@ -503,6 +503,14 @@ export function createSoloMatch(
       advanceBots();
       return true;
     },
+    /**
+     * Sends what a computer player does, for one that holds its fire: the scripted shot of a practice target of the
+     * tutorial. It goes to the rules as any player's action does.
+     */
+    act(id: number, message: ClientMessage) {
+      if (closed || id === 0 || !controls.has(id)) return false;
+      return rules.handle(members[id], message);
+    },
     close() {
       closed = true;
       for (const id of pending.keys()) cancelBot(id);
