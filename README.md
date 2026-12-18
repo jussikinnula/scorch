@@ -22,7 +22,9 @@ In every way of playing the turns go one at a time (classic), all at once with a
 
 What is not in the game, on purpose: computer players in hotseat and online games (only single player has them), accounts, and saving a game. What is still to be done is in the [issues](https://github.com/jussikinnula/scorch/issues); those labelled `1.0.0` are what is left for the first release for everyone.
 
-<!-- To be added when they are ready: the visual reference of the weapons and accessories (#415), the tutorial (#414), and the graphics quality modes with their measured performance (#413). -->
+The quality of the graphics is chosen on each device in the System menu: Auto (the default, which steps down by itself on a slow device), Performance, Balanced or Ultra.
+
+<!-- To be added when they are ready: the visual reference of the weapons and accessories (#415) and the tutorial (#414). -->
 
 ## Running it
 
@@ -60,7 +62,7 @@ npm test
 
 The tests are next to the code they test (`*.test.ts`, `*.test.tsx`). The tests of the server and of the frontend run against the real backend, started for the test by `startBackend` (`test/backend.ts`), not against a mock. The simulation is deterministic, so a test of a shot gives the same result every time. How a change is made, tested and released is in [AGENTS.md](AGENTS.md).
 
-To try a hotseat game with phones, see "Trying it with phones" below. The screenshots of this README are taken by `tools/screenshots/take.mjs`, which plays the game in a headless Chromium against `npm run dev` (how to run it is at its top); run it again when the look of the game has changed.
+To try a hotseat game with phones, see "Trying it with phones" below. The screenshots of this README are taken by `tools/screenshots/take.mjs`, which plays the game in a headless Chromium against `npm run dev` (how to run it is at its top); run it again when the look of the game has changed. How fast the field is drawn is measured with `tools/perf` (see its README).
 
 ## Documentation
 

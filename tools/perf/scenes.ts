@@ -1,0 +1,205 @@
+/**
+ * The stress scenes of the performance test (issue 413), seeded so that every run is the same round: the same field,
+ * the same shots at the same moments and the same clock of the sky. They are played by the real rules of the game in
+ * a worker (stress.worker.ts) by the bench (tools/perf/README.md).
+ */
+import type { Mountain, Sky } from "../../shared/protocol";
+
+/** What the scripted rules are told to do (stress.worker.ts). */
+export type Command =
+  /** Every tank is given its full energy again, so that it can take the next shots. */
+  | { t: "heal" }
+  /** Tanks fire weapons, each at a moment (ms) from now. */
+  | { t: "fire"; shots: { id: number; weapon: string; angle: number; power: number; at: number }[] }
+  /** Tanks are destroyed one after another over `spread` ms, from `at`; with `kind`, all in that death. */
+  | { t: "blow"; ids: number[]; spread: number; at?: number; kind?: string }
+  /** The tanks are lifted so far and come down under their parachutes. */
+  | { t: "drop"; by: number };
+
+export interface Scene {
+  name: string;
+  /** How long it is measured, in ms. */
+  ms: number;
+  cmds?: Command[];
+  /** The clock of the sky (Date.now()) from the start of the scene. */
+  clock?: number;
+  /** The tab was hidden for so many ms before it: measured from when it is shown again. */
+  hidden?: number;
+}
+
+export interface Session {
+  name: string;
+  /** What it is, in a few words, for whoever reads the results. */
+  about: string;
+  clock: number;
+  open: {
+    seed: number;
+    settings: { sky: Sky; hostile?: boolean };
+    scenery: { seed: number; mountain?: Mountain };
+    wind: number;
+  };
+  scenes: Scene[];
+}
+
+// Times of the sky that were looked for (tools/perf/seeds.ts): a heavy rain of the storm of seed 2, a dry hour of it,
+// a night with meteors over the pink aurora of seed 6, a day, and a snowstorm on the snow mountain of seed 2
+const SNOWSTORM = 1798113775000;
+const HEAVY = 1798142598000;
+const DRY = 1798142453000;
+const NIGHT = 1798143659000;
+const DAY = 1798142400000;
+
+const fire = (...shots: [number, string, number, number, number?][]): Command[] => [
+  { t: "heal" },
+  { t: "fire", shots: shots.map(([id, weapon, angle, power, at = 0]) => ({ id, weapon, angle, power, at })) }
+];
+const quiet: Scene = { name: "quiet", ms: 6000 };
+const all = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+/** Each session is a round of its own with ten tanks in the Live mode; its scenes are played one after another in it. */
+export const SESSIONS: Session[] = [
+  {
+    name: "day",
+    about: "A windy day with clouds: MIRVs, a Funky Bomb, a Nuke, Napalm, parachutes and smoke",
+    clock: DAY,
+    open: { seed: 7, settings: { sky: "shaded" }, scenery: { seed: 2 }, wind: 90 },
+    scenes: [
+      quiet,
+      { name: "mirv", ms: 7000, cmds: fire([2, "mirv", 105, 400], [8, "mirv", 110, 400]) },
+      { name: "funky", ms: 8000, cmds: fire([8, "funky-bomb", 110, 300]) },
+      { name: "nuke", ms: 7000, cmds: fire([4, "nuke", 125, 300]) },
+      { name: "napalm", ms: 8000, cmds: fire([4, "hot-napalm", 120, 300], [5, "napalm", 70, 300]) },
+      { name: "chutes", ms: 6000, cmds: [{ t: "heal" }, { t: "drop", by: 260 }] },
+      {
+        name: "smoke",
+        ms: 8000,
+        cmds: fire(
+          [0, "missile", 85, 250],
+          [5, "nuke", 75, 250, 300],
+          [2, "baby-nuke", 130, 250, 600],
+          [4, "missile", 95, 350, 900],
+          [8, "nuke", 110, 450, 1200]
+        )
+      }
+    ]
+  },
+  {
+    name: "blast",
+    about: "Ten tanks blow up within 1.4 seconds, and burn",
+    clock: DAY,
+    open: { seed: 7, settings: { sky: "sunset" }, scenery: { seed: 2 }, wind: 60 },
+    scenes: [
+      { name: "blow10", ms: 6000, cmds: [{ t: "blow", ids: all, spread: 1400 }] },
+      { name: "wrecks", ms: 6000 }
+    ]
+  },
+  {
+    name: "plain",
+    about: "A quiet round under a plain sky",
+    clock: DAY,
+    open: { seed: 7, settings: { sky: "plain" }, scenery: { seed: 4 }, wind: 40 },
+    scenes: [quiet]
+  },
+  {
+    name: "sunset",
+    about: "A quiet round at sunset",
+    clock: DAY,
+    open: { seed: 7, settings: { sky: "sunset" }, scenery: { seed: 1 }, wind: 40 },
+    scenes: [quiet]
+  },
+  {
+    name: "cavern",
+    about: "A quiet round in the Cavern",
+    clock: DAY,
+    open: { seed: 7, settings: { sky: "cavern" }, scenery: { seed: 2 }, wind: 0 },
+    scenes: [quiet]
+  },
+  {
+    name: "black",
+    about: "A quiet round under the black sky",
+    clock: DAY,
+    open: { seed: 7, settings: { sky: "black" }, scenery: { seed: 5 }, wind: 0 },
+    scenes: [quiet]
+  },
+  {
+    name: "stars",
+    about: "A quiet night",
+    clock: NIGHT,
+    open: { seed: 7, settings: { sky: "stars" }, scenery: { seed: 1 }, wind: 0 },
+    scenes: [quiet]
+  },
+  {
+    name: "aurora",
+    about: "A quiet night with the pink aurora and shooting stars",
+    clock: NIGHT,
+    open: { seed: 7, settings: { sky: "stars" }, scenery: { seed: 6 }, wind: 30 },
+    scenes: [{ name: "quiet", ms: 8000, clock: NIGHT }]
+  },
+  {
+    name: "storm",
+    about: "A storm, dry and then in heavy rain",
+    clock: DRY,
+    open: { seed: 7, settings: { sky: "storm", hostile: false }, scenery: { seed: 2 }, wind: 90 },
+    scenes: [
+      { name: "dry", ms: 6000, clock: DRY },
+      { name: "rain", ms: 8000, clock: HEAVY }
+    ]
+  },
+  {
+    name: "worst",
+    about: "Everything at once: all ten fire the largest at night, and five blow up",
+    clock: NIGHT,
+    open: { seed: 7, settings: { sky: "stars" }, scenery: { seed: 6 }, wind: 60 },
+    scenes: [
+      {
+        name: "all",
+        ms: 10000,
+        clock: NIGHT,
+        cmds: [
+          ...fire(
+            [0, "nuke", 85, 250],
+            [1, "mirv", 90, 400],
+            [2, "funky-bomb", 120, 300],
+            [3, "hot-napalm", 125, 300],
+            [4, "nuke", 110, 350],
+            [5, "mirv", 65, 400],
+            [6, "funky-bomb", 85, 250],
+            [7, "hot-napalm", 125, 300],
+            [8, "nuke", 135, 250],
+            [9, "mirv", 80, 400]
+          ),
+          { t: "blow", ids: [0, 2, 4, 6, 8], spread: 1200, at: 3000 }
+        ]
+      }
+    ]
+  },
+  {
+    name: "snow",
+    about: "A snowstorm on the snow mountain in a hard wind, and shots into it",
+    clock: SNOWSTORM,
+    open: { seed: 7, settings: { sky: "shaded" }, scenery: { seed: 2, mountain: "snow" }, wind: 90 },
+    scenes: [
+      { name: "storm", ms: 6000, clock: SNOWSTORM },
+      {
+        name: "shots",
+        ms: 8000,
+        cmds: fire([2, "mirv", 105, 400], [4, "nuke", 125, 300], [8, "funky-bomb", 110, 300])
+      }
+    ]
+  },
+  {
+    name: "beams",
+    about: "Three tanks go up in plasma beams at once, three Funky Bombs, and a tab hidden for 20 s",
+    clock: DAY,
+    open: { seed: 7, settings: { sky: "sunset" }, scenery: { seed: 1 }, wind: 40 },
+    scenes: [
+      { name: "beam3", ms: 6000, cmds: [{ t: "blow", ids: [1, 4, 7], spread: 0, kind: "beam" }] },
+      {
+        name: "funky",
+        ms: 8000,
+        cmds: fire([0, "funky-bomb", 80, 300], [5, "funky-bomb", 90, 300], [9, "funky-bomb", 100, 300])
+      },
+      { name: "hidden", ms: 4000, hidden: 20000 }
+    ]
+  }
+];

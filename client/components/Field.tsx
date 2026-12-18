@@ -77,6 +77,7 @@ import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
 import { hash } from "./dirtTexture";
 import { drawBurnt, groundPicture, pictureScale } from "./groundPicture";
 import { lightUp } from "./skyLight";
+import { auto, canvasRatio, Quality, QualityChoice, qualityOf, useQuality } from "../quality";
 import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
 import { drawSmokes, followSmoke, hasBlownSmoke, smokeColor, SmokeSource } from "./smoke";
 import { followSkyWind, SkyWindFollow } from "./skyWind";
@@ -528,6 +529,8 @@ interface Props {
   sounds?: WreckSounds;
   /** How many times the usual pace the round goes at now. Without it, always the usual one. */
   pace?: () => number;
+  /** The quality to draw at, in place of the one chosen on this device (a trial page). */
+  quality?: QualityChoice;
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -635,17 +638,61 @@ function skyLayer(field: FieldState, width: number, height: number, layout: Layo
 /**
  * Draws the sky and the terrain, which change rarely, to a canvas of their own to be copied on each redraw. Without
  * the sky, the terrain alone, so that what moves in the sky behind it can be drawn between the two.
+ *
+ * With `over` and `span`, only the columns of the field from span[0] to span[1] are drawn anew on a background that
+ * was drawn before: an explosion changes a few columns, and drawing the whole of it again, with the light of the sky
+ * laid over the whole ground, cost a phone without a graphics chip most of its frames (issue 413). With a graphics
+ * chip the pixels are those of the whole drawn anew, to a few steps of 255. Without one, a few dozen pixels on the
+ * edge of the dirt can be smoothed differently, as a shorter outline is smoothed a little differently.
  */
-function drawBackground(field: FieldState, width: number, height: number, layout: Layout, withSky = true) {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext("2d");
-  if (!context) return canvas;
+function drawBackground(
+  field: FieldState,
+  width: number,
+  height: number,
+  layout: Layout,
+  withSky = true,
+  over: HTMLCanvasElement | null = null,
+  span: readonly [number, number] = [0, field.width]
+) {
+  if (!over) {
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [width, height];
+    const context = canvas.getContext("2d");
+    if (context) paintBackground(context, field, width, height, layout, withSky, span);
+    return canvas;
+  }
+  // Only the columns, from whole pixels to whole pixels of the canvas, cleared before any clip that is not on whole
+  // pixels, so that nothing of what was there is left at their edges
+  const [from, to] = [
+    Math.floor(layout.left + span[0] * layout.scale),
+    Math.ceil(layout.left + span[1] * layout.scale)
+  ];
+  const context = over.getContext("2d");
+  if (!context || to <= from) return over;
+  context.save();
+  context.clearRect(from, 0, to - from, height);
+  context.beginPath();
+  context.rect(from, 0, to - from, height);
+  context.clip();
+  paintBackground(context, field, width, height, layout, withSky, span);
+  context.restore();
+  return over;
+}
 
+/** Draws the sky and the terrain of the columns of a span of the field (all of them by default) on a canvas. */
+function paintBackground(
+  context: CanvasRenderingContext2D,
+  field: FieldState,
+  width: number,
+  height: number,
+  layout: Layout,
+  withSky: boolean,
+  [first, end]: readonly [number, number]
+) {
   const { scale, left, top } = layout;
   const right = left + field.width * scale;
   const bottom = top + field.height * scale;
+  context.save();
   context.beginPath();
   context.rect(left, top, right - left, bottom - top);
   context.clip();
@@ -659,7 +706,8 @@ function drawBackground(field: FieldState, width: number, height: number, layout
     fine?.canvas ?? (field.scenery ? groundPicture(field.scenery, dirt, field.width, field.height, scale) : null);
   context.save();
   context.beginPath();
-  dirtOutline(context, field.terrain, layout);
+  // The columns beside those drawn too, as their edges can reach into the same pixels
+  dirtOutline(context, field.terrain, layout, first - 1, end + 1);
   context.clip();
   if (picture) {
     if (fine && field.scenery) {
@@ -678,10 +726,20 @@ function drawBackground(field: FieldState, width: number, height: number, layout
     context.fillRect(left, top, right - left, bottom - top);
   }
   // The dirt that Napalm has blackened, in five darker shades of it
-  if (field.burnt?.some((marks) => marks.length > 0))
-    drawBurnt(context, field.burnt, burntDarkness, field, layout, !!fine || field.scenery?.mountain !== "ice");
+  if (field.burnt?.some((marks) => marks.length > 0)) {
+    // Of the columns drawn, and two beside them, as a smooth picture of them is softened over its edge
+    const [from, to] = [Math.max(0, first - 2), Math.min(field.width, end + 2)];
+    drawBurnt(
+      context,
+      field.burnt.slice(from, to),
+      (x, y, depth) => burntDarkness(x + from, y, depth),
+      { width: to - from, height: field.height },
+      { ...layout, left: left + from * scale },
+      !!fine || field.scenery?.mountain !== "ice"
+    );
+  }
   context.restore();
-  return canvas;
+  context.restore();
 }
 
 /**
@@ -784,10 +842,18 @@ function drawnPiece(terrain: Terrain, x: number, i: number, { scale, left, top }
 
 /**
  * Adds the outline of all the dirt to the path of the canvas, a shape for each piece of dirt of each column
- * (drawnPiece). The shapes go round the same way, so that where they touch the dirt is filled without a seam.
+ * (drawnPiece). The shapes go round the same way, so that where they touch the dirt is filled without a seam. With
+ * `first` and `end`, only those columns.
  */
-export function dirtOutline(context: CanvasRenderingContext2D, terrain: Terrain, layout: Layout) {
+export function dirtOutline(
+  context: CanvasRenderingContext2D,
+  terrain: Terrain,
+  layout: Layout,
+  first = 0,
+  end = terrain.length
+) {
   terrain.forEach((column, x) => {
+    if (x < first || x >= end) return;
     for (let i = 0; i + 1 < column.length; i += 2) {
       const { from, to, atLeft, atRight, bottom } = drawnPiece(terrain, x, i, layout);
       context.moveTo(from, atLeft);
@@ -2310,14 +2376,15 @@ export function fallTanks(
  * The size of what the field is drawn on in pixels of the device, kept up to date: the window, or
  * the place of the canvas on the page when the field is a part of the page.
  */
-function useCanvasSize(canvas: React.RefObject<HTMLCanvasElement | null>, boxed: boolean) {
+function useCanvasSize(canvas: React.RefObject<HTMLCanvasElement | null>, boxed: boolean, quality: Quality) {
   const measure = () => {
-    const ratio = window.devicePixelRatio || 1;
     const box = boxed ? canvas.current : null;
     // Before the canvas has a place on the page, the shape of the field itself
     const width = box ? box.clientWidth || 640 : window.innerWidth;
     const height = box ? box.clientHeight || 360 : window.innerHeight;
-    return { width: Math.round(width * ratio), height: Math.round(height * ratio) };
+    // As many pixels as the device has, as far as the quality allows (issue 413)
+    const ratio = canvasRatio(window.devicePixelRatio || 1, width, height, quality);
+    return { width: Math.round(width * ratio), height: Math.round(height * ratio), ratio };
   };
   const [size, setSize] = useState(measure);
 
@@ -2325,7 +2392,9 @@ function useCanvasSize(canvas: React.RefObject<HTMLCanvasElement | null>, boxed:
     const onResize = () =>
       setSize((current) => {
         const next = measure();
-        return next.width === current.width && next.height === current.height ? current : next;
+        return next.width === current.width && next.height === current.height && next.ratio === current.ratio
+          ? current
+          : next;
       });
     // The density of the display can change without the size of the window changing, e.g. when the window is
     // moved from a laptop to a large display: the canvas then gets as many pixels as the new display has
@@ -2338,6 +2407,8 @@ function useCanvasSize(canvas: React.RefObject<HTMLCanvasElement | null>, boxed:
     };
     onDensity();
     window.addEventListener("resize", onResize);
+    // Another quality gives the canvas another number of pixels
+    onResize();
     // The place of the canvas can change without the window changing, e.g. when the phone is turned
     const observer = boxed && typeof ResizeObserver !== "undefined" ? new ResizeObserver(onResize) : null;
     if (observer && canvas.current) observer.observe(canvas.current);
@@ -2346,7 +2417,7 @@ function useCanvasSize(canvas: React.RefObject<HTMLCanvasElement | null>, boxed:
       density?.removeEventListener?.("change", onDensity);
       observer?.disconnect();
     };
-  }, [boxed]);
+  }, [boxed, quality]);
 
   return size;
 }
@@ -2377,11 +2448,16 @@ export default function Field({
   mark = null,
   onPoint,
   sounds,
-  pace
+  pace,
+  quality: wanted
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
     of: number[][];
+    /** The burnt dirt, the scenery and where the field is on the canvas, as they were when this was drawn. */
+    burnt?: number[][];
+    scenery?: FieldState["scenery"];
+    layout: Layout;
     width: number;
     height: number;
     /** The sky and the terrain, drawn when they are first asked for. */
@@ -2430,7 +2506,10 @@ export default function Field({
   const snowClouds = useRef<SnowClouds | null>(null);
   const newSnow = useRef<NewSnow | null>(null);
   const snowLayer = useRef<SnowLayer | null>(null);
-  const { width, height } = useCanvasSize(canvas, boxed);
+  const chosen = useQuality();
+  const choice = wanted ?? chosen.choice;
+  const quality = wanted ? qualityOf(wanted) : chosen.quality;
+  const { width, height, ratio } = useCanvasSize(canvas, boxed, quality);
   // What to draw is kept where the drawing of each frame finds the latest of it
   const scene = useRef({
     field,
@@ -2447,7 +2526,10 @@ export default function Field({
     teams,
     cast,
     sounds,
-    pace
+    pace,
+    ratio,
+    quality,
+    choice
   });
   scene.current = {
     field,
@@ -2464,7 +2546,10 @@ export default function Field({
     teams,
     cast,
     sounds,
-    pace
+    pace,
+    ratio,
+    quality,
+    choice
   };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
@@ -2525,9 +2610,43 @@ export default function Field({
       const fine = field.scenery ? materialPicture(field.scenery, field.width, field.height, layout.scale) : null;
       const finer =
         !!fine && !!drawn && drawn.painted !== fine.version && (fine.done || performance.now() - (drawn.at ?? 0) > 250);
-      if (!drawn || drawn.of !== field.terrain || drawn.width !== width || drawn.height !== height || finer) {
+      const same =
+        !!drawn &&
+        !finer &&
+        drawn.width === width &&
+        drawn.height === height &&
+        drawn.scenery === field.scenery &&
+        drawn.of.length === field.terrain.length &&
+        drawn.layout.scale === layout.scale &&
+        drawn.layout.left === layout.left &&
+        drawn.layout.top === layout.top;
+      if (same && (drawn.of !== field.terrain || drawn.burnt !== field.burnt)) {
+        // Only the columns that changed are drawn anew
+        let [first, end] = [field.terrain.length, 0];
+        for (let x = 0; x < field.terrain.length; x++) {
+          if (drawn.of[x] === field.terrain[x] && drawn.burnt?.[x] === field.burnt?.[x]) continue;
+          first = Math.min(first, x);
+          end = x + 1;
+        }
+        if (first < end) {
+          const span = [Math.max(0, first - 2), Math.min(field.width, end + 2)] as const;
+          if (drawn.picture) drawBackground(field, width, height, layout, true, drawn.picture, span);
+          if (drawn.land) drawBackground(field, width, height, layout, false, drawn.land, span);
+          // What is made of the background (the specks of rain, the snow) is made anew, as it was when all of it was
+          wetted.current = null;
+        }
+        background.current = {
+          ...drawn,
+          of: field.terrain,
+          burnt: field.burnt,
+          highest: Math.min(...field.terrain.map((column) => column[0] ?? field.height))
+        };
+      } else if (!same) {
         background.current = {
           of: field.terrain,
+          burnt: field.burnt,
+          scenery: field.scenery,
+          layout,
           width,
           height,
           picture: null,
@@ -2666,14 +2785,24 @@ export default function Field({
           blown,
           now
         );
-        drawSmokes(context, field, smokes.current.sources, blown, now, soft);
+        drawSmokes(context, field, smokes.current.sources, blown, now, soft, scene.current.quality.particles);
       }
       // The flash of a nuke lights the sky and the ground under what is on them, much softer when less motion is asked for
       flashed.current = followFlash(flashed.current, action?.explosions ?? [], now);
       drawFlash(context, flashed.current, now, field, !!still?.matches, layout);
       if (snow) {
-        const dense = window.devicePixelRatio || 1;
-        drawFlakes(context, field, Date.now() / 1000, blown.blown, snow, 1 / layout.scale, dense, soft);
+        const dense = scene.current.ratio;
+        drawFlakes(
+          context,
+          field,
+          Date.now() / 1000,
+          blown.blown,
+          snow,
+          1 / layout.scale,
+          dense,
+          soft,
+          scene.current.quality.particles
+        );
       }
       // The tanks as they are shown: one whose ground went is on its way down
       const seconds = Math.min(0.1, (now - drawnAt.current) / 1000);
@@ -2723,7 +2852,7 @@ export default function Field({
       const allowance = { left: 1 };
       const cloth = { seen: chutes.current, wind: blown.wind, soft };
       // On a small field what is written on it is larger than usual, and where there is room for it
-      const ratio = window.devicePixelRatio || 1;
+      const { ratio } = scene.current;
       const growth = textGrowth(layout.scale, ratio);
       const powerGrowth = textGrowth(layout.scale, ratio, POWER_FONT);
       const wrecked = (id: number) => {
@@ -2782,7 +2911,7 @@ export default function Field({
       const tint = smokeColor(field.scenery?.sky);
       drawWreckFires(context, seen.tanks, gone.tanks, typeOf, playerColor, now, 1 / layout.scale, soft, tint);
       if (teams) drawTeamPower(context, seen, players, actual, bites.current, powerGrowth);
-      const minDot = boxed ? (window.devicePixelRatio || 1) / layout.scale : 0;
+      const minDot = boxed ? ratio / layout.scale : 0;
       if (action) {
         drawBurns(context, action, field.terrain, field.height, now, hasCeiling(field), soft);
         drawBeams(context, action, now, field, 1 / layout.scale, soft);
@@ -2811,7 +2940,7 @@ export default function Field({
           {
             flights: flights.current,
             tanks: field.tanks,
-            cssPixel: (window.devicePixelRatio || 1) / layout.scale
+            cssPixel: ratio / layout.scale
           }
         );
       }
@@ -2820,6 +2949,8 @@ export default function Field({
       context.restore();
       drawWind(context, field, layout, wind ?? field.wind, ratio);
       if (edgeShown(walls ?? field.walls, cast)) drawEdge(context, field, layout, walls ?? field.walls);
+      // Auto follows how fast this device draws, from frame to frame
+      if (scene.current.choice === "auto") auto.frame(performance.now());
       frame = window.requestAnimationFrame(draw);
     };
     draw();

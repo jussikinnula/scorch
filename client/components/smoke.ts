@@ -199,7 +199,8 @@ export const SMOKE_MOST = 48;
 /**
  * Draws the smoke of the explosions in pixels of the field, under the tanks, the shots and the traces. now is
  * performance.now(), the clock of the beams, and follow how far the wind has blown (followSkyWind). At most
- * SMOKE_MOST puffs are drawn, the clearest: each costs much to draw where the canvas is drawn without a GPU.
+ * SMOKE_MOST puffs are drawn, the clearest: each costs much to draw where the canvas is drawn without a GPU. A lower
+ * quality of the device draws a share of them (`particles`, issue 413).
  */
 export function drawSmokes(
   context: CanvasRenderingContext2D,
@@ -207,13 +208,14 @@ export function drawSmokes(
   sources: readonly SmokeSource[],
   follow: SkyWindFollow,
   now: number,
-  soft: boolean
+  soft: boolean,
+  particles = 1
 ) {
   if (sources.length === 0 || typeof document === "undefined") return;
   const puffs = sources
     .flatMap((source) => smokePuffs(source, follow, now, field, soft, field.scale ?? "normal"))
     .sort((a, b) => b.alpha - a.alpha)
-    .slice(0, SMOKE_MOST);
+    .slice(0, Math.round(SMOKE_MOST * particles));
   if (puffs.length === 0) return;
   const list = puffPictures(smokeColor(field.scenery?.sky));
   if (list.length === 0) return;

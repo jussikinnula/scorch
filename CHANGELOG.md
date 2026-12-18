@@ -12,6 +12,17 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.125.0 – 2026-12-18
+
+### Added
+
+- A Graphics row in the System menu chooses how sharp the field is drawn on this device: Auto, Performance, Balanced or Ultra.
+- Auto, the default, draws a little less sharp than every pixel of a dense phone screen, and steps down to Performance by itself when a device is too slow.
+
+### Changed
+
+- Explosions and falling dirt draw much more smoothly on slower phones and tablets, at every quality.
+
 ## 0.124.0 – 2026-12-18
 
 ### Added
