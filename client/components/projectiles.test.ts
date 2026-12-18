@@ -17,8 +17,7 @@ import {
   paintShape,
   pictureSize,
   PROJECTILE_SIZE,
-  shapeFor,
-  tailOf
+  shapeFor
 } from "./projectiles";
 
 const shot = (id: number, x: number, y: number, more: Partial<ShotState> = {}): ShotState => ({
@@ -188,14 +187,6 @@ describe("followFlights", () => {
 
 describe("how a projectile is placed", () => {
   const flight = { from: 0, to: 0, turned: 0, turning: 0, warhead: false };
-  const view = { at: 0, now: 0, scale: 1, size: 1, soft: false };
-
-  it("has its tail behind it, and that of a ball in its middle", () => {
-    const tail = tailOf(shot(1, 100, 50), flight, view);
-    expect(tail.x).toBeLessThan(90);
-    expect(tail.y).toBeCloseTo(50);
-    expect(tailOf(shot(1, 100, 50, { weapon: "roller" }), flight, view)).toEqual({ x: 100, y: 50 });
-  });
 
   it("leaves the tracers as points of light", () => {
     expect(isPictured(shot(1, 0, 0, { weapon: "tracer" }), flight)).toBe(false);

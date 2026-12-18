@@ -81,16 +81,7 @@ import { auto, canvasRatio, Quality, QualityChoice, qualityOf, useQuality } from
 import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
 import { drawSmokes, followSmoke, hasBlownSmoke, smokeColor, SmokeSource } from "./smoke";
 import { followSkyWind, SkyWindFollow } from "./skyWind";
-import {
-  drawCases,
-  drawProjectile,
-  Flights,
-  followFlights,
-  isPictured,
-  noFlights,
-  pictureSize,
-  tailOf
-} from "./projectiles";
+import { drawCases, drawProjectile, Flights, followFlights, isPictured, noFlights, pictureSize } from "./projectiles";
 import { drawParachute, followParachutes, noParachutes, PARACHUTE_HEIGHT, Parachutes, poseOf } from "./parachute";
 import { drawThinClouds, hasThinClouds } from "./thinClouds";
 import { drawWreckSnow, followNewSnow, NewSnow } from "./newSnow";
@@ -1926,8 +1917,6 @@ const EXPLOSION_COLORS: Record<WeaponKind, [string, string, string]> = {
   sandhog: ["#fff", "#ffe066", "#f0562a"],
   tracer: ["#fff", "#fff", "#fff"]
 };
-/** How many of the latest places of a projectile make its tail. */
-const TAIL_LENGTH = 14;
 
 /**
  * Where on the edge of the field a projectile that is outside it is shown: straight below one that
@@ -2117,7 +2106,6 @@ export function shotDot(icon: BombIcon, tracer: boolean, minDot: number) {
 function drawAction(
   context: CanvasRenderingContext2D,
   action: Action,
-  tails: Map<number, { x: number; y: number }[]>,
   now: number,
   minDot: number,
   bombIcon: BombIcon = "big",
@@ -2163,41 +2151,22 @@ function drawAction(
     context.globalAlpha = 1;
   }
 
-  for (const id of tails.keys()) if (!shots.some((shot) => shot.id === id)) tails.delete(id);
-
   const pictures: (() => void)[] = [];
   for (const shot of shots) {
     const dot = shotDot(bombIcon, findWeapon(shot.weapon)?.kind === "tracer", minDot);
-    // An invisible projectile shows nothing of itself: no dot, no tail and no mark at the edge
-    if (dot === null) {
-      tails.delete(shot.id);
-      continue;
-    }
+    // An invisible projectile shows nothing of itself: no dot and no mark at the edge
+    if (dot === null) continue;
     const radius = Math.max(2, minDot);
     const edge = atEdge(shot, radius, fieldWidth);
     if (edge) {
       // Outside the field, above it or past a side: a white dot on the edge shows where it is going, as in the original
-      tails.delete(shot.id);
       context.fillStyle = "#fff";
       context.fillRect(edge.x - radius, edge.y - radius, 2 * radius, 2 * radius);
       continue;
     }
-    const tail = tails.get(shot.id) ?? [];
+    // No trail in the colour of the player behind it: the pictures have a look and a glow of their own (#435)
     const flight = view ? seen.flights.of.get(shot.id) : undefined;
-    tail.push(flight && view ? tailOf(shot, flight, view) : { x: shot.x, y: shot.y });
-    if (tail.length > TAIL_LENGTH) tail.shift();
-    tails.set(shot.id, tail);
-
-    const color = playerColor(shot.owner);
-    tail.forEach((point, index) => {
-      context.globalAlpha = (0.5 * (index + 1)) / tail.length;
-      context.fillStyle = color;
-      context.beginPath();
-      context.arc(point.x, point.y, 2, 0, 2 * Math.PI);
-      context.fill();
-    });
-    context.globalAlpha = 1;
-    // Over the tails of all of them, as the warheads of a MIRV fly close together at first
+    // The pictures over all the dots, as the warheads of a MIRV fly close together at first
     if (flight && view && isPictured(shot, flight)) {
       pictures.push(() => drawProjectile(context, shot, flight, view));
       continue;
@@ -2481,7 +2450,6 @@ export default function Field({
   });
   // Where the drifting cloud of a storm and the lean of its rain were in the last frame
   const followed = useRef<StormFollow | null>(null);
-  const tails = useRef(new Map<number, { x: number; y: number }[]>());
   // Which way the projectiles fly, for their pictures
   const flights = useRef(noFlights());
   const shown = useRef(new Map<number, Shown>());
@@ -2593,7 +2561,6 @@ export default function Field({
         scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
-        tails.current.clear();
         flights.current = noFlights();
         shown.current.clear();
         chutes.current.of.clear();
@@ -2927,7 +2894,6 @@ export default function Field({
         drawAction(
           context,
           action,
-          tails.current,
           now,
           minDot,
           field.bombIcon,
