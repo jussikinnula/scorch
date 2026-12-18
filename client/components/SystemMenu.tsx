@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from "react";
 
 import { playerColor } from "../colors";
 import { flightSoundsName, nextFlightSounds, setSound, useSound } from "../sound/sound";
-import { nextStereo, stereoName } from "../sound/stereo";
 import {
   ClearIcon,
   EffectsIcon,
@@ -11,8 +10,7 @@ import {
   MenuIcon,
   MusicIcon,
   ReassignIcon,
-  RetreatIcon,
-  StereoIcon
+  RetreatIcon
 } from "./Icons";
 import { menuLabels } from "./menuLabels";
 import QualityButton from "./QualityButton";
@@ -82,7 +80,7 @@ export default function SystemMenu({
 }: Props) {
   const [step, setStep] = useState<MenuStep | null>(null);
   const sound = useSound();
-  const { music, effects, flightSounds, stereo } = sound;
+  const { music, effects, flightSounds } = sound;
   const safe = useRef<HTMLButtonElement>(null);
   const close = () => setStep(null);
 
@@ -210,17 +208,6 @@ export default function SystemMenu({
               >
                 <FlightToneIcon off={flightSounds === "off"} />
                 {flightSoundsName(flightSounds)}
-              </button>
-              {/* Where the effects are heard from (issue 411): where they happen, or all from the middle. Of the effects too */}
-              <button
-                type="button"
-                className={`button button--pictured${stereo !== "mono" ? " button--chosen" : ""}`}
-                aria-pressed={stereo !== "mono"}
-                disabled={!effects}
-                onClick={() => setSound({ stereo: nextStereo(stereo) })}
-              >
-                <StereoIcon mono={stereo === "mono"} />
-                {stereoName(stereo)}
               </button>
               {/* The day or the night look of this device. In a round it is only here: a seventh picture in the bar would
                   squeeze the turn beside it */}

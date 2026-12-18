@@ -807,7 +807,6 @@ describe("the sound effects", () => {
 
     it("pan what goes off to where it is, and lift all that is panned as the pan needs", () => {
       const effects = new Effects();
-      effects.setStereo("stereo");
       effects.setEnabled(true);
       effects.explode(60, 0);
       effects.tankHit(40, 1);
@@ -832,27 +831,10 @@ describe("the sound effects", () => {
       expect(PanningContext.panners.length).toBeLessThanOrEqual(PLACE_STEPS + 1);
     });
 
-    it("move what is heard now to the middle in mono, and back to its place in stereo", () => {
-      const effects = new Effects();
-      effects.setStereo("stereo");
-      effects.setEnabled(true);
-      effects.explode(60, 0);
-      expect(pans()[0]).toBeCloseTo(-0.35);
-      effects.setStereo("mono");
-      expect(PanningContext.panners[0].pan.setTargetAtTime).toHaveBeenLastCalledWith(0, 10, expect.any(Number));
-      effects.setStereo("stereo");
-      expect(PanningContext.panners[0].pan.setTargetAtTime).toHaveBeenLastCalledWith(
-        expect.closeTo(-0.35),
-        10,
-        expect.any(Number)
-      );
-    });
-
     it("move a sound that goes on with what makes it, and let its panner go with it", () => {
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
       try {
         const effects = new Effects();
-        effects.setStereo("stereo");
         effects.setEnabled(true);
         effects.driving("tank", 0.1);
         const panner = PanningContext.panners[0];
@@ -872,7 +854,6 @@ describe("the sound effects", () => {
 
     it("move the flight tone with what flies, with one panner however long it flies", () => {
       const effects = new Effects();
-      effects.setStereo("stereo");
       effects.setEnabled(true);
       effects.setFlightTone(true);
       for (let step = 0; step <= 10; step++) effects.flight(1000 + step * 50, step / 10);

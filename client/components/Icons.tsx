@@ -90,24 +90,6 @@ export const FlightToneIcon = ({ off }: { off: boolean }) => (
   </Icon>
 );
 
-/** Two speakers, one at each side, with waves between them: one speaker in the middle for mono. */
-export const StereoIcon = ({ mono }: { mono: boolean }) => (
-  <Icon>
-    {mono ? (
-      <>
-        <rect x="5.5" y="3" width="5" height="10" rx="1" fill="currentColor" />
-        <path d="M3.5 6v4M12.5 6v4" stroke="currentColor" strokeWidth="1.3" />
-      </>
-    ) : (
-      <>
-        <rect x="1" y="3" width="4" height="10" rx="1" fill="currentColor" />
-        <rect x="11" y="3" width="4" height="10" rx="1" fill="currentColor" />
-        <path d="M7 6.5a2 2 0 0 1 0 3M9 6.5a2 2 0 0 0 0 3" stroke="currentColor" strokeWidth="1.2" fill="none" />
-      </>
-    )}
-  </Icon>
-);
-
 /** Four corners: the whole screen, or turned inwards to leave it. */
 export const FullScreenIcon = ({ full }: { full: boolean }) => (
   <Icon>

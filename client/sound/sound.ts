@@ -3,7 +3,6 @@ import { useEffect, useSyncExternalStore } from "react";
 import { Effects } from "./effects";
 import { Mixer, Volume, VOLUMES } from "./mixer";
 import { Music, Track, tracksOf } from "./music";
-import { readStereo, Stereo } from "./stereo";
 
 /**
  * The sound of this device: the music and the effects, each on or off as the user has chosen, and
@@ -40,8 +39,6 @@ export interface SoundSettings {
   volume: Volume;
   /** How loud a TV plays that this device casts to: louder than a desktop, as a TV is listened to from afar. */
   castVolume: Volume;
-  /** How wide the effects are spread, by where they happen on the field (stereo.ts). */
-  stereo: Stereo;
 }
 
 const KEY = "scorch.sound";
@@ -50,8 +47,7 @@ const DEFAULTS: SoundSettings = {
   effects: true,
   flightSounds: "off",
   volume: "desktop",
-  castVolume: "tv",
-  stereo: "stereo"
+  castVolume: "tv"
 };
 
 const isVolume = (value: unknown): value is Volume => VOLUMES.includes(value as Volume);
@@ -71,8 +67,7 @@ function load(): SoundSettings {
         ? (saved.flightSounds as FlightSounds)
         : (older ?? DEFAULTS.flightSounds),
       volume: isVolume(saved.volume) ? saved.volume : DEFAULTS.volume,
-      castVolume: isVolume(saved.castVolume) ? saved.castVolume : DEFAULTS.castVolume,
-      stereo: readStereo(saved.stereo) ?? DEFAULTS.stereo
+      castVolume: isVolume(saved.castVolume) ? saved.castVolume : DEFAULTS.castVolume
     };
   } catch {
     return DEFAULTS;
@@ -92,7 +87,6 @@ mixer.setVolume(settings.volume);
 music.setEnabled(settings.music);
 effects.setEnabled(settings.effects);
 effects.setFlightTone(settings.flightSounds !== "off");
-effects.setStereo(settings.stereo);
 
 // A browser lets a page make sound only after the user has touched it. Which event counts as a touch
 // differs: the press of a mouse does, but of a finger only its lifting, and some browsers want the
@@ -118,7 +112,6 @@ export function setSound(changed: Partial<SoundSettings>) {
   music.setEnabled(settings.music);
   effects.setEnabled(settings.effects);
   effects.setFlightTone(settings.flightSounds !== "off");
-  effects.setStereo(settings.stereo);
   listeners.forEach((listener) => listener());
 }
 

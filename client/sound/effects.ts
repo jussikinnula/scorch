@@ -5,7 +5,7 @@ import { ENGINE_RELEASE, makeEngine } from "./engine";
 import type { LaunchSound } from "./events";
 import type { Bus } from "./mixer";
 import { openChannel } from "./radio";
-import { PAN_MAKEUP, panOf, placeStep, PLACE_STEPS, Stereo } from "./stereo";
+import { PAN_MAKEUP, panOf, placeStep, PLACE_STEPS } from "./stereo";
 import { blowUp, Breakup, land, Landing, makeSteel, Steel, strain } from "./wreck";
 
 /**
@@ -264,8 +264,6 @@ export class Effects {
   private lands: number[] = [];
   /** When speech bubbles were heard. */
   private bubbles: number[] = [];
-  /** How wide the effects are spread (stereo.ts). */
-  private stereo: Stereo = "stereo";
   /**
    * Where the panned sounds go, lifted as the pan needs (PAN_MAKEUP), and the panners of the sounds that do not move,
    * one for each step across the field, made when one is first needed. Null when the browser cannot pan: then every
@@ -273,15 +271,6 @@ export class Effects {
    */
   private placed: GainNode | null = null;
   private panners = new Map<number, StereoPannerNode>();
-
-  /** How wide the effects are spread. What is heard now moves there at once, what moves when it is next told. */
-  setStereo(stereo: Stereo) {
-    this.stereo = stereo;
-    if (!this.context) return;
-    for (const [step, panner] of this.panners) {
-      panner.pan.setTargetAtTime(panOf(step / PLACE_STEPS, stereo), this.context.currentTime, PAN_GLIDE);
-    }
-  }
 
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
@@ -1141,7 +1130,7 @@ export class Effects {
     let panner = this.panners.get(step);
     if (!panner) {
       panner = context.createStereoPanner();
-      panner.pan.value = panOf(step / PLACE_STEPS, this.stereo);
+      panner.pan.value = panOf(step / PLACE_STEPS);
       panner.connect(this.placed);
       this.panners.set(step, panner);
     }
@@ -1152,7 +1141,7 @@ export class Effects {
   private moving(context: AudioContext, at: number | undefined): StereoPannerNode | null {
     if (!this.placed) return null;
     const panner = context.createStereoPanner();
-    panner.pan.value = panOf(at, this.stereo);
+    panner.pan.value = panOf(at);
     panner.connect(this.placed);
     return panner;
   }
@@ -1161,7 +1150,7 @@ export class Effects {
   private follow(panner: StereoPannerNode | null, at: number | undefined, now: number) {
     if (!panner) return;
     hold(panner.pan, now);
-    panner.pan.setTargetAtTime(panOf(at, this.stereo), now, PAN_GLIDE);
+    panner.pan.setTargetAtTime(panOf(at), now, PAN_GLIDE);
   }
 
   /** A tone that slides from one pitch to another and dies away. */

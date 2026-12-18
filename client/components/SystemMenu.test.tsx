@@ -180,28 +180,6 @@ describe("SystemMenu", () => {
     });
   });
 
-  describe("Stereo (issue 411)", () => {
-    afterEach(() => setSound({ effects: true, stereo: "stereo" }));
-
-    it("is a switch in the menu with its picture, stereo at first and mono when pressed, and is remembered", () => {
-      render(<SystemMenu compact />);
-      fireEvent.click(screen.getByRole("button", { name: "System menu" }));
-      const stereo = screen.getByRole("button", { name: "Stereo sound" });
-      expect(stereo).toHaveAttribute("aria-pressed", "true");
-      expect(stereo.querySelector("svg.icon")).not.toBeNull();
-      fireEvent.click(stereo);
-      expect(screen.getByRole("button", { name: "Mono sound" })).toHaveAttribute("aria-pressed", "false");
-      expect(JSON.parse(window.localStorage.getItem("scorch.sound") ?? "{}")).toMatchObject({ stereo: "mono" });
-    });
-
-    it("cannot be changed while the effects are off: it is of them", () => {
-      setSound({ effects: false });
-      render(<SystemMenu />);
-      fireEvent.click(screen.getByRole("button", { name: "Menu" }));
-      expect(screen.getByRole("button", { name: "Stereo sound" })).toBeDisabled();
-    });
-  });
-
   it("has the switch of the day and the night look, which the bar of a round has no room for", () => {
     vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
     render(<SystemMenu compact />);

@@ -67,8 +67,7 @@ describe("SoundControls", () => {
       flightSounds: "off",
       // The volumes are remembered with the switches, untouched by them
       volume: "desktop",
-      castVolume: "tv",
-      stereo: "stereo"
+      castVolume: "tv"
     });
   });
 
