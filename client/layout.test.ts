@@ -566,16 +566,11 @@ describe("the pages outside a round on a phone held sideways (#334, #363, #364, 
     expect(app.replace(/\s+/g, " ")).toMatch(
       /padding: max\([^;]*\) var\(--side-right\) max\([^;]*\) var\(--side-left\);/
     );
-    // The three ways to play share what is left between the notches, so that none goes to a row of its own
-    expect(ruleIn(LOW, ".home__way")).toMatch(/100vw - 5rem - var\(--side-left\) - var\(--side-right\)/);
   });
 
-  it("makes the letters of the ways to play smaller on a narrow key, and the keys no lower", () => {
-    const key = ruleIn(LOW, ".home__way .button");
-    expect(key).toMatch(/font-size: min\(1\.15rem, \(var\(--way\) - 1rem\) \/ 10\);/);
-    expect(key).toMatch(/min-height: 2\.6rem;/);
-    // Two of the keys are links, which do not put their text in the middle of their height as a button does
-    expect(key).toMatch(/display: flex;\s*align-items: center;/);
+  it("puts the menu of the front page in two columns, the ways to play beside the rest, so that it fits (#427)", () => {
+    expect(ruleIn(LOW, ".home__menu")).toMatch(/grid-template-columns: 1fr 1fr;/);
+    expect(ruleIn(LOW, ".home__text")).toMatch(/display: none;/);
   });
 
   it("gives What's new the height of the screen, and the list what its heading leaves", () => {

@@ -1,21 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 
 import { playerColor } from "../colors";
-import { flightSoundsName, nextFlightSounds, setSound, useSound } from "../sound/sound";
-import {
-  ClearIcon,
-  EffectsIcon,
-  FlightToneIcon,
-  MassKillIcon,
-  MenuIcon,
-  MusicIcon,
-  ReassignIcon,
-  RetreatIcon
-} from "./Icons";
+import DeviceSettings from "./DeviceSettings";
+import { ClearIcon, MassKillIcon, MenuIcon, ReassignIcon, RetreatIcon } from "./Icons";
 import { menuLabels } from "./menuLabels";
-import QualityButton from "./QualityButton";
-import ThemeButton from "./ThemeButton";
-import VolumeControl from "./VolumeControl";
 
 /** What the menu can be opened at: its list, one of the questions it asks before it does something, or the list of the tanks. */
 export type MenuStep = "menu" | "retreat" | "massKill" | "reassign";
@@ -79,8 +67,6 @@ export default function SystemMenu({
   volumeOf = "volume"
 }: Props) {
   const [step, setStep] = useState<MenuStep | null>(null);
-  const sound = useSound();
-  const { music, effects, flightSounds } = sound;
   const safe = useRef<HTMLButtonElement>(null);
   const close = () => setStep(null);
 
@@ -178,47 +164,8 @@ export default function SystemMenu({
                   Reassign players
                 </button>
               )}
-              {/* The sound of this device, as in the Sound menu of the original: the music and the effects have
-                  switches at the top of the page too, Flight sounds only here. The flight sounds are one of the
-                  effects: with them off there is nothing to turn on */}
-              <button
-                type="button"
-                className={`button button--pictured system__sound${music ? " button--chosen" : ""}`}
-                aria-pressed={music}
-                onClick={() => setSound({ music: !music })}
-              >
-                <MusicIcon off={!music} />
-                Music {music ? "on" : "off"}
-              </button>
-              <button
-                type="button"
-                className={`button button--pictured${effects ? " button--chosen" : ""}`}
-                aria-pressed={effects}
-                onClick={() => setSound({ effects: !effects })}
-              >
-                <EffectsIcon off={!effects} />
-                Effects {effects ? "on" : "off"}
-              </button>
-              <button
-                type="button"
-                className={`button button--pictured${flightSounds !== "off" ? " button--chosen" : ""}`}
-                aria-pressed={flightSounds !== "off"}
-                disabled={!effects}
-                onClick={() => setSound({ flightSounds: nextFlightSounds(flightSounds) })}
-              >
-                <FlightToneIcon off={flightSounds === "off"} />
-                {flightSoundsName(flightSounds)}
-              </button>
-              {/* The day or the night look of this device. In a round it is only here: a seventh picture in the bar would
-                  squeeze the turn beside it */}
-              <VolumeControl
-                className="system__volume"
-                volume={sound[volumeOf]}
-                onChange={(volume) => setSound({ [volumeOf]: volume })}
-              />
-              <ThemeButton className="system__theme" row />
-              {/* The quality of the graphics of this device (issue 413): it changes nothing of the game itself */}
-              <QualityButton className="system__quality" />
+              {/* The settings of this device, the same rows as on the page of the settings of the front page */}
+              <DeviceSettings volumeOf={volumeOf} />
             </div>
             <div className="ask__answers">
               <button type="button" className="button" ref={safe} onClick={close}>

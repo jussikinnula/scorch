@@ -22,6 +22,7 @@ import Join from "./views/Join";
 import NewGame from "./views/NewGame";
 import HotseatSetup from "./views/HotseatSetup";
 import Changelog from "./views/Changelog";
+import Settings from "./views/Settings";
 import Symbols from "./views/Symbols";
 import Online from "./views/Online";
 import Play from "./views/Play";
@@ -70,7 +71,8 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
     route.view === "online" ||
     route.view === "new" ||
     route.view === "hotseat" ||
-    route.view === "changelog";
+    route.view === "changelog" ||
+    route.view === "settings";
   useMusic(outside ? "title" : null, outside || route.view === "join");
 
   return (
@@ -127,6 +129,7 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         )}
         {route.view === "home" && <Home api={api} />}
         {route.view === "changelog" && <Changelog />}
+        {route.view === "settings" && <Settings />}
         {route.view === "symbols" && <Symbols />}
         {route.view === "online" && <Online api={api} />}
         {route.view === "new" && <NewGame api={api} />}

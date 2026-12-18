@@ -9,7 +9,7 @@ An artillery game in the browser, after the original Scorched Earth 1.5: tanks o
 - **Hotseat**: one big screen (a TV, a laptop, a projector) shows the field, and 2 to 10 players join with their phones by scanning its QR code or typing its six-character code on the front page. The phones are the controllers. The big screen can be cast to a TV with Chromecast or Google TV (see "Casting the big screen to a TV").
 - **Online**: everyone plays on a device of their own, which shows both the field and the controls. A game is public (in the list of online games) or private (joined with its link or code).
 - **Single player**: against computer tanks, from Moron to Cyborg as in the original. It runs in the browser alone, with no connection to the server.
-- **Tutorial**: seven short missions that teach how to aim, fire and correct a shot, shop, drive with fuel and use a shield, and end with a first battle against a computer tank, linked from the front page. It runs in the browser alone, as single player does.
+- **Tutorial**: seven short missions that teach how to aim, fire and correct a shot, shop, drive with fuel and use a shield, and end with a first battle against a computer tank: Learn to play on the front page. It runs in the browser alone, as single player does.
 
 | Hotseat lobby                                                      | Hotseat phone                                                  | Online on a phone held sideways                                 |
 | ------------------------------------------------------------------ | -------------------------------------------------------------- | --------------------------------------------------------------- |
@@ -19,13 +19,13 @@ An artillery game in the browser, after the original Scorched Earth 1.5: tanks o
 | ------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | ![An online game on a desktop](docs/screenshots/online-desktop.jpg) | ![Single player against computer tanks](docs/screenshots/single-player.jpg) |
 
-In every way of playing the turns go one at a time (classic), all at once with a reload time for each weapon (live), or so that everyone sets a shot and the shots go off together (synchronous). The settings of a game are those of the menus of the original, in the same groups: the economy, the physics, the land, the walls, the skies, teams and the rest. Talking Tanks, the lines the tanks say by themselves, are in single player only. The graphics, the sounds, the music and the texts are SCORCH's own, and nothing is copied from the files of the original; only the small icons of the weapons follow those of the shop of the original, cell by cell, drawn again as sharp shapes. What is measured from the original and what is our own is written down in [docs/ORIGINAL.md](docs/ORIGINAL.md).
+In every way of playing the turns go one at a time (classic), all at once with a reload time for each weapon (live), or so that everyone sets a shot and the shots go off together (synchronous). The settings of a game are those of the menus of the original, in the same groups: the economy, the physics, the land, the walls, the skies, teams and the rest. Talking Tanks, the lines the tanks say by themselves, are in single player only. A new game starts with the settings of the last one of its kind on the device, and a setup can be saved as a named preset and chosen again on any setup page. The graphics, the sounds, the music and the texts are SCORCH's own, and nothing is copied from the files of the original; only the small icons of the weapons follow those of the shop of the original, cell by cell, drawn again as sharp shapes. What is measured from the original and what is our own is written down in [docs/ORIGINAL.md](docs/ORIGINAL.md).
 
 What is not in the game, on purpose: computer players in hotseat and online games (only single player has them), accounts, and saving a game. What is still to be done is in the [issues](https://github.com/jussikinnula/scorch/issues); those labelled `1.0.0` are what is left for the first release for everyone.
 
-The quality of the graphics is chosen on each device in the System menu: Auto (the default, which steps down by itself on a slow device), Performance, Balanced or Ultra.
+The settings of a device (the music, the effects, the volume, the day or night look and the quality of the graphics) are on the Settings page of the front page and in the System menu of a game, which are the same settings. The quality of the graphics is Auto (the default, which steps down by itself on a slow device), Performance, Balanced or Ultra.
 
-<!-- To be added when they are ready: the visual reference of the weapons and accessories (#415) and the tutorial (#414). -->
+<!-- To be added when it is ready: the visual reference of the weapons and accessories (#415). -->
 
 ## Running it
 
