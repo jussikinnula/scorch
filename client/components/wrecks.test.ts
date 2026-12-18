@@ -135,7 +135,7 @@ describe("what is heard of a tank that blows up", () => {
     let now = 1000;
     const sounds = {
       tankBlows: vi.fn((what: unknown) => void heard.push({ at: now, what })),
-      partLands: vi.fn((what: unknown) => void heard.push({ at: now, what }))
+      partLands: vi.fn((...told: unknown[]) => void heard.push({ at: now, what: told[0] }))
     };
     const field = { ...fieldOf(tankAt(100)), scenery: { sky: "plain", ground: "earth", seed: seedOf(blow) } as const };
     const action = noAction();
@@ -147,16 +147,22 @@ describe("what is heard of a tank that blows up", () => {
       if (hidden && now > 1100 && now < 5000) continue;
       followDead(dead, () => "tank", action, field, now, fresh && now === 1000, soft, sounds);
     }
-    return { ...sounds, heard };
+    return { ...sounds, heard, field };
   };
 
   it.each(["drop", "plates", "turret"] as const)(
     "is told once as it is seen, and then each part that lands (%s)",
     (blow) => {
-      const { tankBlows, partLands, heard } = listen(blow, { own: true });
+      const { tankBlows, partLands, heard, field } = listen(blow, { own: true });
       expect(tankBlows).toHaveBeenCalledTimes(1);
       const plates = { drop: 2, plates: 6, turret: 3 }[blow];
-      expect(tankBlows).toHaveBeenCalledWith({ ball: false, plates, turret: blow === "turret", seen: true });
+      // Heard where the tank is on the field, and what flew from it where that lands (issue 411)
+      const where = 100 / field.width;
+      expect(tankBlows).toHaveBeenCalledWith({ ball: false, plates, turret: blow === "turret", seen: true, at: where });
+      for (const [, at] of partLands.mock.calls) {
+        expect(at).toBeGreaterThanOrEqual(0);
+        expect(at).toBeLessThanOrEqual(1);
+      }
       expect(heard[0].at).toBeGreaterThanOrEqual(1000 + DELAY);
       expect(heard[0].at).toBeLessThan(1000 + DELAY + 32);
       expect(partLands.mock.calls.length).toBeGreaterThanOrEqual(plates);
@@ -189,7 +195,13 @@ describe("what is heard of a tank that blows up", () => {
 
   it("is only the blow-up when less motion is asked for, as nothing is seen to land", () => {
     const { tankBlows, partLands } = listen("plates", { soft: true });
-    expect(tankBlows).toHaveBeenCalledWith({ ball: true, plates: 6, turret: false, seen: false });
+    expect(tankBlows).toHaveBeenCalledWith({
+      ball: true,
+      plates: 6,
+      turret: false,
+      seen: false,
+      at: expect.any(Number)
+    });
     expect(partLands).not.toHaveBeenCalled();
   });
 

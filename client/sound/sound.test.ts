@@ -41,6 +41,10 @@ describe("the sound settings", () => {
     expect(await loaded({ volume: 11, castVolume: "max" })).toMatchObject({ volume: "desktop", castVolume: "tv" });
   });
 
+  it("forgets the choice of stereo or mono of the trial of issue 411: the effects are always in stereo", async () => {
+    expect(await loaded({ stereo: "mono" })).not.toHaveProperty("stereo");
+  });
+
   it("plays at the volume of this device, and changes it when it is chosen", async () => {
     window.localStorage.setItem("scorch.sound", JSON.stringify({ volume: "quiet" }));
     vi.resetModules();

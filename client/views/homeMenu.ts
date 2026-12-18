@@ -51,8 +51,12 @@ export function homeMenu({ connected, create }: { connected: boolean; create: ()
   const more: MenuEntry[] = [
     // The tutorial (#414) gives this its page
     { key: "tutorial", label: "Learn to play", text: "Aim, fire and shop, one step at a time.", soon: true },
-    // The weapon reference (#415) gives this its page
-    { key: "weapons", label: "Weapons", text: "Every weapon and accessory, and what it does.", soon: true },
+    {
+      key: "weapons",
+      label: "Weapons",
+      text: "Every weapon and accessory, and what it does.",
+      href: toHash({ view: "reference" })
+    },
     {
       key: "settings",
       label: "Settings",
