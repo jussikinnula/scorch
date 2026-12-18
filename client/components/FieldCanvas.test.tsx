@@ -202,7 +202,10 @@ describe("The weapons in flight by the Bomb Icon (#374)", () => {
     { x: 700, y: 100 }
   ];
 
-  /** What is drawn of a missile and a tracer in flight: the radius of their dots, and how many pictures at the missile. */
+  /**
+   * What is drawn of a missile and a tracer in flight: the radius of their dots, how many pictures at the missile,
+   * and how many round marks of another colour are around them, as a trail was.
+   */
   function drawn(bombIcon: "big" | "small" | "invisible") {
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1280);
     vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(720);
@@ -224,6 +227,7 @@ describe("The weapons in flight by the Bomb Icon (#374)", () => {
     );
     const dots: { x: number; radius: number }[] = [];
     let pictures = 0;
+    let trail = 0;
     let place = { x: NaN, y: NaN };
     const context: Record<string | symbol, unknown> = {
       font: "",
@@ -234,6 +238,7 @@ describe("The weapons in flight by the Bomb Icon (#374)", () => {
       },
       arc: (x: number, y: number, radius: number) => {
         if (context.fillStyle === "#fff" && [at.x, ahead.x].includes(x) && y === 100) dots.push({ x, radius });
+        else if (Math.abs(y - 100) < 20 && x > at.x - 40 && x < ahead.x + 40) trail++;
       },
       getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
       measureText: () => ({ width: 10 }),
@@ -254,23 +259,24 @@ describe("The weapons in flight by the Bomb Icon (#374)", () => {
     ];
     const action = { ...noAction(), shots, previous: shots, at: 0 };
     render(<Field field={{ ...createField([0, 1], createRandom(1)), bombIcon }} players={[]} action={action} />);
-    dots.length = pictures = 0;
+    dots.length = pictures = trail = 0;
     frame();
     cleanup();
-    return { dots, pictures };
+    return { dots, pictures, trail };
   }
 
   it("are a picture by Big, where the tracer stays a light", () => {
-    expect(drawn("big")).toEqual({ dots: [{ x: ahead.x, radius: 1.5 }], pictures: 1 });
+    expect(drawn("big")).toEqual({ dots: [{ x: ahead.x, radius: 1.5 }], pictures: 1, trail: 0 });
   });
 
   it("are the small dot by Small, and nothing at all by Invisible", () => {
-    const { dots, pictures } = drawn("small");
+    const { dots, pictures, trail } = drawn("small");
     expect(pictures).toBe(0);
+    expect(trail).toBe(0);
     expect(dots).toEqual([
       { x: at.x, radius: 1.5 },
       { x: ahead.x, radius: expect.any(Number) }
     ]);
-    expect(drawn("invisible")).toEqual({ dots: [], pictures: 0 });
+    expect(drawn("invisible")).toEqual({ dots: [], pictures: 0, trail: 0 });
   });
 });

@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.129.2 – 2026-12-18
+
+### Changed
+
+- Projectiles in flight no longer leave a short trail of dots in the colour of their tank; their own look and glow show the way, and the traces of shots are as before.
+
 ## 0.129.1 – 2026-12-18
 
 ### Fixed

@@ -366,18 +366,6 @@ export function pictureSize(icon: BombIcon, cssPixel: number) {
 const kindOf = (shot: ShotState, flight: Flight): Kind =>
   shot.part !== undefined ? { part: shot.part } : flight.warhead ? "warhead" : "whole";
 
-/**
- * Where the tail of a projectile starts: behind it, so that the colour of its player is seen and not covered by it.
- * That of what is round starts in its middle.
- */
-export function tailOf(shot: ShotState, flight: Flight, { at, now, size }: ProjectileView): Way {
-  const { shape } = shapeFor(shot.weapon, kindOf(shot, flight));
-  if (!shape || shape.tumbles) return { x: shot.x, y: shot.y };
-  const back = shape.back * 0.9 * size;
-  const heading = headingOf(flight, at, now);
-  return { x: shot.x - Math.cos(heading) * back, y: shot.y - Math.sin(heading) * back };
-}
-
 /** Whether a projectile has a picture. The tracers have none, and stay a dot. */
 export const isPictured = (shot: ShotState, flight: Flight) =>
   shapeFor(shot.weapon, kindOf(shot, flight)).shape !== null;
