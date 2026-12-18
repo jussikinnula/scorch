@@ -699,6 +699,41 @@ a.button {
   font-size: 1rem;
 }
 
+/* The presets of a setup page (#412): the menu and its buttons on one row, on as many as they take on a phone */
+.presets {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 100%;
+}
+
+.presets__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.presets__choice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.presets__choice .weapon__select {
+  flex: none;
+  max-width: 14rem;
+  padding: 0.4rem 0.5rem;
+  font-size: 1rem;
+}
+
+.presets__row input {
+  min-width: 0;
+  width: 14rem;
+  max-width: 100%;
+}
+
 /* Reassign Players: a tank and what plays it, on one row */
 .reassign__tank {
   display: flex;
