@@ -51,7 +51,7 @@ A hotseat game needs a screen and phones that reach the same frontend and backen
 
 - With `npm run dev`, open the frontend on the computer by its address in the local network, e.g. `http://192.168.1.20:4100`, not `localhost`: the QR code has the address the page was opened with. In development the frontend uses the backend on the same machine (port 4101), so the phones find it too.
 - In the player testing mode (`PLAYER_TESTING_MODE`, on by default in development) there is a button "Open a test phone" under the QR code. It opens the address of the QR code in a bare window the size of a phone. Each such window is a player of its own, so a game with many players can be tried in one browser, together with real phones.
-- Phones allow some features (keeping the screen awake, vibration) only on HTTPS pages. For those, use a tunnel such as ngrok, or a preview of a pull request.
+- Phones allow some features (keeping the screen awake during a game, vibration) only on HTTPS pages: over plain HTTP a phone dims and locks as usual. For those, use a tunnel such as ngrok, or a preview of a pull request.
 - The previews of pull requests use the production backend. A change in the protocol works in a preview only after the backend has been deployed from `main`.
 
 ## Casting the big screen to a TV

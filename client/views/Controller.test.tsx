@@ -1209,3 +1209,94 @@ describe("the controls when something comes in between (#337, #354)", () => {
     expect(screen.queryByRole("dialog", { name: "Inventory" })).toBeNull();
   });
 });
+
+describe("the screen of a phone that is kept awake (#421)", () => {
+  const request = vi.fn();
+  let released: ReturnType<typeof vi.fn>;
+  beforeEach(() => {
+    released = vi.fn(async () => {});
+    request.mockReset();
+    request.mockImplementation(async () => ({ released: false, release: released }));
+    Object.defineProperty(navigator, "wakeLock", { configurable: true, value: { request } });
+  });
+  afterEach(() => {
+    cleanup();
+    delete (navigator as { wakeLock?: unknown }).wakeLock;
+  });
+
+  const player = (id: number, name: string): PlayerInfo => ({
+    id,
+    name,
+    connected: true,
+    wins: 0,
+    money: 5000,
+    score: 0,
+    interest: 0,
+    tank: "tank",
+    team: 0
+  });
+
+  /** Ann's phone in a game of the given mode, and a way to tell it a new phase of the game. */
+  const phone = async (mode: "online" | "hotseat", phase: RoomState["phase"]) => {
+    const listeners = new Set<(message: ServerMessage) => void>();
+    const api: Api = {
+      connected: true,
+      mismatch: null,
+      send: () => true,
+      subscribe: (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      }
+    };
+    const state = (phase: RoomState["phase"]): RoomState => ({
+      room: "test",
+      mode,
+      phase,
+      settings: defaultSettings(),
+      players: [player(0, "Ann"), player(1, "Bob")],
+      screen: mode === "hotseat",
+      round: phase === "lobby" ? 0 : 1,
+      turn: null,
+      volley: null,
+      defense: null,
+      wind: 0,
+      walls: "none",
+      alive: [0, 1],
+      shop: phase === "shop" ? { time: 60000, ready: [] } : null,
+      host: 0,
+      public: false,
+      startsIn: null,
+      again: null
+    });
+    const tell = (phase: RoomState["phase"]) =>
+      act(async () => listeners.forEach((listener) => listener({ type: "room", state: state(phase) })));
+    const view = render(<Controller api={api} room="test" online={mode === "online"} localPlayerKey="key" />);
+    await act(async () =>
+      listeners.forEach((listener) => listener({ type: "joined", room: "test", id: 0, playerKey: "key" }))
+    );
+    await tell(phase);
+    return { tell, view };
+  };
+
+  it("is asked for on a hotseat phone from the lobby on, and released when the game is finished", async () => {
+    const { tell } = await phone("hotseat", "lobby");
+    expect(request).toHaveBeenCalledWith("screen");
+    await tell("shop");
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(released).not.toHaveBeenCalled();
+    await tell("finished");
+    expect(released).toHaveBeenCalledTimes(1);
+  });
+
+  it("is asked for on the page of an online game too, and released when the page is left", async () => {
+    const { view } = await phone("online", "shop");
+    expect(request).toHaveBeenCalledTimes(1);
+    view.unmount();
+    expect(released).toHaveBeenCalledTimes(1);
+  });
+
+  it("is not asked for on the result of a game", async () => {
+    await phone("hotseat", "finished");
+    expect(request).not.toHaveBeenCalled();
+  });
+});
