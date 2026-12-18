@@ -53,12 +53,11 @@ describe("the app with the backend", () => {
     expect(document.documentElement.dataset.theme).toBe("day");
     expect(screen.getByRole("button", { name: "Start a hotseat game" })).toBeDisabled();
     expect(screen.queryByLabelText("Your name")).toBeNull();
-    // The version of the game is told in the corner and under the ways to play, with a link to what is new
+    // The version of the game is told in the corner and under the menu, both leading to what is new, which is also in
+    // the menu (issue 427)
     expect(screen.getByRole("status", { name: "No connection to the server" })).toHaveTextContent(`v${VERSION}`);
-    expect(screen.getByRole("link", { name: `Version ${VERSION} · What's new` })).toHaveAttribute(
-      "href",
-      "#/changelog"
-    );
+    expect(screen.getByRole("link", { name: `Version ${VERSION}` })).toHaveAttribute("href", "#/changelog");
+    expect(screen.getByRole("link", { name: "What's new" })).toHaveAttribute("href", "#/changelog");
     await act(async () => {
       window.location.hash = "#/changelog";
       window.dispatchEvent(new HashChangeEvent("hashchange"));

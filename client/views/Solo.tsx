@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 
-import { defaultSettings, RoomSettings } from "../../shared/protocol";
+import { RoomSettings } from "../../shared/protocol";
 import { areEven, TEAM_LIST, teamName, teamSizes } from "../../shared/teams";
 import LobbySettings from "../components/LobbySettings";
 import TankPicker from "../components/TankPicker";
@@ -9,14 +9,10 @@ import { loadTank, saveTank } from "../session";
 import AdBanner from "../components/AdBanner";
 import { useMusic } from "../sound/sound";
 import { COMPUTER_KINDS, ComputerChoice, KIND_NAMES } from "../solo/aim";
-import {
-  Assignment,
-  ComputerOptions,
-  Control,
-  createSoloMatch,
-  DEFAULT_KINDS,
-  defaultComputerOptions
-} from "../solo/match";
+import { Assignment, ComputerOptions, Control, createSoloMatch } from "../solo/match";
+import { restoreSoloSetup, soloDefaults, SoloSetup } from "../solo/setup";
+import SetupPresets from "../components/SetupPresets";
+import { loadLastSetup, saveLastSetup, Setup } from "../setups";
 import Play from "./Play";
 import ViewTop from "../components/ViewTop";
 import { menuLabels } from "../components/menuLabels";
@@ -55,15 +51,33 @@ const COMPUTER_OPTION_NAMES: Record<keyof ComputerOptions, string> = {
 };
 
 export default function Solo() {
-  const [settings, setSettings] = useState<RoomSettings>(() => ({ ...defaultSettings(), maxPlayers: 4, rounds: 3 }));
+  // The last single player game of this device is set up the same way again, opponents and all (#412)
+  const [last] = useState(() => loadLastSetup("solo", soloDefaults()));
+  const [restored] = useState(() => restoreSoloSetup(last?.solo));
+  const [settings, setSettings] = useState<RoomSettings>(() => last?.settings ?? soloDefaults());
+  const [preset, setPreset] = useState(last?.preset ?? null);
   const wanted = useRef(settings);
   // One for each opponent there can be: those past the number of opponents keep what they were set to
-  const [kinds, setKinds] = useState<ComputerChoice[]>(() => [...DEFAULT_KINDS]);
+  const [kinds, setKinds] = useState<ComputerChoice[]>(restored.kinds);
   const opponents = kinds.slice(0, settings.maxPlayers - 1);
   const same = opponents.every((kind) => kind === opponents[0]);
-  const [computers, setComputers] = useState(defaultComputerOptions);
+  const [computers, setComputers] = useState(restored.computers);
   // The team of the human and of each opponent there can be, for a game of teams: by turns the one and the other
-  const [teams, setTeams] = useState<number[]>(() => [0, ...DEFAULT_KINDS.map((_, index) => (index + 1) % 2)]);
+  const [teams, setTeams] = useState<number[]>(restored.teams);
+  const solo: SoloSetup = { kinds, computers, teams };
+  const changeSettings = (change: Partial<RoomSettings>) => {
+    wanted.current = { ...wanted.current, ...change };
+    setSettings(wanted.current);
+  };
+  /** Puts a preset on the page, or the defaults. A preset saved in another way to play leaves the opponents as they are. */
+  const apply = (setup: Setup | null) => {
+    changeSettings(setup?.settings ?? soloDefaults());
+    if (setup && setup.solo === undefined) return;
+    const chosen = restoreSoloSetup(setup?.solo);
+    setKinds(chosen.kinds);
+    setComputers(chosen.computers);
+    setTeams(chosen.teams);
+  };
   const setTeam = (of: number, team: number) => setTeams((now) => now.map((old, at) => (at === of ? team : old)));
   const inTeams = settings.teams !== "none";
   // The teams of a game are even: as many players in both, or one more in one of them
@@ -77,7 +91,7 @@ export default function Solo() {
   useEffect(() => () => current.current?.close(), []);
   useMusic("title", !match);
 
-  const changeSettings = () => {
+  const backToSettings = () => {
     current.current?.close();
     current.current = null;
     setMatch(null);
@@ -90,7 +104,7 @@ export default function Solo() {
         room={match.room}
         localPlayerKey={match.playerKey}
         fastForward={match.fastComputers}
-        onSettings={changeSettings}
+        onSettings={backToSettings}
         reassign={{
           tanks: assignments.map(({ id, name, own, control }) => ({
             id,
@@ -193,6 +207,7 @@ export default function Solo() {
           event.preventDefault();
           if (current.current || uneven) return;
           saveTank(tank);
+          saveLastSetup("solo", { settings: wanted.current, preset, solo });
           current.current = createSoloMatch(wanted.current, kinds, {
             tank,
             ...computers,
@@ -206,6 +221,13 @@ export default function Solo() {
           <TankPicker value={tank} onChange={setTank} />
         </div>
         <div className="screen__controls">
+          <SetupPresets
+            setup={{ settings, solo }}
+            defaults={soloDefaults}
+            chosen={preset}
+            onChoose={setPreset}
+            apply={apply}
+          />
           {inTeams && <TeamPicker value={teams[0]} onChange={(team) => setTeam(0, team)} />}
           <LobbySettings
             settings={settings}
@@ -215,10 +237,7 @@ export default function Solo() {
             game={computerPlayers}
             economics={option("computersBuy")}
             playOptions={option("fastComputers")}
-            change={(change) => {
-              wanted.current = { ...wanted.current, ...change };
-              setSettings(wanted.current);
-            }}
+            change={changeSettings}
           />
         </div>
         <div className="setup__start">

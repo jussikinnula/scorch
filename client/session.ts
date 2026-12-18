@@ -24,7 +24,8 @@ function prefix() {
   return device === null ? PREFIX : `${PREFIX}device.${device}.`;
 }
 
-function read(key: string) {
+/** Reads a value of this device (or test phone), or null when there is none or no storage. */
+export function read(key: string) {
   try {
     return window.localStorage.getItem(prefix() + key);
   } catch {
@@ -32,7 +33,8 @@ function read(key: string) {
   }
 }
 
-function write(key: string, value: string | null) {
+/** Keeps a value of this device (or test phone), or forgets it with null. Without a storage nothing is kept. */
+export function write(key: string, value: string | null) {
   try {
     if (value === null) window.localStorage.removeItem(prefix() + key);
     else window.localStorage.setItem(prefix() + key, value);
