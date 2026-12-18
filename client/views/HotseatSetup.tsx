@@ -7,9 +7,18 @@ import { bringIntoView } from "../bringIntoView";
 import { navigate } from "../routes";
 import { saveHostKey } from "../session";
 import ViewTop from "../components/ViewTop";
+import SetupPresets from "../components/SetupPresets";
+import { loadLastSetup, saveLastSetup } from "../setups";
 
 interface Props {
   api: Api;
+}
+
+/** The settings that are not as in the other settings. */
+function differences(settings: RoomSettings, from: RoomSettings): Partial<RoomSettings> {
+  return Object.fromEntries(
+    Object.entries(settings).filter(([key, value]) => from[key as keyof RoomSettings] !== value)
+  ) as Partial<RoomSettings>;
 }
 
 /**
@@ -19,11 +28,15 @@ interface Props {
  */
 export default function HotseatSetup({ api }: Props) {
   const [creating, setCreating] = useState(false);
-  const [settings, setSettings] = useState<RoomSettings>(defaultSettings);
+  // The last hotseat game this device created is set up the same way again (#412)
+  const [last] = useState(() => loadLastSetup("hotseat", defaultSettings()));
+  const [settings, setSettings] = useState<RoomSettings>(() => last?.settings ?? defaultSettings());
+  const [preset, setPreset] = useState(last?.preset ?? null);
   // The settings as they are after what was just clicked: several quick clicks are all counted
   const wanted = useRef(settings);
-  // What was changed here: the room takes it over its own settings, which the server chooses
-  const changed = useRef<Partial<RoomSettings>>({});
+  // What was changed here: the room takes it over its own settings, which the server chooses. What was remembered
+  // differs from the defaults where it was changed then
+  const changed = useRef<Partial<RoomSettings>>(last ? differences(last.settings, defaultSettings()) : {});
   const change = (changes: Partial<RoomSettings>) => {
     wanted.current = { ...wanted.current, ...changes };
     changed.current = { ...changed.current, ...changes };
@@ -36,6 +49,7 @@ export default function HotseatSetup({ api }: Props) {
   useApiMessages(api, (message) => {
     if (message.type === "created" && creating) {
       saveHostKey(message.room, message.hostKey);
+      saveLastSetup("hotseat", { settings: wanted.current, preset });
       made.current = message.room;
       if (Object.keys(changed.current).length === 0) navigate({ view: "screen", room: message.room });
     } else if (message.type === "room" && message.state.room === made.current) {
@@ -65,6 +79,13 @@ export default function HotseatSetup({ api }: Props) {
       <ViewTop title="New hotseat game" />
       <form onSubmit={create}>
         <div className="screen__controls">
+          <SetupPresets
+            setup={{ settings }}
+            defaults={defaultSettings}
+            chosen={preset}
+            onChoose={setPreset}
+            apply={(setup) => change(setup?.settings ?? defaultSettings())}
+          />
           <LobbySettings settings={settings} players={0} current={() => wanted.current} change={change} />
         </div>
         <div className="setup__start">

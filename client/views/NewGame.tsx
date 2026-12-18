@@ -7,6 +7,8 @@ import { bringIntoView } from "../bringIntoView";
 import { navigate, toHash } from "../routes";
 import TankPicker from "../components/TankPicker";
 import { loadName, loadTank, saveName, savePlayerKey, saveTank } from "../session";
+import SetupPresets from "../components/SetupPresets";
+import { loadLastSetup, saveLastSetup } from "../setups";
 
 interface Props {
   api: Api;
@@ -21,8 +23,11 @@ export default function NewGame({ api }: Props) {
   const [tank, setTank] = useState(loadTank);
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
-  // The settings of the game that is being set up: they are fixed when the game is created
-  const [settings, setSettings] = useState<RoomSettings>(defaultSettings);
+  // The settings of the game that is being set up: they are fixed when the game is created. They start as those of
+  // the last online game this device created (#412)
+  const [last] = useState(() => loadLastSetup("online", defaultSettings()));
+  const [settings, setSettings] = useState<RoomSettings>(() => last?.settings ?? defaultSettings());
+  const [preset, setPreset] = useState(last?.preset ?? null);
   const wanted = useRef(settings);
   const change = (changed: Partial<RoomSettings>) => {
     wanted.current = { ...wanted.current, ...changed };
@@ -33,6 +38,7 @@ export default function NewGame({ api }: Props) {
   useApiMessages(api, (message) => {
     if (message.type === "joined" && creating) {
       savePlayerKey(message.room, message.playerKey);
+      saveLastSetup("online", { settings: wanted.current, preset });
       saveName(name.trim());
       saveTank(tank);
       navigate({ view: "play", room: message.room });
@@ -69,6 +75,13 @@ export default function NewGame({ api }: Props) {
           <TankPicker value={tank} onChange={setTank} />
         </div>
         <div className="screen__controls">
+          <SetupPresets
+            setup={{ settings }}
+            defaults={defaultSettings}
+            chosen={preset}
+            onChoose={setPreset}
+            apply={(setup) => change(setup?.settings ?? defaultSettings())}
+          />
           <LobbySettings
             settings={settings}
             players={1}
