@@ -12,6 +12,13 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.129.0 – 2026-12-18
+
+### Added
+
+- Weapons on the front page: every weapon and accessory, grouped by what they do and searchable, with what each does, its price, size, damage and reload, and a short scene of the real game where a tank uses it.
+- In the shop, the name of an item opens what it does, without leaving the shop.
+
 ## 0.128.0 – 2026-12-18
 
 ### Added

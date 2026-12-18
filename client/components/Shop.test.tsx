@@ -183,4 +183,33 @@ describe("Shop", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Miscellaneous" }));
     expect(screen.getByRole("tabpanel").scrollTop).toBe(0);
   });
+
+  it("tells what an item does over the shop, from its name, and closes back to the shop as it was (#415)", async () => {
+    const onBuy = vi.fn();
+    render(
+      <Shop
+        money={490000}
+        counts={{}}
+        ready={false}
+        time={null}
+        armsLevel={4}
+        onBuy={onBuy}
+        onSell={() => {}}
+        onReady={() => {}}
+      />
+    );
+    fireEvent.click(screen.getByRole("tab", { name: "Miscellaneous" }));
+    fireEvent.click(screen.getByRole("button", { name: "What Heavy Shield does" }));
+    const dialog = screen.getByRole("dialog", { name: "Heavy Shield" });
+    expect(within(dialog).getByText("Strength")).toBeInTheDocument();
+    // The whole reference opens in a tab of its own, so that the game is not left
+    expect(within(dialog).getByRole("link", { name: "All weapons and accessories" })).toHaveAttribute(
+      "target",
+      "_blank"
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("tab", { name: "Miscellaneous" })).toHaveAttribute("aria-selected", "true");
+    expect(onBuy).not.toHaveBeenCalled();
+  });
 });
