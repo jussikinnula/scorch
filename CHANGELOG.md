@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.129.1 – 2026-12-18
+
+### Fixed
+
+- A roller no longer drags the trace of its shot along the ground as it rolls, and a digger no longer drags it through its tunnel.
+
 ## 0.129.0 – 2026-12-18
 
 ### Added
