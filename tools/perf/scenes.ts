@@ -1,7 +1,7 @@
 /**
  * The stress scenes of the performance test (issue 413), seeded so that every run is the same round: the same field,
  * the same shots at the same moments and the same clock of the sky. They are played by the real rules of the game in
- * a worker (stress.worker.ts), by the bench (tools/perf/README.md) and by the trial page of the qualities.
+ * a worker (stress.worker.ts) by the bench (tools/perf/README.md).
  */
 import type { Mountain, Sky } from "../../shared/protocol";
 
@@ -29,7 +29,7 @@ export interface Scene {
 
 export interface Session {
   name: string;
-  /** What it is, in a few words, for the trial page. */
+  /** What it is, in a few words, for whoever reads the results. */
   about: string;
   clock: number;
   open: {

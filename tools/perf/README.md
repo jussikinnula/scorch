@@ -52,4 +52,4 @@ Other programs on the machine disturb the numbers. Each run is begun when fewer 
 
 ## On a real device
 
-The trial page `#/quality` of a preview plays the same scenes on the device itself at each quality and shows the numbers, which "Copy the numbers" gives as text.
+The bench does not replace a real phone or TV: play a round there at each quality (System menu, "Graphics") and watch the explosions, the start of a round and a snowstorm.

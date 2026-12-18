@@ -10,7 +10,7 @@ const quantile = (values, share) => {
 };
 export const median = (values) => quantile(values, 0.5);
 
-/** The numbers of one scene. The same as tools/perf/frames.ts, and more: the script and processor time of it. */
+/** The numbers of one scene: its frames, and the script and processor time of it. */
 export function frames(r) {
   const t = r.t;
   const gaps = t.slice(1).map((time, i) => time - t[i]);
