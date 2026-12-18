@@ -9,6 +9,7 @@
 import { FieldState, Sky, TankState, TankType } from "../../shared/protocol";
 import { TANK_HEIGHT, TANK_WIDTHS } from "../../shared/sim/field";
 import { DEATH_DELAY, explosionTime, STEPS_PER_SECOND } from "../../shared/sim/shots";
+import { placeOf } from "../sound/stereo";
 import { Allowance } from "../tankPaint";
 import { drawScrap, drawTurret, drawWreck, prepareWreck, turretOf, WRECK_LOOKS, WreckLook } from "../wreckPaint";
 import { blastKind, drawBlast, drawGlow } from "./blasts";
@@ -276,10 +277,13 @@ const HARDEST = 190;
 /** What happened longer ago than this is not heard any more, as after a tab was hidden, in milliseconds. */
 const TOO_LATE = 250;
 
-/** What is heard of the tanks that blow up, at the moment it is seen (`Effects`). */
+/**
+ * What is heard of the tanks that blow up, at the moment it is seen (`Effects`), where it is seen: at a place on the
+ * field, as a share of its width (sound/stereo.ts).
+ */
 export interface WreckSounds {
-  tankBlows(blow: { ball: boolean; plates: number; turret: boolean; seen: boolean }): void;
-  partLands(landing: { turret: boolean; size: number; hard: number; first: boolean }): void;
+  tankBlows(blow: { ball: boolean; plates: number; turret: boolean; seen: boolean; at?: number }): void;
+  partLands(landing: { turret: boolean; size: number; hard: number; first: boolean }, at?: number): void;
 }
 
 /** How long everything that flies is at rest after, in steps. */
@@ -350,7 +354,13 @@ export function followDead(
         if (now - one.blew < TOO_LATE) {
           const turret = one.end.blow === "turret";
           const plates = PLATES[one.end.blow];
-          sounds?.tankBlows({ ball: one.ball, plates, turret, seen: one.bits.length > 0 });
+          sounds?.tankBlows({
+            ball: one.ball,
+            plates,
+            turret,
+            seen: one.bits.length > 0,
+            at: placeOf(tank.x, field.width)
+          });
         }
       }
     }
@@ -362,12 +372,15 @@ export function followDead(
     const heard =
       sounds && now - one.at < TOO_LATE
         ? (bit: Bit, speed: number, lies: boolean) =>
-            sounds.partLands({
-              turret: bit.turret,
-              size: clamp((bit.size - 1.7) / 1.6),
-              hard: clamp(speed / HARDEST),
-              first: !lies
-            })
+            sounds.partLands(
+              {
+                turret: bit.turret,
+                size: clamp((bit.size - 1.7) / 1.6),
+                hard: clamp(speed / HARDEST),
+                first: !lies
+              },
+              placeOf(bit.x, field.width)
+            )
         : undefined;
     moveBits(one.bits, Math.min(steps, AT_REST), field, heard);
     one.at += steps * BIT_STEP * 1000;

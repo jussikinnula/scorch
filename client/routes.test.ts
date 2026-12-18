@@ -73,6 +73,8 @@ describe("the routes", () => {
     expect(parseRoute("#/unknown/abc")).toEqual({ view: "home" });
     // The trial of the sound of a speech bubble (issue 316), which is over
     expect(parseRoute("#/bubble-sounds")).toEqual({ view: "home" });
+    // The trial of the stereo of the effects (issue 411), which is over
+    expect(parseRoute("#/stereo")).toEqual({ view: "home" });
     expect(parseRoute("#/join/<script>")).toEqual({ view: "home" });
   });
 
