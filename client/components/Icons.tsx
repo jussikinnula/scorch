@@ -126,6 +126,28 @@ export const ThemeIcon = ({ choice }: { choice: "auto" | "day" | "night" }) => (
   </Icon>
 );
 
+/** Bars of a meter, as many filled as the quality of the graphics is high: one, two or three. */
+export const QualityIcon = ({ level }: { level: "performance" | "balanced" | "ultra" }) => {
+  const filled = level === "performance" ? 1 : level === "balanced" ? 2 : 3;
+  return (
+    <Icon>
+      {[0, 1, 2].map((bar) => (
+        <rect
+          key={bar}
+          x={1.5 + bar * 5}
+          y={10 - bar * 4}
+          width="3.4"
+          height={5 + bar * 4}
+          rx="0.6"
+          fill={bar < filled ? "currentColor" : "none"}
+          stroke="currentColor"
+          strokeWidth="1.1"
+        />
+      ))}
+    </Icon>
+  );
+};
+
 /**
  * A turn of the turret, as an arrow round a circle: to the left against the clock, and to the right with it. Drawn
  * rather than written, as the arrows of a font sit off the middle of a key.

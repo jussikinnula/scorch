@@ -13,6 +13,7 @@ import {
   RetreatIcon
 } from "./Icons";
 import { menuLabels } from "./menuLabels";
+import QualityButton from "./QualityButton";
 import ThemeButton from "./ThemeButton";
 import VolumeControl from "./VolumeControl";
 
@@ -216,6 +217,8 @@ export default function SystemMenu({
                 onChange={(volume) => setSound({ [volumeOf]: volume })}
               />
               <ThemeButton className="system__theme" row />
+              {/* The quality of the graphics of this device (issue 413): it changes nothing of the game itself */}
+              <QualityButton className="system__quality" />
             </div>
             <div className="ask__answers">
               <button type="button" className="button" ref={safe} onClick={close}>

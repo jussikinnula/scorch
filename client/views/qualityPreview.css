@@ -1,0 +1,100 @@
+/* The trial of the qualities of the graphics (issue 413): the round fills the window as a game does, and the panel of
+   the trial floats over its top left corner, where it can be hidden */
+/* The wrapper leaves no box of its own, so that the round sits in the page as a game sits in it */
+.quality {
+  display: contents;
+}
+
+.quality__panel {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 50;
+  max-width: min(46rem, calc(100vw - 1rem));
+  max-height: calc(100dvh - 1rem);
+  overflow: auto;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  background: rgba(16, 18, 24, 0.9);
+  color: #eee;
+  font-size: 0.85rem;
+}
+
+.quality__panel--closed {
+  padding: 0.4rem 0.6rem;
+}
+
+.quality__panel h2 {
+  margin: 0.25rem 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.quality__toggle {
+  float: right;
+  margin-left: 0.5rem;
+}
+
+.quality__live {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.quality__choose select {
+  max-width: 100%;
+}
+
+.quality__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.6rem 0;
+}
+
+.quality__numbers {
+  border-collapse: collapse;
+  margin: 0.5rem 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.quality__numbers caption {
+  text-align: left;
+  font-weight: 600;
+  padding-bottom: 0.25rem;
+}
+
+.quality__numbers th,
+.quality__numbers td {
+  padding: 0.15rem 0.5rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.quality__numbers th:first-child,
+.quality__numbers td:first-child {
+  text-align: left;
+}
+
+.quality__row--performance td:nth-child(2) {
+  color: #ffd27a;
+}
+
+.quality__row--balanced td:nth-child(2) {
+  color: #9fd4ff;
+}
+
+.quality__row--ultra td:nth-child(2) {
+  color: #c9a8ff;
+}
+
+.quality__note {
+  margin-bottom: 0;
+  opacity: 0.8;
+}
+
+/* As a solo match on a phone, the round uses the room otherwise kept for page margins */
+@media (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
+  .app--quality:has(.play--playing) {
+    padding: max(0.25rem, env(safe-area-inset-top)) max(0.25rem, env(safe-area-inset-right))
+      max(0.25rem, env(safe-area-inset-bottom)) max(0.25rem, env(safe-area-inset-left));
+  }
+}

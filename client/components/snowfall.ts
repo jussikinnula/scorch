@@ -277,7 +277,7 @@ const LEAST = 0.75;
  * Draws the flakes in the air, in pixels of the field, under the tanks and the shots.
  *
  * @param pixel A pixel of the screen in pixels of the field. @param dense How many pixels of the screen there are to one
- * of the page.
+ * of the page. @param particles How much of the far flakes the quality of the device draws, from 0 to 1.
  */
 export function drawFlakes(
   context: CanvasRenderingContext2D,
@@ -287,12 +287,14 @@ export function drawFlakes(
   weather: WeatherAgo,
   pixel: number,
   dense: number,
-  soft: boolean
+  soft: boolean,
+  particles = 1
 ) {
   if (weather(0).cover <= 0) return;
   const light = FLAKE_LIGHT[field.scenery?.sky ?? "plain"];
   const least = LEAST * dense * pixel;
-  const far = farShare(field.height / pixel / dense);
+  // A lower quality has fewer of the far flakes, which are the most of them; the nearer ones stay (issue 413)
+  const far = farShare(field.height / pixel / dense) * particles;
   const at = context.getTransform();
   context.save();
   // Each is copied to whole pixels of the screen as it is, neither turned nor scaled, which costs the least

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createField } from "../../shared/sim/field";
 import { createRandom } from "../../shared/sim/random";
 import Field, { noAction, drawWind, edgeWidth, layoutField, windPlace } from "./Field";
+import { canvasRatio, QUALITY_LEVELS, QualityLevel, qualityOf } from "../quality";
 
 /** A display of a density, which tells the queries of the page when its density changes, as a browser does. */
 function display(ratio: number) {
@@ -105,8 +106,12 @@ describe("The texts on a small field (#338)", () => {
   const names = ["Wolfgang Amadeus", "Commander Keenan", "Sir Jumpalot III", "Bartholomew Pigg", "Christopher Gray"];
   const said = "You will never find me behind this hill, my dear friend!!!!!";
 
-  /** What is written in a frame of a field as wide as told, with how large each text is on the page. */
-  function written(width: number, ratio: number, teams: boolean) {
+  /**
+   * What is written in a frame of a field as wide as told, with how large each text is on the page: in pixels of the
+   * canvas, which has fewer of them than the device at a lower quality of the graphics (#413).
+   */
+  function written(width: number, ratio: number, teams: boolean, quality: QualityLevel = "ultra") {
+    const drawnRatio = canvasRatio(ratio, width, (width * 9) / 16, qualityOf(quality));
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width);
     vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue((width * 9) / 16);
     let frame = () => {};
@@ -129,7 +134,7 @@ describe("The texts on a small field (#338)", () => {
           width: text.length * 0.6 * parseFloat(/([\d.]+)px/.exec(`${context.font}`)![1])
         }),
         fillText: (text: string) =>
-          texts.set(text, (parseFloat(/([\d.]+)px/.exec(`${context.font}`)![1]) * scale) / ratio),
+          texts.set(text, (parseFloat(/([\d.]+)px/.exec(`${context.font}`)![1]) * scale) / drawnRatio),
         createLinearGradient: () => ({ addColorStop: () => {} }),
         createRadialGradient: () => ({ addColorStop: () => {} }),
         createImageData: (w: number, h: number) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
@@ -156,6 +161,7 @@ describe("The texts on a small field (#338)", () => {
         bubbles={{ 1: said }}
         teams={teams}
         wind={-97}
+        quality={quality}
       />
     );
     // The first frame is drawn before the canvas has its size
@@ -166,15 +172,17 @@ describe("The texts on a small field (#338)", () => {
     return texts;
   }
 
-  it("are large enough to be read on a phone: the names, what is said, the wind and the power of the teams", () => {
-    for (const [width, ratio] of [
-      [320, 2],
-      [390, 3],
-      [667, 3]
-    ]) {
-      const texts = written(width, ratio, true);
+  it("are large enough to be read on a phone at every quality: the names, what is said, the wind and the power of the teams", () => {
+    for (const [width, ratio, quality] of QUALITY_LEVELS.flatMap((quality) =>
+      [
+        [320, 2],
+        [390, 3],
+        [667, 3]
+      ].map(([width, ratio]) => [width, ratio, quality] as const)
+    )) {
+      const texts = written(width, ratio, true, quality);
       expect([...texts.keys()]).toEqual(expect.arrayContaining([...names, "◀ Wind: 97", "3", "2"]));
-      for (const [text, size] of texts) expect(size, `${text} at ${width}`).toBeGreaterThanOrEqual(9.99);
+      for (const [text, size] of texts) expect(size, `${text} at ${width}, ${quality}`).toBeGreaterThanOrEqual(9.99);
       expect(texts.get("◀ Wind: 97")).toBeCloseTo(12);
       expect([...texts.keys()].join(" ")).toContain("hill,");
     }
