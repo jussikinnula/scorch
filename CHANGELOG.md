@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.128.0 – 2026-12-18
+
+### Added
+
+- The sound effects are heard in stereo from where they happen on the field: shots, explosions, hits and what happens to each tank from its place, and a driving tank, a roller, a digger and the flight sound follow what makes them.
+
 ## 0.127.0 – 2026-12-18
 
 ### Added
