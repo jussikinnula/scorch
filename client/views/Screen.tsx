@@ -24,7 +24,7 @@ import { trackOf } from "../sound/music";
 import { effects, setSound, useMusic, useSound } from "../sound/sound";
 import SoundControls from "../components/SoundControls";
 import TornCorner from "../components/TornCorner";
-import SystemMenu from "../components/SystemMenu";
+import SystemMenu, { MenuStep } from "../components/SystemMenu";
 import ThemeButton from "../components/ThemeButton";
 import { formatCode } from "../code";
 import { toUrl } from "../routes";
@@ -212,6 +212,19 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
     }
   });
 
+  // F1 opens the System Menu in a round, as on the page of a player: also the Menu button of a game controller (issue 428)
+  const openMenu = useRef<((step: MenuStep) => void) | null>(null);
+  useEffect(() => {
+    if (receiver) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "F1" || !openMenu.current) return;
+      event.preventDefault();
+      openMenu.current("menu");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [receiver]);
+
   // The Cast button, by the guidelines of Google Cast: its icon, and the word Cast. It is in the lobby, in the shop and
   // on the bar of a round, so that a game can be cast at any time; a page cast to a TV has none
   const castButton = canCast() && !receiver && (
@@ -376,6 +389,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
               {/* The host of a hotseat game is its screen: Clear Screen and Mass Kill are here */}
               <SystemMenu
                 className="button--small"
+                opener={openMenu}
                 onClear={clearTraces}
                 onMassKill={result ? undefined : () => api.send({ type: "massKill" })}
               />

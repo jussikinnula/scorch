@@ -9,7 +9,7 @@ import type { TankState, TankType } from "../../shared/protocol";
 import { TANK_HEIGHT, TANK_WIDTHS, TURRET_LENGTH, widthOf } from "../../shared/sim/field";
 import { createRandom } from "../../shared/sim/random";
 import { barrelAngle, MIDDLE_BARREL, SIDE_BARRELS } from "../../shared/sim/shots";
-import { outlines, planFacing, smooth } from "../tanks";
+import { bodyFacing } from "../tanks";
 import { clamp, rise } from "./fireFilm";
 import { jagged, LEADER } from "./storm";
 import { hash } from "./stormCloud";
@@ -167,10 +167,8 @@ function shapeOf(type: TankType, angle: number): Shape {
   const key = `${type}|${angle > 90}`;
   const had = shapes.get(key);
   if (had) return had;
-  const rows = planFacing(type, angle);
-  const [wide, high] = [TANK_WIDTHS[type] / rows[0].length, TANK_HEIGHT / rows.length];
-  const loops = outlines(rows).map((loop) =>
-    smooth(loop).map(([column, row]) => ({ x: column * wide - TANK_WIDTHS[type] / 2, y: row * high - TANK_HEIGHT }))
+  const loops = bodyFacing(type, angle).map((loop) =>
+    loop.map(([across, down]) => ({ x: across - TANK_WIDTHS[type] / 2, y: down - TANK_HEIGHT }))
   );
   // Every point of the outline about a pixel of the field from the next, but for its underside
   const outline = loops.flatMap((loop) =>

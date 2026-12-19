@@ -6,10 +6,12 @@ import {
   loadLastPlayer,
   loadName,
   loadPlayerKey,
+  loadShotChoices,
   nextTestDevice,
   saveHostKey,
   saveName,
   savePlayerKey,
+  saveShotChoices,
   testDevice
 } from "./session";
 
@@ -104,5 +106,34 @@ describe("what the device remembers", () => {
       expect(nextTestDevice()).toBe(1);
       expect(nextTestDevice()).toBe(2);
     });
+  });
+});
+
+describe("what a player has chosen for the next shot (issue 371)", () => {
+  const chosen = { guidance: "heat-guidance", target: { x: 120, y: 340 }, contact: true };
+
+  it("is kept for the room, the player and the round", () => {
+    saveShotChoices("abc", "key", 3, chosen);
+    expect(loadShotChoices("abc", "key", 3)).toEqual(chosen);
+    expect(loadShotChoices("abc", "key", 4)).toBeNull();
+    expect(loadShotChoices("abc", "other key", 3)).toBeNull();
+    expect(loadShotChoices("def", "key", 3)).toBeNull();
+  });
+
+  it("is forgotten outside a round, and when nothing is chosen", () => {
+    saveShotChoices("abc", "key", 3, chosen);
+    saveShotChoices("abc", "key", 0, chosen);
+    expect(loadShotChoices("abc", "key", 3)).toBeNull();
+    saveShotChoices("abc", "key", 3, chosen);
+    saveShotChoices("abc", "key", 3, { guidance: null, target: null, contact: false });
+    expect(loadShotChoices("abc", "key", 3)).toBeNull();
+  });
+
+  it("is only in the storage of the tab, and ignores what is not its own", () => {
+    saveShotChoices("abc", "key", 3, { guidance: null, target: 2, contact: false });
+    expect(window.localStorage.length).toBe(0);
+    expect(loadShotChoices("abc", "key", 3)).toEqual({ guidance: null, target: 2, contact: false });
+    window.sessionStorage.setItem("scorch.choices.abc", "{not json");
+    expect(loadShotChoices("abc", "key", 3)).toBeNull();
   });
 });

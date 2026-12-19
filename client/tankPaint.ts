@@ -1,13 +1,13 @@
 import { TankType } from "../shared/protocol";
 import { TANK_HEIGHT, TANK_WIDTHS, TURRET_LENGTH } from "../shared/sim/field";
 import { barrelAngle, MIDDLE_BARREL, SIDE_BARRELS } from "../shared/sim/shots";
-import { outlines, planFacing, Point, smooth, TANK_PLANS } from "./tanks";
+import { around, bodyFacing, Circle, Corner, Point, rounded, TANK_PLANS, TANK_SHAPES } from "./tanks";
 
 /*
  * How the tanks look (issue 303): machines of plates, wheels and tracks in worn paint. The outlines are those of
- * TANK_PLANS, and each point inside them has a height and a material, and is lit from above by them. A tank is painted
- * once for each type, way it faces, colour and size, and then only copied, so it costs little in a frame. The look was
- * chosen among four on a trial page (PR 307).
+ * TANK_SHAPES, after real tanks (issue 390), and each point inside them has a height and a material, and is lit from
+ * above by them. A tank is painted once for each type, way it faces, colour and size, and then only copied, so it costs
+ * little in a frame. The look was chosen among four on a trial page (PR 307).
  *
  * Every colour is the colour of the player made darker, lighter or a little greyer, so its hue stays (issue 229).
  */
@@ -32,7 +32,9 @@ const RUBBER: Material = { share: 0.2, grey: 0.3, gleam: 0.25, painted: false };
 const TRACK: Material = { share: 0.3, grey: 0.32, gleam: 0.9, painted: false };
 export const DEEP: Material = { share: 0.09, grey: 0.2, gleam: 0, painted: false };
 const CONCRETE: Material = { share: 0.92, grey: 0.07, gleam: 0.15, painted: true };
-export const MATERIALS = [PAINT, STEEL, RUBBER, TRACK, DEEP, CONCRETE];
+/** Glass, dark with the sky in it, that gleams the most. */
+const GLASS: Material = { share: 0.16, grey: 0.55, gleam: 3, painted: false };
+export const MATERIALS = [PAINT, STEEL, RUBBER, TRACK, DEEP, CONCRETE, GLASS];
 
 interface Form {
   /** How high the part stands towards the viewer, in pixels of the field. */
@@ -57,7 +59,7 @@ function inBox(px: number, py: number, cx: number, cy: number, hx: number, hy: n
 }
 
 /** How far a point is inside the outlines: below 0 outside of them. */
-function inLoops(px: number, py: number, loops: readonly Point[][]) {
+export function inLoops(px: number, py: number, loops: readonly Point[][]) {
   let nearest = Infinity;
   let inside = false;
   for (const loop of loops) {
@@ -116,13 +118,20 @@ export class Sheet {
   }
 
   /** Sets a part where it is on the tank: `within` tells how far inside the part a point is. */
-  private set(x0: number, y0: number, x1: number, y1: number, form: Form, within: (x: number, y: number) => number) {
+  private set(
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    form: Form,
+    within: (x: number, y: number, at: number) => number
+  ) {
     const { z = 0, edge = 0.35, lean = [0, 0], drum = 0, tube = 0, of = PAINT } = form;
     const material = MATERIALS.indexOf(of);
     const [cx, cy, hx, hy] = [(x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2];
     this.each(x0, y0, x1, y1, (x, y, at) => {
       if (!this.on[at]) return;
-      const depth = within(x, y);
+      const depth = within(x, y, at);
       if (depth <= 0) return;
       const [u, v] = [(x - cx) / hx, (y - cy) / hy];
       let height = z + lean[0] * (x - cx) - lean[1] * (y - cy);
@@ -149,6 +158,36 @@ export class Sheet {
     this.set(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), form, (x, y) =>
       inLoops(x, y, [points])
     );
+  }
+
+  /**
+   * A band along a line of points, round across, such as a track around its wheels: with `links`, a gap across it at
+   * every so many pixels of the field along it.
+   */
+  stroke(points: Point[], width: number, form: Form = {}, links = 0) {
+    const r = width / 2;
+    // How far each point is from the line, and how far along it, one piece of the line at a time
+    const away = new Float32Array(this.z.length).fill(Infinity);
+    const along = new Float32Array(this.z.length);
+    let walked = 0;
+    for (let i = 0; i + 1 < points.length; i++) {
+      const [[ax, ay], [bx, by]] = [points[i], points[i + 1]];
+      const [ex, ey] = [bx - ax, by - ay];
+      const length = Math.hypot(ex, ey);
+      this.each(Math.min(ax, bx) - r, Math.min(ay, by) - r, Math.max(ax, bx) + r, Math.max(ay, by) + r, (x, y, at) => {
+        const t = length === 0 ? 0 : Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (length * length)));
+        const far = Math.hypot(x - ax - ex * t, y - ay - ey * t);
+        if (far < away[at]) [away[at], along[at]] = [far, walked + t * length];
+      });
+      walked += length;
+    }
+    const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
+    const box = [Math.min(...xs) - r, Math.min(...ys) - r, Math.max(...xs) + r, Math.max(...ys) + r] as const;
+    this.set(...box, form, (_x, _y, at) => r - away[at]);
+    if (links > 0)
+      this.each(...box, (_x, _y, at) => {
+        if (this.on[at] && away[at] < r && (along[at] / links) % 1 < 0.25) this.z[at] -= 0.4;
+      });
   }
 
   /** A groove between two plates, or with a depth below 0 a seam that stands out. */
@@ -186,258 +225,609 @@ export class Sheet {
   }
 }
 
-/** A wheel: a tyre, a dished disc of the colour of the tank and a hub. */
-function wheel(sheet: Sheet, cx: number, cy: number, r: number) {
-  sheet.disc(cx, cy, r, { z: -0.5, edge: r * 0.3, of: RUBBER });
-  sheet.disc(cx, cy, r * 0.74, { z: -0.35, edge: 0.15 });
-  sheet.disc(cx, cy, r * 0.6, { z: -0.75, edge: 0.05, lean: [0, 0.3] });
-  sheet.disc(cx, cy, r * 0.3, { z: -0.1, edge: r * 0.25, of: STEEL });
-}
+/** A plate with straight sides between its corners, which may be rounded off. */
+const plate = (sheet: Sheet, corners: Corner[], form: Form = {}) =>
+  sheet.shape(rounded(corners), { edge: 0.35, ...form });
+/** A plate that faces the viewer, or with a lean, up or down. */
+const flat = (sheet: Sheet, corners: Corner[], z = 0, lean: Point = [0, 0.03]) => plate(sheet, corners, { z, lean });
 
-/** The track around the wheels, and the wheels: the lowest two rows of a picture that has them. */
-function tracks(sheet: Sheet, type: TankType, linked: boolean) {
-  const rows = TANK_PLANS[type];
-  const [cw, rh] = [TANK_WIDTHS[type] / rows[0].length, TANK_HEIGHT / rows.length];
-  const last = rows.length - 1;
-  const [from, to] = [rows[last].indexOf("o") * cw, (rows[last].lastIndexOf("o") + 1) * cw];
-  const top = last * rh;
-  // Deep in the shadow behind the wheels, and the track along the ground, rounded up at its ends
-  sheet.box(from, top - rh, to, TANK_HEIGHT, rh / 2, { z: -2, edge: 0.1, of: DEEP });
-  const belt = Math.min(0.95, rh * 0.5);
-  sheet.box(from, top, to, TANK_HEIGHT, rh / 2, { z: -0.6, edge: 0.3, of: TRACK });
-  sheet.box(from + belt * 0.8, top - 0.2, to - belt * 0.8, TANK_HEIGHT - belt, rh / 2, { z: -2, edge: 0.05, of: DEEP });
-  if (linked)
-    for (let x = from + 0.9; x < to - 0.5; x += 0.95)
-      sheet.groove(x, TANK_HEIGHT - belt, x - 0.12, TANK_HEIGHT, 0.36, 0.7);
-  const r = Math.min(cw * 0.5, (rh * 2 - belt * 0.75) / 2);
-  [...rows[last - 1]].forEach((cell, column) => {
-    if (cell === "o") wheel(sheet, (column + 0.5) * cw, top - rh + r, r);
-  });
-}
-
-/** A hull: a deck that the light falls on, the side under it, and a front plate that slopes up to the deck. */
-function hull(sheet: Sheet, x0: number, y0: number, x1: number, y1: number) {
-  const deck = y0 + (y1 - y0) * 0.36;
-  sheet.box(x0, deck - 0.2, x1, y1 + 2.6, 0.5, { z: 0.1, edge: 0.4, lean: [0, 0.06] });
-  sheet.box(x0, y0, x1, deck, 0.3, { z: 0, edge: 0.2, lean: [0, -0.75] });
-  sheet.groove(x0 + 0.4, deck, x1 - 0.4, deck, 0.3, 0.2);
-  // The plate of the front and that of the back, turned a little to their ends
-  sheet.box(x1 - 3.2, deck, x1, y1 + 2.6, 0.5, { z: 0.1, edge: 0.4, lean: [-0.45, 0] });
-  sheet.box(x0, deck, x0 + 2.2, y1 + 2.6, 0.5, { z: 0.1, edge: 0.4, lean: [0.4, 0] });
-}
-
-/** The mount of an open gun: a sloped plate behind it and the post the barrel turns on. */
-function mount(sheet: Sheet, cw: number, middle: number, bottom: number) {
-  sheet.shape(
-    [
-      [middle - 2.6 * cw, -0.5],
-      [middle - 1.2 * cw, -0.5],
-      [middle + 0.5 * cw, bottom],
-      [middle - 1.1 * cw, bottom]
-    ],
-    { z: 0.1, edge: 0.4, lean: [0.12, -0.12] }
-  );
-  sheet.groove(middle - 1.75 * cw, 0.5, middle - 0.5 * cw, bottom - 0.6, 0.3, 0.25);
-  sheet.box(middle - 0.5 * cw, 0, middle + 0.5 * cw, bottom, 0.5, { z: 0.4, edge: 0.4, drum: 1.1 });
-  sheet.box(middle - 1.1 * cw, bottom - 1.1, middle + 0.6 * cw, bottom, 0.3, { z: 0.6, edge: 0.3, drum: 0.8 });
-  // The trunnion the barrel turns on
-  sheet.disc(middle, 1.75, 1.15, { z: 1.9, edge: 0.45 });
-  sheet.disc(middle, 1.75, 0.5, { z: 2, edge: 0.35, of: STEEL });
-}
-
-/** The parts of each type on its sheet, facing right, in pixels of the field from the top left of its box. */
-const PARTS: Record<TankType, (sheet: Sheet, cw: number, rh: number) => void> = {
-  tank(sheet, cw, rh) {
-    const top = 3 * rh;
-    hull(sheet, 0, top, 28, 5 * rh);
-    tracks(sheet, "tank", true);
-    mount(sheet, cw, 14, top);
-    sheet.louvres(2.6, top + 1.5, 6.2, top + 2.8, 5);
-    sheet.box(8.4, top + 1.55, 13.4, top + 2.95, 0.3, { z: 0.55, edge: 0.25 });
-    sheet.groove(10.9, top + 1.6, 10.9, top + 2.9, 0.26, 0.3);
-    sheet.groove(15.2, top + 1.3, 15.2, 5 * rh, 0.28, 0.3);
-    sheet.box(19.2, top + 1.6, 22.4, top + 2.4, 0.35, { z: 0.6, edge: 0.3 });
-    sheet.box(19.6, top + 1.85, 22, top + 2.15, 0.1, { z: 0, edge: 0.05, of: DEEP });
-    sheet.rivets(16.2, top + 3, 24.2, top + 3, 7);
-    sheet.rivets(1, top + 1.6, 1, top + 4, 3);
-    sheet.disc(26.2, top + 2.5, 0.6, { z: 0.9, edge: 0.4, of: STEEL });
-  },
-  heavy(sheet, cw, rh) {
-    hull(sheet, 0, 2 * rh, 34, 3 * rh);
-    tracks(sheet, "heavy", true);
-    const [left, right] = [2 * cw, 8 * cw];
-    sheet.box(4 * cw, rh - 0.3, 7 * cw, 2 * rh, 0.4, { z: 0.2, edge: 0.3, drum: 2.4 });
-    sheet.groove(4 * cw, 2 * rh - 0.5, 7 * cw, 2 * rh - 0.5, 0.4, 0.35);
-    sheet.rivets(4.3 * cw, 2 * rh - 1.1, 6.7 * cw, 2 * rh - 1.1, 7, 0.24);
-    sheet.box(left, 0, right, rh, 1, { z: 1.4, edge: 0.6, drum: 1.2, tube: 0.7 });
-    sheet.groove(left + 3.6, 0.4, left + 3.2, rh, 0.3, 0.3);
-    sheet.groove(right - 4.4, 0.3, right - 3.7, rh, 0.3, 0.3);
-    sheet.disc(left + 5.7, 1.3, 0.55, { z: 2.9, edge: 0.3 });
-    sheet.disc(left + 5.7, 1.3, 0.25, { z: 2.4, edge: 0.05, of: DEEP });
-    sheet.rivets(left + 1, 0.8, left + 1, 1.7, 2, 0.24);
-    sheet.box(right - 2.6, 0.75, right - 0.9, 1.25, 0.15, { z: 1.5, edge: 0.05, of: DEEP });
-    const deck = 2 * rh;
-    sheet.louvres(2.8, deck + 1.1, 7.4, deck + 2, 6);
-    for (const x of [9, 14.2, 19.4, 24.6]) sheet.groove(x, deck + 1, x, deck + rh, 0.28, 0.3);
-    sheet.rivets(9.8, deck + 1.5, 29.8, deck + 1.5, 15, 0.25);
-    sheet.disc(32, deck + 1.4, 0.55, { z: 0.9, edge: 0.35, of: STEEL });
-  },
-  car(sheet, cw, rh) {
-    const top = 3 * rh;
-    hull(sheet, 0, top, 34, 4 * rh);
-    tracks(sheet, "car", false);
-    mount(sheet, cw, 17, top);
-    for (const x of [10.6, 19.6]) sheet.groove(x, top + 0.8, x, top + rh, 0.28, 0.3);
-    sheet.box(3.6, top + 0.95, 9.4, top + 1.75, 0.3, { z: 0.55, edge: 0.25 });
-    sheet.box(21.5, top + 0.95, 26.5, top + 1.75, 0.3, { z: 0.5, edge: 0.25 });
-    sheet.box(22.1, top + 1.2, 25.9, top + 1.45, 0.1, { z: 0, edge: 0.05, of: DEEP });
-    sheet.rivets(11.6, top + 1.35, 18.6, top + 1.35, 6, 0.25);
-    sheet.disc(32, top + 1.2, 0.55, { z: 0.9, edge: 0.35, of: STEEL });
-  },
-  halftrack(sheet, cw, rh) {
-    // The trail, down to the ground at the back
-    sheet.shape(
-      [
-        [0, 5 * rh],
-        [0, 4 * rh],
-        [cw, 3 * rh],
-        [cw * 2, 2 * rh],
-        [cw * 3.2, 2 * rh],
-        [cw * 3, 4 * rh],
-        [cw * 2, 5 * rh]
-      ],
-      { z: 0, edge: 0.5, lean: [0.18, -0.12] }
-    );
-    sheet.groove(1.2, 5 * rh - 0.8, cw * 2.6, 2 * rh + 1.6, 0.35, 0.35);
-    sheet.box(-1, 5 * rh - 0.9, cw * 2, 5 * rh, 0.2, { z: 0.5, edge: 0.3 });
-    // The bed, with the post of the gun and its cradle over it
-    sheet.box(cw * 2, 2 * rh, 28, 3 * rh, 0.5, { z: 0.3, edge: 0.5, lean: [0, 0.05] });
-    sheet.box(cw * 2, 2 * rh, 28, 2 * rh + 0.85, 0.3, { z: 0.3, edge: 0.2, lean: [0, -0.75] });
-    sheet.box(25.4, 2 * rh + 0.8, 28, 3 * rh, 0.4, { z: 0.3, edge: 0.4, lean: [-0.45, 0] });
-    tracks(sheet, "halftrack", true);
-    sheet.groove(16.4, 2 * rh + 0.9, 16.4, 3 * rh, 0.28, 0.3);
-    sheet.rivets(17.6, 2 * rh + 1.55, 24.4, 2 * rh + 1.55, 6);
-    sheet.box(cw * 2 - 0.5, rh - 0.3, cw * 3 + 0.5, 2 * rh + 0.3, 0.3, { z: 0.6, edge: 0.3, drum: 1.4 });
-    sheet.rivets(cw * 2 + 0.7, 2 * rh - 0.5, cw * 3 - 0.7, 2 * rh - 0.5, 3);
-    sheet.box(cw, 0, cw * 4, rh, 0.6, { z: 1.4, edge: 0.4, tube: 1 });
-    sheet.box(cw - 0.2, 0.2, cw + 2.6, rh - 0.1, 0.3, { z: 2.4, edge: 0.35 });
-    sheet.groove(cw + 4.6, 0, cw + 4.6, rh, 0.35, 0.35);
-    sheet.disc(13.6, 1.2, 0.9, { z: 2.5, edge: 0.35 });
-    sheet.disc(13.6, 1.2, 0.4, { z: 2.7, edge: 0.3, of: STEEL });
-  },
-  hover(sheet, cw, rh) {
-    // The skirt, in bags of rubber that the air fills, under the deck
-    const deck = 2 * rh;
-    sheet.box(0, 3 * rh - 0.4, 28, 12, 1.2, { z: -0.1, edge: 0.8, tube: 0.9, of: RUBBER });
-    const bags = 14;
-    for (let i = 0; i < bags; i++) {
-      const x = (28 * i) / bags;
-      sheet.box(x, 3 * rh - 0.2, x + 28 / bags, 12.4, 0.8, { z: 0, edge: 0.7, drum: 0.7, of: RUBBER });
+/** A road wheel: a rubber tyre, a dished disc of the colour of the tank, a hub, and bolts around it. */
+function roadWheel(sheet: Sheet, [cx, cy, r]: Circle, tyre = true, z = 0) {
+  if (tyre) sheet.disc(cx, cy, r, { z: z - 0.4, edge: r * 0.3, of: RUBBER });
+  sheet.disc(cx, cy, tyre ? r * 0.78 : r, { z: z - 0.25, edge: 0.2 });
+  sheet.disc(cx, cy, r * 0.62, { z: z - 0.55, edge: 0.08, lean: [0, 0.2] });
+  if (r > 1.2)
+    for (let i = 0; i < 6; i++) {
+      const turn = (i / 6) * Math.PI * 2;
+      sheet.rivets(cx + Math.cos(turn) * r * 0.45, cy + Math.sin(turn) * r * 0.45, 0, 0, 1, 0.16);
     }
-    sheet.box(0, deck, 28, 3 * rh + 0.4, 0.5, { z: 0.6, edge: 0.4, lean: [0, 0.04] });
-    sheet.box(0, 3 * rh - 0.5, 28, 3 * rh + 0.5, 0.4, { z: 1.1, edge: 0.4 });
-    sheet.rivets(1.4, 3 * rh, 26.6, 3 * rh, 17, 0.22);
-    // The ducts of the fans at the ends
+  sheet.disc(cx, cy, r * 0.28, { z: z - 0.05, edge: r * 0.2, of: STEEL });
+}
+
+/** A wheel with holes between its spokes, as the idler of a track. */
+function spokedWheel(sheet: Sheet, [cx, cy, r]: Circle, holes: number, z = 0.2) {
+  sheet.disc(cx, cy, r, { z: z - 0.4, edge: r * 0.25, of: RUBBER });
+  sheet.disc(cx, cy, r * 0.8, { z: z - 0.2, edge: 0.2 });
+  for (let i = 0; i < holes; i++) {
+    const turn = (i / holes) * Math.PI * 2 + 0.3;
+    const [x, y] = [cx + Math.cos(turn) * r * 0.5, cy + Math.sin(turn) * r * 0.5];
+    sheet.disc(x, y, r * 0.17, { z: z - 1.4, edge: 0.05, of: DEEP });
+  }
+  sheet.disc(cx, cy, r * 0.25, { z: z + 0.05, edge: r * 0.2, of: STEEL });
+}
+
+/** The toothed wheel that drives a track. */
+function sprocket(sheet: Sheet, [cx, cy, r]: Circle, z = 0.2) {
+  sheet.disc(cx, cy, r, { z: z - 0.4, edge: 0.15, of: STEEL });
+  for (let i = 0; i < 12; i++) {
+    const turn = (i / 12) * Math.PI * 2;
+    const [x, y] = [cx + Math.cos(turn) * r * 0.95, cy + Math.sin(turn) * r * 0.95];
+    sheet.disc(x, y, r * 0.16, { z: z - 1.2, edge: 0.05, of: DEEP });
+  }
+  sheet.disc(cx, cy, r * 0.72, { z: z - 0.3, edge: 0.15 });
+  sheet.disc(cx, cy, r * 0.55, { z: z - 0.6, edge: 0.1, lean: [0, 0.2] });
+  sheet.disc(cx, cy, r * 0.3, { z, edge: r * 0.2, of: STEEL });
+}
+
+/** A track: a band of links stretched around its wheels. */
+function track(sheet: Sheet, wheels: Circle[], thick: number) {
+  const band = around(wheels, thick / 2);
+  sheet.stroke([...band, band[0]], thick, { z: -0.3, edge: 0.3, of: TRACK }, 0.85);
+}
+
+/** A hatch: a plate with its hinges. */
+function hatch(sheet: Sheet, x0: number, y0: number, x1: number, y1: number, z: number) {
+  sheet.box(x0, y0, x1, y1, 0.25, { z, edge: 0.2 });
+  sheet.rivets(x0 + 0.3, (y0 + y1) / 2, x1 - 0.3, (y0 + y1) / 2, 2, 0.18);
+}
+
+/** A slit to look out of, or a window, in a frame. */
+function slit(sheet: Sheet, x0: number, y0: number, x1: number, y1: number, z: number) {
+  sheet.box(x0 - 0.2, y0 - 0.2, x1 + 0.2, y1 + 0.2, 0.15, { z: z + 0.2, edge: 0.15 });
+  sheet.box(x0, y0, x1, y1, 0.1, { z: z - 0.4, edge: 0.05, of: GLASS });
+}
+
+/** The skirt of the Hovercraft along its bottom, in bags of rubber that the air fills. */
+function skirt(sheet: Sheet, top: number) {
+  sheet.box(0, top, 28, 12, 1.2, { z: -0.1, edge: 0.8, tube: 0.9, of: RUBBER });
+  const bags = 15;
+  for (let i = 0; i < bags; i++) {
+    const x = (28 * i) / bags;
+    sheet.box(x, top + 0.3, x + 28 / bags, 12.3, 0.8, { z: 0, edge: 0.7, drum: 0.6, of: RUBBER });
+  }
+}
+
+/**
+ * The parts of each type on its sheet, facing right, in pixels of the field from the top left of its box, after the
+ * tank of the real world it is drawn after (TANK_SHAPES). They are cut to the outline of the type.
+ */
+const PARTS: Record<TankType, (s: Sheet) => void> = {
+  tank(s) {
+    const wheels = TANK_SHAPES.tank.wheels;
+    track(s, wheels, 0.8);
+    // Hull: the sloped rear, the deck, the long glacis, and the fender over the track
+    plate(
+      s,
+      [
+        [2.4, 4.6],
+        [19.2, 4.6],
+        [20.6, 5.2],
+        [1.6, 5.2]
+      ],
+      { z: 0.2, lean: [0, -0.7] }
+    );
+    plate(
+      s,
+      [
+        [1.4, 5.1],
+        [20.6, 5.1],
+        [25, 6.6],
+        [25, 7.3],
+        [0.8, 7.3]
+      ],
+      { z: 0, lean: [0, 0.03] }
+    );
+    plate(
+      s,
+      [
+        [19.2, 4.6],
+        [27.7, 7.4, 0.4],
+        [27.6, 8.0],
+        [24.6, 7.3],
+        [20.4, 5.2]
+      ],
+      { z: 0.3, lean: [-0.3, -0.35] }
+    );
+    plate(
+      s,
+      [
+        [0.3, 7.2],
+        [0.4, 6.0, 0.3],
+        [2.4, 4.6],
+        [2, 7.3]
+      ],
+      { z: 0.2, lean: [0.35, -0.2] }
+    );
+    s.box(0.6, 6.7, 27.4, 7.4, 0.2, { z: 0.7, edge: 0.25, lean: [0, -0.4] });
+    s.groove(2.2, 5.2, 20.4, 5.2, 0.25, 0.25);
+    // Driver's hatch and the hull gun on the glacis, a fuel drum and a tool box on the side
+    s.box(21, 4.8, 23.4, 6.1, 0.3, { z: 0.9, edge: 0.25 });
+    s.disc(25.3, 6.8, 0.55, { z: 1.2, edge: 0.4 });
+    s.box(2.6, 5.4, 6.4, 6.6, 0.6, { z: 0.9, edge: 0.4, tube: 0.7 });
+    s.groove(4.5, 5.4, 4.5, 6.6, 0.25, 0.3);
+    s.box(15.4, 5.5, 18.6, 6.5, 0.2, { z: 0.7, edge: 0.2 });
+    s.rivets(7.4, 6.2, 14.2, 6.2, 6, 0.2);
+    // Five large road wheels, the sprocket at the back and the idler at the front
+    for (const wheel of wheels.slice(1, -1)) roadWheel(s, wheel, true, 0.2);
+    sprocket(s, wheels[0]);
+    spokedWheel(s, wheels[wheels.length - 1], 6);
+    // Turret: a large casting with the mantlet in front and the cupola at the back
+    s.box(6.4, 0.6, 18.4, 4.7, 1.6, { z: 1.1, edge: 0.7, drum: 1.8, tube: 1.0 });
+    s.box(14.4, 0.8, 18.6, 3.8, 1.1, { z: 2.4, edge: 0.6, tube: 1.0 });
+    s.groove(14.5, 1.0, 14.5, 3.7, 0.3, 0.35);
+    s.box(9.0, 0, 12.0, 1.2, 0.5, { z: 2.0, edge: 0.4, drum: 0.7, lean: [0, -0.4] });
+    s.groove(6.8, 4.4, 17.8, 4.4, 0.35, 0.35);
+    s.groove(7, 2.6, 13.6, 2.4, 0.22, 0.2);
+    s.rivets(8, 3.4, 12.6, 3.4, 4, 0.2);
+    s.disc(7.6, 1.9, 0.35, { z: 2.2, edge: 0.25 });
+  },
+  heavy(s) {
+    const wheels = TANK_SHAPES.heavy.wheels;
+    track(s, wheels, 0.8);
+    // Steel road wheels, the idler at the back and the sprocket at the front
+    for (const wheel of wheels.slice(1, -1)) roadWheel(s, wheel, false, 0.2);
+    spokedWheel(s, wheels[0], 8);
+    sprocket(s, wheels[wheels.length - 1]);
+    flat(
+      s,
+      [
+        [0.3, 4.2],
+        [24.2, 4.1],
+        [25.6, 4.7],
+        [0.3, 4.8]
+      ],
+      0.2,
+      [0, -0.7]
+    );
+    flat(
+      s,
+      [
+        [0.3, 4.7],
+        [25.6, 4.6],
+        [30.6, 8.1],
+        [0.4, 8.1]
+      ],
+      0.1
+    );
+    plate(
+      s,
+      [
+        [24.2, 4.1],
+        [33.7, 7.3, 0.4],
+        [32.6, 8.6],
+        [30.4, 8.1],
+        [25.6, 4.7]
+      ],
+      { z: 0.3, lean: [-0.25, -0.4] }
+    );
+    s.groove(0.5, 4.75, 25.6, 4.7, 0.25, 0.25);
+    s.groove(25.6, 4.7, 30.4, 8.0, 0.28, 0.25);
+    s.box(0.5, 7.6, 30.4, 8.3, 0.2, { z: 0.5, edge: 0.2, lean: [0, -0.3] });
+    for (const x of [6.4, 12.6, 18.8]) s.groove(x, 4.9, x, 7.6, 0.25, 0.25);
+    s.box(2.2, 5.4, 11.6, 5.9, 0.2, { z: 0.6, edge: 0.15, of: STEEL });
+    s.box(13.8, 5.3, 17.4, 6.2, 0.2, { z: 0.6, edge: 0.2 });
+    s.disc(27.6, 5.6, 0.55, { z: 1, edge: 0.35 });
+    s.louvres(1.4, 4.2, 6.4, 4.7, 5);
+    // The long turret, flat sides, the narrow mantlet and the cupola
+    flat(
+      s,
+      [
+        [5.4, 4.2],
+        [4.7, 3.4, 0.2],
+        [4.8, 1.0, 0.4],
+        [6.0, 0.5, 0.4],
+        [19.2, 0.4, 0.4],
+        [21.6, 3.8, 0.4],
+        [20.8, 4.2]
+      ],
+      1.1
+    );
+    flat(
+      s,
+      [
+        [6.0, 0.5],
+        [19.2, 0.4],
+        [19.6, 1.2],
+        [5.0, 1.2]
+      ],
+      1.3,
+      [0, -0.7]
+    );
+    plate(
+      s,
+      [
+        [19.2, 0.4],
+        [21.6, 3.8],
+        [20.8, 4.2],
+        [18.6, 4.2],
+        [18.4, 1.2]
+      ],
+      { z: 1.5, lean: [-0.4, -0.15] }
+    );
+    s.box(19.2, 0.6, 22.2, 3.4, 1.2, { z: 2.4, edge: 0.6, tube: 1.0, drum: 0.6 });
+    s.box(8.2, 0.0, 11.0, 1.0, 0.4, { z: 2.2, edge: 0.3, drum: 0.7 });
+    s.groove(5.0, 3.9, 20.6, 3.9, 0.3, 0.35);
+    s.box(6.0, 1.9, 15.6, 3.2, 0.2, { z: 1.3, edge: 0.15 });
+    for (const x of [7.2, 8.8, 10.4, 12.0, 13.6]) s.disc(x, 2.55, 0.3, { z: 1.8, edge: 0.2, of: STEEL });
+    s.disc(17.2, 2.2, 0.35, { z: 1.8, edge: 0.25 });
+  },
+  car(s) {
+    // The hull is alike at both ends, as it drives both ways
+    plate(
+      s,
+      [
+        [0, 6.3],
+        [3.4, 4.8],
+        [30.6, 4.8],
+        [34, 6.3],
+        [34, 7.0],
+        [0, 7.0]
+      ],
+      { z: 0.3, lean: [0, -0.35] }
+    );
+    plate(
+      s,
+      [
+        [0, 6.9],
+        [34, 6.9],
+        [34, 7.3],
+        [31.2, 8.6],
+        [2.8, 8.6],
+        [0, 7.3]
+      ],
+      { z: 0.2, lean: [0, 0.4] }
+    );
+    plate(
+      s,
+      [
+        [30.6, 4.8],
+        [34, 6.3],
+        [33.2, 6.9],
+        [30.2, 5.4]
+      ],
+      { z: 0.6, lean: [-0.4, -0.6] }
+    );
+    plate(
+      s,
+      [
+        [3.4, 4.8],
+        [0, 6.3],
+        [0.8, 6.9],
+        [3.8, 5.4]
+      ],
+      { z: 0.6, lean: [0.4, -0.6] }
+    );
+    s.groove(0.3, 6.95, 33.7, 6.95, 0.3, 0.3);
     for (const [x0, x1] of [
-      [0, cw * 2],
-      [28 - cw * 2, 28]
-    ]) {
-      sheet.box(x0, deck, x1, 3 * rh - 0.5, 0.4, { z: 0.9, edge: 0.4, lean: [0, -0.25] });
-      const tall = x0 === 0 ? [0, cw] : [28 - cw, 28];
-      sheet.box(tall[0], rh, tall[1], 3 * rh - 0.6, 0.6, { z: 0.8, edge: 0.5, drum: 1.1 });
-      sheet.louvres(tall[0] + 0.5, rh + 1.5, tall[1] - 0.5, rh + 3.4, 3);
-    }
-    // The turret between them
-    sheet.box(cw * 3, 0, cw * 6, 3 * rh - 0.6, 0.8, { z: 0.9, edge: 0.5, drum: 2.6 });
-    sheet.groove(cw * 3, rh + 1.9, cw * 6, rh + 1.9, 0.35, 0.35);
-    sheet.box(cw * 3, 0, cw * 6, 1.1, 0.6, { z: 2, edge: 0.3, drum: 1.4, lean: [0, -0.6] });
-    sheet.rivets(cw * 3.4, rh + 2.7, cw * 5.6, rh + 2.7, 5, 0.25);
-    sheet.box(15, 2.2, 17.4, 2.8, 0.25, { z: 1, edge: 0.05, of: DEEP });
-  },
-  bunker(sheet, cw, rh) {
-    // Poured concrete in steps, marked by the boards it was cast in, under a steel cupola
-    sheet.box(0, 3 * rh - 0.2, 22, 12, 0.6, { z: 0.8, edge: 0.6, lean: [0, 0.05], of: CONCRETE });
-    sheet.box(0, 3 * rh - 0.2, 22, 3 * rh + 0.7, 0.4, { z: 0.8, edge: 0.3, lean: [0, -0.8], of: CONCRETE });
-    sheet.box(cw, rh, 22 - cw, 3 * rh, 0.6, { z: 0.2, edge: 0.6, lean: [0, 0.04], of: CONCRETE });
-    sheet.box(cw, rh, 22 - cw, rh + 0.9, 0.4, { z: 0.2, edge: 0.3, lean: [0, -0.8], of: CONCRETE });
-    for (const y of [3 * rh + 1.9, 3 * rh + 3.2]) sheet.groove(0.4, y, 21.6, y, 0.26, 0.2);
-    sheet.groove(cw + 0.4, rh + 2.7, 22 - cw - 0.4, rh + 2.7, 0.26, 0.2);
-    for (const x of [5.2, 11.4, 17.6]) sheet.groove(x, 3 * rh + 0.8, x, 12, 0.26, 0.2);
-    // The slit it looks out of, in a splayed frame, and a steel door at the back
-    sheet.box(12.2, rh + 1.5, 18.6, rh + 3.4, 0.3, { z: 0.9, edge: 0.3, of: CONCRETE });
-    sheet.box(12.9, rh + 2, 17.9, rh + 2.9, 0.15, { z: -1, edge: 0.05, of: DEEP });
-    sheet.box(2.2, 3 * rh + 1.2, 4.6, 12, 0.3, { z: 0.9, edge: 0.25, of: STEEL });
-    sheet.rivets(2.7, 3 * rh + 1.8, 4.1, 3 * rh + 1.8, 2, 0.22);
-    sheet.box(3 * cw, 0, 6 * cw, rh + 0.1, 1.1, { z: 0.5, edge: 0.7, drum: 1.8, tube: 0.5 });
-    sheet.groove(3 * cw, rh - 0.5, 6 * cw, rh - 0.5, 0.35, 0.3);
-    sheet.rivets(3.3 * cw, rh - 1, 5.7 * cw, rh - 1, 5, 0.22);
-  },
-  triple(sheet, cw, rh) {
-    hull(sheet, 0, 3 * rh, 28, 4 * rh);
-    tracks(sheet, "triple", true);
-    // The wide turret, in angled plates that step down to the front
-    sheet.box(-1, rh, 8 * cw, 3 * rh, 0.8, { z: 0.9, edge: 0.5, lean: [0, 0.08] });
-    sheet.shape(
+      [1.0, 8.0],
+      [26.0, 33.0]
+    ])
+      s.box(x0, 6.6, x1, 7.2, 0.25, { z: 0.9, edge: 0.25, lean: [0, -0.4] });
+    s.box(9.6, 5.4, 24.4, 6.4, 0.2, { z: 0.7, edge: 0.2 });
+    for (const x of [13, 17, 21]) s.groove(x, 5.5, x, 6.3, 0.2, 0.3);
+    slit(s, 30.4, 5.4, 31.6, 5.8, 0.6);
+    slit(s, 2.4, 5.4, 3.6, 5.8, 0.6);
+    // The tall oscillating turret: a collar, and the upper part with the gun on its trunnions
+    plate(
+      s,
       [
-        [5.4 * cw, 0],
-        [8.2 * cw, 2 * rh],
-        [8.2 * cw, 3 * rh],
-        [5.8 * cw, 3 * rh]
+        [11.4, 4.9],
+        [12.0, 2.6],
+        [21.8, 2.6],
+        [22.6, 4.9]
       ],
-      { z: 1, edge: 0.4, lean: [-0.35, -0.2] }
+      { z: 1.0, edge: 0.4, lean: [0, 0.05] }
     );
-    sheet.box(cw * 0.4, -0.2, 6 * cw, 2.2, 0.8, { z: 1.1, edge: 0.5, lean: [0, -0.45] });
-    sheet.box(-0.4, rh + 1.2, 2.2, 3 * rh, 0.5, { z: 0.9, edge: 0.4, lean: [0.4, 0] });
-    sheet.groove(5.7 * cw, 1, 5.8 * cw, 3 * rh, 0.3, 0.3);
-    sheet.groove(2.6, 2.2, 5.6 * cw, 2.2, 0.3, 0.25);
-    // The mantlet of the three barrels
-    sheet.box(10.4, 0, 17.6, 3, 1, { z: 2, edge: 0.5, tube: 0.8 });
-    for (const x of [12, 14, 16]) sheet.disc(x, 1.5, 0.5, { z: 3, edge: 0.3, of: STEEL });
-    sheet.box(4, 3.1, 8.2, 4.9, 0.4, { z: 1.4, edge: 0.3 });
-    sheet.groove(6.1, 3.2, 6.1, 4.8, 0.25, 0.3);
-    sheet.rivets(9.6, 4.7, 16.8, 4.7, 6, 0.25);
-    sheet.groove(0, 3 * rh, 8 * cw, 3 * rh, 0.4, 0.6);
-    sheet.louvres(2.6, 3 * rh + 0.9, 6.6, 4 * rh - 0.1, 5);
-    sheet.rivets(9, 3 * rh + 1.3, 23.6, 3 * rh + 1.3, 11, 0.25);
-    sheet.disc(26.2, 3 * rh + 1.2, 0.55, { z: 0.9, edge: 0.35, of: STEEL });
+    s.groove(11.8, 3.0, 22, 3.0, 0.3, 0.35);
+    plate(
+      s,
+      [
+        [12.6, 2.8],
+        [12.8, 0.6, 0.4],
+        [14.4, 0, 0.4],
+        [20.2, 0, 0.4],
+        [22.4, 1.2, 0.5],
+        [22.0, 2.8]
+      ],
+      { z: 1.6, edge: 0.6, lean: [0, 0.04] }
+    );
+    s.box(12.8, 0, 22.0, 2.8, 0.8, { z: 1.6, edge: 0.6, drum: 1.2, tube: 0.5 });
+    s.disc(17.0, 2.0, 0.9, { z: 2.6, edge: 0.4 });
+    s.disc(17.0, 2.0, 0.45, { z: 2.8, edge: 0.3, of: STEEL });
+    s.box(18.8, 0.5, 21.6, 1.4, 0.2, { z: 2.2, edge: 0.2 });
+    // Wheels with tyres at the ends, and the steel wheels between them, which have ridges for a grip
+    TANK_SHAPES.car.wheels.forEach((wheel, i) => {
+      const [x, y, r] = wheel;
+      if (i === 0 || i === 3) roadWheel(s, wheel, true, 0.8);
+      else {
+        s.disc(x, y, r, { z: 0.5, edge: 0.2, of: STEEL });
+        for (let k = 0; k < 14; k++) {
+          const a = (k / 14) * Math.PI * 2;
+          s.groove(
+            x + Math.cos(a) * r * 0.8,
+            y + Math.sin(a) * r * 0.8,
+            x + Math.cos(a) * r,
+            y + Math.sin(a) * r,
+            0.25,
+            0.4
+          );
+        }
+        s.disc(x, y, r * 0.6, { z: 0.7, edge: 0.2 });
+        s.disc(x, y, r * 0.25, { z: 0.9, edge: 0.2, of: STEEL });
+      }
+    });
+  },
+  halftrack(s) {
+    // The track: the idler, the road wheels and the sprocket; and the front wheel, which steers
+    const wheels = TANK_SHAPES.halftrack.wheels;
+    track(s, wheels.slice(0, -1), 0.7);
+    for (const wheel of wheels.slice(1, -2)) roadWheel(s, wheel, false, 0.2);
+    spokedWheel(s, wheels[0], 6);
+    sprocket(s, wheels[wheels.length - 2]);
+    roadWheel(s, wheels[wheels.length - 1], true, 0);
+    // The faceted hull: the upper plates lean in, the lower ones out
+    plate(
+      s,
+      [
+        [1.0, 3.4],
+        [18.2, 3.4],
+        [28, 6.0],
+        [28, 6.4],
+        [0.5, 6.4],
+        [0.3, 6.0]
+      ],
+      { z: 0.3, lean: [0, -0.3] }
+    );
+    plate(
+      s,
+      [
+        [0.4, 6.3],
+        [28, 6.3],
+        [28, 7.6],
+        [22.6, 7.8],
+        [21.8, 8.6],
+        [1.4, 8.6]
+      ],
+      { z: 0.2, lean: [0, 0.35] }
+    );
+    s.groove(0.5, 6.35, 27.4, 6.35, 0.3, 0.3);
+    s.groove(18.2, 3.5, 18.2, 6.3, 0.25, 0.3);
+    s.rivets(1.4, 4.0, 17.4, 4.0, 12, 0.18);
+    s.box(2.6, 4.6, 9.0, 5.6, 0.2, { z: 0.6, edge: 0.2, of: STEEL });
+    s.box(9.8, 4.5, 11.8, 5.8, 0.2, { z: 0.6, edge: 0.2 });
+    s.louvres(22.2, 5.1, 25.8, 6.0, 4);
+    slit(s, 17.4, 3.9, 18.6, 4.3, 0.4);
+    s.box(16.8, 6.6, 27.4, 7.2, 0.3, { z: 0.7, edge: 0.3, lean: [0, -0.4] });
+    // The short gun on top of the fighting compartment, behind its shield
+    plate(
+      s,
+      [
+        [11.6, 3.4],
+        [11.8, 1.4, 0.3],
+        [13.0, 0, 0.4],
+        [16.4, 0, 0.4],
+        [17.2, 1.4],
+        [17.4, 3.4]
+      ],
+      { z: 1.1, lean: [-0.05, 0.02] }
+    );
+    s.box(12.4, 0, 17.0, 3.0, 0.5, { z: 1.6, edge: 0.4, tube: 0.6 });
+    s.groove(12.2, 3.0, 17.2, 3.0, 0.3, 0.35);
+    s.disc(14.0, 1.8, 0.7, { z: 2.4, edge: 0.35, of: STEEL });
+  },
+  hover(s) {
+    skirt(s, 8.4);
+    flat(
+      s,
+      [
+        [0, 7.2],
+        [28, 7.2],
+        [28, 9.0],
+        [0, 9.0]
+      ],
+      0.8,
+      [0, 0.05]
+    );
+    s.box(0, 7.0, 28, 7.7, 0.3, { z: 1.1, edge: 0.3, lean: [0, -0.6] });
+    s.rivets(0.8, 8.4, 27.2, 8.4, 18, 0.2);
+    // The ducted fans at the back, with the rudders behind them
+    s.box(0.2, 1.2, 6.8, 7.4, 1.0, { z: 1.0, edge: 0.7, drum: 1.6 });
+    s.groove(0.6, 4.3, 6.4, 4.3, 0.4, 0.4);
+    for (const x of [1.4, 3.5, 5.6]) s.groove(x, 1.8, x, 6.9, 0.3, 0.3);
+    s.box(7.0, 5.6, 9.8, 7.3, 0.3, { z: 0.9, edge: 0.3 });
+    // The deckhouse with the gun mount in the middle, the bridge at the front
+    plate(
+      s,
+      [
+        [10.8, 7.4],
+        [11.4, 1.0, 0.4],
+        [12.4, 0, 0.4],
+        [15.6, 0, 0.4],
+        [16.6, 1.0, 0.4],
+        [17.2, 7.4]
+      ],
+      { z: 1.0, lean: [0, 0.03] }
+    );
+    s.box(11.4, 0, 16.6, 2.6, 0.8, { z: 1.8, edge: 0.6, drum: 1.4, tube: 0.5 });
+    s.groove(11.2, 2.8, 16.8, 2.8, 0.3, 0.35);
+    hatch(s, 12.4, 4.0, 15.6, 6.4, 1.3);
+    plate(
+      s,
+      [
+        [20.6, 7.4],
+        [21.0, 3.0, 0.3],
+        [26.4, 3.0, 0.3],
+        [27.6, 5.0, 0.3],
+        [27.6, 7.4]
+      ],
+      { z: 0.9, lean: [0, 0.03] }
+    );
+    s.box(21.0, 2.9, 26.4, 3.5, 0.2, { z: 1.2, edge: 0.2, lean: [0, -0.6] });
+    for (const x of [21.8, 23.4, 25.0]) slit(s, x, 3.9, x + 1.2, 4.8, 1.0);
+    s.box(26.6, 4.0, 27.4, 5.2, 0.2, { z: 1.1, edge: 0.2, of: STEEL });
+  },
+  bunker(s) {
+    // The concrete around the turret, poured in rings, with the earth piled against it
+    plate(
+      s,
+      [
+        [0, 12],
+        [1.4, 8.0, 0.8],
+        [4.4, 6.2, 0.8],
+        [17.6, 6.2, 0.8],
+        [20.6, 8.0, 0.8],
+        [22, 12]
+      ],
+      { z: 0.6, edge: 0.8, of: CONCRETE, lean: [0, 0.02] }
+    );
+    plate(
+      s,
+      [
+        [1.4, 8.0],
+        [4.4, 6.2],
+        [17.6, 6.2],
+        [20.6, 8.0],
+        [21, 8.6],
+        [1.0, 8.6]
+      ],
+      { z: 0.8, of: CONCRETE, lean: [0, -0.5] }
+    );
+    for (const y of [9.6, 11.0]) s.groove(1.0, y, 21.0, y, 0.25, 0.2);
+    for (const x of [6.0, 11.2, 16.4]) s.groove(x, 8.7, x, 12, 0.25, 0.2);
+    s.groove(3.4, 7.1, 18.6, 7.1, 0.25, 0.2);
+    // The steel turret: a low dome that rises out of its well, with its embrasures and a ring of bolts
+    plate(
+      s,
+      [
+        [5.4, 6.4],
+        [5.4, 3.0, 0.6],
+        [6.4, 1.4, 1.6],
+        [9.4, 0, 1.2],
+        [12.6, 0, 1.2],
+        [15.6, 1.4, 1.6],
+        [16.6, 3.0, 0.6],
+        [16.6, 6.4]
+      ],
+      { z: 1.2, edge: 0.8 }
+    );
+    s.box(5.4, 0, 16.6, 6.4, 2.4, { z: 1.4, edge: 0.8, drum: 2.4, tube: 1.6 });
+    s.box(5.2, 5.2, 16.8, 6.4, 0.3, { z: 1.2, edge: 0.3, of: STEEL });
+    s.rivets(5.8, 5.8, 16.2, 5.8, 9, 0.22);
+    s.box(12.6, 2.4, 16.0, 3.8, 0.4, { z: 2.4, edge: 0.3 });
+    s.box(13.2, 2.8, 15.6, 3.4, 0.2, { z: 1.0, edge: 0.05, of: DEEP });
+    s.groove(6.0, 1.9, 16.0, 1.9, 0.3, 0.3);
+    s.disc(8.0, 3.6, 0.5, { z: 2.6, edge: 0.3, of: STEEL });
+  },
+  triple(s) {
+    // Six road wheels, the sprocket at the back and the idler at the front
+    const wheels = TANK_SHAPES.triple.wheels;
+    track(s, wheels, 0.75);
+    for (const wheel of wheels.slice(1, -1)) roadWheel(s, wheel, true, 0.2);
+    sprocket(s, wheels[0]);
+    spokedWheel(s, wheels[wheels.length - 1], 5);
+    flat(
+      s,
+      [
+        [0.4, 5.2],
+        [21.6, 5.2],
+        [23.0, 5.8],
+        [0.4, 5.8]
+      ],
+      0.2,
+      [0, -0.7]
+    );
+    flat(
+      s,
+      [
+        [0.4, 5.8],
+        [23, 5.8],
+        [27.6, 7.4],
+        [27.4, 8.4],
+        [0.4, 8.2]
+      ],
+      0.1
+    );
+    plate(
+      s,
+      [
+        [21.6, 5.2],
+        [27.8, 7.0],
+        [27.4, 7.6],
+        [23, 5.8]
+      ],
+      { z: 0.4, lean: [-0.3, -0.5] }
+    );
+    s.box(0.4, 7.2, 27.2, 7.9, 0.2, { z: 0.7, edge: 0.25, lean: [0, -0.4] });
+    s.louvres(1.2, 5.9, 4.2, 6.8, 4);
+    s.box(23.6, 6.4, 25.4, 7.0, 0.2, { z: 0.7, edge: 0.2 });
+    // The large flat turret, the housing of the guns on top, the radar dish folded at the back
+    flat(
+      s,
+      [
+        [4.4, 5.3],
+        [4.4, 1.6, 0.3],
+        [21.6, 1.2, 0.3],
+        [24.0, 5.3]
+      ],
+      1.0
+    );
+    flat(
+      s,
+      [
+        [4.4, 1.6],
+        [21.6, 1.2],
+        [22.0, 2.0],
+        [4.4, 2.2]
+      ],
+      1.2,
+      [0, -0.7]
+    );
+    plate(
+      s,
+      [
+        [21.6, 1.2],
+        [24.0, 5.3],
+        [22.2, 5.3],
+        [22.0, 2.0]
+      ],
+      { z: 1.4, lean: [-0.45, -0.1] }
+    );
+    for (const x of [9.6, 15.2]) s.groove(x, 2.3, x, 5.1, 0.25, 0.3);
+    s.groove(4.6, 4.9, 23.6, 4.9, 0.3, 0.35);
+    s.box(10.0, 2.8, 14.6, 4.2, 0.3, { z: 1.5, edge: 0.25 });
+    s.box(16.2, 2.6, 21.0, 3.6, 0.2, { z: 1.4, edge: 0.2 });
+    s.box(10.6, 0.1, 17.8, 1.6, 0.4, { z: 2.0, edge: 0.4, tube: 0.6 });
+    for (const x of [12, 14, 16]) s.disc(x, 0.9, 0.5, { z: 2.6, edge: 0.3, of: STEEL });
+    s.box(5.8, 0.0, 9.4, 1.8, 0.6, { z: 2.2, edge: 0.4, drum: 1.2, lean: [0.3, 0] });
+    s.box(7.2, 0.4, 8.0, 1.6, 0.2, { z: 1.8, edge: 0.2, of: STEEL });
   }
 };
 
-/** Marks the points of the sheet that are of the tank: its smooth outline, its wheels and its tracks. */
+/** Marks the points of the sheet that are of the tank, and tells how far inside its outline each of them is. */
 function cut(sheet: Sheet, type: TankType) {
-  const rows = TANK_PLANS[type];
-  const [cw, rh] = [TANK_WIDTHS[type] / rows[0].length, TANK_HEIGHT / rows.length];
-  const loops = outlines(rows)
-    .map(smooth)
-    .map((loop) => loop.map(([column, row]): Point => [column * cw, row * rh]));
+  const { body, gear } = TANK_SHAPES[type];
   const round = new Float32Array(sheet.z.length);
-  const add = (x0: number, y0: number, x1: number, y1: number, within: (x: number, y: number) => number) =>
-    sheet.each(x0, y0, x1, y1, (x, y, at) => {
-      const depth = within(x, y);
+  for (const loop of [...body, ...gear]) {
+    const [xs, ys] = [loop.map(([x]) => x), loop.map(([, y]) => y)];
+    sheet.each(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), (x, y, at) => {
+      const depth = inLoops(x, y, [loop]);
       if (depth <= 0) return;
       sheet.on[at] = 1;
       round[at] = Math.max(round[at], depth);
     });
-  for (const loop of loops) {
-    const [xs, ys] = [loop.map(([x]) => x), loop.map(([, y]) => y)];
-    add(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), (x, y) => inLoops(x, y, [loop]));
   }
-  const last = rows.length - 1;
-  if (rows[last].includes("o")) {
-    const [from, to] = [rows[last].indexOf("o") * cw, (rows[last].lastIndexOf("o") + 1) * cw];
-    const band = (x: number, y: number) =>
-      inBox(x, y, (from + to) / 2, (last + 0.5) * rh, (to - from) / 2, rh / 2, rh / 2);
-    add(from, last * rh, to, TANK_HEIGHT, band);
-    [...rows[last - 1]].forEach((cell, column) => {
-      if (cell !== "o") return;
-      const [cx, cy] = [(column + 0.5) * cw, (last - 0.25) * rh];
-      add(column * cw, (last - 1) * rh, (column + 1) * cw, (last + 0.5) * rh, (x, y) =>
-        inBox(x, y, cx, cy, cw / 2, rh * 0.75, cw / 2)
-      );
-    });
-    // What is between the wheels is the dark inside of the tracks
-    add(from, (last - 1) * rh - 0.3, to, (last + 0.5) * rh, () => 1);
-  }
+  // What is between the wheels and under the tracks is the dark under the tank
+  for (const loop of gear) sheet.shape(loop, { z: -2, edge: 0.1, of: DEEP });
   return round;
 }
 
@@ -521,11 +911,9 @@ const seedOfType = (type: TankType) =>
 
 /** The heights and the materials of a tank of a type, at a number of points for each pixel of the field. */
 export function shapeTank(type: TankType, flipped: boolean, scale: number): Sheet {
-  const width = TANK_WIDTHS[type];
-  const rows = TANK_PLANS[type];
-  const sheet = new Sheet(width, TANK_HEIGHT, scale, flipped);
+  const sheet = new Sheet(TANK_WIDTHS[type], TANK_HEIGHT, scale, flipped);
   const round = cut(sheet, type);
-  PARTS[type](sheet, width / rows[0].length, TANK_HEIGHT / rows.length);
+  PARTS[type](sheet);
   const { z, on } = sheet;
   // The whole outline is round at its edge, so that it catches the light on top and falls off below
   const EDGE = 0.7;
@@ -728,14 +1116,12 @@ export function sizeOn(context: CanvasRenderingContext2D) {
   return Math.max(0.5, Math.round(Math.hypot(a, b) * 100) / 100);
 }
 
-/** Traces the smooth body of a tank as the path of the canvas, with the middle of its bottom at (x, y). */
+/** Traces the body of a tank as the path of the canvas, with the middle of its bottom at (x, y). */
 function traceBody(context: CanvasRenderingContext2D, type: TankType, x: number, y: number, angle: number) {
-  const rows = planFacing(type, angle);
-  const [width, height] = [TANK_WIDTHS[type] / rows[0].length, TANK_HEIGHT / rows.length];
   context.beginPath();
-  for (const loop of outlines(rows).map(smooth)) {
-    loop.forEach(([column, row], i) => {
-      const [px, py] = [x - TANK_WIDTHS[type] / 2 + column * width, y - TANK_HEIGHT + row * height];
+  for (const loop of bodyFacing(type, angle)) {
+    loop.forEach(([across, down], i) => {
+      const [px, py] = [x - TANK_WIDTHS[type] / 2 + across, y - TANK_HEIGHT + down];
       if (i === 0) context.moveTo(px, py);
       else context.lineTo(px, py);
     });

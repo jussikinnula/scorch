@@ -17,6 +17,7 @@ import {
   MAX_WRONG_CODES,
   WRONG_CODES_PERIOD,
   MAX_NAME_LENGTH,
+  MAX_SPECTATORS,
   MIN_PLAYERS,
   PlayerInfo,
   DEFENSE_TIME,
@@ -125,6 +126,11 @@ export interface RoomsOptions<Member = unknown> {
    * nothing a client sends says so, so in its rooms nobody is a computer.
    */
   isComputer?: (member: Member) => boolean;
+  /**
+   * Sets up the field of each new round, after it has been made: the land, where the tanks stand and the wind. Only
+   * the tutorial (client/tutorial) gives it, for scenes that are the same every time; the rooms of the server do not.
+   */
+  scene?: (field: FieldState, round: number) => void;
 }
 
 /** Money in the bank: that of a player, or with Corporate teams that of a whole team. */
@@ -207,6 +213,11 @@ interface Room<Member> {
   hostTimer: ReturnType<typeof setTimeout> | null;
   /** The connection of the screen, null while there is none. */
   screen: Member | null;
+  /**
+   * The connections of those who watch the room without playing (issue 419). They are shown the field as the screen
+   * is, and are told nothing that only a player or the host is told. They do not keep the room from being removed.
+   */
+  spectators: Set<Member>;
   /** The playing field, once the game has started. */
   field: FieldState | null;
   /** What is random in the round that is being played is drawn from this. */
@@ -271,10 +282,12 @@ interface VolleyShot {
   contact?: boolean;
 }
 
-/** What a connection is: the screen of a room (no player) or a player of it. */
+/** What a connection is: the screen of a room (no player), a player of it, or a spectator of it. */
 interface Session<Member> {
   room: Room<Member>;
   player: Player<Member> | null;
+  /** A spectator has no player either, and is not the screen: it may do nothing in the room. */
+  spectator?: boolean;
 }
 
 function randomInt(max: number) {
@@ -413,6 +426,7 @@ class Rooms<Member> {
   private readonly againTime: number;
   private readonly addressOf: (member: Member) => string | undefined;
   private readonly isComputer: (member: Member) => boolean;
+  private readonly scene: RoomsOptions<Member>["scene"];
   /**
    * Whether the rooms can have computer players: only those of single player, which tells who is one. Elsewhere
    * every tank is played by a person, who talks for itself, and the tanks do not talk by themselves (Talking Tanks).
@@ -445,6 +459,7 @@ class Rooms<Member> {
     this.againTime = options.againTime ?? AGAIN_TIME;
     this.addressOf = options.addressOf ?? (() => undefined);
     this.isComputer = options.isComputer ?? (() => false);
+    this.scene = options.scene;
     this.computers = options.isComputer !== undefined;
   }
 
@@ -478,6 +493,9 @@ class Rooms<Member> {
         return true;
       case "rejoin":
         this.rejoin(member, message.token, message.playerKey);
+        return true;
+      case "watch":
+        this.watch(member, message.token);
         return true;
       case "leave":
         this.leave(member);
@@ -551,6 +569,11 @@ class Rooms<Member> {
     this.sessions.delete(member);
 
     const { room, player } = session;
+    if (session.spectator) {
+      room.spectators.delete(member);
+      this.announce(room);
+      return;
+    }
     if (player) {
       player.member = null;
       if (room.mode === "online") {
@@ -681,6 +704,7 @@ class Rooms<Member> {
       lobbyEndsAt: 0,
       lobbyTimer: null,
       screen: null,
+      spectators: new Set(),
       field: null,
       random: Math.random,
       weather: Math.random,
@@ -729,7 +753,7 @@ class Rooms<Member> {
    * The room of a code, or undefined after telling the member why there is none. An address that has
    * lately tried too many codes that were not of a room is not told, so that rooms are not found by trying.
    */
-  private roomOfCode(member: Member, code: string, re: "join" | "rejoin") {
+  private roomOfCode(member: Member, code: string, re: "join" | "rejoin" | "watch") {
     const address = this.addressOf(member);
     // Without an address (a game in the browser alone) nothing is counted
     const since = Date.now() - WRONG_CODES_PERIOD;
@@ -881,8 +905,36 @@ class Rooms<Member> {
     if (room.phase !== "lobby") this.sendWeapons(player);
   }
 
+  /**
+   * A member watches the room of a code (issue 419), in any phase and in a room of either mode: knowing the code
+   * already lets anyone join the room before its game, so watching with it shows nothing that the room keeps from
+   * those who have the code, and a private room stays out of the list. A spectator takes no place of a player and
+   * cannot be the host. It is sent what the screen of a hotseat room is, but not the code, the keys or what only a
+   * player is told (its weapons, its energy, how long it reloads).
+   */
+  private watch(member: Member, token: string) {
+    const room = this.roomOfCode(member, token, "watch");
+    if (!room) return;
+    if (!room.spectators.has(member)) {
+      if (room.spectators.size >= MAX_SPECTATORS) return this.refuse(member, "room-full", "watch");
+      // A connection has one role: one that was a player or a screen somewhere stops being it here
+      this.disconnect(member);
+      room.spectators.add(member);
+      this.sessions.set(member, { room, player: null, spectator: true });
+    }
+    this.send(member, { type: "watching", room: room.id });
+    // Everyone is told that one more watches; the spectator gets the state with it
+    this.announce(room);
+    if (room.field) this.send(member, { type: "field", field: room.field });
+  }
+
   private leave(member: Member) {
     const session = this.sessions.get(member);
+    if (session?.spectator) {
+      // A spectator only stops watching: there is no answer, as for a player
+      this.disconnect(member);
+      return;
+    }
     if (!session?.player) return this.refuse(member, "not-allowed", "leave");
 
     this.sessions.delete(member);
@@ -1418,8 +1470,7 @@ class Rooms<Member> {
       winner: winner?.id ?? null,
       ...(team === undefined ? {} : { team })
     };
-    if (room.screen) this.send(room.screen, message);
-    for (const player of room.players) if (player.member) this.send(player.member, message);
+    for (const member of this.everyone(room)) this.send(member, message);
     // The wins and the money of the players are in the state of the room
     this.announce(room);
 
@@ -2077,10 +2128,20 @@ class Rooms<Member> {
    * hotseat room, and every connected player of an online room, each of whom has the field on its own device.
    */
   private viewers(room: Room<Member>): Member[] {
+    const spectators = [...room.spectators];
     if (room.mode === "online") {
-      return room.players.flatMap((player) => (player.member ? [player.member] : []));
+      return [...room.players.flatMap((player) => (player.member ? [player.member] : [])), ...spectators];
     }
-    return room.screen ? [room.screen] : [];
+    return room.screen ? [room.screen, ...spectators] : spectators;
+  }
+
+  /** Everyone connected to a room: its screen, its players and its spectators. */
+  private everyone(room: Room<Member>): Member[] {
+    return [
+      ...(room.screen ? [room.screen] : []),
+      ...room.players.flatMap((player) => (player.member ? [player.member] : [])),
+      ...room.spectators
+    ];
   }
 
   /** Tells those who show the playing field something, except the one it is about if it already knows. */
@@ -2093,6 +2154,7 @@ class Rooms<Member> {
    * removes players. In a hotseat room the host is the screen, in an online room one of the players.
    */
   private isHost(session: Session<Member>) {
+    if (session.spectator) return false;
     if (session.room.mode === "online") return session.player !== null && session.player.id === session.room.hostId;
     return session.player === null;
   }
@@ -2211,6 +2273,8 @@ class Rooms<Member> {
     room.field.borders = room.settings.borders;
     room.field.extraDirt = room.settings.extraDirt;
     room.field.walls = drawWalls(room.settings.walls, random);
+    // The scene of a mission of the tutorial, before anything is told of the field or the order of the turns
+    this.scene?.(room.field, room.round);
     if (room.settings.turns === "classic") {
       const greedy = room.settings.scoring === "greedy";
       room.order = playOrder(
@@ -2359,15 +2423,15 @@ class Rooms<Member> {
               joined: [...room.again.joined],
               full: this.places(room) >= room.settings.maxPlayers
             }
-          : null
+          : null,
+      spectators: room.spectators.size
     };
   }
 
   /** Tells everyone in the room its state. */
   private announce(room: Room<Member>) {
     const message: ServerMessage = { type: "room", state: this.state(room) };
-    if (room.screen) this.send(room.screen, message);
-    for (const player of room.players) if (player.member) this.send(player.member, message);
+    for (const member of this.everyone(room)) this.send(member, message);
   }
 
   private remove(room: Room<Member>) {
@@ -2388,6 +2452,11 @@ class Rooms<Member> {
       this.sessions.delete(player.member);
       this.send(player.member, { type: "error", code: "no-room" });
     }
+    for (const spectator of room.spectators) {
+      this.sessions.delete(spectator);
+      this.send(spectator, { type: "error", code: "no-room" });
+    }
+    room.spectators.clear();
   }
 }
 

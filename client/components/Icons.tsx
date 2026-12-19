@@ -81,6 +81,15 @@ export const EffectsIcon = ({ off }: { off: boolean }) => (
   </Icon>
 );
 
+/** A ring with a knob in it: the thumb stick of a phone held sideways, struck through when it is off. */
+export const StickIcon = ({ off }: { off: boolean }) => (
+  <Icon>
+    <circle cx="8" cy="8" r="6.3" stroke="currentColor" strokeWidth="1.4" fill="none" />
+    <circle cx="8" cy="8" r="3" fill="currentColor" />
+    {off && <path d="M2 14L14 2" stroke="currentColor" strokeWidth="1.6" />}
+  </Icon>
+);
+
 /** The path of a shot with a wave of sound under it, struck through when the flight sounds are off. */
 export const FlightToneIcon = ({ off }: { off: boolean }) => (
   <Icon>
@@ -147,6 +156,14 @@ export const QualityIcon = ({ level }: { level: "performance" | "balanced" | "ul
     </Icon>
   );
 };
+
+/** A tree, struck through when the trees of the field are off (issue 386). */
+export const TreeIcon = ({ off }: { off: boolean }) => (
+  <Icon>
+    <path d="M8 1L3 8h2.5L2.5 12H7v3h2v-3h4.5L10.5 8H13z" fill="currentColor" />
+    {off && <path d="M1 1l14 14" stroke="currentColor" strokeWidth="1.6" />}
+  </Icon>
+);
 
 /**
  * A turn of the turret, as an arrow round a circle: to the left against the clock, and to the right with it. Drawn
