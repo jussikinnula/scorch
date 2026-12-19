@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.140.0 – 2026-12-19
+
+### Changed
+
+- At the Balanced and Ultra graphics quality the dirt is lit by its shape: slopes facing the light are lighter, slopes turned away, valleys, deep dirt and the undersides of overhangs darker.
+
 ## 0.139.0 – 2026-12-19
 
 ### Changed
