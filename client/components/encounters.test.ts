@@ -89,7 +89,10 @@ describe("the encounters of the sky", () => {
   });
 
   it("are not drawn when less motion is asked for", () => {
-    const field = createField([0, 1], createRandom(1), 0, "none", {}, "large", undefined, scenery("plain", 1));
+    const seed = seeds(500).find((each) => encounterOf(scenery("plain", each)))!;
+    const field = createField([0, 1], createRandom(seed), 0, "none", {}, "large", undefined, scenery("plain", seed));
+    // Somewhere in the middle of the jet's way
+    const [start] = startsOver(field.scenery!, ENCOUNTER_CHANCES.period);
     let calls = 0;
     const context = new Proxy({} as CanvasRenderingContext2D, {
       get: () => () => {
@@ -98,10 +101,9 @@ describe("the encounters of the sky", () => {
       },
       set: () => true
     });
-    const started = { kind: "jet" as const, at: START, leftward: false };
-    drawEncounters(context, field, START + 3000, true, 0, { jet: "one", cyclist: "film", started });
+    drawEncounters(context, field, start + JET_TIME / 2, true, 0);
     expect(calls).toBe(0);
-    drawEncounters(context, field, START + 3000, false, 0, { jet: "one", cyclist: "film", started });
+    drawEncounters(context, field, start + JET_TIME / 2, false, 0);
     expect(calls).toBeGreaterThan(0);
   });
 });

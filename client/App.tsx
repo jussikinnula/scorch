@@ -30,7 +30,6 @@ import Play from "./views/Play";
 import Screen from "./views/Screen";
 
 const Solo = lazy(() => import("./views/Solo"));
-const EncountersPreview = lazy(() => import("./views/EncountersPreview"));
 
 interface Props {
   /** The address of the backend. The default is the one given in the build. */
@@ -128,11 +127,6 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         {route.view === "reference" && <Reference item={route.item} />}
         {route.view === "settings" && <Settings />}
         {route.view === "symbols" && <Symbols />}
-        {route.view === "encounters" && (
-          <Suspense fallback={<p role="status">Loading the encounters…</p>}>
-            <EncountersPreview />
-          </Suspense>
-        )}
         {route.view === "online" && <Online api={api} />}
         {route.view === "new" && <NewGame api={api} />}
         {route.view === "hotseat" && <HotseatSetup api={api} />}

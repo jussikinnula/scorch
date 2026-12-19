@@ -80,24 +80,8 @@ export function encounterAt(scenery: Scenery | undefined, time: number, chances 
   return null;
 }
 
-// --- The trial page -------------------------------------------------------------------------------------------------
-
-/** How the jet looks: one white trail behind it, two from its engines that soon become one, or none. */
-export const JET_LOOKS = ["one", "two", "none"] as const;
-export type JetLook = (typeof JET_LOOKS)[number];
-/** How large the cyclist is to the moon: about as in the film, or larger. */
-export const CYCLIST_SIZES = ["film", "large"] as const;
-export type CyclistSize = (typeof CYCLIST_SIZES)[number];
-
-/** The choices of the trial page (issue 389): the looks, and an encounter started with a key. */
-export interface EncounterTrial {
-  jet: JetLook;
-  cyclist: CyclistSize;
-  /** An encounter started now, in place of the round's own. */
-  started?: { kind: EncounterKind; at: number; leftward: boolean };
-}
-
-const DEFAULT_TRIAL: EncounterTrial = { jet: "one", cyclist: "film" };
+/** How large the wheels of the cyclist are to the radius of the moon: about as large as in the film. */
+const CYCLIST_WHEEL = 0.15;
 
 // --- The cyclist ----------------------------------------------------------------------------------------------------
 
@@ -193,17 +177,11 @@ export function cyclistPlace(field: Pick<FieldState, "width" | "height">, seed: 
   };
 }
 
-function drawCyclistOf(
-  context: CanvasRenderingContext2D,
-  field: FieldState,
-  one: Encounter,
-  time: number,
-  size: CyclistSize
-) {
+function drawCyclistOf(context: CanvasRenderingContext2D, field: FieldState, one: Encounter, time: number) {
   const t = (time - one.start) / CYCLIST_TIME;
   if (t < 0 || t > 1) return;
   const { x, y, radius } = cyclistPlace(field, field.scenery!.seed, one, t);
-  const u = radius * (size === "film" ? 0.15 : 0.22);
+  const u = radius * CYCLIST_WHEEL;
   const turn = ((time - one.start) / 1000) * 1.3 * 2 * Math.PI;
   if (one.leftward) {
     context.save();
@@ -279,58 +257,42 @@ function drawTrail(
   one: Encounter,
   ms: number,
   wind: number,
-  look: JetLook,
   L: number
 ) {
   const drift = driftSpeed(field, wind) * 1.5;
   const color = field.scenery?.sky === "sunset" ? "255, 214, 190" : "255, 255, 255";
   const step = 250;
-  const lines = look === "two" ? [-0.035, 0.035] : [0];
   context.save();
   // Square ends, so that the pieces of the trail do not overlap into beads
   context.lineCap = "butt";
-  for (const apart of lines) {
-    let last: [number, number] | null = null;
-    for (let age = 300; age <= Math.min(ms, JET_TRAIL); age += step) {
-      const made = ms - age;
-      if (made > JET_TIME) continue;
-      const at = jetPlace(field, one, made);
-      const a = age / 1000;
-      // Two trails spread into one as they age
-      const together = Math.min(1, a / 2.5);
-      const wave = Math.sin(at.x * 0.06 + one.height * 40) * a * 0.12 * (L / 11);
-      const point: [number, number] = [
-        at.x + (one.leftward ? 0.42 : -0.42) * L + drift * a,
-        at.y + 0.02 * L + apart * L * (1 - together) + wave
-      ];
-      if (last) {
-        const fade = Math.min(1, a / 0.6) * (1 - age / JET_TRAIL) ** 1.4;
-        context.strokeStyle = `rgba(${color}, ${(look === "two" ? 0.5 : 0.7) * fade})`;
-        context.lineWidth = (0.05 + 0.06 * a) * L * (look === "two" ? 0.75 + 0.5 * together : 1);
-        context.beginPath();
-        context.moveTo(last[0], last[1]);
-        context.lineTo(point[0], point[1]);
-        context.stroke();
-      }
-      last = point;
+  let last: [number, number] | null = null;
+  for (let age = 300; age <= Math.min(ms, JET_TRAIL); age += step) {
+    const made = ms - age;
+    if (made > JET_TIME) continue;
+    const at = jetPlace(field, one, made);
+    const a = age / 1000;
+    const wave = Math.sin(at.x * 0.06 + one.height * 40) * a * 0.12 * (L / 11);
+    const point: [number, number] = [at.x + (one.leftward ? 0.42 : -0.42) * L + drift * a, at.y + 0.02 * L + wave];
+    if (last) {
+      const fade = Math.min(1, a / 0.6) * (1 - age / JET_TRAIL) ** 1.4;
+      context.strokeStyle = `rgba(${color}, ${0.7 * fade})`;
+      context.lineWidth = (0.05 + 0.06 * a) * L;
+      context.beginPath();
+      context.moveTo(last[0], last[1]);
+      context.lineTo(point[0], point[1]);
+      context.stroke();
     }
+    last = point;
   }
   context.restore();
 }
 
-function drawJetOf(
-  context: CanvasRenderingContext2D,
-  field: FieldState,
-  one: Encounter,
-  time: number,
-  wind: number,
-  look: JetLook
-) {
+function drawJetOf(context: CanvasRenderingContext2D, field: FieldState, one: Encounter, time: number, wind: number) {
   const ms = time - one.start;
   if (ms < 0 || ms > JET_TIME + JET_TRAIL) return;
   const L = (11 * field.height) / ORIGINAL_HEIGHT;
   if (!jetPlace(field, one, 0).seen) return;
-  if (look !== "none") drawTrail(context, field, one, ms, wind, look, L);
+  drawTrail(context, field, one, ms, wind, L);
   if (ms > JET_TIME) return;
   const { x, y } = jetPlace(field, one, ms);
   const sunset = field.scenery?.sky === "sunset";
@@ -350,23 +312,18 @@ function drawJetOf(
 
 /**
  * Draws the encounter of the round that is in the sky at a time, in pixels of the field, if any: none when less motion
- * is asked for. A trial page can start one at once.
+ * is asked for.
  */
 export function drawEncounters(
   context: CanvasRenderingContext2D,
   field: FieldState,
   time: number,
   soft: boolean,
-  wind: number,
-  trial?: EncounterTrial
+  wind: number
 ) {
   if (soft || !field.scenery) return;
-  const started = trial?.started;
-  const one: Encounter | null = started
-    ? { kind: started.kind, start: started.at, leftward: started.leftward, height: 0.5 }
-    : encounterAt(field.scenery, time);
+  const one = encounterAt(field.scenery, time);
   if (!one) return;
-  const look = trial ?? DEFAULT_TRIAL;
-  if (one.kind === "cyclist") drawCyclistOf(context, field, one, time, look.cyclist);
-  else drawJetOf(context, field, one, time, wind, look.jet);
+  if (one.kind === "cyclist") drawCyclistOf(context, field, one, time);
+  else drawJetOf(context, field, one, time, wind);
 }
