@@ -17,6 +17,8 @@ export type Route =
   | { view: "privacy" }
   /** A trial of the icons of the weapons without pixels, beside the pixels (issue 145). Not linked from anywhere. */
   | { view: "symbols" }
+  /** A trial of shot paths that the field shows through (issue 438). Not linked from anywhere. */
+  | { view: "traces" }
   /** The lobby of the online games: the public games that wait for players, and the way to a new one. */
   | { view: "online" }
   /** Setting up a new online game. */
@@ -46,6 +48,7 @@ export function parseRoute(hash: string): Route {
     if (ID.test(id)) return { view: "reference", item: id };
   }
   if (view === "symbols" && !id && rest.length === 0) return { view: "symbols" };
+  if (view === "traces" && !id && rest.length === 0) return { view: "traces" };
   if (view === "hotseat" && !id && rest.length === 0) return { view: "hotseat" };
   if (view === "online" && rest.length === 0) {
     if (id === undefined || id === "") return { view: "online" };
@@ -68,6 +71,7 @@ export function toHash(route: Route): string {
   if (route.view === "privacy") return "#/privacy";
   if (route.view === "reference") return route.item ? `#/reference/${route.item}` : "#/reference";
   if (route.view === "symbols") return "#/symbols";
+  if (route.view === "traces") return "#/traces";
   if (route.view === "online") return "#/online";
   if (route.view === "new") return "#/online/new";
   if (route.view === "hotseat") return "#/hotseat";

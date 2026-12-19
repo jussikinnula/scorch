@@ -55,6 +55,7 @@ import {
   traceLines,
   Trace,
   traceLook,
+  newestTrace,
   tracePoints,
   wrapText
 } from "./Field";
@@ -393,6 +394,27 @@ describe("traceLook", () => {
     // On a big screen a pixel of the original is more than two of the field
     expect(traceLook({ owner: 1 }, 3)).toMatchObject({ width: 3, alpha: 1 });
     expect(traceLook({ owner: 1, part: 2 }, 1)).toMatchObject({ width: 2, alpha: 1 });
+  });
+
+  it("lets the field show through a trace in the look on trial, with the newest solid when asked (issue 438)", () => {
+    const seen = { alpha: 0.5, newest: false };
+    expect(traceLook({ owner: 1 }, 1, seen)).toMatchObject({ width: 2, alpha: 0.5 });
+    expect(traceLook({ owner: 1 }, 1, seen, true)).toMatchObject({ alpha: 0.5 });
+    expect(traceLook({ owner: 1 }, 1, { alpha: 0.5, newest: true }, true)).toMatchObject({ alpha: 1 });
+    expect(traceLook({ owner: 1, part: 2 }, 1, seen)).toMatchObject({ width: 2, alpha: 0.5 });
+  });
+});
+
+describe("newestTrace", () => {
+  it("is the latest shot's trace, not that of a bomb a weapon threw", () => {
+    const traces = new Map<number, Pick<Trace, "part">>([
+      [3, {}],
+      [7, {}],
+      [9, { part: 1 }],
+      [5, {}]
+    ]);
+    expect(newestTrace(traces)).toBe(7);
+    expect(newestTrace(new Map())).toBeUndefined();
   });
 });
 
