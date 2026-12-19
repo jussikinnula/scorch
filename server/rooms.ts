@@ -125,6 +125,11 @@ export interface RoomsOptions<Member = unknown> {
    * nothing a client sends says so, so in its rooms nobody is a computer.
    */
   isComputer?: (member: Member) => boolean;
+  /**
+   * Sets up the field of each new round, after it has been made: the land, where the tanks stand and the wind. Only
+   * the tutorial (client/tutorial) gives it, for scenes that are the same every time; the rooms of the server do not.
+   */
+  scene?: (field: FieldState, round: number) => void;
 }
 
 /** Money in the bank: that of a player, or with Corporate teams that of a whole team. */
@@ -413,6 +418,7 @@ class Rooms<Member> {
   private readonly againTime: number;
   private readonly addressOf: (member: Member) => string | undefined;
   private readonly isComputer: (member: Member) => boolean;
+  private readonly scene: RoomsOptions<Member>["scene"];
   /**
    * Whether the rooms can have computer players: only those of single player, which tells who is one. Elsewhere
    * every tank is played by a person, who talks for itself, and the tanks do not talk by themselves (Talking Tanks).
@@ -445,6 +451,7 @@ class Rooms<Member> {
     this.againTime = options.againTime ?? AGAIN_TIME;
     this.addressOf = options.addressOf ?? (() => undefined);
     this.isComputer = options.isComputer ?? (() => false);
+    this.scene = options.scene;
     this.computers = options.isComputer !== undefined;
   }
 
@@ -2211,6 +2218,8 @@ class Rooms<Member> {
     room.field.borders = room.settings.borders;
     room.field.extraDirt = room.settings.extraDirt;
     room.field.walls = drawWalls(room.settings.walls, random);
+    // The scene of a mission of the tutorial, before anything is told of the field or the order of the turns
+    this.scene?.(room.field, room.round);
     if (room.settings.turns === "classic") {
       const greedy = room.settings.scoring === "greedy";
       room.order = playOrder(
