@@ -1,6 +1,7 @@
 import React from "react";
 
 import DeviceSettings from "../components/DeviceSettings";
+import PadHelp from "../components/PadHelp";
 import TornCorner from "../components/TornCorner";
 import ViewTop from "../components/ViewTop";
 
@@ -17,6 +18,7 @@ export default function Settings() {
       <div className="gear__list system__list settings-page__list">
         <DeviceSettings />
       </div>
+      <PadHelp />
     </section>
   );
 }

@@ -18,6 +18,8 @@ import { gameKey } from "../keys";
 import { playerColor } from "../colors";
 import AimBar from "../components/AimBar";
 import AimControl from "../components/AimControl";
+import ThumbStick from "../components/ThumbStick";
+import { useStickOn } from "../thumbStick";
 import FireControl from "../components/FireControl";
 import GearControl from "../components/GearControl";
 import ContactControl from "../components/ContactControl";
@@ -50,7 +52,7 @@ import { Ending, trackOf } from "../sound/music";
 import { useMusic } from "../sound/sound";
 import SoundControls from "../components/SoundControls";
 import SystemMenu, { MenuStep, Reassign } from "../components/SystemMenu";
-import { loadPlayerKey, savePlayerKey } from "../session";
+import { loadPlayerKey, loadShotChoices, savePlayerKey, saveShotChoices } from "../session";
 import { adBreaks } from "../ads/ads";
 
 /** For how long the note that the tank of the player was destroyed is over the field, in milliseconds. */
@@ -81,6 +83,11 @@ interface Props {
    * what the field has to do with the target of a guidance system (Targeting).
    */
   field?: (targeting: Targeting) => React.ReactNode;
+  /**
+   * In an online game on a tall phone held upright: the close-up of the field (CloseUp), which has the room the
+   * controls leave, between the field and them (index.css).
+   */
+  closeUp?: (targeting: Targeting) => React.ReactNode;
   /**
    * Told the aim of the tank whenever the player changes it, at once: the page of an online game
    * shows it on its own field without waiting for the server, on anyone's turn.
@@ -135,6 +142,7 @@ export default function Controller({
   room,
   online = false,
   field,
+  closeUp,
   onAim,
   onClear,
   reassign,
@@ -374,6 +382,26 @@ export default function Controller({
     }
   });
 
+  // What was chosen for the next shot is kept for the round, and comes back when the page is loaded again in it (issue
+  // 371): once, with the first state of the room. Outside a round there is nothing to keep
+  const keptRound = state?.phase === "playing" ? state.round : 0;
+  const restoring = useRef(true);
+  useEffect(() => {
+    const playerKey = localPlayerKey ?? loadPlayerKey(room);
+    if (state === null || playerKey === null) return;
+    if (restoring.current) {
+      restoring.current = false;
+      const kept = loadShotChoices(room, playerKey, keptRound);
+      if (kept) {
+        setGuidance(kept.guidance);
+        setTarget(kept.target);
+        setContact(kept.contact);
+        return;
+      }
+    }
+    saveShotChoices(room, playerKey, keptRound, { guidance, target, contact });
+  }, [room, localPlayerKey, state === null, keptRound, guidance, target, contact]);
+
   // A player of an online game has the field on the same page: its view is another one
   const mode = state?.mode;
   useEffect(() => {
@@ -544,6 +572,26 @@ export default function Controller({
   const canAim = online && state?.phase === "playing" && aim !== null && energy > 0 && result === null;
   // While a guidance system that needs a target is chosen, a click or a tap on the field chooses that point
   const targeting: Targeting = { mark: markedAt, ...(canAim && needsTarget ? { onPoint: setTarget } : {}) };
+  // The thumb stick of a phone held sideways (#378), while the player can aim and the aim is sent. While a point of the
+  // field is chosen for a guidance system, it is out of the way of the taps
+  const stickOn = useStickOn();
+  const stickShown =
+    stickOn &&
+    canAim &&
+    !needsTarget &&
+    !defense &&
+    !offline &&
+    !amReady &&
+    !turnedBack &&
+    (turn ? myTurn : synchronous ? setting : true);
+  const stickStep = (steps: { angle?: number; power?: number }) => {
+    const aimed = aimNow.current;
+    if (!aimed) return;
+    changeAim({
+      ...(steps.angle ? { angle: Math.min(MAX_ANGLE, Math.max(MIN_ANGLE, aimed.angle + steps.angle)) } : {}),
+      ...(steps.power ? { power: Math.min(energy * 10, Math.max(MIN_POWER, aimed.power + steps.power)) } : {})
+    });
+  };
   // Whether the arrows move the tank instead of aiming: the Moving Control Panel of the original, opened with F
   const [moving, setMoving] = useState(false);
   const isMoving = moving && canMoveNow;
@@ -662,6 +710,16 @@ export default function Controller({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [online]);
+  // While the keys of a round are heard, a game controller presses them rather than going through the page
+  // (client/padKeys.ts): its left stick moves the tank there, and the focus elsewhere
+  const playing = online && state?.phase === "playing";
+  useEffect(() => {
+    if (!playing) return;
+    document.documentElement.dataset.round = "";
+    return () => {
+      delete document.documentElement.dataset.round;
+    };
+  }, [playing]);
 
   const leave = () => {
     api.send({ type: "leave" });
@@ -767,7 +825,9 @@ export default function Controller({
           (weapons?.counts[id] ?? 0) > 0 && kind !== "auto" && kind !== "trigger" && (kind !== "fuel" || mobile)
       );
     return (
-      <section className={`controller online${localPlayerKey ? " online--solo" : ""}${owns ? " online--owns" : ""}`}>
+      <section
+        className={`controller online${localPlayerKey ? " online--solo" : ""}${owns ? " online--owns" : ""}${closeUp ? " online--close-up" : ""}`}
+      >
         <div
           ref={aimBar}
           className={`bar${more ? " bar--more" : ""}`}
@@ -922,6 +982,8 @@ export default function Controller({
             {!localPlayerKey && <SayButton disabled={offline} onSay={(text) => api.send({ type: "say", text })} />}
           </div>
         </div>
+        {/* Only on a tall phone held upright, with room for it (index.css) */}
+        {closeUp && <div className="online__close">{closeUp(targeting)}</div>}
         {/* Only on a phone held sideways, or a low one held upright (index.css) */}
         <div className="bar__pages" role="group" aria-label="Page of the controls">
           {[false, true].map((page) => (
@@ -943,6 +1005,7 @@ export default function Controller({
         {/* The standings of a round that is over are laid over the field: nothing under it moves */}
         <div className="online__field">
           {field?.(targeting)}
+          {stickShown && <ThumbStick onStep={stickStep} />}
           {/* The open inventory of an owner has the prompt of the Auto Defense turn itself */}
           {!result && energy > 0 && !(defending && inventoryOpen) && defenseNotice("field")}
           {notice !== null && (

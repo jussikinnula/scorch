@@ -159,6 +159,16 @@ describe("the WebSocket API", () => {
     }
   });
 
+  it("tells a client of another version that it is out of date even when its messages are not of this version", async () => {
+    backend = await startBackend();
+    // A message that a newer version may have, a message whose fields have changed, and what is not JSON
+    const messages = ['{"type":"somethingNew"}', '{"type":"create","mode":"elsewhere"}', "not json"];
+    expect(await talk(`/ws?protocol=${PROTOCOL_VERSION + 1}`, ORIGIN, 4, messages)).toEqual([
+      { type: "hello", protocol: PROTOCOL_VERSION },
+      ...Array(3).fill({ type: "error", code: "wrong-version" })
+    ]);
+  });
+
   it("tells the clients that it is being updated when it is stopped for that", async () => {
     backend = await startBackend();
     const socket = new WebSocket(`${backend.url.replace("http", "ws")}${socketPath()}`, { origin: ORIGIN });
