@@ -1,6 +1,6 @@
 import React, { useRef, useState } from "react";
 
-import { MIN_PLAYERS } from "../../shared/protocol";
+import { FieldPoint, MIN_PLAYERS } from "../../shared/protocol";
 import { teamsInPlay } from "../../shared/teams";
 import Field, { explosionsUntil } from "../components/Field";
 import SettingsSummary from "../components/SettingsSummary";
@@ -25,6 +25,12 @@ interface Props {
   reassign?: Reassign;
   /** In single player with Fast Computers: the rest of a round goes faster once the tank of the player is destroyed. */
   fastForward?: boolean;
+  /** Shown over the field during a round: the mission of the tutorial. */
+  overlay?: React.ReactNode;
+  /** A point of the field to mark, when the player has not chosen one: the spot a mission of the tutorial drives to. */
+  marker?: FieldPoint | null;
+  /** What the end of the game offers in place of Play again: the way on in the tutorial. */
+  endActions?: React.ReactNode;
 }
 
 /**
@@ -33,7 +39,17 @@ interface Props {
  * them are the field, the link to the game and its settings, which were chosen when the game was
  * created and cannot be changed, and for the host the button that starts the game.
  */
-export default function Play({ api, room, localPlayerKey, onSettings, reassign, fastForward }: Props) {
+export default function Play({
+  api,
+  room,
+  localPlayerKey,
+  onSettings,
+  reassign,
+  fastForward,
+  overlay,
+  marker,
+  endActions
+}: Props) {
   const { state, field, bubbles, action, flying, clearTraces } = useFieldView(api, room);
   const [self, setSelf] = useState<number | null>(null);
   // The host counts the game for everyone in it
@@ -110,7 +126,8 @@ export default function Play({ api, room, localPlayerKey, onSettings, reassign, 
           seenUntil={() => explosionsUntil(action, field?.scale)}
           storm={field?.scenery?.sky === "storm"}
           endActions={
-            host ? (
+            endActions ??
+            (host ? (
               <>
                 <button
                   className="button button--primary"
@@ -127,7 +144,7 @@ export default function Play({ api, room, localPlayerKey, onSettings, reassign, 
                   </button>
                 )}
               </>
-            ) : undefined
+            ) : undefined)
           }
           field={({ mark, onPoint }) =>
             state?.phase === "playing" && shown ? (
@@ -145,13 +162,14 @@ export default function Play({ api, room, localPlayerKey, onSettings, reassign, 
                   wind={state.wind}
                   walls={state.walls}
                   teams={teamsInPlay(state.settings.teams, state.players) !== "none"}
-                  mark={mark}
+                  mark={mark ?? marker}
                   onPoint={onPoint}
                 />
                 {/* The canvas is a picture: this tells the same to those who cannot see it */}
                 <p className="visually-hidden" role="status">
                   Projectiles in the air: {flying}
                 </p>
+                {overlay}
               </div>
             ) : null
           }
