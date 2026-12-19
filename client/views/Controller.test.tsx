@@ -186,7 +186,12 @@ describe("the Auto Defense turn at the start of a round", () => {
   let afterTurn = () => {};
 
   /** Ann owns Auto Defense and Bob does not: the page of one of them, in the turn, and what it has sent. */
-  const turn = (mode: "online" | "hotseat", self: number, turns: RoomState["settings"]["turns"] = "classic") => {
+  const turn = (
+    mode: "online" | "hotseat",
+    self: number,
+    turns: RoomState["settings"]["turns"] = "classic",
+    more: Partial<React.ComponentProps<typeof Controller>> = {}
+  ) => {
     const listeners = new Set<(message: ServerMessage) => void>();
     const sent: ClientMessage[] = [];
     const api: Api = {
@@ -236,7 +241,7 @@ describe("the Auto Defense turn at the start of a round", () => {
       self === 0 ? { "auto-defense": 1, "contact-trigger": 1, battery: 1, shield: 2 } : { shield: 2 };
     render(
       <main>
-        <Controller api={api} room="test" online={mode === "online"} localPlayerKey="key" />
+        <Controller api={api} room="test" online={mode === "online"} localPlayerKey="key" {...more} />
       </main>
     );
     const tell = (message: ServerMessage) => listeners.forEach((listener) => listener(message));
@@ -251,6 +256,25 @@ describe("the Auto Defense turn at the start of a round", () => {
     });
     return sent;
   };
+
+  it("has the close-up of a tall phone in the room after the panel, where the page puts it (issues 368, 379)", () => {
+    const view = vi.fn(() => <p>The close-up</p>);
+    turn("online", 1, "classic", { closeUp: { place: "between", view } });
+    const close = screen.getByText("The close-up").parentElement!;
+    expect(close).toHaveClass("online__close");
+    expect(close.closest("section")).toHaveClass("online--close-between");
+    // It is given the target of a guidance system to mark, as the field is
+    expect(view).toHaveBeenLastCalledWith(expect.objectContaining({ mark: null }));
+    // After the panel and before the keys of its pages in the page: index.css moves it between the field and the panel
+    expect(close.previousElementSibling).toHaveClass("bar");
+    expect(close.nextElementSibling).toHaveClass("bar__pages");
+  });
+
+  it("has no close-up where the page gives none", () => {
+    turn("online", 1);
+    expect(document.querySelector(".online__close")).toBeNull();
+    expect(document.querySelector("section")!.className).not.toMatch(/online--close/);
+  });
 
   it("lets the owner put up a shield on the phone of a hotseat game, and be done with the fire button", () => {
     const sent = turn("hotseat", 0);

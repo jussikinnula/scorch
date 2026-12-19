@@ -2,7 +2,11 @@ import React, { useRef, useState } from "react";
 
 import { MIN_PLAYERS } from "../../shared/protocol";
 import { teamsInPlay } from "../../shared/teams";
-import Field, { explosionsUntil } from "../components/Field";
+import Field, { explosionsUntil, FieldPart } from "../components/Field";
+import CloseUp from "../components/CloseUp";
+import { closeUpStyle } from "../components/closeUpTrial";
+import { FieldPoint } from "../../shared/protocol";
+import { useMediaQuery } from "../hooks/useMediaQuery";
 import SettingsSummary from "../components/SettingsSummary";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
 import { useCountdown } from "../hooks/useCountdown";
@@ -14,6 +18,9 @@ import { effects } from "../sound/sound";
 import AdBanner from "../components/AdBanner";
 import { Reassign } from "../components/SystemMenu";
 import Controller from "./Controller";
+
+/** A tall phone held upright: as `.online__close` in index.css. */
+export const TALL_UPRIGHT = "(max-width: 600px) and (orientation: portrait) and (min-height: 701px)";
 
 interface Props {
   api: Api;
@@ -43,6 +50,14 @@ export default function Play({ api, room, localPlayerKey, onSettings, reassign, 
   // The aim of this player as the controls have it: its own turret follows them at once, on anyone's turn.
   // The server does not send a player its own aim back.
   const [aim, setAim] = useState<{ angle: number; power: number } | null>(null);
+  // A tall phone held upright, which has room for a close-up under the field (issue 379): the same as in index.css
+  const tall = useMediaQuery(TALL_UPRIGHT);
+  const [style] = useState(closeUpStyle);
+  const near = tall && style.place !== "off";
+  // The place of the field under a finger, which the close-up shows (issue 380)
+  const finger = useRef<FieldPoint | null>(null);
+  // The part of the field the close-up shows, which is framed on the field while a finger looks around with it
+  const seen = useRef<FieldPart | null>(null);
   const shown =
     field && aim && self !== null
       ? {
@@ -114,6 +129,28 @@ export default function Play({ api, room, localPlayerKey, onSettings, reassign, 
               </>
             ) : undefined
           }
+          closeUp={
+            near && style.place !== "off" && state?.phase === "playing" && shown
+              ? {
+                  place: style.place,
+                  view: ({ mark }) => (
+                    <CloseUp
+                      field={shown}
+                      players={state.players}
+                      action={action}
+                      turn={state.turn?.player}
+                      walls={state.walls}
+                      teams={teamsInPlay(state.settings.teams, state.players) !== "none"}
+                      mark={mark}
+                      self={self}
+                      finger={finger}
+                      seen={seen}
+                      style={style}
+                    />
+                  )
+                }
+              : undefined
+          }
           field={({ mark, onPoint }) =>
             state?.phase === "playing" && shown ? (
               <div className="play__field">
@@ -132,6 +169,13 @@ export default function Play({ api, room, localPlayerKey, onSettings, reassign, 
                   teams={teamsInPlay(state.settings.teams, state.players) !== "none"}
                   mark={mark}
                   onPoint={onPoint}
+                  {...(near
+                    ? {
+                        onLook: (point: FieldPoint | null) => (finger.current = point),
+                        chooseOnLift: style.lift,
+                        frame: () => (finger.current ? seen.current : null)
+                      }
+                    : {})}
                 />
                 {/* The canvas is a picture: this tells the same to those who cannot see it */}
                 <p className="visually-hidden" role="status">

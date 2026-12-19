@@ -767,6 +767,10 @@ Snow falls on the mountains of snow and ice, which is our own (issue 387, chosen
 - With `prefers-reduced-motion` about a fifth as many flakes sink at 0.4 of their speed, without swing or gusts.
 - **Frame rate**, measured with the game's own field and seven tanks in headless Chromium without a GPU, with Nukes, Funky Bombs and Death's Heads one after another, without snow in brackets: 48 to 51 frames a second in medium snow, 43 to 44 in heavy snow and 44 to 45 in a snowstorm on a phone-sized canvas (2532x1170) with the processor slowed four times (50), and 59, 54 to 56 and 58 at 4K (58).
 
+### A close-up of the field
+
+The original shows the whole field only, and has nothing to compare with here. The close-up of a tall phone held upright (issues 368, 379 and 380) is our own, with values of our own: a pixel of the field is 10/7 of a pixel of the page in it (`CLOSE_UP_SCALE`), so that a tank is 40 pixels wide; it has the point it shows in the middle across and at 62 % of its height (`CLOSE_UP_LOW`), and nothing beside the field at its edges; it is drawn only where it has 100 pixels of height (`CLOSE_UP_LEAST`), on a screen of at least 701 pixels; it stays where a shot was last seen on the field for 1.5 s (`SHOT_HOLD`); and its line of the barrel, where it is chosen, goes on 36 pixels of the field from the tip (`AIM_LINE`). It only shows larger what the field shows, and never where a shot will land. The tanks in it have no names and no bars of energy: the field above it has them.
+
 ### The shop and its icons
 
 Read from screenshots of the shop in 640x480, with a million of cash so that everything is offered (`shopi.py`, `shopi2.py` and `icons.py` in the scratch of the measurement).

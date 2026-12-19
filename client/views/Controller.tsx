@@ -82,6 +82,11 @@ interface Props {
    */
   field?: (targeting: Targeting) => React.ReactNode;
   /**
+   * In an online game on a tall phone held upright: the close-up of the field (CloseUp), which has the room the
+   * controls leave, between the field and them or under them (index.css).
+   */
+  closeUp?: { place: "between" | "under"; view: (targeting: Targeting) => React.ReactNode };
+  /**
    * Told the aim of the tank whenever the player changes it, at once: the page of an online game
    * shows it on its own field without waiting for the server, on anyone's turn.
    */
@@ -135,6 +140,7 @@ export default function Controller({
   room,
   online = false,
   field,
+  closeUp,
   onAim,
   onClear,
   reassign,
@@ -767,7 +773,9 @@ export default function Controller({
           (weapons?.counts[id] ?? 0) > 0 && kind !== "auto" && kind !== "trigger" && (kind !== "fuel" || mobile)
       );
     return (
-      <section className={`controller online${localPlayerKey ? " online--solo" : ""}${owns ? " online--owns" : ""}`}>
+      <section
+        className={`controller online${localPlayerKey ? " online--solo" : ""}${owns ? " online--owns" : ""}${closeUp ? ` online--close-${closeUp.place}` : ""}`}
+      >
         <div
           ref={aimBar}
           className={`bar${more ? " bar--more" : ""}`}
@@ -922,6 +930,8 @@ export default function Controller({
             {!localPlayerKey && <SayButton disabled={offline} onSay={(text) => api.send({ type: "say", text })} />}
           </div>
         </div>
+        {/* Only on a tall phone held upright, with room for it (index.css) */}
+        {closeUp && <div className="online__close">{closeUp.view(targeting)}</div>}
         {/* Only on a phone held sideways, or a low one held upright (index.css) */}
         <div className="bar__pages" role="group" aria-label="Page of the controls">
           {[false, true].map((page) => (
