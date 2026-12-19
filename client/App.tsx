@@ -3,6 +3,7 @@ import React, { lazy, Suspense, useEffect, useRef } from "react";
 import { trackPage } from "./analytics";
 import { VERSION } from "./changelog";
 import { useButtonTouch } from "./hooks/useButtonTouch";
+import { useGamepad } from "./hooks/useGamepad";
 import { useApiConnection } from "./hooks/useApiConnection";
 import { isCastReceiver } from "./cast";
 import FullScreenButton from "./components/FullScreenButton";
@@ -52,6 +53,7 @@ function defaultApiUrl() {
 export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER_TESTING_MODE__ }: Props) {
   const root = useRef<HTMLDivElement>(null);
   useButtonTouch(root);
+  useGamepad();
   useFullScreenChoice();
   useThemeOnPage();
   const route = useRoute();

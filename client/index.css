@@ -509,6 +509,26 @@ a.button {
   margin-bottom: 0;
 }
 
+/* What the buttons of a game controller do (issue 428): the names of the buttons in a column, what they do beside */
+.pad-help {
+  margin-top: 1.5rem;
+}
+
+.pad-help__list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 1rem;
+  margin: 0;
+}
+
+.pad-help__list dt {
+  font-weight: bold;
+}
+
+.pad-help__list dd {
+  margin: 0;
+}
+
 /* The lobby of the online games, and the page a new one is set up on */
 
 .lobby {
@@ -6672,14 +6692,17 @@ body {
   background: var(--ui-accent);
 }
 
-/* The focus of the keyboard: a ring with another around it, so that it shows on any face */
-:root :is(.button, input, select, .settings__tab, .shop__tab, .arms__button, .code-input__box, .link):focus-visible {
+/* The focus of the keyboard: a ring with another around it, so that it shows on any face. A game controller moves the
+   focus without a key, so while one is used the ring shows on any focus (issue 428). */
+:root :is(.button, input, select, .settings__tab, .shop__tab, .arms__button, .code-input__box, .link):focus-visible,
+:root[data-pad] :is(.button, input, select, .settings__tab, .shop__tab, .arms__button, .code-input__box, .link):focus {
   --ui-ring: 0 0 0 7px var(--ui-focus-halo);
   outline: 3px solid var(--ui-focus);
   outline-offset: 2px;
 }
 
-:root .arms__option:has(input:focus-visible) {
+:root .arms__option:has(input:focus-visible),
+:root[data-pad] .arms__option:has(input:focus) {
   outline: 3px solid var(--ui-focus);
   outline-offset: -3px;
 }
