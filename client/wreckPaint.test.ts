@@ -28,10 +28,13 @@ describe("the wrecks", () => {
     }
   });
 
-  it("stand on the ground over most of their width", () => {
+  it("stand on the ground at the back and at the front, where their tracks, wheels or walls stood", () => {
     for (const type of TANK_TYPES) {
       const { on, wide, high } = shapeWreck(type, false, 4, wreck("heap"));
-      expect(filled(on.slice((high - 2) * wide, (high - 1) * wide))).toBeGreaterThan(wide * 0.5);
+      const ground = on.slice((high - 2) * wide, (high - 1) * wide);
+      const third = Math.floor(wide / 3);
+      expect(filled(ground.slice(0, third)), type).toBeGreaterThan(third * 0.15);
+      expect(filled(ground.slice(wide - third)), type).toBeGreaterThan(third * 0.15);
     }
   });
 

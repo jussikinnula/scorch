@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.136.0 – 2026-12-19
+
+### Changed
+
+- The tanks are drawn after real ones: a T-34-85, a Tiger II, a Panhard EBR armoured car, a Sd.Kfz. 251/9 half-track, an LCAC hovercraft, a Maginot Line turret and a ZSU-23-4. They are hit and placed just as before.
+
 ## 0.135.1 – 2026-12-19
 
 ### Changed
