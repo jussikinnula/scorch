@@ -2196,7 +2196,8 @@ function drawAction(
   for (const explosion of action.explosions) {
     if (!showsExplosion(explosion.weapon)) continue;
     // The plain explosions, the nukes and the Funky Bomb (blasts.ts); the others are a ball of fire, as before
-    if (drawBlast(context, explosion, now, scale ?? "normal", pixel, soft, smoke, smokeColor(sky))) continue;
+    if (drawBlast(context, explosion, now, scale ?? "normal", pixel, soft, smoke, smokeColor(sky), seen?.tanks))
+      continue;
     if (now - explosion.at >= lasts(explosion)) continue;
     // The ball of fire grows fast to its full size and then fades
     const age = (now - explosion.at) / lasts(explosion);
