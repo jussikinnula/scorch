@@ -682,6 +682,16 @@ export default function Controller({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [online]);
+  // While the keys of a round are heard, a game controller presses them rather than going through the page
+  // (client/padKeys.ts): its left stick moves the tank there, and the focus elsewhere
+  const playing = online && state?.phase === "playing";
+  useEffect(() => {
+    if (!playing) return;
+    document.documentElement.dataset.round = "";
+    return () => {
+      delete document.documentElement.dataset.round;
+    };
+  }, [playing]);
 
   const leave = () => {
     api.send({ type: "leave" });

@@ -98,49 +98,74 @@ describe("a game controller in a round", () => {
     tell({
       type: "weapons",
       selected: "missile",
-      counts: { missile: 5, "baby-nuke": 2, shield: 1, battery: 2 },
+      counts: { missile: 5, "baby-nuke": 2, shield: 1, battery: 2, fuel: 10 },
       parachutes: { deployed: true, threshold: 5 }
     });
-    // Each press is a button that goes down and comes up again
+    // Each press is a button that goes down and comes up again, or a stick pushed all the way and let go
     const held: PadHeld = new Map();
     let now = 0;
+    const read = (buttons: { pressed: boolean; value: number }[], axes: number[]) => {
+      now += 50;
+      act(() => readPad({ mapping: "standard", buttons, axes }, held, now).forEach((key) => pressKey(key)));
+    };
     const pad = (button: PadButton) => {
       for (const pressed of [true, false]) {
         const buttons = Array.from({ length: 17 }, (_, index) => {
           const on = pressed && BUTTON[button] === index;
           return { pressed: on, value: on ? 1 : 0 };
         });
-        now += 50;
-        act(() =>
-          readPad({ mapping: "standard", buttons, axes: [0, 0, 0, 0] }, held, now).forEach((key) => pressKey(key))
-        );
+        read(buttons, [0, 0, 0, 0]);
       }
     };
+    const stick = (axis: number, sign: 1 | -1) => {
+      const none = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
+      read(
+        none,
+        [0, 1, 2, 3].map((each) => (each === axis ? sign : 0))
+      );
+      read(none, [0, 0, 0, 0]);
+    };
     const value = (name: string) => screen.getAllByRole("status", { name })[0].textContent;
-    return { sent, pad, value };
+    return { sent, pad, stick, value };
   };
 
-  it("aims with the D-pad, changes the weapon with the bumpers and fires with A", () => {
-    const { sent, pad, value } = round();
+  it("aims with the right stick and the D-pad, changes the weapon with the bumpers and fires with RT", () => {
+    const { sent, pad, stick, value } = round();
     expect(value("Angle")).toMatch(/^60°/);
-    pad("left");
+    stick(2, -1);
+    expect(value("Angle")).toMatch(/^61°/);
     pad("left");
     expect(value("Angle")).toMatch(/^62°/);
-    pad("up");
+    stick(3, -1);
     expect(value("Power value")).toBe("505");
-    pad("rt");
-    expect(value("Power value")).toBe("555");
+    pad("up");
+    expect(value("Power value")).toBe("506");
     pad("rb");
     expect(sent.filter((message) => message.type === "weapon").at(-1)).toEqual({ type: "weapon", weapon: "baby-nuke" });
     act(() => vi.advanceTimersByTime(1000));
-    pad("a");
+    pad("rt");
     expect(sent.filter((message) => message.type === "fire")).toHaveLength(1);
-    expect(sent.filter((message) => message.type === "aim").at(-1)).toMatchObject({ angle: 62, power: 555 });
+    expect(sent.filter((message) => message.type === "aim").at(-1)).toMatchObject({ angle: 62, power: 506 });
   });
 
-  it("opens the inventory with Y, goes through it with the D-pad, and closes it with B", () => {
+  it("moves the tank with the left stick, and engages the shield with LT", () => {
+    const { sent, pad, stick } = round();
+    stick(0, -1);
+    stick(0, 1);
+    // Up and down move nothing
+    stick(1, -1);
+    expect(sent.filter((message) => message.type === "move")).toEqual([
+      { type: "move", direction: -1 },
+      { type: "move", direction: 1 }
+    ]);
+    pad("lt");
+    expect(sent.filter((message) => message.type === "use")).toEqual([{ type: "use", item: "shield" }]);
+    expect(sent.filter((message) => message.type === "fire")).toEqual([]);
+  });
+
+  it("opens the inventory with A, goes through it with the D-pad, chooses with A and closes it with B", () => {
     const { pad, sent } = round();
-    pad("y");
+    pad("a");
     const list = screen.getByRole("dialog");
     expect(list).toContainElement(document.activeElement as HTMLElement);
     expect(document.activeElement).toHaveTextContent("Close");

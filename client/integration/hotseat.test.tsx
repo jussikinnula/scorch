@@ -454,7 +454,7 @@ describe("a hotseat game", () => {
       onTestFinished(() => {
         vi.restoreAllMocks();
       });
-      const pad = (key: string) => act(() => pressKey({ key, shiftKey: false, repeat: false }));
+      const pad = (key: string) => act(() => pressKey({ round: null, menu: { key, shiftKey: false }, repeat: false }));
       await start();
       await join("Ann");
       await join("Bob");

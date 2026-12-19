@@ -1,14 +1,19 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen } from "@testing-library/react";
 import React, { useRef, useState } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { PadPress } from "./gamepad";
 import { useGamepad } from "./hooks/useGamepad";
 import { useMenuKeys } from "./hooks/useMenuKeys";
 import { nextBox, pressKey } from "./padKeys";
 
-const key = (name: string, shiftKey = false): PadPress => ({ key: name, shiftKey, repeat: false });
+/** A control that presses a key in a menu, and nothing in a round. */
+const key = (name: string, shiftKey = false): PadPress => ({
+  round: null,
+  menu: { key: name, shiftKey },
+  repeat: false
+});
 const press = (name: string, shiftKey = false) => act(() => pressKey(key(name, shiftKey)));
 
 describe("the next control the way of an arrow", () => {
@@ -223,6 +228,105 @@ describe("a game controller on a page", () => {
   });
 });
 
+describe("a controller in a round", () => {
+  beforeEach(() => {
+    // The page has no layout here: each element is a row under the one before it, in the order of the page
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const at = Array.from(document.body.querySelectorAll("*")).indexOf(this);
+      return {
+        left: 0,
+        top: at * 40,
+        width: 100,
+        height: 30,
+        right: 100,
+        bottom: at * 40 + 30,
+        x: 0,
+        y: at * 40
+      } as DOMRect;
+    });
+  });
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    delete document.documentElement.dataset.round;
+    delete document.documentElement.dataset.pad;
+  });
+
+  // The left stick: A and D in a round, the arrows in a menu
+  const stickLeft: PadPress = {
+    round: { key: "a", shiftKey: false },
+    menu: { key: "ArrowLeft", shiftKey: false },
+    repeat: false
+  };
+  const heard = () => {
+    const keys: string[] = [];
+    const listen = (event: KeyboardEvent) => keys.push(event.key);
+    window.addEventListener("keydown", listen);
+    onTestFinished(() => window.removeEventListener("keydown", listen));
+    return keys;
+  };
+
+  it("presses the key of the round while a round is played, and nothing of the page", () => {
+    render(
+      <div>
+        <button>One</button>
+        <button>Two</button>
+      </div>
+    );
+    act(() => screen.getByText("Two").focus());
+    const keys = heard();
+    document.documentElement.dataset.round = "";
+    act(() => pressKey(stickLeft));
+    expect(keys).toEqual(["a"]);
+    expect(document.activeElement).toBe(screen.getByText("Two"));
+    // Up and down of the left stick do nothing in a round
+    act(() => pressKey({ round: null, menu: { key: "ArrowUp", shiftKey: false }, repeat: false }));
+    expect(keys).toEqual(["a"]);
+    expect(document.activeElement).toBe(screen.getByText("Two"));
+  });
+
+  it("presses the key of the menus in what is open over the round, and on a page", () => {
+    render(
+      <div role="dialog" aria-modal="true">
+        <button>One</button>
+        <button>Two</button>
+      </div>
+    );
+    act(() => screen.getByText("Two").focus());
+    const keys = heard();
+    document.documentElement.dataset.round = "";
+    act(() => pressKey(stickLeft));
+    expect(keys).toEqual(["ArrowLeft"]);
+    // Up of the left stick, which does nothing in a round, goes up in the dialog
+    act(() => pressKey({ round: null, menu: { key: "ArrowUp", shiftKey: false }, repeat: false }));
+    expect(document.activeElement).toBe(screen.getByText("One"));
+  });
+
+  it("scrolls the page with the right stick in a menu", () => {
+    const scrollBy = vi.spyOn(window, "scrollBy").mockImplementation(() => {});
+    render(<button>One</button>);
+    act(() => pressKey({ round: { key: "ArrowDown", shiftKey: false }, menu: { scroll: 40 }, repeat: false }));
+    expect(scrollBy).toHaveBeenCalledWith({ top: 40 });
+  });
+
+  it("scrolls the main part of the page, which scrolls under the top bar, when nothing has the focus", () => {
+    const pageScroll = vi.spyOn(window, "scrollBy").mockImplementation(() => {});
+    render(
+      <main style={{ overflowY: "auto" }}>
+        <p>A long list</p>
+      </main>
+    );
+    const main = document.querySelector("main")!;
+    Object.defineProperty(main, "scrollHeight", { configurable: true, value: 2000 });
+    Object.defineProperty(main, "clientHeight", { configurable: true, value: 500 });
+    const scrollBy = vi.fn();
+    main.scrollBy = scrollBy;
+    act(() => pressKey({ round: null, menu: { scroll: -40 }, repeat: false }));
+    expect(scrollBy).toHaveBeenCalledWith({ top: -40 });
+    expect(pageScroll).not.toHaveBeenCalled();
+  });
+});
+
 describe("the controllers that are read", () => {
   afterEach(() => {
     cleanup();
@@ -253,7 +357,9 @@ describe("the controllers that are read", () => {
     buttons[0] = { pressed: true, touched: true, value: 1 };
     frame();
     frame();
-    expect(presses).toEqual([{ key: " ", shiftKey: false, repeat: false }]);
+    expect(presses).toEqual([
+      { round: { key: "i", shiftKey: false }, menu: { key: " ", shiftKey: false }, repeat: false }
+    ]);
     expect(frames).toHaveLength(1);
     pads = [null];
     frame();

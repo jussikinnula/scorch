@@ -1,34 +1,34 @@
-import { PadPress } from "./gamepad";
+import { PadKey, PadPress } from "./gamepad";
 
 /**
- * What a key of a game controller does on the page (issue 428). It goes first where a key of the keyboard goes, to the
- * element that has the focus, so that in a round it does what the key does (client/keys.ts), and an open list or menu
- * takes it as it takes the keyboard. What nothing takes, as nothing on a page does with the arrows, is done here as a
- * keyboard does it for itself: the arrows go from one control to the next, A presses the one that has the focus, as
- * the space bar does, and B goes back.
+ * What a control of a game controller does on the page (issue 428). In a round, where nothing is open over the field,
+ * it presses its key of the round, which goes where a key of the keyboard goes, so that it does what the key does
+ * (client/keys.ts). Elsewhere it presses its key of the menus, which goes first to the element that has the focus, so
+ * that an open list or menu takes it as it takes the keyboard. What nothing takes, as nothing on a page does with the
+ * arrows, is done here as a keyboard does it for itself: the arrows go from one control to the next, A presses the one
+ * that has the focus, as the space bar does, and B goes back. The right stick scrolls the page.
  */
 export function pressKey(press: PadPress, doc: Document = document) {
   // The ring of the focus shows while a controller is used, as it does for the keyboard
   doc.documentElement.dataset.pad = "";
   const active = doc.activeElement;
   const target = active instanceof HTMLElement && active !== doc.documentElement ? active : doc.body;
-  const view = doc.defaultView ?? window;
-  const event = new view.KeyboardEvent("keydown", {
-    key: press.key,
-    shiftKey: press.shiftKey,
-    repeat: press.repeat,
-    bubbles: true,
-    cancelable: true
-  });
-  target.dispatchEvent(event);
-  if (event.defaultPrevented) return;
   const scope = scopeOf(doc);
-  switch (press.key) {
+  // The Controller marks the page while its keys of a round are heard
+  if (doc.documentElement.hasAttribute("data-round") && scope === doc.body) {
+    if (press.round) dispatch(doc, target, press.round, press.repeat);
+    return;
+  }
+  const menu = press.menu;
+  if (!menu) return;
+  if ("scroll" in menu) return scroll(doc, scope, target, menu.scroll);
+  if (dispatch(doc, target, menu, press.repeat)) return;
+  switch (menu.key) {
     case "ArrowUp":
     case "ArrowDown":
     case "ArrowLeft":
     case "ArrowRight": {
-      const direction = DIRECTIONS[press.key];
+      const direction = DIRECTIONS[menu.key];
       if (direction.x !== 0 && changeValue(target, direction.x)) return;
       return move(doc, scope, target, direction);
     }
@@ -38,7 +38,7 @@ export function pressKey(press: PadPress, doc: Document = document) {
       if (target !== doc.body && scope.contains(target) && target.matches(PRESSABLE)) target.click();
       return;
     case "Tab":
-      return nextTab(doc, scope, target, press.shiftKey ? -1 : 1);
+      return nextTab(doc, scope, target, menu.shiftKey ? -1 : 1);
     case "Escape": {
       // A page with the way back goes back, where nothing is open over it
       if (press.repeat || scope !== doc.body) return;
@@ -46,6 +46,38 @@ export function pressKey(press: PadPress, doc: Document = document) {
       return;
     }
   }
+}
+
+/** Presses a key on the element that has the focus, as the keyboard would; true when something took it. */
+function dispatch(doc: Document, target: HTMLElement, key: PadKey, repeat: boolean): boolean {
+  const view = doc.defaultView ?? window;
+  const event = new view.KeyboardEvent("keydown", {
+    key: key.key,
+    shiftKey: key.shiftKey,
+    repeat,
+    bubbles: true,
+    cancelable: true
+  });
+  target.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
+/**
+ * Scrolls what the focus is in, as a list in an open dialog, or else the main part of the page, which scrolls under
+ * the top bar of the app, or else the page.
+ */
+function scroll(doc: Document, scope: HTMLElement, target: HTMLElement, by: number) {
+  const view = doc.defaultView ?? window;
+  const scrolls = (element: HTMLElement) => {
+    const overflow = view.getComputedStyle(element).overflowY;
+    return (overflow === "auto" || overflow === "scroll") && element.scrollHeight > element.clientHeight;
+  };
+  for (let element: HTMLElement | null = target; element && element !== doc.body; element = element.parentElement) {
+    if (scrolls(element)) return void element.scrollBy({ top: by });
+  }
+  const main = scope.querySelector("main");
+  if (main && scrolls(main)) return void main.scrollBy({ top: by });
+  view.scrollBy({ top: by });
 }
 
 /** Where the focus can go: the dialog that is open over the page, or the page. */

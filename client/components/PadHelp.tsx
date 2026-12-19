@@ -45,7 +45,7 @@ export default function PadHelp() {
         {PAD_HELP.map((row) => (
           <React.Fragment key={row.buttons.join()}>
             <dt>{row.buttons.map(name).join(", ")}</dt>
-            <dd>{typeof row.what === "string" ? row.what : row.what(names)}</dd>
+            <dd>{row.what}</dd>
           </React.Fragment>
         ))}
       </dl>

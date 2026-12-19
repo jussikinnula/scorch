@@ -16,9 +16,25 @@ export interface PadSnapshot {
 }
 
 /** A key that a control of the controller presses, as a KeyboardEvent would have it. */
-export interface PadPress {
+export interface PadKey {
   key: string;
   shiftKey: boolean;
+}
+
+/** The right stick scrolls a page by this many pixels at each step, up when negative. */
+export interface PadScroll {
+  scroll: number;
+}
+
+/**
+ * What a control does when it is pressed: a control does one thing in a round and another in the menus and on the
+ * pages, as the left stick moves the tank in a round and the focus in a menu (client/padKeys.ts chooses which).
+ */
+export interface PadPress {
+  /** The key it presses in a round, or null when it does nothing there. */
+  round: PadKey | null;
+  /** The key it presses in a menu, an open dialog or a page, or the scrolling of the page; null for nothing. */
+  menu: PadKey | PadScroll | null;
   /** Whether the control is held and the key comes again, as a held key of a keyboard does. */
   repeat: boolean;
 }
@@ -56,10 +72,13 @@ export const REPEAT_INTERVAL = 40;
 export const STICK_SLOWEST = 150;
 export const STICK_FASTEST = 20;
 
+/** How far the right stick scrolls a page at each step: with its repeat, up to 2000 pixels a second. */
+export const SCROLL_STEP = 40;
+
 interface Control {
   id: string;
-  key: string;
-  shiftKey: boolean;
+  round: PadKey | null;
+  menu: PadKey | PadScroll | null;
   /** Whether it repeats while held: not the buttons that open something or fire. */
   repeats: boolean;
   /** How far it is pushed, 0 to 1. */
@@ -80,51 +99,55 @@ const axis =
   (pad: PadSnapshot): number =>
     Math.max(0, sign * (pad.axes[index] ?? 0));
 
-const press = (id: string, index: number, key: string, repeats: boolean, shiftKey = false): Control => ({
+const key = (name: string, shiftKey = false): PadKey => ({ key: name, shiftKey });
+
+const press = (id: PadButton, round: PadKey | null, menu: PadKey | PadScroll | null, repeats: boolean): Control => ({
   id,
-  key,
-  shiftKey,
+  round,
+  menu,
   repeats,
-  amount: button(index)
+  amount: button(BUTTON[id])
 });
-const stick = (id: string, index: number, sign: 1 | -1, key: string, shiftKey: boolean): Control => ({
-  id,
-  key,
-  shiftKey,
-  repeats: true,
-  stick: true,
-  amount: axis(index, sign)
-});
+const stick = (
+  id: string,
+  index: number,
+  sign: 1 | -1,
+  round: PadKey | null,
+  menu: PadKey | PadScroll | null
+): Control => ({ id, round, menu, repeats: true, stick: true, amount: axis(index, sign) });
 
 /**
- * The controls and their keys. A fires (the space bar), B goes back (Escape), X opens the moving of the tank (F) and Y
- * the inventory (I). The bumpers change the weapon as Tab and Shift+Tab, the triggers change the power fast as Page Up
- * and Page Down, the D-pad and the left stick aim as the arrows, and the right stick finely, as the arrows with Shift.
- * View tells the state of the game (U) and Menu opens the System Menu (F1).
+ * The controls and their keys, as they were chosen by playing with a controller. In a round the right stick aims
+ * and sets the power, the further pushed the faster, as the arrows; the D-pad does it a step at a time, as the arrows
+ * with Shift; the left stick moves the tank with its fuel, as A and D. RT fires (the space bar), LT engages the shield
+ * (E), A opens the inventory (I), X uses a battery (B), Y chooses the guidance (G), and the bumpers change the weapon as
+ * Tab and Shift+Tab. In the menus and on the pages the left stick and the D-pad go from one control to the next as the
+ * arrows, A chooses as the space bar, the bumpers go through the tabs, and the right stick scrolls. B goes back
+ * (Escape), View tells the state of the game (U) and Menu opens the System Menu (F1).
  */
 const CONTROLS: readonly Control[] = [
-  press("a", BUTTON.a, " ", false),
-  press("b", BUTTON.b, "Escape", false),
-  press("x", BUTTON.x, "f", false),
-  press("y", BUTTON.y, "i", false),
-  press("lb", BUTTON.lb, "Tab", true, true),
-  press("rb", BUTTON.rb, "Tab", true),
-  press("lt", BUTTON.lt, "PageDown", true),
-  press("rt", BUTTON.rt, "PageUp", true),
-  press("view", BUTTON.view, "u", false),
-  press("menu", BUTTON.menu, "F1", false),
-  press("up", BUTTON.up, "ArrowUp", true),
-  press("down", BUTTON.down, "ArrowDown", true),
-  press("left", BUTTON.left, "ArrowLeft", true),
-  press("right", BUTTON.right, "ArrowRight", true),
-  stick("left-up", AXIS.leftY, -1, "ArrowUp", false),
-  stick("left-down", AXIS.leftY, 1, "ArrowDown", false),
-  stick("left-left", AXIS.leftX, -1, "ArrowLeft", false),
-  stick("left-right", AXIS.leftX, 1, "ArrowRight", false),
-  stick("right-up", AXIS.rightY, -1, "ArrowUp", true),
-  stick("right-down", AXIS.rightY, 1, "ArrowDown", true),
-  stick("right-left", AXIS.rightX, -1, "ArrowLeft", true),
-  stick("right-right", AXIS.rightX, 1, "ArrowRight", true)
+  press("a", key("i"), key(" "), false),
+  press("b", key("Escape"), key("Escape"), false),
+  press("x", key("b"), null, false),
+  press("y", key("g"), null, false),
+  press("lb", key("Tab", true), key("Tab", true), true),
+  press("rb", key("Tab"), key("Tab"), true),
+  press("lt", key("e"), null, false),
+  press("rt", key(" "), null, false),
+  press("view", key("u"), null, false),
+  press("menu", key("F1"), key("F1"), false),
+  press("up", key("ArrowUp", true), key("ArrowUp"), true),
+  press("down", key("ArrowDown", true), key("ArrowDown"), true),
+  press("left", key("ArrowLeft", true), key("ArrowLeft"), true),
+  press("right", key("ArrowRight", true), key("ArrowRight"), true),
+  stick("left-up", AXIS.leftY, -1, null, key("ArrowUp")),
+  stick("left-down", AXIS.leftY, 1, null, key("ArrowDown")),
+  stick("left-left", AXIS.leftX, -1, key("a"), key("ArrowLeft")),
+  stick("left-right", AXIS.leftX, 1, key("d"), key("ArrowRight")),
+  stick("right-up", AXIS.rightY, -1, key("ArrowUp"), { scroll: -SCROLL_STEP }),
+  stick("right-down", AXIS.rightY, 1, key("ArrowDown"), { scroll: SCROLL_STEP }),
+  stick("right-left", AXIS.rightX, -1, key("ArrowLeft"), null),
+  stick("right-right", AXIS.rightX, 1, key("ArrowRight"), null)
 ];
 
 /** How long a held control waits before its next key: a stick the faster, the further it is pushed. */
@@ -155,10 +178,10 @@ export function readPad(pad: PadSnapshot, held: PadHeld, now: number): PadPress[
       held.delete(control.id);
     } else if (next === undefined) {
       held.set(control.id, control.repeats ? now + REPEAT_DELAY : Infinity);
-      presses.push({ key: control.key, shiftKey: control.shiftKey, repeat: false });
+      presses.push({ round: control.round, menu: control.menu, repeat: false });
     } else if (now >= next) {
       held.set(control.id, now + interval(control, amount));
-      presses.push({ key: control.key, shiftKey: control.shiftKey, repeat: true });
+      presses.push({ round: control.round, menu: control.menu, repeat: true });
     }
   }
   return presses;
@@ -217,17 +240,18 @@ export const BUTTON_NAMES: Record<PadKind, Record<PadButton, string>> = {
 /** What the controls do, for the list of them in the settings: the buttons, or a stick, and what they do. */
 export const PAD_HELP: readonly {
   buttons: readonly (PadButton | "dpad" | "left stick" | "right stick")[];
-  /** What it does, which may name other buttons. */
-  what: string | ((names: Record<PadButton, string>) => string);
+  what: string;
 }[] = [
-  { buttons: ["dpad", "left stick"], what: "Aim and set the power; in a menu, go to the next entry" },
-  { buttons: ["right stick"], what: "Aim and set the power finely" },
-  { buttons: ["lt", "rt"], what: "Change the power fast" },
+  { buttons: ["right stick"], what: "Aim and set the power, the faster the further it is pushed; in a menu, scroll" },
+  { buttons: ["dpad"], what: "Aim and set the power a step at a time; in a menu, go to the next entry" },
+  { buttons: ["left stick"], what: "Move the tank with its fuel; in a menu, go to the next entry" },
+  { buttons: ["rt"], what: "Fire" },
+  { buttons: ["lt"], what: "Engage the shield" },
   { buttons: ["lb", "rb"], what: "Previous or next weapon; in the shop and the settings, the tabs" },
-  { buttons: ["a"], what: "Fire; in a menu, choose" },
+  { buttons: ["a"], what: "Inventory; in a menu, choose" },
+  { buttons: ["x"], what: "Use a battery" },
+  { buttons: ["y"], what: "Choose the guidance system" },
   { buttons: ["b"], what: "Back, or close what is open" },
-  { buttons: ["x"], what: (names) => `Move the tank with the D-pad, until ${names.b} or ${names.x}` },
-  { buttons: ["y"], what: "Inventory" },
   { buttons: ["view"], what: "The state of the game" },
   { buttons: ["menu"], what: "System Menu" }
 ];
