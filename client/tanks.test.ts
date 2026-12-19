@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { TANK_TYPES } from "../shared/protocol";
+import { TANK_TYPES, TankType } from "../shared/protocol";
 import { TANK_HEIGHT, TANK_WIDTHS } from "../shared/sim/field";
 import { MIDDLE_BARREL, SIDE_BARRELS } from "../shared/sim/shots";
-import { lightPart, outlines, planFacing, smooth, TANK_PLANS } from "./tanks";
+import { around, bodyFacing, Circle, inside, lightPart, planFacing, rounded, TANK_PLANS } from "./tanks";
 
 describe("lightPart", () => {
   it("is a lighter, solid shade of the colour", () => {
@@ -21,95 +21,122 @@ describe("planFacing", () => {
 });
 
 describe("the pictures of the tanks", () => {
-  it("are whole rows of the same length, each with a body", () => {
+  it("are a row of cells for each pixel of the field, the box of the type, each with a body", () => {
     for (const type of TANK_TYPES) {
       const rows = TANK_PLANS[type];
-      for (const row of rows) expect(row).toMatch(new RegExp(`^[#o.]{${rows[0].length}}$`));
+      expect(rows).toHaveLength(TANK_HEIGHT);
+      for (const row of rows) expect(row).toMatch(new RegExp(`^[#o.]{${TANK_WIDTHS[type]}}$`));
       expect(rows.join("")).toContain("#");
     }
   });
 
-  it("reach the top of the box under the middle, where the barrel turns, or next to it", () => {
+  it("reach the top of the box under the middle, where the barrel turns", () => {
     for (const type of TANK_TYPES) {
       const top = TANK_PLANS[type][0];
-      const middle = Math.floor(top.length / 2);
-      expect(top.slice(middle - 2, middle + 2)).toContain("#");
+      const middle = top.length / 2;
+      expect(top.slice(middle - 1, middle + 1), type).toBe("##");
+    }
+  });
+
+  it("fill the box where they are hit, from side to side and from the ground to the top", () => {
+    for (const type of TANK_TYPES) {
+      const rows = TANK_PLANS[type];
+      expect(rows[0], type).toContain("#");
+      expect(rows[rows.length - 1].replace(/\./g, "").length, type).toBeGreaterThan(0);
+      expect(
+        rows.some((row) => row[0] !== "."),
+        type
+      ).toBe(true);
+      expect(
+        rows.some((row) => row[row.length - 1] !== "."),
+        type
+      ).toBe(true);
     }
   });
 });
 
-describe("outlines", () => {
-  it("go around the cells of a kind, one for each part that is not joined along a side", () => {
-    expect(outlines(["##", "##"])).toEqual([
-      [
-        [0, 0],
-        [1, 0],
-        [2, 0],
-        [2, 1],
-        [2, 2],
-        [1, 2],
-        [0, 2],
-        [0, 1]
-      ]
+describe("what the tanks run on", () => {
+  it("is a track along the ground under a tracked tank, wheels with the sky between them under the armoured car", () => {
+    const ground = (type: TankType) => TANK_PLANS[type][TANK_HEIGHT - 1];
+    for (const type of ["tank", "heavy", "triple"] as const) expect(ground(type), type).toMatch(/^\.{0,4}o+\.{0,4}$/);
+    // Four wheels, each touching the ground on its own
+    expect(ground("car").match(/o+/g)).toHaveLength(4);
+    // A track at the back and a wheel at the front
+    expect(ground("halftrack").match(/o+/g)).toHaveLength(2);
+    expect(ground("halftrack").indexOf("o")).toBeLessThan(TANK_WIDTHS.halftrack / 4);
+  });
+});
+
+describe("the outlines", () => {
+  it("round a corner off along a curve, as far along its sides as asked, and keep a sharp one", () => {
+    const square = rounded([
+      [0, 0, 1],
+      [4, 0],
+      [4, 4],
+      [0, 4]
     ]);
-    // Two cells that meet only at a corner are two outlines, and wheels are not body
-    expect(outlines(["#.", ".#"])).toHaveLength(2);
-    expect(outlines(["o#o"])).toHaveLength(1);
-    expect(outlines(["o#o"], "o")).toHaveLength(2);
+    expect(square[0]).toEqual([0, 1]);
+    expect(square[4]).toEqual([1, 0]);
+    // The middle of the curve is inside the corner, half way to the line between its ends
+    expect(square[2][0]).toBeCloseTo(0.25);
+    expect(square[2][1]).toBeCloseTo(0.25);
+    expect(square.slice(5)).toEqual([
+      [4, 0],
+      [4, 4],
+      [0, 4]
+    ]);
   });
 
-  it("are made smooth: a stair of single pixels becomes a slope, a long side keeps nearly all of its length", () => {
-    const [stair] = outlines(["#..", "##.", "###"]).map(smooth);
-    // The steps are cut to the middles of their sides, which lie on one slope
-    for (const [x, y] of [
-      [1, 0.5],
-      [1.5, 1],
-      [2, 1.5]
-    ]) {
-      expect(stair.some(([px, py]) => Math.hypot(px - x, py - y) < 0.2)).toBe(true);
+  it("go tight around the wheels of a track, with each wheel inside", () => {
+    const wheels: Circle[] = [
+      [2, 9, 1],
+      [6, 10, 2],
+      [12, 10, 2],
+      [16, 8, 1.2]
+    ];
+    const band = around(wheels, 0.5);
+    for (const [x, y, r] of wheels) {
+      for (const [dx, dy] of [
+        [0, 0],
+        [r, 0],
+        [-r, 0],
+        [0, r],
+        [0, -r]
+      ])
+        expect(inside(band, x + dx, y + dy), `${x + dx}, ${y + dy}`).toBe(true);
     }
-    for (const [x, y] of stair) expect(Number.isFinite(x) && Number.isFinite(y)).toBe(true);
-    const [block] = outlines(["####"]).map(smooth);
-    const xs = block.map(([x]) => x);
-    expect(Math.min(...xs)).toBe(0);
-    expect(Math.max(...xs)).toBe(4);
-    const tops = block.filter(([, y]) => y === 0).map(([x]) => x);
-    expect(Math.max(...tops) - Math.min(...tops)).toBeGreaterThan(3.4);
+    // The bottom of the band runs straight under the two large wheels
+    expect(inside(band, 9, 12.4)).toBe(true);
+    expect(inside(band, 9, 12.6)).toBe(false);
+    expect(inside(band, 9, 7.4)).toBe(true);
   });
 });
 
 describe("a barrel on its tank", () => {
-  /** Whether a point is inside the outlines, counted by the crossings of a line from it to the right. */
-  function inside(loops: [number, number][][], x: number, y: number) {
-    let crossings = 0;
-    for (const loop of loops) {
-      loop.forEach(([x1, y1], i) => {
-        const [x2, y2] = loop[(i + 1) % loop.length];
-        if (y1 > y !== y2 > y && x < x1 + ((x2 - x1) * (y - y1)) / (y2 - y1)) crossings++;
-      });
-    }
-    return crossings % 2 === 1;
-  }
-
   it("turns on the body of every type, facing either way, and does not float over it", () => {
     for (const type of TANK_TYPES) {
       for (const angle of [30, 90, 150]) {
-        const rows = planFacing(type, angle);
-        const [width, height] = [TANK_WIDTHS[type] / rows[0].length, TANK_HEIGHT / rows.length];
-        // The smooth outline in pixels of the field, with the middle of the bottom of the tank at (0, 0)
-        const loops = outlines(rows)
-          .map(smooth)
-          .map((loop) =>
-            loop.map(([column, row]): [number, number] => [
-              -TANK_WIDTHS[type] / 2 + column * width,
-              row * height - TANK_HEIGHT
-            ])
-          );
+        const loops = bodyFacing(type, angle);
         for (const barrel of type === "triple" ? [...SIDE_BARRELS, MIDDLE_BARREL] : [MIDDLE_BARREL]) {
           // A pixel under its root, well within the reach of the round end of the tube, is body
-          expect(inside(loops, barrel.dx, -TANK_HEIGHT + 1), `${type} at ${angle}°, ${barrel.dx}`).toBe(true);
+          const [x, y] = [TANK_WIDTHS[type] / 2 + barrel.dx, 1];
+          expect(
+            loops.some((loop) => inside(loop, x, y)),
+            `${type} at ${angle}°, ${barrel.dx}`
+          ).toBe(true);
         }
       }
+    }
+  });
+
+  it("is on a body that is mirrored when the tank faces left", () => {
+    for (const type of TANK_TYPES) {
+      const [right, left] = [bodyFacing(type, 60), bodyFacing(type, 120)];
+      for (let y = 0.5; y < TANK_HEIGHT; y++)
+        for (let x = 0.5; x < TANK_WIDTHS[type]; x++)
+          expect(left.some((loop) => inside(loop, TANK_WIDTHS[type] - x, y))).toBe(
+            right.some((loop) => inside(loop, x, y))
+          );
     }
   });
 });

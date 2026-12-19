@@ -22,8 +22,17 @@ export interface MenuEntry {
  *
  * @param connected Whether the server is there: a hotseat game cannot be set up without it.
  * @param create Sets up a hotseat game.
+ * @param tutorial How many missions of the tutorial this device has done, of how many: it goes on where it was left.
  */
-export function homeMenu({ connected, create }: { connected: boolean; create: () => void }) {
+export function homeMenu({
+  connected,
+  create,
+  tutorial = { done: 0, of: 0 }
+}: {
+  connected: boolean;
+  create: () => void;
+  tutorial?: { done: number; of: number };
+}) {
   const play: MenuEntry[] = [
     {
       key: "solo",
@@ -49,8 +58,18 @@ export function homeMenu({ connected, create }: { connected: boolean; create: ()
     }
   ];
   const more: MenuEntry[] = [
-    // The tutorial (#414) gives this its page
-    { key: "tutorial", label: "Learn to play", text: "Aim, fire and shop, one step at a time.", soon: true },
+    // The tutorial (#414): its missions teach the game by playing it
+    {
+      key: "tutorial",
+      label: "Learn to play",
+      text:
+        tutorial.done === 0
+          ? "Aim, fire and shop, one step at a time."
+          : tutorial.done < tutorial.of
+            ? `Go on with the missions: ${tutorial.done} of ${tutorial.of} done.`
+            : `All ${tutorial.of} missions done. Play them again.`,
+      href: toHash({ view: "tutorial" })
+    },
     {
       key: "weapons",
       label: "Weapons",

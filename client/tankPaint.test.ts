@@ -4,8 +4,8 @@ import { TANK_TYPES, TankState } from "../shared/protocol";
 import { TANK_HEIGHT, TANK_WIDTHS } from "../shared/sim/field";
 import { MIDDLE_BARREL, SIDE_BARRELS, turretTip } from "../shared/sim/shots";
 import { PLAYER_COLORS } from "./colors";
-import { drawBarrels, drawTankBody, lightTank, Lit, litColor } from "./tankPaint";
-import { TANK_PLANS } from "./tanks";
+import { drawBarrels, drawTankBody, inLoops, lightTank, Lit, litColor } from "./tankPaint";
+import { TANK_SHAPES } from "./tanks";
 
 const rgb = (color: string) => [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
 const linear = (color: string) => rgb(color).map((part) => (part / 255) ** 2.2);
@@ -71,21 +71,26 @@ describe("the light on the tanks", () => {
 describe("the shape of a painted tank", () => {
   const SCALE = 3;
 
-  it("fills the box where it is hit and no more, with the outline of its picture", () => {
+  it("fills the box where it is hit and no more, with the outline of its shape", () => {
     for (const type of TANK_TYPES) {
       const lit = lightTank(type, false, SCALE);
       expect([lit.wide, lit.high]).toEqual([TANK_WIDTHS[type] * SCALE, TANK_HEIGHT * SCALE]);
-      const rows = TANK_PLANS[type];
-      rows.forEach((line, row) =>
-        [...line].forEach((cell, column) => {
-          const x = Math.floor(((column + 0.5) / line.length) * lit.wide);
-          const y = Math.floor(((row + 0.5) / rows.length) * lit.high);
+      const { body, gear } = TANK_SHAPES[type];
+      const loops = [...body, ...gear];
+      for (let y = 0; y < lit.high; y++)
+        for (let x = 0; x < lit.wide; x++) {
+          const depth = Math.max(...loops.map((loop) => inLoops((x + 0.5) / SCALE, (y + 0.5) / SCALE, [loop])));
           const cover = pixel(lit, x, y)[3];
-          // What is between the wheels is the dark inside of the tracks; there is nothing anywhere else
-          const between = row === rows.length - 2 && rows[row + 1][column] === "o";
-          expect(cover, `${type} at ${column}, ${row}`).toBeCloseTo(cell !== "." || between ? 1 : 0);
-        })
-      );
+          // Inside the outline it is whole, outside of it there is nothing, and only its edge is smooth
+          if (depth > 0.3) expect(cover, `${type} at ${x}, ${y}`).toBeCloseTo(1);
+          if (depth < -0.3) expect(cover, `${type} at ${x}, ${y}`).toBe(0);
+        }
+      // It reaches every side of the box
+      const most = (cells: number[]) => Math.max(...cells.map((cell) => lit.values[cell * 4 + 3]));
+      const column = (x: number) => Array.from({ length: lit.high }, (_, y) => y * lit.wide + x);
+      const line = (y: number) => Array.from({ length: lit.wide }, (_, x) => y * lit.wide + x);
+      for (const cells of [column(0), column(lit.wide - 1), line(0), line(lit.high - 1)])
+        expect(most(cells), type).toBeGreaterThan(0.5);
     }
   });
 

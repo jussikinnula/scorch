@@ -81,6 +81,15 @@ export const EffectsIcon = ({ off }: { off: boolean }) => (
   </Icon>
 );
 
+/** A ring with a knob in it: the thumb stick of a phone held sideways, struck through when it is off. */
+export const StickIcon = ({ off }: { off: boolean }) => (
+  <Icon>
+    <circle cx="8" cy="8" r="6.3" stroke="currentColor" strokeWidth="1.4" fill="none" />
+    <circle cx="8" cy="8" r="3" fill="currentColor" />
+    {off && <path d="M2 14L14 2" stroke="currentColor" strokeWidth="1.6" />}
+  </Icon>
+);
+
 /** The path of a shot with a wave of sound under it, struck through when the flight sounds are off. */
 export const FlightToneIcon = ({ off }: { off: boolean }) => (
   <Icon>

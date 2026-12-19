@@ -524,6 +524,61 @@ interface Props {
   pace?: () => number;
   /** The quality to draw at, in place of the one chosen on this device (a trial page). */
   quality?: QualityChoice;
+  /** Whether this is a close-up of a part of the field, and of which (see CloseUp). */
+  closeUp?: CloseUp;
+  /**
+   * Told the point of the field under a finger that touches the field and moves on it, and null when it is lifted:
+   * the close-up of a phone held upright shows that place (issue 380). The page does not scroll under the finger then.
+   */
+  onLook?: (point: FieldPoint | null) => void;
+  /** Whether a finger that is lifted from the field chooses the point there, while a point is to be chosen (onPoint). */
+  chooseOnLift?: boolean;
+  /** The part of the field that is framed, asked for in each frame: what a close-up shows (issue 380). */
+  frame?: () => FieldPart | null;
+}
+
+/**
+ * A close-up of a part of the field (issue 379): the same drawing, larger, around a point of the field that is asked
+ * for each frame. Our own: the original shows the whole field only.
+ */
+export interface CloseUp {
+  /** How large a pixel of the field is drawn, in pixels of the page. */
+  scale: number;
+  /** The point of the field to show, or null to keep the last one. */
+  at: () => FieldPoint | null;
+  /** Told in each frame which part of the field the close-up shows, in pixels of the field. */
+  seen?: (part: FieldPart) => void;
+}
+
+/** A part of the field, in its pixels. */
+export interface FieldPart {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** The part of the field that a layout shows on a canvas of a size. */
+export const partShown = (layout: Layout, width: number, height: number): FieldPart => ({
+  x: -layout.left / layout.scale,
+  y: -layout.top / layout.scale,
+  width: width / layout.scale,
+  height: height / layout.scale
+});
+
+/** The thin frame on the field around the part of it that a close-up shows: light, with a dark edge on both sides. */
+function drawPartFrame(context: CanvasRenderingContext2D, part: FieldPart, pixel: number) {
+  context.save();
+  context.lineJoin = "round";
+  for (const [style, width] of [
+    ["rgba(0, 0, 0, 0.55)", 3],
+    ["rgba(255, 255, 255, 0.95)", 1]
+  ] as const) {
+    context.strokeStyle = style;
+    context.lineWidth = width * pixel;
+    context.strokeRect(part.x, part.y, part.width, part.height);
+  }
+  context.restore();
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -531,6 +586,36 @@ export interface Layout {
   scale: number;
   left: number;
   top: number;
+  /** Whether this is the layout of a close-up, whose background is drawn often and at a large scale. */
+  near?: boolean;
+}
+
+/** How far down a close-up has the point it shows, of its height: the barrel over a tank has more room. */
+export const CLOSE_UP_LOW = 0.62;
+
+/**
+ * Where the field is on the canvas of a close-up: a pixel of the field `scale` pixels of the canvas, and the point in
+ * the middle, a little low, as far as the field reaches. At an edge of the field the point is nearer to that edge of
+ * the canvas, so that nothing beside the field is shown. In whole pixels of the canvas, so that a point that moves a
+ * little does not draw the background anew for each fraction of a pixel.
+ */
+export function closeUpLayout(
+  field: { width: number; height: number },
+  width: number,
+  height: number,
+  point: FieldPoint,
+  scale: number
+): Layout {
+  const place = (size: number, length: number, at: number, share: number) => {
+    const room = size - length * scale;
+    return Math.round(room >= 0 ? room / 2 : Math.min(0, Math.max(room, size * share - at * scale)));
+  };
+  return {
+    scale,
+    left: place(width, field.width, point.x, 0.5),
+    top: place(height, field.height, point.y, CLOSE_UP_LOW),
+    near: true
+  };
 }
 
 /** Fits the entire field at its native aspect ratio, centered in the available canvas. */
@@ -595,6 +680,21 @@ function drawMark(context: CanvasRenderingContext2D, point: FieldPoint, now: num
 
 /** The skies that were drawn, by their scenery and where they are on a canvas of a size: the latest few are kept. */
 const skies = new Map<string, { picture: HTMLCanvasElement; dirt: string }>();
+/** Those of a close-up, which follows a finger and so needs one for each place: they do not push out those of the field. */
+const nearSkies = new Map<string, { picture: HTMLCanvasElement; dirt: string }>();
+
+/**
+ * How fine the picture of the ground is for a layout. A close-up is not made finer than this: the picture of all the
+ * ground at the scale of a close-up would be many times that of the field, and it is a texture, not a line to be read.
+ */
+const NEAR_DETAIL = 2;
+const pictureDetail = (layout: Layout) => (layout.near ? Math.min(layout.scale, NEAR_DETAIL) : layout.scale);
+
+/** How far the tile of the background of a close-up reaches past its canvas on each side, of the longer side of it. */
+const NEAR_MARGIN = 0.35;
+
+/** Whether a tile at an offset from the canvas covers it: between 0 and the room the tile has past the canvas. */
+const within = (offset: number, room: number) => offset <= 0 && offset >= room;
 
 /**
  * The sky of a round on a canvas of its own, drawn once for the round and the size of the canvas: the terrain changes
@@ -603,7 +703,8 @@ const skies = new Map<string, { picture: HTMLCanvasElement; dirt: string }>();
 function skyLayer(field: FieldState, width: number, height: number, layout: Layout) {
   const { scale, left, top } = layout;
   const key = `${JSON.stringify(field.scenery ?? null)} ${field.width} ${field.height} ${width} ${height} ${scale} ${left} ${top}`;
-  const made = skies.get(key);
+  const cache = layout.near ? nearSkies : skies;
+  const made = cache.get(key);
   if (made) return made;
   const picture = document.createElement("canvas");
   picture.width = width;
@@ -622,9 +723,9 @@ function skyLayer(field: FieldState, width: number, height: number, layout: Layo
   // The faint glow that the aurora of a night round gives the sky stands still
   const aurora = field.scenery?.sky === "stars" ? auroraOf(field.scenery.seed) : null;
   if (context && aurora) drawAuroraHaze(context, left, top, fieldWidth, fieldHeight, aurora);
-  if (skies.size > 3) skies.delete(skies.keys().next().value!);
+  if (cache.size > (layout.near ? 1 : 3)) cache.delete(cache.keys().next().value!);
   const layer = { picture, dirt };
-  skies.set(key, layer);
+  cache.set(key, layer);
   return layer;
 }
 
@@ -694,9 +795,10 @@ function paintBackground(
   const dirt = sky.dirt;
 
   // The dirt is the picture of the ground of the round where there is dirt, or its flat colour where there is none
-  const fine = field.scenery ? materialPicture(field.scenery, field.width, field.height, scale) : null;
+  const detail = pictureDetail(layout);
+  const fine = field.scenery ? materialPicture(field.scenery, field.width, field.height, detail) : null;
   const picture =
-    fine?.canvas ?? (field.scenery ? groundPicture(field.scenery, dirt, field.width, field.height, scale) : null);
+    fine?.canvas ?? (field.scenery ? groundPicture(field.scenery, dirt, field.width, field.height, detail) : null);
   context.save();
   context.beginPath();
   // The columns beside those drawn too, as their edges can reach into the same pixels
@@ -711,7 +813,7 @@ function paintBackground(
       context.translate(-left, -top);
     } else {
       // A pixel of it to one of the screen, so that it stays sharp; larger only on a screen larger than 4K
-      const larger = scale / pictureScale(field.width, field.height, scale);
+      const larger = scale / pictureScale(field.width, field.height, detail);
       context.drawImage(picture, Math.floor(left), Math.floor(top), picture.width * larger, picture.height * larger);
     }
   } else {
@@ -1519,11 +1621,16 @@ function drawTanks(
   allowance?: Allowance,
   dead?: ReadonlyMap<number, Dead>,
   cloth?: { seen: Parachutes; wind: number; soft: boolean },
-  texts?: SmallTexts | null
+  texts?: SmallTexts | null,
+  bare = false
 ) {
   const growth = texts?.growth ?? 1;
-  /** Writes the name of a player over its tank, or on a small field where there is room for it. */
+  /**
+   * Writes the name of a player over its tank, or on a small field where there is room for it. Bare, as in a close-up,
+   * the tanks have no names, and no bars of energy: the field over it has them.
+   */
   const label = (player: PlayerInfo, x: number, y: number, wreck: boolean) => {
+    if (bare) return;
     const box = texts?.names.get(player.id);
     if (!box) return drawLabel(context, player, teams, x, y, wreck);
     const line = box.bottom - NAME_BELOW * TEXT_SIZE * growth;
@@ -1632,6 +1739,10 @@ function drawTanks(
       }
       context.lineCap = "butt";
       context.lineJoin = "miter";
+    }
+    if (bare) {
+      context.globalAlpha = 1;
+      continue;
     }
     // The energy of the tank, as a bar under its name. The original has none, but the energy of the others
     // is worth seeing at a glance. A tube as the bar of the power of the teams is, and what a hit bites off flashes
@@ -1974,14 +2085,28 @@ export function sweepPartTraces(action: Pick<Action, "traces" | "explosions">, f
  * drawn there: while it flies, its trace ends where the projectile is drawn, not ahead of it.
  */
 /**
- * How a trace is drawn: its colour, its width in pixels of the field and how much shows through it.
- * The trace of a thrown bomb is a thin pale line. Any other trace, that of a Smoke Tracer too, is a
- * thin line in the colour of the one who fired: in the original it is a dot for each step of the
- * flight, which make a line a pixel wide.
+ * How much of the field shows through the traces of shots that are not the newest (issue 438). Our own: the original's
+ * traces are solid palette colours, as VGA had no other, but on a busy field they cover the land, the sky and each other.
  */
-export function traceLook(trace: Pick<Trace, "owner" | "part">, minDot: number) {
+export const TRACE_ALPHA = 0.65;
+
+/**
+ * How a trace is drawn: its colour, its width in pixels of the field and how much shows through it.
+ * The trace of a thrown bomb is a thin pale line, solid, as it is gone in a moment. Any other trace, that of a Smoke
+ * Tracer too, is a thin line in the colour of the one who fired: in the original it is a dot for each step of the
+ * flight, which make a line a pixel wide. The trace of the newest shot is solid, as it is the one that the next aim
+ * is corrected by, and the older ones are partly seen through (TRACE_ALPHA).
+ */
+export function traceLook(trace: Pick<Trace, "owner" | "part">, minDot: number, newest = false) {
   if (trace.part !== undefined) return { color: PART_TRACE_COLOR, width: 2, alpha: 1 };
-  return { color: playerColor(trace.owner), width: Math.max(2, minDot), alpha: 1 };
+  return { color: playerColor(trace.owner), width: Math.max(2, minDot), alpha: newest ? 1 : TRACE_ALPHA };
+}
+
+/** The id of the newest shot that has a trace, not counting the bombs that a weapon threw. */
+export function newestTrace(traces: Map<number, Pick<Trace, "part">>) {
+  let newest: number | undefined;
+  for (const [id, trace] of traces) if (trace.part === undefined && (newest === undefined || id > newest)) newest = id;
+  return newest;
 }
 
 /**
@@ -2140,10 +2265,11 @@ function drawAction(
     drawCases(context, seen.flights, view);
   }
   sweepPartTraces(action, shots, now);
+  const newest = newestTrace(action.traces);
   for (const [id, trace] of action.traces) {
     const flying = shots.find((shot) => shot.id === id);
     const points = tracePoints(trace, flying);
-    const look = traceLook(trace, minDot);
+    const look = traceLook(trace, minDot, id === newest);
     context.globalAlpha = look.alpha;
     context.strokeStyle = look.color;
     context.lineWidth = look.width;
@@ -2407,6 +2533,9 @@ function useCanvasSize(canvas: React.RefObject<HTMLCanvasElement | null>, boxed:
  */
 const PHONE_SIDEWAYS = "(orientation: landscape) and (max-height: 500px) and (min-width: 520px)";
 
+/** How long after a lifted finger chose a point the click of the same touch is not taken for another, in milliseconds. */
+const LIFT_CLICK = 600;
+
 /**
  * The playing field: the terrain, the tanks and what flies, drawn on a canvas that covers the whole window or, boxed,
  * its place on the page: the field of an online round, and that of the big screen above the bar of its round.
@@ -2428,7 +2557,11 @@ export default function Field({
   onPoint,
   sounds,
   pace,
-  quality: wanted
+  quality: wanted,
+  closeUp,
+  onLook,
+  chooseOnLift = false,
+  frame
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2511,7 +2644,9 @@ export default function Field({
     ratio,
     quality,
     choice,
-    trees
+    trees,
+    closeUp,
+    frame
   });
   scene.current = {
     field,
@@ -2532,20 +2667,63 @@ export default function Field({
     ratio,
     quality,
     choice,
-    trees
+    trees,
+    closeUp,
+    frame
+  };
+  // The point a close-up showed last, which it keeps while it is told none
+  const nearAt = useRef<FieldPoint | null>(null);
+  /** Where the field is on the canvas: all of it, or the part of it that a close-up shows. */
+  const layoutOf = (shown: FieldState, sideways: boolean): Layout => {
+    const { closeUp: near, width, height, ratio } = scene.current;
+    if (!near) return layoutField(shown, width, height, sideways);
+    const at = (nearAt.current = near.at() ?? nearAt.current ?? { x: shown.width / 2, y: shown.height / 2 });
+    const layout = closeUpLayout(shown, width, height, at, near.scale * ratio);
+    near.seen?.(partShown(layout, width, height));
+    return layout;
   };
 
-  /** A click or a tap on the canvas chooses the point of the field under it. */
-  const point = (event: React.MouseEvent<HTMLCanvasElement>) => {
-    const box = event.currentTarget.getBoundingClientRect();
-    if (!onPoint || box.width === 0 || box.height === 0) return;
+  /**
+   * The point of the field under a place of the page, or null when it is beside the field. Nearest, the point of the
+   * field nearest to the place.
+   */
+  const pointAt = (target: HTMLCanvasElement, clientX: number, clientY: number, nearest = false) => {
+    const box = target.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) return null;
     // Where the field is on the canvas, as it is drawn
     const layout = layoutField(field, width, height, boxed && window.matchMedia?.(PHONE_SIDEWAYS)?.matches);
     // The canvas has more pixels than the page gives it on a dense screen
-    const x = ((event.clientX - box.left) * width) / box.width;
-    const y = ((event.clientY - box.top) * height) / box.height;
-    const chosen = pointOnField(field, layout, x, y);
+    const x = ((clientX - box.left) * width) / box.width;
+    const y = ((clientY - box.top) * height) / box.height;
+    if (!nearest) return pointOnField(field, layout, x, y);
+    const within = (at: number, start: number, length: number) =>
+      Math.min(start + length * layout.scale, Math.max(start, at));
+    return pointOnField(field, layout, within(x, layout.left, field.width), within(y, layout.top, field.height));
+  };
+  // When a finger that was lifted chose the point: the click that the browser makes of the same touch then does not
+  const liftedAt = useRef(-Infinity);
+
+  /** A click or a tap on the canvas chooses the point of the field under it. */
+  const point = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    if (!onPoint || performance.now() - liftedAt.current < LIFT_CLICK) return;
+    const chosen = pointAt(event.currentTarget, event.clientX, event.clientY);
     if (chosen) onPoint(chosen);
+  };
+
+  /** A finger on the field: the close-up shows the place under it, nearest to the field when it is beside it. */
+  const look = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!onLook || event.pointerType === "mouse") return;
+    const at = pointAt(event.currentTarget, event.clientX, event.clientY, true);
+    if (at) onLook(at);
+  };
+  const lift = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!onLook || event.pointerType === "mouse") return;
+    onLook(null);
+    if (event.type !== "pointerup" || !onPoint || !chooseOnLift) return;
+    const chosen = pointAt(event.currentTarget, event.clientX, event.clientY);
+    if (!chosen) return;
+    liftedAt.current = performance.now();
+    onPoint(chosen);
   };
 
   // The pictures of the explosions are made before the first shot, and again when another sky or size needs others
@@ -2553,7 +2731,11 @@ export default function Field({
   const sideways = boxed && !!window.matchMedia?.(PHONE_SIDEWAYS)?.matches;
   const { scale: pixels } = layoutField(field, width, height, sideways);
   const blastScale = field.scale ?? "normal";
+  const near = !!closeUp;
   useEffect(() => {
+    // The pictures are made for the scale of the field: those of a close-up would put them out, and it uses them as
+    // they are
+    if (near) return;
     let stop = () => {};
     // A window that is being made larger or smaller settles first
     const wait = setTimeout(() => (stop = prepareBlasts(blastScale, smokeColor(sky), pixels)), 300);
@@ -2561,7 +2743,7 @@ export default function Field({
       clearTimeout(wait);
       stop();
     };
-  }, [blastScale, sky, pixels]);
+  }, [blastScale, sky, pixels, near]);
 
   useEffect(() => {
     const context = canvas.current?.getContext("2d");
@@ -2574,7 +2756,7 @@ export default function Field({
     const draw = () => {
       const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast } =
         scene.current;
-      const layout = layoutField(field, width, height, boxed && landscape?.matches);
+      const layout = layoutOf(field, !!(boxed && landscape?.matches));
       if (action !== lastAction) {
         flights.current = noFlights();
         shown.current.clear();
@@ -2589,19 +2771,26 @@ export default function Field({
       // The background is drawn again only when the terrain or the size of the window has changed
       const drawn = background.current;
       // A material is painted finely piece by piece: the background follows it a few times a second
-      const fine = field.scenery ? materialPicture(field.scenery, field.width, field.height, layout.scale) : null;
+      const fine = field.scenery
+        ? materialPicture(field.scenery, field.width, field.height, pictureDetail(layout))
+        : null;
       const finer =
         !!fine && !!drawn && drawn.painted !== fine.version && (fine.done || performance.now() - (drawn.at ?? 0) > 250);
+      // The background of a close-up is drawn on a tile larger than its canvas, which moves under it as the close-up
+      // follows a finger or a shot: it is drawn again only when the close-up leaves the tile (issue 380)
+      const margin = layout.near ? Math.round(Math.max(width, height) * NEAR_MARGIN) : 0;
       const same =
         !!drawn &&
         !finer &&
-        drawn.width === width &&
-        drawn.height === height &&
+        drawn.width === width + 2 * margin &&
+        drawn.height === height + 2 * margin &&
         drawn.scenery === field.scenery &&
         drawn.of.length === field.terrain.length &&
         drawn.layout.scale === layout.scale &&
-        drawn.layout.left === layout.left &&
-        drawn.layout.top === layout.top;
+        (layout.near
+          ? within(layout.left - drawn.layout.left, width - drawn.width) &&
+            within(layout.top - drawn.layout.top, height - drawn.height)
+          : drawn.layout.left === layout.left && drawn.layout.top === layout.top);
       if (same && (drawn.of !== field.terrain || drawn.burnt !== field.burnt)) {
         // Only the columns that changed are drawn anew
         let [first, end] = [field.terrain.length, 0];
@@ -2612,8 +2801,8 @@ export default function Field({
         }
         if (first < end) {
           const span = [Math.max(0, first - 2), Math.min(field.width, end + 2)] as const;
-          if (drawn.picture) drawBackground(field, width, height, layout, true, drawn.picture, span);
-          if (drawn.land) drawBackground(field, width, height, layout, false, drawn.land, span);
+          if (drawn.picture) drawBackground(field, drawn.width, drawn.height, drawn.layout, true, drawn.picture, span);
+          if (drawn.land) drawBackground(field, drawn.width, drawn.height, drawn.layout, false, drawn.land, span);
           // What is made of the background (the specks of rain, the snow) is made anew, as it was when all of it was
           wetted.current = null;
         }
@@ -2628,9 +2817,9 @@ export default function Field({
           of: field.terrain,
           burnt: field.burnt,
           scenery: field.scenery,
-          layout,
-          width,
-          height,
+          layout: { ...layout, left: layout.left + margin, top: layout.top + margin },
+          width: width + 2 * margin,
+          height: height + 2 * margin,
           picture: null,
           land: null,
           highest: Math.min(...field.terrain.map((column) => column[0] ?? field.height)),
@@ -2638,8 +2827,10 @@ export default function Field({
           at: performance.now()
         };
       }
-      if (cloudy && !background.current!.land)
-        background.current!.land = drawBackground(field, width, height, layout, false);
+      // What the background is drawn on, and where the canvas is on it
+      const tile = background.current!;
+      const [across, down] = [layout.left - tile.layout.left, layout.top - tile.layout.top];
+      if (cloudy && !tile.land) tile.land = drawBackground(field, tile.width, tile.height, tile.layout, false);
 
       const now = performance.now();
       const soft = !!still?.matches;
@@ -2658,13 +2849,13 @@ export default function Field({
       const snowing = snow?.(0);
       // In the rain of a storm, drops tint the top of the dirt bluish here and there, fading: the background with
       // the specks on it, of which a strip is drawn anew in each tick of their clock
-      const both = () => (background.current!.picture ??= drawBackground(field, width, height, layout, true));
-      const landAlone = () => (background.current!.land ??= drawBackground(field, width, height, layout, false));
+      const both = () => (tile.picture ??= drawBackground(field, tile.width, tile.height, tile.layout, true));
+      const landAlone = () => (tile.land ??= drawBackground(field, tile.width, tile.height, tile.layout, false));
       let ground: HTMLCanvasElement | null = null;
       if (field.scenery?.sky === "storm" && !snow) {
         const { seed } = field.scenery;
         const seen = specksAt(seed, showers(seed), Date.now(), speckColumns(field.width), specks.current);
-        const over = wetGroundOver(both(), wetted.current, field, layout, seen.specks, seen.tick, smoothedTop);
+        const over = wetGroundOver(both(), wetted.current, field, tile.layout, seen.specks, seen.tick, smoothedTop);
         ground = over.picture;
         wetted.current = over.layer;
       } else wetted.current = null;
@@ -2674,12 +2865,16 @@ export default function Field({
         const cold = [...dead.current.tanks].filter(([, one]) => isCold(one, now)).map(([id]) => id);
         newSnow.current = followNewSnow(newSnow.current, field, snowing, cold, now);
         snowLayer.current = snowOver(
-          background.current!,
-          { width, height },
-          { sky: () => skyLayer(field, width, height, layout).picture, land: landAlone, background: both },
+          tile,
+          tile,
+          {
+            sky: () => skyLayer(field, tile.width, tile.height, tile.layout).picture,
+            land: landAlone,
+            background: both
+          },
           snowLayer.current,
           field,
-          layout,
+          tile.layout,
           hasSnowClouds(field.scenery?.sky) ? snowing.cover : 0,
           newSnow.current,
           smoothedTop,
@@ -2689,8 +2884,8 @@ export default function Field({
       } else newSnow.current = snowLayer.current = snowClouds.current = null;
       context.setTransform(1, 0, 0, 1, 0, 0);
       context.clearRect(0, 0, width, height);
-      context.drawImage(ground ?? both(), 0, 0);
-      const land = background.current!.land;
+      context.drawImage(ground ?? both(), across, down);
+      const land = tile.land;
       // The fair weather clouds are gone when those that bring snow are there
       const fair = snowing ? Math.max(0, 1 - snowing.cover * 2.5) : 1;
       if (cloudy && land && fair > 0) {
@@ -2706,7 +2901,7 @@ export default function Field({
         // Between the top of the highest hill and the bottom of the clouds
         const from = Math.max(0, Math.floor(layout.top + background.current!.highest * layout.scale) - 1);
         const to = Math.min(height, Math.ceil(layout.top + reach * layout.scale) + 1);
-        if (to > from) context.drawImage(land, 0, from, width, to - from, 0, from, width, to - from);
+        if (to > from) context.drawImage(land, -across, from - down, width, to - from, 0, from, width, to - from);
       }
       context.save();
       context.setTransform(layout.scale, 0, 0, layout.scale, layout.left, layout.top);
@@ -2881,7 +3076,8 @@ export default function Field({
         allowance,
         gone.tanks,
         cloth,
-        texts
+        texts,
+        layout.near
       );
       if (newSnow.current) {
         for (const tank of seen.tanks) {
@@ -2931,12 +3127,15 @@ export default function Field({
         );
       }
       if (mark) drawMark(context, mark, now, minDot);
+      const framed = scene.current.frame?.();
+      if (framed) drawPartFrame(context, framed, ratio / layout.scale);
       drawBubbles(context, seen, said, growth);
       context.restore();
-      drawWind(context, field, layout, wind ?? field.wind, ratio);
+      // The wind is written in a corner of the field, which a close-up does not show
+      if (!layout.near) drawWind(context, field, layout, wind ?? field.wind, ratio);
       if (edgeShown(walls ?? field.walls, cast)) drawEdge(context, field, layout, walls ?? field.walls);
-      // Auto follows how fast this device draws, from frame to frame
-      if (scene.current.choice === "auto") auto.frame(performance.now());
+      // Auto follows how fast this device draws, from frame to frame: once a frame, by the field and not its close-up
+      if (scene.current.choice === "auto" && !layout.near) auto.frame(performance.now());
       frame = window.requestAnimationFrame(draw);
     };
     draw();
@@ -2946,12 +3145,20 @@ export default function Field({
   return (
     <canvas
       ref={canvas}
-      className={`${boxed ? "field field--boxed" : "field"}${onPoint ? " field--pointing" : ""}`}
+      className={`${boxed ? "field field--boxed" : "field"}${onPoint ? " field--pointing" : ""}${onLook ? " field--looking" : ""}${closeUp ? " field--near" : ""}`}
       width={width}
       height={height}
       role="img"
-      aria-label="The playing field"
+      aria-label={closeUp ? "A close-up of the playing field" : "The playing field"}
       onClick={onPoint ? point : undefined}
+      {...(onLook
+        ? {
+            onPointerDown: look,
+            onPointerMove: look,
+            onPointerUp: lift,
+            onPointerCancel: lift
+          }
+        : {})}
     />
   );
 }
