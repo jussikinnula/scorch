@@ -12,6 +12,41 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.131.1 – 2026-12-19
+
+### Fixed
+
+- The chosen guidance system, its target and an armed Contact Trigger stay chosen when the page is loaded again in the middle of a round.
+
+## 0.131.0 – 2026-12-19
+
+### Added
+
+- The lobby of an online game has a Share key beside Copy, where the device can share, that sends the link and the code of the game through its own list of ways to share.
+
+### Fixed
+
+- Copy in the lobby of an online game works on a plain-HTTP page too, and when the link cannot be copied it says so and leaves the link selected to be copied by hand.
+
+## 0.130.2 – 2026-12-19
+
+### Fixed
+
+- A page of an older or newer version is now always told that it is out of date, instead of sometimes that its message was wrong.
+
+## 0.130.1 – 2026-12-19
+
+### Changed
+
+- Work under the hood: a local build of the game now runs from any folder. Nothing new to see.
+
+## 0.130.0 – 2026-12-19
+
+### Added
+
+- Learn to play on the front page: a tutorial of seven short missions that teach how to aim and fire, correct a shot for a hill and the wind, shop, drive with fuel and raise a shield, and end with a first battle against a computer tank.
+- Each mission tells what went wrong with a missed shot and how to correct it, and the front page tells how many missions this device has done.
+
 ## 0.129.2 – 2026-12-18
 
 ### Changed

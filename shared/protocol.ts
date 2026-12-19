@@ -1,12 +1,11 @@
 /**
- * The WebSocket API between the clients (the big screen, the controllers, later the online players)
+ * The WebSocket API between the clients (the big screen, the controllers, the online players)
  * and the server. The messages are JSON objects with a type. This file is the single place where
  * they are described: both the server and the frontend import it. docs/PROTOCOL.md tells how the
  * messages are used.
  *
- * Everything here is implemented: the rooms (creating one, joining it with the QR code, its lobby),
- * the playing field, turning the turret ("aim"), choosing a weapon ("weapon"), firing ("fire") and
- * the speech bubbles ("say").
+ * Everything here is implemented, for hotseat, online and single player games, except the error
+ * "bad-name", which is kept for a word filter of names that is not made yet.
  */
 
 /** The path of the WebSocket API on the server. */
@@ -25,7 +24,7 @@ export const PROTOCOL_VERSION = 51;
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
 
-/** The path a client of this version connects to, e.g. /ws?protocol=2. */
+/** The path a client of this version connects to, e.g. /ws?protocol=50. */
 export const socketPath = () => `${SOCKET_PATH}?${PROTOCOL_PARAMETER}=${PROTOCOL_VERSION}`;
 
 /**
@@ -705,6 +704,7 @@ export type ErrorCode =
   | "room-full"
   /** The server has as many games as it takes, in all or from this address. */
   | "busy"
+  /** Not sent yet: kept for a word filter of names (issue 417). A name that is too long or empty is a bad-message. */
   | "bad-name"
   /** The client is not in a room, or its role may not do this. */
   | "not-allowed"

@@ -1036,6 +1036,27 @@ describe("Rooms", () => {
       expect(types(ann)).not.toContain("field");
     });
 
+    it("is set up by the scene of the tutorial, when one is given, before anything of it is told", () => {
+      rooms.shutdown();
+      const rounds: number[] = [];
+      rooms = createRooms({
+        kit: true,
+        shopTime: 0,
+        scene: (field, round) => {
+          rounds.push(round);
+          field.wind = 33;
+          field.tanks.forEach((tank) => (tank.x = 100 + tank.id * 500));
+        }
+      });
+      const { screen } = startGame();
+
+      const { field } = last(screen, "field");
+      expect(rounds).toEqual([1]);
+      expect(field.wind).toBe(33);
+      expect(field.tanks.map((tank) => tank.x)).toEqual([100, 600]);
+      expect(state(screen).wind).toBe(33);
+    });
+
     it("is also made when the game starts by itself", () => {
       const screen = createRoom();
       rooms.handle(screen, {

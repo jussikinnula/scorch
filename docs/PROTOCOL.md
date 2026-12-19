@@ -90,7 +90,7 @@ A client and a server talk only if they have the same version of the protocol (`
 
 - The client tells its version in the address it connects to: `/ws?protocol=<PROTOCOL_VERSION>`, e.g. `/ws?protocol=51`.
 - The server tells its version in the greeting: `hello { protocol }`.
-- **The server** greets a client of another version (or one that does not tell its version), so that the client learns the version of the server, and answers its pings. Everything else it sends is refused with the error `wrong-version` (or `bad-message`, when it is not a message of this version at all), and nothing is done.
+- **The server** greets a client of another version (or one that does not tell its version), so that the client learns the version of the server, and answers its pings. Everything else it sends is refused with the error `wrong-version`, and nothing is done. The version is checked before the message, so this is the answer even to what is not a message of the server's version at all; then the error has no `re`.
 - **The client** sends nothing before the greeting, and nothing at all if the version of the greeting is not its own. To the views this is the same as having no connection. The page tells which way it is: if the server is older, it is being updated, and the game goes on by itself when the server comes back with the right version; if the server is newer, the page is an old one and offers to reload itself.
 
 **The version is raised by one whenever the protocol changes**: a message, a field, a limit, or what a message means. A test (`shared/protocol.test.ts`) keeps a fingerprint of the messages, the limits and the checks of each version, and fails when they change without the version being raised. It cannot see a change that is only in what the server does with a message: for those the version is raised by hand.
@@ -513,7 +513,7 @@ controller                          server                          screen
 
 ## Errors
 
-When the server refuses something, it answers `error { code, re }`, where `re` is the type of the message that was refused. An error that is not an answer to one message (`replaced`, `left-out`, a removed player or room, too many messages), and `bad-message`, have no `re`.
+When the server refuses something, it answers `error { code, re }`, where `re` is the type of the message that was refused. An error that is not an answer to one message (`replaced`, `left-out`, a removed player or room, too many messages), `bad-message`, and a `wrong-version` for what is not a message of the server's version, have no `re`.
 
 | Code             | Meaning                                                                                                                                                                                                                                                             |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
