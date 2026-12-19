@@ -2083,14 +2083,28 @@ export function sweepPartTraces(action: Pick<Action, "traces" | "explosions">, f
  * drawn there: while it flies, its trace ends where the projectile is drawn, not ahead of it.
  */
 /**
- * How a trace is drawn: its colour, its width in pixels of the field and how much shows through it.
- * The trace of a thrown bomb is a thin pale line. Any other trace, that of a Smoke Tracer too, is a
- * thin line in the colour of the one who fired: in the original it is a dot for each step of the
- * flight, which make a line a pixel wide.
+ * How much of the field shows through the traces of shots that are not the newest (issue 438). Our own: the original's
+ * traces are solid palette colours, as VGA had no other, but on a busy field they cover the land, the sky and each other.
  */
-export function traceLook(trace: Pick<Trace, "owner" | "part">, minDot: number) {
+export const TRACE_ALPHA = 0.65;
+
+/**
+ * How a trace is drawn: its colour, its width in pixels of the field and how much shows through it.
+ * The trace of a thrown bomb is a thin pale line, solid, as it is gone in a moment. Any other trace, that of a Smoke
+ * Tracer too, is a thin line in the colour of the one who fired: in the original it is a dot for each step of the
+ * flight, which make a line a pixel wide. The trace of the newest shot is solid, as it is the one that the next aim
+ * is corrected by, and the older ones are partly seen through (TRACE_ALPHA).
+ */
+export function traceLook(trace: Pick<Trace, "owner" | "part">, minDot: number, newest = false) {
   if (trace.part !== undefined) return { color: PART_TRACE_COLOR, width: 2, alpha: 1 };
-  return { color: playerColor(trace.owner), width: Math.max(2, minDot), alpha: 1 };
+  return { color: playerColor(trace.owner), width: Math.max(2, minDot), alpha: newest ? 1 : TRACE_ALPHA };
+}
+
+/** The id of the newest shot that has a trace, not counting the bombs that a weapon threw. */
+export function newestTrace(traces: Map<number, Pick<Trace, "part">>) {
+  let newest: number | undefined;
+  for (const [id, trace] of traces) if (trace.part === undefined && (newest === undefined || id > newest)) newest = id;
+  return newest;
 }
 
 /**
@@ -2249,10 +2263,11 @@ function drawAction(
     drawCases(context, seen.flights, view);
   }
   sweepPartTraces(action, shots, now);
+  const newest = newestTrace(action.traces);
   for (const [id, trace] of action.traces) {
     const flying = shots.find((shot) => shot.id === id);
     const points = tracePoints(trace, flying);
-    const look = traceLook(trace, minDot);
+    const look = traceLook(trace, minDot, id === newest);
     context.globalAlpha = look.alpha;
     context.strokeStyle = look.color;
     context.lineWidth = look.width;

@@ -17,7 +17,7 @@ import {
   STEPS_PER_SECOND
 } from "../../shared/sim/shots";
 import { groundAt } from "../../shared/sim/terrain";
-import { noAction, traceLook } from "../components/Field";
+import { noAction, TRACE_ALPHA, traceLook } from "../components/Field";
 import { Api } from "./useApiConnection";
 import { useFieldView } from "./useFieldView";
 
@@ -687,7 +687,7 @@ describe("useFieldView", () => {
     const traces = result.current.action.traces;
     // The trace of a shot with Trace Paths on, and that of a Tracer
     const thin = traceLook(traces.get(1)!, 1);
-    expect(thin).toMatchObject({ width: 2, alpha: 1 });
+    expect(thin).toMatchObject({ width: 2, alpha: TRACE_ALPHA });
     expect(traceLook(traces.get(2)!, 1)).toEqual(thin);
     expect(traceLook(traces.get(3)!, 1)).toEqual(thin);
     // On a big screen it follows the pixel of the original as the others do
