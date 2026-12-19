@@ -80,6 +80,7 @@ import { lightUp } from "./skyLight";
 import { auto, canvasRatio, Quality, QualityChoice, qualityOf, useQuality } from "../quality";
 import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
 import { drawSmokes, followSmoke, hasBlownSmoke, smokeColor, SmokeSource } from "./smoke";
+import { DirtSource, drawDirt, followDirt, prepareDust, spraysDirt } from "./dirtSpray";
 import { followSkyWind, SkyWindFollow } from "./skyWind";
 import { drawCases, drawProjectile, Flights, followFlights, isPictured, noFlights, pictureSize } from "./projectiles";
 import { drawParachute, followParachutes, noParachutes, PARACHUTE_HEIGHT, Parachutes, poseOf } from "./parachute";
@@ -2322,7 +2323,8 @@ function drawAction(
     (explosion) => now - explosion.at < lasts(explosion) + lingerOf(explosion, scale ?? "normal")
   );
   for (const explosion of action.explosions) {
-    if (!showsExplosion(explosion.weapon)) continue;
+    // The riot bombs are dust and flying dirt, drawn with those of the others (dirtSpray.ts)
+    if (!showsExplosion(explosion.weapon) || spraysDirt(explosion.weapon)) continue;
     // The plain explosions, the nukes and the Funky Bomb (blasts.ts); the others are a ball of fire, as before
     if (drawBlast(context, explosion, now, scale ?? "normal", pixel, soft, smoke, smokeColor(sky))) continue;
     if (now - explosion.at >= lasts(explosion)) continue;
@@ -2591,6 +2593,12 @@ export default function Field({
     sources: [],
     seen: new WeakSet()
   });
+  // The dust and the flying dirt of the riot bombs (issue 384)
+  const sprays = useRef<{ seed: number; sources: DirtSource[]; seen: WeakSet<object> }>({
+    seed: -1,
+    sources: [],
+    seen: new WeakSet()
+  });
   // Where the drifting cloud of a storm and the lean of its rain were in the last frame
   const followed = useRef<StormFollow | null>(null);
   // Which way the projectiles fly, for their pictures
@@ -2744,6 +2752,12 @@ export default function Field({
       stop();
     };
   }, [blastScale, sky, pixels, near]);
+  // And the pictures of the dust, in the colour of the ground of the round
+  const { seed: scenerySeed = 0, mountain } = field.scenery ?? {};
+  useEffect(() => {
+    const wait = setTimeout(() => prepareDust({ seed: scenerySeed, mountain, sky: sky ?? "plain" }), 400);
+    return () => clearTimeout(wait);
+  }, [scenerySeed, mountain, sky]);
 
   useEffect(() => {
     const context = canvas.current?.getContext("2d");
@@ -3095,6 +3109,22 @@ export default function Field({
       drawWreckFires(context, seen.tanks, gone.tanks, typeOf, playerColor, now, 1 / layout.scale, soft, tint);
       if (teams) drawTeamPower(context, seen, players, actual, bites.current, powerGrowth);
       const minDot = boxed ? ratio / layout.scale : 0;
+      // The dust and the dirt that the riot bombs throw up, over the tanks and under the shots
+      {
+        const seed = field.scenery?.seed ?? 0;
+        if (sprays.current.seed !== seed) sprays.current = { seed, sources: [], seen: new WeakSet() };
+        const { sources, seen: known } = sprays.current;
+        sprays.current.sources = followDirt(
+          sources,
+          known,
+          action?.explosions ?? [],
+          field.scale ?? "normal",
+          blown,
+          now
+        );
+        const particles = scene.current.quality.particles;
+        drawDirt(context, field, sprays.current.sources, blown, now, 1 / layout.scale, soft, particles);
+      }
       if (action) {
         drawBurns(context, action, field.terrain, field.height, now, hasCeiling(field), soft);
         drawBeams(context, action, now, field, 1 / layout.scale, soft);
