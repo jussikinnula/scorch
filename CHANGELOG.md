@@ -12,6 +12,17 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.132.0 – 2026-12-19
+
+### Added
+
+- A game can be watched on a TV or another device with its code, also once it has started: the field, the shop standings and the results, with nothing to press.
+- The Join page has a link to watch the game, and the lobby of an online game shows the watch link and how many are watching.
+
+### Changed
+
+- When a game has already started, the Join page says that it can be watched.
+
 ## 0.131.1 – 2026-12-19
 
 ### Fixed

@@ -24,7 +24,7 @@ export const PROTOCOL_VERSION = 51;
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
 
-/** The path a client of this version connects to, e.g. /ws?protocol=50. */
+/** The path a client of this version connects to, e.g. /ws?protocol=51. */
 export const socketPath = () => `${SOCKET_PATH}?${PROTOCOL_PARAMETER}=${PROTOCOL_VERSION}`;
 
 /**
