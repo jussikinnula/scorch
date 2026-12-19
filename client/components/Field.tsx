@@ -89,6 +89,8 @@ import { drawSnowClouds, hasSnowClouds, SNOW_CLOUD_DEPTH, SnowClouds } from "./s
 import { drawFlakes, snowsIn, snowWeather, WeatherAgo } from "./snowfall";
 import { SnowLayer, snowOver } from "./snowLayer";
 import { windText } from "./Wind";
+import { drawTrees, followTrees, Grove } from "./trees";
+import { useTreesShown } from "../treesSetting";
 import { Bubbles } from "../hooks/useBubbles";
 
 /**
@@ -2615,6 +2617,9 @@ export default function Field({
   const snowClouds = useRef<SnowClouds | null>(null);
   const newSnow = useRef<NewSnow | null>(null);
   const snowLayer = useRef<SnowLayer | null>(null);
+  // The trees of the round, and whether this device draws them (issue 386)
+  const grove = useRef<Grove | null>(null);
+  const trees = useTreesShown();
   const chosen = useQuality();
   const choice = wanted ?? chosen.choice;
   const quality = wanted ? qualityOf(wanted) : chosen.quality;
@@ -2639,6 +2644,7 @@ export default function Field({
     ratio,
     quality,
     choice,
+    trees,
     closeUp,
     frame
   });
@@ -2661,6 +2667,7 @@ export default function Field({
     ratio,
     quality,
     choice,
+    trees,
     closeUp,
     frame
   };
@@ -2995,6 +3002,11 @@ export default function Field({
       // The parachutes that are seen: a tank that is destroyed has none, in the air or just landed
       const alive = new Set(field.tanks.filter((tank) => tank.energy > 0).map((tank) => tank.id));
       followParachutes(chutes.current, hanging, alive, seconds, soft);
+      // The trees of the land, behind the tanks (issue 386). They are followed also when they are not drawn, so that
+      // turning them on shows them as they are
+      grove.current = followTrees(grove.current, field, action, now);
+      if (scene.current.trees)
+        drawTrees(context, grove.current, field, blown.wind, now, soft, scene.current.quality.particles);
       // The smoke of the tanks that are hurt, under them, so that their barrels and names stay over it (issue 289)
       const smokers = seen.tanks
         .filter((tank) => tank.energy > 0 && actual.get(tank.id)! > 0)

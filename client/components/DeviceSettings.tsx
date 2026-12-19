@@ -2,7 +2,8 @@ import React from "react";
 
 import { flightSoundsName, nextFlightSounds, setSound, useSound } from "../sound/sound";
 import { setStickOn, useStickOn } from "../thumbStick";
-import { EffectsIcon, FlightToneIcon, MusicIcon, StickIcon } from "./Icons";
+import { setTreesShown, useTreesShown } from "../treesSetting";
+import { EffectsIcon, FlightToneIcon, MusicIcon, StickIcon, TreeIcon } from "./Icons";
 import QualityButton from "./QualityButton";
 import ThemeButton from "./ThemeButton";
 import VolumeControl from "./VolumeControl";
@@ -24,6 +25,7 @@ interface Props {
 export default function DeviceSettings({ volumeOf = "volume" }: Props) {
   const sound = useSound();
   const { music, effects, flightSounds } = sound;
+  const trees = useTreesShown();
   const stickOn = useStickOn();
   return (
     <>
@@ -67,6 +69,16 @@ export default function DeviceSettings({ volumeOf = "volume" }: Props) {
       <ThemeButton className="system__theme" row />
       {/* The quality of the graphics of this device (issue 413): it changes nothing of the game itself */}
       <QualityButton className="system__quality" />
+      {/* The trees of the field are only a look (issue 386), our own: the original has none, so they can be turned off */}
+      <button
+        type="button"
+        className={`button button--pictured${trees ? " button--chosen" : ""}`}
+        aria-pressed={trees}
+        onClick={() => setTreesShown(!trees)}
+      >
+        <TreeIcon off={!trees} />
+        Trees {trees ? "on" : "off"}
+      </button>
       {/* The thumb stick at the lower left of the field of a phone held sideways (#378) */}
       <button
         type="button"
