@@ -14,6 +14,8 @@ describe("the routes", () => {
     expect(parseRoute("#/tutorial")).toEqual({ view: "tutorial" });
     expect(parseRoute("#/tutorial/x")).toEqual({ view: "home" });
     expect(parseRoute("#/changelog")).toEqual({ view: "changelog" });
+    expect(parseRoute("#/reference")).toEqual({ view: "reference" });
+    expect(parseRoute("#/reference/heavy-roller")).toEqual({ view: "reference", item: "heavy-roller" });
     expect(parseRoute("#/settings")).toEqual({ view: "settings" });
     expect(parseRoute("#/privacy")).toEqual({ view: "privacy" });
     expect(parseRoute("#/symbols")).toEqual({ view: "symbols" });
@@ -66,12 +68,15 @@ describe("the routes", () => {
     expect(parseRoute("#/projectiles")).toEqual({ view: "home" });
     expect(parseRoute("#/online/old")).toEqual({ view: "home" });
     expect(parseRoute("#/changelog/1.0.0")).toEqual({ view: "home" });
+    expect(parseRoute("#/reference/missile/more")).toEqual({ view: "home" });
     expect(parseRoute("#/settings/sound")).toEqual({ view: "home" });
     expect(parseRoute("#/online/new/extra")).toEqual({ view: "home" });
     expect(parseRoute("#/screen/abc/extra")).toEqual({ view: "home" });
     expect(parseRoute("#/unknown/abc")).toEqual({ view: "home" });
     // The trial of the sound of a speech bubble (issue 316), which is over
     expect(parseRoute("#/bubble-sounds")).toEqual({ view: "home" });
+    // The trial of the stereo of the effects (issue 411), which is over
+    expect(parseRoute("#/stereo")).toEqual({ view: "home" });
     expect(parseRoute("#/join/<script>")).toEqual({ view: "home" });
   });
 
@@ -84,6 +89,8 @@ describe("the routes", () => {
       { view: "solo" },
       { view: "tutorial" },
       { view: "changelog" },
+      { view: "reference" },
+      { view: "reference", item: "missile" },
       { view: "settings" },
       { view: "privacy" },
       { view: "screen", room: "abc" },

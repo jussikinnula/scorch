@@ -70,8 +70,12 @@ export function homeMenu({
             : `All ${tutorial.of} missions done. Play them again.`,
       href: toHash({ view: "tutorial" })
     },
-    // The weapon reference (#415) gives this its page
-    { key: "weapons", label: "Weapons", text: "Every weapon and accessory, and what it does.", soon: true },
+    {
+      key: "weapons",
+      label: "Weapons",
+      text: "Every weapon and accessory, and what it does.",
+      href: toHash({ view: "reference" })
+    },
     {
       key: "settings",
       label: "Settings",

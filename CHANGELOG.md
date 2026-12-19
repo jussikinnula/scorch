@@ -12,6 +12,38 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.130.0 – 2026-12-18
+
+### Added
+
+- Learn to play on the front page: a tutorial of seven short missions that teach how to aim and fire, correct a shot for a hill and the wind, shop, drive with fuel and raise a shield, and end with a first battle against a computer tank.
+- Each mission tells what went wrong with a missed shot and how to correct it, and the front page tells how many missions this device has done.
+
+## 0.129.2 – 2026-12-18
+
+### Changed
+
+- Projectiles in flight no longer leave a short trail of dots in the colour of their tank; their own look and glow show the way, and the traces of shots are as before.
+
+## 0.129.1 – 2026-12-18
+
+### Fixed
+
+- A roller no longer drags the trace of its shot along the ground as it rolls, and a digger no longer drags it through its tunnel.
+
+## 0.129.0 – 2026-12-18
+
+### Added
+
+- Weapons on the front page: every weapon and accessory, grouped by what they do and searchable, with what each does, its price, size, damage and reload, and a short scene of the real game where a tank uses it.
+- In the shop, the name of an item opens what it does, without leaving the shop.
+
+## 0.128.0 – 2026-12-18
+
+### Added
+
+- The sound effects are heard in stereo from where they happen on the field: shots, explosions, hits and what happens to each tank from its place, and a driving tank, a roller, a digger and the flight sound follow what makes them.
+
 ## 0.127.0 – 2026-12-18
 
 ### Added

@@ -33,14 +33,17 @@ const LEAST_EXPLOSION = 16;
  * are at a tank. The warheads of a weapon that splits in the air are new too, but they are far from the tanks.
  */
 export function launched(before: ShotState[], now: ShotState[], tanks: { x: number; y: number }[]) {
-  return now
-    .filter(
-      (shot) =>
-        shot.part === undefined &&
-        !before.some((earlier) => earlier.id === shot.id) &&
-        tanks.some((tank) => Math.hypot(shot.x - tank.x, shot.y - tank.y) <= LAUNCH_REACH)
-    )
-    .map((shot) => shot.weapon);
+  return launchedShots(before, now, tanks).map((shot) => shot.weapon);
+}
+
+/** The shots that were fired between two tellings of the projectiles (see launched), with where they are. */
+export function launchedShots(before: ShotState[], now: ShotState[], tanks: { x: number; y: number }[]) {
+  return now.filter(
+    (shot) =>
+      shot.part === undefined &&
+      !before.some((earlier) => earlier.id === shot.id) &&
+      tanks.some((tank) => Math.hypot(shot.x - tank.x, shot.y - tank.y) <= LAUNCH_REACH)
+  );
 }
 
 /**
@@ -113,10 +116,15 @@ export function deathShots(before: ShotState[], now: ShotState[], tanks: TankSta
  * over the field. One that flew out past a side or fell under the field is not among them.
  */
 export function landed(before: ShotState[], now: ShotState[], field: { width: number; height: number }) {
+  return landedShots(before, now, field).length;
+}
+
+/** The projectiles that ended on the field between two tellings (see landed), as they were last told. */
+export function landedShots(before: ShotState[], now: ShotState[], field: { width: number; height: number }) {
   return before.filter(
     (shot) =>
       !now.some((later) => later.id === shot.id) && shot.x >= 0 && shot.x <= field.width && shot.y < field.height - 4
-  ).length;
+  );
 }
 
 /**
@@ -183,8 +191,8 @@ export function explosionSound(weapon: string, radius: number, last = false): Ex
 const HITTING: ExplosionSound[] = ["explosion", "nuke", "funky"];
 
 /**
- * What an explosion hits, at the moment it goes off: the most energy it takes from a tank, and whether it reaches a
- * shield. The server takes the energy only when the explosion has faded, so that nothing is seen to be hurt before
+ * What an explosion hits, at the moment it goes off: the most energy it takes from a tank, whether it reaches a
+ * shield, and where the tank is that it hurts the most, or else whose shield it reaches (x, undefined when none). The server takes the energy only when the explosion has faded, so that nothing is seen to be hurt before
  * that, but a hit is heard together with the explosion: so it is told here as the server reckons it (`blastDamage`).
  *
  * @param by The id of the one who fired, whose own shield does not stop it. Undefined when it is not known.
@@ -196,6 +204,8 @@ export function blastHits(
 ) {
   let damage = 0;
   let shield = false;
+  let hit: number | undefined;
+  let shielded: number | undefined;
   const most = findWeapon(weapon)?.damage ?? 0;
   if (most <= 0 || !HITTING.includes(explosionSound(weapon, radius))) return { damage, shield };
   // The charges of a sandhog go through a shield
@@ -207,34 +217,43 @@ export function blastHits(
       stops && onShield(tank, x, y, by ?? -1)
         ? damageOnShield(tank, x, y, radius, most)
         : damageTo(tank, x, y, radius, most);
-    if (stops && taken > 0) shield = true;
-    damage = Math.max(damage, stops ? taken - tank.shield : taken);
+    if (stops && taken > 0) {
+      shield = true;
+      shielded ??= tank.x;
+    }
+    const left = stops ? taken - tank.shield : taken;
+    if (left > damage) {
+      damage = left;
+      hit = tank.x;
+    }
   }
-  return { damage, shield };
+  return { damage, shield, x: hit ?? shielded };
 }
 
 /** A tank that came down less than this, in pixels, did not fall: it sank with the ground or took a step downhill. */
 const LEAST_FALL = 8;
 
-/** What is heard of a tank, from how it changed between two tellings of the tanks. */
-export type TankSound =
+/** What is heard of a tank, from how it changed between two tellings of the tanks: of which tank, by its id. */
+export type TankSound = { id: number } &
   /** It fell: how far, in pixels. */
-  | { sound: "fall"; drop: number; id: number }
-  | { sound: "destroyed" }
-  /** An explosion took some of its shield. */
-  | { sound: "shield-hit" }
-  /** Its shield is gone: how much damage it took when it was put up. */
-  | { sound: "shield-down"; strength: number }
-  /** It has a new shield, or another one: how much damage it takes. */
-  | { sound: "shield-up"; strength: number }
-  /** A battery gave it some of its energy back. */
-  | { sound: "battery" }
-  /** It drove a step with its fuel, or slid down from one. */
-  | { sound: "drive"; id: number }
-  /** Its Force Shield threw a projectile back. */
-  | { sound: "bounce" }
-  /** Its Mag Deflector pushed a projectile away. */
-  | { sound: "push" };
+  (
+    | { sound: "fall"; drop: number }
+    | { sound: "destroyed" }
+    /** An explosion took some of its shield. */
+    | { sound: "shield-hit" }
+    /** Its shield is gone: how much damage it took when it was put up. */
+    | { sound: "shield-down"; strength: number }
+    /** It has a new shield, or another one: how much damage it takes. */
+    | { sound: "shield-up"; strength: number }
+    /** A battery gave it some of its energy back. */
+    | { sound: "battery" }
+    /** It drove a step with its fuel, or slid down from one. */
+    | { sound: "drive" }
+    /** Its Force Shield threw a projectile back. */
+    | { sound: "bounce" }
+    /** Its Mag Deflector pushed a projectile away. */
+    | { sound: "push" }
+  );
 
 /**
  * What is heard of the tanks between two tellings of them. The server does not say what happened to a
@@ -255,13 +274,13 @@ export function tankSounds(before: TankState[], now: TankState[], blast: boolean
   for (const tank of now) {
     const was = before.find((candidate) => candidate.id === tank.id);
     if (!was) continue;
-    if (was.energy > 0 && tank.energy <= 0) sounds.push({ sound: "destroyed" });
+    if (was.energy > 0 && tank.energy <= 0) sounds.push({ sound: "destroyed", id: tank.id });
     if (tank.y - was.y >= LEAST_FALL) sounds.push({ sound: "fall", drop: tank.y - was.y, id: tank.id });
     if (tank.energy > 0) {
       if (tank.x !== was.x) sounds.push({ sound: "drive", id: tank.id });
-      if (was.energy > 0 && tank.energy > was.energy) sounds.push({ sound: "battery" });
+      if (was.energy > 0 && tank.energy > was.energy) sounds.push({ sound: "battery", id: tank.id });
       if (tank.shield > 0 && (tank.shield > was.shield || tank.shieldMax !== was.shieldMax)) {
-        sounds.push({ sound: "shield-up", strength: tank.shieldMax });
+        sounds.push({ sound: "shield-up", strength: tank.shieldMax, id: tank.id });
       }
     }
     // A shield that is weaker and still the same one, or gone. A weaker one put up in its place is not a hit
@@ -269,9 +288,9 @@ export function tankSounds(before: TankState[], now: TankState[], blast: boolean
     if (was.shield <= 0 || tank.shield >= was.shield || (!gone && tank.shieldMax !== was.shieldMax)) continue;
     const turns = was.deflects || was.repels;
     if (!blast && !turns) continue;
-    if (!blast) sounds.push({ sound: was.deflects ? "bounce" : "push" });
-    if (gone) sounds.push({ sound: "shield-down", strength: was.shieldMax });
-    else if (blast) sounds.push({ sound: "shield-hit" });
+    if (!blast) sounds.push({ sound: was.deflects ? "bounce" : "push", id: tank.id });
+    if (gone) sounds.push({ sound: "shield-down", strength: was.shieldMax, id: tank.id });
+    else if (blast) sounds.push({ sound: "shield-hit", id: tank.id });
   }
   return sounds;
 }
@@ -413,12 +432,16 @@ export function heaviness(weapon: string) {
  */
 export function working(shots: ShotState[], kinds: readonly WeaponKind[]): number | null {
   let heaviest: number | null = null;
-  for (const shot of shots) {
-    const kind = findWeapon(shot.weapon)?.kind;
-    if (!shot.landed || !kind || !kinds.includes(kind)) continue;
-    heaviest = Math.max(heaviest ?? 0, heaviness(shot.weapon));
-  }
+  for (const shot of workingShots(shots, kinds)) heaviest = Math.max(heaviest ?? 0, heaviness(shot.weapon));
   return heaviest;
+}
+
+/** What of some kinds of weapons works on the ground now (see working), with where it is. */
+export function workingShots(shots: ShotState[], kinds: readonly WeaponKind[]) {
+  return shots.filter((shot) => {
+    const kind = findWeapon(shot.weapon)?.kind;
+    return shot.landed && kind !== undefined && kinds.includes(kind);
+  });
 }
 
 /** The weapons that roll, and those whose heads dig: the sandhogs dig as the diggers do, and are heard alike. */
