@@ -18,6 +18,8 @@ import { gameKey } from "../keys";
 import { playerColor } from "../colors";
 import AimBar from "../components/AimBar";
 import AimControl from "../components/AimControl";
+import ThumbStick from "../components/ThumbStick";
+import { useStickOn } from "../thumbStick";
 import FireControl from "../components/FireControl";
 import GearControl from "../components/GearControl";
 import ContactControl from "../components/ContactControl";
@@ -564,6 +566,26 @@ export default function Controller({
   const canAim = online && state?.phase === "playing" && aim !== null && energy > 0 && result === null;
   // While a guidance system that needs a target is chosen, a click or a tap on the field chooses that point
   const targeting: Targeting = { mark: markedAt, ...(canAim && needsTarget ? { onPoint: setTarget } : {}) };
+  // The thumb stick of a phone held sideways (#378), while the player can aim and the aim is sent. While a point of the
+  // field is chosen for a guidance system, it is out of the way of the taps
+  const stickOn = useStickOn();
+  const stickShown =
+    stickOn &&
+    canAim &&
+    !needsTarget &&
+    !defense &&
+    !offline &&
+    !amReady &&
+    !turnedBack &&
+    (turn ? myTurn : synchronous ? setting : true);
+  const stickStep = (steps: { angle?: number; power?: number }) => {
+    const aimed = aimNow.current;
+    if (!aimed) return;
+    changeAim({
+      ...(steps.angle ? { angle: Math.min(MAX_ANGLE, Math.max(MIN_ANGLE, aimed.angle + steps.angle)) } : {}),
+      ...(steps.power ? { power: Math.min(energy * 10, Math.max(MIN_POWER, aimed.power + steps.power)) } : {})
+    });
+  };
   // Whether the arrows move the tank instead of aiming: the Moving Control Panel of the original, opened with F
   const [moving, setMoving] = useState(false);
   const isMoving = moving && canMoveNow;
@@ -973,6 +995,7 @@ export default function Controller({
         {/* The standings of a round that is over are laid over the field: nothing under it moves */}
         <div className="online__field">
           {field?.(targeting)}
+          {stickShown && <ThumbStick onStep={stickStep} />}
           {/* The open inventory of an owner has the prompt of the Auto Defense turn itself */}
           {!result && energy > 0 && !(defending && inventoryOpen) && defenseNotice("field")}
           {notice !== null && (

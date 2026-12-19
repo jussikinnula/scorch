@@ -915,6 +915,64 @@ describe("the two pages of the controls on a phone held sideways (#325)", () => 
     const list = container.querySelector<HTMLElement>(".online__result .standings")!;
     expect(list.style.getPropertyValue("--players")).toBe("2");
   });
+
+  it("has a thumb stick on the field on one's own turn, which aims as the buttons do and sends the same aim (#378)", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    const { container, turnOf, sent, tell } = round();
+    const stick = () => container.querySelector<HTMLElement>(".online__field .stick");
+    const angle = () => screen.getByRole("status", { name: "Angle" }).textContent;
+    const power = () => screen.getByRole("status", { name: "Power value" }).textContent;
+    expect(stick()).not.toBeNull();
+    // Not for a screen reader: the buttons do the same
+    expect(stick()).toHaveAttribute("aria-hidden", "true");
+    stick()!.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
+    // Pushed all the way to the left for a second the turret turns left, and the power stays
+    fireEvent.pointerDown(stick()!, { pointerId: 1, clientX: 0, clientY: 50 });
+    act(() => void vi.advanceTimersByTime(1000));
+    fireEvent.pointerUp(stick()!, { pointerId: 1 });
+    // From 60 degrees to the right over the top: to the left
+    expect(angle()).toContain("←");
+    expect(power()).toBe("500");
+    // Let go, the aim stays and nothing is fired
+    act(() => void vi.advanceTimersByTime(500));
+    const after = angle();
+    act(() => void vi.advanceTimersByTime(500));
+    expect(angle()).toBe(after);
+    expect(sent.some((message) => message.type === "fire")).toBe(false);
+    // The aim is sent as from the buttons, no more often than one in AIM_INTERVAL
+    const aims = sent.filter((message) => message.type === "aim");
+    expect(aims.length).toBeGreaterThan(1);
+    expect(aims.length).toBeLessThanOrEqual(1000 / 50 + 2);
+    // Pushed up it gives more power
+    fireEvent.pointerDown(stick()!, { pointerId: 2, clientX: 50, clientY: 0 });
+    act(() => void vi.advanceTimersByTime(300));
+    fireEvent.pointerUp(stick()!, { pointerId: 2 });
+    expect(Number(power())).toBeGreaterThan(500);
+    // Not on the turn of another, and not while a point of the field is chosen for a guidance system
+    turnOf(1);
+    expect(stick()).toBeNull();
+    turnOf(0);
+    expect(stick()).not.toBeNull();
+    tell({
+      type: "weapons",
+      selected: "missile",
+      counts: { missile: 5, "ballistic-guidance": 1 },
+      parachutes: { deployed: true, threshold: 5 }
+    });
+    fireEvent.change(screen.getByRole("combobox", { name: "Guidance" }), { target: { value: "ballistic-guidance" } });
+    expect(stick()).toBeNull();
+  });
+
+  it("has no thumb stick once it is turned off in the menu of the game", () => {
+    onTestFinished(() => window.localStorage.clear());
+    const { container } = round();
+    fireEvent.click(screen.getByRole("button", { name: "System menu" }));
+    fireEvent.click(screen.getByRole("button", { name: "Thumb stick on" }));
+    expect(container.querySelector(".stick")).toBeNull();
+    cleanup();
+    expect(round().container.querySelector(".stick")).toBeNull();
+  });
 });
 
 describe("the name of the player in the bar of a round (#344)", () => {

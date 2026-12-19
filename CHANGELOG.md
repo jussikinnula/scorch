@@ -12,6 +12,13 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.134.0 – 2026-12-19
+
+### Added
+
+- On a phone held sideways, a thumb stick at the lower left of the field turns the turret and changes the power: the further and the longer it is pushed, the faster.
+- The System menu and the Settings page can turn the thumb stick off.
+
 ## 0.133.2 – 2026-12-19
 
 ### Changed
