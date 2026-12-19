@@ -12,7 +12,7 @@ const GROUND = 500;
 function seedOf(land: string, sky: Scenery["sky"] = "plain", mountain?: Scenery["mountain"]) {
   for (let seed = 1; seed < 5000; seed++) {
     const scenery = { sky, seed, mountain, ground: "earth" as const };
-    if (landOf(scenery) === land && plantTrees(scenery, WIDTH).length > 0) return seed;
+    if (landOf(scenery) === land && plantTrees(scenery, WIDTH).wanted > 0) return seed;
   }
   throw new Error(`no seed for ${land}`);
 }
@@ -79,14 +79,14 @@ describe("the trees of a round", () => {
   });
 
   it("are none in some rounds and a handful in most, fewer on a smaller field", () => {
-    const counts = Array.from({ length: 400 }, (_, seed) => plantTrees({ sky: "plain", seed }, WIDTH).length);
+    const counts = Array.from({ length: 400 }, (_, seed) => plantTrees({ sky: "plain", seed }, WIDTH).wanted);
     const none = counts.filter((count) => count === 0).length;
     expect(none).toBeGreaterThan(20);
     expect(none).toBeLessThan(160);
     expect(Math.max(...counts)).toBeLessThanOrEqual(10);
     const seed = seedOf("grass");
-    expect(plantTrees({ sky: "plain", seed }, WIDTH / 2).length).toBeLessThan(
-      plantTrees({ sky: "plain", seed }, WIDTH).length
+    expect(plantTrees({ sky: "plain", seed }, WIDTH / 2).wanted).toBeLessThan(
+      plantTrees({ sky: "plain", seed }, WIDTH).wanted
     );
   });
 
@@ -96,15 +96,17 @@ describe("the trees of a round", () => {
     for (const land of ["grass", "moss", "meadow", "earth", "limestone", "sand"] as const) {
       const seed = seedOf(land);
       const kinds = FLORA[land].kinds.map(([kind]) => kind);
-      for (const tree of plantTrees({ sky: "plain", seed }, WIDTH)) expect(kinds).toContain(tree.kind);
+      for (const tree of plantTrees({ sky: "plain", seed }, WIDTH).trees) expect(kinds).toContain(tree.kind);
     }
     expect(
-      plantTrees({ sky: "plain", seed: seedOf("mountain", "plain", "rock"), mountain: "rock" }, WIDTH).every(
+      plantTrees({ sky: "plain", seed: seedOf("mountain", "plain", "rock"), mountain: "rock" }, WIDTH).trees.every(
         (tree) => tree.kind === "fir"
       )
     ).toBe(true);
     expect(
-      plantTrees({ sky: "cavern", seed: seedOf("cavern", "cavern") }, WIDTH).every((tree) => tree.kind === "mushroom")
+      plantTrees({ sky: "cavern", seed: seedOf("cavern", "cavern") }, WIDTH).trees.every(
+        (tree) => tree.kind === "mushroom"
+      )
     ).toBe(true);
   });
 
@@ -139,6 +141,24 @@ describe("where a tree may stand", () => {
     // Ground this gentle is a slope the trees may stand on; only how high it is decides
     expect(siteTrees([treeAt(640, "fir")], field)).toEqual([]);
     expect(siteTrees([treeAt(100, "fir")], field)).toHaveLength(1);
+  });
+});
+
+describe("how many trees stand", () => {
+  it("as many as the round wants, where the first places the seed gives are taken by tanks, and no more", () => {
+    const seed = seedOf("grass");
+    const { wanted, trees } = plantTrees({ sky: "plain", seed }, WIDTH);
+    const open = followTrees(null, fieldOf(seed), noAction(), 0)!;
+    expect(open.trees.length).toBeLessThanOrEqual(wanted);
+    sessionStorage.clear();
+    const crowded = followTrees(
+      null,
+      fieldOf(seed, { tanks: [tankAt(trees[0].x), tankAt(trees[1].x)] }),
+      noAction(),
+      0
+    )!;
+    expect(crowded.trees.length).toBe(open.trees.length);
+    expect(crowded.trees.map((one) => one.tree.x)).not.toContain(trees[0].x);
   });
 });
 

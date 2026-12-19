@@ -19,6 +19,7 @@ import type { Action } from "./Field";
 import { clamp, rise } from "./fireFilm";
 import { dirtColor } from "./Scenery";
 import { SKY_LIGHT } from "./skyLight";
+import { FLAME_FILMS, FLAME_FRAMES, flamePicture } from "./flameFilm";
 import { drawFire, drawFireGlow, drawSoot, Fire, flameLevel, sootColor, Tongue } from "./wrecks";
 
 /** The lands, as the dirt of a round looks (Scenery.ts, materialDirt.ts): each has trees of its own. */
@@ -131,7 +132,7 @@ export const SHAPES: Record<TreeKind, { high: number; half: number; flex: number
   shrub: { high: 5, half: 5, flex: 0.6, snaps: false },
   palm: { high: 17, half: 8, flex: 1, snaps: true },
   cactus: { high: 11, half: 5, flex: 0, snaps: false },
-  fir: { high: 10, half: 4.5, flex: 0.4, snaps: true },
+  fir: { high: 13, half: 6, flex: 0.4, snaps: true },
   mushroom: { high: 5, half: 4, flex: 0, snaps: false }
 };
 
@@ -150,13 +151,22 @@ export interface Tree {
   rank: number;
 }
 
-/** The trees a round could have, from its seed alone and the width of the field: the same on every screen. */
-export function plantTrees(scenery: Pick<Scenery, "sky" | "mountain" | "seed">, width: number): Tree[] {
+/** How many places the seed gives for each tree a round wants, as some are where no tree may stand. */
+const SPARES = 3;
+
+/**
+ * The trees a round wants, and the places it could have them at, from its seed alone and the width of the field: the
+ * same on every screen. The first of the places where a tree may stand are taken (siteTrees).
+ */
+export function plantTrees(
+  scenery: Pick<Scenery, "sky" | "mountain" | "seed">,
+  width: number
+): { wanted: number; trees: Tree[] } {
   const flora = FLORA[landOf(scenery)];
   // A generator of its own, so that nothing else of the round changes with the trees
   const random = createRandom((scenery.seed ^ 0x7ee5) >>> 0);
-  if (random() < flora.none) return [];
-  const count = Math.max(
+  if (random() < flora.none) return { wanted: 0, trees: [] };
+  const wanted = Math.max(
     1,
     Math.floor(((flora.least + random() * (flora.most - flora.least + 1)) * width) / FIELD_WIDTH)
   );
@@ -177,6 +187,7 @@ export function plantTrees(scenery: Pick<Scenery, "sky" | "mountain" | "seed">, 
       seed: Math.floor(random() * 2 ** 30),
       rank: random()
     });
+  const count = wanted * SPARES;
   while (trees.length < count) {
     const x = random() * width;
     if (flora.groves && random() < 0.6) {
@@ -186,7 +197,7 @@ export function plantTrees(scenery: Pick<Scenery, "sky" | "mountain" | "seed">, 
         add(x + (k === 0 ? 0 : (random() < 0.5 ? -1 : 1) * (7 + random() * 10)));
     } else add(x);
   }
-  return trees;
+  return { wanted, trees };
 }
 
 /** How far from a tank, beyond half its width, no tree stands. */
@@ -210,7 +221,8 @@ const topAt = (field: Pick<FieldState, "terrain" | "height" | "scenery">, x: num
  */
 export function siteTrees(
   trees: readonly Tree[],
-  field: Pick<FieldState, "terrain" | "height" | "width" | "scenery" | "tanks">
+  field: Pick<FieldState, "terrain" | "height" | "width" | "scenery" | "tanks">,
+  wanted = Infinity
 ): { tree: Tree; base: number }[] {
   const tops = field.terrain.map((_, x) => topAt(field, x));
   const highest = Math.min(...tops);
@@ -218,6 +230,7 @@ export function siteTrees(
   const ceiling = hasCeiling(field);
   const sited: { tree: Tree; base: number }[] = [];
   for (const tree of trees) {
+    if (sited.length >= wanted) break;
     const { x } = tree;
     const shape = SHAPES[tree.kind];
     if (x < EDGE_ROOM || x > field.width - EDGE_ROOM || x >= tops.length) continue;
@@ -354,7 +367,8 @@ export function groveOf(field: FieldState, now: number): Grove | null {
   if (!field.scenery) return null;
   const { seed } = field.scenery;
   const before = kept(seed);
-  const trees = siteTrees(plantTrees(field.scenery, field.width), field).map(({ tree, base }): TreeNow => {
+  const { wanted, trees: places } = plantTrees(field.scenery, field.width);
+  const trees = siteTrees(places, field, wanted).map(({ tree, base }): TreeNow => {
     const was = before.get(tree.index);
     return {
       tree,
@@ -733,6 +747,8 @@ const PAINTERS: Record<TreeKind, Painter> = {
     context.fillRect(0, -right - 0.4, 2.6, 1.3);
   },
   fir(context, random, colour, burnt, leaves) {
+    // Drawn 10 high, and made a little larger, so that it is seen on a phone beside the rock
+    context.scale(1.3, 1.3);
     trunk(context, 0, 0.5, 0, -9.5, 1.1, 0.3, burnt ? CHAR : colour("#4a3628"));
     if (!leaves) return burnt ? stubs(context, random, -2, -8.5, 3, CHAR, 5) : undefined;
     const [light, dark, snow] = [colour("#356a48"), colour("#153826"), colour("#f2f6ff")];
@@ -819,7 +835,9 @@ function spriteOf(tree: Tree, look: Look, sky: Sky, scale: number) {
     context.rect(-half - MARGIN, -cut, 2 * half + 2 * MARGIN, cut + MARGIN + 2);
     context.clip();
   }
+  context.save();
   PAINTERS[tree.kind](context, createRandom(tree.seed), colour, burnt, !stump && !burnt);
+  context.restore();
   if (stump && !burnt) {
     // The pale wood where it broke
     context.fillStyle = colour("#d9c49a");
@@ -892,6 +910,7 @@ export function drawTrees(
   density: number
 ) {
   if (!grove || grove.trees.length === 0) return;
+  warmFlames();
   const sky = field.scenery?.sky ?? "plain";
   const scale = Math.max(0.5, Math.round(context.getTransform().a * 4) / 4) * 1.25;
   const soot = sootColor(sky);
@@ -954,6 +973,34 @@ export function drawTrees(
     if (one.flying) drawFlying(context, one, sky, scale, now, soft);
   }
   context.restore();
+}
+
+let warming = false;
+let warmed = 0;
+
+/**
+ * Makes the pictures of the flames beforehand, when the page has nothing else to do: several trees that catch fire at
+ * once would else make many of them in one frame, which a slow phone feels. They are those that wrecks burn with too.
+ */
+function warmFlames() {
+  const all = FLAME_FILMS * FLAME_FRAMES;
+  if (warming || warmed >= all || typeof window === "undefined") return;
+  warming = true;
+  const makeOne = () => {
+    flamePicture(Math.floor(warmed / FLAME_FRAMES), warmed % FLAME_FRAMES);
+    warmed++;
+  };
+  // Safari has no idle callbacks: there a few at a time between the frames
+  const idle = typeof window.requestIdleCallback === "function";
+  const work = (deadline?: IdleDeadline) => {
+    if (deadline) while (warmed < all && deadline.timeRemaining() > 4) makeOne();
+    else for (let k = 0; k < 2 && warmed < all; k++) makeOne();
+    if (warmed >= all) warming = false;
+    else if (idle) window.requestIdleCallback(work, { timeout: 2000 });
+    else window.setTimeout(work, 60);
+  };
+  if (idle) window.requestIdleCallback(work, { timeout: 2000 });
+  else window.setTimeout(work, 60);
 }
 
 /** Draws the part of a tree that flies off, until it is gone: it tumbles and falls, and fades. */
