@@ -2,7 +2,7 @@
 
 How the clients and the server talk to each other. The types of the messages and the limits are in [`shared/protocol.ts`](../shared/protocol.ts), which both sides import; this document tells how they are used and why.
 
-Status: implemented, protocol version 50 (`PROTOCOL_VERSION`): hotseat and online rooms, the lobby, playing again, returning after a lost connection, the playing field, the three ways of taking turns, the whole arsenal and the accessories, the shop, teams and the speech bubbles. The single player game uses no connection: it runs the rules of the server in the browser. What is still only planned is under "Later". Notes such as "added in version 21" tell when a part of the protocol came.
+Status: implemented, protocol version 51 (`PROTOCOL_VERSION`): hotseat and online rooms, spectators, the lobby, playing again, returning after a lost connection, the playing field, the three ways of taking turns, the whole arsenal and the accessories, the shop, teams and the speech bubbles. The single player game uses no connection: it runs the rules of the server in the browser. What is still only planned is under "Later". Notes such as "added in version 21" tell when a part of the protocol came.
 
 ## Principles
 
@@ -20,6 +20,7 @@ Status: implemented, protocol version 50 (`PROTOCOL_VERSION`): hotseat and onlin
 | Screen     | A TV, a laptop    | `#/screen/<room>`                            | The playing field, the QR code     |
 | Controller | A phone, a tablet | `#/join/<token>`, then `#/controller/<room>` | The controls of its own tank       |
 | Player     | Any (online)      | `#/play/<room>`                              | The playing field and the controls |
+| Spectator  | Any, often a TV   | `#/watch/<code>`                             | The playing field, nothing to do   |
 
 A connection has at most one role in one room at a time. The screen is the host of a hotseat room: it starts the game, changes the settings and removes players.
 
@@ -42,7 +43,7 @@ Six characters are 887 million codes, and a private online room is behind its co
 
 ```
 client                              server
-  │ ── /ws?protocol=50 ───────────────▶ │
+  │ ── /ws?protocol=51 ───────────────▶ │
   │ ◀──────── hello { protocol } ────── │
   │ ── ping ──────────────────────────▶ │   every 25 s
   │ ◀──────────────────────── pong ──── │
@@ -87,7 +88,7 @@ The affected player receives `energy` and field viewers receive updated tanks in
 
 A client and a server talk only if they have the same version of the protocol (`PROTOCOL_VERSION`). The two are deployed separately, and the previews of pull requests use the production server, so they do meet each other in different versions.
 
-- The client tells its version in the address it connects to: `/ws?protocol=<PROTOCOL_VERSION>`, e.g. `/ws?protocol=50`.
+- The client tells its version in the address it connects to: `/ws?protocol=<PROTOCOL_VERSION>`, e.g. `/ws?protocol=51`.
 - The server tells its version in the greeting: `hello { protocol }`.
 - **The server** greets a client of another version (or one that does not tell its version), so that the client learns the version of the server, and answers its pings. Everything else it sends is refused with the error `wrong-version`, and nothing is done. The version is checked before the message, so this is the answer even to what is not a message of the server's version at all; then the error has no `re`.
 - **The client** sends nothing before the greeting, and nothing at all if the version of the greeting is not its own. To the views this is the same as having no connection. The page tells which way it is: if the server is older, it is being updated, and the game goes on by itself when the server comes back with the right version; if the server is newer, the page is an old one and offers to reload itself.
@@ -199,6 +200,29 @@ player                                server
 - **Every player shows the field.** What goes to the screen of a hotseat room (`field`, `shots`, `explode`, `terrain`, the `aim` of the others, `say`) goes to every connected player of an online room. A player's own `aim` is not sent back to it. A player who returns gets the whole `field` as it is, with what a controller gets.
 - **When the host goes.** A host that leaves is replaced at once, and one that loses its connection after ten seconds (`HOST_GRACE`) unless it has come back: the player who has been in the room the longest becomes the host, one who is connected if there is one. The one who was the host stays a player.
 - **When players go.** The game goes on to its end with those who are left, also with one. When the last player leaves, the room is removed. A room that nobody is connected to is kept for five minutes, as a hotseat room without its screen.
+
+## Spectators
+
+Someone can watch a game without playing in it (issue 419; version 51 of the protocol): on a TV, a projector or another computer that is joined to an online game its players started on their phones, or beside the screen of a hotseat game. The page is `#/watch/<code>`, with the join code of the room.
+
+```
+spectator                           server                          everyone in the room
+  │ ── watch { token } ─────────────▶ │
+  │ ◀── watching { room } ─────────── │
+  │ ◀── room { state } ────────────── │ ── room { state } ────────────▶ │   spectators: 1
+  │ ◀── field { field } ───────────── │   when a game is on
+```
+
+- **The code is the permission.** Watching takes the same code as joining, in any phase and in a room of either mode. Whoever has the code can already join the room before its game, so watching with it shows nothing that the room keeps from those who know the code. A private room stays private: it is never in the list, also not while its game is on. A code that is not of a room is answered `bad-token` and counted among the wrong codes of the address, as for `join`.
+- **What a spectator is sent** is what the screen of a hotseat room is sent: the state of the room whenever it changes, the field at the start of each round and when it starts watching, and everything that happens on the field (`shots`, `explode`, `terrain`, `aim`, `say`, `beam`, `burn`, `roundOver`). That is also what every player of an online room is sent. It is not sent the code, the host key or any player key, nor what only a player is told (`weapons`, `energy`, `reload`, its own `aim`). The page knows the code from its address, and shows the QR code of joining in the lobby.
+- **A spectator cannot do anything in the game.** It is not a player and not the host: every message of a player or of the host (`aim`, `fire`, `buy`, `say`, `start`, `kick`, `settings`, `massKill` and the rest) is refused with `not-allowed`, also those of the host of a hotseat room, whose screen has no player either. Messages that give a connection a role (`join`, `create`, `host`, `resume`, `rejoin`) work as for any connection, and the spectator then stops watching. It takes no place of a player, is not a tank, starts no full room, and nobody waits for it: not a turn, not the shop, not the time to play again.
+- **The players are told** how many watch: `spectators` of the state of the room (optional in the type: a state without it has none).
+- **There is no key.** After a reload or a lost connection the page sends `watch` again with the code. Watching again on the same connection is still one spectator. A spectator that loses its connection is gone at once; nothing waits for it.
+- **`leave`** stops watching, with no answer. The page sends it when it is left for another page, as the connection is that of the whole app.
+- **A connection has one role.** A player or a screen that sends `watch` stops being it, as after a lost connection, and becomes a spectator.
+- **Spectators do not keep a room.** A hotseat room without its screen, and an online room that none of its players is connected to, is removed as before; its spectators are then told `no-room`.
+- **A room has at most `MAX_SPECTATORS` (10) spectators**, a value of our own; one more is answered `room-full`. In a round of two tanks of the live mode that fire every three seconds, a spectator was sent about 3 kB a second, 13 kB of it the field at first (measured on the development server, December 2026). The spectators of a room cost the server what as many players of an online room do: each message is sent to each of them.
+- **No delay.** What a spectator sees is what every player of an online room sees, at the same time, so there is nothing to hide from it.
 
 ## Playing
 
@@ -499,7 +523,7 @@ When the server refuses something, it answers `error { code, re }`, where `re` i
 | `too-many-codes` | The address has given too many codes that are not of a room lately; it can try again later.                                                                                                                                                                         |
 | `no-room`        | There is no such room (any more).                                                                                                                                                                                                                                   |
 | `no-session`     | The key does not open the room.                                                                                                                                                                                                                                     |
-| `room-full`      | The room has its maximum number of players.                                                                                                                                                                                                                         |
+| `room-full`      | The room has its maximum number of players, or of spectators (`watch`).                                                                                                                                                                                             |
 | `busy`           | The server has as many games as it takes: in all (200), online (50), or from this address (5, of which one online).                                                                                                                                                 |
 | `bad-name`       | Not sent yet: kept for a word filter of names.                                                                                                                                                                                                                      |
 | `not-allowed`    | The client is not in a room, or its role may not do this.                                                                                                                                                                                                           |

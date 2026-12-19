@@ -207,6 +207,18 @@ export default function Play({
                     ? "This game is also listed under Online games."
                     : "This game is private: only those who have the link or the code can join."}
                 </p>
+                {/* A TV, a projector or another screen can show the game to those in the room without playing in it,
+                    also after it has started (issue 419) */}
+                {token && (
+                  <p className="note play__watch">
+                    Show the game on a big screen: open{" "}
+                    <a href={toUrl({ view: "watch", token })} target="_blank" rel="noreferrer">
+                      {toUrl({ view: "watch", token })}
+                    </a>{" "}
+                    there, or join with the code and choose Watch the game.
+                    {state.spectators ? ` ${state.spectators} watching.` : ""}
+                  </p>
+                )}
               </div>
             )}
             <SettingsSummary settings={state.settings} />

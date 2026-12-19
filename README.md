@@ -4,10 +4,11 @@ An artillery game in the browser, after the original Scorched Earth 1.5: tanks o
 
 ![A hotseat game on the big screen](docs/screenshots/hotseat-round.jpg)
 
-## Three ways to play
+## Three ways to play, and watching
 
 - **Hotseat**: one big screen (a TV, a laptop, a projector) shows the field, and 2 to 10 players join with their phones by scanning its QR code or typing its six-character code on the front page. The phones are the controllers. The big screen can be cast to a TV with Chromecast or Google TV (see "Casting the big screen to a TV").
 - **Online**: everyone plays on a device of their own, which shows both the field and the controls. A game is public (in the list of online games) or private (joined with its link or code).
+- **Watching**: a TV, a projector or another device can watch a hotseat or online game without playing in it, also one that has already started: open the link of watching from the lobby of an online game, or join with the code and choose Watch the game. It shows the field as the big screen of a hotseat game does, with its own sound and full screen.
 - **Single player**: against computer tanks, from Moron to Cyborg as in the original. It runs in the browser alone, with no connection to the server.
 - **Tutorial**: seven short missions that teach how to aim, fire and correct a shot, shop, drive with fuel and use a shield, and end with a first battle against a computer tank: Learn to play on the front page. It runs in the browser alone, as single player does.
 
