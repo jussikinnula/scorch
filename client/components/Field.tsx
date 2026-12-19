@@ -84,7 +84,7 @@ import { followSkyWind, SkyWindFollow } from "./skyWind";
 import { drawCases, drawProjectile, Flights, followFlights, isPictured, noFlights, pictureSize } from "./projectiles";
 import { drawParachute, followParachutes, noParachutes, PARACHUTE_HEIGHT, Parachutes, poseOf } from "./parachute";
 import { drawThinClouds, hasThinClouds } from "./thinClouds";
-import { drawRainCloud, NO_RAIN, RainTrial, rainsIn, rainWeather } from "./rainCloud";
+import { drawRainCloud, NO_RAIN, RainTrial } from "./rainCloud";
 import { drawWreckSnow, followNewSnow, NewSnow } from "./newSnow";
 import { drawSnowClouds, hasSnowClouds, SNOW_CLOUD_DEPTH, SnowClouds } from "./snowCloud";
 import { drawFlakes, snowsIn, snowWeather, WeatherAgo } from "./snowfall";
@@ -2692,10 +2692,9 @@ export default function Field({
       const land = background.current!.land;
       // The fair weather clouds are gone when those that bring snow are there
       const fair = snowing ? Math.max(0, 1 - snowing.cover * 2.5) : 1;
-      // A small rain cloud now and then in some rounds on a day sky, and its rainbow
-      const raining =
-        trial?.rain?.weather?.(Date.now() / 1000) ??
-        (rainsIn(field.scenery) ? rainWeather(field.scenery!.seed, Date.now() / 1000) : NO_RAIN);
+      // A small rain cloud now and then on a day sky, and its rainbow: only on the trial page (issue 388) until its
+      // look is chosen, when the rounds of rainsIn get the weather of rainWeather
+      const raining = trial?.rain?.weather?.(Date.now() / 1000) ?? NO_RAIN;
       const showery = raining.cloud > 0 && !snowing;
       if (cloudy && land && (fair > 0 || showery)) {
         // The clouds over the sky, and the land again over them, only as far down as the clouds reach
