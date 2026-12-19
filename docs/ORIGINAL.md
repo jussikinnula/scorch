@@ -265,6 +265,10 @@ SCORCH sells the part of a bundle that still fits under 99 for a fifth more per 
 
 **Not measured.** After the final scores the original asks whether to play again, and a new game is then played by the same players with the same settings, from the start: the money of the start, no weapons and no wins. On one computer everyone is there to answer. SCORCH keeps that for a hotseat game (issue 263), and what follows is ours, because the players of a hotseat game each have a phone and some of them may want to go home: each phone has Play again for 30 seconds (`AGAIN_TIME`), which the big screen counts down too; the next game starts with those who chose, when the time is out or when everyone has chosen; those who did not choose are taken from the room; with fewer than two the room goes back to its lobby, where others can join. The next game starts fresh, as in the original: nothing of the last one is kept but the settings and the room. The big screen's New game takes everyone to the lobby at once, as before. An online game goes back to its lobby by its host, and single player asks only its one player.
 
+## Watching a game
+
+**Not in the original**, which is played at one computer. The spectator mode (issue 419) is our own: a device watches with the code of the room, sees what the big screen of a hotseat game sees, with no delay, and a room has at most ten spectators (`MAX_SPECTATORS`, a value of our own).
+
 ## Equipment
 
 The prices are per bundle. The arms level is the lowest Arms Level setting with which the item can be bought.

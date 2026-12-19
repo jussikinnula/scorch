@@ -27,6 +27,11 @@ export type Route =
   | { view: "screen"; room: string }
   /** Joining a game, opened by the QR code, a link or a code typed on the front page. The token is the code of the room. */
   | { view: "join"; token: string }
+  /**
+   * Watching a game without playing in it, e.g. on a TV (issue 419): the playing field as the big screen of a hotseat
+   * game shows it, with nothing to press in the game. The token is the code of the room, as for joining.
+   */
+  | { view: "watch"; token: string }
   /** A controller of a hotseat game, after joining. */
   | { view: "controller"; room: string }
   /** An online player: the playing field and the controls on the same device. */
@@ -54,7 +59,7 @@ export function parseRoute(hash: string): Route {
   }
   if (rest.length === 0 && id !== undefined && ID.test(id)) {
     if (view === "screen" || view === "controller" || view === "play") return { view, room: id };
-    if (view === "join") return { view, token: id };
+    if (view === "join" || view === "watch") return { view, token: id };
   }
   return { view: "home" };
 }
@@ -71,7 +76,7 @@ export function toHash(route: Route): string {
   if (route.view === "online") return "#/online";
   if (route.view === "new") return "#/online/new";
   if (route.view === "hotseat") return "#/hotseat";
-  return `#/${route.view}/${route.view === "join" ? route.token : route.room}`;
+  return `#/${route.view}/${route.view === "join" || route.view === "watch" ? route.token : route.room}`;
 }
 
 /** The whole address of a route of this site, e.g. for a QR code. */

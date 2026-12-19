@@ -21,6 +21,7 @@ describe("the routes", () => {
     expect(parseRoute("#/play/abc")).toEqual({ view: "play", room: "abc" });
     expect(parseRoute("#/controller/abc")).toEqual({ view: "controller", room: "abc" });
     expect(parseRoute("#/join/t0k-en_")).toEqual({ view: "join", token: "t0k-en_" });
+    expect(parseRoute("#/watch/abcdef")).toEqual({ view: "watch", token: "abcdef" });
   });
 
   it("fall back to the front page", () => {
@@ -93,7 +94,8 @@ describe("the routes", () => {
       { view: "screen", room: "abc" },
       { view: "play", room: "abc" },
       { view: "controller", room: "abc" },
-      { view: "join", token: "xyz" }
+      { view: "join", token: "xyz" },
+      { view: "watch", token: "xyz" }
     ];
     for (const route of routes) expect(parseRoute(toHash(route))).toEqual(route);
   });

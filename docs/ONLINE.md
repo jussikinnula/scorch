@@ -113,6 +113,6 @@ Each step was merged and tried on its own, and hotseat kept working after each.
 These were open when online was designed. What they are now:
 
 1. **Is the shop time the same online?** Sixty seconds is short among friends in one room and long among strangers. For now it is the same, 60 seconds (`SHOP_TIME`).
-2. **Can a public room be watched** without playing? Not yet: a spectator mode is #419. The list shows only rooms in their lobby.
+2. **Can a public room be watched** without playing? **Decided** (#419): any room, public or private, can be watched with its code, at `#/watch/<code>`, also in the middle of a game (PROTOCOL.md, "Spectators"). The list still shows only rooms in their lobby, to join: a game in progress is not listed to watch.
 3. **Which words does the filter refuse**, and in which languages? Open, as the filter is not built (step 6; see also #417).
 4. ~~**The free plan of Render sleeps**~~ **Decided:** the backend is on the Starter plan of Render, which is always on, so the list of public games is not emptied by a sleeping server. The ads pay for it (#174, README.md "Ads").

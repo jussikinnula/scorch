@@ -28,6 +28,7 @@ import Symbols from "./views/Symbols";
 import Online from "./views/Online";
 import Play from "./views/Play";
 import Screen from "./views/Screen";
+import Watch from "./views/Watch";
 
 const Solo = lazy(() => import("./views/Solo"));
 
@@ -134,6 +135,7 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
           <Screen key={route.room} api={api} room={route.room} playerTesting={playerTesting} />
         )}
         {route.view === "join" && <Join key={route.token} api={api} token={route.token} />}
+        {route.view === "watch" && <Watch key={route.token} api={api} token={route.token} />}
         {route.view === "controller" && <Controller key={route.room} api={api} room={route.room} />}
         {route.view === "play" && <Play key={route.room} api={api} room={route.room} />}
       </main>
