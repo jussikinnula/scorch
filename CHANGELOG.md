@@ -12,6 +12,19 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.130.1 – 2026-12-19
+
+### Changed
+
+- Work under the hood: a local build of the game now runs from any folder. Nothing new to see.
+
+## 0.130.0 – 2026-12-19
+
+### Added
+
+- Learn to play on the front page: a tutorial of seven short missions that teach how to aim and fire, correct a shot for a hill and the wind, shop, drive with fuel and raise a shield, and end with a first battle against a computer tank.
+- Each mission tells what went wrong with a missed shot and how to correct it, and the front page tells how many missions this device has done.
+
 ## 0.129.2 – 2026-12-18
 
 ### Changed
