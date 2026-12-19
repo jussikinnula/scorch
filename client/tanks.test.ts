@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { TANK_TYPES, TankType } from "../shared/protocol";
 import { TANK_HEIGHT, TANK_WIDTHS } from "../shared/sim/field";
 import { MIDDLE_BARREL, SIDE_BARRELS } from "../shared/sim/shots";
-import { around, bodyFacing, Circle, inside, lightPart, planFacing, rounded, TANK_PLANS } from "./tanks";
+import { around, bodyFacing, Circle, inside, lightPart, planFacing, rounded, TANK_PLANS, TANK_SHAPES } from "./tanks";
 
 describe("lightPart", () => {
   it("is a lighter, solid shade of the colour", () => {
@@ -64,6 +64,26 @@ describe("what the tanks run on", () => {
     // A track at the back and a wheel at the front
     expect(ground("halftrack").match(/o+/g)).toHaveLength(2);
     expect(ground("halftrack").indexOf("o")).toBeLessThan(TANK_WIDTHS.halftrack / 4);
+  });
+
+  it("has its wheels spaced evenly, none over another", () => {
+    // The wheels of a track, or those of the car; the front wheel of the half-track is apart from its track
+    const rows: [TankType, Circle[]][] = [
+      ["tank", TANK_SHAPES.tank.wheels],
+      ["heavy", TANK_SHAPES.heavy.wheels],
+      ["car", TANK_SHAPES.car.wheels],
+      ["halftrack", TANK_SHAPES.halftrack.wheels.slice(0, -1)],
+      ["triple", TANK_SHAPES.triple.wheels]
+    ];
+    for (const [type, wheels] of rows) {
+      const step = wheels[1][0] - wheels[0][0];
+      for (let i = 1; i < wheels.length; i++) {
+        const [x, , r] = wheels[i];
+        const [before, , rBefore] = wheels[i - 1];
+        expect(x - before, `${type} ${i}`).toBeCloseTo(step, 6);
+        expect(r + rBefore, `${type} ${i}`).toBeLessThan(step);
+      }
+    }
   });
 });
 

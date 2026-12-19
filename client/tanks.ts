@@ -105,28 +105,23 @@ const skirt = (top: number) =>
     [28, 12, 0.4]
   ]);
 const row = (xs: number[], y: number, r: number) => xs.map((x): Circle => [x, y, r]);
+/** `count` points spaced evenly between `from` and `to`, which are not among them: a step apart, as the ends are. */
+const spaced = (from: number, to: number, count: number) =>
+  Array.from({ length: count }, (_, i) => from + ((to - from) * (i + 1)) / (count + 1));
 
-// The wheels of the types that have them, from the back to the front: of a track, the idler or the sprocket first and last
-const MEDIUM: Circle[] = [[1.8, 9.4, 1.25], ...row([4.45, 9.3, 14.15, 19.0, 23.85], 9.2, 1.95), [26.3, 9.5, 1.2]];
-const HEAVY: Circle[] = [
-  [2.0, 8.9, 1.35],
-  ...row([4.6, 7.6, 10.6, 13.6, 16.6, 19.6, 22.6, 25.6, 28.6], 9.45, 1.75),
-  [31.7, 8.5, 1.5]
-];
-const CAR: Circle[] = [
-  [4.6, 9.1, 2.9],
-  [13.6, 9.7, 2.3],
-  [20.4, 9.7, 2.3],
-  [29.4, 9.1, 2.9]
-];
-// The idler, six interleaved road wheels and the sprocket of the track; then the front wheel
+// The wheels of the types that have them, from the back to the front: of a track, the idler or the sprocket first and
+// last. Their middles are spaced evenly, the ends included, and they do not overlap, so that they read as a row
+const MEDIUM: Circle[] = [[1.8, 9.4, 1.25], ...row(spaced(1.8, 26.3, 5), 9.2, 1.95), [26.3, 9.5, 1.2]];
+const HEAVY: Circle[] = [[2.0, 8.9, 1.35], ...row(spaced(2.0, 31.7, 6), 9.3, 1.9), [31.7, 8.5, 1.5]];
+const CAR: Circle[] = [[4.6, 9.1, 2.9], ...row(spaced(4.6, 29.4, 2), 9.7, 2.3), [29.4, 9.1, 2.9]];
+// The idler, the road wheels and the sprocket of the track; then the front wheel
 const HALF: Circle[] = [
   [1.8, 9.2, 1.25],
-  ...row([4.2, 6.5, 8.8, 11.1, 13.4, 15.7], 9.75, 1.55),
+  ...row(spaced(1.8, 18.4, 4), 9.75, 1.45),
   [18.4, 8.8, 1.35],
   [25.0, 9.8, 2.2]
 ];
-const ANTI_AIR: Circle[] = [[1.6, 9.3, 1.2], ...row([4.4, 8.4, 12.4, 16.4, 20.4, 24.4], 9.8, 1.45), [26.6, 9.6, 1.05]];
+const ANTI_AIR: Circle[] = [[1.6, 9.3, 1.2], ...row(spaced(1.6, 26.6, 6), 9.8, 1.45), [26.6, 9.6, 1.05]];
 
 /**
  * The shapes of the tanks (issue 390), each drawn after a tank of the real world that it is most like, in the box
@@ -165,7 +160,7 @@ export const TANK_SHAPES: Record<TankType, TankShape> = {
     wheels: MEDIUM,
     turret: { from: 6.4, to: 18.6, top: 4.7 }
   },
-  // After a heavy tank with a long turret and interleaved road wheels (the Tiger II)
+  // After a heavy tank with a long turret (the Tiger II); its interleaved road wheels are drawn as one even row
   heavy: {
     body: [
       rounded([

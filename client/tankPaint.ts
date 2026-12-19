@@ -374,10 +374,8 @@ const PARTS: Record<TankType, (s: Sheet) => void> = {
   heavy(s) {
     const wheels = TANK_SHAPES.heavy.wheels;
     track(s, wheels, 0.8);
-    // Steel road wheels, interleaved: every other one further out; the idler at the back, the sprocket at the front
-    const road = wheels.slice(1, -1);
-    road.forEach((wheel, i) => i % 2 === 1 && roadWheel(s, wheel, false, -0.2));
-    road.forEach((wheel, i) => i % 2 === 0 && roadWheel(s, wheel, false, 0.4));
+    // Steel road wheels, the idler at the back and the sprocket at the front
+    for (const wheel of wheels.slice(1, -1)) roadWheel(s, wheel, false, 0.2);
     spokedWheel(s, wheels[0], 8);
     sprocket(s, wheels[wheels.length - 1]);
     flat(
@@ -570,12 +568,10 @@ const PARTS: Record<TankType, (s: Sheet) => void> = {
     });
   },
   halftrack(s) {
-    // The track: the idler, interleaved road wheels and the sprocket; and the front wheel, which steers
+    // The track: the idler, the road wheels and the sprocket; and the front wheel, which steers
     const wheels = TANK_SHAPES.halftrack.wheels;
     track(s, wheels.slice(0, -1), 0.7);
-    const road = wheels.slice(1, -2);
-    road.forEach((wheel, i) => i % 2 === 1 && roadWheel(s, wheel, false, -0.2));
-    road.forEach((wheel, i) => i % 2 === 0 && roadWheel(s, wheel, false, 0.4));
+    for (const wheel of wheels.slice(1, -2)) roadWheel(s, wheel, false, 0.2);
     spokedWheel(s, wheels[0], 6);
     sprocket(s, wheels[wheels.length - 2]);
     roadWheel(s, wheels[wheels.length - 1], true, 0);
