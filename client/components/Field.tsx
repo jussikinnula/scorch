@@ -58,6 +58,7 @@ import {
 } from "./wrecks";
 import { auroraOf, drawAurora, drawAuroraHaze } from "./aurora";
 import { drawSkyMotion } from "./skyBodies";
+import { drawEncounters } from "./encounters";
 import {
   Box,
   CROSS_TAIL,
@@ -2725,6 +2726,8 @@ export default function Field({
       if (snowing) context.globalAlpha = 1 - snowing.cover;
       drawAurora(context, field, Date.now(), soft, layout);
       drawSkyMotion(context, field, Date.now(), 1 / layout.scale, soft);
+      // Now and then a small surprise: a cyclist across the full moon, a jet high in a day sky (issue 389)
+      drawEncounters(context, field, Date.now(), soft, blown.wind);
       context.globalAlpha = 1;
       if (snowing && snowing.cover > 0 && hasSnowClouds(field.scenery?.sky)) {
         context.save();
