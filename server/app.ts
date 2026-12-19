@@ -1,6 +1,5 @@
 import express, { json } from "express";
 import { createServer } from "http";
-import path from "path";
 import cors from "cors";
 import * as Sentry from "@sentry/node";
 
@@ -35,9 +34,10 @@ export function createApp(options: AppOptions = {}) {
     // Server static files
     app.use(express.static(frontend, { index: false }));
 
-    // SPA controller (e.g. serve index.html for all unknown paths)
+    // SPA controller (e.g. serve index.html for all unknown paths). With a root only the part under it is
+    // checked for dotfiles, so that a checkout under a dot-folder such as .claude/worktrees works too (#424).
     app.use((req, res) => {
-      res.sendFile(path.join(frontend, "index.html"));
+      res.sendFile("index.html", { root: frontend });
     });
   }
 

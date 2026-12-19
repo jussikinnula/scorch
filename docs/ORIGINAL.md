@@ -231,6 +231,10 @@ From the manual (`SCORCH.DOC`, "Controls available"), with the playing field in 
 
 SCORCH (`client/keys.ts`) has the arrows, Page Up and Page Down, Tab and Shift-Tab, the space bar and Enter, `b`, `g`, `-` (the contact trigger, which SCORCH arms for the next shot only, as it does the guidance), `p` (the parachutes deployed or passive), `i` (its Inventory), `s` and `e` (the next of the shields the player has, and engaging it), `r` (retreating, with a question first), F1 (its System Menu) and `f` with the arrows until `f` or Escape, as in the original; A and D move the tank at any time as well, which is our own. `t` opens the Inventory too, which stands for the Tank Control Panel; `u` tells the round, the rounds left and the walls in effect over the field for a moment; and `k` answers "No kibitzing, please." the same way. Shift makes the power change by one instead of five; Alt is left out, because with the arrows it goes back and forward in a browser. Left out on purpose: the numbers `0`–`9`, because the name and the energy of every tank are on the field all the time, and Alt-S, which a browser keeps for itself.
 
+**The thumb stick of a phone held sideways is our own** (#378, `client/thumbStick.ts`): the original has no stick on a screen, only the keys, the mouse and a joystick. Its speeds are our own too: the turret from 4 to 90 degrees a second and the power from 20 to 500 a second, past a dead zone of a quarter of its reach. Between the two the speed grows with how far it is pushed times how long it has been held, up to 1.5 seconds. A push out of the dead zone is one step at once, so that a short push is one degree or one unit of power.
+
+The original also plays with a joystick and a mouse. SCORCH's game controllers (issue 428) do not follow its joystick: they are a choice of our own for the controllers of our time, an Xbox or a PlayStation controller, whose buttons press the keys above (`client/gamepad.ts`; PLAN.md, "Game controllers"). Which control does what was chosen by playing with a controller. The repeat of a held control, the dead zone of the sticks, how fast a stick aims and how far it scrolls a page are values of our own, near the repeat of a keyboard.
+
 Retreating (`retreat` in `server/rooms.ts`) is as the manual tells it: the tank is out of the round and blows up, nobody is paid for it, and it does not cost what destroying one's own tank does. What the explosion does to those near it was not measured: in SCORCH it is the explosion of any destroyed tank, in the name of the one who retreated. With classic turns a player retreats on its own turn before the shot; with live turns at any time. There is no helicopter.
 
 Of the System Menu of the original SCORCH has Clear Screen, which wipes the traces off the field of the device it is chosen on, and Mass Kill for the host of the room: every tank that is left is destroyed, and what the last one would have got for surviving is shared evenly between them, rounded down, with no win of the round for anyone. That the share is of that reward is our reading of the manual ("shares what was left to win"); it was not measured.
@@ -264,6 +268,10 @@ SCORCH sells the part of a bundle that still fits under 99 for a fifth more per 
 ## After a game
 
 **Not measured.** After the final scores the original asks whether to play again, and a new game is then played by the same players with the same settings, from the start: the money of the start, no weapons and no wins. On one computer everyone is there to answer. SCORCH keeps that for a hotseat game (issue 263), and what follows is ours, because the players of a hotseat game each have a phone and some of them may want to go home: each phone has Play again for 30 seconds (`AGAIN_TIME`), which the big screen counts down too; the next game starts with those who chose, when the time is out or when everyone has chosen; those who did not choose are taken from the room; with fewer than two the room goes back to its lobby, where others can join. The next game starts fresh, as in the original: nothing of the last one is kept but the settings and the room. The big screen's New game takes everyone to the lobby at once, as before. An online game goes back to its lobby by its host, and single player asks only its one player.
+
+## Watching a game
+
+**Not in the original**, which is played at one computer. The spectator mode (issue 419) is our own: a device watches with the code of the room, sees what the big screen of a hotseat game sees, with no delay, and a room has at most ten spectators (`MAX_SPECTATORS`, a value of our own).
 
 ## Equipment
 
@@ -781,6 +789,10 @@ Snow falls on the mountains of snow and ice, which is our own (issue 387, chosen
 - With `prefers-reduced-motion` about a fifth as many flakes sink at 0.4 of their speed, without swing or gusts.
 - **Frame rate**, measured with the game's own field and seven tanks in headless Chromium without a GPU, with Nukes, Funky Bombs and Death's Heads one after another, without snow in brackets: 48 to 51 frames a second in medium snow, 43 to 44 in heavy snow and 44 to 45 in a snowstorm on a phone-sized canvas (2532x1170) with the processor slowed four times (50), and 59, 54 to 56 and 58 at 4K (58).
 
+### A close-up of the field
+
+The original shows the whole field only, and has nothing to compare with here. The close-up of a tall phone held upright (issues 368, 379 and 380) is our own, with values of our own: a pixel of the field is 10/7 of a pixel of the page in it (`CLOSE_UP_SCALE`), so that a tank is 40 pixels wide; it has the point it shows in the middle across and at 62 % of its height (`CLOSE_UP_LOW`), and nothing beside the field at its edges; it is drawn only where it has 100 pixels of height (`CLOSE_UP_LEAST`), on a screen of at least 701 pixels; and it follows a shot, and stays where the shot was last seen on the field for 1.5 s (`SHOT_HOLD`). It only shows larger what the field shows, and never where a shot will land. The tanks in it have no names and no bars of energy: the field above it has them.
+
 ### The shop and its icons
 
 Read from screenshots of the shop in 640x480, with a million of cash so that everything is offered (`shopi.py`, `shopi2.py` and `icons.py` in the scratch of the measurement).
@@ -806,6 +818,8 @@ Measured with Trace Paths on and no wind, a Digger and a Napalm fired at 60 degr
 - The warheads that a MIRV or a Death's Head throws on when it hits before it has split leave traces in the colour of the tank ("A MIRV that hits before it has split").
 
 SCORCH is told where a projectile is every three steps of its flight, so it draws the trace as a thin line through those places (`traceLook` in `client/components/Field.tsx`). The server tells what has landed and digs, rolls, spills or pours with `landed`, and its path is not traced: the trace ends at the last place it was told at in the air, and its line no longer reaches to where the projectile is drawn (`tracePoints`), so a roller does not drag it along the ground. The bombs of a Funky Bomb have their pale blue traces, which stay until the last of their explosions is over (`sweepPartTraces`), or until the last ball starts (`dropPartTraces`), as measured. The balls of the bombs do not blow away the traces of the bombs, which reach where the bombs came down, and the explosions do not pulse: they burn, each with smoke in one of four hues of our own ("The look of the explosions").
+
+The original draws its traces in solid palette colours, as VGA had no other. SCORCH lets the field show through them (issue 438): the trace of the newest shot is solid, as it is the one the next aim is corrected by, and the older ones are drawn at 65 % (`TRACE_ALPHA`), so that on a busy field they no longer cover the land, the sky and each other, while the colour of each tank is still told apart on every sky. A trace is stroked as one line, so where it crosses itself it is no darker. The trail of a Smoke Tracer is a trace as any other and follows the same rule. The pale blue traces of the bombs that a Funky Bomb throws stay solid, as they are gone in a moment. The level and the newest being solid are our own.
 
 ### Walls
 

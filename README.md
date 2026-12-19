@@ -4,11 +4,13 @@ An artillery game in the browser, after the original Scorched Earth 1.5: tanks o
 
 ![A hotseat game on the big screen](docs/screenshots/hotseat-round.jpg)
 
-## Three ways to play
+## Three ways to play, and watching
 
 - **Hotseat**: one big screen (a TV, a laptop, a projector) shows the field, and 2 to 10 players join with their phones by scanning its QR code or typing its six-character code on the front page. The phones are the controllers. The big screen can be cast to a TV with Chromecast or Google TV (see "Casting the big screen to a TV").
 - **Online**: everyone plays on a device of their own, which shows both the field and the controls. A game is public (in the list of online games) or private (joined with its link or code).
+- **Watching**: a TV, a projector or another device can watch a hotseat or online game without playing in it, also one that has already started: open the link of watching from the lobby of an online game, or join with the code and choose Watch the game. It shows the field as the big screen of a hotseat game does, with its own sound and full screen.
 - **Single player**: against computer tanks, from Moron to Cyborg as in the original. It runs in the browser alone, with no connection to the server.
+- **Tutorial**: seven short missions that teach how to aim, fire and correct a shot, shop, drive with fuel and use a shield, and end with a first battle against a computer tank: Learn to play on the front page. It runs in the browser alone, as single player does.
 
 | Hotseat lobby                                                      | Hotseat phone                                                  | Online on a phone held sideways                                 |
 | ------------------------------------------------------------------ | -------------------------------------------------------------- | --------------------------------------------------------------- |
@@ -22,11 +24,11 @@ In every way of playing the turns go one at a time (classic), all at once with a
 
 What is not in the game, on purpose: computer players in hotseat and online games (only single player has them), accounts, and saving a game. What is still to be done is in the [issues](https://github.com/jussikinnula/scorch/issues); those labelled `1.0.0` are what is left for the first release for everyone.
 
-The settings of a device (the music, the effects, the volume, the day or night look and the quality of the graphics) are on the Settings page of the front page and in the System menu of a game, which are the same settings. The quality of the graphics is Auto (the default, which steps down by itself on a slow device), Performance, Balanced or Ultra.
+The settings of a device (the music, the effects, the volume, the day or night look, the quality of the graphics and the thumb stick of a phone held sideways) are on the Settings page of the front page and in the System menu of a game, which are the same settings. The quality of the graphics is Auto (the default, which steps down by itself on a slow device), Performance, Balanced or Ultra.
+
+A game controller (an Xbox One or Series or a PlayStation 4 or 5 controller, or any the browser reads with its standard mapping) plays single player and online games as the keyboard does, and goes through the menus of every page, also on the big screen of a hotseat game: the right stick aims and sets the power and the D-pad does it a step at a time, the left stick moves the tank, RT fires, LT engages the shield, the bumpers change the weapon, A opens the inventory and Menu the System menu. In the menus the left stick and the D-pad go from one control to the next, A chooses, B goes back and the right stick scrolls. The Settings page lists every button, named as on the controller that is connected.
 
 Weapons on the front page is a reference of every weapon and accessory, grouped by what they do: what each does, its numbers from the game itself, and a short scene of the real game where a tank uses it. In the shop, the name of an item opens its entry over the shop.
-
-<!-- To be added when it is ready: the tutorial (#414). -->
 
 ## Running it
 
@@ -90,9 +92,11 @@ To try a hotseat game with phones, see "Trying it with phones" below. The screen
 | `CHANGELOG.md` | What changed in each version. The game shows it on the page "What's new" (`#/changelog`); how the version is chosen is at its top   |
 | `tools`        | Scripts that are not part of the game: measuring the original game, making the icon and the preview picture, the screenshots        |
 
-The frontend is a static site in GitHub Pages, which cannot serve the same page for every path. That is why the view is in the hash of the address (`client/routes.ts`): `#/hotseat` (setting up a hotseat game), `#/screen/<room>` (its big screen), `#/join/<token>` (where its QR code leads), `#/controller/<room>` (a phone), `#/online` (the list of online games), `#/online/new`, `#/play/<room>` (an online game), `#/solo`, `#/changelog`, `#/reference` and `#/reference/<item>` (the weapons and the accessories, and what each does) and `#/symbols` (the icons of the weapons, not linked from anywhere). The privacy policy is a page of its own, `/privacy/` (`client/privacy/index.html`, a second entry of the Vite build), as the consent message of the ads needs an address of its own for it; `#/privacy` leads there.
+The frontend is a static site in GitHub Pages, which cannot serve the same page for every path. That is why the view is in the hash of the address (`client/routes.ts`): `#/hotseat` (setting up a hotseat game), `#/screen/<room>` (its big screen), `#/join/<token>` (where its QR code leads), `#/controller/<room>` (a phone), `#/online` (the list of online games), `#/online/new`, `#/play/<room>` (an online game), `#/solo`, `#/tutorial`, `#/changelog`, `#/reference` and `#/reference/<item>` (the weapons and the accessories, and what each does) and `#/symbols` (the icons of the weapons, not linked from anywhere). The privacy policy is a page of its own, `/privacy/` (`client/privacy/index.html`, a second entry of the Vite build), as the consent message of the ads needs an address of its own for it; `#/privacy` leads there.
 
 The single player game (`#/solo`) needs no backend: it runs the rules of the backend (`server/rooms.ts`) in the browser, against computer players (`client/solo`). Its view has the settings of a game and some of its own: the kind of each computer opponent, with the names of the original from Moron to Cyborg, and Unknown (a menu sets all of them at once), Computers Buy (off: the computer players keep their money) and Fast Computers (on: the round goes faster once only computers are left in it, two or more), and in a game of teams the team of the human and of each computer player. During a round, Reassign Players of the System Menu (F1) turns the tank of the player over to a computer and back, and changes the kind of a computer tank. With the setting Free Market, where the prices of the shop follow the demand, the computer players pay the prices of the day as everyone does. It tells the rules which of its players are computers (`isComputer`), so Talking Tanks can be set to Computers there. That is why `server/rooms.ts` and what it imports must not use anything that only Node has.
+
+The tutorial (`#/tutorial`, `client/tutorial`) is single player too: each mission is a game of the same rules against a computer tank that never fires (in the last mission a Moron that does), on a field the mission sets up through the `scene` option of the rules. Its missions, how each is judged from what the page is told, and which missions this device has done (kept in the storage of the browser) are in `client/tutorial`.
 
 ## The icon and the preview picture
 
@@ -111,7 +115,7 @@ A hotseat game needs a screen and phones that reach the same frontend and backen
 
 - With `npm run dev`, open the frontend on the computer by its address in the local network, e.g. `http://192.168.1.20:4100`, not `localhost`: the QR code has the address the page was opened with. In development the frontend uses the backend on the same machine (port 4101), so the phones find it too.
 - In the player testing mode (`PLAYER_TESTING_MODE`, on by default in development) there is a button "Open a test phone" under the QR code. It opens the address of the QR code in a bare window the size of a phone. Each such window is a player of its own, so a game with many players can be tried in one browser, together with real phones.
-- Some features work only on an HTTPS page (or `localhost`): copying the link of an online game, casting, and keeping the screen of a phone awake during a game (over plain HTTP it dims and locks as usual). For those, use a tunnel such as ngrok, or a preview of a pull request. A phone vibrates on its turn on any page, where the browser can (not on an iPhone).
+- Some features work only on an HTTPS page (or `localhost`): sharing the link of an online game (over plain HTTP its Copy falls back to the old copy of the browser, or selects the link to be copied by hand), casting, and keeping the screen of a phone awake during a game (over plain HTTP it dims and locks as usual). For those, use a tunnel such as ngrok, or a preview of a pull request. A phone vibrates on its turn on any page, where the browser can (not on an iPhone).
 - The development server allows one online room for an address at a time, and every device in a local network comes from the same address there. For trying several online games at once, start it with a higher limit, e.g. `MAX_ONLINE_ROOMS_PER_ADDRESS=10 npm run dev`.
 - The previews of pull requests use the production backend. A change in the protocol works in a preview only after the backend has been deployed from `main`.
 
