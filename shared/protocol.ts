@@ -20,7 +20,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 50;
+export const PROTOCOL_VERSION = 51;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -45,6 +45,12 @@ export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 10;
 /** The maximum number of players of a new room. */
 export const DEFAULT_MAX_PLAYERS = 8;
+/**
+ * How many spectators can watch a room at a time (issue 419). Each is sent what the screen of a hotseat room is sent,
+ * a few kilobytes a second in a busy round, so the limit keeps a room from costing the server much more than its
+ * players do. Ten, as many as a room can have players, is a value of our own.
+ */
+export const MAX_SPECTATORS = 10;
 /** How many rounds a game can have, and how many a new room has: as in the original. */
 export const MIN_ROUNDS = 1;
 export const MAX_ROUNDS = 1000;
@@ -501,6 +507,11 @@ export interface RoomState {
    * players as it can have, so nobody more can join.
    */
   again: { time: number; chosen: number[]; joined: number[]; full: boolean } | null;
+  /**
+   * How many spectators watch the room (issue 419), so that the players know they are watched. Added in version 51.
+   * The server always tells it; a state without it, as those written in tests, has none.
+   */
+  spectators?: number;
 }
 
 /** An online room in the list of public games. */
@@ -749,7 +760,13 @@ export type ClientMessage =
    * error "no-session", and the device can join as a new player.
    */
   | { type: "rejoin"; token: string; playerKey: string }
-  /** A player leaves the room for good. */
+  /**
+   * A device watches the room of a code without playing in it (issue 419): it is not a player, takes no place and
+   * cannot do anything in the game. Answered with "watching", then the state of the room and the field as the
+   * screen of a hotseat room gets them. Also in the middle of a game, and again after a reload or a lost connection.
+   */
+  | { type: "watch"; token: string }
+  /** A player leaves the room for good. A spectator stops watching. */
   | { type: "leave" }
   /** A player chooses its team, in the lobby. The team is in the state of the room. */
   | { type: "team"; team: number }
@@ -844,6 +861,8 @@ export type ServerMessage =
   | { type: "created"; room: string; hostKey: string }
   /** To a controller: it is this player of the room. The key is a secret to keep on the device. */
   | { type: "joined"; room: string; id: number; playerKey: string }
+  /** To a spectator: it watches this room. There is no key: it watches again with the code. */
+  | { type: "watching"; room: string }
   /** The public online rooms that can be joined right now: those in the lobby that are not full. */
   | { type: "rooms"; rooms: PublicRoom[] }
   /**
@@ -1064,6 +1083,8 @@ export function isClientMessage(value: unknown): value is ClientMessage {
       return isId(message.room) && isId(message.playerKey);
     case "rejoin":
       return isId(message.token) && isId(message.playerKey);
+    case "watch":
+      return isId(message.token);
     case "settings":
       return isRoomSettings(message.settings);
     case "kick":
