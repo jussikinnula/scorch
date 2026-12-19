@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { nextStickFeel, setStick, STICK, STICK_KEY, StickMotion, useStick } from "./thumbStick";
+import { setStickOn, STICK, STICK_KEY, StickMotion, useStickOn } from "./thumbStick";
 import { act, renderHook } from "@testing-library/react";
 
 /** Holds the stick for so long, in frames of 16 ms, and adds up the steps. */
@@ -51,38 +51,38 @@ describe("the thumb stick (#378)", () => {
   });
 
   it("goes a single step on a short push, and sweeps when pushed all the way for a while", () => {
-    for (const feel of ["both", "distance", "time"] as const) {
-      const little = new StickMotion(feel);
-      expect(little.move(-0.3, 0)).toEqual({ angle: 1 });
-      expect(hold(little, 100).angle).toBe(0);
-      const far = new StickMotion(feel);
-      far.move(-1, 0);
-      // The whole of the turret's turn, 180 degrees, within four seconds
-      expect(hold(far, 4000).angle).toBeGreaterThanOrEqual(180);
-    }
+    const little = new StickMotion();
+    expect(little.move(-0.3, 0)).toEqual({ angle: 1 });
+    expect(hold(little, 100).angle).toBe(0);
+    const far = new StickMotion();
+    far.move(-1, 0);
+    // The whole of the turret's turn, 180 degrees, within four seconds
+    expect(hold(far, 4000).angle).toBeGreaterThanOrEqual(180);
   });
 
-  it("goes faster the further it is pushed, with the distance", () => {
-    const near = new StickMotion("distance");
+  it("goes faster the further it is pushed", () => {
+    const near = new StickMotion();
     near.move(0, -0.4);
-    const far = new StickMotion("distance");
+    const far = new StickMotion();
     far.move(0, -1);
-    expect(hold(far, 500).power).toBeGreaterThan(3 * hold(near, 500).power);
+    expect(hold(far, 1500).power).toBeGreaterThan(3 * hold(near, 1500).power);
   });
 
-  it("goes faster the longer it is held, with the time, however far it is pushed", () => {
-    const motion = new StickMotion("time");
-    motion.move(0, -0.4);
+  it("goes faster the longer it is held, and a light push stays slow", () => {
+    const motion = new StickMotion();
+    motion.move(0, -1);
     const first = hold(motion, 300).power;
     hold(motion, STICK.ramp);
     expect(hold(motion, 300).power).toBeGreaterThan(5 * first);
-    const far = new StickMotion("time");
-    far.move(0, -1);
-    expect(hold(far, 300).power).toBe(first);
+    const light = new StickMotion();
+    light.move(0, -0.3);
+    hold(light, 5000);
+    // Under 60 a second however long it is held, of the 500 of a full push
+    expect(hold(light, 1000).power).toBeLessThan(60);
   });
 
   it("springs back when let go, and starts slowly again", () => {
-    const motion = new StickMotion("both");
+    const motion = new StickMotion();
     motion.move(-1, 0);
     hold(motion, 3000);
     motion.release();
@@ -96,25 +96,14 @@ describe("the setting of the thumb stick", () => {
   afterEach(() => window.localStorage.clear());
 
   it("is on at first, and stays off once turned off, also when the page is loaded again", () => {
-    const { result } = renderHook(() => useStick());
-    expect(result.current).toEqual({ on: true, feel: "both" });
-    act(() => setStick({ on: false }));
-    expect(result.current.on).toBe(false);
-    expect(JSON.parse(window.localStorage.getItem(STICK_KEY)!)).toMatchObject({ on: false });
-    const { result: again } = renderHook(() => useStick());
-    expect(again.current.on).toBe(false);
-  });
-
-  it("reads what it cannot use as the defaults", () => {
-    window.localStorage.setItem(STICK_KEY, "{not json");
-    expect(renderHook(() => useStick()).result.current).toEqual({ on: true, feel: "both" });
-    window.localStorage.setItem(STICK_KEY, JSON.stringify({ on: "yes", feel: "fast" }));
-    expect(renderHook(() => useStick()).result.current).toEqual({ on: true, feel: "both" });
-  });
-
-  it("steps through the feels and back", () => {
-    expect(nextStickFeel("both")).toBe("distance");
-    expect(nextStickFeel("distance")).toBe("time");
-    expect(nextStickFeel("time")).toBe("both");
+    const { result } = renderHook(() => useStickOn());
+    expect(result.current).toBe(true);
+    act(() => setStickOn(false));
+    expect(result.current).toBe(false);
+    expect(window.localStorage.getItem(STICK_KEY)).toBe("off");
+    expect(renderHook(() => useStickOn()).result.current).toBe(false);
+    act(() => setStickOn(true));
+    expect(result.current).toBe(true);
+    expect(window.localStorage.getItem(STICK_KEY)).toBeNull();
   });
 });

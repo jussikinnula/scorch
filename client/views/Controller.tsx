@@ -19,7 +19,7 @@ import { playerColor } from "../colors";
 import AimBar from "../components/AimBar";
 import AimControl from "../components/AimControl";
 import ThumbStick from "../components/ThumbStick";
-import { useStick } from "../thumbStick";
+import { useStickOn } from "../thumbStick";
 import FireControl from "../components/FireControl";
 import GearControl from "../components/GearControl";
 import ContactControl from "../components/ContactControl";
@@ -548,9 +548,9 @@ export default function Controller({
   const targeting: Targeting = { mark: markedAt, ...(canAim && needsTarget ? { onPoint: setTarget } : {}) };
   // The thumb stick of a phone held sideways (#378), while the player can aim and the aim is sent. While a point of the
   // field is chosen for a guidance system, it is out of the way of the taps
-  const stick = useStick();
+  const stickOn = useStickOn();
   const stickShown =
-    stick.on &&
+    stickOn &&
     canAim &&
     !needsTarget &&
     !defense &&
@@ -965,7 +965,7 @@ export default function Controller({
         {/* The standings of a round that is over are laid over the field: nothing under it moves */}
         <div className="online__field">
           {field?.(targeting)}
-          {stickShown && <ThumbStick feel={stick.feel} onStep={stickStep} />}
+          {stickShown && <ThumbStick onStep={stickStep} />}
           {/* The open inventory of an owner has the prompt of the Auto Defense turn itself */}
           {!result && energy > 0 && !(defending && inventoryOpen) && defenseNotice("field")}
           {notice !== null && (

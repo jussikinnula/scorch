@@ -6,28 +6,13 @@ import { useSyncExternalStore } from "react";
  * played with keys and a mouse.
  */
 
-/**
- * How the speed grows, while it is tried on a real phone (#378): with how far the stick is pushed, with how long it is
- * held, or with both. The one that is chosen stays, and the others go.
- */
-export type StickFeel = "distance" | "time" | "both";
-export const STICK_FEELS: readonly StickFeel[] = ["both", "distance", "time"];
-/** The feel after this one, for a switch that steps through them. */
-export const nextStickFeel = (feel: StickFeel): StickFeel =>
-  STICK_FEELS[(STICK_FEELS.indexOf(feel) + 1) % STICK_FEELS.length];
-export const STICK_FEEL_NAMES: Record<StickFeel, string> = {
-  both: "Distance and time",
-  distance: "Distance",
-  time: "Time"
-};
-
 export const STICK = {
   /** Near the middle nothing happens: so much of the reach of the stick, from 0 to 1. */
   dead: 0.25,
   /** The speeds of the turret in degrees a second, and of the power in units a second: the slowest, at the edge of the dead zone, and the fastest. */
   angle: { slowest: 4, fastest: 90 },
   power: { slowest: 20, fastest: 500 },
-  /** With the time: how long the stick is held before it goes at its fastest, in milliseconds. */
+  /** How long the stick is held before it can go at its fastest, in milliseconds. */
   ramp: 1500
 };
 
@@ -44,8 +29,6 @@ export class StickMotion {
   private push = 0;
   private heldFor = 0;
   private carried = 0;
-
-  constructor(private feel: StickFeel = "both") {}
 
   /**
    * Where the thumb is, from the middle of the stick, as parts of its reach: x to the right, y down, the length at most
@@ -68,14 +51,17 @@ export class StickMotion {
     return this.push === 0 ? {} : { [this.axis!]: Math.sign(this.push) };
   }
 
-  /** How fast the locked axis goes now, in its units a second, with its way. */
+  /**
+   * How fast the locked axis goes now, in its units a second, with its way. It grows evenly with how far the stick is
+   * pushed times how long it has been held: a light push stays slow for the last degree however long it is held, and a
+   * push all the way starts calmly and then sweeps.
+   */
   speed() {
     if (this.axis === null || this.push === 0) return 0;
     const { slowest, fastest } = STICK[this.axis];
     const far = Math.abs(this.push);
     const long = Math.min(1, this.heldFor / STICK.ramp);
-    const share = this.feel === "distance" ? far : this.feel === "time" ? long : far * long;
-    return Math.sign(this.push) * (slowest + (fastest - slowest) * share);
+    return Math.sign(this.push) * (slowest + (fastest - slowest) * far * long);
   }
 
   /** Lets the given time in milliseconds pass, and returns the whole steps it made. The rest is carried to the next. */
@@ -98,44 +84,25 @@ export class StickMotion {
   }
 }
 
-/** Whether the stick is shown, and how it feels, as chosen on this device and remembered there. */
-export interface StickSettings {
-  on: boolean;
-  feel: StickFeel;
-}
-
 export const STICK_KEY = "scorch.stick";
-const DEFAULTS: StickSettings = { on: true, feel: "both" };
 
 const listeners = new Set<() => void>();
-let cached: { raw: string | null; settings: StickSettings } | null = null;
 
-function stored(): StickSettings {
-  let raw: string | null = null;
+/** Whether the stick is shown: on at first, and off on this device once it is turned off. */
+function stored(): boolean {
   try {
-    raw = window.localStorage.getItem(STICK_KEY);
+    return window.localStorage.getItem(STICK_KEY) !== "off";
   } catch {
     // A browser that keeps nothing has the stick on
+    return true;
   }
-  if (cached && cached.raw === raw) return cached.settings;
-  let settings = DEFAULTS;
-  try {
-    const saved = JSON.parse(raw ?? "{}") as Partial<StickSettings>;
-    settings = {
-      on: typeof saved.on === "boolean" ? saved.on : DEFAULTS.on,
-      feel: STICK_FEELS.includes(saved.feel as StickFeel) ? (saved.feel as StickFeel) : DEFAULTS.feel
-    };
-  } catch {
-    // What cannot be read is the defaults
-  }
-  cached = { raw, settings };
-  return settings;
 }
 
-/** Changes the settings of the stick, and remembers them on the device. */
-export function setStick(change: Partial<StickSettings>) {
+/** Turns the stick on or off, and remembers it on the device. */
+export function setStickOn(on: boolean) {
   try {
-    window.localStorage.setItem(STICK_KEY, JSON.stringify({ ...stored(), ...change }));
+    if (on) window.localStorage.removeItem(STICK_KEY);
+    else window.localStorage.setItem(STICK_KEY, "off");
   } catch {
     // A browser that keeps nothing has the stick on again on the next visit
   }
@@ -144,7 +111,7 @@ export function setStick(change: Partial<StickSettings>) {
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  // The settings are changed in another tab of the game
+  // The stick is turned on or off in another tab of the game
   const storage = (event: StorageEvent) => event.key === STICK_KEY && listener();
   window.addEventListener("storage", storage);
   return () => {
@@ -153,6 +120,6 @@ function subscribe(listener: () => void) {
   };
 }
 
-export function useStick(): StickSettings {
-  return useSyncExternalStore(subscribe, stored, () => DEFAULTS);
+export function useStickOn(): boolean {
+  return useSyncExternalStore(subscribe, stored, () => true);
 }

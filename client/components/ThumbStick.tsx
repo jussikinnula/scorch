@@ -1,9 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 
-import { StickFeel, StickMotion } from "../thumbStick";
+import { StickMotion } from "../thumbStick";
 
 interface Props {
-  feel: StickFeel;
   /** Told the whole steps the stick makes: how many degrees the turret turns (left is more) or how much the power changes. */
   onStep: (steps: { angle?: number; power?: number }) => void;
 }
@@ -13,9 +12,9 @@ interface Props {
  * a phone (index.css), and only while the player aims. A screen reader and a keyboard are not sent to it: the buttons of
  * the panel do the same.
  */
-export default function ThumbStick({ feel, onStep }: Props) {
+export default function ThumbStick({ onStep }: Props) {
   const base = useRef<HTMLDivElement>(null);
-  const motion = useRef(new StickMotion(feel));
+  const motion = useRef(new StickMotion());
   const step = useRef(onStep);
   step.current = onStep;
   /** The thumb that holds the stick: a second finger on it does nothing. */
@@ -32,9 +31,6 @@ export default function ThumbStick({ feel, onStep }: Props) {
     setKnob({ x: 0, y: 0 });
     setHeld(false);
   };
-  useEffect(() => {
-    motion.current = new StickMotion(feel);
-  }, [feel]);
   // Taken off the field while held: the turn is over, or the stick was turned off
   useEffect(() => stop, []);
 
