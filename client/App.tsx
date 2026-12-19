@@ -25,7 +25,6 @@ import Changelog from "./views/Changelog";
 import Reference from "./views/Reference";
 import Settings from "./views/Settings";
 import Symbols from "./views/Symbols";
-import Traces from "./views/Traces";
 import Online from "./views/Online";
 import Play from "./views/Play";
 import Screen from "./views/Screen";
@@ -128,7 +127,6 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         {route.view === "reference" && <Reference item={route.item} />}
         {route.view === "settings" && <Settings />}
         {route.view === "symbols" && <Symbols />}
-        {route.view === "traces" && <Traces />}
         {route.view === "online" && <Online api={api} />}
         {route.view === "new" && <NewGame api={api} />}
         {route.view === "hotseat" && <HotseatSetup api={api} />}

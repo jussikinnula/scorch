@@ -79,7 +79,6 @@ import { drawBurnt, groundPicture, pictureScale } from "./groundPicture";
 import { lightUp } from "./skyLight";
 import { auto, canvasRatio, Quality, QualityChoice, qualityOf, useQuality } from "../quality";
 import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
-import { SOLID, TraceStyle, traceStyle } from "./traceTrial";
 import { drawSmokes, followSmoke, hasBlownSmoke, smokeColor, SmokeSource } from "./smoke";
 import { followSkyWind, SkyWindFollow } from "./skyWind";
 import { drawCases, drawProjectile, Flights, followFlights, isPictured, noFlights, pictureSize } from "./projectiles";
@@ -523,8 +522,6 @@ interface Props {
   pace?: () => number;
   /** The quality to draw at, in place of the one chosen on this device (a trial page). */
   quality?: QualityChoice;
-  /** How the traces are drawn, on the trial page of how much the field shows through them (issue 438). */
-  traces?: TraceStyle;
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -1975,21 +1972,21 @@ export function sweepPartTraces(action: Pick<Action, "traces" | "explosions">, f
  * drawn there: while it flies, its trace ends where the projectile is drawn, not ahead of it.
  */
 /**
- * How a trace is drawn: its colour, its width in pixels of the field and how much shows through it.
- * The trace of a thrown bomb is a thin pale line. Any other trace, that of a Smoke Tracer too, is a
- * thin line in the colour of the one who fired: in the original it is a dot for each step of the
- * flight, which make a line a pixel wide.
+ * How much of the field shows through the traces of shots that are not the newest (issue 438). Our own: the original's
+ * traces are solid palette colours, as VGA had no other, but on a busy field they cover the land, the sky and each other.
  */
-export function traceLook(
-  trace: Pick<Trace, "owner" | "part">,
-  minDot: number,
-  style: TraceStyle = SOLID,
-  newest = false
-) {
-  // How much the field shows through is on trial (issue 438): the original's traces are solid, as VGA had no other
-  const alpha = style.newest && newest ? 1 : style.alpha;
-  if (trace.part !== undefined) return { color: PART_TRACE_COLOR, width: 2, alpha };
-  return { color: playerColor(trace.owner), width: Math.max(2, minDot), alpha };
+export const TRACE_ALPHA = 0.65;
+
+/**
+ * How a trace is drawn: its colour, its width in pixels of the field and how much shows through it.
+ * The trace of a thrown bomb is a thin pale line, solid, as it is gone in a moment. Any other trace, that of a Smoke
+ * Tracer too, is a thin line in the colour of the one who fired: in the original it is a dot for each step of the
+ * flight, which make a line a pixel wide. The trace of the newest shot is solid, as it is the one that the next aim
+ * is corrected by, and the older ones are partly seen through (TRACE_ALPHA).
+ */
+export function traceLook(trace: Pick<Trace, "owner" | "part">, minDot: number, newest = false) {
+  if (trace.part !== undefined) return { color: PART_TRACE_COLOR, width: 2, alpha: 1 };
+  return { color: playerColor(trace.owner), width: Math.max(2, minDot), alpha: newest ? 1 : TRACE_ALPHA };
 }
 
 /** The id of the newest shot that has a trace, not counting the bombs that a weapon threw. */
@@ -2140,8 +2137,7 @@ function drawAction(
   soft = false,
   smoke = true,
   sky?: Sky,
-  seen?: { flights: Flights; tanks: TankState[]; cssPixel: number },
-  style: TraceStyle = traceStyle()
+  seen?: { flights: Flights; tanks: TankState[]; cssPixel: number }
 ) {
   const shots = placeShots(action, now);
   // The weapons are drawn as what they are by the Bomb Icon (projectiles.ts), and else as a dot
@@ -2160,7 +2156,7 @@ function drawAction(
   for (const [id, trace] of action.traces) {
     const flying = shots.find((shot) => shot.id === id);
     const points = tracePoints(trace, flying);
-    const look = traceLook(trace, minDot, style, id === newest);
+    const look = traceLook(trace, minDot, id === newest);
     context.globalAlpha = look.alpha;
     context.strokeStyle = look.color;
     context.lineWidth = look.width;
@@ -2445,8 +2441,7 @@ export default function Field({
   onPoint,
   sounds,
   pace,
-  quality: wanted,
-  traces: traceTrial
+  quality: wanted
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2525,8 +2520,7 @@ export default function Field({
     pace,
     ratio,
     quality,
-    choice,
-    traceTrial
+    choice
   });
   scene.current = {
     field,
@@ -2546,8 +2540,7 @@ export default function Field({
     pace,
     ratio,
     quality,
-    choice,
-    traceTrial
+    choice
   };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
@@ -2937,8 +2930,7 @@ export default function Field({
             flights: flights.current,
             tanks: field.tanks,
             cssPixel: ratio / layout.scale
-          },
-          scene.current.traceTrial
+          }
         );
       }
       if (mark) drawMark(context, mark, now, minDot);
