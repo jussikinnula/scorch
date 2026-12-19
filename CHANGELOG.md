@@ -12,6 +12,93 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.135.0 – 2026-12-19
+
+### Added
+
+- On a tall phone held upright, the empty room under the field shows a close-up of your own tank, which moves with the aim.
+- A finger on the field shows that place in the close-up, with a thin frame on the field around it; lifting the finger there chooses the target of a guidance system.
+- While a shot flies, the close-up follows it and stays a moment where it lands.
+
+### Changed
+
+- On a tall phone held upright, the controls are at the lower edge of the screen, near the thumbs, with the close-up above them.
+
+## 0.134.0 – 2026-12-19
+
+### Added
+
+- On a phone held sideways, a thumb stick at the lower left of the field turns the turret and changes the power: the further and the longer it is pushed, the faster.
+- The System menu and the Settings page can turn the thumb stick off.
+
+## 0.133.2 – 2026-12-19
+
+### Changed
+
+- A new game controller layout: in a round the right stick aims and sets the power, the D-pad does it a step at a time, the left stick moves the tank, RT fires, LT engages the shield, A opens the inventory, X uses a battery and Y chooses the guidance.
+- In the menus the left stick moves through them as the D-pad does, and the right stick scrolls the page, so the whole Settings page can be read with a controller.
+
+## 0.133.1 – 2026-12-19
+
+### Changed
+
+- On a phone held upright, the settings of a new game take a much shorter page: the tanks and the tabs are two rows of three, the presets one row, and the name of each setting is beside its value.
+- On a phone held upright, the button that starts a new game is always in sight at the bottom of the screen.
+
+## 0.133.0 – 2026-12-19
+
+### Added
+
+- Play with an Xbox or PlayStation controller: aim, set the power, change the weapon, fire, open the inventory and move through the menus and pages.
+- The Settings page lists what each button of the game controller does, with the names of the connected controller.
+- On the big screen of a hotseat game, F1 or the Menu button of a controller opens the System menu.
+
+## 0.132.0 – 2026-12-19
+
+### Added
+
+- A game can be watched on a TV or another device with its code, also once it has started: the field, the shop standings and the results, with nothing to press.
+- The Join page has a link to watch the game, and the lobby of an online game shows the watch link and how many are watching.
+
+### Changed
+
+- When a game has already started, the Join page says that it can be watched.
+
+## 0.131.1 – 2026-12-19
+
+### Fixed
+
+- The chosen guidance system, its target and an armed Contact Trigger stay chosen when the page is loaded again in the middle of a round.
+
+## 0.131.0 – 2026-12-19
+
+### Added
+
+- The lobby of an online game has a Share key beside Copy, where the device can share, that sends the link and the code of the game through its own list of ways to share.
+
+### Fixed
+
+- Copy in the lobby of an online game works on a plain-HTTP page too, and when the link cannot be copied it says so and leaves the link selected to be copied by hand.
+
+## 0.130.2 – 2026-12-19
+
+### Fixed
+
+- A page of an older or newer version is now always told that it is out of date, instead of sometimes that its message was wrong.
+
+## 0.130.1 – 2026-12-19
+
+### Changed
+
+- Work under the hood: a local build of the game now runs from any folder. Nothing new to see.
+
+## 0.130.0 – 2026-12-19
+
+### Added
+
+- Learn to play on the front page: a tutorial of seven short missions that teach how to aim and fire, correct a shot for a hill and the wind, shop, drive with fuel and raise a shield, and end with a first battle against a computer tank.
+- Each mission tells what went wrong with a missed shot and how to correct it, and the front page tells how many missions this device has done.
+
 ## 0.129.2 – 2026-12-18
 
 ### Changed

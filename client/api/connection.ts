@@ -22,7 +22,7 @@ export interface ConnectionOptions {
 
 /**
  * The address of the WebSocket API of a backend, e.g. https://api.scorch.mobile ->
- * wss://api.scorch.mobile/ws?protocol=2. The address tells the version of the API the client speaks.
+ * wss://api.scorch.mobile/ws?protocol=50. The address tells the version of the API the client speaks.
  */
 export function toSocketUrl(apiUrl: string) {
   const url = new URL(apiUrl);
