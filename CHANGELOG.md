@@ -12,6 +12,14 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.133.0 – 2026-12-19
+
+### Added
+
+- Play with an Xbox or PlayStation controller: aim, set the power, change the weapon, fire, open the inventory and move through the menus and pages.
+- The Settings page lists what each button of the game controller does, with the names of the connected controller.
+- On the big screen of a hotseat game, F1 or the Menu button of a controller opens the System menu.
+
 ## 0.132.0 – 2026-12-19
 
 ### Added
