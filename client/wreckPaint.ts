@@ -15,7 +15,7 @@ import {
   Sheet,
   sizeOn
 } from "./tankPaint";
-import { Point, TANK_PLANS } from "./tanks";
+import { Point, TANK_PLANS, TANK_SHAPES } from "./tanks";
 
 /*
  * What is left of a tank that was destroyed (issue 299): the tank itself (tankPaint.ts), bent, torn and burnt, so that
@@ -55,18 +55,9 @@ const RUINS: Record<WreckLook, Ruin> = {
   heap: { tip: -24, slid: [-3.4, 4.6], stands: 0.6, sag: 1.5, hole: 0.3, burnt: 0.95, barrel: { down: 12, left: 0.5 } }
 };
 
-/** The row of the picture of each type where its turret or its gun mount ends and its hull starts. */
-const HULL_ROW: Record<TankType, number> = { tank: 3, heavy: 2, car: 3, halftrack: 2, hover: 2, bunker: 1, triple: 3 };
-
 /** Where the hull of a type starts, and the middle of its turret, in pixels of the field from the top left of its box. */
 export function turretOf(type: TankType) {
-  const rows = TANK_PLANS[type];
-  const cell = TANK_WIDTHS[type] / rows[0].length;
-  const top = (HULL_ROW[type] * TANK_HEIGHT) / rows.length;
-  const columns = rows.slice(0, HULL_ROW[type]).flatMap((row) => [...row].flatMap((c, i) => (c === "#" ? [i] : [])));
-  // The ducts of the Hovercraft stand beside its turret, and stay on its hull
-  const own = type === "hover" ? columns.filter((column) => column >= 3 && column <= 5) : columns;
-  const [from, to] = [Math.min(...own) * cell, (Math.max(...own) + 1) * cell];
+  const { from, to, top } = TANK_SHAPES[type].turret;
   return { top, from, to, middle: [(from + to) / 2, top / 2] as Point };
 }
 
