@@ -12,6 +12,13 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.133.1 – 2026-12-19
+
+### Changed
+
+- On a phone held upright, the settings of a new game take a much shorter page: the tanks and the tabs are two rows of three, the presets one row, and the name of each setting is beside its value.
+- On a phone held upright, the button that starts a new game is always in sight at the bottom of the screen.
+
 ## 0.133.0 – 2026-12-19
 
 ### Added
