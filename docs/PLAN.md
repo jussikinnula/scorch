@@ -44,7 +44,7 @@ There are two independent choices: how the game is joined and how the turns go. 
 **Online.** Everyone plays on their own device, which shows both the playing field and the controls. The one who creates the room chooses its visibility:
 
 - Public: the room is in the list of open games, and anyone can join.
-- Private: the room is not in the list. It can only be joined with a link that can be copied, or with its code. An address that tries too many wrong codes is refused for a while, so that the room cannot be found by trying.
+- Private: the room is not in the list. It can only be joined with its link or its code. The lobby has the link with Copy, and Share where the browser can open the list of ways to share of the device (the Web Share API, on a secure page), which shares the link with a line that has the code of the game (#370). Where the Clipboard API is missing or refuses, as on a plain-HTTP page, Copy tries the old copy of the browser, and when that fails too it says so and leaves the link selected, to be copied by hand (#422). An address that tries too many wrong codes is refused for a while, so that the room cannot be found by trying.
 
 The creator of the room is the host, who chooses the settings when the room is made (they cannot be changed after that), starts the game and removes players. If the host leaves, the one who has been in the room the longest becomes the host. How online play is built is in [ONLINE.md](ONLINE.md).
 
