@@ -12,6 +12,13 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.133.2 – 2026-12-19
+
+### Changed
+
+- A new game controller layout: in a round the right stick aims and sets the power, the D-pad does it a step at a time, the left stick moves the tank, RT fires, LT engages the shield, A opens the inventory, X uses a battery and Y chooses the guidance.
+- In the menus the left stick moves through them as the D-pad does, and the right stick scrolls the page, so the whole Settings page can be read with a controller.
+
 ## 0.133.1 – 2026-12-19
 
 ### Changed

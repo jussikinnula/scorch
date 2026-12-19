@@ -17,7 +17,7 @@ describe("the list of the buttons of a game controller", () => {
     render(<PadHelp />);
     expect(screen.getByText(/Press a button on it/)).toBeInTheDocument();
     expect(screen.getByText("A")).toBeInTheDocument();
-    expect(screen.getByText("Move the tank with the D-pad, until B or X")).toBeInTheDocument();
+    expect(screen.getByText("RT").nextElementSibling).toHaveTextContent("Fire");
   });
 
   it("names those of a PlayStation controller when one is connected", () => {
@@ -29,6 +29,7 @@ describe("the list of the buttons of a game controller", () => {
     expect(screen.getByText("A PlayStation controller is connected.")).toBeInTheDocument();
     expect(screen.getByText("Cross")).toBeInTheDocument();
     expect(screen.getByText("Options")).toBeInTheDocument();
-    expect(screen.getByText("Move the tank with the D-pad, until Circle or Square")).toBeInTheDocument();
+    expect(screen.getByText("R2").nextElementSibling).toHaveTextContent("Fire");
+    expect(screen.getByText("Cross").nextElementSibling).toHaveTextContent("Inventory; in a menu, choose");
   });
 });

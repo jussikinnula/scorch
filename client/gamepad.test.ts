@@ -10,6 +10,7 @@ import {
   readPad,
   REPEAT_DELAY,
   REPEAT_INTERVAL,
+  SCROLL_STEP,
   STICK_FASTEST,
   STICK_SLOWEST
 } from "./gamepad";
@@ -24,69 +25,100 @@ function fakePad(pressed: PadButton[] = [], axes: number[] = [0, 0, 0, 0], mappi
   return { mapping, buttons, axes };
 }
 
-const keysOf = (pad: PadSnapshot, held: PadHeld, now: number) =>
-  readPad(pad, held, now).map((press) => (press.shiftKey ? `Shift+${press.key}` : press.key));
+/** The keys a controller presses now in a round, with Shift written out. */
+const roundKeys = (pad: PadSnapshot, held: PadHeld, now: number) =>
+  readPad(pad, held, now).flatMap(({ round }) => (round ? [round.shiftKey ? `Shift+${round.key}` : round.key] : []));
+/** And in a menu, the scrolling as "scroll" and its step. */
+const menuKeys = (pad: PadSnapshot, held: PadHeld, now: number) =>
+  readPad(pad, held, now).flatMap(({ menu }) =>
+    !menu ? [] : "scroll" in menu ? [`scroll ${menu.scroll}`] : [menu.shiftKey ? `Shift+${menu.key}` : menu.key]
+  );
+/** What a control does in a round, as a key of client/keys.ts. */
+const action = (pad: PadSnapshot) => {
+  const [press] = readPad(pad, new Map(), 0);
+  return press.round ? gameKey(press.round, false) : null;
+};
 
 describe("a game controller", () => {
   it("presses the keys of a round: what each does is what the key does", () => {
-    const action = (button: PadButton) => {
-      const [press] = readPad(fakePad([button]), new Map(), 0);
-      return gameKey(press, false);
-    };
-    expect(action("a")).toEqual({ do: "fire" });
-    expect(action("rb")).toEqual({ do: "weapon", by: 1 });
-    expect(action("lb")).toEqual({ do: "weapon", by: -1 });
-    expect(action("y")).toEqual({ do: "inventory" });
-    expect(action("menu")).toEqual({ do: "menu" });
-    expect(action("view")).toEqual({ do: "status" });
-    expect(action("x")).toEqual({ do: "moving", on: true });
-    expect(action("left")).toEqual({ do: "turn", by: 1 });
-    expect(action("right")).toEqual({ do: "turn", by: -1 });
-    expect(action("up")).toEqual({ do: "power", by: 5 });
-    expect(action("down")).toEqual({ do: "power", by: -5 });
-    expect(action("rt")).toEqual({ do: "power", by: 50 });
-    expect(action("lt")).toEqual({ do: "power", by: -50 });
+    const button = (name: PadButton) => action(fakePad([name]));
+    expect(button("rt")).toEqual({ do: "fire" });
+    expect(button("a")).toEqual({ do: "inventory" });
+    expect(button("lt")).toEqual({ do: "shield", engage: true });
+    expect(button("x")).toEqual({ do: "battery" });
+    expect(button("y")).toEqual({ do: "guidance" });
+    expect(button("rb")).toEqual({ do: "weapon", by: 1 });
+    expect(button("lb")).toEqual({ do: "weapon", by: -1 });
+    expect(button("menu")).toEqual({ do: "menu" });
+    expect(button("view")).toEqual({ do: "status" });
+    expect(button("b")).toBeNull();
+    expect(roundKeys(fakePad(["b"]), new Map(), 0)).toEqual(["Escape"]);
   });
 
-  it("presses B as Escape, which ends the moving of the tank", () => {
-    const [press] = readPad(fakePad(["b"]), new Map(), 0);
-    expect(press.key).toBe("Escape");
-    expect(gameKey(press, true)).toEqual({ do: "moving", on: false });
-    // With X the moving begins, and then the D-pad moves the tank
-    const [left] = readPad(fakePad(["left"]), new Map(), 0);
-    expect(gameKey(left, true)).toEqual({ do: "move", direction: -1 });
+  it("aims and sets the power a step at a time with the D-pad, as the arrows with Shift", () => {
+    const button = (name: PadButton) => action(fakePad([name]));
+    expect(button("left")).toEqual({ do: "turn", by: 1 });
+    expect(button("right")).toEqual({ do: "turn", by: -1 });
+    expect(button("up")).toEqual({ do: "power", by: 1 });
+    expect(button("down")).toEqual({ do: "power", by: -1 });
+  });
+
+  it("aims and sets the power with the right stick, as the arrows", () => {
+    expect(action(fakePad([], [0, 0, 0, -1]))).toEqual({ do: "power", by: 5 });
+    expect(action(fakePad([], [0, 0, 0, 1]))).toEqual({ do: "power", by: -5 });
+    expect(action(fakePad([], [0, 0, -1, 0]))).toEqual({ do: "turn", by: 1 });
+    expect(action(fakePad([], [0, 0, 1, 0]))).toEqual({ do: "turn", by: -1 });
+  });
+
+  it("moves the tank with the left stick to the sides, as A and D, and does nothing up or down in a round", () => {
+    expect(action(fakePad([], [-1, 0, 0, 0]))).toEqual({ do: "move", direction: -1 });
+    expect(action(fakePad([], [1, 0, 0, 0]))).toEqual({ do: "move", direction: 1 });
+    expect(roundKeys(fakePad([], [0, -1, 0, 0]), new Map(), 0)).toEqual([]);
+    expect(roundKeys(fakePad([], [0, 1, 0, 0]), new Map(), 0)).toEqual([]);
+  });
+
+  it("goes through a menu with the left stick and the D-pad, chooses with A and scrolls with the right stick", () => {
+    expect(menuKeys(fakePad(["up"]), new Map(), 0)).toEqual(["ArrowUp"]);
+    expect(menuKeys(fakePad(["right"]), new Map(), 0)).toEqual(["ArrowRight"]);
+    expect(menuKeys(fakePad([], [0, 1, 0, 0]), new Map(), 0)).toEqual(["ArrowDown"]);
+    expect(menuKeys(fakePad([], [-1, 0, 0, 0]), new Map(), 0)).toEqual(["ArrowLeft"]);
+    expect(menuKeys(fakePad(["a"]), new Map(), 0)).toEqual([" "]);
+    expect(menuKeys(fakePad(["b"]), new Map(), 0)).toEqual(["Escape"]);
+    expect(menuKeys(fakePad(["rb"]), new Map(), 0)).toEqual(["Tab"]);
+    expect(menuKeys(fakePad(["lb"]), new Map(), 0)).toEqual(["Shift+Tab"]);
+    expect(menuKeys(fakePad(["menu"]), new Map(), 0)).toEqual(["F1"]);
+    expect(menuKeys(fakePad([], [0, 0, 0, 1]), new Map(), 0)).toEqual([`scroll ${SCROLL_STEP}`]);
+    expect(menuKeys(fakePad([], [0, 0, 0, -1]), new Map(), 0)).toEqual([`scroll ${-SCROLL_STEP}`]);
+    // What only a round has does nothing in a menu: the triggers fire nothing there, nor X or Y
+    expect(menuKeys(fakePad(["rt", "lt", "x", "y", "view"], [0, 0, 1, 0]), new Map(), 0)).toEqual([]);
   });
 
   it("presses a key once when a button goes down, not again while it is held", () => {
     const held: PadHeld = new Map();
-    expect(keysOf(fakePad(["a"]), held, 0)).toEqual([" "]);
-    expect(keysOf(fakePad(["a"]), held, 5000)).toEqual([]);
-    expect(keysOf(fakePad(), held, 5100)).toEqual([]);
-    expect(keysOf(fakePad(["a"]), held, 5200)).toEqual([" "]);
+    expect(roundKeys(fakePad(["rt"]), held, 0)).toEqual([" "]);
+    expect(roundKeys(fakePad(["rt"]), held, 5000)).toEqual([]);
+    expect(roundKeys(fakePad(), held, 5100)).toEqual([]);
+    expect(roundKeys(fakePad(["rt"]), held, 5200)).toEqual([" "]);
   });
 
   it("repeats a held D-pad as a held key of a keyboard: after a delay, then often", () => {
     const held: PadHeld = new Map();
     const pad = fakePad(["left"]);
-    const presses = readPad(pad, held, 0);
-    expect(presses).toEqual([{ key: "ArrowLeft", shiftKey: false, repeat: false }]);
+    const left = { round: { key: "ArrowLeft", shiftKey: true }, menu: { key: "ArrowLeft", shiftKey: false } };
+    expect(readPad(pad, held, 0)).toEqual([{ ...left, repeat: false }]);
     expect(readPad(pad, held, REPEAT_DELAY - 1)).toEqual([]);
-    expect(readPad(pad, held, REPEAT_DELAY)).toEqual([{ key: "ArrowLeft", shiftKey: false, repeat: true }]);
+    expect(readPad(pad, held, REPEAT_DELAY)).toEqual([{ ...left, repeat: true }]);
     expect(readPad(pad, held, REPEAT_DELAY + REPEAT_INTERVAL - 1)).toEqual([]);
     expect(readPad(pad, held, REPEAT_DELAY + REPEAT_INTERVAL)).toHaveLength(1);
   });
 
-  it("aims with the left stick, faster the further it is pushed, and not at all near the middle", () => {
-    expect(keysOf(fakePad([], [0.3, -0.2, 0.1, 0]), new Map(), 0)).toEqual([]);
-    expect(keysOf(fakePad([], [-1, 0, 0, 0]), new Map(), 0)).toEqual(["ArrowLeft"]);
-    expect(keysOf(fakePad([], [0, -1, 0, 0]), new Map(), 0)).toEqual(["ArrowUp"]);
-    expect(keysOf(fakePad([], [0, 1, 0, 0]), new Map(), 0)).toEqual(["ArrowDown"]);
-
+  it("aims with the right stick faster the further it is pushed, and not at all near the middle", () => {
+    expect(roundKeys(fakePad([], [0.3, -0.2, 0.1, 0.4]), new Map(), 0)).toEqual([]);
     const repeats = (x: number) => {
       const held: PadHeld = new Map();
       let count = 0;
       for (let now = 0; now <= REPEAT_DELAY + 1000; now += 1)
-        count += readPad(fakePad([], [x, 0, 0, 0]), held, now).length;
+        count += readPad(fakePad([], [0, 0, x, 0]), held, now).length;
       return count;
     };
     // In the second after the delay
@@ -96,21 +128,14 @@ describe("a game controller", () => {
     expect(repeats(0.75)).toBeLessThan(repeats(1));
   });
 
-  it("aims finely with the right stick, as the arrows with Shift", () => {
-    const [press] = readPad(fakePad([], [0, 0, 0, -1]), new Map(), 0);
-    expect(press).toEqual({ key: "ArrowUp", shiftKey: true, repeat: false });
-    expect(gameKey(press, false)).toEqual({ do: "power", by: 1 });
-    expect(keysOf(fakePad([], [0, 0, 1, 0]), new Map(), 0)).toEqual(["Shift+ArrowRight"]);
-  });
-
   it("presses the triggers by how far they are pulled", () => {
     const pad = fakePad();
     const pulled = (value: number) => ({
       ...pad,
       buttons: pad.buttons.map((state, index) => (index === BUTTON.rt ? { pressed: value > 0.1, value } : state))
     });
-    expect(keysOf(pulled(0.3), new Map(), 0)).toEqual([]);
-    expect(keysOf(pulled(0.8), new Map(), 0)).toEqual(["PageUp"]);
+    expect(roundKeys(pulled(0.3), new Map(), 0)).toEqual([]);
+    expect(roundKeys(pulled(0.8), new Map(), 0)).toEqual([" "]);
   });
 
   it("reads only the standard mapping, where the buttons are known", () => {
