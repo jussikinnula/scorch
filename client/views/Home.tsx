@@ -11,6 +11,8 @@ import { VERSION } from "../changelog";
 import { FineEmblem } from "../components/TeamMark";
 import FrontPicture from "../components/FrontPicture";
 import CodeInput, { emptyCode } from "../components/CodeInput";
+import { MISSIONS } from "../tutorial/missions";
+import { loadDone } from "../tutorial/progress";
 import { useMenuKeys } from "../hooks/useMenuKeys";
 import { homeMenu, MenuEntry } from "./homeMenu";
 
@@ -66,9 +68,15 @@ export default function Home({ api }: Props) {
   // The games this device can return to, e.g. after its page was closed by accident
   const [player] = useState(loadLastPlayer);
   const [host] = useState(loadLastHost);
+  // How far this device has come in the tutorial: it is offered to everyone, and goes on where it was left
+  const [tutorialDone] = useState(() => MISSIONS.filter((mission) => loadDone().includes(mission.id)).length);
   // A hotseat game is set up first: its room and QR code are made when it is opened to the players
   const create = () => navigate({ view: "hotseat" });
-  const { play, more } = homeMenu({ connected: api.connected, create });
+  const { play, more } = homeMenu({
+    connected: api.connected,
+    create,
+    tutorial: { done: tutorialDone, of: MISSIONS.length }
+  });
   const menu = useRef<HTMLElement>(null);
   useMenuKeys(menu);
 
