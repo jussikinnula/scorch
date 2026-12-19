@@ -3504,6 +3504,56 @@ input::placeholder {
   }
 }
 
+/* The thumb stick of a phone held sideways (#378): only there, dimmed at the lower left of the field, clear of the notch,
+   of the home bar and of the edge that a swipe takes back. Held, it is plain */
+.stick {
+  display: none;
+}
+
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 520px) {
+  .stick {
+    --stick-size: clamp(5.5rem, 34dvh, 7.5rem);
+    position: absolute;
+    z-index: 2;
+    left: max(1.25rem, env(safe-area-inset-left, 0px));
+    bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+    display: block;
+    width: var(--stick-size);
+    height: var(--stick-size);
+    border: 2px solid rgb(255 255 255 / 0.55);
+    border-radius: 50%;
+    background: rgb(0 0 0 / 0.25);
+    opacity: 0.45;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: opacity 0.15s;
+  }
+
+  .stick--held {
+    opacity: 0.85;
+  }
+
+  .stick__knob {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44%;
+    height: 44%;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.8);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+    pointer-events: none;
+    /* The knob goes as far as the edge of the ring: the ring is the reach of the stick */
+    transform: translate(
+      calc(-50% + var(--x, 0) * var(--stick-size) / 2),
+      calc(-50% + var(--y, 0) * var(--stick-size) / 2)
+    );
+  }
+}
+
 /* The version of the game under the ways to play, and the page of what is new in each version */
 .view .home__version {
   margin: 0;

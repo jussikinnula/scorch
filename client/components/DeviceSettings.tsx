@@ -1,7 +1,8 @@
 import React from "react";
 
 import { flightSoundsName, nextFlightSounds, setSound, useSound } from "../sound/sound";
-import { EffectsIcon, FlightToneIcon, MusicIcon } from "./Icons";
+import { nextStickFeel, setStick, STICK_FEEL_NAMES, useStick } from "../thumbStick";
+import { EffectsIcon, FlightToneIcon, MusicIcon, StickIcon } from "./Icons";
 import QualityButton from "./QualityButton";
 import ThemeButton from "./ThemeButton";
 import VolumeControl from "./VolumeControl";
@@ -16,12 +17,14 @@ interface Props {
 
 /**
  * The settings of this device, as rows of a list: the Sound menu of the original (the music, the effects and Flight
- * Sounds), the volume, the look and the quality of the graphics. Both the System menu of a game and the page of the
- * settings of the front page (issue 427) are these same rows over the same stored values, so the two never disagree.
+ * Sounds), the volume, the look, the quality of the graphics and the thumb stick of a phone held sideways. Both the
+ * System menu of a game and the page of the settings of the front page (issue 427) are these same rows over the same
+ * stored values, so the two never disagree.
  */
 export default function DeviceSettings({ volumeOf = "volume" }: Props) {
   const sound = useSound();
   const { music, effects, flightSounds } = sound;
+  const stick = useStick();
   return (
     <>
       {/* The music and the effects have switches at the top of the page too, Flight sounds only here. The flight
@@ -64,6 +67,26 @@ export default function DeviceSettings({ volumeOf = "volume" }: Props) {
       <ThemeButton className="system__theme" row />
       {/* The quality of the graphics of this device (issue 413): it changes nothing of the game itself */}
       <QualityButton className="system__quality" />
+      {/* The thumb stick at the lower left of the field of a phone held sideways (#378). How it feels is a choice only
+          while it is tried on real phones: the one that is chosen stays, and the row goes */}
+      <button
+        type="button"
+        className={`button button--pictured system__stick${stick.on ? " button--chosen" : ""}`}
+        aria-pressed={stick.on}
+        onClick={() => setStick({ on: !stick.on })}
+      >
+        <StickIcon off={!stick.on} />
+        Thumb stick {stick.on ? "on" : "off"}
+      </button>
+      <button
+        type="button"
+        className="button button--pictured system__stick"
+        disabled={!stick.on}
+        onClick={() => setStick({ feel: nextStickFeel(stick.feel) })}
+      >
+        <StickIcon off={!stick.on} />
+        Stick speed: {STICK_FEEL_NAMES[stick.feel]}
+      </button>
     </>
   );
 }

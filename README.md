@@ -22,7 +22,7 @@ In every way of playing the turns go one at a time (classic), all at once with a
 
 What is not in the game, on purpose: computer players in hotseat and online games (only single player has them), accounts, and saving a game. What is still to be done is in the [issues](https://github.com/jussikinnula/scorch/issues); those labelled `1.0.0` are what is left for the first release for everyone.
 
-The settings of a device (the music, the effects, the volume, the day or night look and the quality of the graphics) are on the Settings page of the front page and in the System menu of a game, which are the same settings. The quality of the graphics is Auto (the default, which steps down by itself on a slow device), Performance, Balanced or Ultra.
+The settings of a device (the music, the effects, the volume, the day or night look, the quality of the graphics and the thumb stick of a phone held sideways) are on the Settings page of the front page and in the System menu of a game, which are the same settings. The quality of the graphics is Auto (the default, which steps down by itself on a slow device), Performance, Balanced or Ultra.
 
 Weapons on the front page is a reference of every weapon and accessory, grouped by what they do: what each does, its numbers from the game itself, and a short scene of the real game where a tank uses it. In the shop, the name of an item opens its entry over the shop.
 
