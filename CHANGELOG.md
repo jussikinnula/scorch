@@ -12,6 +12,18 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.135.0 – 2026-12-19
+
+### Added
+
+- On a tall phone held upright, the empty room under the field shows a close-up of your own tank, which moves with the aim.
+- A finger on the field shows that place in the close-up, with a thin frame on the field around it; lifting the finger there chooses the target of a guidance system.
+- While a shot flies, the close-up follows it and stays a moment where it lands.
+
+### Changed
+
+- On a tall phone held upright, the controls are at the lower edge of the screen, near the thumbs, with the close-up above them.
+
 ## 0.134.0 – 2026-12-19
 
 ### Added
