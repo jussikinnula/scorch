@@ -82,7 +82,7 @@ const START_ANGLE = 60;
 const START_POWER = MAX_POWER / 2;
 
 /** Puts a tank on the ground at x, on a level spot made for it. */
-function placeTank(field: FieldState, id: number, x: number, width = TANK_WIDTH): TankState {
+export function placeTank(field: FieldState, id: number, x: number, width = TANK_WIDTH): TankState {
   const ceiling = hasCeiling(field);
   flatten(field.terrain, x, width / 2 + 2, field.height, ceiling);
   const tank: TankState = {
