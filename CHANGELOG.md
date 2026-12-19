@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.137.1 – 2026-12-19
+
+### Fixed
+
+- The wheels of the tanks are spaced evenly along their tracks, and the heavy tank and the half-track have one row of road wheels instead of overlapping ones.
+
 ## 0.137.0 – 2026-12-19
 
 ### Added
