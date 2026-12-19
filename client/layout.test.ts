@@ -118,6 +118,34 @@ describe("the lobby and the settings of a game on a phone", () => {
     expect(room).toBeGreaterThanOrEqual(height);
   });
 
+  it("has a shorter page of settings held upright, with the button that starts the game always in sight (#369)", () => {
+    // At the foot of the screen, as in the lobby, and the page ends over it, so that it covers nothing
+    const bar = ruleIn(UPRIGHT, ":root .setup__start");
+    expect(bar).toMatch(/position: fixed;/);
+    expect(bar).toMatch(/inset: auto 0 0;/);
+    const height = Number(/min-height: calc\(([\d.]+)rem \+ env\(safe-area-inset-bottom\)\);/.exec(bar)![1]);
+    const page = ruleIn(UPRIGHT, ".app:has(.setup__start)");
+    const room = Number(/padding-bottom: calc\(([\d.]+)rem \+ env\(safe-area-inset-bottom\)\);/.exec(page)![1]);
+    expect(room).toBeGreaterThan(height);
+    // The tanks are two rows of three, and the tabs too
+    expect(ruleIn(UPRIGHT, ".setup__choices .tank-picker .tank-picker__types")).toMatch(
+      /grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/
+    );
+    expect(ruleIn(UPRIGHT, ".view:has(.setup__start) .settings__tabs")).toMatch(
+      /grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/
+    );
+    // The name of a setting is in a narrow column beside its value, and not above it
+    expect(ruleIn(UPRIGHT, ":root .view:has(.setup__start) .settings__page > .stepper")).toMatch(
+      /padding-left: calc\(var\(--label\) \+ var\(--label-gap\)\);/
+    );
+    expect(ruleIn(UPRIGHT, ":root .view:has(.setup__start) .settings__page > .stepper > span:first-child")).toMatch(
+      /width: var\(--label\);/
+    );
+    // The presets are one row: the button that saves one is a word
+    expect(ruleIn(UPRIGHT, ".presets__long")).toMatch(/display: none;/);
+    expect(css).not.toMatch(/^\.presets__long \{/m);
+  });
+
   it("has the players and the invitation side by side on every phone held sideways (#343)", () => {
     const columns = /@media ([^{]*) \{\n {2}\.play__side:has\(> \.play__lobby\) \{\n {4}display: grid;/.exec(css);
     expect(columns?.[1]).toContain("(orientation: landscape) and (max-height: 500px) and (min-width: 520px)");
