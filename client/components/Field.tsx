@@ -84,6 +84,7 @@ import { followSkyWind, SkyWindFollow } from "./skyWind";
 import { drawCases, drawProjectile, Flights, followFlights, isPictured, noFlights, pictureSize } from "./projectiles";
 import { drawParachute, followParachutes, noParachutes, PARACHUTE_HEIGHT, Parachutes, poseOf } from "./parachute";
 import { drawThinClouds, hasThinClouds } from "./thinClouds";
+import { drawRainCloud, NO_RAIN, RainTrial, rainsIn, rainWeather } from "./rainCloud";
 import { drawWreckSnow, followNewSnow, NewSnow } from "./newSnow";
 import { drawSnowClouds, hasSnowClouds, SNOW_CLOUD_DEPTH, SnowClouds } from "./snowCloud";
 import { drawFlakes, snowsIn, snowWeather, WeatherAgo } from "./snowfall";
@@ -522,6 +523,8 @@ interface Props {
   pace?: () => number;
   /** The quality to draw at, in place of the one chosen on this device (a trial page). */
   quality?: QualityChoice;
+  /** A trial of the rain cloud and its rainbow (issue 388, the page #/rain), and of less motion without the setting of the device. */
+  trial?: { rain?: RainTrial; soft?: boolean };
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -2426,7 +2429,8 @@ export default function Field({
   onPoint,
   sounds,
   pace,
-  quality: wanted
+  quality: wanted,
+  trial
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2505,7 +2509,8 @@ export default function Field({
     pace,
     ratio,
     quality,
-    choice
+    choice,
+    trial
   });
   scene.current = {
     field,
@@ -2525,7 +2530,8 @@ export default function Field({
     pace,
     ratio,
     quality,
-    choice
+    choice,
+    trial
   };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
@@ -2565,7 +2571,7 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast } =
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast, trial } =
         scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
@@ -2635,7 +2641,7 @@ export default function Field({
         background.current!.land = drawBackground(field, width, height, layout, false);
 
       const now = performance.now();
-      const soft = !!still?.matches;
+      const soft = !!still?.matches || !!trial?.soft;
       // How far the wind has blown the smoke and drifted the clouds
       const blown = (windFollowed.current = followSkyWind(
         windFollowed.current,
@@ -2686,7 +2692,12 @@ export default function Field({
       const land = background.current!.land;
       // The fair weather clouds are gone when those that bring snow are there
       const fair = snowing ? Math.max(0, 1 - snowing.cover * 2.5) : 1;
-      if (cloudy && land && fair > 0) {
+      // A small rain cloud now and then in some rounds on a day sky, and its rainbow
+      const raining =
+        trial?.rain?.weather?.(Date.now() / 1000) ??
+        (rainsIn(field.scenery) ? rainWeather(field.scenery!.seed, Date.now() / 1000) : NO_RAIN);
+      const showery = raining.cloud > 0 && !snowing;
+      if (cloudy && land && (fair > 0 || showery)) {
         // The clouds over the sky, and the land again over them, only as far down as the clouds reach
         context.save();
         context.setTransform(layout.scale, 0, 0, layout.scale, layout.left, layout.top);
@@ -2694,7 +2705,22 @@ export default function Field({
         context.rect(0, 0, field.width, field.height);
         context.clip();
         context.globalAlpha = fair;
-        const reach = drawThinClouds(context, field, blown.clouds, layout.scale);
+        let reach = fair > 0 ? drawThinClouds(context, field, blown.clouds, layout.scale) : 0;
+        context.globalAlpha = 1;
+        if (showery) {
+          const shower = drawRainCloud(
+            context,
+            field,
+            raining,
+            blown.clouds,
+            blown.wind,
+            Date.now(),
+            layout.scale,
+            soft,
+            trial?.rain
+          );
+          reach = Math.max(reach, shower);
+        }
         context.restore();
         // Between the top of the highest hill and the bottom of the clouds
         const from = Math.max(0, Math.floor(layout.top + background.current!.highest * layout.scale) - 1);

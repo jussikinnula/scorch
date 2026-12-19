@@ -24,6 +24,9 @@ export function dirtColor(scenery: Pick<Scenery, "seed">) {
 /** How many of the Sunset skies have a sun: our own value, as the original has it in some of them. */
 export const SUN_CHANCE = 0.5;
 
+/** Whether a Sunset sky of a seed has its sun: the first number of the generator of the sky (drawScenery). */
+export const hasSun = (seed: number) => createRandom(seed)() < SUN_CHANCE;
+
 /** The bands of the Sunset sky of the original, from the top: where each starts (in its 440 rows) and its colour. */
 const SUNSET: [number, string][] = [
   [0, "#2c2c8a"],
@@ -202,7 +205,6 @@ export function drawScenery(
   scenery: Scenery = { sky: "sunset", ground: "earth", seed: 0 }
 ) {
   const { sky, seed } = scenery;
-  const random = createRandom(seed);
 
   if (sky === "black") {
     // Everything is black, as in the original
@@ -227,7 +229,7 @@ export function drawScenery(
     drawGradient(context, left, top, width, height, bandStops(SUNSET));
     // A sun half set in the middle of the bottom, as wide as half the field is high. The original has it in some of
     // its sunsets only: half of ours have it. The original's is flat yellow; ours looks real (issue 276)
-    if (random() < SUN_CHANCE) drawSun(context, left, top, width, height);
+    if (hasSun(seed)) drawSun(context, left, top, width, height);
   } else if (sky === "cavern") {
     // The cave between the ceiling and the ground, in the colour of the dirt
     const dirt = dirtColor(scenery);
