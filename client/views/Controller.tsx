@@ -52,7 +52,7 @@ import { Ending, trackOf } from "../sound/music";
 import { useMusic } from "../sound/sound";
 import SoundControls from "../components/SoundControls";
 import SystemMenu, { MenuStep, Reassign } from "../components/SystemMenu";
-import { loadPlayerKey, savePlayerKey } from "../session";
+import { loadPlayerKey, loadShotChoices, savePlayerKey, saveShotChoices } from "../session";
 import { adBreaks } from "../ads/ads";
 
 /** For how long the note that the tank of the player was destroyed is over the field, in milliseconds. */
@@ -376,6 +376,26 @@ export default function Controller({
     }
   });
 
+  // What was chosen for the next shot is kept for the round, and comes back when the page is loaded again in it (issue
+  // 371): once, with the first state of the room. Outside a round there is nothing to keep
+  const keptRound = state?.phase === "playing" ? state.round : 0;
+  const restoring = useRef(true);
+  useEffect(() => {
+    const playerKey = localPlayerKey ?? loadPlayerKey(room);
+    if (state === null || playerKey === null) return;
+    if (restoring.current) {
+      restoring.current = false;
+      const kept = loadShotChoices(room, playerKey, keptRound);
+      if (kept) {
+        setGuidance(kept.guidance);
+        setTarget(kept.target);
+        setContact(kept.contact);
+        return;
+      }
+    }
+    saveShotChoices(room, playerKey, keptRound, { guidance, target, contact });
+  }, [room, localPlayerKey, state === null, keptRound, guidance, target, contact]);
+
   // A player of an online game has the field on the same page: its view is another one
   const mode = state?.mode;
   useEffect(() => {
@@ -684,6 +704,16 @@ export default function Controller({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [online]);
+  // While the keys of a round are heard, a game controller presses them rather than going through the page
+  // (client/padKeys.ts): its left stick moves the tank there, and the focus elsewhere
+  const playing = online && state?.phase === "playing";
+  useEffect(() => {
+    if (!playing) return;
+    document.documentElement.dataset.round = "";
+    return () => {
+      delete document.documentElement.dataset.round;
+    };
+  }, [playing]);
 
   const leave = () => {
     api.send({ type: "leave" });
