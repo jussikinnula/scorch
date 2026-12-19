@@ -7,6 +7,7 @@ import {
   FieldState,
   JOIN_CODE_LENGTH,
   MAX_NAME_LENGTH,
+  MAX_SPECTATORS,
   MAX_WRONG_CODES,
   ROUND_PAUSE,
   RoomState,
@@ -154,7 +155,8 @@ describe("Rooms", () => {
         host: null,
         public: false,
         startsIn: null,
-        again: null
+        again: null,
+        spectators: 0
       });
       expect(last(screen, "token")).toEqual({
         type: "token",
@@ -1032,6 +1034,27 @@ describe("Rooms", () => {
       expect(field.tanks.map((tank) => tank.id)).toEqual([0, 1]);
       // A controller does not show the field
       expect(types(ann)).not.toContain("field");
+    });
+
+    it("is set up by the scene of the tutorial, when one is given, before anything of it is told", () => {
+      rooms.shutdown();
+      const rounds: number[] = [];
+      rooms = createRooms({
+        kit: true,
+        shopTime: 0,
+        scene: (field, round) => {
+          rounds.push(round);
+          field.wind = 33;
+          field.tanks.forEach((tank) => (tank.x = 100 + tank.id * 500));
+        }
+      });
+      const { screen } = startGame();
+
+      const { field } = last(screen, "field");
+      expect(rounds).toEqual([1]);
+      expect(field.wind).toBe(33);
+      expect(field.tanks.map((tank) => tank.x)).toEqual([100, 600]);
+      expect(state(screen).wind).toBe(33);
     });
 
     it("is also made when the game starts by itself", () => {
@@ -5085,6 +5108,246 @@ describe("Rooms", () => {
         rooms.handle(phone, { type: "join", token: last(other, "token").token, name });
         expect(last(phone, "joined").room).toBe(last(other, "created").room);
       }
+    });
+  });
+
+  describe("spectators", () => {
+    /** An online game of one round between Ann, its host, and Bob, which has started. */
+    const onlineGame = (more: Partial<RoomState["settings"]> = {}) => {
+      const ann = member("Ann");
+      const settings = {
+        ...defaultSettings(),
+        maxWind: 0,
+        rounds: 1,
+        turns: "live" as const,
+        tunnelling: false,
+        ...more
+      };
+      rooms.handle(ann, { type: "create", mode: "online", name: "Ann", public: false, settings });
+      const token = last(ann, "token").token;
+      const bob = member("Bob");
+      rooms.handle(bob, { type: "join", token, name: "Bob" });
+      rooms.handle(ann, { type: "start" });
+      return { ann, bob, token, room: last(ann, "joined").room };
+    };
+    const watch = (token: string, name = "tv") => {
+      const tv = member(name);
+      rooms.handle(tv, { type: "watch", token });
+      return tv;
+    };
+    /** Every string in what a member has got, to look for secrets in it. */
+    const strings = (of: Member) => JSON.stringify(of.messages);
+
+    it("lets a big screen join a game in the middle of a round, and gives it the whole field as it is now", () => {
+      const { ann, bob, token, room } = onlineGame();
+      rooms.handle(ann, { type: "aim", angle: 70, power: 400 });
+      const tv = watch(token.toUpperCase());
+
+      expect(tv.messages.map((message) => message.type)).toEqual(["watching", "room", "field"]);
+      expect(last(tv, "watching")).toEqual({ type: "watching", room });
+      expect(state(tv)).toMatchObject({ room, phase: "playing", spectators: 1 });
+      expect(state(tv).players.map((player) => player.name)).toEqual(["Ann", "Bob"]);
+      expect(last(tv, "field").field.tanks.find((tank) => tank.id === 0)).toMatchObject({ angle: 70, power: 400 });
+      // The players are told that someone watches, and nobody new is among them
+      for (const player of [ann, bob]) expect(state(player)).toMatchObject({ spectators: 1, host: 0 });
+      expect(state(ann).players).toHaveLength(2);
+    });
+
+    it("is not told the keys, the code or what only a player knows", () => {
+      const { ann, bob, token } = onlineGame();
+      const tv = watch(token);
+      rooms.handle(ann, { type: "fire" });
+      untilStill();
+      const keys = [last(ann, "joined").playerKey, last(bob, "joined").playerKey];
+      for (const key of keys) expect(strings(tv)).not.toContain(key);
+      expect(strings(tv)).not.toContain(token);
+      const types = new Set(tv.messages.map((message) => message.type));
+      for (const type of ["joined", "created", "token", "weapons", "energy", "reload"] as const) {
+        expect(types.has(type)).toBe(false);
+      }
+    });
+
+    it("is shown what happens on the field, as the players are", () => {
+      const { ann, token } = onlineGame();
+      const tv = watch(token);
+      rooms.handle(ann, { type: "aim", angle: 80 });
+      expect(last(tv, "aim")).toMatchObject({ id: 0, angle: 80 });
+      rooms.handle(ann, { type: "say", text: "Hello" });
+      expect(last(tv, "say")).toEqual({ type: "say", id: 0, text: "Hello" });
+      rooms.handle(ann, { type: "fire" });
+      vi.advanceTimersByTime(SHOTS_INTERVAL * 2);
+      expect(all(tv, "shots").some((message) => message.shots.length > 0)).toBe(true);
+      untilStill();
+      expect(all(tv, "explode").length).toBeGreaterThan(0);
+    });
+
+    it("cannot do anything in the game: the server refuses it, in an online room and in a hotseat room", () => {
+      const { ann, token } = onlineGame();
+      const tv = watch(token);
+      const before = JSON.stringify(state(ann));
+      const refused = [
+        { type: "aim", angle: 10 },
+        { type: "fire" },
+        { type: "weapon", weapon: "missile" },
+        { type: "move", direction: 1 },
+        { type: "retreat" },
+        { type: "say", text: "Hi" },
+        { type: "use", item: "battery" },
+        { type: "lower" },
+        { type: "done" },
+        { type: "parachutes", deployed: false },
+        { type: "buy", weapon: "missile" },
+        { type: "sell", weapon: "missile" },
+        { type: "ready" },
+        { type: "team", team: 1 },
+        { type: "again" },
+        { type: "start" },
+        { type: "kick", id: 1 },
+        { type: "lobby" },
+        { type: "massKill" },
+        { type: "settings", settings: defaultSettings() }
+      ] as const;
+      for (const message of refused) {
+        rooms.handle(tv, message);
+        expect(errors(tv).pop()).toEqual({ type: "error", code: "not-allowed", re: message.type });
+      }
+      expect(JSON.stringify(state(ann))).toBe(before);
+
+      // The host of a hotseat room is its screen, which has no player either: a spectator is not taken for it
+      const screen = createRoom();
+      const cid = joinRoom(screen, "Cid");
+      joinRoom(screen, "Dee");
+      const other = watch(last(screen, "token").token);
+      for (const message of [
+        { type: "start" },
+        { type: "kick", id: 0 },
+        { type: "settings", settings: defaultSettings() }
+      ] as const) {
+        rooms.handle(other, message);
+        expect(errors(other).pop()).toEqual({ type: "error", code: "not-allowed", re: message.type });
+      }
+      expect(state(screen)).toMatchObject({ phase: "lobby", spectators: 1 });
+      expect(state(screen).players).toHaveLength(2);
+      expect(cid.closed).toBe(false);
+    });
+
+    it("takes no place of a player, and does not start a full room or count as one who joined", () => {
+      const ann = member("Ann");
+      const settings = { ...defaultSettings(), maxPlayers: 2 };
+      rooms.handle(ann, { type: "create", mode: "online", name: "Ann", public: true, settings });
+      const token = last(ann, "token").token;
+      const tv = watch(token);
+      expect(state(tv)).toMatchObject({ phase: "lobby", spectators: 1 });
+      // The room is still in the list, with one player, and a player can still join it
+      const browser = member("browser");
+      rooms.handle(browser, { type: "list" });
+      expect(last(browser, "rooms").rooms).toEqual([expect.objectContaining({ players: 1 })]);
+      const bob = member("Bob");
+      rooms.handle(bob, { type: "join", token, name: "Bob" });
+      expect(state(tv)).toMatchObject({ phase: "playing" });
+      expect(last(tv, "field").field.tanks.map((tank) => tank.id)).toEqual([0, 1]);
+    });
+
+    it("has a limit in a room, and a place is free again when a spectator leaves", () => {
+      const { token } = onlineGame();
+      const tvs = Array.from({ length: MAX_SPECTATORS }, (_, index) => watch(token, `tv ${index}`));
+      const one = watch(token, "one too many");
+      expect(one.messages).toEqual([{ type: "error", code: "room-full", re: "watch" }]);
+      rooms.handle(tvs[0], { type: "leave" });
+      expect(state(tvs[1]).spectators).toBe(MAX_SPECTATORS - 1);
+      rooms.handle(one, { type: "watch", token });
+      expect(last(one, "watching")).toBeDefined();
+    });
+
+    it("answers a code that is not of a room as joining does, and counts it among the wrong codes", () => {
+      const tv = { ...member("tv"), address: "home" };
+      for (let i = 0; i < MAX_WRONG_CODES; i++) rooms.handle(tv, { type: "watch", token: "zzzzzz" });
+      expect(errors(tv).pop()).toEqual({ type: "error", code: "bad-token", re: "watch" });
+      const { token } = onlineGame();
+      rooms.handle(tv, { type: "watch", token });
+      expect(errors(tv).pop()).toEqual({ type: "error", code: "too-many-codes", re: "watch" });
+    });
+
+    it("comes back after a lost connection or a reload without the players noticing more than the count", () => {
+      const { ann, bob, token } = onlineGame();
+      const tv = watch(token);
+      rooms.disconnect(tv);
+      expect(state(ann)).toMatchObject({ phase: "playing", spectators: 0 });
+      expect(state(ann).players.every((player) => player.connected)).toBe(true);
+      // Nothing more is sent to the connection that was lost
+      const count = tv.messages.length;
+      rooms.handle(ann, { type: "aim", angle: 20 });
+      expect(tv.messages).toHaveLength(count);
+
+      const again = watch(token);
+      expect(again.messages.map((message) => message.type)).toEqual(["watching", "room", "field"]);
+      expect(state(bob).spectators).toBe(1);
+      // Watching twice on the same connection is still one spectator
+      rooms.handle(again, { type: "watch", token });
+      expect(state(bob).spectators).toBe(1);
+    });
+
+    it("leaves on its own, with no answer, and is told nothing more", () => {
+      const { ann, token } = onlineGame();
+      const tv = watch(token);
+      rooms.handle(tv, { type: "leave" });
+      expect(state(ann).spectators).toBe(0);
+      const count = tv.messages.length;
+      rooms.handle(ann, { type: "aim", angle: 20 });
+      expect(tv.messages).toHaveLength(count);
+    });
+
+    it("follows the game through the results and the next game, until the room is gone", () => {
+      const { ann, bob, token } = onlineGame();
+      const tv = watch(token);
+      rooms.handle(ann, { type: "massKill" });
+      untilStill();
+      expect(last(tv, "roundOver")).toMatchObject({ round: 1, winner: null });
+      vi.advanceTimersByTime(ROUND_PAUSE);
+      expect(state(tv).phase).toBe("finished");
+      // Play again: the lobby, then a new game with a new field
+      rooms.handle(ann, { type: "lobby" });
+      expect(state(tv).phase).toBe("lobby");
+      rooms.handle(ann, { type: "start" });
+      expect(state(tv)).toMatchObject({ phase: "playing", round: 1 });
+      expect(all(tv, "field")).toHaveLength(2);
+      // The room goes when its players do, and the spectator is told so
+      rooms.handle(bob, { type: "leave" });
+      rooms.handle(ann, { type: "leave" });
+      expect(last(tv, "error")).toEqual({ type: "error", code: "no-room" });
+      expect(rooms.size).toBe(0);
+    });
+
+    it("does not keep a room that none of its players is connected to", () => {
+      const { ann, bob, token } = onlineGame();
+      const tv = watch(token);
+      rooms.disconnect(ann);
+      rooms.disconnect(bob);
+      vi.advanceTimersByTime(ROOM_TIMEOUT);
+      expect(rooms.size).toBe(0);
+      expect(last(tv, "error")).toEqual({ type: "error", code: "no-room" });
+    });
+
+    it("stops being a player of a room when the same connection watches", () => {
+      const { ann, bob, token } = onlineGame();
+      rooms.handle(bob, { type: "watch", token });
+      expect(state(ann).players.find((player) => player.id === 1)).toMatchObject({ connected: false });
+      expect(state(ann).spectators).toBe(1);
+      rooms.handle(bob, { type: "fire" });
+      expect(errors(bob).pop()).toEqual({ type: "error", code: "not-allowed", re: "fire" });
+    });
+
+    it("watches a hotseat game too, beside its screen", () => {
+      const screen = createRoom();
+      const ann = joinRoom(screen, "Ann");
+      joinRoom(screen, "Bob");
+      rooms.handle(screen, { type: "start" });
+      const tv = watch(last(screen, "token").token);
+      expect(last(tv, "field").field.tanks).toHaveLength(2);
+      rooms.handle(ann, { type: "aim", angle: 33 });
+      expect(last(tv, "aim")).toMatchObject({ id: 0, angle: 33 });
+      expect(last(screen, "aim")).toMatchObject({ id: 0, angle: 33 });
+      expect(strings(tv)).not.toContain(last(screen, "created").hostKey);
     });
   });
 });

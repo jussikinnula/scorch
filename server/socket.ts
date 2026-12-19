@@ -78,7 +78,8 @@ export function closeForRestart(sockets: WebSocketServer) {
  *
  * The server greets a new client with "hello" and answers a "ping" with a "pong". The messages
  * about the rooms are handled by Rooms. What is refused is answered with an "error". A client that
- * speaks another version of the API than the server gets only the greeting and the pongs.
+ * speaks another version of the API than the server gets only the greeting and the pongs, and
+ * "wrong-version" for everything else it sends.
  */
 export function createSocketServer(server: Server, options: SocketOptions = {}) {
   const {
@@ -159,15 +160,22 @@ export function createSocketServer(server: Server, options: SocketOptions = {}) 
       } catch {
         message = undefined;
       }
-      if (!isClientMessage(message)) {
-        send(client, { type: "error", code: "bad-message" });
+      const valid = isClientMessage(message) ? message : undefined;
+
+      // The version is checked before the message: the messages of another version can be different, and a
+      // client of one should learn that it is out of date rather than that its message is wrong. A ping is
+      // the same in every version, and is answered so that the client keeps its connection.
+      if (!sameVersion) {
+        if (valid?.type === "ping") send(client, { type: "pong" });
+        // A message that is not one of this version has no type to tell back
+        else send(client, { type: "error", code: "wrong-version", ...(valid && { re: valid.type }) });
         return;
       }
 
-      if (message.type === "ping") send(client, { type: "pong" });
-      else if (!sameVersion) send(client, { type: "error", code: "wrong-version", re: message.type });
-      // The game is not made yet: what the rooms do not handle is refused
-      else if (!rooms.handle(client, message)) send(client, { type: "error", code: "not-allowed", re: message.type });
+      if (!valid) send(client, { type: "error", code: "bad-message" });
+      else if (valid.type === "ping") send(client, { type: "pong" });
+      // What the rooms do not handle, the client in its role or in its phase may not do
+      else if (!rooms.handle(client, valid)) send(client, { type: "error", code: "not-allowed", re: valid.type });
     });
     send(client, { type: "hello", protocol: PROTOCOL_VERSION });
   });

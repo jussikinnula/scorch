@@ -4,6 +4,8 @@ import React from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { Api } from "../hooks/useApiConnection";
+import { MISSIONS } from "../tutorial/missions";
+import { forgetDone, markDone } from "../tutorial/progress";
 import Home from "./Home";
 
 const api = (connected: boolean): Api => ({
@@ -32,11 +34,28 @@ describe("the front page", () => {
     expect(within(menu).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "#/settings");
     expect(within(menu).getByRole("link", { name: "What's new" })).toHaveAttribute("href", "#/changelog");
     expect(within(menu).getByRole("link", { name: "Weapons" })).toHaveAttribute("href", "#/reference");
-    // The place kept for the tutorial (#414) cannot be chosen yet
-    expect(within(menu).getByRole("button", { name: "Learn to play" })).toBeDisabled();
-    expect(within(menu).getByRole("button", { name: "Learn to play" })).toHaveAccessibleDescription(
-      "Aim, fire and shop, one step at a time. Soon"
+    // Learn to play leads to the tutorial (#414)
+    expect(within(menu).getByRole("link", { name: "Learn to play" })).toHaveAttribute("href", "#/tutorial");
+    expect(within(menu).getByRole("link", { name: "Learn to play" })).toHaveAccessibleDescription(
+      "Aim, fire and shop, one step at a time."
     );
+  });
+
+  it("tells how far this device has come in the tutorial", () => {
+    forgetDone();
+    markDone("first-shot");
+    markDone("over-the-hill");
+    render(<Home api={api(true)} />);
+    expect(screen.getByRole("link", { name: "Learn to play" })).toHaveAccessibleDescription(
+      `Go on with the missions: 2 of ${MISSIONS.length} done.`
+    );
+    cleanup();
+    for (const mission of MISSIONS) markDone(mission.id);
+    render(<Home api={api(true)} />);
+    expect(screen.getByRole("link", { name: "Learn to play" })).toHaveAccessibleDescription(
+      `All ${MISSIONS.length} missions done. Play them again.`
+    );
+    forgetDone();
   });
 
   it("cannot set up a hotseat game without the server", () => {
@@ -50,7 +69,8 @@ describe("the front page", () => {
     expect(screen.getByRole("link", { name: "Single player" })).toHaveFocus();
     fireEvent.keyDown(window, { key: "ArrowDown" });
     fireEvent.keyDown(window, { key: "ArrowDown" });
-    // Learn to play is passed while it cannot be chosen
+    fireEvent.keyDown(window, { key: "ArrowDown" });
+    expect(screen.getByRole("link", { name: "Learn to play" })).toHaveFocus();
     fireEvent.keyDown(window, { key: "ArrowDown" });
     expect(screen.getByRole("link", { name: "Weapons" })).toHaveFocus();
     fireEvent.keyDown(window, { key: "ArrowDown" });

@@ -17,6 +17,7 @@ import { parseRoute } from "../routes";
 import { loadHostKey, loadPlayerKey, loadTank, saveHostKey } from "../session";
 import { RESTARTED } from "../notice";
 import { effects } from "../sound/sound";
+import { pressKey } from "../padKeys";
 
 // These tests run the real backend. The frontend is one end of a hotseat game, and bare clients
 // of the WebSocket API are the others.
@@ -433,6 +434,40 @@ describe("a hotseat game", () => {
 
       fireEvent.click(screen.getByRole("button", { name: "Start the game" }));
       expect(await screen.findByRole("img", { name: "The playing field" }, FIND)).toBeInTheDocument();
+    });
+
+    it("is played on the screen with a game controller: the D-pad to Start, A to press it, Menu to the System Menu", async () => {
+      // There is no layout here: each element is a row under the one before it, in the order of the page
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+        const at = Array.from(document.body.querySelectorAll("*")).indexOf(this);
+        return {
+          left: 0,
+          top: at * 40,
+          width: 100,
+          height: 30,
+          right: 100,
+          bottom: at * 40 + 30,
+          x: 0,
+          y: at * 40
+        } as DOMRect;
+      });
+      onTestFinished(() => {
+        vi.restoreAllMocks();
+      });
+      const pad = (key: string) => act(() => pressKey({ round: null, menu: { key, shiftKey: false }, repeat: false }));
+      await start();
+      await join("Ann");
+      await join("Bob");
+      await screen.findByText("2 of 8 players", {}, FIND);
+      const begin = screen.getByRole("button", { name: "Start the game" });
+      for (let presses = 0; presses < 100 && document.activeElement !== begin; presses++) pad("ArrowDown");
+      expect(document.activeElement).toBe(begin);
+      pad(" ");
+      expect(await screen.findByRole("img", { name: "The playing field" }, FIND)).toBeInTheDocument();
+      pad("F1");
+      expect(screen.getByRole("dialog")).toBeVisible();
+      pad("Escape");
+      expect(screen.queryByRole("dialog")).toBeNull();
     });
 
     it("sets the teams, marks the team of each player, and tells which team won a round", async () => {

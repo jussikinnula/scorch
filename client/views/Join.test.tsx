@@ -46,6 +46,14 @@ describe("joining a hotseat game", () => {
     expect(screen.getByRole("link", { name: "Back to the front page" })).toHaveAttribute("href", "#/");
   });
 
+  it("offers to watch the game with the same code, also once it has started", () => {
+    const { tell } = page();
+    expect(screen.getByRole("link", { name: "Watch the game" })).toHaveAttribute("href", "#/watch/abcdef");
+    tell({ type: "error", code: "wrong-phase", re: "join" });
+    expect(screen.getByRole("alert")).toHaveTextContent("You can watch it");
+    expect(screen.getByRole("link", { name: "Watch the game" })).toBeInTheDocument();
+  });
+
   it("has no way out to offer when another try may work", () => {
     const { tell } = page();
     tell({ type: "error", code: "bad-name", re: "join" });

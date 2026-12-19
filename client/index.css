@@ -509,6 +509,26 @@ a.button {
   margin-bottom: 0;
 }
 
+/* What the buttons of a game controller do (issue 428): the names of the buttons in a column, what they do beside */
+.pad-help {
+  margin-top: 1.5rem;
+}
+
+.pad-help__list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 1rem;
+  margin: 0;
+}
+
+.pad-help__list dt {
+  font-weight: bold;
+}
+
+.pad-help__list dd {
+  margin: 0;
+}
+
 /* The lobby of the online games, and the page a new one is set up on */
 
 .lobby {
@@ -1945,6 +1965,11 @@ a.button {
   display: flex;
   gap: 0.5rem;
   margin-top: 0.4rem;
+}
+
+/* Stays on the page while empty, so that a screen reader hears what is put in it */
+.play__passed:empty {
+  margin: 0;
 }
 
 .play__link input {
@@ -3501,6 +3526,56 @@ input::placeholder {
   .controller.online .online__rest .sound .button {
     padding-inline: 0.3rem;
     font-size: 0.75rem;
+  }
+}
+
+/* The thumb stick of a phone held sideways (#378): only there, dimmed at the lower left of the field, clear of the notch,
+   of the home bar and of the edge that a swipe takes back. Held, it is plain */
+.stick {
+  display: none;
+}
+
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 520px) {
+  .stick {
+    --stick-size: clamp(5.5rem, 34dvh, 7.5rem);
+    position: absolute;
+    z-index: 2;
+    left: max(1.25rem, env(safe-area-inset-left, 0px));
+    bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+    display: block;
+    width: var(--stick-size);
+    height: var(--stick-size);
+    border: 2px solid rgb(255 255 255 / 0.55);
+    border-radius: 50%;
+    background: rgb(0 0 0 / 0.25);
+    opacity: 0.45;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: opacity 0.15s;
+  }
+
+  .stick--held {
+    opacity: 0.85;
+  }
+
+  .stick__knob {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44%;
+    height: 44%;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.8);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+    pointer-events: none;
+    /* The knob goes as far as the edge of the ring: the ring is the reach of the stick */
+    transform: translate(
+      calc(-50% + var(--x, 0) * var(--stick-size) / 2),
+      calc(-50% + var(--y, 0) * var(--stick-size) / 2)
+    );
   }
 }
 
@@ -6240,6 +6315,199 @@ select option,
   }
 }
 
+/* A page of settings on a phone held upright (#369): the page was long and used a part of its width. The tanks are two
+   low rows, the presets one row where they fit, the tabs two rows of three, and the names of the settings a narrow
+   column beside their values. The button that starts the game is at the foot of the screen, as in the lobby (#343),
+   and the page ends over it, so that it covers nothing */
+@media (max-width: 600px) and (orientation: portrait) {
+  .view:has(.setup__start) {
+    padding-inline: 0.5rem;
+  }
+
+  .view:has(.setup__start) > h2,
+  .view:has(.setup__start) .lobby__top {
+    margin-bottom: 0.5rem;
+  }
+
+  .view:has(.setup__start) .home__online,
+  .view:has(.setup__start) form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .view:has(.setup__start) .screen__controls {
+    gap: 0.6rem;
+    margin-top: 0;
+  }
+
+  .setup__choices {
+    gap: 0.4rem;
+  }
+
+  .setup__choices .tank-picker .tank-picker__types {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.3rem;
+  }
+
+  .setup__choices .tank-picker .tank-picker__type {
+    min-width: 0;
+    padding: 0.2rem 0.1rem;
+    font-size: 0.75rem;
+  }
+
+  .setup__choices .tank-picker .tank-picker__type canvas {
+    max-width: 100%;
+    height: 2rem;
+  }
+
+  .view:has(.setup__start) .presets__row {
+    gap: 0.4rem;
+  }
+
+  .view:has(.setup__start) .presets__row .button--small {
+    padding-inline: 0.6rem;
+  }
+
+  .presets__long {
+    display: none;
+  }
+
+  /* The tabs: two rows of three, each as wide as the others */
+  .view:has(.setup__start) .settings__tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.2rem;
+    padding: 0;
+  }
+
+  .view:has(.setup__start) .settings__tab {
+    min-width: 0;
+    padding: 0.45rem 0.2rem;
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+
+  /* The names a narrow column at the left, in two lines where they are long; a choice of many goes on to the next
+     row beside them */
+  :root .view:has(.setup__start) .settings__page {
+    --label: 6.75rem;
+    --label-gap: 0.6rem;
+    gap: 0.75rem;
+    min-height: 0;
+    padding: 0.75rem 0.5rem;
+  }
+
+  :root .view:has(.setup__start) .settings__page > .stepper {
+    gap: 0.4rem 0.5rem;
+    padding-left: calc(var(--label) + var(--label-gap));
+  }
+
+  :root .view:has(.setup__start) .settings__page > .stepper > span:first-child {
+    width: var(--label);
+    margin-left: calc(-1 * (var(--label) + var(--label-gap)));
+    font-size: 0.875rem;
+    line-height: 1.2;
+    text-align: left;
+  }
+
+  /* A number and its − and + stay one row on the narrowest phones: the window is as wide as its widest value still */
+  .view:has(.setup__start) .settings__page > .stepper > output {
+    min-width: 5ch;
+    padding-inline: 0.3rem;
+    font-size: 1.1rem;
+  }
+
+  .view:has(.setup__start) .settings__page > .stepper > output[aria-labelledby="cash"] {
+    min-width: 10ch;
+  }
+
+  .view:has(.setup__start) .settings__page > .stepper:has(> output) > .button {
+    padding-inline: 0.7rem;
+  }
+
+  /* The most cash does not fit beside its name on the narrowest phones: there the name is above it */
+  @container (max-width: 21rem) {
+    :root .view:has(.setup__start) .settings__page > .stepper:has(> output[aria-labelledby="cash"]) {
+      padding-left: 0;
+    }
+
+    :root .view:has(.setup__start) .settings__page > .stepper:has(> output[aria-labelledby="cash"]) > span:first-child {
+      width: 100%;
+      margin-left: 0;
+    }
+  }
+
+  :root .view:has(.setup__start) .settings__page > .note {
+    margin-top: -0.4rem;
+    padding-left: calc(var(--label) + var(--label-gap));
+    font-size: 0.8125rem;
+    line-height: 1.35;
+  }
+
+  /* The computers of single player have short names: each is one row, its menus at the right */
+  :root .view:has(.setup__start) .settings__page .solo__kinds {
+    gap: 0.4rem;
+  }
+
+  :root .view:has(.setup__start) .settings__page .solo__kind {
+    gap: 0.4rem;
+  }
+
+  :root .view:has(.setup__start) .settings__page .solo__kinds > .solo__kind {
+    justify-content: flex-end;
+  }
+
+  :root .view:has(.setup__start) .settings__page .solo__kinds > div.solo__kind > label {
+    flex: 1 1 auto;
+  }
+
+  :root .view:has(.setup__start) .settings__page .solo__kind > span {
+    flex: 1 0 auto;
+    width: auto;
+    font-size: 0.875rem;
+  }
+
+  .view:has(.setup__start) .settings__page .solo__kind .weapon__select {
+    padding: 0.3rem 0.4rem;
+    font-size: 0.875rem;
+  }
+
+  .app:has(.setup__start) {
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+
+  :root .setup__start {
+    position: fixed;
+    z-index: 1;
+    inset: auto 0 0;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 0.25rem;
+    min-height: calc(5rem + env(safe-area-inset-bottom));
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0.4rem max(0.5rem, env(safe-area-inset-right)) calc(0.4rem + env(safe-area-inset-bottom))
+      max(0.5rem, env(safe-area-inset-left));
+    background: var(--ui-face-flat);
+    box-shadow: 0 -1px 0 var(--ui-line);
+  }
+
+  .setup__start .button--primary {
+    flex: none;
+    padding: 0.6rem 1rem;
+  }
+
+  .setup__start .note,
+  .setup__start .error {
+    margin: 0;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    text-align: center;
+  }
+}
+
 /* The lobby of an online game on a wide window, or a phone held sideways: the players and the invitation side by
    side, so that the button that starts the game is in sight without scrolling */
 @media (min-width: 1200px) and (min-height: 34rem),
@@ -6724,14 +6992,17 @@ body {
   background: var(--ui-accent);
 }
 
-/* The focus of the keyboard: a ring with another around it, so that it shows on any face */
-:root :is(.button, input, select, .settings__tab, .shop__tab, .arms__button, .code-input__box, .link):focus-visible {
+/* The focus of the keyboard: a ring with another around it, so that it shows on any face. A game controller moves the
+   focus without a key, so while one is used the ring shows on any focus (issue 428). */
+:root :is(.button, input, select, .settings__tab, .shop__tab, .arms__button, .code-input__box, .link):focus-visible,
+:root[data-pad] :is(.button, input, select, .settings__tab, .shop__tab, .arms__button, .code-input__box, .link):focus {
   --ui-ring: 0 0 0 7px var(--ui-focus-halo);
   outline: 3px solid var(--ui-focus);
   outline-offset: 2px;
 }
 
-:root .arms__option:has(input:focus-visible) {
+:root .arms__option:has(input:focus-visible),
+:root[data-pad] .arms__option:has(input:focus) {
   outline: 3px solid var(--ui-focus);
   outline-offset: -3px;
 }
@@ -8176,4 +8447,130 @@ button.shop__name {
   text-decoration: underline dotted;
   text-underline-offset: 0.2em;
   cursor: help;
+}
+
+/* The tutorial (#/tutorial): the list of its missions, the briefing of one, and the mission over the field while it is
+   played */
+.tutorial__missions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tutorial__mission {
+  display: grid;
+  grid-template-columns: 11rem 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.tutorial__mission .button {
+  width: 100%;
+}
+
+.tutorial__mission--done .tutorial__state {
+  color: var(--lamp);
+}
+
+.tutorial__mission--planned {
+  color: var(--dim);
+}
+
+.tutorial__state {
+  min-width: 6rem;
+  text-align: right;
+}
+
+.tutorial__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+@media (max-width: 600px) {
+  .tutorial__mission {
+    grid-template-columns: 1fr auto;
+  }
+
+  .tutorial__mission > span:not(.tutorial__state) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    font-size: 0.85rem;
+  }
+}
+
+.mission {
+  position: absolute;
+  top: 0.5rem;
+  left: 50%;
+  translate: -50% 0;
+  width: min(30rem, calc(100% - 1rem));
+  padding: 0.4rem 0.75rem;
+  border-radius: 0.5rem;
+  background: rgb(0 0 0 / 0.65);
+  color: #fff;
+  font-size: 0.9rem;
+  text-align: center;
+  pointer-events: none;
+}
+
+.mission p {
+  margin: 0.15rem 0;
+}
+
+.mission__title {
+  font-weight: bold;
+}
+
+.mission__left {
+  white-space: nowrap;
+  opacity: 0.8;
+}
+
+.mission__feedback {
+  color: #ffd76d;
+}
+
+.mission--won .mission__objective {
+  /* Always on the dark panel, whatever the look of the page */
+  color: #6dff8a;
+}
+
+.mission__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  pointer-events: auto;
+}
+
+/* On a phone held upright the field is small and the controls leave room under them: the mission is there */
+@media (max-width: 600px) and (orientation: portrait) {
+  .mission {
+    position: fixed;
+    top: auto;
+    bottom: max(1rem, env(safe-area-inset-bottom));
+    font-size: 1rem;
+    padding: 0.75rem;
+  }
+
+  /* Over the tabs of the controls (Aim and More), which a tank with gear has at the foot of the page */
+  .online--owns .mission {
+    bottom: calc(max(0.25rem, env(safe-area-inset-bottom)) + 4rem);
+  }
+}
+
+/* At the end of a game of the tutorial (a target or the Moron destroyed): the way on, where Play again would be */
+.mission__end {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.mission__end p {
+  margin: 0;
 }
