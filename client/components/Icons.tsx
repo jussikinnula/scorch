@@ -157,6 +157,14 @@ export const QualityIcon = ({ level }: { level: "performance" | "balanced" | "ul
   );
 };
 
+/** A tree, struck through when the trees of the field are off (issue 386). */
+export const TreeIcon = ({ off }: { off: boolean }) => (
+  <Icon>
+    <path d="M8 1L3 8h2.5L2.5 12H7v3h2v-3h4.5L10.5 8H13z" fill="currentColor" />
+    {off && <path d="M1 1l14 14" stroke="currentColor" strokeWidth="1.6" />}
+  </Icon>
+);
+
 /**
  * A turn of the turret, as an arrow round a circle: to the left against the clock, and to the right with it. Drawn
  * rather than written, as the arrows of a font sit off the middle of a key.

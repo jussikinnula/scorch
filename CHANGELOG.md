@@ -12,6 +12,14 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.137.0 – 2026-12-19
+
+### Added
+
+- Trees grow on the field, each kind of land with its own: groves on the grass, spruces and birches on the moss, pines on the stony earth, cacti and palms on the sand, firs low on the mountains and glowing mushrooms in the Cavern.
+- The trees are part of the war: explosions blow them away, snap them or shake them, Napalm, nukes and lightning set them on fire, they fall and are buried with the dirt, and a tank that drives into one runs it over. The wind leans them.
+- A switch on the Settings page and in the System menu turns the trees off on a device. They are only a look: shots fly through them.
+
 ## 0.136.0 – 2026-12-19
 
 ### Changed
