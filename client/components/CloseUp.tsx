@@ -3,7 +3,6 @@ import React, { useEffect, useRef, useState } from "react";
 import { FieldPoint, FieldState } from "../../shared/protocol";
 import { TANK_HEIGHT } from "../../shared/sim/field";
 import Field, { Action, CloseUp as CloseUpView, FieldPart, placeShots } from "./Field";
-import { CloseUpStyle } from "./closeUpTrial";
 
 /**
  * How large a pixel of the field is in the close-up, in pixels of the page: a tank of 28 pixels of the field is 40
@@ -25,18 +24,15 @@ export type Subject = "finger" | "shot" | "tank" | "none";
 
 /**
  * What the close-up shows and where: the place under a finger on the field, else a shot in the air (and where it was
- * last seen, for a while after), if the close-up follows shots, else the own tank. While a shot flies a close-up that
- * goes away shows nothing.
+ * last seen, for a while after), so that where it lands is seen up close, else the own tank.
  */
 export function subjectOf(
-  style: Pick<CloseUpStyle, "flight">,
   finger: FieldPoint | null,
   shot: FieldPoint | null,
   tank: FieldPoint | null
 ): { subject: Subject; at: FieldPoint | null } {
   if (finger) return { subject: "finger", at: finger };
-  if (shot && style.flight === "follow") return { subject: "shot", at: shot };
-  if (shot && style.flight === "away") return { subject: "none", at: null };
+  if (shot) return { subject: "shot", at: shot };
   return tank ? { subject: "tank", at: tank } : { subject: "none", at: null };
 }
 
@@ -73,26 +69,13 @@ interface Props {
   finger: React.RefObject<FieldPoint | null>;
   /** Kept up to date with the part of the field that the close-up shows. */
   seen: React.RefObject<FieldPart | null>;
-  style: CloseUpStyle;
 }
 
 /**
  * The close-up of a tall phone held upright (issues 379 and 380): the own tank larger, drawn as the field draws it,
  * in the room that the controls leave under the field. Shown only where there is room for it (CLOSE_UP_LEAST).
  */
-export default function CloseUp({
-  field,
-  players,
-  action,
-  turn,
-  walls,
-  teams,
-  mark,
-  self,
-  finger,
-  seen,
-  style
-}: Props) {
+export default function CloseUp({ field, players, action, turn, walls, teams, mark, self, finger, seen }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [roomy, setRoomy] = useState(false);
   useEffect(() => {
@@ -107,24 +90,22 @@ export default function CloseUp({
   }, []);
 
   // What is followed is read in each frame, from the latest of these
-  const latest = useRef({ field, action, self, style, turn });
-  latest.current = { field, action, self, style, turn };
+  const latest = useRef({ field, action, self, turn });
+  latest.current = { field, action, self, turn };
   // Where the close-up is, what it shows, when it was last asked, and since when it shows that
   const camera = useRef<{ at: FieldPoint; subject: Subject; time: number; since: number } | null>(null);
   const lastShot = useRef<{ at: FieldPoint; seen: number } | null>(null);
-  const [shown, setShown] = useState<Subject>("tank");
 
   const view = useRef<CloseUpView>({
     scale: CLOSE_UP_SCALE,
     seen: (part) => (seen.current = part),
     at: () => {
-      const { field, action, self, style, turn } = latest.current;
+      const { field, action, self, turn } = latest.current;
       const now = performance.now();
       const flying = action ? placeShots(action, now) : [];
       lastShot.current = shotFollowed(lastShot.current, flying, now, field);
       const own = field.tanks.find((tank) => tank.id === self) ?? field.tanks.find((tank) => tank.id === turn);
-      const target = subjectOf(style, finger.current, lastShot.current?.at ?? null, own ? tankPoint(own) : null);
-      if (target.subject !== camera.current?.subject) setShown(target.subject);
+      const target = subjectOf(finger.current, lastShot.current?.at ?? null, own ? tankPoint(own) : null);
       if (!target.at) return camera.current?.at ?? null;
       const was = camera.current;
       const since = !was || was.subject !== target.subject ? now : was.since;
@@ -138,10 +119,9 @@ export default function CloseUp({
       return at;
     }
   });
-  view.current.line = style.line && self !== null ? self : undefined;
 
   return (
-    <div ref={box} className={`close-up${shown === "none" ? " close-up--away" : ""}`}>
+    <div ref={box} className="close-up">
       {roomy ? (
         <Field
           boxed

@@ -4,7 +4,6 @@ import { MIN_PLAYERS } from "../../shared/protocol";
 import { teamsInPlay } from "../../shared/teams";
 import Field, { explosionsUntil, FieldPart } from "../components/Field";
 import CloseUp from "../components/CloseUp";
-import { closeUpStyle } from "../components/closeUpTrial";
 import { FieldPoint } from "../../shared/protocol";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import SettingsSummary from "../components/SettingsSummary";
@@ -51,9 +50,7 @@ export default function Play({ api, room, localPlayerKey, onSettings, reassign, 
   // The server does not send a player its own aim back.
   const [aim, setAim] = useState<{ angle: number; power: number } | null>(null);
   // A tall phone held upright, which has room for a close-up under the field (issue 379): the same as in index.css
-  const tall = useMediaQuery(TALL_UPRIGHT);
-  const [style] = useState(closeUpStyle);
-  const near = tall && style.place !== "off";
+  const near = useMediaQuery(TALL_UPRIGHT);
   // The place of the field under a finger, which the close-up shows (issue 380)
   const finger = useRef<FieldPoint | null>(null);
   // The part of the field the close-up shows, which is framed on the field while a finger looks around with it
@@ -130,25 +127,21 @@ export default function Play({ api, room, localPlayerKey, onSettings, reassign, 
             ) : undefined
           }
           closeUp={
-            near && style.place !== "off" && state?.phase === "playing" && shown
-              ? {
-                  place: style.place,
-                  view: ({ mark }) => (
-                    <CloseUp
-                      field={shown}
-                      players={state.players}
-                      action={action}
-                      turn={state.turn?.player}
-                      walls={state.walls}
-                      teams={teamsInPlay(state.settings.teams, state.players) !== "none"}
-                      mark={mark}
-                      self={self}
-                      finger={finger}
-                      seen={seen}
-                      style={style}
-                    />
-                  )
-                }
+            near && state?.phase === "playing" && shown
+              ? ({ mark }) => (
+                  <CloseUp
+                    field={shown}
+                    players={state.players}
+                    action={action}
+                    turn={state.turn?.player}
+                    walls={state.walls}
+                    teams={teamsInPlay(state.settings.teams, state.players) !== "none"}
+                    mark={mark}
+                    self={self}
+                    finger={finger}
+                    seen={seen}
+                  />
+                )
               : undefined
           }
           field={({ mark, onPoint }) =>
@@ -172,7 +165,8 @@ export default function Play({ api, room, localPlayerKey, onSettings, reassign, 
                   {...(near
                     ? {
                         onLook: (point: FieldPoint | null) => (finger.current = point),
-                        chooseOnLift: style.lift,
+                        // The close-up shows where the finger is: lifted there, it chooses that point
+                        chooseOnLift: true,
                         frame: () => (finger.current ? seen.current : null)
                       }
                     : {})}

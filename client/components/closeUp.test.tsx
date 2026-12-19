@@ -2,11 +2,10 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import React from "react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { createField, TANK_HEIGHT, TURRET_LENGTH } from "../../shared/sim/field";
+import { createField } from "../../shared/sim/field";
 import { createRandom } from "../../shared/sim/random";
-import Field, { AIM_LINE, aimLine, CLOSE_UP_LOW, closeUpLayout, partShown } from "./Field";
+import Field, { CLOSE_UP_LOW, closeUpLayout, partShown } from "./Field";
 import { CLOSE_UP_LEAST, CLOSE_UP_SCALE, SHOT_HOLD, shotFollowed, subjectOf } from "./CloseUp";
-import { readStyle, RECOMMENDED } from "./closeUpTrial";
 
 afterEach(() => {
   cleanup();
@@ -62,37 +61,20 @@ describe("partShown", () => {
   });
 });
 
-describe("aimLine", () => {
-  it("goes on from the tip of the barrel the way it points", () => {
-    const tank = { id: 0, x: 100, y: 300, angle: 90, power: 500, energy: 100, shield: 0, shieldMax: 0 };
-    const { from, to } = aimLine(tank);
-    expect(from.x).toBeCloseTo(100);
-    expect(from.y).toBeCloseTo(300 - TANK_HEIGHT - TURRET_LENGTH);
-    expect(to.x).toBeCloseTo(100);
-    expect(to.y).toBeCloseTo(from.y - AIM_LINE);
-    const left = aimLine({ ...tank, angle: 180 });
-    expect(left.to.x).toBeCloseTo(left.from.x - AIM_LINE);
-  });
-});
-
 describe("The close-up", () => {
   it("shows a tank about 40 pixels of the page wide, as issue 379 asks (35 to 45)", () => {
     expect(28 * CLOSE_UP_SCALE).toBeGreaterThanOrEqual(35);
     expect(28 * CLOSE_UP_SCALE).toBeLessThanOrEqual(45);
   });
 
-  it("shows the place under a finger first, then a shot if it follows shots, then the own tank", () => {
+  it("shows the place under a finger first, then a shot, then the own tank", () => {
     const finger = { x: 1, y: 1 };
     const shot = { x: 2, y: 2 };
     const tank = { x: 3, y: 3 };
-    const style = (flight: "stay" | "follow" | "away") => ({ flight });
-    expect(subjectOf(style("follow"), finger, shot, tank)).toEqual({ subject: "finger", at: finger });
-    expect(subjectOf(style("away"), finger, shot, tank)).toEqual({ subject: "finger", at: finger });
-    expect(subjectOf(style("follow"), null, shot, tank)).toEqual({ subject: "shot", at: shot });
-    expect(subjectOf(style("stay"), null, shot, tank)).toEqual({ subject: "tank", at: tank });
-    expect(subjectOf(style("away"), null, shot, tank)).toEqual({ subject: "none", at: null });
-    expect(subjectOf(style("away"), null, null, tank)).toEqual({ subject: "tank", at: tank });
-    expect(subjectOf(style("stay"), null, null, null)).toEqual({ subject: "none", at: null });
+    expect(subjectOf(finger, shot, tank)).toEqual({ subject: "finger", at: finger });
+    expect(subjectOf(null, shot, tank)).toEqual({ subject: "shot", at: shot });
+    expect(subjectOf(null, null, tank)).toEqual({ subject: "tank", at: tank });
+    expect(subjectOf(null, null, null)).toEqual({ subject: "none", at: null });
   });
 
   it("follows the first shot in the air, and stays where it was last seen for a while, if that is on the field", () => {
@@ -112,19 +94,6 @@ describe("The close-up", () => {
 
   it("is drawn only where it has room for it", () => {
     expect(CLOSE_UP_LEAST).toBe(100);
-  });
-});
-
-describe("The trial of the close-up", () => {
-  it("reads what was kept, with the recommended look for what is missing or not known", () => {
-    expect(readStyle(null)).toEqual(RECOMMENDED);
-    expect(readStyle({ place: "under", flight: "away", lift: false, line: true })).toEqual({
-      place: "under",
-      flight: "away",
-      lift: false,
-      line: true
-    });
-    expect(readStyle({ place: "sideways", flight: 3, lift: "yes" })).toEqual(RECOMMENDED);
   });
 });
 

@@ -259,10 +259,10 @@ describe("the Auto Defense turn at the start of a round", () => {
 
   it("has the close-up of a tall phone in the room after the panel, where the page puts it (issues 368, 379)", () => {
     const view = vi.fn(() => <p>The close-up</p>);
-    turn("online", 1, "classic", { closeUp: { place: "between", view } });
+    turn("online", 1, "classic", { closeUp: view });
     const close = screen.getByText("The close-up").parentElement!;
     expect(close).toHaveClass("online__close");
-    expect(close.closest("section")).toHaveClass("online--close-between");
+    expect(close.closest("section")).toHaveClass("online--close-up");
     // It is given the target of a guidance system to mark, as the field is
     expect(view).toHaveBeenLastCalledWith(expect.objectContaining({ mark: null }));
     // After the panel and before the keys of its pages in the page: index.css moves it between the field and the panel

@@ -31,8 +31,7 @@ import {
   gravityOf,
   ORIGINAL_SCALE,
   STEPS_PER_SECOND,
-  TUNNEL_DEPTH,
-  turretTip
+  TUNNEL_DEPTH
 } from "../../shared/sim/shots";
 import { groundBelow, hasCeiling, isDirt, SCORCH_REACH, standBelow, Terrain } from "../../shared/sim/terrain";
 import { EMBLEM_SIZE, powerScale, Team, TEAM_LIST, teamPower } from "../../shared/teams";
@@ -545,8 +544,6 @@ export interface CloseUp {
   scale: number;
   /** The point of the field to show, or null to keep the last one. */
   at: () => FieldPoint | null;
-  /** The tank from whose barrel a thin line goes on the way it points, if any. */
-  line?: number;
   /** Told in each frame which part of the field the close-up shows, in pixels of the field. */
   seen?: (part: FieldPart) => void;
 }
@@ -579,29 +576,6 @@ function drawPartFrame(context: CanvasRenderingContext2D, part: FieldPart, pixel
     context.lineWidth = width * pixel;
     context.strokeRect(part.x, part.y, part.width, part.height);
   }
-  context.restore();
-}
-
-/** How far the line of the barrel of a close-up goes on from its tip, in pixels of the field. Our own value. */
-export const AIM_LINE = 36;
-
-/** The thin line that goes on from the barrel of a tank the way it points: from its tip, AIM_LINE further. */
-export function aimLine(tank: TankState) {
-  const from = turretTip(tank);
-  const angle = (tank.angle * Math.PI) / 180;
-  return { from, to: { x: from.x + Math.cos(angle) * AIM_LINE, y: from.y - Math.sin(angle) * AIM_LINE } };
-}
-
-function drawAimLine(context: CanvasRenderingContext2D, tank: TankState, pixel: number) {
-  const { from, to } = aimLine(tank);
-  context.save();
-  context.strokeStyle = "rgba(255, 255, 255, 0.75)";
-  context.lineWidth = pixel;
-  context.setLineDash([3 * pixel, 3 * pixel]);
-  context.beginPath();
-  context.moveTo(from.x, from.y);
-  context.lineTo(to.x, to.y);
-  context.stroke();
   context.restore();
 }
 
@@ -3125,9 +3099,6 @@ export default function Field({
           }
         );
       }
-      const lined = scene.current.closeUp?.line;
-      const linedTank = lined === undefined ? undefined : seen.tanks.find((tank) => tank.id === lined);
-      if (linedTank && linedTank.energy > 0) drawAimLine(context, linedTank, ratio / layout.scale);
       if (mark) drawMark(context, mark, now, minDot);
       const framed = scene.current.frame?.();
       if (framed) drawPartFrame(context, framed, ratio / layout.scale);
