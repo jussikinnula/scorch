@@ -4,7 +4,7 @@ import { ErrorCode, MAX_NAME_LENGTH } from "../../shared/protocol";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
 import { track } from "../analytics";
 import { formatCode } from "../code";
-import { navigate } from "../routes";
+import { navigate, toHash } from "../routes";
 import TankPicker from "../components/TankPicker";
 import { loadLastPlayer, loadName, loadTank, saveName, savePlayerKey, saveTank } from "../session";
 
@@ -17,7 +17,7 @@ const ERRORS: Partial<Record<ErrorCode, string>> = {
   "bad-token": "There is no game with this code. Check the code, or scan the QR code again.",
   "too-many-codes": "Too many codes that were not of a game. Try again in a few minutes.",
   "room-full": "The game is full.",
-  "wrong-phase": "The game has already started. You can join when it is over.",
+  "wrong-phase": "The game has already started. You can watch it, and join when it is over.",
   "bad-name": "That name cannot be used. Try another one."
 };
 
@@ -106,6 +106,11 @@ export default function Join({ api, token }: Props) {
           {error}
         </p>
       )}
+      {/* The same code lets a device only watch, e.g. a TV joined to a game its players started on their phones,
+          also once the game has started (issue 419) */}
+      <p className="note join__watch">
+        Only watching, e.g. on a TV? <a href={toHash({ view: "watch", token })}>Watch the game</a>
+      </p>
       {/* A game that cannot be joined now is no use waiting on: the way out is at hand */}
       {closed && (
         <p>
