@@ -58,6 +58,7 @@ import {
 } from "./wrecks";
 import { auroraOf, drawAurora, drawAuroraHaze } from "./aurora";
 import { drawSkyMotion } from "./skyBodies";
+import { drawEncounters, EncounterTrial } from "./encounters";
 import {
   Box,
   CROSS_TAIL,
@@ -522,6 +523,8 @@ interface Props {
   pace?: () => number;
   /** The quality to draw at, in place of the one chosen on this device (a trial page). */
   quality?: QualityChoice;
+  /** The looks of the encounters of the sky, and one started at once (a trial page). */
+  encounters?: EncounterTrial;
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -2426,9 +2429,12 @@ export default function Field({
   onPoint,
   sounds,
   pace,
-  quality: wanted
+  quality: wanted,
+  encounters
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const encounterTrial = useRef(encounters);
+  encounterTrial.current = encounters;
   const background = useRef<{
     of: number[][];
     /** The burnt dirt, the scenery and where the field is on the canvas, as they were when this was drawn. */
@@ -2725,6 +2731,8 @@ export default function Field({
       if (snowing) context.globalAlpha = 1 - snowing.cover;
       drawAurora(context, field, Date.now(), soft, layout);
       drawSkyMotion(context, field, Date.now(), 1 / layout.scale, soft);
+      // Now and then a small surprise: a cyclist across the full moon, a jet high in a day sky (issue 389)
+      drawEncounters(context, field, Date.now(), soft, blown.wind, encounterTrial.current);
       context.globalAlpha = 1;
       if (snowing && snowing.cover > 0 && hasSnowClouds(field.scenery?.sky)) {
         context.save();
