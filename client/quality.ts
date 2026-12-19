@@ -20,7 +20,7 @@ export interface Quality {
   megapixels: number;
   /** At least so many, where the budget in all would give fewer: a field is not drawn much coarser than the page. */
   least: number;
-  /** How much of the purely decorative particles is drawn, from 0 to 1: the flakes of snow and the puffs of smoke. */
+  /** How much of the purely decorative particles is drawn, from 0 to 1: the flakes of snow, the puffs of smoke and the dust and dirt that riot bombs throw. */
   particles: number;
   /** Whether the dirt is lit by the shape of its surface (surfaceLight.ts), which a slow phone pays for when it is carved. */
   surfaceLight: boolean;

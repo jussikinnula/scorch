@@ -11,9 +11,6 @@ import {
   drawBlast,
   hash,
   lingerOf,
-  plasmaBall,
-  plasmaColor,
-  plasmaOpacity,
   SHOCK_TIME,
   SMOKE_LINGER,
   smokeLevel
@@ -64,7 +61,8 @@ describe("the looks of the explosions", () => {
     expect(blastKind(missile)).toBe("plain");
     for (const weapon of ["baby-missile", "mirv", "deaths-head", "roller", "leap-frog"])
       expect(blastKind({ weapon, radius: 20 })).toBe("plain");
-    for (const weapon of ["baby-nuke", "nuke", "plasma-blast"]) expect(blastKind({ weapon, radius: 80 })).toBe("nuke");
+    for (const weapon of ["baby-nuke", "nuke"]) expect(blastKind({ weapon, radius: 80 })).toBe("nuke");
+    expect(blastKind({ weapon: "plasma-blast", radius: 80 })).toBe("plasma");
     expect(blastKind(bomb)).toBe("funky");
     expect(blastKind(firstBall)).toBe("funky");
     for (const weapon of ["riot-blast", "digger", "riot-charge"])
@@ -90,6 +88,8 @@ describe("the looks of the explosions", () => {
     expect(lingerOf({ ...missile, weapon: "riot-blast" }, "normal")).toBe(0);
     expect(lingerOf(nuke, "normal")).toBe(SMOKE_LINGER);
     expect(lingerOf(lastBall, "normal")).toBe(SMOKE_LINGER);
+    // The plasma is a gas that thins to nothing: it leaves no smoke
+    expect(lingerOf({ ...nuke, weapon: "plasma-blast" }, "normal")).toBe(0);
   });
 
   it("grows the ball to the radius of the explosion as the game does, solid out to the edge of its crater", () => {
@@ -185,19 +185,6 @@ describe("the looks of the explosions", () => {
     }
   });
 
-  it("draws the plasma solid out to its radius and a pixel more until it breaks up, and soft only outside that", () => {
-    const ball = plasmaBall(50, 0.4);
-    for (const shreds of [0, 100, 255]) {
-      for (const distance of [0, 25, 49, 50, 50.9]) expect(plasmaOpacity(ball, distance, shreds, 0)).toBe(1);
-      expect(plasmaOpacity(ball, 51.5, shreds, 0)).toBeGreaterThan(0);
-      expect(plasmaOpacity(ball, 51.5, shreds, 0)).toBeLessThan(1);
-      expect(plasmaOpacity(ball, 53, shreds, 0)).toBe(0);
-      // Gone at the end, the edge first
-      expect(plasmaOpacity(ball, 0, shreds, 1)).toBe(0);
-    }
-    expect(plasmaOpacity(ball, 45, 128, 0.45)).toBeLessThan(plasmaOpacity(ball, 10, 128, 0.45));
-  });
-
   it("draws nothing before it goes off and after it is over", () => {
     for (const explosion of [missile, nuke, bomb]) {
       const end = ballTime(explosion, "normal") + lingerOf(explosion, "normal");
@@ -243,20 +230,5 @@ describe("the looks of the explosions", () => {
     expect(one.arcs).toEqual(two.arcs);
     expect(hash(1, 2, 3)).toBe(hash(1, 2, 3));
     expect(hash(1, 2, 3)).not.toBe(hash(1, 2, 4));
-  });
-});
-
-describe("the colours of the plasma", () => {
-  it("are red, black and orange, with no white core, and run with the time", () => {
-    const colors = Array.from({ length: 256 }, (_, value) => plasmaColor(value, 0));
-    expect(Math.min(...colors.map(([red]) => red))).toBeLessThan(20);
-    expect(Math.max(...colors.map(([red]) => red))).toBeCloseTo(255);
-    for (const [red, green, blue] of colors) {
-      expect(green).toBeLessThanOrEqual(150);
-      expect(green).toBeLessThanOrEqual(red);
-      expect(blue).toBeLessThanOrEqual(40);
-    }
-    expect(plasmaColor(100, 500)).toEqual(plasmaColor(150, 0));
-    expect(plasmaColor(100, 500)).not.toEqual(plasmaColor(100, 0));
   });
 });

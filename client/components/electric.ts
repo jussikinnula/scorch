@@ -9,7 +9,7 @@ import type { TankState, TankType } from "../../shared/protocol";
 import { TANK_HEIGHT, TANK_WIDTHS, TURRET_LENGTH, widthOf } from "../../shared/sim/field";
 import { createRandom } from "../../shared/sim/random";
 import { barrelAngle, MIDDLE_BARREL, SIDE_BARRELS } from "../../shared/sim/shots";
-import { outlines, planFacing, smooth } from "../tanks";
+import { bodyFacing } from "../tanks";
 import { clamp, rise } from "./fireFilm";
 import { jagged, LEADER } from "./storm";
 import { hash } from "./stormCloud";
@@ -28,18 +28,24 @@ export interface Arc {
   width: number;
 }
 
+/** The colours of a line of electricity: the halo around it, the glow in it and its core, each as "red, green, blue". */
+export interface ArcColors {
+  halo: string;
+  glow: string;
+  core: string;
+}
+
 /** The blue around an arc, the pale blue in it and its near white core, as those of the bolt. */
-const HALO = "70, 110, 255";
-const GLOW = "150, 180, 255";
-const CORE = "238, 244, 255";
+const BLUE: ArcColors = { halo: "70, 110, 255", glow: "150, 180, 255", core: "238, 244, 255" };
 
 /**
  * Draws lines of electricity: a blue halo that is laid over, so that it is seen on snow and a bright sky too, a pale
  * glow that is added, and a near white core. Lines of about the same brightness are one path, so that many cost little.
  *
  * @param core How wide the core is, in pixels of the field.
+ * @param colors Those of the bolt, unless another light is drawn so: the threads of a Plasma Blast (plasmaCloud.ts).
  */
-function drawArcs(context: CanvasRenderingContext2D, arcs: readonly Arc[], core: number) {
+export function drawArcs(context: CanvasRenderingContext2D, arcs: readonly Arc[], core: number, colors = BLUE) {
   const steps = new Map<number, Arc[]>();
   for (const arc of arcs) {
     const step = Math.round(clamp(arc.level) * 5) * 10 + (arc.width > 0.7 ? 1 : 0);
@@ -50,9 +56,9 @@ function drawArcs(context: CanvasRenderingContext2D, arcs: readonly Arc[], core:
   context.lineCap = "round";
   context.lineJoin = "round";
   for (const [color, width, alpha, added] of [
-    [HALO, 5.5, 0.3, false],
-    [GLOW, 2.4, 0.5, true],
-    [CORE, 1, 1, false]
+    [colors.halo, 5.5, 0.3, false],
+    [colors.glow, 2.4, 0.5, true],
+    [colors.core, 1, 1, false]
   ] as const) {
     context.globalCompositeOperation = added ? "lighter" : "source-over";
     for (const [step, lines] of steps) {
@@ -167,10 +173,8 @@ function shapeOf(type: TankType, angle: number): Shape {
   const key = `${type}|${angle > 90}`;
   const had = shapes.get(key);
   if (had) return had;
-  const rows = planFacing(type, angle);
-  const [wide, high] = [TANK_WIDTHS[type] / rows[0].length, TANK_HEIGHT / rows.length];
-  const loops = outlines(rows).map((loop) =>
-    smooth(loop).map(([column, row]) => ({ x: column * wide - TANK_WIDTHS[type] / 2, y: row * high - TANK_HEIGHT }))
+  const loops = bodyFacing(type, angle).map((loop) =>
+    loop.map(([across, down]) => ({ x: across - TANK_WIDTHS[type] / 2, y: down - TANK_HEIGHT }))
   );
   // Every point of the outline about a pixel of the field from the next, but for its underside
   const outline = loops.flatMap((loop) =>

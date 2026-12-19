@@ -54,7 +54,9 @@ import {
   sweepPartTraces,
   traceLines,
   Trace,
+  TRACE_ALPHA,
   traceLook,
+  newestTrace,
   tracePoints,
   wrapText
 } from "./Field";
@@ -388,11 +390,33 @@ describe("traceLines", () => {
 });
 
 describe("traceLook", () => {
-  it("draws the trace of a shot as a thin solid line", () => {
-    expect(traceLook({ owner: 1 }, 1)).toMatchObject({ width: 2, alpha: 1 });
+  it("draws the trace of the newest shot as a thin solid line", () => {
+    expect(traceLook({ owner: 1 }, 1, true)).toMatchObject({ width: 2, alpha: 1 });
     // On a big screen a pixel of the original is more than two of the field
-    expect(traceLook({ owner: 1 }, 3)).toMatchObject({ width: 3, alpha: 1 });
+    expect(traceLook({ owner: 1 }, 3, true)).toMatchObject({ width: 3, alpha: 1 });
+  });
+
+  it("lets the field show through the older traces (issue 438)", () => {
+    expect(TRACE_ALPHA).toBeLessThan(1);
+    expect(traceLook({ owner: 1 }, 1)).toMatchObject({ width: 2, alpha: TRACE_ALPHA });
+    expect(traceLook({ owner: 1 }, 3)).toMatchObject({ width: 3, alpha: TRACE_ALPHA });
+  });
+
+  it("draws the trace of a thrown bomb solid, as it is gone in a moment", () => {
     expect(traceLook({ owner: 1, part: 2 }, 1)).toMatchObject({ width: 2, alpha: 1 });
+  });
+});
+
+describe("newestTrace", () => {
+  it("is the latest shot's trace, not that of a bomb a weapon threw", () => {
+    const traces = new Map<number, Pick<Trace, "part">>([
+      [3, {}],
+      [7, {}],
+      [9, { part: 1 }],
+      [5, {}]
+    ]);
+    expect(newestTrace(traces)).toBe(7);
+    expect(newestTrace(new Map())).toBeUndefined();
   });
 });
 

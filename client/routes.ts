@@ -7,6 +7,8 @@ export type Route =
   | { view: "home" }
   /** A game against computer tanks on this device. */
   | { view: "solo" }
+  /** The tutorial: missions against a practice target on this device, which teach the game. */
+  | { view: "tutorial" }
   /** What is new in each version of the game. */
   | { view: "changelog" }
   /** The weapons and the accessories, and what each does (issue 415). The item is the one opened, by its id. */
@@ -27,6 +29,11 @@ export type Route =
   | { view: "screen"; room: string }
   /** Joining a game, opened by the QR code, a link or a code typed on the front page. The token is the code of the room. */
   | { view: "join"; token: string }
+  /**
+   * Watching a game without playing in it, e.g. on a TV (issue 419): the playing field as the big screen of a hotseat
+   * game shows it, with nothing to press in the game. The token is the code of the room, as for joining.
+   */
+  | { view: "watch"; token: string }
   /** A controller of a hotseat game, after joining. */
   | { view: "controller"; room: string }
   /** An online player: the playing field and the controls on the same device. */
@@ -38,6 +45,7 @@ const ID = /^[A-Za-z0-9_-]{1,64}$/;
 export function parseRoute(hash: string): Route {
   const [view, id, ...rest] = hash.replace(/^#\/?/, "").split("/");
   if (view === "solo" && !id && rest.length === 0) return { view: "solo" };
+  if (view === "tutorial" && !id && rest.length === 0) return { view: "tutorial" };
   if (view === "changelog" && !id && rest.length === 0) return { view: "changelog" };
   if (view === "settings" && !id && rest.length === 0) return { view: "settings" };
   if (view === "privacy" && !id && rest.length === 0) return { view: "privacy" };
@@ -54,7 +62,7 @@ export function parseRoute(hash: string): Route {
   }
   if (rest.length === 0 && id !== undefined && ID.test(id)) {
     if (view === "screen" || view === "controller" || view === "play") return { view, room: id };
-    if (view === "join") return { view, token: id };
+    if (view === "join" || view === "watch") return { view, token: id };
   }
   return { view: "home" };
 }
@@ -63,6 +71,7 @@ export function parseRoute(hash: string): Route {
 export function toHash(route: Route): string {
   if (route.view === "home") return "#/";
   if (route.view === "solo") return "#/solo";
+  if (route.view === "tutorial") return "#/tutorial";
   if (route.view === "changelog") return "#/changelog";
   if (route.view === "settings") return "#/settings";
   if (route.view === "privacy") return "#/privacy";
@@ -71,7 +80,7 @@ export function toHash(route: Route): string {
   if (route.view === "online") return "#/online";
   if (route.view === "new") return "#/online/new";
   if (route.view === "hotseat") return "#/hotseat";
-  return `#/${route.view}/${route.view === "join" ? route.token : route.room}`;
+  return `#/${route.view}/${route.view === "join" || route.view === "watch" ? route.token : route.room}`;
 }
 
 /** The whole address of a route of this site, e.g. for a QR code. */
