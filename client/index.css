@@ -6374,33 +6374,6 @@ select option,
     line-height: 1.2;
     text-align: center;
   }
-
-  /* Trial of #369, to be removed when a layout has been chosen: ?layout=b has the tabs on one row that scrolls
-     sideways, and ?layout=c the button at the end of the page, where it was */
-  :root[data-setup-layout="b"] .view:has(.setup__start) .settings__tabs {
-    display: flex;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  :root[data-setup-layout="b"] .view:has(.setup__start) .settings__tab {
-    flex: none;
-    padding-inline: 0.6rem;
-  }
-
-  :root[data-setup-layout="c"] .app:has(.setup__start) {
-    padding-bottom: 0.75rem;
-  }
-
-  :root[data-setup-layout="c"] .setup__start {
-    position: static;
-    min-height: 0;
-    margin: 0;
-    padding: 0;
-    background: none;
-    box-shadow: none;
-  }
 }
 
 /* The lobby of an online game on a wide window, or a phone held sideways: the players and the invitation side by
