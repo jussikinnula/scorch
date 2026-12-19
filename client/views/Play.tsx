@@ -10,6 +10,7 @@ import { useFieldView } from "../hooks/useFieldView";
 import { useGameAnalytics } from "../hooks/useGameAnalytics";
 import { formatCode } from "../code";
 import { toUrl } from "../routes";
+import { canShare, copyField, shareLink } from "../shareLink";
 import { effects } from "../sound/sound";
 import AdBanner from "../components/AdBanner";
 import { Reassign } from "../components/SystemMenu";
@@ -54,7 +55,9 @@ export default function Play({
   // The host counts the game for everyone in it
   useGameAnalytics(state, self !== null && state?.host === self);
   const [token, setToken] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  // What became of the last press of Copy or Share, told under the link
+  const [passed, setPassed] = useState<"copied" | "copy-failed" | "share-failed" | null>(null);
+  const linkField = useRef<HTMLInputElement>(null);
   const playAgain = useRef(false);
   // The aim of this player as the controls have it: its own turret follows them at once, on anyone's turn.
   // The server does not send a player its own aim back.
@@ -92,8 +95,20 @@ export default function Play({
   const host = state !== null && self !== null && state.host === self;
   const link = token && toUrl({ view: "join", token });
   const copy = () => {
+    if (!linkField.current) return;
+    void copyField(linkField.current).then((result) => setPassed(result === "copied" ? "copied" : "copy-failed"));
+  };
+  const share = () => {
     if (!link) return;
-    void navigator.clipboard?.writeText(link).then(() => setCopied(true));
+    void shareLink({
+      title: "SCORCH",
+      text: token ? `Join my game of SCORCH. The code of the game: ${formatCode(token)}` : "Join my game of SCORCH",
+      url: link
+    }).then((result) => {
+      // Closing the list without sharing is not an error
+      if (result === "failed") setPassed("share-failed");
+      else if (result === "shared") setPassed(null);
+    });
   };
 
   return (
@@ -165,11 +180,23 @@ export default function Play({
               <div className="play__link">
                 <label htmlFor="link">{state.public ? "The link to this game" : "Invite players with this link"}</label>
                 <div>
-                  <input id="link" readOnly value={link} onFocus={(event) => event.target.select()} />
+                  <input id="link" ref={linkField} readOnly value={link} onFocus={(event) => event.target.select()} />
                   <button className="button button--small" onClick={copy}>
-                    {copied ? "Copied" : "Copy"}
+                    {passed === "copied" ? "Copied" : "Copy"}
                   </button>
+                  {canShare(link) && (
+                    <button className="button button--small" onClick={share}>
+                      Share
+                    </button>
+                  )}
                 </div>
+                <p className="note play__passed" role="status">
+                  {passed === "copy-failed"
+                    ? "The link could not be copied here. It is selected: copy it by hand."
+                    : passed === "share-failed"
+                      ? "The link could not be shared. Copy it instead."
+                      : ""}
+                </p>
                 {token && (
                   <p className="play__code">
                     The code of the game: <strong>{formatCode(token)}</strong>
