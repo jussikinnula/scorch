@@ -105,12 +105,21 @@ export default function SetupPresets({ setup, defaults, chosen, onChoose, apply 
         <button
           type="button"
           className="button button--small"
+          // Its whole name, also where the end of it is not shown
+          aria-label={preset ? undefined : "Save as preset"}
           onClick={() => {
             setProblem(null);
             setAsking({ kind: "save", name: preset?.name ?? "" });
           }}
         >
-          {preset ? "Save" : "Save as preset"}
+          {/* On a phone held upright the short word, so that the presets are one row (#369) */}
+          {preset ? (
+            "Save"
+          ) : (
+            <>
+              Save<span className="presets__long"> as preset</span>
+            </>
+          )}
         </button>
         {preset && (
           <>
