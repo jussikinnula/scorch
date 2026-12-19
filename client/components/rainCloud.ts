@@ -10,7 +10,7 @@
  */
 import type { FieldState, Scenery, Sky } from "../../shared/protocol";
 import { createRandom } from "../../shared/sim/random";
-import { BowLook, BowPlace, drawRainbow } from "./rainbow";
+import { drawRainbow } from "./rainbow";
 import { hasSun } from "./Scenery";
 import { SNOWY_MOUNTAINS } from "./snowfall";
 import { rainLean } from "./storm";
@@ -244,17 +244,6 @@ function drawDrops(
   context.stroke();
 }
 
-/** What a trial page sets in place of what the game does (issue 388). */
-export interface RainTrial {
-  look: BowLook;
-  place: BowPlace;
-  /** The weather at a time in seconds (Date.now() / 1000), in place of that of the round. */
-  weather?: (seconds: number) => RainWeather;
-}
-
-/** The look and the place of the rainbow in the game. */
-export const RAIN_LOOK: RainTrial = { look: "natural", place: "rain" };
-
 /**
  * Draws the rain cloud of a round as it is at a time (Date.now()), with its veil of rain and its rainbow, in pixels
  * of the field: over the sky and the fair weather clouds and under the land, which is drawn after them. Gives back
@@ -271,8 +260,7 @@ export function drawRainCloud(
   wind: number,
   time: number,
   scale: number,
-  soft: boolean,
-  trial: RainTrial = RAIN_LOOK
+  soft: boolean
 ) {
   const sky = field.scenery?.sky;
   if (!sky || !LIGHTS[sky] || weather.cloud <= 0) return 0;
@@ -331,7 +319,7 @@ export function drawRainCloud(
       soft: 12 * row
     };
     if (lean < 0) rain.left += lean * 300 * row;
-    drawRainbow(context, field, trial.look, trial.place, weather.bow * weather.rain, rain, scale);
+    drawRainbow(context, field, weather.bow * weather.rain, rain, scale);
   }
   context.restore();
   return weather.rain > 0 ? field.height : (RAIN_BASE + 4) * row;

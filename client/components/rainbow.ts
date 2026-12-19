@@ -15,33 +15,20 @@
 import type { Sky } from "../../shared/protocol";
 import { hash } from "./stormCloud";
 
-/** The looks of the bow on the trial page: how blurred, how strong, how strong its second bow and the dark band. */
-export const BOW_LOOKS = ["pale", "natural", "vivid", "broad"] as const;
-export type BowLook = (typeof BOW_LOOKS)[number];
-interface BowStyle {
-  /** How far the colours are blurred, in degrees: by the sun, half a degree wide, and by the size of the drops. */
-  blur: number;
-  /** How much light the brightest of the bow adds to the sky, from 0 to 1. */
-  strength: number;
-  /** How strong the second bow is, as a share of the first. */
-  second: number;
-  /** How much darker the sky is between the two bows. */
-  band: number;
-  /** How far apart the colours are, as a share of how far water spreads them: wider is easier to see on a small screen. */
-  spread: number;
-}
-export const BOW_STYLES: Record<BowLook, BowStyle> = {
-  pale: { blur: 0.5, strength: 0.2, second: 0.3, band: 0.04, spread: 1 },
-  natural: { blur: 0.34, strength: 0.3, second: 0.4, band: 0.07, spread: 1 },
-  vivid: { blur: 0.24, strength: 0.45, second: 0.45, band: 0.1, spread: 1 },
-  broad: { blur: 0.4, strength: 0.34, second: 0.4, band: 0.07, spread: 1.7 }
-};
+/**
+ * How the bow looks, the look "Natural" chosen in issue 388 among a paler one, a narrower and brighter one, and a
+ * broad one with the colours spread further apart than water spreads them: how far the colours are blurred, in
+ * degrees (by the sun, half a degree wide, and by the size of the drops), how much light the brightest of the bow adds
+ * to the sky (0 to 1), how strong the second bow is as a share of the first, and how much darker the sky is between
+ * the two bows.
+ */
+export const BOW = { blur: 0.34, strength: 0.3, second: 0.4, band: 0.07 };
 
-/** Where the bow is seen: only where the rain is, or the whole arc, fainter away from the rain. */
-export const BOW_PLACES = ["rain", "arc"] as const;
-export type BowPlace = (typeof BOW_PLACES)[number];
-/** How faint the arc is away from the rain, with BowPlace "arc". */
-const ARC_AWAY = 0.35;
+/**
+ * The whole arc is seen, strongest where the rain is and this faint away from it, as if rain fell further away too
+ * (chosen in issue 388 over the bow only in the veil of rain, which showed as two short pieces at the size of the field).
+ */
+export const ARC_AWAY = 0.35;
 
 const clamp = (value: number, low = 0, high = 1) => Math.max(low, Math.min(high, value));
 const smooth = (from: number, to: number, value: number) => {
@@ -120,15 +107,15 @@ export interface BowColours {
 const colourMemo = new Map<string, BowColours>();
 
 /**
- * Works out the light of the bows at each angle from the point opposite the sun, for a look and a sky: each
+ * Works out the light of the bows at each angle from the point opposite the sun, for a sky: each
  * wavelength of the sunlight at its own angle, blurred, and seen by the eye. Balanced so that sunlight of the day is
- * white, and the brightest of the first bow is the strength of the look.
+ * white, and the brightest of the first bow is BOW.strength.
  */
-export function bowColours(look: BowLook, sky: Sky): BowColours {
-  const key = `${look} ${sky}`;
+export function bowColours(sky: Sky): BowColours {
+  const key = sky;
   const made = colourMemo.get(key);
   if (made) return made;
-  const style = BOW_STYLES[look];
+  const style = BOW;
   const kelvin = SUNLIGHT[sky] ?? 5800;
   const count = Math.round((BOW_TO - BOW_FROM) / BOW_STEP) + 1;
   const xyz = new Float32Array(count * 3);
@@ -140,14 +127,11 @@ export function bowColours(look: BowLook, sky: Sky): BowColours {
     return { at, weight: Math.exp(-0.5 * (at / style.blur) ** 2) };
   });
   const total = blur.reduce((sum, { weight }) => sum + weight, 0);
-  // The angle of each colour, its distance from that of yellow spread as the look has it
-  const spread = (nm: number, reflections: 1 | 2) =>
-    bowAngle(589, reflections) + (bowAngle(nm, reflections) - bowAngle(589, reflections)) * style.spread;
   for (let nm = 400; nm <= 700; nm += 4) {
     const seen = eye(nm);
     const sun = warmth(nm, kelvin);
     for (let c = 0; c < 3; c++) day[c] += seen[c] * warmth(nm, 5800);
-    const [first, second] = [spread(nm, 1), spread(nm, 2)];
+    const [first, second] = [bowAngle(nm, 1), bowAngle(nm, 2)];
     for (let i = 0; i < count; i++) {
       const angle = BOW_FROM + i * BOW_STEP;
       let sum = 0;
@@ -177,7 +161,7 @@ export function bowColours(look: BowLook, sky: Sky): BowColours {
   }
   // The ends fade out, so that nothing is cut at them
   const shade = new Float32Array(count);
-  const [firstRed, secondRed] = [spread(700, 1), spread(700, 2)];
+  const [firstRed, secondRed] = [bowAngle(700, 1), bowAngle(700, 2)];
   for (let i = 0; i < count; i++) {
     const angle = BOW_FROM + i * BOW_STEP;
     const ends = smooth(BOW_FROM, BOW_FROM + 3, angle) * (1 - smooth(BOW_TO - 3, BOW_TO, angle));
@@ -250,7 +234,7 @@ const pictures = new Map<string, BowPicture | null>();
  * (drawn with "screen"), and the dark band between them (drawn over the sky). Dithered by a fixed noise, so that the
  * smallest step of the colours of the screen is not seen as a line.
  */
-function paintBow(look: BowLook, sky: Sky, place: BowGeometry, field: { width: number; height: number }, unit: number) {
+function paintBow(sky: Sky, place: BowGeometry, field: { width: number; height: number }, unit: number) {
   const reach = BOW_TO * place.degree;
   const left = Math.max(0, Math.floor(place.x - reach));
   const right = Math.min(field.width, Math.ceil(place.x + reach));
@@ -263,7 +247,7 @@ function paintBow(look: BowLook, sky: Sky, place: BowGeometry, field: { width: n
   const lit = light.getContext("2d");
   const dark = shade.getContext("2d");
   if (!lit || !dark) return null;
-  const colours = bowColours(look, sky);
+  const colours = bowColours(sky);
   const [glow, band] = [lit.createImageData(wide, high), dark.createImageData(wide, high)];
   for (let j = 0; j < high; j++) {
     const dy = top + (j + 0.5) / unit - place.y;
@@ -286,18 +270,12 @@ function paintBow(look: BowLook, sky: Sky, place: BowGeometry, field: { width: n
   return { light, shade, scratch, left, top, unit };
 }
 
-function bowPicture(
-  look: BowLook,
-  sky: Sky,
-  place: BowGeometry,
-  field: { width: number; height: number },
-  scale: number
-) {
+function bowPicture(sky: Sky, place: BowGeometry, field: { width: number; height: number }, scale: number) {
   if (typeof document === "undefined" || typeof ImageData === "undefined") return null;
   const unit = Math.min(scale, (PAINT_MOST * 440) / field.height);
-  const key = [look, sky, place.x, place.y, place.degree, field.width, field.height, unit.toFixed(3)].join(" ");
+  const key = [sky, place.x, place.y, place.degree, field.width, field.height, unit.toFixed(3)].join(" ");
   if (pictures.has(key)) return pictures.get(key) ?? null;
-  const painted = paintBow(look, sky, place, field, unit);
+  const painted = paintBow(sky, place, field, unit);
   if (pictures.size > 1) pictures.delete(pictures.keys().next().value!);
   pictures.set(key, painted);
   return painted;
@@ -313,20 +291,14 @@ export interface RainPlace {
 }
 
 /**
- * Lays over a picture of the bows a mask of where they are seen: where the rain is, or (arc) the whole arc, fainter
- * away from it. White is seen and black not, or, for the dark band, the other way round in how clear it is.
+ * Lays over a picture of the bows a mask of how strongly they are seen: most where the rain is, and ARC_AWAY away
+ * from it. White is seen and black not, or, for the dark band, the other way round in how clear it is.
  */
-function maskBow(
-  context: CanvasRenderingContext2D,
-  picture: BowPicture,
-  rain: RainPlace,
-  place: BowPlace,
-  light: boolean
-) {
-  const { left, top, unit } = picture;
+function maskBow(context: CanvasRenderingContext2D, picture: BowPicture, rain: RainPlace, light: boolean) {
+  const { left, unit } = picture;
   const { width, height } = picture.scratch;
   const x = (field: number) => (field - left) * unit;
-  const away = place === "arc" ? ARC_AWAY : 0;
+  const away = ARC_AWAY;
   const stops = (gradient: CanvasGradient, from: number, to: number, value: (t: number) => number) => {
     for (let k = 0; k <= 8; k++) {
       const t = k / 8;
@@ -353,34 +325,23 @@ function maskBow(
   across.addColorStop(1, colourOf(away));
   context.fillStyle = across;
   context.fillRect(0, 0, width, height);
-  if (place === "rain") {
-    // Under the cloud only, where the rain is
-    const y = (rain.top - top) * unit;
-    const soft = rain.soft * unit;
-    const down = context.createLinearGradient(0, 0, 0, height);
-    if (height > 0) stops(down, (y - soft) / height, (y + soft) / height, (t) => t * t * (3 - 2 * t));
-    context.fillStyle = down;
-    context.fillRect(0, 0, width, height);
-  }
   context.globalCompositeOperation = "source-over";
 }
 
 /**
- * Draws the bows of a round, as strong as level (0 to 1, as they fade in and out), seen where the rain is, in pixels
+ * Draws the bows of a round, as strong as level (0 to 1, as they fade in and out), strongest where the rain is, in pixels
  * of the field, over the sky and under the land, which is drawn after them.
  */
 export function drawRainbow(
   context: CanvasRenderingContext2D,
   field: { width: number; height: number; scenery?: { sky: Sky; seed: number } },
-  look: BowLook,
-  place: BowPlace,
   level: number,
   rain: RainPlace,
   scale: number
 ) {
   if (!field.scenery || level <= 0) return;
   const { sky, seed } = field.scenery;
-  const picture = bowPicture(look, sky, bowGeometry(seed, sky, field), field, scale);
+  const picture = bowPicture(sky, bowGeometry(seed, sky, field), field, scale);
   const scratch = picture?.scratch.getContext("2d");
   if (!picture || !scratch) return;
   const { width, height } = picture.scratch;
@@ -390,7 +351,7 @@ export function drawRainbow(
   for (const light of [false, true]) {
     scratch.globalCompositeOperation = "copy";
     scratch.drawImage(light ? picture.light : picture.shade, 0, 0);
-    maskBow(scratch, picture, rain, place, light);
+    maskBow(scratch, picture, rain, light);
     context.globalCompositeOperation = light ? "screen" : "source-over";
     context.drawImage(picture.scratch, x, y, w, h);
   }

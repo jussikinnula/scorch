@@ -84,7 +84,7 @@ import { followSkyWind, SkyWindFollow } from "./skyWind";
 import { drawCases, drawProjectile, Flights, followFlights, isPictured, noFlights, pictureSize } from "./projectiles";
 import { drawParachute, followParachutes, noParachutes, PARACHUTE_HEIGHT, Parachutes, poseOf } from "./parachute";
 import { drawThinClouds, hasThinClouds } from "./thinClouds";
-import { drawRainCloud, NO_RAIN, RainTrial } from "./rainCloud";
+import { drawRainCloud, NO_RAIN, rainsIn, rainWeather } from "./rainCloud";
 import { drawWreckSnow, followNewSnow, NewSnow } from "./newSnow";
 import { drawSnowClouds, hasSnowClouds, SNOW_CLOUD_DEPTH, SnowClouds } from "./snowCloud";
 import { drawFlakes, snowsIn, snowWeather, WeatherAgo } from "./snowfall";
@@ -523,8 +523,6 @@ interface Props {
   pace?: () => number;
   /** The quality to draw at, in place of the one chosen on this device (a trial page). */
   quality?: QualityChoice;
-  /** A trial of the rain cloud and its rainbow (issue 388, the page #/rain), and of less motion without the setting of the device. */
-  trial?: { rain?: RainTrial; soft?: boolean };
 }
 
 /** Where the playing field is on a canvas: how large a pixel of the field is, and where its top left corner is. */
@@ -2429,8 +2427,7 @@ export default function Field({
   onPoint,
   sounds,
   pace,
-  quality: wanted,
-  trial
+  quality: wanted
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2509,8 +2506,7 @@ export default function Field({
     pace,
     ratio,
     quality,
-    choice,
-    trial
+    choice
   });
   scene.current = {
     field,
@@ -2530,8 +2526,7 @@ export default function Field({
     pace,
     ratio,
     quality,
-    choice,
-    trial
+    choice
   };
 
   /** A click or a tap on the canvas chooses the point of the field under it. */
@@ -2571,7 +2566,7 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast, trial } =
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast } =
         scene.current;
       const layout = layoutField(field, width, height, boxed && landscape?.matches);
       if (action !== lastAction) {
@@ -2641,7 +2636,7 @@ export default function Field({
         background.current!.land = drawBackground(field, width, height, layout, false);
 
       const now = performance.now();
-      const soft = !!still?.matches || !!trial?.soft;
+      const soft = !!still?.matches;
       // How far the wind has blown the smoke and drifted the clouds
       const blown = (windFollowed.current = followSkyWind(
         windFollowed.current,
@@ -2692,9 +2687,8 @@ export default function Field({
       const land = background.current!.land;
       // The fair weather clouds are gone when those that bring snow are there
       const fair = snowing ? Math.max(0, 1 - snowing.cover * 2.5) : 1;
-      // A small rain cloud now and then on a day sky, and its rainbow: only on the trial page (issue 388) until its
-      // look is chosen, when the rounds of rainsIn get the weather of rainWeather
-      const raining = trial?.rain?.weather?.(Date.now() / 1000) ?? NO_RAIN;
+      // A small rain cloud now and then in some rounds on a day sky, and its rainbow
+      const raining = rainsIn(field.scenery) ? rainWeather(field.scenery!.seed, Date.now() / 1000) : NO_RAIN;
       const showery = raining.cloud > 0 && !snowing;
       if (cloudy && land && (fair > 0 || showery)) {
         // The clouds over the sky, and the land again over them, only as far down as the clouds reach
@@ -2715,8 +2709,7 @@ export default function Field({
             blown.wind,
             Date.now(),
             layout.scale,
-            soft,
-            trial?.rain
+            soft
           );
           reach = Math.max(reach, shower);
         }

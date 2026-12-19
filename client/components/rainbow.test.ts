@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BOW_FROM, BOW_LOOKS, BOW_TO, bowAngle, bowAt, bowColours, bowGeometry } from "./rainbow";
+import { BOW_FROM, BOW_TO, bowAngle, bowAt, bowColours, bowGeometry } from "./rainbow";
 
 describe("the rainbow", () => {
   it("stands where drops of water send the sunlight back: 42 degrees for the first bow and 51 for the second", () => {
@@ -12,7 +12,7 @@ describe("the rainbow", () => {
   });
 
   it("is red at its outer edge and blue at its inner one", () => {
-    const colours = bowColours("natural", "plain");
+    const colours = bowColours("plain");
     const outer = bowAt(colours, bowAngle(700, 1) + 0.2);
     const inner = bowAt(colours, bowAngle(420, 1) - 0.1);
     expect(outer[0]).toBeGreaterThan(outer[2]);
@@ -20,7 +20,7 @@ describe("the rainbow", () => {
   });
 
   it("lights the sky inside it a little, and darkens it between the two bows", () => {
-    const colours = bowColours("natural", "plain");
+    const colours = bowColours("plain");
     const inside = bowAt(colours, 38);
     const between = bowAt(colours, 46);
     expect(Math.min(inside[0], inside[1], inside[2])).toBeGreaterThan(0);
@@ -30,8 +30,8 @@ describe("the rainbow", () => {
   });
 
   it("has no steps between its colours", () => {
-    for (const look of BOW_LOOKS) {
-      const colours = bowColours(look, "plain");
+    for (const sky of ["plain", "shaded", "sunset"] as const) {
+      const colours = bowColours(sky);
       for (let angle = BOW_FROM; angle < BOW_TO; angle += 0.02) {
         const [a, b] = [bowAt(colours, angle), bowAt(colours, angle + 0.02)];
         // A fiftieth of a degree is a pixel or less, even on a large screen
@@ -41,7 +41,7 @@ describe("the rainbow", () => {
   });
 
   it("is warm under a Sunset", () => {
-    const peak = (sky: "plain" | "sunset") => bowAt(bowColours("natural", sky), bowAngle(589, 1) - 0.3);
+    const peak = (sky: "plain" | "sunset") => bowAt(bowColours(sky), bowAngle(589, 1) - 0.3);
     const [day, evening] = [peak("plain"), peak("sunset")];
     expect(evening[0] / evening[2]).toBeGreaterThan(day[0] / day[2]);
   });
