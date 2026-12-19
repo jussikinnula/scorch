@@ -1,4 +1,4 @@
-import { DEFAULT_TANK, PLAYER_TANK_TYPES, TankType } from "../shared/protocol";
+import { DEFAULT_TANK, FieldPoint, PLAYER_TANK_TYPES, TankType } from "../shared/protocol";
 
 /**
  * What the device remembers between visits: the keys with which it returns to a room as its screen
@@ -97,4 +97,61 @@ export function nextTestDevice() {
     // Without a storage every test phone is the first one
   }
   return next;
+}
+
+/**
+ * What a player has chosen for the next shot and not fired yet (issue 371): the guidance system, its target and an
+ * armed Contact Trigger. They are only on the page until the shot, and the server learns them with it, so a page that
+ * is loaded again in the middle of a round keeps them here. The storage of the tab is enough: a phone that loads the
+ * page again by itself keeps its tab.
+ */
+export interface ShotChoices {
+  guidance: string | null;
+  target: number | FieldPoint | null;
+  contact: boolean;
+}
+
+/**
+ * Whose choices they are: the key of the player, which is new in each game of single player and of an online room,
+ * and the round they were chosen in. They come back only in the same round, never in the next or in another game.
+ */
+interface Kept extends ShotChoices {
+  playerKey: string;
+  round: number;
+}
+
+const choicesKey = (room: string) => `${prefix()}choices.${room}`;
+
+/** The choices kept for the player in the round, or null when there are none for that round. */
+export function loadShotChoices(room: string, playerKey: string, round: number): ShotChoices | null {
+  try {
+    const kept = JSON.parse(window.sessionStorage.getItem(choicesKey(room)) ?? "null") as Kept | null;
+    if (!kept || kept.playerKey !== playerKey || kept.round !== round || round <= 0) return null;
+    const target = kept.target;
+    return {
+      guidance: typeof kept.guidance === "string" ? kept.guidance : null,
+      target:
+        typeof target === "number" ||
+        (target !== null && typeof target === "object" && typeof target.x === "number" && typeof target.y === "number")
+          ? target
+          : null,
+      contact: kept.contact === true
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Keeps the choices of the player in the round. Round 0 is outside one, between rounds and games, and nothing chosen
+ * is nothing to keep: both forget what was kept.
+ */
+export function saveShotChoices(room: string, playerKey: string, round: number, choices: ShotChoices) {
+  try {
+    const nothing = choices.guidance === null && choices.target === null && !choices.contact;
+    if (round <= 0 || nothing) window.sessionStorage.removeItem(choicesKey(room));
+    else window.sessionStorage.setItem(choicesKey(room), JSON.stringify({ ...choices, playerKey, round } as Kept));
+  } catch {
+    // Nothing is kept
+  }
 }

@@ -509,6 +509,26 @@ a.button {
   margin-bottom: 0;
 }
 
+/* What the buttons of a game controller do (issue 428): the names of the buttons in a column, what they do beside */
+.pad-help {
+  margin-top: 1.5rem;
+}
+
+.pad-help__list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 1rem;
+  margin: 0;
+}
+
+.pad-help__list dt {
+  font-weight: bold;
+}
+
+.pad-help__list dd {
+  margin: 0;
+}
+
 /* The lobby of the online games, and the page a new one is set up on */
 
 .lobby {
@@ -1945,6 +1965,11 @@ a.button {
   display: flex;
   gap: 0.5rem;
   margin-top: 0.4rem;
+}
+
+/* Stays on the page while empty, so that a screen reader hears what is put in it */
+.play__passed:empty {
+  margin: 0;
 }
 
 .play__link input {
@@ -6860,14 +6885,17 @@ body {
   background: var(--ui-accent);
 }
 
-/* The focus of the keyboard: a ring with another around it, so that it shows on any face */
-:root :is(.button, input, select, .settings__tab, .shop__tab, .arms__button, .code-input__box, .link):focus-visible {
+/* The focus of the keyboard: a ring with another around it, so that it shows on any face. A game controller moves the
+   focus without a key, so while one is used the ring shows on any focus (issue 428). */
+:root :is(.button, input, select, .settings__tab, .shop__tab, .arms__button, .code-input__box, .link):focus-visible,
+:root[data-pad] :is(.button, input, select, .settings__tab, .shop__tab, .arms__button, .code-input__box, .link):focus {
   --ui-ring: 0 0 0 7px var(--ui-focus-halo);
   outline: 3px solid var(--ui-focus);
   outline-offset: 2px;
 }
 
-:root .arms__option:has(input:focus-visible) {
+:root .arms__option:has(input:focus-visible),
+:root[data-pad] .arms__option:has(input:focus) {
   outline: 3px solid var(--ui-focus);
   outline-offset: -3px;
 }
@@ -8312,4 +8340,130 @@ button.shop__name {
   text-decoration: underline dotted;
   text-underline-offset: 0.2em;
   cursor: help;
+}
+
+/* The tutorial (#/tutorial): the list of its missions, the briefing of one, and the mission over the field while it is
+   played */
+.tutorial__missions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tutorial__mission {
+  display: grid;
+  grid-template-columns: 11rem 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.tutorial__mission .button {
+  width: 100%;
+}
+
+.tutorial__mission--done .tutorial__state {
+  color: var(--lamp);
+}
+
+.tutorial__mission--planned {
+  color: var(--dim);
+}
+
+.tutorial__state {
+  min-width: 6rem;
+  text-align: right;
+}
+
+.tutorial__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+@media (max-width: 600px) {
+  .tutorial__mission {
+    grid-template-columns: 1fr auto;
+  }
+
+  .tutorial__mission > span:not(.tutorial__state) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    font-size: 0.85rem;
+  }
+}
+
+.mission {
+  position: absolute;
+  top: 0.5rem;
+  left: 50%;
+  translate: -50% 0;
+  width: min(30rem, calc(100% - 1rem));
+  padding: 0.4rem 0.75rem;
+  border-radius: 0.5rem;
+  background: rgb(0 0 0 / 0.65);
+  color: #fff;
+  font-size: 0.9rem;
+  text-align: center;
+  pointer-events: none;
+}
+
+.mission p {
+  margin: 0.15rem 0;
+}
+
+.mission__title {
+  font-weight: bold;
+}
+
+.mission__left {
+  white-space: nowrap;
+  opacity: 0.8;
+}
+
+.mission__feedback {
+  color: #ffd76d;
+}
+
+.mission--won .mission__objective {
+  /* Always on the dark panel, whatever the look of the page */
+  color: #6dff8a;
+}
+
+.mission__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  pointer-events: auto;
+}
+
+/* On a phone held upright the field is small and the controls leave room under them: the mission is there */
+@media (max-width: 600px) and (orientation: portrait) {
+  .mission {
+    position: fixed;
+    top: auto;
+    bottom: max(1rem, env(safe-area-inset-bottom));
+    font-size: 1rem;
+    padding: 0.75rem;
+  }
+
+  /* Over the tabs of the controls (Aim and More), which a tank with gear has at the foot of the page */
+  .online--owns .mission {
+    bottom: calc(max(0.25rem, env(safe-area-inset-bottom)) + 4rem);
+  }
+}
+
+/* At the end of a game of the tutorial (a target or the Moron destroyed): the way on, where Play again would be */
+.mission__end {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.mission__end p {
+  margin: 0;
 }
