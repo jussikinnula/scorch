@@ -97,6 +97,7 @@ import { SnowLayer, snowOver } from "./snowLayer";
 import { windText } from "./Wind";
 import { drawTrees, followTrees, Grove, treeCasters } from "./trees";
 import { Caster, drawContactShadows, Shadow, SHADOW_LOOK, shadowOf } from "./contactShadows";
+import { drawMud, dryingTime, followMud, Mud, pouring } from "./mud";
 import { useTreesShown } from "../treesSetting";
 import { Bubbles } from "../hooks/useBubbles";
 import { drawShield, ShieldStage } from "./shieldBubble";
@@ -2628,6 +2629,8 @@ export default function Field({
   // The background with the blue specks of the rain of a storm on it, and the specks that are seen
   const wetted = useRef<WetLayer | null>(null);
   const specks = useRef<SpeckMemo>({ specks: [] });
+  // The wet mud of Liquid Dirt on the field (issue 459)
+  const mudded = useRef<Mud | null>(null);
   // How far the wind has blown the smoke and drifted the thin clouds in the last frame, and the smoke it blows
   const windFollowed = useRef<SkyWindFollow | null>(null);
   const smokes = useRef<{ seed: number; sources: SmokeSource[]; seen: WeakSet<object> }>({
@@ -3107,6 +3110,9 @@ export default function Field({
       // The trees of the land, behind the tanks (issue 386). They are followed also when they are not drawn, so that
       // turning them on shows them as they are
       grove.current = followTrees(grove.current, field, action, now);
+      // The wet mud of Liquid Dirt while it flows and dries, on the dirt under all that is on it (issue 459)
+      mudded.current = followMud(mudded.current, field, pouring(action?.shots ?? []), now, dryingTime(soft));
+      drawMud(context, mudded.current, field, now, soft, smoothedTop);
       // The soft shadows on the dirt under the tanks, the wrecks and the trees, under all of them (issue 465)
       if (scene.current.quality.shadows) {
         const casters = tankCasters(seen.tanks, (id) => {
