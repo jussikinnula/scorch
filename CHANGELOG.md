@@ -12,6 +12,24 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.149.0 – 2026-12-20
+
+### Changed
+
+- A tank that goes up in sparks now shows orange streaks flying out along the rays of holes they burn, the edges of the holes glowing and cooling, and a soft pop of light at the tank, in place of a small blue ball.
+
+## 0.148.0 – 2026-12-20
+
+### Changed
+
+- Liquid Dirt flows as dark, shining wet mud and dries into the ground of the round a few seconds after it stops.
+
+## 0.147.0 – 2026-12-20
+
+### Added
+
+- At night and in the Cavern, explosions, burning Napalm and burning wrecks light the land around them with a short warm glow, brightest on the slopes that face them (Balanced and Ultra graphics).
+
 ## 0.146.0 – 2026-12-20
 
 ### Changed

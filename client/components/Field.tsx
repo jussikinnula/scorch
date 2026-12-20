@@ -40,6 +40,7 @@ import { findWeapon, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
 import { Allowance, drawBarrels, drawTankBody } from "../tankPaint";
 import { dentCount, dentsOf, drawDents, drawTankSmoke, smokeLevel } from "./damage";
+import { drawLandGlow, GLOW_LOOK, glowLights, glowShown } from "./landGlow";
 import { drawFlash, Flash, followFlash } from "./nukeFlash";
 import { drawFlames, LINGER } from "./flames";
 import { materialPicture } from "./materialPicture";
@@ -96,6 +97,7 @@ import { SnowLayer, snowOver } from "./snowLayer";
 import { windText } from "./Wind";
 import { drawTrees, followTrees, Grove, treeCasters } from "./trees";
 import { Caster, drawContactShadows, Shadow, SHADOW_LOOK, shadowOf } from "./contactShadows";
+import { drawMud, dryingTime, followMud, Mud, pouring } from "./mud";
 import { useTreesShown } from "../treesSetting";
 import { Bubbles } from "../hooks/useBubbles";
 import { drawShield, ShieldStage } from "./shieldBubble";
@@ -2635,6 +2637,8 @@ export default function Field({
   // The background with the blue specks of the rain of a storm on it, and the specks that are seen
   const wetted = useRef<WetLayer | null>(null);
   const specks = useRef<SpeckMemo>({ specks: [] });
+  // The wet mud of Liquid Dirt on the field (issue 459)
+  const mudded = useRef<Mud | null>(null);
   // How far the wind has blown the smoke and drifted the thin clouds in the last frame, and the smoke it blows
   const windFollowed = useRef<SkyWindFollow | null>(null);
   const smokes = useRef<{ seed: number; sources: SmokeSource[]; seen: WeakSet<object> }>({
@@ -3059,6 +3063,23 @@ export default function Field({
       // The flash of a nuke lights the sky and the ground under what is on them, much softer when less motion is asked for
       flashed.current = followFlash(flashed.current, action?.explosions ?? [], now);
       drawFlash(context, flashed.current, now, field, !!still?.matches, layout);
+      // The light of explosions and fires on the shape of the land at night, where the land is lit by its shape
+      if (glowShown(field.scenery?.sky, scene.current.quality)) {
+        const wrecks = field.tanks.flatMap((tank) => {
+          const one = dead.current.tanks.get(tank.id);
+          return one ? [{ tank, one }] : [];
+        });
+        const lights = glowLights(
+          action ?? noAction(),
+          wrecks,
+          field.terrain,
+          now,
+          field.scale ?? "normal",
+          flashed.current,
+          soft
+        );
+        drawLandGlow(context, field, lights, GLOW_LOOK);
+      }
       if (snow) {
         const dense = scene.current.ratio;
         drawFlakes(
@@ -3097,6 +3118,9 @@ export default function Field({
       // The trees of the land, behind the tanks (issue 386). They are followed also when they are not drawn, so that
       // turning them on shows them as they are
       grove.current = followTrees(grove.current, field, action, now);
+      // The wet mud of Liquid Dirt while it flows and dries, on the dirt under all that is on it (issue 459)
+      mudded.current = followMud(mudded.current, field, pouring(action?.shots ?? []), now, dryingTime(soft));
+      drawMud(context, mudded.current, field, now, soft, smoothedTop);
       // The soft shadows on the dirt under the tanks, the wrecks and the trees, under all of them (issue 465)
       if (scene.current.quality.shadows) {
         const casters = tankCasters(seen.tanks, (id) => {
