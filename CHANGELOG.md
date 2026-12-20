@@ -12,6 +12,13 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.150.0 – 2026-12-20
+
+### Changed
+
+- A Riot Charge or Riot Blast is no longer a small blue ball: a cloud of dust rolls out of the turret along the wedge it clears, wider and fuller for the Riot Blast.
+- A Dirt Charge throws clods out of the turret one after another, as from a hose, and they land as the wedge of dirt.
+
 ## 0.149.1 – 2026-12-20
 
 ### Changed
