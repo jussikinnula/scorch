@@ -8,11 +8,14 @@
  * - an explosion that reaches into the ring of a shield hit it there;
  * - a projectile that flew into a plain shield and is gone with no explosion was stopped there.
  * Where it struck is a point of the field; how the bubble shows it is in shieldBubble.ts.
+ *
+ * A shield also grows out of its tank as it goes up and bursts as it comes down: when is seen in the shields of the
+ * tanks from one frame to the next (`followLives`).
  */
 
 import { ShotState, TankState } from "../../shared/protocol";
 import { SHIELD_RADIUS, shieldMiddle } from "../../shared/sim/field";
-import { BOUNCE_PRESS, GAME_LOOKS, HIT_TIME, ShieldMoment } from "./shieldBubble";
+import { BOUNCE_PRESS, FALL_TIME, GROW_TIME, HIT_TIME, ShieldMoment } from "./shieldBubble";
 
 /** Something that happened to the shield of a tank: where on the field, and when, on the clock of the field. */
 export interface ShieldEvent {
@@ -47,7 +50,7 @@ export const newShieldFollow = (): ShieldFollow => ({
 });
 
 /** How long the wobble of a Force Shield that threw a projectile back is seen, in milliseconds. */
-export const BOUNCE_TIME = 1800;
+const BOUNCE_TIME = 1800;
 /** How near the ring a projectile must turn to have been thrown back by it, in pixels: about one telling of a fast one. */
 const BOUNCE_REACH = 24;
 /** How sharply a projectile must turn between two tellings to have been thrown back: the cosine of the turn. */
@@ -157,8 +160,7 @@ export function followShields(
   }
 
   follow.events = events.filter(
-    (event) =>
-      now - event.at < (event.kind === "bounce" ? BOUNCE_TIME : HIT_TIME[GAME_LOOKS.hit]) && now >= event.at - 1000
+    (event) => now - event.at < (event.kind === "bounce" ? BOUNCE_TIME : HIT_TIME) && now >= event.at - 1000
   );
   return follow.events;
 }
@@ -181,8 +183,71 @@ export function eventsOn(
     hits: mine
       .filter((event) => event.kind === "hit")
       .map((event) => ({ angle: angle(event), age: now - event.at, key: event.key })),
-    bounce: bounce
-      ? { angle: angle(bounce), age: now - bounce.at + BOUNCE_PRESS[GAME_LOOKS.bounce], key: bounce.key }
-      : null
+    bounce: bounce ? { angle: angle(bounce), age: now - bounce.at + BOUNCE_PRESS, key: bounce.key } : null
   };
+}
+
+/** The shield of a tank as it was while it was up: what it looked like, for when it comes down. */
+type ShieldKind = Pick<TankState, "shield" | "shieldMax" | "deflects" | "repels" | "laserproof">;
+
+/** When the shield of a tank went up and came down, on the clock of the field. */
+export interface ShieldLife {
+  up: number;
+  down: number | null;
+  was: ShieldKind;
+}
+
+export interface ShieldLives {
+  /** The seed of the round that is followed: a new one is a new round. */
+  seed: number | null;
+  /** When the shields were last looked at. */
+  at: number;
+  tanks: Map<number, ShieldLife>;
+}
+
+export const newShieldLives = (): ShieldLives => ({ seed: null, at: -Infinity, tanks: new Map() });
+
+/** How long the field may not have been drawn before what changed meanwhile is taken as done long ago. */
+const UNSEEN = 1000;
+
+/**
+ * Follows the shields of the tanks from one frame to the next: when each went up, and when it came down, with what it
+ * was, as a shield that is used up is gone from the tank with its kind. A shield that was up or down before the field
+ * was seen, or while its tab was hidden, does not grow or burst. The lives are changed.
+ */
+export function followLives(lives: ShieldLives, tanks: readonly TankState[], seed: number, now: number) {
+  if (lives.seed !== seed) lives.tanks.clear();
+  const fresh = lives.seed !== seed || now - lives.at > UNSEEN;
+  [lives.seed, lives.at] = [seed, now];
+  for (const tank of tanks) {
+    const life = lives.tanks.get(tank.id);
+    if (tank.energy <= 0) {
+      // A tank that is destroyed is drawn as its wreck
+      lives.tanks.delete(tank.id);
+    } else if (tank.shield > 0) {
+      const was = {
+        shield: tank.shield,
+        shieldMax: tank.shieldMax,
+        deflects: tank.deflects,
+        repels: tank.repels,
+        laserproof: tank.laserproof
+      };
+      if (!life || life.down !== null) lives.tanks.set(tank.id, { up: fresh ? -Infinity : now, down: null, was });
+      else life.was = was;
+    } else if (life && life.down === null) {
+      life.down = fresh ? -Infinity : now;
+    }
+  }
+  for (const [id, life] of lives.tanks) if (life.down !== null && now - life.down >= FALL_TIME) lives.tanks.delete(id);
+}
+
+/**
+ * The shield of a tank to draw now, with how far it has gone up and come down: the tank as it is, or with the shield
+ * it had while that bursts. None for a tank with no shield.
+ */
+export function lifeOf(lives: ShieldLives, tank: TankState, now: number) {
+  const life = lives.tanks.get(tank.id);
+  if (tank.shield > 0) return { tank, grow: life ? Math.min(1, (now - life.up) / GROW_TIME) : 1, fall: 0 };
+  if (!life || life.down === null) return null;
+  return { tank: { ...tank, ...life.was }, grow: 1, fall: Math.max(0, (now - life.down) / FALL_TIME) };
 }

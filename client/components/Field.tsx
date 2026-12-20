@@ -97,7 +97,16 @@ import { drawTrees, followTrees, Grove } from "./trees";
 import { useTreesShown } from "../treesSetting";
 import { Bubbles } from "../hooks/useBubbles";
 import { drawShield, ShieldStage } from "./shieldBubble";
-import { eventsOn, followShields, newShieldFollow, ShieldEvent } from "./shieldEvents";
+import {
+  eventsOn,
+  followLives,
+  followShields,
+  lifeOf,
+  newShieldFollow,
+  newShieldLives,
+  ShieldEvent,
+  ShieldLives
+} from "./shieldEvents";
 
 /**
  * What moves on the field faster than the rest of it is redrawn: the projectiles and the explosions.
@@ -541,13 +550,6 @@ interface Props {
   chooseOnLift?: boolean;
   /** The part of the field that is framed, asked for in each frame: what a close-up shows (issue 380). */
   frame?: () => FieldPart | null;
-  /** A trial of the looks of the shields (issue 475, the page #/shields): it draws each shield in place of the game. */
-  shields?: ShieldTrial;
-}
-
-/** Draws each shield on the trial page of the shields, in place of the ring and the bars of the game. */
-export interface ShieldTrial {
-  draw: (context: CanvasRenderingContext2D, stage: ShieldStage) => void;
 }
 
 /**
@@ -1658,7 +1660,7 @@ function drawTanks(
   cloth?: { seen: Parachutes; wind: number; soft: boolean },
   texts?: SmallTexts | null,
   bare = false,
-  shields?: { trial?: ShieldTrial; pixel: number; soft: boolean; events: readonly ShieldEvent[] }
+  shields?: { pixel: number; soft: boolean; events: readonly ShieldEvent[]; lives: ShieldLives }
 ) {
   const growth = texts?.growth ?? 1;
   /**
@@ -1693,26 +1695,32 @@ function drawTanks(
     drawBarrels(context, type, tank.x, tank.y, tank.angle, color);
 
     // The shield, behind the tank: a bubble of energy, or the poles of a Mag Deflector (shieldBubble.ts, issue 475)
-    if (shields && (shields.trial || tank.shield > 0)) {
-      const look = shieldLook(tank);
+    // It grows out of the tank as it goes up, and bursts as it comes down (shieldEvents.ts)
+    const life = shields && lifeOf(shields.lives, tank, now);
+    if (shields && life) {
+      const shielded = life.tank;
+      const look = shieldLook(shielded);
       const stage: ShieldStage = {
-        tank,
+        tank: shielded,
         look,
-        ring: look.shape === "ring" ? shieldRing(tank, look, field.terrain) : null,
-        bars: look.shape === "bars" ? deflectorBars(tank) : null,
+        ring: look.shape === "ring" ? shieldRing(shielded, look, field.terrain) : null,
+        bars: look.shape === "bars" ? deflectorBars(shielded) : null,
         terrain: field.terrain,
         height: field.height,
         sky: field.scenery?.sky,
         pixel: shields.pixel,
         soft: shields.soft
       };
-      if (shields.trial) shields.trial.draw(context, stage);
-      // The time of day, so that its bands of light drift the same on every screen
-      else {
-        // A hit crackles round it, and a Force Shield that throws a projectile back wobbles (shieldEvents.ts)
-        const happened = eventsOn(shields.events, tank.id, stage.ring?.middle ?? tank, now);
-        drawShield(context, stage, tank.shieldMax > 0 ? tank.shield / tank.shieldMax : 1, Date.now(), happened);
-      }
+      // A hit crackles round it, and a Force Shield that throws a projectile back wobbles (shieldEvents.ts)
+      const happened = eventsOn(shields.events, tank.id, stage.ring?.middle ?? tank, now);
+      drawShield(context, stage, {
+        // The time of day, so that its bands of light drift the same on every screen
+        time: Date.now(),
+        left: shielded.shieldMax > 0 ? shielded.shield / shielded.shieldMax : 1,
+        grow: life.grow,
+        fall: life.fall,
+        ...happened
+      });
     }
 
     // The dents of a tank that is hurt, from its id and the seed of the round, so every screen shows the same (issue 289)
@@ -2594,8 +2602,7 @@ export default function Field({
   closeUp,
   onLook,
   chooseOnLift = false,
-  frame,
-  shields
+  frame
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2652,6 +2659,7 @@ export default function Field({
   const struckSeen = useRef(new WeakSet<object>());
   // What happened to the shields a moment ago: hits, and projectiles that a Force Shield threw back (issue 475)
   const shieldFollow = useRef(newShieldFollow());
+  const shieldLives = useRef(newShieldLives());
   // The flash of a nuke that is shown, or was last shown
   const flashed = useRef<Flash | null>(null);
   // Where the names and the speech bubbles of a small field are
@@ -2690,8 +2698,7 @@ export default function Field({
     choice,
     trees,
     closeUp,
-    frame,
-    shields
+    frame
   });
   scene.current = {
     field,
@@ -2714,8 +2721,7 @@ export default function Field({
     choice,
     trees,
     closeUp,
-    frame,
-    shields
+    frame
   };
   // The point a close-up showed last, which it keeps while it is told none
   const nearAt = useRef<FieldPoint | null>(null);
@@ -2806,7 +2812,7 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast, shields } =
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast } =
         scene.current;
       const layout = layoutOf(field, !!(boxed && landscape?.matches));
       if (action !== lastAction) {
@@ -3107,6 +3113,7 @@ export default function Field({
       [gone.seed, gone.at] = [seed, now];
       const { sounds, pace } = scene.current;
       followDead(gone.tanks, typeOf, action ?? noAction(), field, now, fresh, soft, sounds, pace?.());
+      followLives(shieldLives.current, field.tanks, seed, now);
       drawBehindWrecks(context, seen.tanks, gone.tanks, typeOf, field, now, blown.wind, soft);
       // One new picture of a tank is painted in a frame, so that no frame waits for all of them
       const allowance = { left: 1 };
@@ -3157,10 +3164,10 @@ export default function Field({
         texts,
         layout.near,
         {
-          trial: shields,
           pixel: 1 / layout.scale,
           soft,
-          events: action ? followShields(shieldFollow.current, action, field.tanks, now) : []
+          events: action ? followShields(shieldFollow.current, action, field.tanks, now) : [],
+          lives: shieldLives.current
         }
       );
       if (newSnow.current) {

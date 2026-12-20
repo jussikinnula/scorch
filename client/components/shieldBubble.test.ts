@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { TankState } from "../../shared/protocol";
 import { Terrain } from "../../shared/sim/terrain";
 import { deflectorBars, shieldLook, shieldRing } from "./Field";
-import { drawShield, ShieldStage } from "./shieldBubble";
+import { drawShield, ShieldMoment, ShieldStage } from "./shieldBubble";
+
+/** A shield that is up and whole, with nothing happening to it. */
+const UP: ShieldMoment = { time: 0, left: 1, grow: 1, fall: 0, hits: [], bounce: null };
 
 /**
  * A context of a canvas that keeps the outline it is first clipped to (where the shield may be drawn), and what it
@@ -85,7 +88,7 @@ describe("the bubble of a shield", () => {
       shieldMax: 100
     } as TankState;
     const { context, outline, boxes, drawn } = recorder();
-    drawShield(context, stageOf(tank, terrain), 1, 0);
+    drawShield(context, stageOf(tank, terrain), UP);
     expect(drawn()).toBeGreaterThan(0);
     // Across the bubble, which is 27 pixels from its middle to its outside
     for (let x = 175; x < 225; x += 0.5) {
@@ -103,7 +106,22 @@ describe("the bubble of a shield", () => {
     const terrain = Array.from({ length: 400 }, () => [300, 400]);
     const tank = { id: 2, x: 200, y: 300, angle: 90, power: 500, energy: 100, shield: 50, shieldMax: 50 } as TankState;
     const mag = recorder();
-    drawShield(mag.context, stageOf({ ...tank, repels: 1.6 }, terrain), 1, 0);
+    drawShield(mag.context, stageOf({ ...tank, repels: 1.6 }, terrain), UP);
     expect(mag.drawn()).toBeGreaterThan(0);
+  });
+
+  it("bursts into pieces as it comes down, and is gone once it is down", () => {
+    vi.stubGlobal("Path2D", class {});
+    const terrain = Array.from({ length: 400 }, () => [300, 400]);
+    const tank = { id: 3, x: 200, y: 300, angle: 90, power: 500, energy: 100, shield: 50, shieldMax: 50 } as TankState;
+    const [up, bursting, down] = [UP, { ...UP, fall: 0.3 }, { ...UP, fall: 1 }].map((moment) => {
+      const drawn = recorder();
+      drawShield(drawn.context, stageOf(tank, terrain), moment);
+      return drawn;
+    });
+    // The pieces of the burst are drawn round the bubble, further out than the bubble reaches
+    expect(bursting.drawn()).toBeGreaterThan(up.drawn() + 14);
+    expect(Math.min(...bursting.outline.map(([x]) => x))).toBeLessThan(Math.min(...up.outline.map(([x]) => x)));
+    expect(down.drawn()).toBe(0);
   });
 });

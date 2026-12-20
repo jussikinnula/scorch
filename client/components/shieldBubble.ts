@@ -4,28 +4,22 @@
  * Mag Deflector has no bubble, as in the original: its two bars are the poles of a magnet, with field lines between
  * them. Only the look: where a shield is and what it does are those of the game (`shieldRing`, `deflectorBars`).
  *
+ * A hit sends sparks of electricity round the rim from where it struck; a Force Shield that throws a projectile back
+ * dents there and wobbles like jelly; a shield grows out of its tank as it goes up, flickers when it is weak and
+ * bursts into pieces as it comes down. They were chosen on a trial page (PR 477). What is random in them comes from
+ * `hash` with the id of the tank and a key of the event, so every screen shows the same.
+ *
  * The bubble is drawn around the ring of the game, as large as its outside, and only where the sky is: the dirt is
  * never drawn over. The light comes from the upper left, as on the tanks.
  *
  * What is drawn each frame for each of up to ten tanks is kept cheap: the gradients and the net of cells are made once
  * for each canvas, size and colour, and drawn moved to the bubble.
- *
- * The drafts of a hit, of the Force Shield throwing a projectile back and of a shield that is weak, goes up and comes
- * down are for the trial page #/shields until they are chosen. What is random in them comes from `hash` with the id
- * of the tank and the time of the event, so every screen shows the same.
  */
 
 import { Sky, TankState } from "../../shared/protocol";
 import { TANK_HEIGHT, widthOf } from "../../shared/sim/field";
 import { Terrain } from "../../shared/sim/terrain";
 import { hash } from "./stormCloud";
-
-/** How a hit on a shield looks. "now" is how the game shows it: no more than the projectile. */
-export type HitLook = "now" | "ripple" | "crackle" | "cells" | "shock";
-/** How a Force Shield throws a projectile back. */
-export type BounceLook = "now" | "membrane" | "trampoline" | "jelly";
-/** How a weak shield, one going up and one coming down look. */
-export type LifeLook = "now" | "flicker" | "scan" | "static";
 
 /** What is drawn of one shield in a frame. */
 export interface ShieldStage {
@@ -57,20 +51,19 @@ export interface ShieldMoment {
   fall: number;
   /** The hits on it: from which angle (clockwise from the right, as the canvas turns) and how long ago. */
   hits: { angle: number; age: number; key: number }[];
-  /** A projectile that it throws back: from which angle it comes, and how long after it touched (before: negative). */
+  /** A projectile that it throws back: from which angle it came, and how long after it touched. */
   bounce: { angle: number; age: number; key: number } | null;
-  /** Whether the projectiles of the hits and the bounce are drawn here: on the trial page, not in the game. */
-  shells?: boolean;
 }
 
-export interface ShieldLooks {
-  hit: HitLook;
-  bounce: BounceLook;
-  life: LifeLook;
-}
-
-/** The looks of the game. */
-export const GAME_LOOKS: ShieldLooks = { hit: "crackle", bounce: "jelly", life: "now" };
+/** How long a hit is seen, in milliseconds. */
+export const HIT_TIME = 650;
+/** How long a projectile presses into a Force Shield before it springs back, in milliseconds. */
+export const BOUNCE_PRESS = 200;
+/** How long a Force Shield wobbles after it threw a projectile back, in milliseconds. */
+const WOBBLE_TIME = 1600;
+/** How long a shield takes to go up and to come down, in milliseconds. */
+export const GROW_TIME = 900;
+export const FALL_TIME = 1000;
 
 type Colour = [number, number, number];
 const rgba = ([r, g, b]: Colour, alpha: number) =>
@@ -184,40 +177,32 @@ interface Shape {
 /** The radius of a shape at an angle, in pixels of the field from its middle. */
 const radiusAt = (shape: Shape, angle: number) => (shape.radius ? shape.radius(angle) : shape.ring) * shape.scale;
 
-/** How long a projectile presses into a Force Shield before it is thrown back, in milliseconds, by the look. */
-export const BOUNCE_PRESS: Record<BounceLook, number> = { now: 0, membrane: 170, trampoline: 280, jelly: 200 };
-
-/** The dent of a projectile that a Force Shield throws back, and its wobble after it, by the look. */
-function bounceShape(look: BounceLook, size: number, bounce: ShieldMoment["bounce"], soft: boolean) {
-  if (!bounce || look === "now" || bounce.age < 0) return null;
+/** The dent of a projectile that a Force Shield throws back, and the wobble of jelly after it. */
+function bounceShape(size: number, bounce: ShieldMoment["bounce"], soft: boolean) {
+  if (!bounce || bounce.age < 0) return null;
   const t = bounce.age;
-  const press = BOUNCE_PRESS[look];
-  const { deep, wide, ring, damp, squash } = {
-    membrane: { deep: 0.38, wide: 0.55, ring: 0.028, damp: 230, squash: 0 },
-    trampoline: { deep: 0.55, wide: 0.85, ring: 0.018, damp: 420, squash: 0.14 },
-    jelly: { deep: 0.42, wide: 0.6, ring: 0.024, damp: 520, squash: 0.06 }
-  }[look];
+  const [deep, wide, ring, damp, squash] = [0.42, 0.6, 0.024, 520, 0.06];
   let depth: number;
   let wobble = 0;
-  if (t < press) depth = Math.sin((t / press) * (Math.PI / 2)) * deep * size;
+  if (t < BOUNCE_PRESS) depth = Math.sin((t / BOUNCE_PRESS) * (Math.PI / 2)) * deep * size;
   else {
-    const after = t - press;
-    if (!soft && after > 1600) return null;
-    if (soft && after > 200) return null;
+    const after = t - BOUNCE_PRESS;
+    if (after > (soft ? 200 : WOBBLE_TIME)) return null;
     // It springs out past where it was and back, less each time: a membrane, not a wall
     depth = soft
       ? deep * size * Math.max(0, 1 - after / 160)
       : deep * size * Math.exp(-after / damp) * Math.cos(after * ring);
     wobble = soft ? 0 : Math.exp(-after / damp);
   }
-  const pressed = t < press ? t / press : Math.max(0, 1 - (t - press) / 300);
-  return (angle: number, base: number) => {
+  const pressed = t < BOUNCE_PRESS ? t / BOUNCE_PRESS : Math.max(0, 1 - (t - BOUNCE_PRESS) / 300);
+  return (angle: number) => {
     const off = turn(angle, bounce.angle);
-    let r = base - depth * Math.exp(-((off / wide) ** 2));
+    let r = size - depth * Math.exp(-((off / wide) ** 2));
     // The whole bubble is squashed along the way of the projectile, and bulges across it
-    if (squash) r += size * squash * pressed * (Math.sin(off) ** 2 - Math.cos(off) ** 2 * 0.6);
-    if (look === "jelly" && wobble > 0) {
-      const after = t - press;
+    r += size * squash * pressed * (Math.sin(off) ** 2 - Math.cos(off) ** 2 * 0.6);
+    if (wobble > 0) {
+      // And then it wobbles like jelly, in two and three waves round it
+      const after = t - BOUNCE_PRESS;
       r +=
         size *
         wobble *
@@ -227,50 +212,23 @@ function bounceShape(look: BounceLook, size: number, bounce: ShieldMoment["bounc
   };
 }
 
-/** A hit that makes the whole bubble shake (the look "shock"). */
-function shockShape(hits: ShieldMoment["hits"], size: number, soft: boolean) {
-  const shaking = hits.filter(({ age }) => age >= 0 && age < 900);
-  if (soft || shaking.length === 0) return null;
-  return (angle: number, base: number) =>
-    shaking.reduce(
-      (r, { angle: from, age }) =>
-        r - size * 0.12 * Math.exp(-age / 180) * Math.sin(age * 0.035) * Math.cos(turn(angle, from)),
-      base
-    );
-}
-
 /** The shape of a bubble in a frame. */
-function shapeOf(stage: ShieldStage, looks: ShieldLooks, moment: ShieldMoment): Shape | null {
+function shapeOf(stage: ShieldStage, moment: ShieldMoment): Shape | null {
   const { ring } = stage;
   if (!ring) return null;
   const size = ring.radius + ring.width / 2;
   let y = ring.middle.y;
   let scale = 1;
-  if (looks.life !== "now" && moment.grow < 1) {
-    // It grows out of the tank
+  if (moment.grow < 1) {
+    // It grows out of the tank, a little past its size and back
     const g = clamp(moment.grow);
-    scale = stage.soft ? g : looks.life === "flicker" ? Math.max(0, easeOutBack(g)) : easeOut(g);
-    if (looks.life === "scan") scale = 1;
+    scale = stage.soft ? g : Math.max(0, easeOutBack(g));
     y = ring.middle.y + (1 - Math.min(1, scale)) * (TANK_HEIGHT / 2 - 3);
   }
-  if (looks.life !== "now" && moment.fall > 0) {
-    const f = clamp(moment.fall);
-    if (looks.life === "flicker") scale = 1 + 0.12 * f;
-    else if (looks.life === "scan") scale = 1 - 0.85 * f * f;
-    else scale = 1 - f ** 2.2;
-  }
+  // As it bursts it swells a little
+  if (moment.fall > 0) scale = 1 + 0.12 * clamp(moment.fall);
   // Only a Force Shield throws projectiles back
-  const dent = stage.tank.deflects ? bounceShape(looks.bounce, size, moment.bounce, stage.soft) : null;
-  const shake = looks.hit === "shock" ? shockShape(moment.hits, size, stage.soft) : null;
-  const radius =
-    dent || shake
-      ? (angle: number) => {
-          let r = size;
-          if (dent) r = dent(angle, r);
-          if (shake) r = shake(angle, r);
-          return r;
-        }
-      : null;
+  const radius = stage.tank.deflects ? bounceShape(size, moment.bounce, stage.soft) : null;
   return { x: ring.middle.x, y, ring: size, scale: Math.max(0.001, scale), radius };
 }
 
@@ -456,35 +414,16 @@ function drawFieldLines(context: CanvasRenderingContext2D, stage: ShieldStage, c
 }
 
 /** How strong a shield looks: fainter the less of it is left, as the original darkens it; it flickers when weak. */
-function strengthOf(looks: ShieldLooks, moment: ShieldMoment, soft: boolean, key: number) {
+function strengthOf(moment: ShieldMoment, soft: boolean, key: number) {
   const left = clamp(moment.left);
   // As light as the grey of the original, from 50 to 255 (`shieldShade`): a bubble fades rather than darkens
   let alpha = (50 + 205 * left) / 255;
-  if (looks.life === "flicker" && left < 0.35 && !soft) {
+  if (left < 0.35 && !soft) {
     const step = Math.floor(moment.time / 55);
     const out = hash(key, step, 4751) < 0.35 * (1 - left / 0.35) + 0.1;
     alpha *= out ? 0.15 : 0.7 + 0.3 * hash(key, step, 4752);
   }
   return alpha;
-}
-
-/** A projectile, drawn as a small hot shell with a short trail: on its way in, or thrown back. */
-function drawShell(context: CanvasRenderingContext2D, x: number, y: number, angle: number, size: number) {
-  const [dx, dy] = [Math.cos(angle), Math.sin(angle)];
-  const trail = context.createLinearGradient(x, y, x - dx * size * 6, y - dy * size * 6);
-  trail.addColorStop(0, "rgba(255, 230, 170, 0.8)");
-  trail.addColorStop(1, "rgba(255, 160, 80, 0)");
-  context.strokeStyle = trail;
-  context.lineWidth = size * 0.9;
-  context.lineCap = "round";
-  context.beginPath();
-  context.moveTo(x, y);
-  context.lineTo(x - dx * size * 6, y - dy * size * 6);
-  context.stroke();
-  context.fillStyle = "#fff6dd";
-  context.beginPath();
-  context.arc(x, y, size * 0.75, 0, TAU);
-  context.fill();
 }
 
 /** A jagged line from one point to another, the same for the same key and moment. */
@@ -506,35 +445,24 @@ function jagged(
   context.stroke();
 }
 
-/** How long each look of a hit is seen, in milliseconds. */
-export const HIT_TIME: Record<HitLook, number> = { now: 0, ripple: 1000, crackle: 650, cells: 900, shock: 1000 };
-
-/** What a hit on a bubble shows, by the look, drawn in pixels of the field. */
+/** A hit on a bubble, drawn in pixels of the field: a flash, and sparks of electricity round the rim from it. */
 function drawHit(
   context: CanvasRenderingContext2D,
   stage: ShieldStage,
   shape: Shape,
-  look: HitLook,
   colour: Colour,
   hit: ShieldMoment["hits"][number]
 ) {
   const { age, angle, key } = hit;
-  if (age < 0 || age > HIT_TIME[look] || look === "now") return;
+  if (age < 0 || age > HIT_TIME) return;
   const { x, y } = shape;
   const size = shape.ring * shape.scale;
   const r = radiusAt(shape, angle);
   const [px, py] = [x + Math.cos(angle) * r, y + Math.sin(angle) * r];
-  const life = age / HIT_TIME[look];
-  const hot: Colour = mix(colour, WHITE, 0.6);
+  const life = age / HIT_TIME;
   const { soft } = stage;
-  const inside = () => {
-    context.translate(x, y);
-    context.clip(outline((a) => radiusAt(shape, a)));
-    context.translate(-x, -y);
-  };
   context.save();
   context.globalCompositeOperation = "lighter";
-  // A flash where it struck, in every look
   const flash = clamp(1 - age / 160);
   if (flash > 0) {
     const glow = context.createRadialGradient(px, py, 0, px, py, size * 0.45);
@@ -546,151 +474,63 @@ function drawHit(
     context.arc(px, py, size * 0.45, 0, TAU);
     context.fill();
   }
-  if (look === "ripple") {
-    // Rings that run out over the bubble from where it struck, and light the rim as they pass
-    context.save();
-    inside();
-    context.lineWidth = Math.max(0.5, size * 0.05);
-    for (let n = 0; n < 3; n++) {
-      const run = soft ? 0.5 + n * 0.25 : clamp(life * 1.5 - n * 0.18, 0, 1.4);
-      if (run <= 0) continue;
-      const fade = soft ? 1 - life : (1 - life) * (1 - n * 0.25);
-      context.strokeStyle = rgba(hot, 0.75 * fade);
-      context.beginPath();
-      context.arc(px, py, run * size * 2, 0, TAU);
-      context.stroke();
-    }
-    context.restore();
-    const spread = soft ? 0.6 : 0.2 + life * 2.4;
-    context.strokeStyle = rgba(hot, 0.8 * (1 - life));
-    context.lineWidth = Math.max(0.8, size * 0.08) * (1 - life * 0.6);
-    context.beginPath();
-    context.arc(x, y, size, angle - spread, angle + spread);
-    context.stroke();
-  } else if (look === "crackle") {
-    // Sparks of electricity that run round the rim from the hit, and a few into the bubble, jumping every 40 ms
-    const step = soft ? 0 : Math.floor(age / 40);
-    const reach = soft ? 1.1 : 0.4 + easeOut(clamp(life * 1.6)) * 2.4;
-    context.lineJoin = "round";
-    for (const side of [-1, 1]) {
-      for (let n = 0; n < 2; n++) {
-        const length = reach * (0.7 + 0.3 * hash(key, n, side + 3));
-        const points = Array.from({ length: 9 }, (_, at) => {
-          const a = angle + side * (at / 8) * length;
-          const rr = size * (1 + (n ? -0.06 : 0.04));
-          return { x: x + Math.cos(a) * rr, y: y + Math.sin(a) * rr };
-        });
-        for (const [width, tone, a] of [
-          [size * 0.12, colour, 0.35],
-          [size * 0.04, WHITE, 0.9]
-        ] as const) {
-          context.strokeStyle = rgba(tone, a * (1 - life));
-          context.lineWidth = Math.max(0.4, width);
-          jagged(context, points, key * 7 + n * 2 + side, step, size * 0.09);
-        }
-      }
-    }
-    for (let n = 0; n < 3; n++) {
-      const a = angle + Math.PI + (hash(key, n, 11) - 0.5) * 1.4;
-      const deep = size * (0.35 + 0.4 * hash(key, n, 12)) * (soft ? 1 : easeOut(clamp(life * 2)));
-      const end = { x: px + Math.cos(a) * deep, y: py + Math.sin(a) * deep };
-      const points = Array.from({ length: 5 }, (_, at) => ({
-        x: px + (end.x - px) * (at / 4),
-        y: py + (end.y - py) * (at / 4)
-      }));
-      context.strokeStyle = rgba(WHITE, 0.7 * (1 - life));
-      context.lineWidth = Math.max(0.35, size * 0.035);
-      jagged(context, points, key * 13 + n, step, size * 0.07);
-    }
-  } else if (look === "cells") {
-    // The cells of the net light up round the hit, a wave of them running out and fading
-    const wave = soft ? size * 0.9 : life * size * 2.6;
-    const [hx, hy] = [px - x, py - y];
-    const lit = (band: number) =>
-      cellNet(size, (cx, cy) => {
-        const d = Math.hypot(cx - hx, cy - hy);
-        const near = Math.exp(-(((d - wave) / (size * 0.35)) ** 2));
-        const middle = Math.exp(-((d / (size * 0.45)) ** 2)) * (1 - life);
-        const light = (near * 0.8 + middle * 0.6) * (1 - life);
-        return light >= band && light < band + 0.25;
+  // Sparks that run round the rim from the hit, and a few into the bubble, jumping every 40 ms
+  const step = soft ? 0 : Math.floor(age / 40);
+  const reach = soft ? 1.1 : 0.4 + easeOut(clamp(life * 1.6)) * 2.4;
+  context.lineJoin = "round";
+  for (const side of [-1, 1]) {
+    for (let n = 0; n < 2; n++) {
+      const length = reach * (0.7 + 0.3 * hash(key, n, side + 3));
+      const points = Array.from({ length: 9 }, (_, at) => {
+        const a = angle + side * (at / 8) * length;
+        const rr = size * (1 + (n ? -0.06 : 0.04));
+        return { x: x + Math.cos(a) * rr, y: y + Math.sin(a) * rr };
       });
-    context.save();
-    inside();
-    context.translate(x, y);
-    context.lineWidth = Math.max(0.35, size * 0.022);
-    for (const band of [0.05, 0.3, 0.55]) {
-      const cells = lit(band);
-      context.fillStyle = rgba(hot, Math.min(0.75, band + 0.12));
-      context.strokeStyle = rgba(hot, Math.min(1, band + 0.3));
-      context.fill(cells);
-      context.stroke(cells);
-    }
-    context.restore();
-  } else if (look === "shock") {
-    // The whole bubble shakes (its shape), a bright wave runs round the rim to the far side, and sparks fly off
-    const around = soft ? 0.8 : life * Math.PI;
-    context.strokeStyle = rgba(hot, 0.9 * (1 - life));
-    context.lineWidth = Math.max(0.6, size * 0.07);
-    for (const side of [-1, 1]) {
-      const a = angle + side * around;
-      context.beginPath();
-      context.arc(x, y, radiusAt(shape, a), Math.min(a, a - side * 0.35), Math.max(a, a - side * 0.35));
-      context.stroke();
-    }
-    if (!soft) {
-      for (let n = 0; n < 9; n++) {
-        const a = angle + (hash(key, n, 21) - 0.5) * 2.2;
-        const speed = size * (1.2 + hash(key, n, 22) * 1.6);
-        const t = age / 1000;
-        const sx = px + Math.cos(a) * speed * t;
-        const sy = py + Math.sin(a) * speed * t + 60 * t * t;
-        context.fillStyle = rgba([255, 240, 200], 0.9 * (1 - life));
-        context.beginPath();
-        context.arc(sx, sy, Math.max(0.35, size * 0.04), 0, TAU);
-        context.fill();
+      for (const [width, tone, a] of [
+        [size * 0.12, colour, 0.35],
+        [size * 0.04, WHITE, 0.9]
+      ] as const) {
+        context.strokeStyle = rgba(tone, a * (1 - life));
+        context.lineWidth = Math.max(0.4, width);
+        jagged(context, points, key * 7 + n * 2 + side, step, size * 0.09);
       }
     }
+  }
+  for (let n = 0; n < 3; n++) {
+    const a = angle + Math.PI + (hash(key, n, 11) - 0.5) * 1.4;
+    const deep = size * (0.35 + 0.4 * hash(key, n, 12)) * (soft ? 1 : easeOut(clamp(life * 2)));
+    const end = { x: px + Math.cos(a) * deep, y: py + Math.sin(a) * deep };
+    const points = Array.from({ length: 5 }, (_, at) => ({
+      x: px + (end.x - px) * (at / 4),
+      y: py + (end.y - py) * (at / 4)
+    }));
+    context.strokeStyle = rgba(WHITE, 0.7 * (1 - life));
+    context.lineWidth = Math.max(0.35, size * 0.035);
+    jagged(context, points, key * 13 + n, step, size * 0.07);
   }
   context.restore();
 }
 
-/** A projectile on its way in to a hit, so that it is seen where it came from. */
-function drawIncoming(context: CanvasRenderingContext2D, shape: Shape, hit: ShieldMoment["hits"][number]) {
-  if (hit.age >= 0 || hit.age < -450) return;
-  const distance = shape.ring + (-hit.age / 1000) * 160;
-  const x = shape.x + Math.cos(hit.angle) * distance;
-  const y = shape.y + Math.sin(hit.angle) * distance;
-  drawShell(context, x, y, hit.angle + Math.PI, Math.max(1.2, shape.ring * 0.09));
+/** Where a Force Shield is struck by a projectile it throws back, it flares. */
+function drawFlare(context: CanvasRenderingContext2D, shape: Shape, colour: Colour, bounce: ShieldMoment["bounce"]) {
+  if (!bounce || bounce.age < 0 || bounce.age >= 400) return;
+  const r = radiusAt(shape, bounce.angle);
+  const [px, py] = [shape.x + Math.cos(bounce.angle) * r, shape.y + Math.sin(bounce.angle) * r];
+  const flare = 1 - bounce.age / 400;
+  const size = shape.ring * shape.scale;
+  context.save();
+  context.globalCompositeOperation = "lighter";
+  const glow = context.createRadialGradient(px, py, 0, px, py, size * 0.6);
+  glow.addColorStop(0, rgba(mix(colour, WHITE, 0.5), 0.7 * flare));
+  glow.addColorStop(1, rgba(colour, 0));
+  context.fillStyle = glow;
+  context.beginPath();
+  context.arc(px, py, size * 0.6, 0, TAU);
+  context.fill();
+  context.restore();
 }
 
-/** How fast a projectile flies in to a Force Shield and out again, in pixels of the field each millisecond. */
-const FLIGHT = 0.16;
-
-/** The projectile that a Force Shield throws back: on its way in, in the dent, and flung out. */
-function drawThrown(
-  context: CanvasRenderingContext2D,
-  shape: Shape,
-  look: BounceLook,
-  bounce: NonNullable<ShieldMoment["bounce"]>
-) {
-  const { angle, age } = bounce;
-  const press = BOUNCE_PRESS[look];
-  const shell = Math.max(1.2, shape.ring * 0.09);
-  let distance: number;
-  let heading = angle + Math.PI;
-  if (age < 0) distance = shape.ring + -age * FLIGHT;
-  else if (age < press) distance = radiusAt(shape, angle);
-  else {
-    // Flung out faster than it came: the stretch gives back what it took
-    const out = look === "now" ? 1 : look === "trampoline" ? 1.6 : 1.3;
-    distance = shape.ring + (age - press) * FLIGHT * out;
-    heading = angle;
-  }
-  if (age > press + 900) return;
-  drawShell(context, shape.x + Math.cos(angle) * distance, shape.y + Math.sin(angle) * distance, heading, shell);
-}
-
-/** The bubble as it bursts (the look "flicker"): its pieces. */
+/** The bubble as it comes down: it bursts into pieces. */
 function drawBurst(context: CanvasRenderingContext2D, shape: Shape, colour: Colour, fall: number, key: number) {
   const size = shape.ring * shape.scale;
   for (let n = 0; n < 14; n++) {
@@ -712,172 +552,46 @@ function drawBurst(context: CanvasRenderingContext2D, shape: Shape, colour: Colo
 /** How far round a bubble the sky is looked at for the dirt, past its outside: room for the light of its rim. */
 const CLEAR = 3;
 
-/** Draws the shield of a tank as the game does: a bubble, or the poles of a Mag Deflector. */
-export function drawShield(
-  context: CanvasRenderingContext2D,
-  stage: ShieldStage,
-  left: number,
-  time: number,
-  happened: Pick<ShieldMoment, "hits" | "bounce"> = { hits: [], bounce: null }
-) {
-  drawShieldDraft(context, stage, GAME_LOOKS, { time, left, grow: 1, fall: 0, ...happened, shells: false });
-}
-
 /**
- * Draws a shield with the looks of a draft: its bubble, what happens to it and the projectiles of the trial. The ring
- * of the game and the bars of a Mag Deflector stay where they are; the dirt is not drawn over.
+ * Draws the shield of a tank: a bubble, or the poles of a Mag Deflector, and what happens to it. The ring of the game
+ * and the bars of a Mag Deflector stay where they are; the dirt is not drawn over.
  */
-export function drawShieldDraft(
-  context: CanvasRenderingContext2D,
-  stage: ShieldStage,
-  looks: ShieldLooks,
-  moment: ShieldMoment
-) {
+export function drawShield(context: CanvasRenderingContext2D, stage: ShieldStage, moment: ShieldMoment) {
   const { tank, look } = stage;
+  if (moment.grow <= 0 || moment.fall >= 1) return;
   const colour = look.color;
   const key = tank.id * 101 + 7;
-  // A shield that is down is not drawn, but a projectile flying at it is
-  const down = moment.grow <= 0 || moment.fall >= 1;
-  const nowLife = looks.life === "now";
-  const hidden = down || (nowLife && (moment.grow < 1 || moment.fall > 0));
-  // The sky round it is looked at only as far as is drawn: further for a projectile of the trial on its way
-  const shells = moment.shells !== false;
   const struck = moment.hits.length > 0 || moment.bounce !== null;
-  const flying = (shells && struck) || moment.fall > 0;
   const middle = stage.ring?.middle ?? { x: tank.x, y: tank.y - TANK_HEIGHT - 8 };
   const outside = stage.ring ? stage.ring.radius + stage.ring.width : widthOf(tank) / 2 + 12;
-  if (hidden && !flying) return;
 
   context.save();
-  // The light of a hit reaches a little past the rim
-  clipToSky(context, stage, middle.x, middle.y, flying ? 90 : outside * (struck ? 1.6 : 1) + CLEAR);
-  const alpha = strengthOf(looks, moment, stage.soft, key);
+  // The sky round it is looked at only as far as is drawn: the light of a hit reaches a little past the rim, and the
+  // pieces of a burst fly further
+  const reach = moment.fall > 0 ? outside * 2.6 + 30 : outside * (struck ? 1.6 : 1);
+  clipToSky(context, stage, middle.x, middle.y, reach + CLEAR);
+  const alpha = strengthOf(moment, stage.soft, key);
 
   if (look.shape === "bars") {
-    if (!hidden) {
-      context.globalAlpha = alpha * (nowLife ? 1 : clamp(moment.grow) * (1 - clamp(moment.fall)));
-      drawFieldLines(context, stage, colour, moment.time);
-    }
+    context.globalAlpha = alpha * clamp(moment.grow) * (1 - clamp(moment.fall));
+    drawFieldLines(context, stage, colour, moment.time);
     context.restore();
     return;
   }
 
-  const shape = shapeOf(stage, looks, moment)!;
-  if (!hidden) {
-    context.save();
-    if (looks.life === "scan" && moment.grow < 1) {
-      // It is drawn from the ground up, a bright line where it has got to
-      const line = shape.y + shape.ring - 2 * shape.ring * clamp(moment.grow);
-      context.beginPath();
-      context.rect(shape.x - shape.ring * 2, line, shape.ring * 4, shape.ring * 4);
-      context.clip();
-    }
-    let a = alpha;
-    if (!nowLife && moment.fall > 0) {
-      const f = clamp(moment.fall);
-      a *= looks.life === "flicker" ? 1 - f ** 0.5 : looks.life === "scan" ? 1 - f : 1 - f * 0.4;
-    }
-    if (!nowLife && moment.grow < 1 && looks.life !== "scan") a *= clamp(moment.grow * 2);
-    context.globalAlpha = a;
-    context.translate(shape.x, shape.y);
-    context.scale(shape.scale, shape.scale);
-    const path = shape.radius ? outline(shape.radius) : circle(shape.ring);
-    drawEnergy(context, stage, shape, path, moment.time);
-    context.restore();
+  const shape = shapeOf(stage, moment)!;
+  context.save();
+  let a = alpha * clamp(moment.grow * 2);
+  if (moment.fall > 0) a *= 1 - clamp(moment.fall) ** 0.5;
+  context.globalAlpha = a;
+  context.translate(shape.x, shape.y);
+  context.scale(shape.scale, shape.scale);
+  const path = shape.radius ? outline(shape.radius) : circle(shape.ring);
+  drawEnergy(context, stage, shape, path, moment.time);
+  context.restore();
 
-    if (looks.life === "scan" && moment.grow < 1) {
-      const line = shape.y + shape.ring - 2 * shape.ring * clamp(moment.grow);
-      const half = Math.sqrt(Math.max(0, shape.ring ** 2 - (line - shape.y) ** 2));
-      context.strokeStyle = rgba(mix(colour, WHITE, 0.6), 0.9);
-      context.lineWidth = Math.max(0.6, shape.ring * 0.06);
-      context.beginPath();
-      context.moveTo(shape.x - half, line);
-      context.lineTo(shape.x + half, line);
-      context.stroke();
-    }
-    // A weak shield: gaps that wander round its rim (scan), or a static over it (static)
-    if (moment.left < 0.35 && !stage.soft && moment.fall === 0) {
-      const weak = 1 - moment.left / 0.35;
-      const size = shape.ring * shape.scale;
-      if (looks.life === "scan") {
-        context.save();
-        context.globalCompositeOperation = "destination-out";
-        context.strokeStyle = `rgba(0, 0, 0, ${0.9 * weak})`;
-        context.lineWidth = size * 0.5;
-        context.setLineDash([size * 0.5 * weak + 1, size * 0.7]);
-        context.lineDashOffset = moment.time / 30;
-        context.beginPath();
-        context.arc(shape.x, shape.y, size, 0, TAU);
-        context.stroke();
-        context.restore();
-      } else if (looks.life === "static") {
-        const step = Math.floor(moment.time / 70);
-        context.fillStyle = rgba(mix(colour, WHITE, 0.5), 0.7 * weak);
-        for (let n = 0; n < 26; n++) {
-          const angle = hash(key, step, n * 3) * TAU;
-          const d = Math.sqrt(hash(key, step, n * 3 + 1)) * size;
-          const s = Math.max(0.4, size * 0.05);
-          context.fillRect(shape.x + Math.cos(angle) * d, shape.y + Math.sin(angle) * d, s, s);
-        }
-        if (hash(key, step, 99) < 0.3 * weak) {
-          context.save();
-          context.translate(shape.x, shape.y);
-          context.strokeStyle = rgba(WHITE, 0.6 * weak);
-          context.lineWidth = Math.max(0.4, size * 0.04);
-          context.stroke(outline((angle) => size + (hash(key, step, Math.round(angle * 9)) - 0.5) * 2));
-          context.restore();
-        }
-      }
-    }
-  }
-
-  // Going up: a bright ring runs out of the tank (static); coming down: it bursts (flicker) or falls in to a spark (static)
-  if (!nowLife && !stage.soft) {
-    if (looks.life === "static" && moment.grow > 0 && moment.grow < 1) {
-      context.strokeStyle = rgba(mix(colour, WHITE, 0.6), 0.9 * (1 - moment.grow));
-      context.lineWidth = Math.max(0.6, shape.ring * 0.08);
-      context.beginPath();
-      context.arc(shape.x, shape.y, shape.ring * easeOut(moment.grow) * 1.05, 0, TAU);
-      context.stroke();
-    }
-    if (looks.life === "flicker" && moment.fall > 0 && moment.fall < 1)
-      drawBurst(context, shape, colour, moment.fall, key);
-    if (looks.life === "static" && moment.fall > 0.7 && moment.fall < 1) {
-      const f = (moment.fall - 0.7) / 0.3;
-      const spark = context.createRadialGradient(shape.x, shape.y, 0, shape.x, shape.y, 6);
-      spark.addColorStop(0, rgba(WHITE, 1 - f));
-      spark.addColorStop(1, rgba(colour, 0));
-      context.fillStyle = spark;
-      context.beginPath();
-      context.arc(shape.x, shape.y, 6, 0, TAU);
-      context.fill();
-    }
-  }
-
-  for (const hit of moment.hits) {
-    if (shells) drawIncoming(context, shape, hit);
-    if (!hidden) drawHit(context, stage, shape, looks.hit, colour, hit);
-  }
-  if (moment.bounce && tank.deflects) {
-    if (shells) drawThrown(context, shape, looks.bounce, moment.bounce);
-    // Where it is struck it flares, in every look but that of now
-    const { age, angle } = moment.bounce;
-    if (looks.bounce !== "now" && age >= 0 && age < 400 && !hidden) {
-      const r = radiusAt(shape, angle);
-      const [px, py] = [shape.x + Math.cos(angle) * r, shape.y + Math.sin(angle) * r];
-      const flare = 1 - age / 400;
-      const size = shape.ring * shape.scale;
-      context.save();
-      context.globalCompositeOperation = "lighter";
-      const glow = context.createRadialGradient(px, py, 0, px, py, size * 0.6);
-      glow.addColorStop(0, rgba(mix(colour, WHITE, 0.5), 0.7 * flare));
-      glow.addColorStop(1, rgba(colour, 0));
-      context.fillStyle = glow;
-      context.beginPath();
-      context.arc(px, py, size * 0.6, 0, TAU);
-      context.fill();
-      context.restore();
-    }
-  }
+  if (moment.fall > 0 && !stage.soft) drawBurst(context, shape, colour, clamp(moment.fall), key);
+  for (const hit of moment.hits) drawHit(context, stage, shape, colour, hit);
+  if (tank.deflects) drawFlare(context, shape, colour, moment.bounce);
   context.restore();
 }

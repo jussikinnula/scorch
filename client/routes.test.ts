@@ -19,8 +19,6 @@ describe("the routes", () => {
     expect(parseRoute("#/settings")).toEqual({ view: "settings" });
     expect(parseRoute("#/privacy")).toEqual({ view: "privacy" });
     expect(parseRoute("#/symbols")).toEqual({ view: "symbols" });
-    expect(parseRoute("#/shields")).toEqual({ view: "shields" });
-    expect(parseRoute("#/shields/x")).toEqual({ view: "home" });
     expect(parseRoute("#/screen/abc")).toEqual({ view: "screen", room: "abc" });
     expect(parseRoute("#/play/abc")).toEqual({ view: "play", room: "abc" });
     expect(parseRoute("#/controller/abc")).toEqual({ view: "controller", room: "abc" });
@@ -71,6 +69,8 @@ describe("the routes", () => {
     expect(parseRoute("#/tank-sounds")).toEqual({ view: "home" });
     // Nor is the trial page of the weapons in flight (issue 374): their pictures are in the game
     expect(parseRoute("#/projectiles")).toEqual({ view: "home" });
+    // Nor is the trial page of the shields (issue 475): the bubbles of energy are in the game
+    expect(parseRoute("#/shields")).toEqual({ view: "home" });
     expect(parseRoute("#/online/old")).toEqual({ view: "home" });
     expect(parseRoute("#/changelog/1.0.0")).toEqual({ view: "home" });
     expect(parseRoute("#/reference/missile/more")).toEqual({ view: "home" });
@@ -94,7 +94,6 @@ describe("the routes", () => {
       { view: "solo" },
       { view: "tutorial" },
       { view: "changelog" },
-      { view: "shields" },
       { view: "reference" },
       { view: "reference", item: "missile" },
       { view: "settings" },

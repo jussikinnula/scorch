@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { ShotState, TankState } from "../../shared/protocol";
 import { SHIELD_RADIUS } from "../../shared/sim/field";
-import { eventsOn, followShields, newShieldFollow } from "./shieldEvents";
+import { FALL_TIME, GROW_TIME } from "./shieldBubble";
+import { eventsOn, followLives, followShields, lifeOf, newShieldFollow, newShieldLives } from "./shieldEvents";
 
 const tank = (id: number, x: number, more: Partial<TankState> = {}) =>
   ({ id, x, y: 300, energy: 100, shield: 50, deflects: false, repels: false, laserproof: false, ...more }) as TankState;
@@ -62,5 +63,44 @@ describe("what is seen on the shields", () => {
   it("does not take a projectile leaving the shield of its own tank for a hit", () => {
     const events = follow([tank(1, 200)], [[shot(5, 200, 300, 1)], [shot(5, 210, 290, 1)], []]);
     expect(events).toEqual([]);
+  });
+});
+
+describe("a shield going up and coming down", () => {
+  it("grows as it goes up, and bursts with what it was as it comes down", () => {
+    const lives = newShieldLives();
+    const bare = tank(1, 200, { shield: 0, shieldMax: 0 });
+    followLives(lives, [bare], 7, 0);
+    expect(lifeOf(lives, bare, 0)).toBeNull();
+    const force = tank(1, 200, { shield: 150, shieldMax: 150, deflects: true });
+    followLives(lives, [force], 7, 16);
+    expect(lifeOf(lives, force, 16 + GROW_TIME / 2)).toMatchObject({ grow: 0.5, fall: 0 });
+    followLives(lives, [force], 7, 16 + GROW_TIME);
+    expect(lifeOf(lives, force, 16 + GROW_TIME)?.grow).toBe(1);
+    // Used up: the tank has no shield left, nor its kind, but the bubble that bursts is still that of a Force Shield
+    const used = tank(1, 200, { shield: 0, shieldMax: 0 });
+    followLives(lives, [used], 7, 1500);
+    const life = lifeOf(lives, used, 1500 + FALL_TIME / 4);
+    expect(life).toMatchObject({ grow: 1, fall: 0.25, tank: { shield: 150, shieldMax: 150, deflects: true, x: 200 } });
+    followLives(lives, [used], 7, 1500 + FALL_TIME);
+    expect(lifeOf(lives, used, 1500 + FALL_TIME)).toBeNull();
+  });
+
+  it("does not grow a shield that was up before the field was seen, nor in a new round", () => {
+    const lives = newShieldLives();
+    const shielded = tank(1, 200);
+    followLives(lives, [shielded], 7, 5000);
+    expect(lifeOf(lives, shielded, 5000)?.grow).toBe(1);
+    // A new round with its shield up from the start
+    followLives(lives, [shielded], 8, 5016);
+    expect(lifeOf(lives, shielded, 5016)?.grow).toBe(1);
+  });
+
+  it("does not burst the shield of a tank that is destroyed: its wreck is drawn", () => {
+    const lives = newShieldLives();
+    followLives(lives, [tank(1, 200)], 7, 0);
+    const wreck = tank(1, 200, { energy: 0, shield: 0, shieldMax: 0 });
+    followLives(lives, [wreck], 7, 16);
+    expect(lifeOf(lives, wreck, 16)).toBeNull();
   });
 });
