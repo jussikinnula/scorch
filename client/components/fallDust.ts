@@ -22,50 +22,25 @@ export interface Landing {
   drop: number;
 }
 
-/** How the dust rises where falling dirt lands. */
-export interface FallLook {
-  name: string;
+/**
+ * How the dust rises where falling dirt lands: a puff with a few crumbs that bounce off the top, chosen on a trial page
+ * (`#/fall`, since removed) beside a calm puff with no crumbs, a billow pushed out along the ground and a veil where
+ * the dirt fell through. Our own values.
+ */
+export const FALL_LOOK = {
   /** How far apart the puffs of a stretch are at least, in rows of the original's 440. */
-  step: number;
+  step: 30,
   /** How many puffs a stretch has at most, however wide. */
-  most: number;
-  /** How large a puff is for the dirt that fell under it, as a share of the width of a ball of that dirt. */
-  size: number;
+  most: 3,
   /** How hard the dust is thrown up, from 0 to 1. */
-  strength: number;
+  strength: 0.6,
   /** How many crumbs bounce off the top, as a share of what a spray of that strength throws. */
-  pieces: number;
+  pieces: 0.8,
   /** How wide, as an angle to each side of up. */
-  spread: number;
+  spread: 1,
   /** How much dust, as a share of the usual. */
-  dust: number;
-  /** Whether the dust is pushed out along the ground to both sides, as by the dirt that lands on it. */
-  sideways?: boolean;
-  /** Whether a thin veil of dust hangs where the dirt fell through, from where it hung to where it landed. */
-  veil?: boolean;
-}
-
-/** The looks to choose from on the trial page (issue 455): the first is how it was, with no dust. */
-export const FALL_LOOKS: readonly FallLook[] = [
-  { name: "0 · Now", step: 0, most: 0, size: 0, strength: 0, pieces: 0, spread: 0, dust: 0 },
-  { name: "1 · Puff", step: 30, most: 3, size: 1.2, strength: 0.35, pieces: 0, spread: 1.2, dust: 1 },
-  {
-    name: "2 · Billow",
-    step: 40,
-    most: 3,
-    size: 1.25,
-    strength: 0.55,
-    pieces: 0,
-    spread: 0.35,
-    dust: 1.2,
-    sideways: true
-  },
-  { name: "3 · Crumbs", step: 30, most: 3, size: 1, strength: 0.6, pieces: 0.8, spread: 1, dust: 0.9 },
-  { name: "4 · Veil", step: 30, most: 3, size: 1, strength: 0.3, pieces: 0, spread: 1.2, dust: 0.9, veil: true }
-];
-
-/** The look that the game draws. */
-export const FALL_LOOK = 3;
+  dust: 0.9
+};
 
 /** How many puffs a whole fall has at most, at the full quality, however much fell: our own value, for the cost. */
 export const FALL_MOST = 14;
@@ -86,14 +61,13 @@ interface Part {
   x: number;
   amount: number;
   drop: number;
-  width: number;
 }
 
 /**
  * The stretches of the columns where dirt fell, as they come one after another, each cut into a few parts: the
  * dirt of each part, and where its middle is, by its dirt.
  */
-function partsOf(landings: readonly Landing[], row: number, look: FallLook): Part[] {
+function partsOf(landings: readonly Landing[], row: number): Part[] {
   const sorted = [...landings].filter((one) => one.amount > 0).sort((a, b) => a.x - b.x);
   const stretches: Landing[][] = [];
   for (const one of sorted) {
@@ -103,7 +77,7 @@ function partsOf(landings: readonly Landing[], row: number, look: FallLook): Par
   }
   return stretches.flatMap((stretch) => {
     const width = stretch[stretch.length - 1].x - stretch[0].x + 1;
-    const count = Math.max(1, Math.min(look.most, Math.round(width / (look.step * row))));
+    const count = Math.max(1, Math.min(FALL_LOOK.most, Math.round(width / (FALL_LOOK.step * row))));
     return Array.from({ length: count }, (_, i) => {
       const these = stretch.filter(
         (one) => Math.min(count - 1, Math.floor(((one.x - stretch[0].x) / width) * count)) === i
@@ -111,7 +85,7 @@ function partsOf(landings: readonly Landing[], row: number, look: FallLook): Par
       const amount = these.reduce((sum, one) => sum + one.amount, 0);
       const x = these.reduce((sum, one) => sum + one.x * one.amount, 0) / (amount || 1);
       const drop = these.reduce((sum, one) => sum + one.drop * one.amount, 0) / (amount || 1);
-      return { x, amount, drop, width: width / count };
+      return { x, amount, drop };
     });
   });
 }
@@ -126,15 +100,14 @@ export function landingDust(
   landings: readonly Landing[],
   field: Pick<FieldState, "terrain" | "height" | "scenery">,
   at: number,
-  look: FallLook,
   options: { particles?: number; soft?: boolean } = {}
 ): DirtSource[] {
   const { particles = 1, soft = false } = options;
-  if (look.dust <= 0 || landings.length === 0) return [];
+  if (landings.length === 0) return [];
   const row = field.height / 440;
   const ceiling = hasCeiling(field);
   const most = Math.max(1, Math.round(FALL_MOST * particles));
-  const parts = partsOf(landings, row, look)
+  const parts = partsOf(landings, row)
     .filter((part) => part.amount >= LEAST * row * row)
     .sort((a, b) => b.amount - a.amount)
     .slice(0, most);
@@ -143,49 +116,29 @@ export function landingDust(
     if (y >= field.height) return [];
     // As wide as a ball of the dirt that fell there, within bounds: a sliver is a small puff, a hill a large one
     const ball = Math.sqrt(part.amount / Math.PI);
-    const size = Math.min(70 * row, Math.max(8 * row, ball * 1.6 * look.size));
+    const size = Math.min(70 * row, Math.max(8 * row, ball * 1.6));
     // Dirt that fell further lands harder
     const hard = Math.min(1.3, 0.7 + part.drop / (80 * row));
     const salt = Math.round(hash(Math.round(part.x), Math.round(part.amount), 455) * 1000);
     // Not all at once, but the same on every screen
     const start = at + ((i * 37) % 5) * 20;
-    const spray = (direction: number, extra: Partial<Spray> = {}): Spray => ({
-      x: part.x,
-      y,
-      size,
-      direction,
-      spread: look.spread,
-      strength: look.strength * hard,
-      pieces: look.pieces,
-      rim: 0.15,
-      dust: look.dust * (soft ? 0.6 : 1),
-      salt,
-      ...extra
-    });
-    const made = look.sideways
-      ? [-1, 1].map((side) => source(spray(-Math.PI / 2 + side * 1.15, { salt: salt + side }), start))
-      : [source(spray(-Math.PI / 2), start)];
-    // The veil where it fell through, only where it fell far enough to be seen
-    if (look.veil && !soft && part.drop > 12 * row) {
-      for (const share of [0.3, 0.6, 0.9]) {
-        made.push(
-          source(
-            spray(-Math.PI / 2, {
-              y: y - part.drop * share,
-              size: Math.min(size, Math.max(6 * row, part.width * 0.6)),
-              spread: Math.PI,
-              strength: 0.05,
-              pieces: 0,
-              rim: 0,
-              dust: look.dust * 0.8,
-              salt: salt + Math.round(share * 10)
-            }),
-            start
-          )
-        );
-      }
-    }
-    return made;
+    return [
+      source(
+        {
+          x: part.x,
+          y,
+          size,
+          direction: -Math.PI / 2,
+          spread: FALL_LOOK.spread,
+          strength: FALL_LOOK.strength * hard,
+          pieces: FALL_LOOK.pieces,
+          rim: 0.15,
+          dust: FALL_LOOK.dust * (soft ? 0.6 : 1),
+          salt
+        },
+        start
+      )
+    ];
   });
 }
 
@@ -196,11 +149,10 @@ export function landingDust(
 export function fallsDust(
   falls: readonly Fall[],
   field: Pick<FieldState, "terrain" | "height" | "scenery">,
-  look: FallLook,
   options: { particles?: number; soft?: boolean; pulsing?: boolean } = {}
 ): DirtSource[] {
   if (options.pulsing) return [];
   return falls.flatMap((fall) =>
-    landingDust(fall.landings ?? [], fall.terrain ? { ...field, terrain: fall.terrain } : field, fall.at, look, options)
+    landingDust(fall.landings ?? [], fall.terrain ? { ...field, terrain: fall.terrain } : field, fall.at, options)
   );
 }
