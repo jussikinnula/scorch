@@ -3,15 +3,13 @@
  * the game: over many seeds of each form, how high and steep the land is, where tanks can stand and how often they
  * slip when they move, how far and over what the shots must go, how often the computer players hit with the same
  * skill, and how much dirt falls after a hit; and the same for the game as a whole, each form as often as it comes
- * (FORM_WEIGHTS). Writes client/views/landNumbers.json, which the page #/land shows.
+ * (FORM_WEIGHTS). Prints the numbers of each form as it is measured. The numbers of 500 seeds are in the pull request of
+ * issue 467 (#479), and FORM_WEIGHTS was chosen from them.
  *
  *   TS_NODE_PROJECT=tsconfig.server.json TS_NODE_TRANSPILE_ONLY=1 node -r ts-node/register tools/terrain/measure.ts [seeds]
  *
  * 500 seeds take about six minutes: the Spoiler tries its shots out with the simulation.
  */
-import { writeFileSync } from "fs";
-import { join } from "path";
-
 import { chooseAim, ComputerKind, hasLineOfFire } from "../../client/solo/aim";
 import { DEFAULT_MAX_WIND, FieldState, LAND_FORMS, LandForm } from "../../shared/protocol";
 import { createField, TANK_WIDTH, widthOf } from "../../shared/sim/field";
@@ -256,15 +254,3 @@ for (const key of Object.keys(results.classic)) {
       : mix((n) => n[key] as number);
 }
 console.log("game", JSON.stringify(game));
-
-const out = join(__dirname, "../../client/views/landNumbers.json");
-const weights = Object.fromEntries(LAND_FORMS.map((form) => [form, FORM_WEIGHTS[form]]));
-writeFileSync(
-  out,
-  JSON.stringify(
-    { seeds: SEEDS, tanks: PLAYERS.length, span: SPAN, kinds: KINDS, weights, forms: { ...results, game } },
-    null,
-    2
-  ) + "\n"
-);
-console.log("wrote", out);
