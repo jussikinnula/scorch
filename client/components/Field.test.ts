@@ -61,6 +61,7 @@ import {
   tracePoints,
   wrapText
 } from "./Field";
+import { BEAM_TIME } from "./laserBeam";
 import { SHIELD_RADIUS, TANK_HEIGHT, TANK_WIDTH, TURRET_LENGTH } from "../../shared/sim/field";
 
 describe("layoutField", () => {
@@ -1048,5 +1049,12 @@ describe("until when the explosions are seen", () => {
     const action = noAction();
     action.beams.push({ x1: 100, y1: 0, x2: 100, y2: 720, at: 1000, death: true });
     expect(explosionsUntil(action)).toBe(1000 + DEATH_BEAM_TIME);
+  });
+
+  it("is the end of the beam of a Laser, as long as before, and not of the dirt that glows after it (#460)", () => {
+    const action = noAction();
+    action.beams.push({ x1: 100, y1: 300, x2: 2000, y2: 300, at: 1000 });
+    expect(BEAM_TIME).toBe(450);
+    expect(explosionsUntil(action)).toBe(1000 + BEAM_TIME);
   });
 });
