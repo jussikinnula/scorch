@@ -272,7 +272,8 @@ export function playScene(scene: Scene, onDone: () => void): Demo {
       else kept.push(structuredClone(message));
     },
     () => {},
-    { seed: scene.seed ?? 7, maxWind: 0, kit: true, shopTime: scene.buy ? 60000 : 0 }
+    // The scenes were made on the Classic land of their seeds
+    { seed: scene.seed ?? 7, maxWind: 0, kit: true, shopTime: scene.buy ? 60000 : 0, form: "classic" }
   );
   const send = (member: string, message: ClientMessage) => rules.handle(member, message);
 

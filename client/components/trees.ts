@@ -30,7 +30,7 @@ export type TreeKind =
   "oak" | "bush" | "spruce" | "birch" | "pine" | "snag" | "bent" | "shrub" | "palm" | "cactus" | "fir" | "mushroom";
 
 /** The land of a round: the Cavern and the scanned mountains whatever their dirt, and else by the colour of the dirt. */
-export function landOf(scenery: Pick<Scenery, "sky" | "mountain" | "seed">): Land {
+export function landOf(scenery: Pick<Scenery, "sky" | "mountain" | "seed" | "form">): Land {
   if (scenery.sky === "cavern") return "cavern";
   if (scenery.mountain) return "mountain";
   const lands: Record<string, Land> = {
@@ -160,7 +160,7 @@ const SPARES = 3;
  * same on every screen. The first of the places where a tree may stand are taken (siteTrees).
  */
 export function plantTrees(
-  scenery: Pick<Scenery, "sky" | "mountain" | "seed">,
+  scenery: Pick<Scenery, "sky" | "mountain" | "seed" | "form">,
   width: number
 ): { wanted: number; trees: Tree[] } {
   const flora = FLORA[landOf(scenery)];

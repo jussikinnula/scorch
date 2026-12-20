@@ -14,6 +14,7 @@ import {
   FieldState,
   JOIN_CODE_ALPHABET,
   JOIN_CODE_LENGTH,
+  LandForm,
   MAX_WRONG_CODES,
   WRONG_CODES_PERIOD,
   MAX_NAME_LENGTH,
@@ -27,6 +28,7 @@ import {
   RoomPhase,
   RoomSettings,
   RoomState,
+  Scenery,
   ServerMessage,
   SHOTS_INTERVAL,
   TankState,
@@ -104,6 +106,11 @@ export interface RoomsOptions<Member = unknown> {
   maxWind?: number;
   /** Whether everyone starts a game with a bundle of each weapon, for tests that fire them. Otherwise weapons are bought. */
   kit?: boolean;
+  /**
+   * The form of the land of every round that has a form (not a scanned mountain), for tests and the scenes of the
+   * reference that were made on one land. Without it the form is drawn for each round with its scenery.
+   */
+  form?: LandForm;
   /** How long the shop is open between two rounds at most, in milliseconds. 0: there is no shop, for tests of other things. */
   shopTime?: number;
   /** How long the players of a hotseat game have to choose to play again after it, in milliseconds. */
@@ -414,6 +421,7 @@ class Rooms<Member> {
   private readonly seed: number | undefined;
   private readonly maxWind: number;
   private readonly kit: boolean;
+  private readonly form: LandForm | undefined;
   private readonly shopTime: number;
   private readonly hostGrace: number;
   private readonly maxRooms: number;
@@ -449,6 +457,7 @@ class Rooms<Member> {
     this.seed = options.seed;
     this.maxWind = options.maxWind ?? DEFAULT_MAX_WIND;
     this.kit = options.kit ?? false;
+    this.form = options.form;
     this.shopTime = options.shopTime ?? SHOP_TIME;
     this.hostGrace = options.hostGrace ?? HOST_GRACE;
     this.maxRooms = options.maxRooms ?? MAX_ROOMS;
@@ -2236,6 +2245,11 @@ class Rooms<Member> {
     if (room.phase === "lobby" && room.players.length >= room.settings.maxPlayers) this.newGame(room);
   }
 
+  /** The scenery of a round as drawn, with the form of the land of these rules when they have one. */
+  private sceneryOf(scenery: Scenery): Scenery {
+    return this.form && scenery.form ? { ...scenery, form: this.form } : scenery;
+  }
+
   /** Starts the game: makes the playing field and tells each player the aim of its tank. */
   private begin(room: Room<Member>) {
     // Each round has a terrain of its own, also when the seed is fixed for a test
@@ -2263,7 +2277,7 @@ class Rooms<Member> {
       // With Random Land the land is drawn for the round; only then, so that a fixed land draws the rest the same
       room.settings.randomLand ? drawLand(random) : room.settings,
       // The scenery comes from a generator of its own, and is drawn first: the land of a cavern has a ceiling
-      drawScenery(room.weather, room.settings.sky, room.settings.scannedMountains)
+      this.sceneryOf(drawScenery(room.weather, room.settings.sky, room.settings.scannedMountains))
     );
     room.field.bombIcon = room.settings.bombIcon;
     room.field.scale = room.settings.scale;

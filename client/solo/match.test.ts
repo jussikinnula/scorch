@@ -330,7 +330,8 @@ describe("single player match", () => {
       kind: "moron" | "spoiler",
       seed = 1
     ) => {
-      const match = createSoloMatch(settings, kind, { seed, teams });
+      // On the Classic land of the seed, where the tanks stand as the tests need
+      const match = createSoloMatch(settings, kind, { seed, teams, form: "classic" });
       const messages: ServerMessage[] = [];
       match.api.subscribe((message) => messages.push(message));
       match.api.send({ type: "resume", room: match.room, playerKey: match.playerKey });

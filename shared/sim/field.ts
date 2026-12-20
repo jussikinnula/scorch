@@ -10,17 +10,9 @@ import {
   WallMode,
   WallSetting
 } from "../protocol";
+import { generateFormedCavern, generateLand } from "./landForms";
 import { Random } from "./random";
-import {
-  DEFAULT_LAND,
-  flatten,
-  generateCavern,
-  generateMountain,
-  generateTerrain,
-  groundAt,
-  hasCeiling,
-  Land
-} from "./terrain";
+import { DEFAULT_LAND, flatten, generateMountain, groundAt, hasCeiling, Land } from "./terrain";
 
 /** The size of the large playing field in pixels: the one a game has by default. The screens scale it to their size. */
 export const FIELD_WIDTH = 1280;
@@ -160,12 +152,16 @@ export function createField(
 ): FieldState {
   const { width, height } = fieldSize(size);
   const cavern = scenery?.sky === "cavern";
+  // The land is of the form of the round: Classic when none is told
+  const form = scenery?.form ?? "classic";
   const field: FieldState = {
     width,
     height,
     terrain: scenery?.mountain
       ? generateMountain(width, height, random)
-      : (cavern ? generateCavern : generateTerrain)(width, height, random, land),
+      : cavern
+        ? generateFormedCavern(form, width, height, random, land)
+        : generateLand(form, width, height, random, land),
     tanks: [],
     wind: 0,
     walls,

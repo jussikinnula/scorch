@@ -57,6 +57,8 @@ describe("the routes", () => {
     expect(parseRoute("#/flames")).toEqual({ view: "home" });
     // Nor is the trial page of the ground (issue 275): the ground of grains and stones is in the game
     expect(parseRoute("#/terrain")).toEqual({ view: "home" });
+    // Nor is the trial page of the forms of the land (issue 467): the forms are in the game
+    expect(parseRoute("#/land")).toEqual({ view: "home" });
     // Nor that of the greens and the mountains: tufts, moss and smooth mountains are in the game
     expect(parseRoute("#/ground")).toEqual({ view: "home" });
     // Nor is that of the materials of the ground (issue 305): those that were chosen are in the game
