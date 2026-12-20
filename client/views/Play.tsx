@@ -9,6 +9,7 @@ import SettingsSummary from "../components/SettingsSummary";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
 import { useCountdown } from "../hooks/useCountdown";
 import { useFieldView } from "../hooks/useFieldView";
+import { useLocalMutes } from "../hooks/useLocalMutes";
 import { useGameAnalytics } from "../hooks/useGameAnalytics";
 import { formatCode } from "../code";
 import { toUrl } from "../routes";
@@ -55,7 +56,9 @@ export default function Play({
   marker,
   endActions
 }: Props) {
-  const { state, field, bubbles, action, flying, clearTraces } = useFieldView(api, room);
+  // What this device has muted is taken out of what the server sends, for the field and the controls alike
+  const { api: shownApi, mutes } = useLocalMutes(api, room);
+  const { state, field, bubbles, action, flying, clearTraces } = useFieldView(shownApi, room);
   const [self, setSelf] = useState<number | null>(null);
   // The host counts the game for everyone in it
   useGameAnalytics(state, self !== null && state?.host === self);
@@ -126,9 +129,10 @@ export default function Play({
     <div className={`play${state?.phase === "playing" ? " play--playing" : ""}`}>
       <div className="play__side">
         <Controller
-          api={api}
+          api={shownApi}
           room={room}
           online
+          mutes={localPlayerKey ? undefined : mutes}
           localPlayerKey={localPlayerKey}
           onAim={setAim}
           onClear={clearTraces}

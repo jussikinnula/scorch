@@ -12,6 +12,30 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.154.0 – 2026-12-20
+
+### Added
+
+- Where the dirt left hanging after an explosion falls, a little dust and a few crumbs rise as it lands, more where more of it fell, and the wind takes the dust.
+
+## 0.153.0 – 2026-12-20
+
+### Added
+
+- In an online game you can mute another player: its name is shown as "Player 3" and its speech bubbles are hidden, on your device only, and nobody is told.
+- Mute is in the list of the players in the lobby, and under Mute players in the System menu during a round.
+- The host of an online game can mute a player for everyone in the game, and unmute it. A muted player still plays, but cannot say anything.
+
+## 0.152.0 – 2026-12-20
+
+### Added
+
+- How to play is a page of its own beside the game: the ways to play, aiming, the turns, the shop, the keys and tips for a first game.
+- Every weapon and accessory is on a page of its own beside the game, with what each does and its numbers.
+- A page tells the history of Scorched Earth, and how Scorch follows it decades later.
+- What's new is also a page of its own beside the game.
+- The front page links to How to play and History beside the version.
+
 ## 0.151.1 – 2026-12-20
 
 ### Fixed

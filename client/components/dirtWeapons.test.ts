@@ -53,7 +53,11 @@ describe("the dirt weapons (issues 456 to 458)", () => {
       // Nor when dirt falls elsewhere, or fell before it came
       const far: Fall = { at: at + 500, columns: [one.x + HOLE_REACH + 1] };
       const before: Fall = { at: at - 1, columns: [one.x] };
-      expect(followHoles([made.hole!], [far, before], field)).toEqual({ holes: [made.hole], sources: [] });
+      expect(followHoles([made.hole!], [far, before], field)).toEqual({
+        holes: [made.hole],
+        sources: [],
+        rest: [far, before]
+      });
       // But when it falls over its tunnels, from then on, along where it fell, and the hole is done
       const columns = [...Array.from({ length: 81 }, (_, i) => one.x - 40 + i), one.x + 150, one.x + 151, one.x + 400];
       const opened = followHoles([made.hole!], [{ at: at + 500, columns }], field);

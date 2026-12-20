@@ -20,6 +20,7 @@ import {
   MAX_NAME_LENGTH,
   MAX_SPECTATORS,
   MIN_PLAYERS,
+  mutedName,
   PlayerInfo,
   DEFENSE_TIME,
   ROUND_PAUSE,
@@ -156,6 +157,8 @@ interface Player<Member> {
   member: Member | null;
   /** When the player last said something in a speech bubble. */
   saidAt: number;
+  /** Whether the host of an online room has muted the player: its speech bubbles are refused and its name hidden. */
+  muted: boolean;
   /** When the tank of the player last said a line by itself as it fired (Talking Tanks). */
   talkedAt: number;
   /** Whether the player is a computer player: told by the one who runs the rules when the player joins. */
@@ -296,6 +299,10 @@ interface Session<Member> {
   /** A spectator has no player either, and is not the screen: it may do nothing in the room. */
   spectator?: boolean;
 }
+
+/** The name of a player as others see it: that of a muted player is hidden (issue 417). */
+const shownName = (player: { id: number; name: string; muted: boolean } | undefined) =>
+  player === undefined ? "" : player.muted ? mutedName(player.id) : player.name;
 
 function randomInt(max: number) {
   const values = new Uint32Array(1);
@@ -515,6 +522,9 @@ class Rooms<Member> {
       case "kick":
         this.kick(member, message.id);
         return true;
+      case "mute":
+        this.mute(member, message.id, message.muted);
+        return true;
       case "start":
         this.start(member);
         return true;
@@ -684,7 +694,7 @@ class Rooms<Member> {
       .map((room) => ({
         room: room.id,
         token: room.token,
-        host: room.players.find((player) => player.id === room.hostId)?.name ?? "",
+        host: shownName(room.players.find((player) => player.id === room.hostId)),
         players: room.players.length,
         settings: room.settings,
         startsIn: Math.max(0, room.lobbyEndsAt - Date.now())
@@ -837,6 +847,7 @@ class Rooms<Member> {
       key: randomKey(),
       member,
       saidAt: -Infinity,
+      muted: false,
       talkedAt: -Infinity,
       computer: this.isComputer(member),
       reloadedAt: 0,
@@ -1013,6 +1024,22 @@ class Rooms<Member> {
       this.send(player.member, { type: "error", code: "no-session" });
     }
     this.removePlayer(room, player);
+  }
+
+  /**
+   * The host of an online room mutes a player for everyone, or unmutes it (issue 417). Not in hotseat, where the
+   * players are in one room together. It touches nothing of the game: only what the player says and its name.
+   */
+  private mute(member: Member, id: number, muted: boolean) {
+    const room = this.roomOfHost(member, "mute");
+    if (!room) return;
+    if (room.mode !== "online") return this.refuse(member, "not-allowed", "mute");
+    const player = room.players.find((candidate) => candidate.id === id && !candidate.gone);
+    // The host does not mute itself
+    if (!player || player.member === member) return this.refuse(member, "not-allowed", "mute");
+    if (player.muted === muted) return;
+    player.muted = muted;
+    this.announce(room);
   }
 
   private start(member: Member) {
@@ -2101,6 +2128,7 @@ class Rooms<Member> {
     const { room, player } = session;
     // A speech bubble is above a tank, so there are none before the game
     if (!room.field?.tanks.some((tank) => tank.id === player.id)) return this.refuse(member, "wrong-phase", "say");
+    if (player.muted) return this.refuse(member, "muted", "say");
     if (Date.now() - player.saidAt < SAY_INTERVAL) return this.refuse(member, "rate-limited", "say");
     player.saidAt = Date.now();
 
@@ -2379,9 +2407,10 @@ class Rooms<Member> {
   private state(room: Room<Member>): RoomState {
     const greedy = room.settings.scoring === "greedy";
     const players: PlayerInfo[] = room.players.map(
-      ({ id, name, member, wins, money, points, interest, weapons, tank, team }) => ({
+      ({ id, name, muted, member, wins, money, points, interest, weapons, tank, team }) => ({
         id,
-        name,
+        name: muted ? mutedName(id) : name,
+        ...(muted && { muted }),
         connected: member !== null,
         wins,
         money,

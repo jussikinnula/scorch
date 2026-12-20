@@ -7,10 +7,12 @@ interface Props {
   onSay: (text: string) => boolean;
   /** Whether nothing can be said now, e.g. without a connection. What is being written stays. */
   disabled?: boolean;
+  /** Whether the host of the online game has muted the player (issue 417): nothing it says is shown. */
+  muted?: boolean;
 }
 
 /** A field for writing a short text, which is shown in a speech bubble above the tank of the player. */
-export default function SayControl({ onSay, disabled = false }: Props) {
+export default function SayControl({ onSay, disabled = false, muted = false }: Props) {
   const [text, setText] = useState("");
   // After a bubble the player must wait a moment before the next one
   const [waiting, setWaiting] = useState(false);
@@ -23,7 +25,7 @@ export default function SayControl({ onSay, disabled = false }: Props) {
 
   const say = (event: FormEvent) => {
     event.preventDefault();
-    if (text.trim() === "" || waiting || !onSay(text.trim())) return;
+    if (text.trim() === "" || waiting || muted || !onSay(text.trim())) return;
     setText("");
     setWaiting(true);
   };
@@ -32,14 +34,15 @@ export default function SayControl({ onSay, disabled = false }: Props) {
     <form className="say" onSubmit={say}>
       <input
         aria-label="Say something"
-        placeholder="Say something…"
+        placeholder={muted ? "The host has muted you" : "Say something…"}
+        disabled={muted}
         value={text}
         onChange={(event) => setText(event.target.value)}
         maxLength={MAX_SAY_LENGTH}
         autoComplete="off"
         enterKeyHint="send"
       />
-      <button className="button" disabled={disabled || waiting || text.trim() === ""}>
+      <button className="button" disabled={disabled || muted || waiting || text.trim() === ""}>
         Say
       </button>
     </form>
@@ -50,7 +53,7 @@ export default function SayControl({ onSay, disabled = false }: Props) {
  * Say behind a button, for where there is no room to write: it opens over the round, and closes when the text has been
  * said. At the top of the screen, as the keyboard of a phone takes the rest.
  */
-export function SayButton({ onSay, disabled }: Props) {
+export function SayButton({ onSay, disabled, muted = false }: Props) {
   const [open, setOpen] = useState(false);
   const plate = useRef<HTMLDivElement>(null);
 
@@ -72,7 +75,8 @@ export function SayButton({ onSay, disabled }: Props) {
       <button
         type="button"
         className="button button--small say__button"
-        aria-label="Say something to the others"
+        aria-label={muted ? "The host has muted you" : "Say something to the others"}
+        disabled={muted}
         onClick={() => setOpen(true)}
       >
         Say

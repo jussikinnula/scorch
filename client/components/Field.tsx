@@ -87,6 +87,7 @@ import { drawSmokes, followSmoke, hasBlownSmoke, smokeColor, SmokeSource } from 
 import { DirtSource, drawDirt, followDirt, prepareDust, spraysDirt } from "./dirtSpray";
 import { ChargeSource, drawCharges, followCharges, isCharge, Wedge } from "./chargeJets";
 import { dirtOfWeapon, Fall, followHoles, followPulses, Hole, Pulse } from "./dirtWeapons";
+import { fallsDust } from "./fallDust";
 import { followSkyWind, SkyWindFollow } from "./skyWind";
 import { drawCases, drawProjectile, Flights, followFlights, isPictured, noFlights, pictureSize } from "./projectiles";
 import { drawParachute, followParachutes, noParachutes, PARACHUTE_HEIGHT, Parachutes, poseOf } from "./parachute";
@@ -3292,10 +3293,13 @@ export default function Field({
         const opened = followHoles(holes.current, falls, field);
         holes.current = opened.holes;
         sprays.current.sources.push(...opened.sources);
-        const pulsing = followPulses(pulses.current.pulses, field, now);
-        pulses.current.pulses = pulsing.pulses;
-        sprays.current.sources.push(...pulsing.raised);
         const particles = scene.current.quality.particles;
+        // Where any other dirt lands, a little dust (fallDust.ts)
+        const pulsing = pulses.current.pulses.length > 0;
+        sprays.current.sources.push(...fallsDust(opened.rest, field, { particles, soft, pulsing }));
+        const pulsed = followPulses(pulses.current.pulses, field, now);
+        pulses.current.pulses = pulsed.pulses;
+        sprays.current.sources.push(...pulsed.raised);
         drawDirt(context, field, sprays.current.sources, blown, now, 1 / layout.scale, soft, particles);
         // And those of the charges, out of the turret along the wedge
         if (jets.current.seed !== seed) jets.current = { seed, sources: [], seen: new WeakSet() };

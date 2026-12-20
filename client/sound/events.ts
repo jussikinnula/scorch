@@ -13,6 +13,7 @@ import {
 } from "../../shared/sim/shots";
 import { applyTerrainOp, Terrain } from "../../shared/sim/terrain";
 import { findWeapon, WeaponKind } from "../../shared/weapons";
+import type { Landing } from "../components/fallDust";
 
 /**
  * Which sounds the things that happen on the playing field make, from what the server tells of the
@@ -350,6 +351,14 @@ export function absorbed(earlier: ShotState[], before: ShotState[], now: ShotSta
   }).length;
 }
 
+/** How much of a column that falls moves, and how far its top comes down: all but the pile on the bottom. */
+function landingOf(column: number[], x: number, height: number): Landing {
+  let dirt = 0;
+  for (let i = 0; i + 1 < column.length; i += 2) dirt += column[i + 1] - column[i];
+  const resting = column.length >= 2 && column[column.length - 1] === height ? height - column[column.length - 2] : 0;
+  return { x, amount: dirt - resting, drop: height - dirt - column[0] };
+}
+
 /**
  * Makes changes to a terrain, and to the marks of its burnt dirt when it has any, and tells in how many columns
  * dirt fell when it settled: those that had dirt with nothing under it. The terrain and the marks are changed, and
@@ -362,7 +371,9 @@ export function settleDirt(
   burnt?: Terrain,
   /** Whether the field has a ceiling, which does not fall: it is not counted. */
   ceiling = false,
-  fallen?: number[]
+  fallen?: number[],
+  /** How much fell in each of those columns and how far, for the dust where it lands (fallDust.ts). */
+  landings?: Landing[]
 ) {
   let fell = 0;
   for (const change of changes) {
@@ -372,6 +383,7 @@ export function settleDirt(
         if (rest.length > 2 || (rest.length === 2 && rest[1] !== height)) {
           fell++;
           fallen?.push(x);
+          if (landings) landings.push(landingOf(rest, x, height));
         }
       });
     }

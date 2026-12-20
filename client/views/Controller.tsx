@@ -29,6 +29,8 @@ import LeaveButton from "../components/LeaveButton";
 import MoveControl from "../components/MoveControl";
 import PlayerList from "../components/PlayerList";
 import SayControl, { SayButton } from "../components/SayControl";
+import { Muting } from "../components/PlayerList";
+import { LocalMutes } from "../hooks/useLocalMutes";
 import Shop from "../components/Shop";
 import DefenseNotice from "../components/DefenseNotice";
 import Standings, { gameOutcome, rankOf, resultPlayers } from "../components/Standings";
@@ -106,6 +108,8 @@ interface Props {
   storm?: boolean;
   /** What can be done when the game is finished, e.g. play again: shown in a row with the button that leaves. */
   endActions?: React.ReactNode;
+  /** In an online game: the players this device has muted (issue 417). Without it nobody can be muted. */
+  mutes?: LocalMutes;
 }
 
 /**
@@ -151,7 +155,8 @@ export default function Controller({
   localPlayerKey,
   fastForward = false,
   seenUntil,
-  endActions
+  endActions,
+  mutes
 }: Props) {
   const [state, setState] = useState<RoomState | null>(null);
   const [self, setSelf] = useState<number | null>(null);
@@ -730,6 +735,24 @@ export default function Controller({
   };
 
   const me = state?.players.find((player) => player.id === self);
+  // A player the host has muted still plays, but cannot say anything (issue 417)
+  const sayProps = {
+    disabled: offline,
+    muted: me?.muted === true,
+    onSay: (text: string) => api.send({ type: "say", text })
+  };
+  // Muting another player (issue 417): the host of an online game mutes for everyone, the others on their own device
+  const hosting = online && state !== null && me !== undefined && state.host === me.id;
+  const muting: Muting | undefined =
+    online && mutes && me
+      ? {
+          self: me.id,
+          forEveryone: hosting,
+          isMuted: (player) => (hosting ? player.muted === true : mutes.has(player.id)),
+          onMute: (player) =>
+            hosting ? api.send({ type: "mute", id: player.id, muted: player.muted !== true }) : mutes.toggle(player)
+        }
+      : undefined;
   const scoring = state?.settings.scoring ?? "standard";
   const outcome = state?.phase === "finished" ? gameOutcome(resultPlayers(state), state.settings) : null;
   const winner = outcome?.winner ?? null;
@@ -976,12 +999,13 @@ export default function Controller({
               canRetreat={canRetreat}
               onMassKill={massKill}
               reassign={reassign}
+              players={muting && state ? { list: state.players, ...muting } : undefined}
               opener={openMenu}
             />
             <LeaveButton compact onLeave={leave} />
             <FullScreenButton />
             <SoundControls compact />
-            {!localPlayerKey && <SayButton disabled={offline} onSay={(text) => api.send({ type: "say", text })} />}
+            {!localPlayerKey && <SayButton {...sayProps} />}
           </div>
         </div>
         {/* Only on a tall phone held upright, with room for it (index.css) */}
@@ -1044,7 +1068,7 @@ export default function Controller({
           <div className="online__rest">
             {/* On the phone of a hotseat game only retreating: the field and the host are the big screen */}
             <SystemMenu onRetreat={retreat} canRetreat={canRetreat} />
-            <SayControl disabled={offline} onSay={(text) => api.send({ type: "say", text })} />
+            <SayControl {...sayProps} />
           </div>
         )}
       </section>
@@ -1092,7 +1116,7 @@ export default function Controller({
           <p className="controller__status" role="status">
             Your tank was destroyed.
           </p>
-          <SayControl disabled={offline} onSay={(text) => api.send({ type: "say", text })} />
+          <SayControl {...sayProps} />
           {said !== undefined && <p className="note">You said: {said}</p>}
         </>
       )}
@@ -1179,7 +1203,7 @@ export default function Controller({
             {...(defending ? { label: "Done", onFire: done } : { onFire: fire })}
           />
           {!defending && gear}
-          <SayControl disabled={offline} onSay={(text) => api.send({ type: "say", text })} />
+          <SayControl {...sayProps} />
           {said !== undefined && (
             <p className="note" role="status">
               You said: {said}
@@ -1231,6 +1255,7 @@ export default function Controller({
           teams={state.settings.teams !== "none"}
           // The host of an online game can remove the others
           onKick={online && state.host === me.id ? (player) => api.send({ type: "kick", id: player.id }) : undefined}
+          muting={muting}
         />
       )}
       {state.phase === "finished" && newcomer && (
