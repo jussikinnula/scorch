@@ -74,6 +74,7 @@ import {
 } from "./fieldText";
 import { drawStruck, followStruck, Struck } from "./electric";
 import { BEAM_LINGER, drawPlasmaBeam } from "./plasmaBeam";
+import { BEAM_TIME, drawLaser, LASER_LINGER } from "./laserBeam";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
 import { hash } from "./dirtTexture";
 import { drawBurnt, groundPicture, pictureScale } from "./groundPicture";
@@ -97,6 +98,17 @@ import { drawTrees, followTrees, Grove, treeCasters } from "./trees";
 import { Caster, drawContactShadows, Shadow, SHADOW_LOOK, shadowOf } from "./contactShadows";
 import { useTreesShown } from "../treesSetting";
 import { Bubbles } from "../hooks/useBubbles";
+import { drawShield, ShieldStage } from "./shieldBubble";
+import {
+  eventsOn,
+  followLives,
+  followShields,
+  lifeOf,
+  newShieldFollow,
+  newShieldLives,
+  ShieldEvent,
+  ShieldLives
+} from "./shieldEvents";
 import { drawSparks, followSparks, SPARK_LOOK, SparkBurst, SparkLook } from "./deathSparks";
 
 /**
@@ -1658,7 +1670,8 @@ function drawTanks(
   dead?: ReadonlyMap<number, Dead>,
   cloth?: { seen: Parachutes; wind: number; soft: boolean },
   texts?: SmallTexts | null,
-  bare = false
+  bare = false,
+  shields?: { pixel: number; soft: boolean; events: readonly ShieldEvent[]; lives: ShieldLives }
 ) {
   const growth = texts?.growth ?? 1;
   /**
@@ -1692,32 +1705,33 @@ function drawTanks(
     // leaves the turret out for the fall, but a barrel that goes and comes back is a flicker (issue 312, our own)
     drawBarrels(context, type, tank.x, tank.y, tank.angle, color);
 
-    if (tank.shield > 0) {
-      // White when whole, and the darker the less of it is left, as in the original
-      const look = shieldLook(tank);
-      const shade = shieldShade(tank.shield, tank.shieldMax) / 255;
-      // A smooth line, as the tanks are drawn, and not in the pixels of the original
-      context.save();
-      context.strokeStyle = `rgb(${look.color.map((part) => Math.round(part * shade)).join(", ")})`;
-      context.lineCap = "round";
-      context.lineJoin = "round";
-      context.beginPath();
-      if (look.shape === "bars") {
-        context.lineWidth = SHIELD_PIXEL;
-        for (const bar of deflectorBars(tank)) {
-          bar.forEach(([x, y], at) => (at === 0 ? context.moveTo(x, y) : context.lineTo(x, y)));
-        }
-      } else {
-        const ring = shieldRing(tank, look, field.terrain);
-        context.lineWidth = ring.width;
-        context.lineCap = "butt";
-        for (const { from, to } of ring.arcs) {
-          context.moveTo(ring.middle.x + Math.cos(from) * ring.radius, ring.middle.y + Math.sin(from) * ring.radius);
-          context.arc(ring.middle.x, ring.middle.y, ring.radius, from, to);
-        }
-      }
-      context.stroke();
-      context.restore();
+    // The shield, behind the tank: a bubble of energy, or the poles of a Mag Deflector (shieldBubble.ts, issue 475)
+    // It grows out of the tank as it goes up, and bursts as it comes down (shieldEvents.ts)
+    const life = shields && lifeOf(shields.lives, tank, now);
+    if (shields && life) {
+      const shielded = life.tank;
+      const look = shieldLook(shielded);
+      const stage: ShieldStage = {
+        tank: shielded,
+        look,
+        ring: look.shape === "ring" ? shieldRing(shielded, look, field.terrain) : null,
+        bars: look.shape === "bars" ? deflectorBars(shielded) : null,
+        terrain: field.terrain,
+        height: field.height,
+        sky: field.scenery?.sky,
+        pixel: shields.pixel,
+        soft: shields.soft
+      };
+      // A hit crackles round it, and a Force Shield that throws a projectile back wobbles (shieldEvents.ts)
+      const happened = eventsOn(shields.events, tank.id, stage.ring?.middle ?? tank, now);
+      drawShield(context, stage, {
+        // The time of day, so that its bands of light drift the same on every screen
+        time: Date.now(),
+        left: shielded.shieldMax > 0 ? shielded.shield / shielded.shieldMax : 1,
+        grow: life.grow,
+        fall: life.fall,
+        ...happened
+      });
     }
 
     // The dents of a tank that is hurt, from its id and the seed of the round, so every screen shows the same (issue 289)
@@ -2177,8 +2191,6 @@ export function tracePoints(
   return [...trace.points.slice(0, -1), { x: flying.x, y: flying.y }];
 }
 
-/** How long a beam is shown, in milliseconds. */
-export const BEAM_TIME = 450;
 /**
  * Until when the explosions that went off are seen, or the last of them was, on the clock of performance.now(): the
  * balls, the beams and the flames, and the tanks that the field blows up by itself. Not the smoke and the embers they
@@ -2201,6 +2213,10 @@ export const LIGHTNING_TIME = 450;
 const beamTime = ({ death, lightning }: Action["beams"][number]) =>
   death ? DEATH_BEAM_TIME : lightning ? LIGHTNING_TIME : BEAM_TIME;
 
+/** How long a beam is drawn: the dirt that a Laser went through and the shaft of a death beam glow after it. */
+const beamLinger = ({ death, lightning }: Action["beams"][number]) =>
+  death ? BEAM_LINGER : lightning ? 0 : LASER_LINGER;
+
 /**
  * Draws the beams that are shown now, lightning among them. field is the size of the field, pixel a pixel of the
  * screen in pixels of the field, and soft whether less motion is asked for.
@@ -2209,12 +2225,12 @@ function drawBeams(
   context: CanvasRenderingContext2D,
   action: Action,
   now: number,
-  field: { width: number; height: number; terrain: Terrain },
+  field: { width: number; height: number; terrain: Terrain; tanks: readonly TankState[] },
   pixel: number,
   soft: boolean
 ) {
-  // The shaft of a death beam glows for a moment after the beam: nothing waits for that (explosionsUntil)
-  action.beams = action.beams.filter((beam) => now - beam.at < beamTime(beam) + (beam.death ? BEAM_LINGER : 0));
+  // What glows after a beam is gone is drawn for a moment longer: nothing waits for that (explosionsUntil)
+  action.beams = action.beams.filter((beam) => now - beam.at < beamTime(beam) + beamLinger(beam));
   for (const beam of action.beams) {
     if (beam.death) {
       // A tube of plasma, whose shaft glows for a moment after it (issue 376)
@@ -2226,25 +2242,8 @@ function drawBeams(
       drawBolt(context, beam, now - beam.at, LIGHTNING_TIME, pixel, field, soft);
       continue;
     }
-    // A red glow that fades around a white line that thins
-    const left = 1 - (now - beam.at) / BEAM_TIME;
-    context.lineCap = "round";
-    context.shadowColor = "#ff2a2a";
-    context.shadowBlur = 16;
-    for (const [color, width] of [
-      ["#ff3b3b", 7],
-      ["#fff", 2.5]
-    ] as const) {
-      context.globalAlpha = left;
-      context.strokeStyle = color;
-      context.lineWidth = Math.max(1, width * left);
-      context.beginPath();
-      context.moveTo(beam.x1, beam.y1);
-      context.lineTo(beam.x2, beam.y2);
-      context.stroke();
-    }
-    context.shadowBlur = 0;
-    context.globalAlpha = 1;
+    // A white-hot core in a soft red glow, which makes the dirt it goes through glow (issue 460)
+    drawLaser(context, beam, now - beam.at, field, pixel, soft);
   }
 }
 
@@ -2669,6 +2668,9 @@ export default function Field({
   // The tanks that lightning struck a moment ago, and the bolts that were looked at for it
   const struck = useRef<Struck[]>([]);
   const struckSeen = useRef(new WeakSet<object>());
+  // What happened to the shields a moment ago: hits, and projectiles that a Force Shield threw back (issue 475)
+  const shieldFollow = useRef(newShieldFollow());
+  const shieldLives = useRef(newShieldLives());
   // The flash of a nuke that is shown, or was last shown
   const flashed = useRef<Flash | null>(null);
   // Where the names and the speech bubbles of a small field are
@@ -3137,6 +3139,7 @@ export default function Field({
       [gone.seed, gone.at] = [seed, now];
       const { sounds, pace } = scene.current;
       followDead(gone.tanks, typeOf, action ?? noAction(), field, now, fresh, soft, sounds, pace?.());
+      followLives(shieldLives.current, field.tanks, seed, now);
       drawBehindWrecks(context, seen.tanks, gone.tanks, typeOf, field, now, blown.wind, soft);
       // One new picture of a tank is painted in a frame, so that no frame waits for all of them
       const allowance = { left: 1 };
@@ -3185,7 +3188,13 @@ export default function Field({
         gone.tanks,
         cloth,
         texts,
-        layout.near
+        layout.near,
+        {
+          pixel: 1 / layout.scale,
+          soft,
+          events: action ? followShields(shieldFollow.current, action, field.tanks, now) : [],
+          lives: shieldLives.current
+        }
       );
       if (newSnow.current) {
         for (const tank of seen.tanks) {

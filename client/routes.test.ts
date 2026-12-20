@@ -50,6 +50,8 @@ describe("the routes", () => {
     expect(parseRoute("#/snow")).toEqual({ view: "home" });
     // Nor is the trial page of the encounters of the sky (issue 389): the cyclist and the jet are in the game
     expect(parseRoute("#/encounters")).toEqual({ view: "home" });
+    // Nor is the trial page of the beam of a Laser (issue 460): the thin ruby beam is in the game
+    expect(parseRoute("#/laser")).toEqual({ view: "home" });
     // Nor is the trial page of the soft shadows under the tanks (issue 465): the soft look is in the game
     expect(parseRoute("#/shadows")).toEqual({ view: "home" });
     // Nor is the trial page of the stars (issue 292): the soft stars are in the game
@@ -74,6 +76,8 @@ describe("the routes", () => {
     expect(parseRoute("#/tank-sounds")).toEqual({ view: "home" });
     // Nor is the trial page of the weapons in flight (issue 374): their pictures are in the game
     expect(parseRoute("#/projectiles")).toEqual({ view: "home" });
+    // Nor is the trial page of the shields (issue 475): the bubbles of energy are in the game
+    expect(parseRoute("#/shields")).toEqual({ view: "home" });
     expect(parseRoute("#/online/old")).toEqual({ view: "home" });
     expect(parseRoute("#/changelog/1.0.0")).toEqual({ view: "home" });
     expect(parseRoute("#/reference/missile/more")).toEqual({ view: "home" });
