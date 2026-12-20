@@ -397,7 +397,7 @@ export function meteorsAt(seed: number, time: number): Meteor[] {
 
 /** The highest point of the land in a field, in its rows: shooting stars stay above it. */
 const highest = new WeakMap<Terrain, number>();
-function landTop(terrain: Terrain, height: number) {
+export function landTop(terrain: Terrain, height: number) {
   let top = highest.get(terrain);
   if (top === undefined) {
     top = height;

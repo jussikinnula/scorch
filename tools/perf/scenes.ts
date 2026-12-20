@@ -188,6 +188,41 @@ export const SESSIONS: Session[] = [
     ]
   },
   {
+    name: "dirt",
+    about: "Ten Heavy Riot Bombs at once, then ten Riot Bombs, throwing up dust and dirt in a wind",
+    clock: DAY,
+    open: { seed: 7, settings: { sky: "sunset" }, scenery: { seed: 3 }, wind: 70 },
+    scenes: [
+      {
+        name: "riot10",
+        ms: 7000,
+        cmds: fire(
+          [0, "heavy-riot-bomb", 70, 300],
+          [1, "heavy-riot-bomb", 80, 350],
+          [2, "heavy-riot-bomb", 100, 300],
+          [3, "heavy-riot-bomb", 110, 350],
+          [4, "heavy-riot-bomb", 75, 300],
+          [5, "heavy-riot-bomb", 105, 300],
+          [6, "heavy-riot-bomb", 85, 350],
+          [7, "heavy-riot-bomb", 95, 350],
+          [8, "heavy-riot-bomb", 120, 300],
+          [9, "heavy-riot-bomb", 60, 300]
+        )
+      },
+      {
+        name: "riot",
+        ms: 7000,
+        cmds: fire(
+          [0, "riot-bomb", 80, 250],
+          [2, "riot-bomb", 100, 250, 300],
+          [4, "riot-bomb", 70, 300, 600],
+          [6, "riot-bomb", 110, 300, 900],
+          [8, "riot-bomb", 90, 200, 1200]
+        )
+      }
+    ]
+  },
+  {
     name: "beams",
     about: "Three tanks go up in plasma beams at once, three Funky Bombs, and a tab hidden for 20 s",
     clock: DAY,
