@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 
-import { FieldState, PlayerInfo, Sky, TANK_TYPES } from "../../shared/protocol";
+import { FieldState, PlayerInfo, SHOTS_INTERVAL, Sky, TANK_TYPES } from "../../shared/protocol";
 import { createField } from "../../shared/sim/field";
 import { createRandom } from "../../shared/sim/random";
-import { ORIGINAL_SCALE } from "../../shared/sim/shots";
+import { EXPLOSION_GROWTH, explosionTime, ORIGINAL_SCALE, STEPS_PER_SECOND } from "../../shared/sim/shots";
 import { carve, DEFAULT_LAND, settle } from "../../shared/sim/terrain";
 import { findWeapon } from "../../shared/weapons";
 import Field, { Action, noAction } from "../components/Field";
@@ -63,7 +63,7 @@ const WHATS = [
   { id: "napalm", name: "Napalm" },
   { id: "wreck", name: "Burning wreck" }
 ] as const;
-type What = (typeof WHATS)[number]["id"];
+export type What = (typeof WHATS)[number]["id"];
 
 const SIZES = [
   { id: "phone", name: "Phone (844 × 390)" },
@@ -99,28 +99,51 @@ function makeField(seed: number, sky: Sky): FieldState {
 const groundOf = (field: FieldState, x: number) =>
   field.terrain[x].find((top, i) => i % 2 === 0 && top > 0) ?? field.height;
 
-/** The field and what goes off on it, as a round would tell it: a crater where a ball went off, napalm that lies. */
-function shot(base: FieldState, what: What, at: number) {
+/**
+ * When the simulation changes the dirt after a ball goes off, in milliseconds, as for the blasts in shared/sim/shots.ts:
+ * the crater opens when the ball has grown to its full size, behind it, and what is left hanging falls when it has
+ * faded, both on a step of the simulation.
+ */
+export function craterTimes(radius: number, weapon: string) {
+  const duration = explosionTime(radius, weapon);
+  const step = (ms: number) => (Math.ceil(((ms + SHOTS_INTERVAL) * STEPS_PER_SECOND) / 1000) * 1000) / STEPS_PER_SECOND;
+  return { opens: step(duration * EXPLOSION_GROWTH), settles: step(duration) };
+}
+
+/**
+ * What goes off on the field, as a round would tell it, and the field as it is a time after: a ball whose crater opens
+ * and whose dirt falls when the game's do (craterTimes), napalm that lies, a tank that is destroyed.
+ */
+export function shot(base: FieldState, what: What, at: number) {
   const action: Action = { ...noAction(), at };
   const x = Math.round(base.width * AT);
   if (what === "wreck") {
     const tanks = base.tanks.map((tank) => (tank.id === WRECK ? { ...tank, energy: 0 } : tank));
-    return { field: { ...base, tanks }, action };
+    return { action, fields: [{ after: 0, field: { ...base, tanks } }] };
   }
   if (what === "napalm") {
     // A pool that has run down the slope, deepest in the middle
     const wide = 70;
     const depths = Array.from({ length: wide }, (_, i) => 2 + 7 * Math.sin((Math.PI * (i + 0.5)) / wide));
     action.burns.push({ id: 1, x: x - wide / 2, depths, weapon: "napalm", at });
-    return { field: base, action };
+    return { action, fields: [{ after: 0, field: base }] };
   }
   const radius = (findWeapon(what)?.radius ?? 20) * ORIGINAL_SCALE;
   const y = groundOf(base, x);
   action.explosions.push({ x, y, radius, weapon: what, at });
-  const terrain = base.terrain.map((column) => [...column]);
-  carve(terrain, x, y, radius);
-  settle(terrain, base.height, base.scenery?.sky === "cavern");
-  return { field: { ...base, terrain }, action };
+  const { opens, settles } = craterTimes(radius, what);
+  const carved = base.terrain.map((column) => [...column]);
+  carve(carved, x, y, radius);
+  const settled = carved.map((column) => [...column]);
+  settle(settled, base.height, base.scenery?.sky === "cavern");
+  return {
+    action,
+    fields: [
+      { after: 0, field: base },
+      { after: opens, field: { ...base, terrain: carved } },
+      { after: settles, field: { ...base, terrain: settled } }
+    ]
+  };
 }
 
 /** The frames a second and the longest frame of the last second, read from requestAnimationFrame. */
@@ -215,9 +238,23 @@ export default function GlowPreview() {
 
   // Each pane has an action of its own, as the field takes what it has drawn out of it
   const scenes = useMemo(
-    () => LOOKS.map(() => (whole ? { field: base, action: noAction() } : shot(base, what, performance.now()))),
+    () =>
+      LOOKS.map(() =>
+        whole ? { action: noAction(), fields: [{ after: 0, field: base }] } : shot(base, what, performance.now())
+      ),
     [base, what, whole, shots]
   );
+  // The dirt changes when the game's does: the field of each pane follows the time since the shot
+  const [staged, setStaged] = useState<{ of: typeof scenes | null; stage: number }>({ of: null, stage: 0 });
+  useEffect(() => {
+    const timers = scenes[0].fields
+      .slice(1)
+      .map(({ after }, i) => window.setTimeout(() => setStaged({ of: scenes, stage: i + 1 }), after));
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [scenes]);
+  // A new shot starts from the land before it, whatever the one before had come to
+  const stage = staged.of === scenes ? staged.stage : 0;
+  const fieldOf = (i: number) => scenes[i].fields[Math.min(stage, scenes[i].fields.length - 1)].field;
 
   return (
     <section className="glow">
@@ -257,7 +294,7 @@ export default function GlowPreview() {
             <figcaption>{title(each)}</figcaption>
             <div className="glow__frame">
               <Field
-                field={scenes[i].field}
+                field={fieldOf(i)}
                 players={PLAYERS}
                 action={scenes[i].action}
                 boxed
