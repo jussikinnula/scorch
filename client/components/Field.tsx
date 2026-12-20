@@ -74,6 +74,7 @@ import {
 } from "./fieldText";
 import { drawStruck, followStruck, Struck } from "./electric";
 import { BEAM_LINGER, drawPlasmaBeam } from "./plasmaBeam";
+import { BEAM_TIME, drawLaser, LASER_LINGER, LaserLook } from "./laserBeam";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
 import { hash } from "./dirtTexture";
 import { drawBurnt, groundPicture, pictureScale } from "./groundPicture";
@@ -540,6 +541,8 @@ interface Props {
   chooseOnLift?: boolean;
   /** The part of the field that is framed, asked for in each frame: what a close-up shows (issue 380). */
   frame?: () => FieldPart | null;
+  /** The look of the beam of a Laser, in place of the one of the game (a trial page, issue 460). */
+  laser?: LaserLook;
 }
 
 /**
@@ -2168,8 +2171,6 @@ export function tracePoints(
   return [...trace.points.slice(0, -1), { x: flying.x, y: flying.y }];
 }
 
-/** How long a beam is shown, in milliseconds. */
-export const BEAM_TIME = 450;
 /**
  * Until when the explosions that went off are seen, or the last of them was, on the clock of performance.now(): the
  * balls, the beams and the flames, and the tanks that the field blows up by itself. Not the smoke and the embers they
@@ -2192,6 +2193,10 @@ export const LIGHTNING_TIME = 450;
 const beamTime = ({ death, lightning }: Action["beams"][number]) =>
   death ? DEATH_BEAM_TIME : lightning ? LIGHTNING_TIME : BEAM_TIME;
 
+/** How long a beam is drawn: the dirt that a Laser went through and the shaft of a death beam glow after it. */
+const beamLinger = ({ death, lightning }: Action["beams"][number]) =>
+  death ? BEAM_LINGER : lightning ? 0 : LASER_LINGER;
+
 /**
  * Draws the beams that are shown now, lightning among them. field is the size of the field, pixel a pixel of the
  * screen in pixels of the field, and soft whether less motion is asked for.
@@ -2200,12 +2205,13 @@ function drawBeams(
   context: CanvasRenderingContext2D,
   action: Action,
   now: number,
-  field: { width: number; height: number; terrain: Terrain },
+  field: { width: number; height: number; terrain: Terrain; tanks: readonly TankState[] },
   pixel: number,
-  soft: boolean
+  soft: boolean,
+  laser?: LaserLook
 ) {
-  // The shaft of a death beam glows for a moment after the beam: nothing waits for that (explosionsUntil)
-  action.beams = action.beams.filter((beam) => now - beam.at < beamTime(beam) + (beam.death ? BEAM_LINGER : 0));
+  // What glows after a beam is gone is drawn for a moment longer: nothing waits for that (explosionsUntil)
+  action.beams = action.beams.filter((beam) => now - beam.at < beamTime(beam) + beamLinger(beam));
   for (const beam of action.beams) {
     if (beam.death) {
       // A tube of plasma, whose shaft glows for a moment after it (issue 376)
@@ -2217,25 +2223,8 @@ function drawBeams(
       drawBolt(context, beam, now - beam.at, LIGHTNING_TIME, pixel, field, soft);
       continue;
     }
-    // A red glow that fades around a white line that thins
-    const left = 1 - (now - beam.at) / BEAM_TIME;
-    context.lineCap = "round";
-    context.shadowColor = "#ff2a2a";
-    context.shadowBlur = 16;
-    for (const [color, width] of [
-      ["#ff3b3b", 7],
-      ["#fff", 2.5]
-    ] as const) {
-      context.globalAlpha = left;
-      context.strokeStyle = color;
-      context.lineWidth = Math.max(1, width * left);
-      context.beginPath();
-      context.moveTo(beam.x1, beam.y1);
-      context.lineTo(beam.x2, beam.y2);
-      context.stroke();
-    }
-    context.shadowBlur = 0;
-    context.globalAlpha = 1;
+    // A white-hot core in a soft red glow, which makes the dirt it goes through glow (issue 460)
+    drawLaser(context, beam, now - beam.at, field, pixel, soft, laser);
   }
 }
 
@@ -2603,7 +2592,8 @@ export default function Field({
   closeUp,
   onLook,
   chooseOnLift = false,
-  frame
+  frame,
+  laser
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2696,7 +2686,8 @@ export default function Field({
     choice,
     trees,
     closeUp,
-    frame
+    frame,
+    laser
   });
   scene.current = {
     field,
@@ -2719,7 +2710,8 @@ export default function Field({
     choice,
     trees,
     closeUp,
-    frame
+    frame,
+    laser
   };
   // The point a close-up showed last, which it keeps while it is told none
   const nearAt = useRef<FieldPoint | null>(null);
@@ -3208,7 +3200,7 @@ export default function Field({
       }
       if (action) {
         drawBurns(context, action, field.terrain, field.height, now, hasCeiling(field), soft);
-        drawBeams(context, action, now, field, 1 / layout.scale, soft);
+        drawBeams(context, action, now, field, 1 / layout.scale, soft, scene.current.laser);
         // A tank that lightning struck glows and crackles for a moment (issue 377)
         struck.current = followStruck(struck.current, struckSeen.current, action.beams, field.tanks, now);
         for (const strike of struck.current) {
