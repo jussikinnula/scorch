@@ -19,7 +19,6 @@ import {
   DIG_HOLD,
   DIG_MEASURED,
   DIG_TIME,
-  DIG_TIMES,
   EXPLOSION_GROWTH,
   explosionTime,
   FUNKY_ASIDE,
@@ -103,6 +102,9 @@ const fly = (field: FieldState, shot: Shot, untilRest = false) => {
   }
   return { steps, highest, events };
 };
+
+/** Times of digging to try, as were offered on the trial page of issue 489, DIG_TIME among them. */
+const DIG_TIMES_TRIED = [0.3, 0.4, 0.5, 0.6];
 
 describe("the terrain", () => {
   const column = (terrain: Terrain, x: number) => terrain[x];
@@ -2181,7 +2183,7 @@ describe("the weapons of the fourth phase", () => {
       for (const weapon of weapons) {
         const fast = run(fields()[index], weapon, DIG_MEASURED);
         let before = fast.dug;
-        for (const digTime of DIG_TIMES) {
+        for (const digTime of DIG_TIMES_TRIED) {
           const slow = run(fields()[index], weapon, digTime);
           expect(slow.field).toEqual(fast.field);
           expect(slow.told).toEqual(fast.told);
@@ -2195,7 +2197,7 @@ describe("the weapons of the fourth phase", () => {
   });
 
   it("dig all the tunnels of a digger in the time of digging that was chosen", () => {
-    for (const digTime of DIG_TIMES) {
+    for (const digTime of DIG_TIMES_TRIED) {
       const field = flatField(300);
       let shots = [falling("digger", 640)];
       let id = 1;

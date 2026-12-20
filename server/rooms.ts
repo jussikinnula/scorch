@@ -111,11 +111,6 @@ export interface RoomsOptions<Member = unknown> {
    * reference that were made on one land. Without it the form is drawn for each round with its scenery.
    */
   form?: LandForm;
-  /**
-   * How long a digger digs, in seconds, for the trial page of the look of the dirt weapons (#/dirt), where the times
-   * of DIG_TIMES are tried. Without it, DIG_TIME, as in every game.
-   */
-  digTime?: number;
   /** How long the shop is open between two rounds at most, in milliseconds. 0: there is no shop, for tests of other things. */
   shopTime?: number;
   /** How long the players of a hotseat game have to choose to play again after it, in milliseconds. */
@@ -427,7 +422,6 @@ class Rooms<Member> {
   private readonly maxWind: number;
   private readonly kit: boolean;
   private readonly form: LandForm | undefined;
-  private readonly digTime: number | undefined;
   private readonly shopTime: number;
   private readonly hostGrace: number;
   private readonly maxRooms: number;
@@ -464,7 +458,6 @@ class Rooms<Member> {
     this.maxWind = options.maxWind ?? DEFAULT_MAX_WIND;
     this.kit = options.kit ?? false;
     this.form = options.form;
-    this.digTime = options.digTime;
     this.shopTime = options.shopTime ?? SHOP_TIME;
     this.hostGrace = options.hostGrace ?? HOST_GRACE;
     this.maxRooms = options.maxRooms ?? MAX_ROOMS;
@@ -1985,15 +1978,7 @@ class Rooms<Member> {
       const hangs = () => random() * 100 < settings.suspendDirt;
       // The tanks that were left before the step: in a Vicious game they tell whether teammates are still allies
       const alive = room.field.tanks.filter((tank) => tank.energy > 0).map((tank) => tank.id);
-      const { shots, events } = stepShots(
-        room.field,
-        room.shots,
-        () => room.nextShot++,
-        parachutes,
-        hangs,
-        thresholds,
-        this.digTime
-      );
+      const { shots, events } = stepShots(room.field, room.shots, () => room.nextShot++, parachutes, hangs, thresholds);
       room.shots = shots;
       for (const event of events) {
         if (event.event === "damage") {

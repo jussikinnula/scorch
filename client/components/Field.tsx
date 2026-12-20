@@ -85,18 +85,7 @@ import { auto, canvasRatio, Quality, QualityChoice, qualityOf, useQuality } from
 import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
 import { drawSmokes, followSmoke, hasBlownSmoke, smokeColor, SmokeSource } from "./smoke";
 import { DirtSource, drawDirt, followDirt, prepareDust, spraysDirt } from "./dirtSpray";
-import {
-  DIRT_LOOK,
-  DirtLook,
-  dirtOfWeapon,
-  drawPulses,
-  Fall,
-  followHoles,
-  followPulses,
-  Hole,
-  Pulse,
-  shakeOf
-} from "./dirtWeapons";
+import { dirtOfWeapon, Fall, followHoles, followPulses, Hole, Pulse } from "./dirtWeapons";
 import { followSkyWind, SkyWindFollow } from "./skyWind";
 import { drawCases, drawProjectile, Flights, followFlights, isPictured, noFlights, pictureSize } from "./projectiles";
 import { drawParachute, followParachutes, noParachutes, PARACHUTE_HEIGHT, Parachutes, poseOf } from "./parachute";
@@ -588,8 +577,6 @@ interface Props {
   chooseOnLift?: boolean;
   /** The part of the field that is framed, asked for in each frame: what a close-up shows (issue 380). */
   frame?: () => FieldPart | null;
-  /** The looks of the dirt weapons, for the trial page of them (issues 456 to 458): by default those of the game. */
-  dirtLook?: DirtLook;
 }
 
 /**
@@ -2642,8 +2629,7 @@ export default function Field({
   closeUp,
   onLook,
   chooseOnLift = false,
-  frame,
-  dirtLook = DIRT_LOOK
+  frame
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2684,7 +2670,7 @@ export default function Field({
     seen: new WeakSet()
   });
   // The pulses of the Earth Disrupters through the ground, and how far the canvas is moved by them (issue 457)
-  const pulses = useRef<{ pulses: Pulse[]; shaken: number }>({ pulses: [], shaken: 0 });
+  const pulses = useRef<{ pulses: Pulse[] }>({ pulses: [] });
   // The holes of the diggers and the sandhogs whose dirt has not fallen yet (dirtWeapons.ts)
   const holes = useRef<Hole[]>([]);
   // Where the drifting cloud of a storm and the lean of its rain were in the last frame
@@ -2745,8 +2731,7 @@ export default function Field({
     choice,
     trees,
     closeUp,
-    frame,
-    dirtLook
+    frame
   });
   scene.current = {
     field,
@@ -2769,8 +2754,7 @@ export default function Field({
     choice,
     trees,
     closeUp,
-    frame,
-    dirtLook
+    frame
   };
   // The point a close-up showed last, which it keeps while it is told none
   const nearAt = useRef<FieldPoint | null>(null);
@@ -3278,7 +3262,7 @@ export default function Field({
         }
         const { sources, seen: known } = sprays.current;
         const more = (explosion: Action["explosions"][number]) => {
-          const made = dirtOfWeapon(explosion, field, scene.current.dirtLook);
+          const made = dirtOfWeapon(explosion);
           if (made.pulse) pulses.current.pulses.push(made.pulse);
           if (made.hole) holes.current.push(made.hole);
           return made.sources;
@@ -3300,14 +3284,8 @@ export default function Field({
         const pulsing = followPulses(pulses.current.pulses, field, now);
         pulses.current.pulses = pulsing.pulses;
         sprays.current.sources.push(...pulsing.raised);
-        drawPulses(context, pulsing.pulses, field, now, 1 / layout.scale, soft);
         const particles = scene.current.quality.particles;
         drawDirt(context, field, sprays.current.sources, blown, now, 1 / layout.scale, soft, particles);
-        const shake = shakeOf(pulsing.pulses, now, soft);
-        if (shake !== pulses.current.shaken && canvas.current) {
-          canvas.current.style.translate = shake === 0 ? "" : `0 ${shake}px`;
-          pulses.current.shaken = shake;
-        }
       }
       if (action) {
         drawBurns(context, action, field.terrain, field.height, now, hasCeiling(field), soft);

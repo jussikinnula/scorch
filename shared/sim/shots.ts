@@ -243,13 +243,9 @@ const DEFLECT_ASIDE = 90;
  */
 export const DIG_MEASURED = 0.1;
 /**
- * The times of digging that can be chosen from, in seconds, slower than DIG_MEASURED, as on a slower machine.
- * Our own values (issue 489).
- */
-export const DIG_TIMES = [0.3, 0.4, 0.5, 0.6] as const;
-/**
- * How long a digger digs in the game, in seconds: one of DIG_TIMES. A sandhog is slowed as much, against what was
- * measured of it. Only the time changes: what is dug, and what falls, stay as they are.
+ * How long a digger digs in the game, in seconds, slower than DIG_MEASURED, as on a slower machine, so that its
+ * tunnels are seen to grow: our own value, chosen on a trial page from 0.3 to 0.6 s (issue 489). A sandhog is slowed
+ * as much, against what was measured of it. Only the time changes: what is dug, and what falls, stay as they are.
  */
 export const DIG_TIME = 0.4;
 /** How long after a digger is done the dirt above its tunnels falls, in milliseconds: about 0.1 s in the original. */
@@ -1553,7 +1549,7 @@ export function stepShots(
   parachutes: Record<number, number> = {},
   hangs: () => boolean = () => false,
   thresholds: Record<number, number> = {},
-  /** How long a digger digs, in seconds: DIG_TIME in the game, another of DIG_TIMES on the trial page of the look. */
+  /** How long a digger digs, in seconds: DIG_TIME in the game, others in the tests. */
   digTime: number = DIG_TIME
 ): { shots: Shot[]; events: ShotEvent[] } {
   const step = stepOnce(field, shots, nextId, parachutes, hangs, thresholds, digTime);

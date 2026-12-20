@@ -21,7 +21,7 @@ import { ORIGINAL_SCALE } from "../../shared/sim/shots";
 import { groundAt, hasCeiling } from "../../shared/sim/terrain";
 import { findWeapon } from "../../shared/weapons";
 import type { Explosion } from "./blasts";
-import { DirtSource, dustColor, lightAt, Spray } from "./dirtSpray";
+import { DirtSource, Spray } from "./dirtSpray";
 
 /** How the dust rises where the dirt over the tunnels of a digger or a sandhog has fallen. */
 export interface DiggerLook {
@@ -41,10 +41,6 @@ export interface DiggerLook {
 
 /** How the ground shows the pulse of an Earth Disrupter. */
 export interface DisrupterLook {
-  /** Whether a crest of light runs along the top of the dirt with the pulse. */
-  crest: boolean;
-  /** Whether the field shudders for a moment as it goes (never with less motion asked for). */
-  shake: boolean;
   /** How much dust the pulse raises where it passes, as a share of the usual. */
   dust: number;
 }
@@ -59,52 +55,21 @@ export interface BallLook {
   dust: number;
 }
 
-/** A choice of look of each group, by its number in its list: 0 is the look as it was, a ball or nothing. */
-export interface DirtLook {
-  digger: number;
-  disrupter: number;
-  ball: number;
-}
+/**
+ * The looks that the game draws, chosen on a trial page beside others (issues 456 to 458 and 489): of the diggers and
+ * the sandhogs "Cloud", of the Earth Disrupter "Dust wave" and of the balls of dirt "Dusty".
+ */
+export const DIGGER_LOOK: DiggerLook = { step: 34, size: 40, strength: 0.9, pieces: 0.12, spread: 0.6, dust: 1 };
+export const DISRUPTER_LOOK: DisrupterLook = { dust: 1.6 };
+export const BALL_LOOK: BallLook = { power: 0.6, spread: 1.75, dust: 1.4 };
 
-export const DIGGER_LOOKS: readonly { name: string; look: DiggerLook | null }[] = [
-  { name: "0 · Now", look: null },
-  { name: "1 · Haze", look: { step: 40, size: 30, strength: 0.5, pieces: 0, spread: 0.7, dust: 1 } },
-  { name: "2 · Cloud", look: { step: 34, size: 40, strength: 0.9, pieces: 0.12, spread: 0.6, dust: 1 } },
-  { name: "3 · Cloud and crumbs", look: { step: 34, size: 40, strength: 0.9, pieces: 0.5, spread: 0.8, dust: 1 } }
-];
-
-export const DISRUPTER_LOOKS: readonly { name: string; look: DisrupterLook | null }[] = [
-  { name: "0 · Now", look: null },
-  { name: "1 · Ripple", look: { crest: true, shake: false, dust: 0.7 } },
-  { name: "2 · Shudder", look: { crest: true, shake: true, dust: 0.7 } },
-  { name: "3 · Dust wave", look: { crest: false, shake: false, dust: 1.6 } }
-];
-
-export const BALL_LOOKS: readonly { name: string; look: BallLook | null }[] = [
-  { name: "0 · Now", look: null },
-  { name: "1 · Splash", look: { power: 1.1, spread: 1.4, dust: 0.9 } },
-  { name: "2 · Dusty", look: { power: 0.6, spread: 1.75, dust: 1.4 } }
-];
-
-/** The looks that the game draws. */
-export const DIRT_LOOK: DirtLook = { digger: 2, disrupter: 1, ball: 2 };
-
-/** Which group of looks a weapon is drawn by, if any. The sandhogs are drawn as the diggers. */
-export function dirtGroup(weapon: string): keyof DirtLook | null {
+/** Which group a weapon is drawn by, if any. The sandhogs are drawn as the diggers. */
+export function dirtGroup(weapon: string): "digger" | "disrupter" | "ball" | null {
   const kind = findWeapon(weapon)?.kind;
   if (kind === "digger" || kind === "sandhog") return "digger";
   if (kind === "disrupter") return "disrupter";
   if (kind === "dirt") return "ball";
   return null;
-}
-
-/** Whether the explosion of a weapon is drawn as its dust and dirt by a look, and not as the ball it was. */
-export function drawnAsDirt(weapon: string, look: DirtLook = DIRT_LOOK) {
-  // Of a sandhog only where it goes into the ground, not its charges (dirtOfWeapon)
-  const group = findWeapon(weapon)?.kind === "sandhog" ? null : dirtGroup(weapon);
-  if (group === "digger") return DIGGER_LOOKS[look.digger]?.look != null;
-  if (group === "disrupter") return DISRUPTER_LOOKS[look.disrupter]?.look != null;
-  return false;
 }
 
 /** A spray as it is followed, from a time on the clock of performance.now(). */
@@ -266,16 +231,7 @@ export const PULSE = {
   /** How fast it runs along the field, in units of the field a second: out to the ends of a field in a second or two. */
   speed: 700,
   /** How far apart it raises dust, in units of the field. */
-  step: 56,
-  /** How long the crest along the top of the dirt is, behind its front, in units of the field. */
-  crest: 220,
-  /** How long it is seen, in milliseconds: once it has reached the ends, the crest fades. */
-  fade: 700,
-  /** How long the field shudders, in milliseconds, and how far at most, in pixels of the screen. */
-  shake: 650,
-  shudder: 3.5,
-  /** How fast it shudders, a second. Slow enough not to flicker. */
-  rate: 11
+  step: 56
 };
 
 /** The dust that the pulse raises at a place of the field, from the top of the ground there now. */
@@ -308,24 +264,21 @@ function pulseDust(
  * The dust and dirt that a new explosion of a dirt weapon throws by a look, and the pulse of an Earth Disrupter. The
  * explosion is marked as drawn so (dirt), so that the ball it was is not drawn too.
  */
-export function dirtOfWeapon(
-  explosion: Explosion & { dirt?: boolean },
-  field: Pick<FieldState, "terrain" | "height" | "scenery">,
-  look: DirtLook = DIRT_LOOK
-): { sources: DirtSource[]; pulse: Pulse | null; hole?: Hole } {
+export function dirtOfWeapon(explosion: Explosion & { dirt?: boolean }): {
+  sources: DirtSource[];
+  pulse: Pulse | null;
+  hole?: Hole;
+} {
   const group = dirtGroup(explosion.weapon);
   if (group === "digger") {
-    const chosen = DIGGER_LOOKS[look.digger]?.look;
     // A sandhog goes in with a tiny explosion as wide as its tunnel; its charges are explosions of fire, as before
     const charge = findWeapon(explosion.weapon)?.kind === "sandhog" && explosion.radius > ORIGINAL_SCALE;
-    if (!chosen || charge) return { sources: [], pulse: null };
+    if (charge) return { sources: [], pulse: null };
     explosion.dirt = true;
     const { x, y, weapon, at } = explosion;
-    return { sources: [], pulse: null, hole: { x, y, weapon, at, look: chosen } };
+    return { sources: [], pulse: null, hole: { x, y, weapon, at, look: DIGGER_LOOK } };
   }
   if (group === "disrupter") {
-    const chosen = DISRUPTER_LOOKS[look.disrupter]?.look;
-    if (!chosen) return { sources: [], pulse: null };
     explosion.dirt = true;
     // Where it lands, a little of the ground is thrown up, as by a thump from below
     const thump = source(
@@ -341,12 +294,11 @@ export function dirtOfWeapon(
       },
       explosion.at
     );
-    return { sources: [thump], pulse: { x: explosion.x, at: explosion.at, look: chosen, raised: [0, 0] } };
+    return { sources: [thump], pulse: { x: explosion.x, at: explosion.at, look: DISRUPTER_LOOK, raised: [0, 0] } };
   }
   if (group === "ball") {
-    const chosen = BALL_LOOKS[look.ball]?.look;
     // The ball itself is drawn by the terrain, as before: this is only what flies around it
-    return { sources: chosen ? ballDirt(explosion, chosen) : [], pulse: null };
+    return { sources: ballDirt(explosion, BALL_LOOK), pulse: null };
   }
   return { sources: [], pulse: null };
 }
@@ -379,111 +331,6 @@ export function followPulses(
       }
     }
   }
-  const kept = pulses.filter((pulse) => now < pulse.at + runTime(pulse, field.width) + PULSE.fade);
+  const kept = pulses.filter((pulse) => now < pulse.at + runTime(pulse, field.width));
   return { pulses: kept, raised };
-}
-
-/** The tops of the ground of a terrain, every few units, kept while the terrain is the same. */
-let surface: { of: unknown; every: number; tops: Float32Array } | null = null;
-function topsOf(field: Pick<FieldState, "terrain" | "height" | "width" | "scenery">, every: number) {
-  if (surface?.of === field.terrain && surface.every === every) return surface.tops;
-  const ceiling = hasCeiling(field);
-  const tops = new Float32Array(Math.ceil(field.width / every) + 1);
-  for (let i = 0; i < tops.length; i++) tops[i] = groundAt(field.terrain, i * every, field.height, ceiling);
-  surface = { of: field.terrain, every, tops };
-  return tops;
-}
-
-/**
- * Draws the crest of the pulses that have one: a pale band just under the top of the dirt that runs out to both ends
- * of the field from where the Earth Disrupter landed, brightest at its front, and fades. With soft (less motion asked
- * for) nothing runs: the dust it raises is enough.
- */
-export function drawPulses(
-  context: CanvasRenderingContext2D,
-  pulses: readonly Pulse[],
-  field: Pick<FieldState, "terrain" | "height" | "width" | "scenery">,
-  now: number,
-  pixel: number,
-  soft: boolean
-) {
-  if (soft || pulses.length === 0) return;
-  const every = 4;
-  const row = field.height / 440;
-  const width = Math.max(pixel * 3, row * 4);
-  const [red, green, blue] = dustColor(field.scenery);
-  // Paler than the dust, under the light of the middle of the field
-  const gain = lightAt(field.scenery?.sky ?? "plain", 0.5);
-  const pale = [red, green, blue].map((value, c) =>
-    Math.min(255, Math.round((value + (255 - value) * 0.35) * gain[c]))
-  );
-  let tops: Float32Array | null = null;
-  context.save();
-  context.lineWidth = width;
-  context.lineJoin = "round";
-  context.lineCap = "round";
-  for (const pulse of pulses) {
-    if (!pulse.look.crest || now < pulse.at) continue;
-    const time = now - pulse.at;
-    const run = runTime(pulse, field.width);
-    const front = (time / 1000) * PULSE.speed;
-    const fading = time > run ? 1 - (time - run) / PULSE.fade : 1;
-    if (fading <= 0) continue;
-    tops ??= topsOf(field, every);
-    for (const direction of [-1, 1]) {
-      const head = pulse.x + direction * Math.min(front, field.width);
-      const tail = pulse.x + direction * Math.max(0, front - PULSE.crest);
-      const [from, to] = [Math.max(0, Math.min(head, tail)), Math.min(field.width, Math.max(head, tail))];
-      if (to - from < every) continue;
-      // Fainter the farther it has run, and gone where it has left the field
-      const far = Math.min(1, front / field.width);
-      const alpha = 0.8 * (1 - 0.4 * far) * fading;
-      const gradient = context.createLinearGradient(tail, 0, head, 0);
-      gradient.addColorStop(0, `rgba(${pale.join(", ")}, 0)`);
-      gradient.addColorStop(1, `rgba(${pale.join(", ")}, ${alpha.toFixed(3)})`);
-      context.strokeStyle = gradient;
-      context.beginPath();
-      let started = false;
-      for (let i = Math.floor(from / every); i <= Math.ceil(to / every) && i < tops.length; i++) {
-        const top = tops[i];
-        // Over a hole to the bottom there is no ground to run along
-        if (top >= field.height) {
-          started = false;
-          continue;
-        }
-        // Just under the top of the dirt, as a dull flash in it
-        const [x, y] = [i * every, top + width / 2];
-        if (started) context.lineTo(x, y);
-        else context.moveTo(x, y);
-        started = true;
-      }
-      context.stroke();
-      // A wide faint glow of it deeper in the dirt, the same line moved down
-      context.save();
-      context.translate(0, width * 1.5);
-      context.lineWidth = width * 3;
-      context.globalAlpha = 0.3;
-      context.stroke();
-      context.restore();
-    }
-  }
-  context.restore();
-}
-
-/**
- * How far the field is moved up or down now by the shudder of the pulses that have one, in pixels of the screen: a
- * few, for a moment, and none with soft (less motion asked for). The canvas is moved as it is, so nothing is drawn
- * again for it.
- */
-export function shakeOf(pulses: readonly Pulse[], now: number, soft: boolean) {
-  if (soft) return 0;
-  let most = 0;
-  for (const pulse of pulses) {
-    const time = now - pulse.at;
-    if (!pulse.look.shake || time < 0 || time >= PULSE.shake) continue;
-    const left = 1 - time / PULSE.shake;
-    const offset = PULSE.shudder * left * left * Math.sin((2 * Math.PI * PULSE.rate * time) / 1000);
-    if (Math.abs(offset) > Math.abs(most)) most = offset;
-  }
-  return Math.round(most * 4) / 4;
 }
