@@ -785,6 +785,14 @@ describe("Rooms", () => {
       expect(state(screen).players).toHaveLength(2);
     });
 
+    it("does not let the screen mute a player: the players of hotseat are in one room together (issue 417)", () => {
+      const screen = createRoom();
+      const ann = joinRoom(screen, "Ann");
+      rooms.handle(screen, { type: "mute", id: 0, muted: true });
+      expect(errors(screen)).toEqual([{ type: "error", code: "not-allowed", re: "mute" }]);
+      expect(state(ann).players[0]).toMatchObject({ name: "Ann" });
+    });
+
     it("removes a player the screen kicks, and the key of the player stops working", () => {
       const screen = createRoom();
       const ann = joinRoom(screen, "Ann");
@@ -4163,6 +4171,57 @@ describe("Rooms", () => {
       expect(errors(cid)).toEqual([{ type: "error", code: "no-session" }]);
       rooms.handle(ann, { type: "start" });
       expect(state(bob)).toMatchObject({ phase: "playing", round: 1 });
+    });
+
+    it("lets only the host mute a player, which hides its name and stops its speech bubbles (issue 417)", () => {
+      const ann = createOnline("Ann", true);
+      const bob = joinOnline(ann, "Bob");
+      const cid = joinOnline(ann, "Cid");
+
+      // Not a player, not the host itself, nobody who is not there
+      rooms.handle(bob, { type: "mute", id: 2, muted: true });
+      rooms.handle(ann, { type: "mute", id: 0, muted: true });
+      rooms.handle(ann, { type: "mute", id: 5, muted: true });
+      expect(errors(bob)).toEqual([{ type: "error", code: "not-allowed", re: "mute" }]);
+      expect(errors(ann)).toEqual([
+        { type: "error", code: "not-allowed", re: "mute" },
+        { type: "error", code: "not-allowed", re: "mute" }
+      ]);
+
+      rooms.handle(ann, { type: "mute", id: 2, muted: true });
+      // Everyone, the muted player too, sees the stand-in name, and the real one is not sent
+      for (const who of [ann, bob, cid]) {
+        expect(state(who).players.map(({ name, muted }) => ({ name, muted }))).toEqual([
+          { name: "Ann", muted: undefined },
+          { name: "Bob", muted: undefined },
+          { name: "Player 3", muted: true }
+        ]);
+      }
+
+      rooms.handle(ann, { type: "start" });
+      rooms.handle(cid, { type: "say", text: "You all stink" });
+      expect(errors(cid)).toEqual([{ type: "error", code: "muted", re: "say" }]);
+      expect(of(bob, "say")).toEqual([]);
+      // A muted player still plays
+      expect(state(cid).alive).toContain(2);
+
+      rooms.handle(ann, { type: "mute", id: 2, muted: false });
+      expect(state(bob).players[2]).toMatchObject({ name: "Cid" });
+      expect(state(bob).players[2].muted).toBeUndefined();
+      rooms.handle(cid, { type: "say", text: "Sorry" });
+      expect(of(bob, "say")).toEqual([{ type: "say", id: 2, text: "Sorry" }]);
+    });
+
+    it("hides the name of a muted host in the list of public games", () => {
+      const ann = createOnline("Ann", true);
+      const bob = joinOnline(ann, "Bob");
+      rooms.handle(ann, { type: "mute", id: 1, muted: true });
+      // The host leaves, and the muted player who is left becomes the host
+      rooms.handle(ann, { type: "leave" });
+      expect(state(bob).host).toBe(1);
+      const asker = member("Asker");
+      rooms.handle(asker, { type: "list" });
+      expect(last(asker, "rooms").rooms.map((room) => room.host)).toEqual(["Player 2"]);
     });
 
     it("has the settings it was created with, which nobody can change: others chose the room by them", () => {
