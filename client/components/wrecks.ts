@@ -71,6 +71,8 @@ export interface Dead {
   cold: boolean;
   /** Whether it needs a ball of fire of its own: not when its explosion is one. */
   ball: boolean;
+  /** Whether it went up in sparks: their pop of light is drawn in place of its ball of fire. */
+  sparks?: boolean;
   bits: Bit[];
   /** Whether dirt has fallen over it: that puts its fire out for good. */
   buried: boolean;
@@ -102,7 +104,7 @@ function ownBlast(tank: TankState, action: Action, from: number, field: FieldSta
   );
   if (explosion) {
     const kind = blastKind(explosion, field.scale ?? "normal");
-    return { at: explosion.at, fire: kind !== "other" && explosion.radius >= BALL };
+    return { at: explosion.at, fire: kind !== "other" && explosion.radius >= BALL, sparks: !!explosion.sparks };
   }
   const beam = action.beams.find(({ x1, at, death }) => death && at >= from && near(x1));
   if (beam) return { at: beam.at, fire: false };
@@ -346,7 +348,7 @@ export function followDead(
       const over = one.waited - (DELAY - Math.max(EARLY, EARLY_SEEN * pace));
       if (over >= 0) one.due ??= now - over / pace;
       const own = one.due !== null && ownBlast(tank, action, one.due, field);
-      if (own) Object.assign(one, { blew: own.at, ball: !own.fire });
+      if (own) Object.assign(one, { blew: own.at, ball: !own.fire, sparks: !!own.sparks });
       else if (one.waited > DELAY + PATIENCE * pace) Object.assign(one, { blew: now, ball: true });
       if (one.blew !== null) {
         one.bits = bits(tank, one.end);
@@ -671,7 +673,9 @@ export function drawWreckFires(
         drawFire(context, tongues, x, y, TANK_WIDTHS[type] * wide, fire.high * level, tank.id, now, soft);
       }
     }
-    if (one.ball && one.blew !== null) {
+    // A tank that goes up in sparks has their pop of light in place of its ball of fire (deathSparks.ts): it is heard
+    // and waited for all the same
+    if (one.ball && !one.sparks && one.blew !== null) {
       const ball = { x: tank.x, y: tank.y - TANK_HEIGHT / 2, radius: BALL, weapon: "missile", at: one.blew };
       drawBlast(context, ball, now, "normal", pixel, soft, false, tint);
     }

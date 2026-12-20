@@ -111,6 +111,7 @@ import {
   ShieldEvent,
   ShieldLives
 } from "./shieldEvents";
+import { drawSparks, followSparks, SPARK_LOOK, SparkBurst } from "./deathSparks";
 
 /**
  * What moves on the field faster than the rest of it is redrawn: the projectiles and the explosions.
@@ -122,7 +123,13 @@ export interface Action {
   previous: ShotState[];
   /** When the latest ones were told, on the clock of performance.now(). */
   at: number;
-  explosions: { x: number; y: number; radius: number; weapon: string; part?: number; at: number }[];
+  /**
+   * The explosions that went off. One that is a tank going up in sparks is marked so (sparks), and drawn as its sparks
+   * are, and not as the ball of its weapon (deathSparks.ts).
+   */
+  explosions: { x: number; y: number; radius: number; weapon: string; part?: number; at: number; sparks?: boolean }[];
+  /** The tanks that go up in sparks, with the rays the sparks fly along (deathSparks.ts). */
+  sparks?: SparkBurst[];
   /** The beams that are shown right now: from where to where, and since when. */
   beams: { x1: number; y1: number; x2: number; y2: number; at: number; lightning?: boolean; death?: boolean }[];
   /**
@@ -2350,8 +2357,9 @@ function drawAction(
     (explosion) => now - explosion.at < lasts(explosion) + lingerOf(explosion, scale ?? "normal")
   );
   for (const explosion of action.explosions) {
-    // The riot bombs are dust and flying dirt, drawn with those of the others (dirtSpray.ts)
-    if (!showsExplosion(explosion.weapon) || spraysDirt(explosion.weapon)) continue;
+    // The riot bombs are dust and flying dirt, drawn with those of the others (dirtSpray.ts), and a tank that goes up
+    // in sparks is its sparks (deathSparks.ts)
+    if (!showsExplosion(explosion.weapon) || spraysDirt(explosion.weapon) || explosion.sparks) continue;
     // The plain explosions, the nukes and the Funky Bomb (blasts.ts); the others are a ball of fire, as before
     if (drawBlast(context, explosion, now, scale ?? "normal", pixel, soft, smoke, smokeColor(sky), seen?.tanks))
       continue;
@@ -3269,6 +3277,11 @@ export default function Field({
             cssPixel: ratio / layout.scale
           }
         );
+      }
+      // A tank that goes up in sparks: the sparks over the tanks and what flies, and the edges of the holes they burnt
+      if (action?.sparks?.length) {
+        action.sparks = followSparks(action.sparks, SPARK_LOOK, now, soft);
+        drawSparks(context, action.sparks, field.terrain, now, SPARK_LOOK, 1 / layout.scale, soft);
       }
       if (mark) drawMark(context, mark, now, minDot);
       const framed = scene.current.frame?.();

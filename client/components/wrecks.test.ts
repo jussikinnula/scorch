@@ -232,6 +232,21 @@ describe("a destroyed tank", () => {
     expect(isWreck(dead.get(1), at + 200)).toBe(true);
   });
 
+  it("goes up in sparks with no ball of fire drawn, and is heard and waited for as before (issue 461)", () => {
+    for (const sparks of [true, false]) {
+      const dead = new Map<number, Dead>();
+      const tank = tankAt(100);
+      const action = noAction();
+      follow(dead, tank, 1000, action);
+      const at = 1000 + DELAY;
+      // The small Riot Blast that a death in sparks is told as; marked when the rays of the sparks were read
+      action.explosions.push({ x: 100, y: 100 - TANK_HEIGHT / 2, radius: 8, weapon: "riot-blast", at, sparks });
+      follow(dead, tank, at + 10, action);
+      // The ball is still heard and waited for: only it is not drawn
+      expect(dead.get(1)).toMatchObject({ blew: at, ball: true, sparks });
+    }
+  });
+
   /** A tank is followed at 60 frames a second, with the paces of the round since it was destroyed at 1000. */
   const hurried = (paceAt: (since: number) => number, blasts: number[], until: number) => {
     const dead = new Map<number, Dead>();

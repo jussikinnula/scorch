@@ -1280,8 +1280,14 @@ export function deathShot(tank: TankState, by: number, id: number, kind = deathK
 /** Half the width of the beam that a tank can go up in, in pixels: about 8 pixels of the original wide. */
 export const DEATH_BEAM = 8;
 /** How many rays of sparks burst from a tank, and how far each reaches at most, in pixels. Our own values. */
-const SPARK_RAYS = 9;
-const SPARK_REACH = 60 * ORIGINAL_SCALE;
+export const SPARK_RAYS = 9;
+export const SPARK_REACH = 60 * ORIGINAL_SCALE;
+/**
+ * The holes that a ray of sparks burns, in pixels: circles this large, one every SPARK_STEP along the ray. The screens
+ * read the rays from them to draw the sparks (client/components/deathSparks.ts). Our own values.
+ */
+export const SPARK_HOLE = 4;
+export const SPARK_STEP = 8;
 
 /** A destroyed tank explodes, in one of the ways of DEATH_KINDS. */
 function deathBlast(
@@ -1330,9 +1336,9 @@ function deathBlast(
       for (let ray = 0; ray < SPARK_RAYS; ray++) {
         const angle = Math.PI * (0.05 + (0.9 * (ray + scatter(shot.id, ray, 1))) / SPARK_RAYS);
         const reach = SPARK_REACH * (0.4 + 0.6 * scatter(ray, shot.id, 2));
-        for (let distance = 8; distance <= reach; distance += 8) {
+        for (let distance = SPARK_STEP; distance <= reach; distance += SPARK_STEP) {
           const x = Math.round(at.x + Math.cos(angle) * distance);
-          ops.push({ op: "carve", x, y: Math.round(at.y - Math.sin(angle) * distance), r: 4 });
+          ops.push({ op: "carve", x, y: Math.round(at.y - Math.sin(angle) * distance), r: SPARK_HOLE });
         }
       }
       changeField(field, [...ops, ...settle], null, shot.owner, events, world);
