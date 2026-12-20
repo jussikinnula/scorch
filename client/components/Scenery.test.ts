@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { Scenery, SKIES } from "../../shared/protocol";
+import { LAND_FORMS, Scenery, SKIES } from "../../shared/protocol";
 import {
   bandStops,
   CAVE_DARKEST,
@@ -8,6 +8,7 @@ import {
   caveStops,
   DIRT_COLORS,
   dirtColor,
+  FORM_DIRTS,
   drawScenery,
   smoothStops
 } from "./Scenery";
@@ -64,6 +65,16 @@ describe("the scenery of a round", () => {
     expect(new Set(colors)).toEqual(new Set(DIRT_COLORS));
     // The same round has the same colour on every screen, whatever its sky
     for (const sky of SKIES) expect(draw(sky).dirt).toBe(dirtColor({ seed: 3 }));
+  });
+
+  it("draws the dirt among those of the original that suit the form of the land (issue 467)", () => {
+    for (const form of LAND_FORMS) {
+      const colors = new Set(Array.from({ length: 200 }, (_, seed) => dirtColor({ seed, form })));
+      expect(colors, form).toEqual(new Set(FORM_DIRTS[form]));
+      for (const color of FORM_DIRTS[form]) expect(DIRT_COLORS).toContain(color);
+    }
+    // Classic is drawn as the dirt always was
+    for (let seed = 0; seed < 50; seed++) expect(dirtColor({ seed, form: "classic" })).toBe(dirtColor({ seed }));
   });
 
   it("draws each sky with the colours measured from the original, at the middles of their bands", () => {

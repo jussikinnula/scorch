@@ -94,9 +94,21 @@ import { drawSnowClouds, hasSnowClouds, SNOW_CLOUD_DEPTH, SnowClouds } from "./s
 import { drawFlakes, snowsIn, snowWeather, WeatherAgo } from "./snowfall";
 import { SnowLayer, snowOver } from "./snowLayer";
 import { windText } from "./Wind";
-import { drawTrees, followTrees, Grove } from "./trees";
+import { drawTrees, followTrees, Grove, treeCasters } from "./trees";
+import { Caster, drawContactShadows, Shadow, SHADOW_LOOK, shadowOf } from "./contactShadows";
 import { useTreesShown } from "../treesSetting";
 import { Bubbles } from "../hooks/useBubbles";
+import { drawShield, ShieldStage } from "./shieldBubble";
+import {
+  eventsOn,
+  followLives,
+  followShields,
+  lifeOf,
+  newShieldFollow,
+  newShieldLives,
+  ShieldEvent,
+  ShieldLives
+} from "./shieldEvents";
 
 /**
  * What moves on the field faster than the rest of it is redrawn: the projectiles and the explosions.
@@ -1651,7 +1663,8 @@ function drawTanks(
   dead?: ReadonlyMap<number, Dead>,
   cloth?: { seen: Parachutes; wind: number; soft: boolean },
   texts?: SmallTexts | null,
-  bare = false
+  bare = false,
+  shields?: { pixel: number; soft: boolean; events: readonly ShieldEvent[]; lives: ShieldLives }
 ) {
   const growth = texts?.growth ?? 1;
   /**
@@ -1685,32 +1698,33 @@ function drawTanks(
     // leaves the turret out for the fall, but a barrel that goes and comes back is a flicker (issue 312, our own)
     drawBarrels(context, type, tank.x, tank.y, tank.angle, color);
 
-    if (tank.shield > 0) {
-      // White when whole, and the darker the less of it is left, as in the original
-      const look = shieldLook(tank);
-      const shade = shieldShade(tank.shield, tank.shieldMax) / 255;
-      // A smooth line, as the tanks are drawn, and not in the pixels of the original
-      context.save();
-      context.strokeStyle = `rgb(${look.color.map((part) => Math.round(part * shade)).join(", ")})`;
-      context.lineCap = "round";
-      context.lineJoin = "round";
-      context.beginPath();
-      if (look.shape === "bars") {
-        context.lineWidth = SHIELD_PIXEL;
-        for (const bar of deflectorBars(tank)) {
-          bar.forEach(([x, y], at) => (at === 0 ? context.moveTo(x, y) : context.lineTo(x, y)));
-        }
-      } else {
-        const ring = shieldRing(tank, look, field.terrain);
-        context.lineWidth = ring.width;
-        context.lineCap = "butt";
-        for (const { from, to } of ring.arcs) {
-          context.moveTo(ring.middle.x + Math.cos(from) * ring.radius, ring.middle.y + Math.sin(from) * ring.radius);
-          context.arc(ring.middle.x, ring.middle.y, ring.radius, from, to);
-        }
-      }
-      context.stroke();
-      context.restore();
+    // The shield, behind the tank: a bubble of energy, or the poles of a Mag Deflector (shieldBubble.ts, issue 475)
+    // It grows out of the tank as it goes up, and bursts as it comes down (shieldEvents.ts)
+    const life = shields && lifeOf(shields.lives, tank, now);
+    if (shields && life) {
+      const shielded = life.tank;
+      const look = shieldLook(shielded);
+      const stage: ShieldStage = {
+        tank: shielded,
+        look,
+        ring: look.shape === "ring" ? shieldRing(shielded, look, field.terrain) : null,
+        bars: look.shape === "bars" ? deflectorBars(shielded) : null,
+        terrain: field.terrain,
+        height: field.height,
+        sky: field.scenery?.sky,
+        pixel: shields.pixel,
+        soft: shields.soft
+      };
+      // A hit crackles round it, and a Force Shield that throws a projectile back wobbles (shieldEvents.ts)
+      const happened = eventsOn(shields.events, tank.id, stage.ring?.middle ?? tank, now);
+      drawShield(context, stage, {
+        // The time of day, so that its bands of light drift the same on every screen
+        time: Date.now(),
+        left: shielded.shieldMax > 0 ? shielded.shield / shielded.shieldMax : 1,
+        grow: life.grow,
+        fall: life.fall,
+        ...happened
+      });
     }
 
     // The dents of a tank that is hurt, from its id and the seed of the round, so every screen shows the same (issue 289)
@@ -2420,6 +2434,19 @@ export function drainTanks(
 /** How much lower than the ground it stands on a tank is drawn at most, in pixels. Our own value. */
 export const SINK_MOST = TANK_HEIGHT / 2;
 
+/** How tall a wreck is against a tank, for its shadow: what is left of it lies low. */
+const WRECK_HIGH = 0.6;
+
+/** What of the tanks casts a soft shadow on the dirt (contactShadows.ts): each tank and wreck where it is drawn. */
+export function tankCasters(tanks: readonly TankState[], wrecked: (id: number) => boolean): Caster[] {
+  return tanks.map((tank) => ({
+    x: tank.x,
+    y: tank.y,
+    half: widthOf(tank) / 2,
+    high: TANK_HEIGHT * (wrecked(tank.id) ? WRECK_HIGH : 1)
+  }));
+}
+
 /**
  * The tanks where they are drawn on uneven ground. A tank stands on the highest ground under it, and
  * drawn there it seems to hover over the lower side, so it is drawn down on the lowest ground under
@@ -2650,6 +2677,9 @@ export default function Field({
   // The tanks that lightning struck a moment ago, and the bolts that were looked at for it
   const struck = useRef<Struck[]>([]);
   const struckSeen = useRef(new WeakSet<object>());
+  // What happened to the shields a moment ago: hits, and projectiles that a Force Shield threw back (issue 475)
+  const shieldFollow = useRef(newShieldFollow());
+  const shieldLives = useRef(newShieldLives());
   // The flash of a nuke that is shown, or was last shown
   const flashed = useRef<Flash | null>(null);
   // Where the names and the speech bubbles of a small field are
@@ -3096,6 +3126,19 @@ export default function Field({
       // The trees of the land, behind the tanks (issue 386). They are followed also when they are not drawn, so that
       // turning them on shows them as they are
       grove.current = followTrees(grove.current, field, action, now);
+      // The soft shadows on the dirt under the tanks, the wrecks and the trees, under all of them (issue 465)
+      if (scene.current.quality.shadows) {
+        const casters = tankCasters(seen.tanks, (id) => {
+          const one = dead.current.tanks.get(id);
+          return one !== undefined && isWreck(one, now);
+        });
+        if (scene.current.trees) casters.push(...treeCasters(grove.current, scene.current.quality.particles));
+        const sky = field.scenery?.sky ?? "plain";
+        const shadows = casters
+          .map((caster) => shadowOf(caster, field.terrain, field.height, sky, SHADOW_LOOK))
+          .filter((shadow): shadow is Shadow => shadow !== null);
+        drawContactShadows(context, shadows, field.terrain);
+      }
       if (scene.current.trees)
         drawTrees(context, grove.current, field, blown.wind, now, soft, scene.current.quality.particles);
       // The smoke of the tanks that are hurt, under them, so that their barrels and names stay over it (issue 289)
@@ -3120,6 +3163,7 @@ export default function Field({
       [gone.seed, gone.at] = [seed, now];
       const { sounds, pace } = scene.current;
       followDead(gone.tanks, typeOf, action ?? noAction(), field, now, fresh, soft, sounds, pace?.());
+      followLives(shieldLives.current, field.tanks, seed, now);
       drawBehindWrecks(context, seen.tanks, gone.tanks, typeOf, field, now, blown.wind, soft);
       // One new picture of a tank is painted in a frame, so that no frame waits for all of them
       const allowance = { left: 1 };
@@ -3168,7 +3212,13 @@ export default function Field({
         gone.tanks,
         cloth,
         texts,
-        layout.near
+        layout.near,
+        {
+          pixel: 1 / layout.scale,
+          soft,
+          events: action ? followShields(shieldFollow.current, action, field.tanks, now) : [],
+          lives: shieldLives.current
+        }
       );
       if (newSnow.current) {
         for (const tank of seen.tanks) {

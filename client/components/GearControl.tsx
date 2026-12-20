@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { ACCESSORIES } from "../../shared/accessories";
 import { MAX_PARACHUTE_THRESHOLD, MIN_PARACHUTE_THRESHOLD } from "../../shared/protocol";
 import TurnClock from "./TurnClock";
+import WeaponIcon from "./WeaponIcon";
 
 interface Props {
   /** How many the player has of each item, by its id. */
@@ -118,10 +119,12 @@ export default function GearControl({
       Shield {shield}
     </span>
   );
-  // In the bar the shield is a window as the angle and the power are, which takes less room
+  // In the bar the shield is a window as the angle and the power are, which takes less room. On a wide window it has
+  // the icon of the status bar of the original in place of the word, as the fuel has (index.css, #471)
   const wornInBar = shield > 0 && (
     <span className="bar__value" aria-label="Shield">
-      <small>Shield</small> <span className="bar__digits bar__digits--3">{shield}</span>
+      <small className="bar__word">Shield</small>
+      <WeaponIcon id="shield" /> <span className="bar__digits bar__digits--3">{shield}</span>
     </span>
   );
   const item = (accessory: (typeof ACCESSORIES)[number]) =>

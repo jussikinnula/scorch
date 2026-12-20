@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { SKIES } from "../../shared/protocol";
+import { LAND_FORMS, SKIES } from "../../shared/protocol";
+import { generateFormedCavern, generateLand } from "../../shared/sim/landForms";
+import { createRandom } from "../../shared/sim/random";
 import type { Terrain } from "../../shared/sim/terrain";
 import { QUALITIES } from "../quality";
 import { CELL, GlowLight, glowBox, glowLights, glowShown, shadeGlow } from "./landGlow";
@@ -126,5 +128,31 @@ describe("the light of fires on the land at night (issue 466)", () => {
     expect(level(1045, false)).toBeGreaterThan(0.5);
     // When the flash is over, as without it
     expect(level(1800, true)).toBeCloseTo(level(1800, false));
+  });
+
+  it("lights every form of the land and its Cavern only on the dirt, near the light", () => {
+    const [width, height] = [640, 360];
+    for (const form of LAND_FORMS)
+      for (const terrain of [
+        generateLand(form, width, height, createRandom(466)),
+        generateFormedCavern(form, width, height, createRandom(466))
+      ]) {
+        const x = width / 2;
+        const ground = terrain[x].find((top, i) => i % 2 === 0 && top > 0)!;
+        const light = point(x, ground - 10, 80);
+        const box = glowBox(light, look, width, height)!;
+        const out = shadeGlow(terrain, height, light, look, box, new Float32Array(box.columns * box.rows));
+        let lit = 0;
+        for (let r = 0; r < box.rows; r++)
+          for (let c = 0; c < box.columns; c++) {
+            if (out[r * box.columns + c] <= 0) continue;
+            lit++;
+            const [cx, cy] = [(box.left + c + 0.5) * CELL, (box.top + r + 0.5) * CELL];
+            const column = terrain[Math.floor(cx)];
+            const inDirt = column.some((_, i) => i % 2 === 0 && column[i] <= cy && cy < column[i + 1]);
+            expect(inDirt, `${form} at ${cx},${cy}`).toBe(true);
+          }
+        expect(lit, form).toBeGreaterThan(20);
+      }
   });
 });

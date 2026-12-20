@@ -51,6 +51,7 @@ import {
   SLIDE_SPEED,
   smoothedTop,
   SURFACE_SMOOTHING,
+  tankCasters,
   sweepPartTraces,
   traceLines,
   Trace,
@@ -261,6 +262,25 @@ describe("sinkTanks", () => {
         ground((x) => (x === 105 ? 700 : 500))
       )[0].y
     ).toBe(500 + SINK_MOST);
+  });
+});
+
+describe("tankCasters", () => {
+  it("casts a soft shadow under each tank, and a lower one under a wreck (issue 465)", () => {
+    const tanks = [0, 1].map((id) => ({
+      id,
+      x: 100 + id * 50,
+      y: 500,
+      angle: 45,
+      power: 0,
+      energy: 100,
+      shield: 0,
+      shieldMax: 0
+    }));
+    const [whole, wreck] = tankCasters(tanks, (id) => id === 1);
+    expect(whole).toEqual({ x: 100, y: 500, half: TANK_WIDTH / 2, high: TANK_HEIGHT });
+    expect(wreck.x).toBe(150);
+    expect(wreck.high).toBeLessThan(TANK_HEIGHT);
   });
 });
 
