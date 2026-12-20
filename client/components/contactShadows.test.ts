@@ -3,10 +3,8 @@ import type { Terrain } from "../../shared/sim/terrain";
 import {
   Caster,
   drawContactShadows,
-  NO_SHADOW,
   Shadow,
   SHADOW_LOOK,
-  SHADOW_LOOKS,
   SHADOW_SMOOTHING,
   shadowColumns,
   shadowGround,
@@ -77,17 +75,11 @@ describe("the soft shadows under the tanks, the wrecks and the trees (issue 465)
   it("are not cast over no dirt, nor with no strength", () => {
     const hole = flat.map((column, x) => (x > 40 && x < 60 ? [] : column));
     expect(shadowOf(tank, hole, HEIGHT, "plain", SHADOW_LOOK)).toBeNull();
-    expect(shadowOf(tank, flat, HEIGHT, "plain", NO_SHADOW)).toBeNull();
+    expect(shadowOf(tank, flat, HEIGHT, "plain", { strength: 0, softness: 0 })).toBeNull();
   });
 
-  it("are compared on the trial page with none, which is how the field was drawn, and the game has one of them", () => {
-    expect(SHADOW_LOOKS[0].look).toBe(NO_SHADOW);
-    expect(SHADOW_LOOKS.map(({ look }) => look)).toContain(SHADOW_LOOK);
-    for (const { look } of SHADOW_LOOKS.slice(1)) {
-      expect(look.strength).toBeGreaterThan(0);
-      // Never so dark that a tank in front of it is harder to see
-      expect(look.strength).toBeLessThanOrEqual(0.6);
-    }
+  it("have the look chosen on the trial page, never so dark that a tank in front of one is harder to see", () => {
+    expect(SHADOW_LOOK).toEqual({ strength: 0.42, softness: 6 });
   });
 
   it("darken only the columns they reach", () => {

@@ -21,20 +21,11 @@ export interface ShadowLook {
   softness: number;
 }
 
-/** No shadow: as the field was drawn before issue 465. */
-export const NO_SHADOW: ShadowLook = { strength: 0, softness: 0 };
-
-/** The looks on the trial page (#/shadows), beside none. Our own values. */
-export const SHADOW_LOOKS: readonly { name: string; look: ShadowLook }[] = [
-  { name: "0 · Now", look: NO_SHADOW },
-  { name: "A · Faint", look: { strength: 0.3, softness: 4 } },
-  { name: "B · Soft", look: { strength: 0.42, softness: 6 } },
-  { name: "C · Firm", look: { strength: 0.55, softness: 4 } },
-  { name: "D · Wide", look: { strength: 0.45, softness: 10 } }
-];
-
-/** The look of the game: the recommendation of issue 465, until one is chosen on the trial page. */
-export const SHADOW_LOOK: ShadowLook = SHADOW_LOOKS[2].look;
+/**
+ * The look of the game: "B · Soft", chosen on a trial page (issue 465) among a fainter, a firmer and a wider one beside
+ * none. Our own values: never so dark that a tank in front of it is harder to see.
+ */
+export const SHADOW_LOOK: ShadowLook = { strength: 0.42, softness: 6 };
 
 /** What casts a shadow: its middle, its foot and how wide and tall it is, in pixels of the field. */
 export interface Caster {

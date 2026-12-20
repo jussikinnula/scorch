@@ -94,7 +94,7 @@ import { drawFlakes, snowsIn, snowWeather, WeatherAgo } from "./snowfall";
 import { SnowLayer, snowOver } from "./snowLayer";
 import { windText } from "./Wind";
 import { drawTrees, followTrees, Grove, treeCasters } from "./trees";
-import { Caster, drawContactShadows, Shadow, SHADOW_LOOK, shadowOf, ShadowLook } from "./contactShadows";
+import { Caster, drawContactShadows, Shadow, SHADOW_LOOK, shadowOf } from "./contactShadows";
 import { useTreesShown } from "../treesSetting";
 import { Bubbles } from "../hooks/useBubbles";
 
@@ -540,11 +540,6 @@ interface Props {
   chooseOnLift?: boolean;
   /** The part of the field that is framed, asked for in each frame: what a close-up shows (issue 380). */
   frame?: () => FieldPart | null;
-  /**
-   * How the soft shadows under the tanks, the wrecks and the trees look, on their trial page (issue 465): drawn at
-   * every quality. Without it, the look of the game, at the qualities that have them.
-   */
-  shadows?: ShadowLook;
 }
 
 /**
@@ -2608,8 +2603,7 @@ export default function Field({
   closeUp,
   onLook,
   chooseOnLift = false,
-  frame,
-  shadows
+  frame
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2702,8 +2696,7 @@ export default function Field({
     choice,
     trees,
     closeUp,
-    frame,
-    shadows
+    frame
   });
   scene.current = {
     field,
@@ -2726,8 +2719,7 @@ export default function Field({
     choice,
     trees,
     closeUp,
-    frame,
-    shadows
+    frame
   };
   // The point a close-up showed last, which it keeps while it is told none
   const nearAt = useRef<FieldPoint | null>(null);
@@ -3096,8 +3088,7 @@ export default function Field({
       // turning them on shows them as they are
       grove.current = followTrees(grove.current, field, action, now);
       // The soft shadows on the dirt under the tanks, the wrecks and the trees, under all of them (issue 465)
-      const look = scene.current.shadows ?? (scene.current.quality.shadows ? SHADOW_LOOK : null);
-      if (look && look.strength > 0) {
+      if (scene.current.quality.shadows) {
         const casters = tankCasters(seen.tanks, (id) => {
           const one = dead.current.tanks.get(id);
           return one !== undefined && isWreck(one, now);
@@ -3105,7 +3096,7 @@ export default function Field({
         if (scene.current.trees) casters.push(...treeCasters(grove.current, scene.current.quality.particles));
         const sky = field.scenery?.sky ?? "plain";
         const shadows = casters
-          .map((caster) => shadowOf(caster, field.terrain, field.height, sky, look))
+          .map((caster) => shadowOf(caster, field.terrain, field.height, sky, SHADOW_LOOK))
           .filter((shadow): shadow is Shadow => shadow !== null);
         drawContactShadows(context, shadows, field.terrain);
       }
