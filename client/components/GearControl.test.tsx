@@ -96,6 +96,9 @@ describe("GearControl", () => {
     // The shield that is up is told beside the button, in a window as the angle and the power; the rest is in the list
     expect(screen.getByLabelText("Shield")).toHaveTextContent("Shield 50");
     expect(screen.getByLabelText("Shield")).toHaveClass("bar__value");
+    // The word, or on a wide window the icon of the status bar of the original in its place (index.css, #471)
+    expect(screen.getByLabelText("Shield").querySelector(".bar__word")).toHaveTextContent("Shield");
+    expect(screen.getByLabelText("Shield").querySelector('.icon[data-icon="shield"]')).not.toBeNull();
     expect(screen.queryByRole("button", { name: "Use Battery" })).toBeNull();
 
     const focus = vi.spyOn(HTMLElement.prototype, "focus");

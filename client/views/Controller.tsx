@@ -42,6 +42,7 @@ import { Api, useApiMessages } from "../hooks/useApiConnection";
 import { useBubbles } from "../hooks/useBubbles";
 import { useCountdown } from "../hooks/useCountdown";
 import { useResultPlate } from "../hooks/useResultPlate";
+import { useBarWraps } from "../hooks/useBarWraps";
 import { useRoundChange } from "../hooks/useRoundChange";
 import { useThrottled } from "../hooks/useThrottled";
 import { useForAWhile } from "../hooks/useForAWhile";
@@ -171,6 +172,7 @@ export default function Controller({
   const change = useRoundChange(api, room);
   const plate = useResultPlate(result, seenUntil);
   const aimBar = useRef<HTMLDivElement>(null);
+  useBarWraps(aimBar);
   // The turns of the classic mode: whose it is, and how long that player still has
   const turn = state?.turn ?? null;
   const myTurn = turn !== null && turn.player === self && turn.time > 0;
