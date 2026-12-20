@@ -261,5 +261,31 @@ export const SESSIONS: Session[] = [
       },
       { name: "hidden", ms: 4000, hidden: 20000 }
     ]
+  },
+  {
+    name: "laser",
+    about: "Lasers at night: ten fired one after another across the field and through the hills, then five at once",
+    clock: NIGHT,
+    open: { seed: 7, settings: { sky: "stars" }, scenery: { seed: 3 }, wind: 0 },
+    scenes: [
+      {
+        name: "laser10",
+        ms: 5000,
+        cmds: fire(
+          ...all.map((id): [number, string, number, number, number] => [id, "laser", id % 2 ? 165 : 15, 600, id * 250])
+        )
+      },
+      {
+        name: "laser5",
+        ms: 4000,
+        cmds: fire(
+          [0, "laser", 10, 600],
+          [2, "laser", 30, 600],
+          [4, "laser", 150, 600],
+          [6, "laser", 170, 600],
+          [8, "laser", 60, 600]
+        )
+      }
+    ]
   }
 ];
