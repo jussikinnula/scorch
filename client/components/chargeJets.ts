@@ -1,7 +1,7 @@
 /**
- * The Riot Charge, the Riot Blast and the Dirt Charge as what they do (issue 454), our own: the original shows a
- * small ball at the turret, and the wedge just appears. A riot charge is a blast of dust and crumbs out of the turret,
- * shaped as the wedge it clears; a Dirt Charge is a spray of dirt from the turret that lands as the wedge it throws.
+ * The Riot Charge, the Riot Blast and the Dirt Charge as what they do (issue 454), our own: how the original draws
+ * them was not measured, and SCORCH drew a small ball at the turret, where the wedge just appeared. A riot charge is a billow of dust out of the turret, along
+ * the wedge it clears; a Dirt Charge is a spray of dirt from the turret that lands as the wedge it throws.
  *
  * The wedge is read from the changes of the terrain that are told right after the charge goes off: the circles that
  * the simulation carves (or fills) from the turret outwards (`charge` in shared/sim/shots.ts). So its direction and
@@ -70,51 +70,19 @@ export function wedgeFrom(explosion: { x: number; y: number; weapon: string }, c
 }
 
 /**
- * How a charge looks (CHARGE_LOOKS). The strengths are from 0 (none) up; the trial page (#/charges) shows them side
- * by side, and CHARGE_LOOK is the one in the game.
+ * How a charge looks: a billow of dust that rolls out along the wedge and hangs, with few crumbs, and no fire, as
+ * the charges burn nothing. Our own values, chosen by Jussi on a trial page (PR 490) from four looks.
  */
-export interface ChargeLook {
-  name: string;
-  /** Whether it is the small light blue ball at the turret, as before: no jet. */
-  ball?: boolean;
-  /** How bright the flash at the muzzle is, and the shock that runs out along the wedge. */
-  flash: number;
-  shock: number;
+export const JET = {
   /** How much dust, how large its puffs, and how long they hang, in seconds. */
-  dust: number;
-  dustSize: number;
-  linger: number;
+  dust: 2.2,
+  dustSize: 1.35,
+  linger: 2.6,
   /** How strong the flying crumbs of a riot charge are, as for a spray of dirtSpray.ts. */
-  crumbs: number;
-  /** How many streaks of dirt shoot out along the wedge. */
-  streaks: number;
+  crumbs: 0.45,
   /** How many clods a Dirt Charge throws into its wedge, as from a hose. */
-  hose: number;
-}
-
-/** The looks to choose from. Our own values, chosen by eye. */
-export const CHARGE_LOOKS: readonly ChargeLook[] = [
-  { name: "0 · Now", ball: true, flash: 0, shock: 0, dust: 0, dustSize: 0, linger: 0, crumbs: 0, streaks: 0, hose: 0 },
-  // A blast: a flash and a shock at the muzzle, a jet of crumbs along the wedge and dust that soon thins
-  { name: "1 · Blast", flash: 1, shock: 1, dust: 1, dustSize: 1, linger: 1.6, crumbs: 1, streaks: 0, hose: 40 },
-  // A cloud: no fire, a thick billow of dust that rolls out along the wedge and hangs, few crumbs
-  { name: "2 · Cloud", flash: 0, shock: 0, dust: 2.2, dustSize: 1.35, linger: 2.6, crumbs: 0.45, streaks: 0, hose: 36 },
-  // Streaks: a bright flash and lines of dirt that shoot out along the wedge, hardly any dust
-  {
-    name: "3 · Streaks",
-    flash: 1.4,
-    shock: 0.6,
-    dust: 0.35,
-    dustSize: 0.8,
-    linger: 1,
-    crumbs: 0.7,
-    streaks: 26,
-    hose: 0
-  }
-];
-
-/** The look in the game. */
-export const CHARGE_LOOK = 1;
+  hose: 36
+};
 
 /** A charge as it is followed: its wedge, when it went off (on the clock of the beams), how far the wind had blown then. */
 export interface ChargeSource {
@@ -125,11 +93,7 @@ export interface ChargeSource {
 }
 
 /** How long a charge is followed at most, in milliseconds: its dust, and its crumbs as they land. */
-const FOLLOWED = Math.max(DIRT.flight, ...CHARGE_LOOKS.map((look) => look.linger * 1.4)) * 1000;
-
-/** How long the flash at the muzzle and the shock last, in milliseconds. */
-export const FLASH_TIME = 110;
-export const SHOCK_TIME = 260;
+const FOLLOWED = Math.max(DIRT.flight, JET.linger * 1.4) * 1000;
 
 /**
  * Takes the charges whose wedge has been read into those that are followed, and lets go of those that are over. now
@@ -162,23 +126,22 @@ export const sizeOf = (wedge: Wedge) => Math.min(2.2, Math.max(0.5, wedge.reach 
  */
 export function wedgePuffs(
   wedge: Wedge,
-  look: ChargeLook,
   seconds: number,
   blown: number,
   row: number,
   soft = false,
   particles = 1
 ): DustPuff[] {
-  if (seconds <= 0 || look.dust <= 0) return [];
+  if (seconds <= 0) return [];
   const size = sizeOf(wedge);
   // A Dirt Charge throws dirt, not dust: a little, where it lands
-  const amount = look.dust * (wedge.dirt ? 0.35 : 1);
+  const amount = JET.dust * (wedge.dirt ? 0.35 : 1);
   const count = Math.max(1, Math.round(4 * amount * size ** 0.5 * particles * (soft ? 0.5 : 1)));
   const seed = hash(Math.round(wedge.x), Math.round(wedge.y), Math.round(wedge.reach), 454);
   const puffs: DustPuff[] = [];
   for (let each = 0; each < count; each++) {
     const h = (salt: number) => hash(seed, each, salt);
-    const life = look.linger * (0.65 + 0.7 * h(1)) * (wedge.dirt ? 0.7 : 1);
+    const life = JET.linger * (0.65 + 0.7 * h(1)) * (wedge.dirt ? 0.7 : 1);
     if (seconds >= life) continue;
     const u = seconds / life;
     const angle = wedge.direction + (h(2) + h(3) - 1) * wedge.spread;
@@ -190,9 +153,10 @@ export function wedgePuffs(
     const x = wedge.x + Math.cos(angle) * out + blown * DIRT.drift * row * (0.6 + 0.4 * h(6));
     const y = wedge.y + Math.sin(angle) * out - up;
     const swell = soft ? 1 : 0.5 + 0.9 * (1 - Math.exp(-seconds / 0.5));
-    const radius = wedge.reach * (0.15 + 0.09 * h(7)) * look.dustSize * swell * (0.8 + 0.2 * size);
+    const radius = wedge.reach * (0.15 + 0.09 * h(7)) * JET.dustSize * swell * (0.8 + 0.2 * size);
     const alpha = DIRT.alpha * Math.min(1, seconds / 0.05) * (1 - u) ** 1.6 * (soft ? 0.6 : 1);
-    if (alpha <= 0.005) continue;
+    // A puff that is nearly gone is hardly seen, and a large one costs as much to draw as a thick one
+    if (alpha <= 0.05) continue;
     puffs.push({ x, y, wide: radius * 1.15, high: radius, alpha, picture: Math.floor(h(8) * 3) });
   }
   return puffs;
@@ -216,10 +180,10 @@ function hoseFlight(wedge: Wedge, each: number, seed: number) {
  * The clods of a Dirt Charge at a time, in seconds since it went off: each leaves the turret, one after another as
  * from a hose, and flies to its place in the wedge, where it becomes the dirt that is there. None with soft.
  */
-export function hoseClods(wedge: Wedge, look: ChargeLook, seconds: number, soft = false, particles = 1): Clod[] {
+export function hoseClods(wedge: Wedge, seconds: number, soft = false, particles = 1): Clod[] {
   // The last clod has landed by then: leaves (0.2) and takes at most 0.16 and its distance over 1600
-  if (soft || look.hose <= 0 || !wedge.dirt || seconds >= 0.36 + wedge.reach / 1600) return [];
-  const count = Math.round(look.hose * sizeOf(wedge) * particles);
+  if (soft || !wedge.dirt || seconds >= 0.36 + wedge.reach / 1600) return [];
+  const count = Math.round(JET.hose * sizeOf(wedge) * particles);
   const seed = hash(Math.round(wedge.x), Math.round(wedge.y), Math.round(wedge.reach), 455);
   const clods: Clod[] = [];
   for (let each = 0; each < count; each++) {
@@ -241,125 +205,40 @@ export function hoseClods(wedge: Wedge, look: ChargeLook, seconds: number, soft 
   return clods;
 }
 
-/** A streak of dirt as it is drawn: from where its tail is to its head, how clear, and which colour of the ground. */
-export interface Streak {
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
-  alpha: number;
-  color: number;
-}
-
-/**
- * The streaks of a charge at a time, in seconds since it went off: lines of dirt that shoot out of the turret along
- * the wedge and a little past it for a riot charge, to where they land in it for a Dirt Charge, and fade. None with soft.
- */
-export function streaksOf(wedge: Wedge, look: ChargeLook, seconds: number, soft = false, particles = 1): Streak[] {
-  // The last has faded by then: it starts at most 0.06 late, runs at most 0.2 and fades in 0.25
-  if (soft || look.streaks <= 0 || seconds >= 0.51) return [];
-  const count = Math.round(look.streaks * sizeOf(wedge) ** 0.7 * particles);
-  const seed = hash(Math.round(wedge.x), Math.round(wedge.y), Math.round(wedge.reach), 456);
-  const streaks: Streak[] = [];
-  for (let each = 0; each < count; each++) {
-    const h = (salt: number) => hash(seed, each, salt);
-    const t = seconds - h(1) * 0.06;
-    if (t <= 0) continue;
-    const angle = wedge.direction + (2 * h(2) - 1) * wedge.spread * 0.95;
-    const far = wedge.dirt
-      ? wedge.near + (wedge.reach - wedge.near) * (0.4 + 0.55 * h(3))
-      : wedge.reach * (0.85 + 0.55 * h(3));
-    const run = 0.12 + 0.08 * h(4);
-    const head = far * (1 - (1 - Math.min(1, t / run)) ** 3);
-    const tail = Math.max(0, head - wedge.reach * (0.35 + 0.3 * h(5)) * (1 - Math.max(0, t - run) / 0.25));
-    const alpha = Math.min(1, t / 0.02) * (t < run ? 1 : Math.max(0, 1 - (t - run) / 0.25));
-    if (alpha <= 0.01 || head - tail < 0.5) continue;
-    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-    streaks.push({
-      x0: wedge.x + cos * tail,
-      y0: wedge.y + sin * tail,
-      x1: wedge.x + cos * head,
-      y1: wedge.y + sin * head,
-      alpha,
-      color: Math.min(3, Math.floor(h(6) * 3.4))
-    });
-  }
-  return streaks;
-}
-
 /** The crumbs that a riot charge blows out of its wedge: a spray of dirtSpray.ts along it. */
-export function crumbSpray(wedge: Wedge, look: ChargeLook) {
+export function crumbSpray(wedge: Wedge) {
   return {
     x: wedge.x,
     y: wedge.y,
     size: wedge.reach * 0.85,
     direction: wedge.direction,
     spread: wedge.spread * 0.85,
-    strength: look.crumbs * (wedge.dirt ? 0.3 : 1)
+    strength: JET.crumbs * (wedge.dirt ? 0.3 : 1)
   };
 }
 
-const css = ([red, green, blue]: readonly number[], alpha = 1) => `rgba(${red}, ${green}, ${blue}, ${alpha})`;
-
-/** The flash at the muzzle of a riot charge: a short white light in the shape of the wedge, brightest at the turret. */
-function drawFlash(context: CanvasRenderingContext2D, wedge: Wedge, look: ChargeLook, time: number) {
-  if (wedge.dirt || look.flash <= 0 || time < 0 || time >= FLASH_TIME) return;
-  const t = time / FLASH_TIME;
-  const reach = wedge.reach * (0.45 + 0.35 * Math.min(1, look.flash)) * (0.6 + 0.4 * Math.min(1, t * 3));
-  const light = context.createRadialGradient(wedge.x, wedge.y, 0, wedge.x, wedge.y, reach);
-  const alpha = Math.min(1, 0.85 * look.flash) * (1 - t) ** 1.5;
-  light.addColorStop(0, `rgba(255, 255, 250, ${alpha})`);
-  light.addColorStop(0.35, `rgba(255, 236, 190, ${alpha * 0.7})`);
-  light.addColorStop(1, "rgba(255, 220, 160, 0)");
-  context.fillStyle = light;
-  context.beginPath();
-  context.moveTo(wedge.x, wedge.y);
-  context.arc(wedge.x, wedge.y, reach, wedge.direction - wedge.spread * 1.1, wedge.direction + wedge.spread * 1.1);
-  context.closePath();
-  context.fill();
-  // A small round light at the muzzle itself
-  context.fillStyle = `rgba(255, 255, 245, ${alpha})`;
-  context.beginPath();
-  context.arc(wedge.x, wedge.y, Math.max(2, wedge.reach * 0.08) * (1 - t * 0.5), 0, 2 * Math.PI);
-  context.fill();
-}
-
-/** The shock of a riot charge: a pale front of air that runs out along the wedge, as far as a little past its end. */
-function drawShock(context: CanvasRenderingContext2D, wedge: Wedge, look: ChargeLook, time: number, pixel: number) {
-  if (wedge.dirt || look.shock <= 0 || time < 0 || time >= SHOCK_TIME) return;
-  const t = time / SHOCK_TIME;
-  const radius = wedge.reach * (0.25 + 1.15 * (1 - (1 - t) ** 3));
-  context.strokeStyle = `rgba(255, 252, 240, ${Math.min(1, 0.45 * look.shock) * (1 - t) ** 1.4})`;
-  context.lineWidth = Math.max(pixel * 1.5, wedge.reach * 0.045 * (1 - t * 0.5));
-  context.lineCap = "round";
-  context.beginPath();
-  context.arc(wedge.x, wedge.y, radius, wedge.direction - wedge.spread * 1.15, wedge.direction + wedge.spread * 1.15);
-  context.stroke();
-}
-
 /** How many puffs and pieces are drawn at most for all charges at once, at the full quality. */
-export const JET_PUFFS = 20;
+export const JET_PUFFS = 14;
 export const JET_PIECES = 200;
 
 /**
- * Draws the charges that are followed, in pixels of the field, in a look: the dust under, then the flash and the
- * shock, the streaks, and the clods and crumbs over them. With soft (prefers-reduced-motion) only a little dust that
- * stands still; `particles` (the quality of the device) draws a share of the rest.
+ * Draws the charges that are followed, in pixels of the field: the dust under, and the clods and crumbs over it.
+ * With soft (prefers-reduced-motion) only a little dust that stands still; `particles` (the quality of the device)
+ * draws a share of it.
  *
- * @param pixel A pixel of the screen, in pixels of the field: no line or piece is drawn thinner than that.
+ * @param pixel A pixel of the screen, in pixels of the field: no piece is drawn smaller than that.
  */
 export function drawCharges(
   context: CanvasRenderingContext2D,
   field: Pick<FieldState, "width" | "height" | "terrain" | "scenery">,
   sources: readonly ChargeSource[],
-  look: ChargeLook,
   follow: Pick<SkyWindFollow, "blown">,
   now: number,
   pixel: number,
   soft: boolean,
   particles = 1
 ) {
-  if (look.ball || sources.length === 0 || typeof document === "undefined") return;
+  if (sources.length === 0 || typeof document === "undefined") return;
   const live = sources.filter((source) => source.blown !== null && now >= source.start);
   if (live.length === 0) return;
   const row = field.height / 440;
@@ -370,15 +249,7 @@ export function drawCharges(
 
   const puffs = live
     .flatMap((source) =>
-      wedgePuffs(
-        source.wedge,
-        look,
-        (now - source.start) / 1000,
-        follow.blown - (source.blown ?? 0),
-        row,
-        soft,
-        particles
-      )
+      wedgePuffs(source.wedge, (now - source.start) / 1000, follow.blown - (source.blown ?? 0), row, soft, particles)
     )
     .sort((a, b) => b.alpha - a.alpha)
     .slice(0, Math.round(JET_PUFFS * particles));
@@ -396,32 +267,14 @@ export function drawCharges(
   let left = Math.round(JET_PIECES * particles);
   for (const source of live) {
     const { wedge } = source;
-    const time = now - source.start;
-    const seconds = time / 1000;
-    if (!soft) {
-      drawFlash(context, wedge, look, time);
-      drawShock(context, wedge, look, time, pixel);
-    }
+    const seconds = (now - source.start) / 1000;
     const gain = lightAt(sky, wedge.y / field.height);
     const tones = colors.dirt.map((color) => shine(color, gain));
 
-    const streaks = streaksOf(wedge, look, seconds, soft, particles);
-    if (streaks.length > 0) {
-      context.lineCap = "round";
-      context.lineWidth = Math.max(pixel * 1.2, Math.min(2, wedge.reach * 0.025));
-      for (const streak of streaks) {
-        context.strokeStyle = css(tones[streak.color], streak.alpha);
-        context.beginPath();
-        context.moveTo(streak.x0, streak.y0);
-        context.lineTo(streak.x1, streak.y1);
-        context.stroke();
-      }
-    }
-
     if (left <= 0) continue;
-    const spray = crumbSpray(wedge, look);
+    const spray = crumbSpray(wedge);
     const pieces = [
-      ...hoseClods(wedge, look, seconds, soft, particles),
+      ...hoseClods(wedge, seconds, soft, particles),
       ...(spray.strength > 0
         ? flyingDirt(spray, seconds, row, solid, source.landed, {
             soft,
@@ -435,7 +288,8 @@ export function drawCharges(
     for (let color = -1; color < 4; color++) {
       const these = pieces.filter((piece) => piece.color === color);
       if (these.length === 0) continue;
-      context.fillStyle = css(color < 0 ? shine(colors.tuft, gain) : tones[color]);
+      const [red, green, blue] = color < 0 ? shine(colors.tuft, gain) : tones[color];
+      context.fillStyle = `rgb(${red}, ${green}, ${blue})`;
       context.beginPath();
       for (const piece of these) addClod(context, piece, pixel * 0.6);
       context.fill();

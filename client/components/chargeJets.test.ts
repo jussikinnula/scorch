@@ -5,14 +5,12 @@ import { FIELD_HEIGHT, FIELD_WIDTH } from "../../shared/sim/field";
 import { launch, ShotEvent, stepShots } from "../../shared/sim/shots";
 import type { TerrainOp } from "../../shared/sim/terrain";
 import {
-  CHARGE_LOOK,
-  CHARGE_LOOKS,
   crumbSpray,
   followCharges,
   hoseClods,
   isCharge,
+  JET,
   sizeOf,
-  streaksOf,
   Wedge,
   wedgeFrom,
   wedgePuffs
@@ -50,8 +48,6 @@ function fire(weapon: string, angle: number, extraDirt = false) {
   const changes = events.flatMap((event) => (event.event === "terrain" ? event.ops : [])) as TerrainOp[];
   return { shot, explosion, changes };
 }
-
-const blast = CHARGE_LOOKS[CHARGE_LOOK];
 
 describe("the wedge of a charge (issue 454)", () => {
   it("is read from the circles the simulation carves: the way the turret points, and as far as the weapon reaches", () => {
@@ -129,65 +125,48 @@ describe("the jet of a charge", () => {
 
   it("blows its dust out along the wedge, not over the turret where a buried tank is", () => {
     const wedge = riot();
-    const puffs = wedgePuffs(wedge, blast, 0.3, 0, 2);
+    const puffs = wedgePuffs(wedge, 0.3, 0, 2);
     expect(puffs.length).toBeGreaterThan(3);
     for (const puff of puffs) {
       expect(angleOf(wedge, puff.x, puff.y)).toBeLessThan(wedge.spread * 1.6);
       expect(Math.hypot(puff.x - wedge.x, puff.y - wedge.y)).toBeGreaterThan(wedge.reach * 0.2);
     }
     // It thins and is gone
-    expect(wedgePuffs(wedge, blast, blast.linger * 1.4, 0, 2)).toEqual([]);
+    expect(wedgePuffs(wedge, JET.linger * 1.4, 0, 2)).toEqual([]);
   });
 
   it("is larger for a Riot Blast than for a Riot Charge, and a Dirt Charge raises only a little dust", () => {
     expect(sizeOf(riot(120))).toBeGreaterThan(sizeOf(riot(72)) * 1.5);
-    const count = (wedge: Wedge) => wedgePuffs(wedge, blast, 0.2, 0, 2).length;
+    const count = (wedge: Wedge) => wedgePuffs(wedge, 0.2, 0, 2).length;
     expect(count(riot(120))).toBeGreaterThan(count(riot(72)));
     expect(count(dirt)).toBeLessThan(count(riot(120)));
-    expect(crumbSpray(dirt, blast).strength).toBeLessThan(crumbSpray(riot(), blast).strength);
+    expect(crumbSpray(dirt).strength).toBeLessThan(crumbSpray(riot()).strength);
   });
 
   it("of a Dirt Charge throws its clods from the turret into the wedge, where they end", () => {
-    const seen = [0.02, 0.06, 0.1, 0.15, 0.2, 0.25].flatMap((t) => hoseClods(dirt, blast, t));
+    const seen = [0.02, 0.06, 0.1, 0.15, 0.2, 0.25].flatMap((t) => hoseClods(dirt, t));
     expect(seen.length).toBeGreaterThan(20);
     for (const clod of seen) {
       expect(angleOf(dirt, clod.x, clod.y)).toBeLessThan(dirt.spread * 1.3);
       expect(Math.hypot(clod.x - dirt.x, clod.y - dirt.y)).toBeLessThan(dirt.reach * 1.05);
     }
     // All have landed in a moment, and a riot charge throws none
-    expect(hoseClods(dirt, blast, 1)).toEqual([]);
-    expect(hoseClods(riot(), blast, 0.1)).toEqual([]);
+    expect(hoseClods(dirt, 1)).toEqual([]);
+    expect(hoseClods(riot(), 0.1)).toEqual([]);
   });
 
-  it("shoots its streaks out along the wedge, and they fade", () => {
-    const look = CHARGE_LOOKS.find((one) => one.streaks > 0)!;
-    const wedge = riot();
-    const streaks = streaksOf(wedge, look, 0.08);
-    expect(streaks.length).toBeGreaterThan(10);
-    for (const streak of streaks) expect(angleOf(wedge, streak.x1, streak.y1)).toBeLessThan(wedge.spread * 1.01);
-    expect(streaksOf(wedge, look, 1)).toEqual([]);
-  });
-
-  it("is calm with less motion: no clods or streaks, and dust that stands still", () => {
-    const look = CHARGE_LOOKS.find((one) => one.streaks > 0)!;
-    expect(hoseClods(dirt, blast, 0.1, true)).toEqual([]);
-    expect(streaksOf(riot(), look, 0.08, true)).toEqual([]);
-    const [early, late] = [0.2, 0.5].map((t) => wedgePuffs(riot(), blast, t, 0, 2, true));
+  it("is calm with less motion: no clods, and dust that stands still", () => {
+    expect(hoseClods(dirt, 0.1, true)).toEqual([]);
+    expect(hoseClods(dirt, 0.1)).not.toEqual([]);
+    const [early, late] = [0.2, 0.5].map((t) => wedgePuffs(riot(), t, 0, 2, true));
     expect(early.length).toBeGreaterThan(0);
     expect(late.map(({ x, y }) => [x, y])).toEqual(early.map(({ x, y }) => [x, y]));
   });
 
   it("draws fewer at a lower quality, and the same on every screen", () => {
-    expect(hoseClods(dirt, blast, 0.1, false, 0.4).length).toBeLessThan(hoseClods(dirt, blast, 0.1).length);
-    expect(wedgePuffs(riot(), blast, 0.2, 0, 2, false, 0.4).length).toBeLessThan(
-      wedgePuffs(riot(), blast, 0.2, 0, 2).length
-    );
-    expect(wedgePuffs(riot(), blast, 0.3, 1, 2)).toEqual(wedgePuffs(riot(), blast, 0.3, 1, 2));
-    expect(hoseClods(dirt, blast, 0.1)).toEqual(hoseClods(dirt, blast, 0.1));
-  });
-
-  it("has the look as it was to compare, and a jet in the game", () => {
-    expect(CHARGE_LOOKS[0]).toMatchObject({ name: "0 · Now", ball: true });
-    expect(blast.ball).toBeFalsy();
+    expect(hoseClods(dirt, 0.1, false, 0.4).length).toBeLessThan(hoseClods(dirt, 0.1).length);
+    expect(wedgePuffs(riot(), 0.2, 0, 2, false, 0.4).length).toBeLessThan(wedgePuffs(riot(), 0.2, 0, 2).length);
+    expect(wedgePuffs(riot(), 0.3, 1, 2)).toEqual(wedgePuffs(riot(), 0.3, 1, 2));
+    expect(hoseClods(dirt, 0.1)).toEqual(hoseClods(dirt, 0.1));
   });
 });

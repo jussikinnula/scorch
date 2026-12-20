@@ -19,7 +19,6 @@ describe("the routes", () => {
     expect(parseRoute("#/settings")).toEqual({ view: "settings" });
     expect(parseRoute("#/privacy")).toEqual({ view: "privacy" });
     expect(parseRoute("#/symbols")).toEqual({ view: "symbols" });
-    expect(parseRoute("#/charges")).toEqual({ view: "charges" });
     expect(parseRoute("#/screen/abc")).toEqual({ view: "screen", room: "abc" });
     expect(parseRoute("#/play/abc")).toEqual({ view: "play", room: "abc" });
     expect(parseRoute("#/controller/abc")).toEqual({ view: "controller", room: "abc" });
@@ -35,6 +34,8 @@ describe("the routes", () => {
     expect(parseRoute("#/tanks")).toEqual({ view: "home" });
     // Nor is the trial page of the hues of a Funky Bomb (issue 383): the hues are in the game
     expect(parseRoute("#/funky")).toEqual({ view: "home" });
+    // Nor is the trial page of the charges (issue 454): the look is in the game
+    expect(parseRoute("#/charges")).toEqual({ view: "home" });
     // Nor is the trial page of the flash of a nuke (issue 237): the flash is in the game
     expect(parseRoute("#/flash")).toEqual({ view: "home" });
     // Nor is the trial page of the storm (issue 243): the storm is in the game
