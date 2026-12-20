@@ -97,6 +97,7 @@ import { drawTrees, followTrees, Grove } from "./trees";
 import { useTreesShown } from "../treesSetting";
 import { Bubbles } from "../hooks/useBubbles";
 import { drawShield, ShieldStage } from "./shieldBubble";
+import { eventsOn, followShields, newShieldFollow, ShieldEvent } from "./shieldEvents";
 
 /**
  * What moves on the field faster than the rest of it is redrawn: the projectiles and the explosions.
@@ -1657,7 +1658,7 @@ function drawTanks(
   cloth?: { seen: Parachutes; wind: number; soft: boolean },
   texts?: SmallTexts | null,
   bare = false,
-  shields?: { trial?: ShieldTrial; pixel: number; soft: boolean }
+  shields?: { trial?: ShieldTrial; pixel: number; soft: boolean; events: readonly ShieldEvent[] }
 ) {
   const growth = texts?.growth ?? 1;
   /**
@@ -1707,7 +1708,11 @@ function drawTanks(
       };
       if (shields.trial) shields.trial.draw(context, stage);
       // The time of day, so that its bands of light drift the same on every screen
-      else drawShield(context, stage, tank.shieldMax > 0 ? tank.shield / tank.shieldMax : 1, Date.now());
+      else {
+        // A hit crackles round it, and a Force Shield that throws a projectile back wobbles (shieldEvents.ts)
+        const happened = eventsOn(shields.events, tank.id, stage.ring?.middle ?? tank, now);
+        drawShield(context, stage, tank.shieldMax > 0 ? tank.shield / tank.shieldMax : 1, Date.now(), happened);
+      }
     }
 
     // The dents of a tank that is hurt, from its id and the seed of the round, so every screen shows the same (issue 289)
@@ -2645,6 +2650,8 @@ export default function Field({
   // The tanks that lightning struck a moment ago, and the bolts that were looked at for it
   const struck = useRef<Struck[]>([]);
   const struckSeen = useRef(new WeakSet<object>());
+  // What happened to the shields a moment ago: hits, and projectiles that a Force Shield threw back (issue 475)
+  const shieldFollow = useRef(newShieldFollow());
   // The flash of a nuke that is shown, or was last shown
   const flashed = useRef<Flash | null>(null);
   // Where the names and the speech bubbles of a small field are
@@ -3149,7 +3156,12 @@ export default function Field({
         cloth,
         texts,
         layout.near,
-        { trial: shields, pixel: 1 / layout.scale, soft }
+        {
+          trial: shields,
+          pixel: 1 / layout.scale,
+          soft,
+          events: action ? followShields(shieldFollow.current, action, field.tanks, now) : []
+        }
       );
       if (newSnow.current) {
         for (const tank of seen.tanks) {

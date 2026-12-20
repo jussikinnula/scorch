@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -26,23 +26,19 @@ describe("the trial of the shields", () => {
     expect(container.querySelector('a[href^="#/shields"]')).toBeNull();
   });
 
-  it("shows how it is now first, and every draft of what is compared beside it", () => {
+  it("shows how it is now first, and beside it every draft of a shield that is weak, goes up and comes down", () => {
     render(<ShieldsPreview />);
-    const panes = () => screen.getAllByRole("img", { name: "The playing field" });
-    const titles = () => [...document.querySelectorAll("figcaption")].map((caption) => caption.firstChild?.textContent);
-    // The bubble is chosen: what is compared first is a hit
+    const titles = [...document.querySelectorAll("figcaption")].map((caption) => caption.firstChild?.textContent);
+    // The bubble, the hit and the bounce are chosen: only the weak, up and down drafts are left to compare
     expect(screen.queryByRole("group", { name: "Bubble" })).toBeNull();
-    expect(panes()).toHaveLength(5);
-    expect(titles()[0]).toBe("0 · Now");
-    for (const [compare, count] of [
-      ["Force Shield bounce", 4],
-      ["Weak, up and down", 4],
-      ["The chosen ones beside now", 2],
-      ["A hit", 5]
-    ] as const) {
-      fireEvent.click(screen.getByRole("button", { name: compare }));
-      expect(panes()).toHaveLength(count);
-      expect(titles()[0]).toBe("0 · Now");
-    }
+    expect(screen.queryByRole("button", { name: "A hit" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Force Shield bounce" })).toBeNull();
+    expect(screen.getAllByRole("img", { name: "The playing field" })).toHaveLength(4);
+    expect(titles).toEqual([
+      "0 · Now",
+      "Weak, up and down A · Flicker and burst",
+      "Weak, up and down B · Scan and gaps",
+      "Weak, up and down C · Static and collapse"
+    ]);
   });
 });

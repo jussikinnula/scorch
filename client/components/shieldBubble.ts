@@ -59,6 +59,8 @@ export interface ShieldMoment {
   hits: { angle: number; age: number; key: number }[];
   /** A projectile that it throws back: from which angle it comes, and how long after it touched (before: negative). */
   bounce: { angle: number; age: number; key: number } | null;
+  /** Whether the projectiles of the hits and the bounce are drawn here: on the trial page, not in the game. */
+  shells?: boolean;
 }
 
 export interface ShieldLooks {
@@ -68,7 +70,7 @@ export interface ShieldLooks {
 }
 
 /** The looks of the game. */
-export const GAME_LOOKS: ShieldLooks = { hit: "now", bounce: "now", life: "now" };
+export const GAME_LOOKS: ShieldLooks = { hit: "crackle", bounce: "jelly", life: "now" };
 
 type Colour = [number, number, number];
 const rgba = ([r, g, b]: Colour, alpha: number) =>
@@ -182,14 +184,18 @@ interface Shape {
 /** The radius of a shape at an angle, in pixels of the field from its middle. */
 const radiusAt = (shape: Shape, angle: number) => (shape.radius ? shape.radius(angle) : shape.ring) * shape.scale;
 
+/** How long a projectile presses into a Force Shield before it is thrown back, in milliseconds, by the look. */
+export const BOUNCE_PRESS: Record<BounceLook, number> = { now: 0, membrane: 170, trampoline: 280, jelly: 200 };
+
 /** The dent of a projectile that a Force Shield throws back, and its wobble after it, by the look. */
 function bounceShape(look: BounceLook, size: number, bounce: ShieldMoment["bounce"], soft: boolean) {
   if (!bounce || look === "now" || bounce.age < 0) return null;
   const t = bounce.age;
-  const { press, deep, wide, ring, damp, squash } = {
-    membrane: { press: 170, deep: 0.38, wide: 0.55, ring: 0.028, damp: 230, squash: 0 },
-    trampoline: { press: 280, deep: 0.55, wide: 0.85, ring: 0.018, damp: 420, squash: 0.14 },
-    jelly: { press: 200, deep: 0.42, wide: 0.6, ring: 0.024, damp: 520, squash: 0.06 }
+  const press = BOUNCE_PRESS[look];
+  const { deep, wide, ring, damp, squash } = {
+    membrane: { deep: 0.38, wide: 0.55, ring: 0.028, damp: 230, squash: 0 },
+    trampoline: { deep: 0.55, wide: 0.85, ring: 0.018, damp: 420, squash: 0.14 },
+    jelly: { deep: 0.42, wide: 0.6, ring: 0.024, damp: 520, squash: 0.06 }
   }[look];
   let depth: number;
   let wobble = 0;
@@ -668,7 +674,7 @@ function drawThrown(
   bounce: NonNullable<ShieldMoment["bounce"]>
 ) {
   const { angle, age } = bounce;
-  const press = { now: 0, membrane: 170, trampoline: 280, jelly: 200 }[look];
+  const press = BOUNCE_PRESS[look];
   const shell = Math.max(1.2, shape.ring * 0.09);
   let distance: number;
   let heading = angle + Math.PI;
@@ -707,8 +713,14 @@ function drawBurst(context: CanvasRenderingContext2D, shape: Shape, colour: Colo
 const CLEAR = 3;
 
 /** Draws the shield of a tank as the game does: a bubble, or the poles of a Mag Deflector. */
-export function drawShield(context: CanvasRenderingContext2D, stage: ShieldStage, left: number, time: number) {
-  drawShieldDraft(context, stage, GAME_LOOKS, { time, left, grow: 1, fall: 0, hits: [], bounce: null });
+export function drawShield(
+  context: CanvasRenderingContext2D,
+  stage: ShieldStage,
+  left: number,
+  time: number,
+  happened: Pick<ShieldMoment, "hits" | "bounce"> = { hits: [], bounce: null }
+) {
+  drawShieldDraft(context, stage, GAME_LOOKS, { time, left, grow: 1, fall: 0, ...happened, shells: false });
 }
 
 /**
@@ -729,13 +741,16 @@ export function drawShieldDraft(
   const nowLife = looks.life === "now";
   const hidden = down || (nowLife && (moment.grow < 1 || moment.fall > 0));
   // The sky round it is looked at only as far as is drawn: further for a projectile of the trial on its way
-  const flying = moment.hits.length > 0 || moment.bounce !== null || moment.fall > 0;
+  const shells = moment.shells !== false;
+  const struck = moment.hits.length > 0 || moment.bounce !== null;
+  const flying = (shells && struck) || moment.fall > 0;
   const middle = stage.ring?.middle ?? { x: tank.x, y: tank.y - TANK_HEIGHT - 8 };
   const outside = stage.ring ? stage.ring.radius + stage.ring.width : widthOf(tank) / 2 + 12;
   if (hidden && !flying) return;
 
   context.save();
-  clipToSky(context, stage, middle.x, middle.y, flying ? 90 : outside + CLEAR);
+  // The light of a hit reaches a little past the rim
+  clipToSky(context, stage, middle.x, middle.y, flying ? 90 : outside * (struck ? 1.6 : 1) + CLEAR);
   const alpha = strengthOf(looks, moment, stage.soft, key);
 
   if (look.shape === "bars") {
@@ -840,11 +855,11 @@ export function drawShieldDraft(
   }
 
   for (const hit of moment.hits) {
-    drawIncoming(context, shape, hit);
+    if (shells) drawIncoming(context, shape, hit);
     if (!hidden) drawHit(context, stage, shape, looks.hit, colour, hit);
   }
   if (moment.bounce && tank.deflects) {
-    drawThrown(context, shape, looks.bounce, moment.bounce);
+    if (shells) drawThrown(context, shape, looks.bounce, moment.bounce);
     // Where it is struck it flares, in every look but that of now
     const { age, angle } = moment.bounce;
     if (looks.bounce !== "now" && age >= 0 && age < 400 && !hidden) {
