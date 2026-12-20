@@ -1,7 +1,7 @@
 /**
  * Dust and flying dirt (issue 384), our own: the original draws no dirt in the air. Two parts that the weapons which
  * move dirt share, each with a size, a direction, a spread and a strength, so that a Riot Bomb throws its dirt up out
- * of its hole, a Riot Charge can throw a wedge, a Digger a jet out of its hole, and falling dirt only a little dust:
+ * of its hole, a Riot Charge can throw a wedge, a Digger dust where its tunnels fall in, and falling dirt only a little dust:
  *
  * - **Flying dirt:** clods and crumbs thrown up, that turn, fall and land on the ground, where they settle into it.
  * - **Dust:** puffs that swell, hang and thin, and that the wind blows as it does the smoke (smoke.ts).
@@ -45,6 +45,11 @@ export interface Spray {
   dust?: number;
   /** Another number for the chance of its pieces, for sprays that start at the same place one after another. */
   salt?: number;
+  /**
+   * How much of the flying dirt it throws, as a share of what its strength throws: the dust of dirt that has fallen
+   * rises as strongly as that of a bomb, with only a few crumbs (dirtWeapons.ts). All of it by default.
+   */
+  pieces?: number;
 }
 
 /** How the parts are made. Our own values, chosen by eye beside the explosions of fire. */
@@ -122,7 +127,7 @@ export function flyingDirt(
   options: { soft?: boolean; particles?: number; tufts?: boolean; bottom?: number } = {}
 ): Clod[] {
   const { soft = false, particles = 1, tufts = false, bottom = Infinity } = options;
-  const amount = amountOf(spray);
+  const amount = amountOf(spray) * Math.max(0, spray.pieces ?? 1);
   if (soft || amount <= 0.05) return [];
   const clods = Math.round(DIRT.clods * amount * particles);
   const crumbs = Math.round(DIRT.crumbs * amount * particles);

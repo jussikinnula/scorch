@@ -343,7 +343,7 @@ export function useFieldView(api: Api, room: string) {
         const fell = settleDirt(terrain, changes, current.height, burnt, hasCeiling(current), fallen);
         // Where it fell, for the dust of the diggers and the sandhogs, which comes when the dirt over their tunnels falls
         if (fallen.length > 0)
-          action.current.falls = [...(action.current.falls ?? []), { at: performance.now(), columns: fallen }];
+          action.current.falls = [...(action.current.falls ?? []), { at: performance.now(), columns: fallen, terrain }];
         // The dirt that was left in the air lands
         if (fell > 0) effects.dirt(fell / DIRT_MOST, lastBlast.current);
         // What happened to the tanks is told only by how they are now, and is heard where the tank is now

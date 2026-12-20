@@ -251,7 +251,7 @@ export const DIG_TIMES = [0.3, 0.4, 0.5, 0.6] as const;
  * How long a digger digs in the game, in seconds: one of DIG_TIMES. A sandhog is slowed as much, against what was
  * measured of it. Only the time changes: what is dug, and what falls, stay as they are.
  */
-export const DIG_TIME = 0.3;
+export const DIG_TIME = 0.4;
 /** How long after a digger is done the dirt above its tunnels falls, in milliseconds: about 0.1 s in the original. */
 export const DIG_HOLD = 100;
 /**

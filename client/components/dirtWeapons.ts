@@ -4,9 +4,9 @@
  * nothing around it (docs/ORIGINAL.md, "Dirt weapons"). They are drawn with the dust and the flying dirt of the riot
  * bombs (dirtSpray.ts), in the colour of the ground of the round:
  *
- * - **Diggers and sandhogs:** a jet of crumbs and dust out of the hole where it drilled in, in place of the brown ball
- *   of a digger, when the dirt over its tunnels falls: then, and not when it digs. With Suspend Dirt the dirt may stay
- *   up for a while, and the dust waits for it; if it never falls, no dust comes.
+ * - **Diggers and sandhogs:** in place of the brown ball of a digger, dust that rises from the ground where the dirt
+ *   over its tunnels has fallen, when it falls: then, and not when it digs. With Suspend Dirt the dirt may stay up for
+ *   a while, and the dust waits for it; if it never falls, no dust comes.
  * - **Earth Disrupter:** a pulse that runs through the ground from where it lands, out to both ends of the field,
  *   raising dust and a few crumbs where it passes, so that one sees that it did something everywhere.
  * - **Dirt Clod, Dirt Ball, Ton of Dirt:** a splash of clods, crumbs and dust thrown out of the edge of the ball. The
@@ -23,17 +23,20 @@ import { findWeapon } from "../../shared/weapons";
 import type { Explosion } from "./blasts";
 import { DirtSource, dustColor, lightAt, Spray } from "./dirtSpray";
 
-/** How a digger throws its dirt as it drills in. */
+/** How the dust rises where the dirt over the tunnels of a digger or a sandhog has fallen. */
 export interface DiggerLook {
-  /** How many bursts, one after another while it drills, and how long apart, in milliseconds. */
-  bursts: number;
-  gap: number;
-  /** How wide the jet is, as an angle to each side. */
+  /** How far apart the puffs rise along the ground that fell, in units of the field. */
+  step: number;
+  /** How large each puff is, in units of the field, for a weapon of one head: more heads, larger. */
+  size: number;
+  /** How hard the dust is thrown up, from 0 to 1: a haze low, or a billow. */
+  strength: number;
+  /** How many crumbs fly with it, as a share of what a spray of that strength throws. */
+  pieces: number;
+  /** How wide, as an angle to each side of up. */
   spread: number;
   /** How much dust, as a share of the usual. */
   dust: number;
-  /** How hard it throws, as a share of the usual. */
-  power: number;
 }
 
 /** How the ground shows the pulse of an Earth Disrupter. */
@@ -65,9 +68,9 @@ export interface DirtLook {
 
 export const DIGGER_LOOKS: readonly { name: string; look: DiggerLook | null }[] = [
   { name: "0 · Now", look: null },
-  { name: "1 · Jet", look: { bursts: 1, gap: 0, spread: 0.25, dust: 0.6, power: 1.4 } },
-  { name: "2 · Drill", look: { bursts: 6, gap: 70, spread: 0.3, dust: 0.8, power: 1.2 } },
-  { name: "3 · Spout", look: { bursts: 3, gap: 90, spread: 0.6, dust: 1, power: 1.7 } }
+  { name: "1 · Haze", look: { step: 40, size: 30, strength: 0.5, pieces: 0, spread: 0.7, dust: 1 } },
+  { name: "2 · Cloud", look: { step: 34, size: 40, strength: 0.9, pieces: 0.12, spread: 0.6, dust: 1 } },
+  { name: "3 · Cloud and crumbs", look: { step: 34, size: 40, strength: 0.9, pieces: 0.5, spread: 0.8, dust: 1 } }
 ];
 
 export const DISRUPTER_LOOKS: readonly { name: string; look: DisrupterLook | null }[] = [
@@ -126,39 +129,61 @@ export function outOfGround(field: Pick<FieldState, "terrain" | "height" | "scen
   return -Math.PI / 2 + 0.5 * Math.atan(slope);
 }
 
-/** The bursts of a digger or a sandhog out of its hole, from the top of the ground there now, from a time on. */
-function diggerDirt(
-  hole: Pick<Hole, "x" | "y" | "weapon">,
+/**
+ * The dust that rises where the dirt over the tunnels of digging weapons has fallen, from a time on: puffs along each
+ * stretch of the columns where it fell, from the top of the ground as it is after the fall.
+ */
+function collapseDust(
+  columns: readonly number[],
   field: Pick<FieldState, "terrain" | "height" | "scenery">,
   look: DiggerLook,
+  heads: number,
   at: number
 ) {
-  const heads = findWeapon(hole.weapon)?.warheads ?? 1;
-  // A larger digger, with more heads, throws more: the Baby Digger the least, the Heavy Digger the most
-  const size = 20 + 2 * heads;
-  const strength = (0.5 + 0.065 * heads) * look.power;
-  const direction = outOfGround(field, hole.x);
-  // From the top of the ground as it is now that the dirt has come down, or where it went in over a hole to the bottom
-  const ground = groundAt(field.terrain, Math.round(hole.x), field.height, hasCeiling(field));
-  const y = ground < field.height ? ground : hole.y;
-  return Array.from({ length: look.bursts }, (_, burst) =>
-    source(
-      {
-        x: hole.x,
-        y,
-        size,
-        direction: direction + (burst % 2 === 0 ? 1 : -1) * 0.06 * burst,
-        spread: look.spread,
-        // Each burst a little weaker than the one before, as the drill goes deeper
-        strength: strength * (1 - 0.12 * burst),
-        rim: 0.05,
-        dust: look.dust,
-        salt: burst
-      },
-      at + burst * look.gap
-    )
-  );
+  const sorted = [...columns].sort((a, b) => a - b);
+  // The stretches of the ground that fell, as the columns come one after another
+  const stretches: [number, number][] = [];
+  for (const x of sorted) {
+    const last = stretches[stretches.length - 1];
+    if (last && x - last[1] <= 4) last[1] = x;
+    else stretches.push([x, x]);
+  }
+  const length = stretches.reduce((sum, [from, to]) => sum + to - from + 1, 0);
+  // Not too many puffs for a wide fall: they lie further apart
+  const step = Math.max(look.step, length / MOST_PUFFS);
+  const places = stretches.flatMap(([from, to]) => {
+    const count = Math.max(1, Math.round((to - from + 1) / step));
+    const gap = (to - from) / count;
+    return Array.from({ length: count }, (_, i) => from + gap * (i + 0.5));
+  });
+  // A larger weapon, with more heads, raises more: the Baby Digger the least, the Heavy Sandhog the most
+  const size = look.size * (0.85 + 0.05 * heads);
+  return places.flatMap((x, i) => {
+    const y = groundAt(field.terrain, Math.round(x), field.height, hasCeiling(field));
+    if (y >= field.height) return [];
+    return [
+      source(
+        {
+          x,
+          y,
+          size,
+          direction: outOfGround(field, x),
+          spread: look.spread,
+          strength: look.strength,
+          pieces: look.pieces,
+          rim: 0.3,
+          dust: look.dust,
+          salt: i
+        },
+        // Not all at once, but the same on every screen
+        at + ((i * 37) % 5) * 25
+      )
+    ];
+  });
 }
+
+/** How many puffs the dust of a fall has at most, however wide the fall: our own value, for the cost of drawing. */
+const MOST_PUFFS = 16;
 
 /** Where a digger or a sandhog went into the ground, until the dirt over its tunnels falls. */
 export interface Hole {
@@ -173,6 +198,8 @@ export interface Hole {
 export interface Fall {
   at: number;
   columns: readonly number[];
+  /** The terrain after it fell, when the field that is drawn may not have it yet. */
+  terrain?: FieldState["terrain"];
 }
 
 /**
@@ -182,8 +209,8 @@ export interface Fall {
 export const HOLE_REACH = 320;
 
 /**
- * Lets the holes throw their dust when dirt falls over their tunnels, at the time it fell. Returns the holes that are
- * still waiting, and the dust and dirt of those that are not.
+ * Raises the dust of the holes when dirt falls over their tunnels, at the time it fell and where it fell. Returns the
+ * holes that are still waiting, and the dust of those that are not.
  */
 export function followHoles(
   holes: readonly Hole[],
@@ -191,14 +218,18 @@ export function followHoles(
   field: Pick<FieldState, "terrain" | "height" | "scenery">
 ): { holes: Hole[]; sources: DirtSource[] } {
   const sources: DirtSource[] = [];
-  const waiting = holes.filter((hole) => {
-    const fall = falls.find(
-      ({ at, columns }) => at >= hole.at && columns.some((x) => Math.abs(x - hole.x) <= HOLE_REACH)
-    );
-    if (!fall) return true;
-    sources.push(...diggerDirt(hole, field, hole.look, fall.at));
-    return false;
-  });
+  let waiting = [...holes];
+  for (const fall of falls) {
+    const near = (hole: Hole, x: number) => Math.abs(x - hole.x) <= HOLE_REACH;
+    const over = waiting.filter((hole) => fall.at >= hole.at && fall.columns.some((x) => near(hole, x)));
+    if (over.length === 0) continue;
+    waiting = waiting.filter((hole) => !over.includes(hole));
+    // Dirt that fell over the tunnels of several at once raises its dust once
+    const columns = fall.columns.filter((x) => over.some((hole) => near(hole, x)));
+    const heads = Math.max(...over.map((hole) => findWeapon(hole.weapon)?.warheads ?? 1));
+    const after = fall.terrain ? { ...field, terrain: fall.terrain } : field;
+    sources.push(...collapseDust(columns, after, over[0].look, heads, fall.at));
+  }
   return { holes: waiting, sources };
 }
 
