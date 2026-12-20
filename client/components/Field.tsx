@@ -85,6 +85,7 @@ import { auto, canvasRatio, Quality, QualityChoice, qualityOf, useQuality } from
 import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
 import { drawSmokes, followSmoke, hasBlownSmoke, smokeColor, SmokeSource } from "./smoke";
 import { DirtSource, drawDirt, followDirt, prepareDust, spraysDirt } from "./dirtSpray";
+import { ChargeSource, drawCharges, followCharges, isCharge, Wedge } from "./chargeJets";
 import { dirtOfWeapon, Fall, followHoles, followPulses, Hole, Pulse } from "./dirtWeapons";
 import { followSkyWind, SkyWindFollow } from "./skyWind";
 import { drawCases, drawProjectile, Flights, followFlights, isPictured, noFlights, pictureSize } from "./projectiles";
@@ -126,7 +127,8 @@ export interface Action {
   at: number;
   /**
    * The explosions that went off. One that is a tank going up in sparks is marked so (sparks), and drawn as its sparks
-   * are, and not as the ball of its weapon (deathSparks.ts).
+   * are, and not as the ball of its weapon (deathSparks.ts). One of a charge has the wedge it cleared or threw, once
+   * that is told (chargeJets.ts).
    */
   explosions: {
     x: number;
@@ -138,6 +140,7 @@ export interface Action {
     sparks?: boolean;
     /** Whether it is drawn as the dust and the dirt of its weapon, and not as a ball (dirtWeapons.ts). */
     dirt?: boolean;
+    wedge?: Wedge;
   }[];
   /** The tanks that go up in sparks, with the rays the sparks fly along (deathSparks.ts). */
   sparks?: SparkBurst[];
@@ -2374,9 +2377,11 @@ function drawAction(
   );
   for (const explosion of action.explosions) {
     // The riot bombs, the diggers and the Earth Disrupter are dust and flying dirt, drawn with those of the others
-    // (dirtSpray.ts, dirtWeapons.ts), and a tank that goes up in sparks is its sparks (deathSparks.ts)
+    // (dirtSpray.ts, dirtWeapons.ts), a tank that goes up in sparks is its sparks (deathSparks.ts), and a charge is a
+    // jet along its wedge (chargeJets.ts)
     if (!showsExplosion(explosion.weapon) || spraysDirt(explosion.weapon) || explosion.sparks || explosion.dirt)
       continue;
+    if (isCharge(explosion.weapon)) continue;
     // The plain explosions, the nukes and the Funky Bomb (blasts.ts); the others are a ball of fire, as before
     if (drawBlast(context, explosion, now, scale ?? "normal", pixel, soft, smoke, smokeColor(sky), seen?.tanks))
       continue;
@@ -2669,10 +2674,16 @@ export default function Field({
     sources: [],
     seen: new WeakSet()
   });
-  // The pulses of the Earth Disrupters through the ground, and how far the canvas is moved by them (issue 457)
+  // The pulses of the Earth Disrupters through the ground (issue 457)
   const pulses = useRef<{ pulses: Pulse[] }>({ pulses: [] });
   // The holes of the diggers and the sandhogs whose dirt has not fallen yet (dirtWeapons.ts)
   const holes = useRef<Hole[]>([]);
+  // The jets of dust and dirt of the charges (issue 454)
+  const jets = useRef<{ seed: number; sources: ChargeSource[]; seen: WeakSet<object> }>({
+    seed: -1,
+    sources: [],
+    seen: new WeakSet()
+  });
   // Where the drifting cloud of a storm and the lean of its rain were in the last frame
   const followed = useRef<StormFollow | null>(null);
   // Which way the projectiles fly, for their pictures
@@ -3286,6 +3297,11 @@ export default function Field({
         sprays.current.sources.push(...pulsing.raised);
         const particles = scene.current.quality.particles;
         drawDirt(context, field, sprays.current.sources, blown, now, 1 / layout.scale, soft, particles);
+        // And those of the charges, out of the turret along the wedge
+        if (jets.current.seed !== seed) jets.current = { seed, sources: [], seen: new WeakSet() };
+        const jet = jets.current;
+        jet.sources = followCharges(jet.sources, jet.seen, action?.explosions ?? [], blown, now);
+        drawCharges(context, field, jet.sources, blown, now, 1 / layout.scale, soft, particles);
       }
       if (action) {
         drawBurns(context, action, field.terrain, field.height, now, hasCeiling(field), soft);
