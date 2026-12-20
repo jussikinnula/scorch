@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.143.0 – 2026-12-20
+
+### Added
+
+- Tanks, wrecks and trees cast a soft shadow on the ground under them, a little away from the light and following the slope, at the Balanced and Ultra graphics.
+
 ## 0.142.3 – 2026-12-20
 
 ### Fixed

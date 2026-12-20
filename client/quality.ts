@@ -24,6 +24,8 @@ export interface Quality {
   particles: number;
   /** Whether the dirt is lit by the shape of its surface (surfaceLight.ts), which a slow phone pays for when it is carved. */
   surfaceLight: boolean;
+  /** Whether the tanks, the wrecks and the trees cast a soft shadow on the dirt (contactShadows.ts), in each frame. */
+  shadows: boolean;
 }
 
 /** The qualities from the lightest to the finest. Ultra is the game as it was drawn before there was a choice. */
@@ -31,11 +33,27 @@ export const QUALITY_LEVELS: readonly QualityLevel[] = ["performance", "balanced
 
 export const QUALITIES: Record<QualityLevel, Quality> = {
   // About Full HD in all, which a 4K TV shows enlarged, and half the decorative particles
-  performance: { level: "performance", ratio: 1.5, megapixels: 2.1, least: 0.5, particles: 0.5, surfaceLight: false },
+  performance: {
+    level: "performance",
+    ratio: 1.5,
+    megapixels: 2.1,
+    least: 0.5,
+    particles: 0.5,
+    surfaceLight: false,
+    shadows: false
+  },
   // All of the look, but no more than two pixels to one of the page, which the eye does not tell from three on a
   // phone, and no more than 4K in all
-  balanced: { level: "balanced", ratio: 2, megapixels: 8.3, least: 1, particles: 1, surfaceLight: true },
-  ultra: { level: "ultra", ratio: Infinity, megapixels: Infinity, least: 1, particles: 1, surfaceLight: true }
+  balanced: { level: "balanced", ratio: 2, megapixels: 8.3, least: 1, particles: 1, surfaceLight: true, shadows: true },
+  ultra: {
+    level: "ultra",
+    ratio: Infinity,
+    megapixels: Infinity,
+    least: 1,
+    particles: 1,
+    surfaceLight: true,
+    shadows: true
+  }
 };
 
 export const QUALITY_KEY = "scorch.quality";
