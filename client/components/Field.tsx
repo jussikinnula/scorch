@@ -95,6 +95,7 @@ import { SnowLayer, snowOver } from "./snowLayer";
 import { windText } from "./Wind";
 import { drawTrees, followTrees, Grove, treeCasters } from "./trees";
 import { Caster, drawContactShadows, Shadow, SHADOW_LOOK, shadowOf } from "./contactShadows";
+import { drawMud, dryingTime, followMud, Mud, MUD_LOOK, MudLook, pourOf } from "./mud";
 import { useTreesShown } from "../treesSetting";
 import { Bubbles } from "../hooks/useBubbles";
 
@@ -540,6 +541,8 @@ interface Props {
   chooseOnLift?: boolean;
   /** The part of the field that is framed, asked for in each frame: what a close-up shows (issue 380). */
   frame?: () => FieldPart | null;
+  /** The look of the wet mud of Liquid Dirt, in place of the game's own, or null for none (a trial page). */
+  mud?: MudLook | null;
 }
 
 /**
@@ -2603,7 +2606,8 @@ export default function Field({
   closeUp,
   onLook,
   chooseOnLift = false,
-  frame
+  frame,
+  mud
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2628,6 +2632,10 @@ export default function Field({
   // The background with the blue specks of the rain of a storm on it, and the specks that are seen
   const wetted = useRef<WetLayer | null>(null);
   const specks = useRef<SpeckMemo>({ specks: [] });
+  // The wet mud of Liquid Dirt on the field, and how it looks (issue 459)
+  const mudded = useRef<Mud | null>(null);
+  const mudLook = useRef<MudLook | null>(MUD_LOOK);
+  mudLook.current = mud === undefined ? MUD_LOOK : mud;
   // How far the wind has blown the smoke and drifted the thin clouds in the last frame, and the smoke it blows
   const windFollowed = useRef<SkyWindFollow | null>(null);
   const smokes = useRef<{ seed: number; sources: SmokeSource[]; seen: WeakSet<object> }>({
@@ -3087,6 +3095,12 @@ export default function Field({
       // The trees of the land, behind the tanks (issue 386). They are followed also when they are not drawn, so that
       // turning them on shows them as they are
       grove.current = followTrees(grove.current, field, action, now);
+      // The wet mud of Liquid Dirt while it flows and dries, on the dirt under all that is on it (issue 459)
+      const look = mudLook.current;
+      mudded.current = look
+        ? followMud(mudded.current, field, pourOf(action?.shots ?? []), now, dryingTime(look, soft))
+        : null;
+      drawMud(context, mudded.current, field, look, now, soft, smoothedTop);
       // The soft shadows on the dirt under the tanks, the wrecks and the trees, under all of them (issue 465)
       if (scene.current.quality.shadows) {
         const casters = tankCasters(seen.tanks, (id) => {

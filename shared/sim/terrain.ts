@@ -18,7 +18,8 @@ export type Terrain = number[][];
 export const hasCeiling = (field: { scenery?: { sky: string } }) => field.scenery?.sky === "cavern";
 
 /** How many numbers of a column are its ceiling: the first pair when it hangs from the top of a field with a ceiling. */
-const ceilingOf = (column: number[], ceiling: boolean) => (ceiling && column.length >= 2 && column[0] === 0 ? 2 : 0);
+export const ceilingOf = (column: number[], ceiling: boolean) =>
+  ceiling && column.length >= 2 && column[0] === 0 ? 2 : 0;
 
 /**
  * The shape of the ground is a sum of waves: wide ones for the hills and the valleys, narrower ones

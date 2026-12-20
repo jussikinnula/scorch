@@ -188,6 +188,31 @@ export const SESSIONS: Session[] = [
     ]
   },
   {
+    name: "mud",
+    about: "Liquid Dirt poured by all ten at once, wet while it flows, and drying",
+    clock: DAY,
+    open: { seed: 7, settings: { sky: "plain" }, scenery: { seed: 4 }, wind: 0 },
+    scenes: [
+      {
+        name: "pour",
+        ms: 6000,
+        cmds: fire(
+          [0, "liquid-dirt", 70, 300],
+          [1, "liquid-dirt", 80, 350],
+          [2, "liquid-dirt", 100, 300],
+          [3, "liquid-dirt", 110, 350],
+          [4, "liquid-dirt", 75, 300],
+          [5, "liquid-dirt", 105, 300],
+          [6, "liquid-dirt", 85, 350],
+          [7, "liquid-dirt", 95, 350],
+          [8, "liquid-dirt", 120, 300],
+          [9, "liquid-dirt", 60, 300]
+        )
+      },
+      { name: "drying", ms: 6000 }
+    ]
+  },
+  {
     name: "dirt",
     about: "Ten Heavy Riot Bombs at once, then ten Riot Bombs, throwing up dust and dirt in a wind",
     clock: DAY,
