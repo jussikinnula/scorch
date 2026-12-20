@@ -5,7 +5,7 @@ description: Set up a tested working copy of Jussi's scorch game, run its checks
 
 # SCORCH workspace: setup, checks, delivery
 
-The repo is `jussikinnula/scorch` (single npm package, TypeScript, Node 22; `client/`, `server/`, `shared/`, `test/`, `docs/`, `tools/`). On Jussi's computer it is the connected folder `scorch` (`/Users/jussikinnula/dev/scorch`, `$HOME/mnt/scorch` in the device shell).
+The repo is `jussikinnula/scorch` (single npm package, TypeScript, Node 26; `client/`, `server/`, `shared/`, `test/`, `docs/`, `tools/`). On Jussi's computer it is the connected folder `scorch` (`/Users/jussikinnula/dev/scorch`, `$HOME/mnt/scorch` in the device shell).
 
 Read `AGENTS.md` in the repo first: it holds the rules of the code (checks, protocol version, browser-safe `server/rooms.ts`, versions and changelog). This skill covers what is specific to working from the cloud workspace.
 
