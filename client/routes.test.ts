@@ -73,6 +73,8 @@ describe("the routes", () => {
     expect(parseRoute("#/tank-sounds")).toEqual({ view: "home" });
     // Nor is the trial page of the weapons in flight (issue 374): their pictures are in the game
     expect(parseRoute("#/projectiles")).toEqual({ view: "home" });
+    // Nor is the trial page of the shields (issue 475): the bubbles of energy are in the game
+    expect(parseRoute("#/shields")).toEqual({ view: "home" });
     expect(parseRoute("#/online/old")).toEqual({ view: "home" });
     expect(parseRoute("#/changelog/1.0.0")).toEqual({ view: "home" });
     expect(parseRoute("#/reference/missile/more")).toEqual({ view: "home" });
