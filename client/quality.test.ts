@@ -16,13 +16,14 @@ import {
 } from "./quality";
 
 describe("the qualities of the graphics (issue 413)", () => {
-  it("go from the lightest to the finest, never with more pixels or particles at a lower one", () => {
+  it("go from the lightest to the finest, never with more pixels, particles or light at a lower one", () => {
     expect(QUALITY_LEVELS).toEqual(["performance", "balanced", "ultra"]);
     for (let i = 1; i < QUALITY_LEVELS.length; i++) {
       const [lower, higher] = [QUALITIES[QUALITY_LEVELS[i - 1]], QUALITIES[QUALITY_LEVELS[i]]];
       expect(lower.ratio).toBeLessThanOrEqual(higher.ratio);
       expect(lower.megapixels).toBeLessThanOrEqual(higher.megapixels);
       expect(lower.particles).toBeLessThanOrEqual(higher.particles);
+      expect(Number(lower.surfaceLight)).toBeLessThanOrEqual(Number(higher.surfaceLight));
     }
   });
 

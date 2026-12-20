@@ -15,6 +15,7 @@ The real Screen (hotseat) or Play (online phone) view of a production build, wit
 | `beams`  | start, beam3, funky, hidden                            | Three plasma beams at once, three Funky Bombs, a tab hidden for 20 s            |
 | `storm`  | start, dry, rain                                       | A storm, dry and in heavy rain                                                  |
 | `aurora` | start, quiet                                           | The pink aurora with shooting stars                                             |
+| `dirt`   | start, riot10, riot                                    | Ten Heavy Riot Bombs at once, then five Riot Bombs: dust and flying dirt        |
 | others   | start, quiet                                           | A quiet round under each sky                                                    |
 
 A screen is written `<screen>-<gpu|soft>[-<slowdown>][:<quality>]`:

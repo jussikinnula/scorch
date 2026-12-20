@@ -186,7 +186,12 @@ describe("the Auto Defense turn at the start of a round", () => {
   let afterTurn = () => {};
 
   /** Ann owns Auto Defense and Bob does not: the page of one of them, in the turn, and what it has sent. */
-  const turn = (mode: "online" | "hotseat", self: number, turns: RoomState["settings"]["turns"] = "classic") => {
+  const turn = (
+    mode: "online" | "hotseat",
+    self: number,
+    turns: RoomState["settings"]["turns"] = "classic",
+    more: Partial<React.ComponentProps<typeof Controller>> = {}
+  ) => {
     const listeners = new Set<(message: ServerMessage) => void>();
     const sent: ClientMessage[] = [];
     const api: Api = {
@@ -236,7 +241,7 @@ describe("the Auto Defense turn at the start of a round", () => {
       self === 0 ? { "auto-defense": 1, "contact-trigger": 1, battery: 1, shield: 2 } : { shield: 2 };
     render(
       <main>
-        <Controller api={api} room="test" online={mode === "online"} localPlayerKey="key" />
+        <Controller api={api} room="test" online={mode === "online"} localPlayerKey="key" {...more} />
       </main>
     );
     const tell = (message: ServerMessage) => listeners.forEach((listener) => listener(message));
@@ -251,6 +256,25 @@ describe("the Auto Defense turn at the start of a round", () => {
     });
     return sent;
   };
+
+  it("has the close-up of a tall phone in the room after the panel, where the page puts it (issues 368, 379)", () => {
+    const view = vi.fn(() => <p>The close-up</p>);
+    turn("online", 1, "classic", { closeUp: view });
+    const close = screen.getByText("The close-up").parentElement!;
+    expect(close).toHaveClass("online__close");
+    expect(close.closest("section")).toHaveClass("online--close-up");
+    // It is given the target of a guidance system to mark, as the field is
+    expect(view).toHaveBeenLastCalledWith(expect.objectContaining({ mark: null }));
+    // After the panel and before the keys of its pages in the page: index.css moves it between the field and the panel
+    expect(close.previousElementSibling).toHaveClass("bar");
+    expect(close.nextElementSibling).toHaveClass("bar__pages");
+  });
+
+  it("has no close-up where the page gives none", () => {
+    turn("online", 1);
+    expect(document.querySelector(".online__close")).toBeNull();
+    expect(document.querySelector("section")!.className).not.toMatch(/online--close/);
+  });
 
   it("lets the owner put up a shield on the phone of a hotseat game, and be done with the fire button", () => {
     const sent = turn("hotseat", 0);
@@ -915,6 +939,64 @@ describe("the two pages of the controls on a phone held sideways (#325)", () => 
     const list = container.querySelector<HTMLElement>(".online__result .standings")!;
     expect(list.style.getPropertyValue("--players")).toBe("2");
   });
+
+  it("has a thumb stick on the field on one's own turn, which aims as the buttons do and sends the same aim (#378)", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    const { container, turnOf, sent, tell } = round();
+    const stick = () => container.querySelector<HTMLElement>(".online__field .stick");
+    const angle = () => screen.getByRole("status", { name: "Angle" }).textContent;
+    const power = () => screen.getByRole("status", { name: "Power value" }).textContent;
+    expect(stick()).not.toBeNull();
+    // Not for a screen reader: the buttons do the same
+    expect(stick()).toHaveAttribute("aria-hidden", "true");
+    stick()!.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
+    // Pushed all the way to the left for a second the turret turns left, and the power stays
+    fireEvent.pointerDown(stick()!, { pointerId: 1, clientX: 0, clientY: 50 });
+    act(() => void vi.advanceTimersByTime(1000));
+    fireEvent.pointerUp(stick()!, { pointerId: 1 });
+    // From 60 degrees to the right over the top: to the left
+    expect(angle()).toContain("←");
+    expect(power()).toBe("500");
+    // Let go, the aim stays and nothing is fired
+    act(() => void vi.advanceTimersByTime(500));
+    const after = angle();
+    act(() => void vi.advanceTimersByTime(500));
+    expect(angle()).toBe(after);
+    expect(sent.some((message) => message.type === "fire")).toBe(false);
+    // The aim is sent as from the buttons, no more often than one in AIM_INTERVAL
+    const aims = sent.filter((message) => message.type === "aim");
+    expect(aims.length).toBeGreaterThan(1);
+    expect(aims.length).toBeLessThanOrEqual(1000 / 50 + 2);
+    // Pushed up it gives more power
+    fireEvent.pointerDown(stick()!, { pointerId: 2, clientX: 50, clientY: 0 });
+    act(() => void vi.advanceTimersByTime(300));
+    fireEvent.pointerUp(stick()!, { pointerId: 2 });
+    expect(Number(power())).toBeGreaterThan(500);
+    // Not on the turn of another, and not while a point of the field is chosen for a guidance system
+    turnOf(1);
+    expect(stick()).toBeNull();
+    turnOf(0);
+    expect(stick()).not.toBeNull();
+    tell({
+      type: "weapons",
+      selected: "missile",
+      counts: { missile: 5, "ballistic-guidance": 1 },
+      parachutes: { deployed: true, threshold: 5 }
+    });
+    fireEvent.change(screen.getByRole("combobox", { name: "Guidance" }), { target: { value: "ballistic-guidance" } });
+    expect(stick()).toBeNull();
+  });
+
+  it("has no thumb stick once it is turned off in the menu of the game", () => {
+    onTestFinished(() => window.localStorage.clear());
+    const { container } = round();
+    fireEvent.click(screen.getByRole("button", { name: "System menu" }));
+    fireEvent.click(screen.getByRole("button", { name: "Thumb stick on" }));
+    expect(container.querySelector(".stick")).toBeNull();
+    cleanup();
+    expect(round().container.querySelector(".stick")).toBeNull();
+  });
 });
 
 describe("the name of the player in the bar of a round (#344)", () => {
@@ -1036,7 +1118,12 @@ describe("the controls when something comes in between (#337, #354)", () => {
   });
 
   /** Ann in a round against Bob, on her own turn at first, with a connection that can be lost. */
-  const round = (mode: "online" | "hotseat", change: Partial<RoomState> = {}) => {
+  const round = (
+    mode: "online" | "hotseat",
+    change: Partial<RoomState> = {},
+    playerKey = "key",
+    counts: Record<string, number> = { missile: 5, shield: 1, "horz-guidance": 1, "contact-trigger": 2, fuel: 10 }
+  ) => {
     const listeners = new Set<(message: ServerMessage) => void>();
     const sent: ClientMessage[] = [];
     const line = { open: true };
@@ -1053,7 +1140,7 @@ describe("the controls when something comes in between (#337, #354)", () => {
         api={{ connected, mismatch: null, send, subscribe }}
         room="test"
         online={mode === "online"}
-        localPlayerKey="key"
+        localPlayerKey={playerKey}
       />
     );
     const tell = (message: ServerMessage) => act(() => listeners.forEach((listener) => listener(message)));
@@ -1079,13 +1166,13 @@ describe("the controls when something comes in between (#337, #354)", () => {
       ...change
     };
     const { rerender } = render(page(true));
-    tell({ type: "joined", room: "test", id: 0, playerKey: "key" });
+    tell({ type: "joined", room: "test", id: 0, playerKey });
     tell({ type: "room", state });
     tell({ type: "aim", id: 0, angle: 60, power: 500 });
     tell({
       type: "weapons",
       selected: "missile",
-      counts: { missile: 5, shield: 1, "horz-guidance": 1, "contact-trigger": 2, fuel: 10 },
+      counts,
       parachutes: { deployed: true, threshold: 5 }
     });
     return {
@@ -1171,6 +1258,68 @@ describe("the controls when something comes in between (#337, #354)", () => {
       expect(fired()).toEqual([{ type: "fire", guidance: "horz-guidance", target: 1, contact: true }]);
       expect(guidance()).toHaveValue("");
       expect(screen.getByRole("button", { name: /^Contact/ })).toHaveAttribute("aria-pressed", "false");
+    });
+
+    it(`keeps what was chosen when the page is loaded again in the round, on one's own turn and another's (${mode})`, () => {
+      for (const turn of [
+        { player: 0, time: 30000 },
+        { player: 1, time: 30000 }
+      ]) {
+        round(mode, { turn });
+        const guidance = () => screen.getByRole("combobox", { name: "Guidance" });
+        fireEvent.change(guidance(), { target: { value: "horz-guidance" } });
+        press(/^Contact/);
+        const targeted = screen.queryByRole("combobox", { name: "Target" });
+        if (targeted) fireEvent.change(targeted, { target: { value: "1" } });
+        else if (screen.queryByRole("group", { name: "Target" })) press("Bob");
+        // The page is loaded again: a new one, with nothing in its memory
+        cleanup();
+        const { fired, room } = round(mode, { turn });
+        expect(guidance()).toHaveValue("horz-guidance");
+        expect(screen.getByRole("button", { name: /^Contact/ })).toHaveAttribute("aria-pressed", "true");
+        room({ turn: { player: 0, time: 30000 } });
+        press("Fire");
+        expect(fired()).toEqual([{ type: "fire", guidance: "horz-guidance", target: 1, contact: true }]);
+        // What was fired is not chosen again by another load
+        cleanup();
+        round(mode, { turn });
+        expect(guidance()).toHaveValue("");
+        cleanup();
+      }
+    });
+
+    it(`does not bring back what was chosen in another round or another game (${mode})`, () => {
+      round(mode);
+      fireEvent.change(screen.getByRole("combobox", { name: "Guidance" }), { target: { value: "horz-guidance" } });
+      press(/^Contact/);
+      cleanup();
+      // The next round
+      round(mode, { round: 2 });
+      expect(screen.getByRole("combobox", { name: "Guidance" })).toHaveValue("");
+      expect(screen.getByRole("button", { name: /^Contact/ })).toHaveAttribute("aria-pressed", "false");
+      cleanup();
+      // The same round of another game, with another key: and the shop before it forgets the choices too
+      round(mode);
+      fireEvent.change(screen.getByRole("combobox", { name: "Guidance" }), { target: { value: "horz-guidance" } });
+      cleanup();
+      round(mode, {}, "another key");
+      expect(screen.getByRole("combobox", { name: "Guidance" })).toHaveValue("");
+      cleanup();
+      const { room } = round(mode);
+      fireEvent.change(screen.getByRole("combobox", { name: "Guidance" }), { target: { value: "horz-guidance" } });
+      room({ phase: "shop", turn: null, shop: { time: 60000, ready: [] } });
+      cleanup();
+      round(mode);
+      expect(screen.getByRole("combobox", { name: "Guidance" })).toHaveValue("");
+    });
+
+    it(`does not bring back a guidance system that is used up meanwhile (${mode})`, () => {
+      round(mode);
+      fireEvent.change(screen.getByRole("combobox", { name: "Guidance" }), { target: { value: "horz-guidance" } });
+      cleanup();
+      round(mode, {}, "key", { missile: 5, "contact-trigger": 2, fuel: 10 });
+      expect(screen.queryByRole("combobox", { name: "Guidance" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Fire" })).toBeEnabled();
     });
 
     it(`does not fire with the second tap of a double tap on Done (${mode})`, () => {

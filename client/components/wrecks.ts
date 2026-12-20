@@ -399,7 +399,7 @@ export const isWreck = (one: Dead | undefined, now: number) =>
  * height, when they are out and until when it smokes: dark and thick while it burns, and then thinner and thinner.
  */
 const FIRE = { high: 15, full: 4, out: 11, smokes: 22, thick: 0.75 };
-type Fire = typeof FIRE;
+export type Fire = typeof FIRE;
 
 /** How much of its full height the fire of a wreck has, from 0 to 1, so many seconds after the tank blew up. */
 export const flameLevel = (seconds: number, fire = FIRE) =>
@@ -416,7 +416,7 @@ export function smokeLevel(seconds: number, fire = FIRE) {
 const CAUGHT: Fire = { high: 9, full: 5, out: 6, smokes: 6, thick: 0.5 };
 
 /** Where the tongues of a fire stand, from -0.5 to 0.5 of what burns, and how large each is. */
-type Tongue = { at: number; size: number };
+export type Tongue = { at: number; size: number };
 /** The large flames come up behind a wreck, so that the wreck is seen against them, and a few small ones lick over it. */
 const BEHIND: Tongue[] = [
   { at: -0.24, size: 0.75 },
@@ -433,7 +433,7 @@ const HATCH: Tongue[] = [
 ];
 
 /** Draws flames that stand on something this wide, with the middle of their foot at (x, y). */
-function drawFire(
+export function drawFire(
   context: CanvasRenderingContext2D,
   tongues: readonly Tongue[],
   x: number,
@@ -468,7 +468,7 @@ const glows = new Map<number, HTMLCanvasElement>();
  * Draws the light of a fire around it. The picture is as large as it is drawn, and laid on whole pixels: to scale one for
  * each wreck in every frame is what costs the most at 4K without a GPU.
  */
-function drawFireGlow(context: CanvasRenderingContext2D, x: number, y: number, radius: number, level: number) {
+export function drawFireGlow(context: CanvasRenderingContext2D, x: number, y: number, radius: number, level: number) {
   const before = context.getTransform();
   const size = Math.round(2 * radius * before.a);
   let glow = glows.get(size);
@@ -510,8 +510,11 @@ export function sootColor(sky: Sky) {
   return [40, 37, 36].map((part, i) => Math.round(part * Math.min(1.35, LIGHT[sky][i]))) as Rgb;
 }
 
-/** Draws the smoke that rises from (x, y): each puff is as thick as the fire was when it left. */
-function drawSoot(
+/**
+ * Draws the smoke that rises from (x, y): each puff is as thick as the fire was when it left. `share` is the part of
+ * the puffs that is drawn, for a smaller fire (a burning tree, issue 386).
+ */
+export function drawSoot(
   context: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -520,13 +523,14 @@ function drawSoot(
   id: number,
   wind: number,
   color: Rgb,
-  soft: boolean
+  soft: boolean,
+  share = 1
 ) {
   if (seconds > fire.smokes + PUFF_LIFE) return;
   const list = puffPictures(color);
   if (list.length === 0) return;
   context.imageSmoothingEnabled = true;
-  const count = soft ? 5 : PUFFS;
+  const count = Math.max(2, Math.round((soft ? 5 : PUFFS) * share));
   const life = soft ? PUFF_LIFE * 2 : PUFF_LIFE;
   for (let i = 0; i < count; i++) {
     const round = seconds / life + i / count;
