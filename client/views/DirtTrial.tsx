@@ -75,14 +75,27 @@ const SHOTS: { key: string; id: string; name: string; group: Group; steps: Step[
     group: "disrupter",
     steps: [{ by: "you", fire: "earth-disrupter", angle: 90, power: 300 }]
   },
-  { key: "6", id: "dirt-clod", name: "Dirt Clod", group: "ball", steps: [{ by: "you", fire: "dirt-clod", off: 0.85 }] },
-  { key: "7", id: "dirt-ball", name: "Dirt Ball", group: "ball", steps: [{ by: "you", fire: "dirt-ball", off: 0.85 }] },
+  // The balls go up steeply, over the hills between, and land on the target, where the splash is in the open
+  {
+    key: "6",
+    id: "dirt-clod",
+    name: "Dirt Clod",
+    group: "ball",
+    steps: [{ by: "you", fire: "dirt-clod", angle: 65, off: 0.97 }]
+  },
+  {
+    key: "7",
+    id: "dirt-ball",
+    name: "Dirt Ball",
+    group: "ball",
+    steps: [{ by: "you", fire: "dirt-ball", angle: 65, off: 0.97 }]
+  },
   {
     key: "8",
     id: "ton-of-dirt",
     name: "Ton of Dirt",
     group: "ball",
-    steps: [{ by: "you", fire: "ton-of-dirt", off: 0.95 }]
+    steps: [{ by: "you", fire: "ton-of-dirt", angle: 65, off: 0.97 }]
   },
   {
     key: "9",

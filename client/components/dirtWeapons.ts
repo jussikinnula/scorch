@@ -62,22 +62,22 @@ export interface DirtLook {
 
 export const DIGGER_LOOKS: readonly { name: string; look: DiggerLook | null }[] = [
   { name: "0 · Now", look: null },
-  { name: "1 · Jet", look: { bursts: 1, gap: 0, spread: 0.28, dust: 0.45, power: 1 } },
-  { name: "2 · Drill", look: { bursts: 4, gap: 45, spread: 0.32, dust: 0.6, power: 0.9 } },
-  { name: "3 · Spout", look: { bursts: 2, gap: 70, spread: 0.6, dust: 1, power: 1.25 } }
+  { name: "1 · Jet", look: { bursts: 1, gap: 0, spread: 0.25, dust: 0.6, power: 1.4 } },
+  { name: "2 · Drill", look: { bursts: 6, gap: 70, spread: 0.3, dust: 0.8, power: 1.2 } },
+  { name: "3 · Spout", look: { bursts: 3, gap: 90, spread: 0.6, dust: 1, power: 1.7 } }
 ];
 
 export const DISRUPTER_LOOKS: readonly { name: string; look: DisrupterLook | null }[] = [
   { name: "0 · Now", look: null },
-  { name: "1 · Ripple", look: { crest: true, shake: false, dust: 0.8 } },
-  { name: "2 · Shudder", look: { crest: true, shake: true, dust: 0.8 } },
-  { name: "3 · Dust wave", look: { crest: false, shake: false, dust: 1.2 } }
+  { name: "1 · Ripple", look: { crest: true, shake: false, dust: 0.7 } },
+  { name: "2 · Shudder", look: { crest: true, shake: true, dust: 0.7 } },
+  { name: "3 · Dust wave", look: { crest: false, shake: false, dust: 1.6 } }
 ];
 
 export const BALL_LOOKS: readonly { name: string; look: BallLook | null }[] = [
   { name: "0 · Now", look: null },
-  { name: "1 · Splash", look: { power: 0.6, spread: 1.45, dust: 0.6 } },
-  { name: "2 · Dusty", look: { power: 0.3, spread: 1.7, dust: 1.1 } }
+  { name: "1 · Splash", look: { power: 1.1, spread: 1.4, dust: 0.9 } },
+  { name: "2 · Dusty", look: { power: 0.6, spread: 1.75, dust: 1.4 } }
 ];
 
 /** The looks that the game draws. */
@@ -178,17 +178,17 @@ export interface Pulse {
 
 /** How the pulse of an Earth Disrupter runs. Our own values. */
 export const PULSE = {
-  /** How fast it runs along the field, in units of the field a second: across a whole field in under a second. */
-  speed: 1500,
+  /** How fast it runs along the field, in units of the field a second: out to the ends of a field in a second or two. */
+  speed: 700,
   /** How far apart it raises dust, in units of the field. */
   step: 56,
   /** How long the crest along the top of the dirt is, behind its front, in units of the field. */
-  crest: 150,
+  crest: 220,
   /** How long it is seen, in milliseconds: once it has reached the ends, the crest fades. */
-  fade: 450,
+  fade: 700,
   /** How long the field shudders, in milliseconds, and how far at most, in pixels of the screen. */
-  shake: 420,
-  shudder: 2,
+  shake: 650,
+  shudder: 3.5,
   /** How fast it shudders, a second. Slow enough not to flicker. */
   rate: 11
 };
@@ -203,7 +203,18 @@ function pulseDust(
   const y = groundAt(field.terrain, x, field.height, hasCeiling(field));
   if (y >= field.height) return null;
   return source(
-    { x, y, size: 28, direction: -Math.PI / 2, spread: 0.6, strength: 0.32, rim: 0, dust: look.dust, salt: 457 },
+    {
+      x,
+      y,
+      // More dust is larger puffs, thrown higher, as well as more of them
+      size: 20 + 15 * look.dust,
+      direction: -Math.PI / 2,
+      spread: 0.6,
+      strength: 0.2 + 0.25 * look.dust,
+      rim: 0,
+      dust: look.dust,
+      salt: 457
+    },
     at
   );
 }
@@ -311,7 +322,7 @@ export function drawPulses(
   if (soft || pulses.length === 0) return;
   const every = 4;
   const row = field.height / 440;
-  const width = Math.max(pixel * 2, row * 3);
+  const width = Math.max(pixel * 3, row * 4);
   const [red, green, blue] = dustColor(field.scenery);
   // Paler than the dust, under the light of the middle of the field
   const gain = lightAt(field.scenery?.sky ?? "plain", 0.5);
