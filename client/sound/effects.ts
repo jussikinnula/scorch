@@ -57,7 +57,7 @@ const ECHOES: readonly (readonly [number, number])[] = [
  * as before against the music and the other effects, within about 2 dB (measured after the limiter: the
  * loudest 0.4 s of each, against the sounds they replaced, from a Baby Missile to a Nuke).
  */
-const EXPLOSION_LEVEL = 0.64;
+export const EXPLOSION_LEVEL = 0.64;
 const NUKE_LEVEL = 0.88;
 /**
  * How bright an explosion can be, as a share of the pitch of its noise: an octave or more apart from one explosion to
@@ -193,13 +193,79 @@ function hold(param: AudioParam, at: number) {
  * where the last part ends, and all of the sound is let go when that part has stopped. So the echoes, which
  * feed back into the sound, never ring on or keep the nodes alive.
  */
-interface Voice {
+export interface Voice {
   input: GainNode;
   made(part: AudioScheduledSourceNode | undefined, end: number): void;
+  /** A node of the sound that is not a source, let go with the rest of it. */
+  keep(node: AudioNode): void;
   done(): void;
 }
 
-function voice(
+/** A pitch of a sound that moves, and when it is there, in seconds from the start of the sound. */
+export interface Pitch {
+  pitch: number;
+  at: number;
+}
+
+/** What a sound of the trial of issue 236 is made with. */
+export interface TrialKit {
+  context: AudioContext;
+  /** Where the sound goes: the panner of its place, or the effects. */
+  out: AudioNode;
+  /** When the sound starts, on the clock of the sound. */
+  now: number;
+  /** A second of white noise. */
+  noise: AudioBuffer;
+}
+
+/**
+ * Other sounds for an explosion, the bang of a nuclear weapon and the tones of a Funky Bomb, to choose from on a
+ * hidden trial page (issue 236). Each is made when the sound of now would be, for as long, and on the same pitches;
+ * what is not given is as now. Null in the game.
+ */
+export interface SoundTrial {
+  /** In place of all of explode(). */
+  explode?(kit: TrialKit, radius: number): void;
+  /**
+   * In place of the crack of nuke(), into its voice; the growl and the roar come as now. It may give a node for the
+   * growl and the roar to go through, to change how they come in.
+   *
+   * @param size From 0 for a Baby Nuke to 1 for the largest.
+   * @param time How long the explosion is shown, in seconds.
+   */
+  nukeBang?(kit: TrialKit, sound: Voice, size: number, time: number): AudioNode | void;
+  /** In place of the square wave of chirp(): the pitches it slides between, one after another. */
+  chirp?(kit: TrialKit, path: readonly Pitch[], time: number): void;
+  /** In place of the square wave of funkyBall(): the pitches it jumps to. The thump and the puff stay. */
+  funkyBall?(kit: TrialKit, hops: readonly Pitch[], time: number): void;
+}
+
+/**
+ * The pitches of the chirp of a thrown bomb: from the first, each slides to the next. Up fast, down to a dip between
+ * two sweeps, and all the way down at the end of the last.
+ */
+export function chirpPath(time: number, sweeps: number): Pitch[] {
+  const count = Math.max(1, Math.round(sweeps));
+  const path: Pitch[] = [{ pitch: CHIRP_LOW, at: 0 }];
+  for (let sweep = 0; sweep < count; sweep++) {
+    const from = (time * sweep) / count;
+    const part = time / count;
+    path.push({ pitch: CHIRP_HIGH, at: from + part * 0.6 });
+    path.push({ pitch: sweep === count - 1 ? CHIRP_LOW : CHIRP_DIP, at: from + part });
+  }
+  return path;
+}
+
+/** The pitches a ball of a Funky Bomb jumps to, any from low to high, each held a little longer than the one before. */
+export function ballHops(time: number): Pitch[] {
+  const hops: Pitch[] = [];
+  for (let moment = 0; moment < time; moment += 0.004 + 0.022 * (moment / time)) {
+    hops.push({ pitch: BALL_LOW + (BALL_HIGH - BALL_LOW) * Math.random(), at: moment });
+  }
+  return hops;
+}
+
+export function voice(
   context: AudioContext,
   out: AudioNode,
   level: number,
@@ -229,6 +295,9 @@ function voice(
     made(part, end) {
       if (part && (!last || end >= last.end)) last = { part, end };
     },
+    keep(node) {
+      nodes.push(node);
+    },
     done() {
       if (!last) return release();
       for (const loop of loops) loop.gain.setValueAtTime(0, last.end);
@@ -240,6 +309,9 @@ function voice(
 export class Effects {
   /** @param bus The master bus of the device (mixer.ts), which the effects go through. Without it they go to the speakers. */
   constructor(private readonly bus?: () => Bus | null) {}
+
+  /** Other sounds to try in place of some of these (issue 236): set only on the hidden trial page. */
+  trial: SoundTrial | null = null;
 
   private enabled = false;
   private context: AudioContext | null = null;
@@ -698,6 +770,7 @@ export class Effects {
     if (!audio) return;
     const { context, out } = audio;
     const now = context.currentTime;
+    if (this.trial?.explode && this.noise) return this.trial.explode({ context, out, now, noise: this.noise }, radius);
     const size = Math.min(1, Math.max(0, (radius - 10) / 140));
     this.blast = {
       bright: drawApart(BLAST_BRIGHT.length, this.blast?.bright ?? null, BRIGHT_APART),
@@ -736,9 +809,11 @@ export class Effects {
     const now = context.currentTime;
     const size = Math.min(1, Math.max(0, (radius - 60) / 100));
     const sound = voice(context, out, NUKE_LEVEL, true);
-    const input = sound.input;
+    let input: AudioNode = sound.input;
     // The crack of the flash
-    sound.made(this.crack(context, input, now, 0.12, 1, 3000), now + 0.12);
+    if (this.trial?.nukeBang && this.noise) {
+      input = this.trial.nukeBang({ context, out, now, noise: this.noise }, sound, size, time) ?? input;
+    } else sound.made(this.crack(context, input, now, 0.12, 1, 3000), now + 0.12);
     sound.made(this.growl(context, input, 62 - 14 * size, now + 0.03, time, 0.6), now + 0.03 + time);
     // The roar: noise that grows dull slowly, over a tone that sinks below hearing
     const roar = time * 1.3;
@@ -761,18 +836,14 @@ export class Effects {
     if (!audio || time <= 0) return;
     const { context, out } = audio;
     const now = context.currentTime;
-    const count = Math.max(1, Math.round(sweeps));
+    const path = chirpPath(time, sweeps);
+    if (this.trial?.chirp && this.noise) return this.trial.chirp({ context, out, now, noise: this.noise }, path, time);
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     oscillator.type = "square";
-    oscillator.frequency.setValueAtTime(CHIRP_LOW, now);
-    for (let sweep = 0; sweep < count; sweep++) {
-      const from = now + (time * sweep) / count;
-      const part = time / count;
-      // Up fast, down to a dip between two sweeps, and all the way down at the end of the last
-      oscillator.frequency.exponentialRampToValueAtTime(CHIRP_HIGH, from + part * 0.6);
-      oscillator.frequency.exponentialRampToValueAtTime(sweep === count - 1 ? CHIRP_LOW : CHIRP_DIP, from + part);
-    }
+    const [first, ...rest] = path;
+    oscillator.frequency.setValueAtTime(first.pitch, now + first.at);
+    for (const { pitch, at } of rest) oscillator.frequency.exponentialRampToValueAtTime(pitch, now + at);
     gain.gain.setValueAtTime(0.09, now);
     gain.gain.setValueAtTime(0.09, now + time);
     gain.gain.linearRampToValueAtTime(0, now + time + 0.005);
@@ -793,18 +864,20 @@ export class Effects {
     if (!audio || time <= 0) return;
     const { context, out } = audio;
     const now = context.currentTime;
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    oscillator.type = "square";
-    for (let moment = 0; moment < time; moment += 0.004 + 0.022 * (moment / time)) {
-      oscillator.frequency.setValueAtTime(BALL_LOW + (BALL_HIGH - BALL_LOW) * Math.random(), now + moment);
+    const hops = ballHops(time);
+    if (this.trial?.funkyBall && this.noise) this.trial.funkyBall({ context, out, now, noise: this.noise }, hops, time);
+    else {
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = "square";
+      for (const { pitch, at } of hops) oscillator.frequency.setValueAtTime(pitch, now + at);
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.setValueAtTime(0.09, now + time);
+      gain.gain.linearRampToValueAtTime(0, now + time + 0.005);
+      oscillator.connect(gain).connect(out);
+      oscillator.start(now);
+      oscillator.stop(now + time + 0.02);
     }
-    gain.gain.setValueAtTime(0.09, now);
-    gain.gain.setValueAtTime(0.09, now + time);
-    gain.gain.linearRampToValueAtTime(0, now + time + 0.005);
-    oscillator.connect(gain).connect(out);
-    oscillator.start(now);
-    oscillator.stop(now + time + 0.02);
     // Under the tones, which are as measured, a soft thump and a puff of air, which are our own (issue 300)
     this.tone(context, out, "sine", 240, 70, now, time + 0.16, 0.26, { held: time * 0.4 });
     this.body(context, out, 900, 0.8, now, time + 0.14, 0.4, 350, 0.01);

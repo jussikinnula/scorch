@@ -582,6 +582,54 @@ describe("the sound effects", () => {
     expect(to).toEqual([17000, 8000, 17000, 8000, 17000, 1500]);
   });
 
+  it("let a trial of other sounds stand in for an explosion, a bang, a chirp and a ball, on the same timing (issue 236)", () => {
+    const effects = new Effects();
+    effects.setEnabled(true);
+    const trial = {
+      explode: vi.fn(),
+      nukeBang: vi.fn((kit: { context: AudioContext }) => kit.context.createBiquadFilter()),
+      chirp: vi.fn(),
+      funkyBall: vi.fn()
+    };
+    effects.trial = trial;
+    effects.explode(40);
+    expect(trial.explode).toHaveBeenCalledWith(expect.objectContaining({ now: 10 }), 40);
+    // Nothing of the explosion of now is made
+    expect(FakeContext.sources).toHaveLength(0);
+    expect(FakeContext.oscillators).toHaveLength(0);
+
+    // The bang of a nuclear weapon is the trial's, and the growl and the roar go through the node it gives
+    effects.nuke(80, 1.6);
+    expect(trial.nukeBang).toHaveBeenCalledWith(expect.objectContaining({ now: 10 }), expect.anything(), 0.2, 1.6);
+    expect(filtersOf("highpass")).toHaveLength(0);
+    const through = trial.nukeBang.mock.results[0].value as unknown as FakeNode;
+    const growl = FakeContext.oscillators.find((made) => made.type === "square")!;
+    expect(stopsAt(growl)).toBeCloseTo(10 + 0.03 + 1.6 + 0.02);
+    const growlFilter = growl.connect.mock.results[0].value as FakeNode;
+    const growlGain = growlFilter.connect.mock.results[0].value as FakeNode;
+    expect(growlGain.connect).toHaveBeenCalledWith(through);
+
+    // A chirp gets the pitches of now at their moments, and a ball its hops; the thump and the puff of a ball stay
+    FakeContext.oscillators = [];
+    effects.chirp(0.09, 3);
+    expect(FakeContext.oscillators).toHaveLength(0);
+    const [, path, time] = trial.chirp.mock.calls[0] as unknown as [unknown, { pitch: number; at: number }[], number];
+    expect(time).toBe(0.09);
+    expect(path.map(({ pitch }) => pitch)).toEqual([1500, 17000, 8000, 17000, 8000, 17000, 1500]);
+    expect(path[path.length - 1].at).toBeCloseTo(0.09);
+    effects.funkyBall(1);
+    const [, hops] = trial.funkyBall.mock.calls[0] as unknown as [unknown, { pitch: number; at: number }[]];
+    expect(hops[0].at).toBe(0);
+    expect(hops[hops.length - 1].at).toBeLessThan(1);
+    expect(FakeContext.oscillators.map((made) => made.type)).toEqual(["sine"]);
+
+    // Without a trial, the sounds of now
+    effects.trial = null;
+    FakeContext.oscillators = [];
+    effects.chirp(0.09, 3);
+    expect(FakeContext.oscillators[0].type).toBe("square");
+  });
+
   it("switch a shield on and let it collapse, the lower the stronger it is, and be done with it (issue 300)", () => {
     expect(shieldPitch(100)).toBe(1);
     const effects = new Effects();
