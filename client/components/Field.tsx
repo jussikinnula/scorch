@@ -40,6 +40,7 @@ import { findWeapon, WeaponKind } from "../../shared/weapons";
 import { playerColor } from "../colors";
 import { Allowance, drawBarrels, drawTankBody } from "../tankPaint";
 import { dentCount, dentsOf, drawDents, drawTankSmoke, smokeLevel } from "./damage";
+import { drawLandGlow, GLOW_LOOK, GlowLook, glowLights, glowShown } from "./landGlow";
 import { drawFlash, Flash, followFlash } from "./nukeFlash";
 import { drawFlames, LINGER } from "./flames";
 import { materialPicture } from "./materialPicture";
@@ -539,6 +540,8 @@ interface Props {
   chooseOnLift?: boolean;
   /** The part of the field that is framed, asked for in each frame: what a close-up shows (issue 380). */
   frame?: () => FieldPart | null;
+  /** The look of the light of fires on the land at night in place of the game's, or null for none (a trial page). */
+  glow?: GlowLook | null;
 }
 
 /**
@@ -2589,9 +2592,12 @@ export default function Field({
   closeUp,
   onLook,
   chooseOnLift = false,
-  frame
+  frame,
+  glow = GLOW_LOOK
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const glowLook = useRef(glow);
+  glowLook.current = glow;
   const background = useRef<{
     of: number[][];
     /** The burnt dirt, the scenery and where the field is on the canvas, as they were when this was drawn. */
@@ -3035,6 +3041,23 @@ export default function Field({
       // The flash of a nuke lights the sky and the ground under what is on them, much softer when less motion is asked for
       flashed.current = followFlash(flashed.current, action?.explosions ?? [], now);
       drawFlash(context, flashed.current, now, field, !!still?.matches, layout);
+      // The light of explosions and fires on the shape of the land at night, where the land is lit by its shape
+      if (glowLook.current && glowShown(field.scenery?.sky, scene.current.quality)) {
+        const wrecks = field.tanks.flatMap((tank) => {
+          const one = dead.current.tanks.get(tank.id);
+          return one ? [{ tank, one }] : [];
+        });
+        const lights = glowLights(
+          action ?? noAction(),
+          wrecks,
+          field.terrain,
+          now,
+          field.scale ?? "normal",
+          flashed.current,
+          soft
+        );
+        drawLandGlow(context, field, lights, glowLook.current);
+      }
       if (snow) {
         const dense = scene.current.ratio;
         drawFlakes(

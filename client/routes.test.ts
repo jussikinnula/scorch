@@ -19,6 +19,7 @@ describe("the routes", () => {
     expect(parseRoute("#/settings")).toEqual({ view: "settings" });
     expect(parseRoute("#/privacy")).toEqual({ view: "privacy" });
     expect(parseRoute("#/symbols")).toEqual({ view: "symbols" });
+    expect(parseRoute("#/glow")).toEqual({ view: "glow" });
     expect(parseRoute("#/screen/abc")).toEqual({ view: "screen", room: "abc" });
     expect(parseRoute("#/play/abc")).toEqual({ view: "play", room: "abc" });
     expect(parseRoute("#/controller/abc")).toEqual({ view: "controller", room: "abc" });
@@ -100,7 +101,8 @@ describe("the routes", () => {
       { view: "play", room: "abc" },
       { view: "controller", room: "abc" },
       { view: "join", token: "xyz" },
-      { view: "watch", token: "xyz" }
+      { view: "watch", token: "xyz" },
+      { view: "glow" }
     ];
     for (const route of routes) expect(parseRoute(toHash(route))).toEqual(route);
   });

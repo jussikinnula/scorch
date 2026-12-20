@@ -572,6 +572,12 @@ function fireNow(one: Dead, now: number) {
   return { fire: FIRE, seconds: (now - one.blew) / 1000, caught: false };
 }
 
+/** How brightly a wreck burns now, from 0 to 1, as its flames are drawn: for their light on the land (landGlow.ts). */
+export function wreckFire(one: Dead, now: number) {
+  const burning = fireNow(one, now);
+  return burning ? flameLevel(burning.seconds, burning.fire) * (burning.caught ? 0.6 : 1) : 0;
+}
+
 /**
  * Draws what is behind the tanks: the smoke of the wrecks, so that the barrels, bars and names of the others stay over
  * it, and the flames that come up behind each wreck.
