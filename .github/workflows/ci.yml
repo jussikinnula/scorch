@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version-file: .node-version
       - run: npm ci
       # Every pull request raises the version, so that two builds of main never have the same one
       - name: The version is newer than in the base branch

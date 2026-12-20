@@ -228,7 +228,7 @@ An authoritative Node server owns the state of each room and runs the simulation
 
 The skeleton follows the structure and the tools of sirad-web-app, so that both projects work the same way:
 
-- One npm package, TypeScript everywhere, Node 22.
+- One npm package, TypeScript everywhere, Node 26 (the version is in `.node-version`).
 - The server: Express and `ws`, a WebSocket API at `/ws`, a health check at `/health`, the allowed origins in `ALLOWED_ORIGINS`. It is run with `ts-node`, without a separate build.
 - The browser: Vite + React for the user interfaces (lobby, shop, controller), Canvas 2D for drawing the playing field. WebGL is not needed for these graphics.
 - The connection: the `ApiConnection` of sirad-web-app as it is (reconnects with a growing delay, ping/pong).

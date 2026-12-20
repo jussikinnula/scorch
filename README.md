@@ -32,7 +32,7 @@ Weapons on the front page is a reference of every weapon and accessory, grouped 
 
 ## Running it
 
-It needs Node 22 and npm 10 (the exact version is in `.node-version`).
+It needs Node 26 and npm 11 (the exact version is in `.node-version`, which fnm, Render and the workflows all read; `.nvmrc` has the same for nvm).
 
 ```
 npm ci
