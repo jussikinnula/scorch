@@ -2,7 +2,20 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { FieldState, Scenery, TankState } from "../../shared/protocol";
 import { noAction } from "./Field";
-import { FLORA, followTrees, Grove, landOf, leanOf, plantTrees, SHAPES, siteTrees, Tree, TREE_FIRE } from "./trees";
+import {
+  FLORA,
+  followTrees,
+  Grove,
+  landOf,
+  leanOf,
+  plantTrees,
+  SHAPES,
+  siteTrees,
+  Tree,
+  treeCasters,
+  TREE_FIRE,
+  TreeNow
+} from "./trees";
 
 const WIDTH = 1280;
 const HEIGHT = 720;
@@ -299,5 +312,38 @@ describe("how a tree moves", () => {
     const green = leanOf(one, 100, 0, true);
     one.charred = true;
     expect(leanOf(one, 100, 0, true)).toBeLessThan(green);
+  });
+});
+
+describe("the soft shadows of the trees (issue 465)", () => {
+  const tree: Tree = { index: 0, x: 300, kind: "oak", size: 1, flip: 1, seed: 1, rank: 0.1 };
+  const now = (state: TreeNow["state"], more: Partial<TreeNow> = {}): TreeNow => ({
+    tree,
+    base: GROUND,
+    state,
+    charred: false,
+    fireAt: null,
+    shookAt: null,
+    shake: 0,
+    flying: null,
+    buried: 0,
+    ...more
+  });
+  const grove = (...trees: TreeNow[]): Grove => ({ seed: 1, since: 0, trees, seen: new WeakSet() });
+
+  it("are cast by the trees that stand, and lower by a stump, at their foot", () => {
+    const [standing, stump] = treeCasters(grove(now("standing"), now("snapped")), 1);
+    expect(standing).toMatchObject({ x: 300, y: GROUND, high: SHAPES.oak.high });
+    expect(standing.half).toBeLessThan(SHAPES.oak.half);
+    expect(stump.high).toBeLessThan(standing.high);
+  });
+
+  it("are not cast by a tree that is gone, buried, flying or not drawn at a lower quality", () => {
+    expect(treeCasters(grove(now("gone"), now("standing", { buried: 3 })), 1)).toEqual([]);
+    expect(treeCasters(grove(now("standing", { flying: { at: 0, whole: true, vx: 0, vy: 0, spin: 0 } })), 1)).toEqual(
+      []
+    );
+    expect(treeCasters(grove(now("standing", { tree: { ...tree, rank: 0.9 } })), 0)).toEqual([]);
+    expect(treeCasters(null, 1)).toEqual([]);
   });
 });

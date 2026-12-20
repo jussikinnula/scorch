@@ -301,10 +301,11 @@ export function useFieldView(api: Api, room: string) {
       const fired = [...action.current.previous, ...action.current.shots]
         .reverse()
         .find((shot) => shot.weapon === weapon);
-      const hits = blastHits({ x, y, radius, weapon }, fieldNow.current?.tanks ?? [], fired?.owner);
+      const hits = blastHits({ x, y, radius, weapon }, fieldNow.current?.tanks ?? [], fired?.owner, last);
       // Where the tank is that it hits
       const hit = hits.x === undefined ? at : placeAt(hits.x);
-      if (hits.damage > 0) effects.tankHit(hits.damage, hit);
+      // Only a tank that the projectile struck clangs, as loud as the energy it takes (issue 474)
+      if (hits.direct) effects.tankHit(hits.direct.damage, placeAt(hits.direct.x));
       if (hits.shield) effects.shieldHit(hit);
     } else if (message.type === "terrain") {
       const { changes, tanks, parachutes = [] } = message;
