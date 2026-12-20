@@ -93,7 +93,8 @@ import { drawSnowClouds, hasSnowClouds, SNOW_CLOUD_DEPTH, SnowClouds } from "./s
 import { drawFlakes, snowsIn, snowWeather, WeatherAgo } from "./snowfall";
 import { SnowLayer, snowOver } from "./snowLayer";
 import { windText } from "./Wind";
-import { drawTrees, followTrees, Grove } from "./trees";
+import { drawTrees, followTrees, Grove, treeCasters } from "./trees";
+import { Caster, drawContactShadows, Shadow, SHADOW_LOOK, shadowOf, ShadowLook } from "./contactShadows";
 import { useTreesShown } from "../treesSetting";
 import { Bubbles } from "../hooks/useBubbles";
 
@@ -539,6 +540,11 @@ interface Props {
   chooseOnLift?: boolean;
   /** The part of the field that is framed, asked for in each frame: what a close-up shows (issue 380). */
   frame?: () => FieldPart | null;
+  /**
+   * How the soft shadows under the tanks, the wrecks and the trees look, on their trial page (issue 465): drawn at
+   * every quality. Without it, the look of the game, at the qualities that have them.
+   */
+  shadows?: ShadowLook;
 }
 
 /**
@@ -2417,6 +2423,19 @@ export function drainTanks(
 /** How much lower than the ground it stands on a tank is drawn at most, in pixels. Our own value. */
 export const SINK_MOST = TANK_HEIGHT / 2;
 
+/** How tall a wreck is against a tank, for its shadow: what is left of it lies low. */
+const WRECK_HIGH = 0.6;
+
+/** What of the tanks casts a soft shadow on the dirt (contactShadows.ts): each tank and wreck where it is drawn. */
+export function tankCasters(tanks: readonly TankState[], wrecked: (id: number) => boolean): Caster[] {
+  return tanks.map((tank) => ({
+    x: tank.x,
+    y: tank.y,
+    half: widthOf(tank) / 2,
+    high: TANK_HEIGHT * (wrecked(tank.id) ? WRECK_HIGH : 1)
+  }));
+}
+
 /**
  * The tanks where they are drawn on uneven ground. A tank stands on the highest ground under it, and
  * drawn there it seems to hover over the lower side, so it is drawn down on the lowest ground under
@@ -2589,7 +2608,8 @@ export default function Field({
   closeUp,
   onLook,
   chooseOnLift = false,
-  frame
+  frame,
+  shadows
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2682,7 +2702,8 @@ export default function Field({
     choice,
     trees,
     closeUp,
-    frame
+    frame,
+    shadows
   });
   scene.current = {
     field,
@@ -2705,7 +2726,8 @@ export default function Field({
     choice,
     trees,
     closeUp,
-    frame
+    frame,
+    shadows
   };
   // The point a close-up showed last, which it keeps while it is told none
   const nearAt = useRef<FieldPoint | null>(null);
@@ -3073,6 +3095,20 @@ export default function Field({
       // The trees of the land, behind the tanks (issue 386). They are followed also when they are not drawn, so that
       // turning them on shows them as they are
       grove.current = followTrees(grove.current, field, action, now);
+      // The soft shadows on the dirt under the tanks, the wrecks and the trees, under all of them (issue 465)
+      const look = scene.current.shadows ?? (scene.current.quality.shadows ? SHADOW_LOOK : null);
+      if (look && look.strength > 0) {
+        const casters = tankCasters(seen.tanks, (id) => {
+          const one = dead.current.tanks.get(id);
+          return one !== undefined && isWreck(one, now);
+        });
+        if (scene.current.trees) casters.push(...treeCasters(grove.current, scene.current.quality.particles));
+        const sky = field.scenery?.sky ?? "plain";
+        const shadows = casters
+          .map((caster) => shadowOf(caster, field.terrain, field.height, sky, look))
+          .filter((shadow): shadow is Shadow => shadow !== null);
+        drawContactShadows(context, shadows, field.terrain);
+      }
       if (scene.current.trees)
         drawTrees(context, grove.current, field, blown.wind, now, soft, scene.current.quality.particles);
       // The smoke of the tanks that are hurt, under them, so that their barrels and names stay over it (issue 289)
