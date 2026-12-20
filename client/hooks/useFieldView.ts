@@ -5,7 +5,7 @@ import { EXPLOSION_GROWTH, explosionTime, isFunkyLast } from "../../shared/sim/s
 import { TANK_HEIGHT } from "../../shared/sim/field";
 import { hasCeiling } from "../../shared/sim/terrain";
 import { findWeapon } from "../../shared/weapons";
-import { dropPartTraces, eraseTraces, extendPartTrace, noAction, Trace } from "../components/Field";
+import { Action, dropPartTraces, eraseTraces, extendPartTrace, noAction, Trace } from "../components/Field";
 import { struckBy } from "../components/electric";
 import { effects, soundSettings } from "../sound/sound";
 import { meanPlace, placeOf } from "../sound/stereo";
@@ -33,6 +33,7 @@ import {
 import { followThrown, newThrower, Thrower, throwerOf, throwerOfBlast, withoutEnded } from "./funkyBombs";
 import { Api, useApiMessages } from "./useApiConnection";
 import { useBubbles } from "./useBubbles";
+import { raysFrom } from "../components/deathSparks";
 
 /** How many columns of dirt that falls, or how large a ball of dirt in pixels, is heard as a lot of dirt. */
 const DIRT_MOST = 150;
@@ -48,6 +49,8 @@ export function useFieldView(api: Api, room: string) {
   const { bubbles, say, clear } = useBubbles();
   // The projectiles and the explosions move too fast to go through the state of the view
   const action = useRef(noAction());
+  /** The explosions told since the last changes of the terrain: those of the sparks of a tank are read from them. */
+  const sinceTerrain = useRef<Action["explosions"]>([]);
   const [flying, setFlying] = useState(0);
   /** The result of the round that just ended, while it is shown. */
   const [result, setResult] = useState<{ round: number; winner: number | null; team?: number } | null>(null);
@@ -97,6 +100,7 @@ export function useFieldView(api: Api, room: string) {
       tracesNow.current = message.state.settings.traces;
       if (message.state.round !== roundNow.current || (message.state.round === 0 && fieldNow.current)) {
         action.current = noAction();
+        sinceTerrain.current = [];
         throwers.current = [];
         wentOff.current = 0;
         deaths.current.clear();
@@ -242,7 +246,10 @@ export function useFieldView(api: Api, room: string) {
       action.current.burns = [...burns, { id, x, depths, weapon, at: performance.now() }];
     } else if (message.type === "explode") {
       const { x, y, radius, weapon, part } = message;
-      action.current.explosions.push({ x, y, radius, weapon, part, at: performance.now() });
+      const explosion = { x, y, radius, weapon, part, at: performance.now() };
+      action.current.explosions.push(explosion);
+      // A tank may be going up in sparks: the rays of them come with the changes of the terrain right after this
+      sinceTerrain.current.push(explosion);
       // The trace of a thrown bomb ends where the bomb went off: it was last told a moment before that
       if (part !== undefined) {
         // A bomb of a Funky Bomb: its arc is known from where it was thrown to here
@@ -309,6 +316,17 @@ export function useFieldView(api: Api, room: string) {
       if (hits.shield) effects.shieldHit(hit);
     } else if (message.type === "terrain") {
       const { changes, tanks, parachutes = [] } = message;
+      // A tank that goes up in sparks is drawn as its sparks along the rays of holes they burn (deathSparks.ts)
+      for (const explosion of sinceTerrain.current) {
+        const rays = raysFrom(explosion, changes);
+        if (rays.length === 0) continue;
+        explosion.sparks = true;
+        action.current.sparks = [
+          ...(action.current.sparks ?? []),
+          { x: explosion.x, y: explosion.y, at: explosion.at, rays }
+        ];
+      }
+      sinceTerrain.current = [];
       // A tank whose parachute opened is drawn coming down under it, to where it now is
       for (const id of parachutes) {
         const tank = tanks.find((candidate) => candidate.id === id);

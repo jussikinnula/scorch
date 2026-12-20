@@ -236,5 +236,12 @@ export const SESSIONS: Session[] = [
       },
       { name: "hidden", ms: 4000, hidden: 20000 }
     ]
+  },
+  {
+    name: "sparks",
+    about: "Four tanks go up in sparks one after another, at night (issue 461)",
+    clock: NIGHT,
+    open: { seed: 7, settings: { sky: "stars" }, scenery: { seed: 1 }, wind: 0 },
+    scenes: [{ name: "sparks4", ms: 6000, cmds: [{ t: "blow", ids: [1, 3, 6, 8], spread: 1800, kind: "sparks" }] }]
   }
 ];

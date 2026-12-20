@@ -16,6 +16,7 @@ The real Screen (hotseat) or Play (online phone) view of a production build, wit
 | `storm`  | start, dry, rain                                       | A storm, dry and in heavy rain                                                  |
 | `aurora` | start, quiet                                           | The pink aurora with shooting stars                                             |
 | `dirt`   | start, riot10, riot                                    | Ten Heavy Riot Bombs at once, then five Riot Bombs: dust and flying dirt        |
+| `sparks` | start, sparks4                                         | Four tanks go up in sparks one after another, at night                          |
 | others   | start, quiet                                           | A quiet round under each sky                                                    |
 
 A screen is written `<screen>-<gpu|soft>[-<slowdown>][:<quality>]`:
