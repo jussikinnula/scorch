@@ -19,6 +19,8 @@ describe("the routes", () => {
     expect(parseRoute("#/settings")).toEqual({ view: "settings" });
     expect(parseRoute("#/privacy")).toEqual({ view: "privacy" });
     expect(parseRoute("#/symbols")).toEqual({ view: "symbols" });
+    expect(parseRoute("#/shields")).toEqual({ view: "shields" });
+    expect(parseRoute("#/shields/x")).toEqual({ view: "home" });
     expect(parseRoute("#/screen/abc")).toEqual({ view: "screen", room: "abc" });
     expect(parseRoute("#/play/abc")).toEqual({ view: "play", room: "abc" });
     expect(parseRoute("#/controller/abc")).toEqual({ view: "controller", room: "abc" });
@@ -92,6 +94,7 @@ describe("the routes", () => {
       { view: "solo" },
       { view: "tutorial" },
       { view: "changelog" },
+      { view: "shields" },
       { view: "reference" },
       { view: "reference", item: "missile" },
       { view: "settings" },

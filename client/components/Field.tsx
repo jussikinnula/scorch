@@ -96,6 +96,7 @@ import { windText } from "./Wind";
 import { drawTrees, followTrees, Grove } from "./trees";
 import { useTreesShown } from "../treesSetting";
 import { Bubbles } from "../hooks/useBubbles";
+import { ShieldStage } from "./shieldTrial";
 
 /**
  * What moves on the field faster than the rest of it is redrawn: the projectiles and the explosions.
@@ -539,6 +540,13 @@ interface Props {
   chooseOnLift?: boolean;
   /** The part of the field that is framed, asked for in each frame: what a close-up shows (issue 380). */
   frame?: () => FieldPart | null;
+  /** A trial of the looks of the shields (issue 475, the page #/shields): it draws each shield in place of the game. */
+  shields?: ShieldTrial;
+}
+
+/** Draws each shield on the trial page of the shields, in place of the ring and the bars of the game. */
+export interface ShieldTrial {
+  draw: (context: CanvasRenderingContext2D, stage: ShieldStage) => void;
 }
 
 /**
@@ -1648,7 +1656,8 @@ function drawTanks(
   dead?: ReadonlyMap<number, Dead>,
   cloth?: { seen: Parachutes; wind: number; soft: boolean },
   texts?: SmallTexts | null,
-  bare = false
+  bare = false,
+  trial?: { shields: ShieldTrial; pixel: number; soft: boolean }
 ) {
   const growth = texts?.growth ?? 1;
   /**
@@ -1682,7 +1691,20 @@ function drawTanks(
     // leaves the turret out for the fall, but a barrel that goes and comes back is a flicker (issue 312, our own)
     drawBarrels(context, type, tank.x, tank.y, tank.angle, color);
 
-    if (tank.shield > 0) {
+    if (trial) {
+      const look = shieldLook(tank);
+      trial.shields.draw(context, {
+        tank,
+        look,
+        ring: look.shape === "ring" ? shieldRing(tank, look, field.terrain) : null,
+        bars: look.shape === "bars" ? deflectorBars(tank) : null,
+        terrain: field.terrain,
+        height: field.height,
+        sky: field.scenery?.sky,
+        pixel: trial.pixel,
+        soft: trial.soft
+      });
+    } else if (tank.shield > 0) {
       // White when whole, and the darker the less of it is left, as in the original
       const look = shieldLook(tank);
       const shade = shieldShade(tank.shield, tank.shieldMax) / 255;
@@ -2589,7 +2611,8 @@ export default function Field({
   closeUp,
   onLook,
   chooseOnLift = false,
-  frame
+  frame,
+  shields
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2682,7 +2705,8 @@ export default function Field({
     choice,
     trees,
     closeUp,
-    frame
+    frame,
+    shields
   });
   scene.current = {
     field,
@@ -2705,7 +2729,8 @@ export default function Field({
     choice,
     trees,
     closeUp,
-    frame
+    frame,
+    shields
   };
   // The point a close-up showed last, which it keeps while it is told none
   const nearAt = useRef<FieldPoint | null>(null);
@@ -2796,7 +2821,7 @@ export default function Field({
     let frame = 0;
     let lastAction: Action | undefined;
     const draw = () => {
-      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast } =
+      const { field, players, bubbles, action, turn, ready, wind, walls, width, height, mark, teams, cast, shields } =
         scene.current;
       const layout = layoutOf(field, !!(boxed && landscape?.matches));
       if (action !== lastAction) {
@@ -3145,7 +3170,8 @@ export default function Field({
         gone.tanks,
         cloth,
         texts,
-        layout.near
+        layout.near,
+        shields ? { shields, pixel: 1 / layout.scale, soft } : undefined
       );
       if (newSnow.current) {
         for (const tank of seen.tanks) {
