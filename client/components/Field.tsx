@@ -85,6 +85,7 @@ import { auto, canvasRatio, Quality, QualityChoice, qualityOf, useQuality } from
 import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
 import { drawSmokes, followSmoke, hasBlownSmoke, smokeColor, SmokeSource } from "./smoke";
 import { DirtSource, drawDirt, followDirt, prepareDust, spraysDirt } from "./dirtSpray";
+import { CHARGE_LOOK, CHARGE_LOOKS, ChargeSource, drawCharges, followCharges, isCharge, Wedge } from "./chargeJets";
 import { followSkyWind, SkyWindFollow } from "./skyWind";
 import { drawCases, drawProjectile, Flights, followFlights, isPictured, noFlights, pictureSize } from "./projectiles";
 import { drawParachute, followParachutes, noParachutes, PARACHUTE_HEIGHT, Parachutes, poseOf } from "./parachute";
@@ -125,9 +126,19 @@ export interface Action {
   at: number;
   /**
    * The explosions that went off. One that is a tank going up in sparks is marked so (sparks), and drawn as its sparks
-   * are, and not as the ball of its weapon (deathSparks.ts).
+   * are, and not as the ball of its weapon (deathSparks.ts). One of a charge has the wedge it cleared or threw, once
+   * that is told (chargeJets.ts).
    */
-  explosions: { x: number; y: number; radius: number; weapon: string; part?: number; at: number; sparks?: boolean }[];
+  explosions: {
+    x: number;
+    y: number;
+    radius: number;
+    weapon: string;
+    part?: number;
+    at: number;
+    sparks?: boolean;
+    wedge?: Wedge;
+  }[];
   /** The tanks that go up in sparks, with the rays the sparks fly along (deathSparks.ts). */
   sparks?: SparkBurst[];
   /** The beams that are shown right now: from where to where, and since when. */
@@ -561,6 +572,8 @@ interface Props {
   chooseOnLift?: boolean;
   /** The part of the field that is framed, asked for in each frame: what a close-up shows (issue 380). */
   frame?: () => FieldPart | null;
+  /** Which look of CHARGE_LOOKS the charges are drawn in, in place of the one of the game: the trial page (issue 454). */
+  chargeLook?: number;
 }
 
 /**
@@ -2285,7 +2298,7 @@ function drawAction(
   soft = false,
   smoke = true,
   sky?: Sky,
-  seen?: { flights: Flights; tanks: TankState[]; cssPixel: number }
+  seen?: { flights: Flights; tanks: TankState[]; cssPixel: number; jets?: boolean }
 ) {
   const shots = placeShots(action, now);
   // The weapons are drawn as what they are by the Bomb Icon (projectiles.ts), and else as a dot
@@ -2358,8 +2371,9 @@ function drawAction(
   );
   for (const explosion of action.explosions) {
     // The riot bombs are dust and flying dirt, drawn with those of the others (dirtSpray.ts), and a tank that goes up
-    // in sparks is its sparks (deathSparks.ts)
+    // in sparks is its sparks (deathSparks.ts), and a charge is a jet along its wedge (chargeJets.ts)
     if (!showsExplosion(explosion.weapon) || spraysDirt(explosion.weapon) || explosion.sparks) continue;
+    if (seen?.jets && isCharge(explosion.weapon)) continue;
     // The plain explosions, the nukes and the Funky Bomb (blasts.ts); the others are a ball of fire, as before
     if (drawBlast(context, explosion, now, scale ?? "normal", pixel, soft, smoke, smokeColor(sky), seen?.tanks))
       continue;
@@ -2612,7 +2626,8 @@ export default function Field({
   closeUp,
   onLook,
   chooseOnLift = false,
-  frame
+  frame,
+  chargeLook = CHARGE_LOOK
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2648,6 +2663,12 @@ export default function Field({
   });
   // The dust and the flying dirt of the riot bombs (issue 384)
   const sprays = useRef<{ seed: number; sources: DirtSource[]; seen: WeakSet<object> }>({
+    seed: -1,
+    sources: [],
+    seen: new WeakSet()
+  });
+  // The jets of dust and dirt of the charges (issue 454)
+  const jets = useRef<{ seed: number; sources: ChargeSource[]; seen: WeakSet<object> }>({
     seed: -1,
     sources: [],
     seen: new WeakSet()
@@ -3246,6 +3267,12 @@ export default function Field({
         );
         const particles = scene.current.quality.particles;
         drawDirt(context, field, sprays.current.sources, blown, now, 1 / layout.scale, soft, particles);
+        // And those of the charges, out of the turret along the wedge
+        if (jets.current.seed !== seed) jets.current = { seed, sources: [], seen: new WeakSet() };
+        const look = CHARGE_LOOKS[chargeLook] ?? CHARGE_LOOKS[CHARGE_LOOK];
+        const jet = jets.current;
+        jet.sources = followCharges(jet.sources, jet.seen, action?.explosions ?? [], blown, now);
+        drawCharges(context, field, jet.sources, look, blown, now, 1 / layout.scale, soft, particles);
       }
       if (action) {
         drawBurns(context, action, field.terrain, field.height, now, hasCeiling(field), soft);
@@ -3274,7 +3301,8 @@ export default function Field({
           {
             flights: flights.current,
             tanks: field.tanks,
-            cssPixel: ratio / layout.scale
+            cssPixel: ratio / layout.scale,
+            jets: !(CHARGE_LOOKS[chargeLook] ?? CHARGE_LOOKS[CHARGE_LOOK]).ball
           }
         );
       }

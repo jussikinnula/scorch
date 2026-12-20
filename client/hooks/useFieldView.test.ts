@@ -238,6 +238,35 @@ describe("useFieldView", () => {
     expect(heard.shieldHit).toHaveBeenCalledTimes(1);
   });
 
+  it("reads the wedge of a charge from the changes of the terrain told after it (issue 454)", () => {
+    let receive: (message: ServerMessage) => void = () => {};
+    const api: Api = {
+      connected: true,
+      mismatch: null,
+      send: () => true,
+      subscribe: (listener) => {
+        receive = listener;
+        return () => {};
+      }
+    };
+    const field = createField([0, 1], () => 0.5, 0, "none");
+    const [first] = field.tanks;
+    const { result } = renderHook(() => useFieldView(api, "test"));
+    act(() => receive({ type: "explode", x: first.x, y: first.y - 20, radius: 8, weapon: "riot-charge" }));
+    const [charge] = result.current.action.explosions;
+    expect(charge.wedge).toBeUndefined();
+    // Circles that grow along the way up and to the right, as the simulation carves them
+    const changes = [0, 1, 2].map((i) => ({
+      op: "carve" as const,
+      x: first.x + i * 20,
+      y: first.y - 20 - i * 20,
+      r: 8 + i * 6
+    }));
+    act(() => receive({ type: "terrain", changes, tanks: field.tanks }));
+    expect(charge.wedge).toMatchObject({ x: first.x, y: first.y - 20, dirt: false });
+    expect(charge.wedge?.direction).toBeCloseTo(-Math.PI / 4);
+  });
+
   it("hears the clang of a tank only when the projectile strikes it, not when it lands beside it (issue 474)", () => {
     let receive: (message: ServerMessage) => void = () => {};
     const api: Api = {
