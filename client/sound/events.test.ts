@@ -11,6 +11,7 @@ import {
   SPEED_PER_POWER,
   stepShots
 } from "../../shared/sim/shots";
+import { TANK_HEIGHT } from "../../shared/sim/field";
 import { SCORCH_REACH } from "../../shared/sim/terrain";
 import { WEAPONS } from "../../shared/weapons";
 import {
@@ -222,6 +223,80 @@ describe("the sounds of the field", () => {
         }
       }
     }
+  });
+
+  it("tell a tank that the projectile struck from one that the blast only reaches, as the simulation has it (issue 474)", () => {
+    const slopes = [0, 0.6, -1.2];
+    const tops = { x: 600, ground: 500 };
+    let struck = 0;
+    let beside = 0;
+    for (const weapon of ["missile", "nuke"]) {
+      for (const slope of slopes) {
+        for (const shield of [{}, { shield: 20, shieldMax: 100, repels: 1.6 }]) {
+          // From above at and beside the tank, and level at its side
+          const drops = [-40, -15, -14, -8, 0, 9, 14, 15, 20, 40].map((dx) => ({ dx, up: 200, vx: 0, vy: 300 }));
+          const level = [0, 5, 11].map((up) => ({ dx: -80, up, vx: 900, vy: 0 }));
+          for (const { dx, up, vx, vy } of [...drops, ...level]) {
+            const ground = (x: number) => Math.round(tops.ground - slope * (x - tops.x));
+            const field: FieldState = {
+              width: 1280,
+              height: 720,
+              // A hill under the tank, so that a shot from the side meets it and not the ground on the way
+              terrain: Array.from({ length: 1280 }, (_, x) => [Math.abs(x - tops.x) < 40 ? ground(x) : 700, 720]),
+              tanks: [tank(0, { x: 100, y: 700 }), tank(1, { x: tops.x, y: ground(tops.x), width: 28, ...shield })],
+              wind: 0,
+              walls: "none"
+            };
+            let shots: Shot[] = [{ id: 1, owner: 0, weapon, x: tops.x + dx, y: ground(tops.x) - up, vx, vy }];
+            for (let step = 0; step < 1000 && shots.length > 0; step++) {
+              const before = field.tanks.map((each) => ({ ...each }));
+              // The same step with tanks that nothing can strike, their shields as they are: an explosion that is not
+              // there too was where a tank stopped the shot
+              const without = {
+                ...field,
+                terrain: field.terrain.map((column) => [...column]),
+                tanks: before.map((each) => ({ ...each, width: -1 }))
+              };
+              const alone = stepShots(without, structuredClone(shots));
+              const next = stepShots(field, shots);
+              shots = next.shots.filter((shot) => !shot.death && !shot.landing);
+              for (const event of next.events) {
+                if (event.event !== "explode") continue;
+                // On a slope there is dirt on the tank too, where the uphill side of the tank is in the ground: there
+                // the simulation stops the shot at the tank, before the dirt (hitsTank), and both go off there
+                const target = before[1];
+                const onBody =
+                  Math.abs(event.x - target.x) <= 14 && event.y <= target.y && event.y >= target.y - TANK_HEIGHT;
+                const truth =
+                  onBody ||
+                  !alone.events.some(
+                    (other) => other.event === "explode" && other.x === event.x && other.y === event.y
+                  );
+                const told = blastHits(event, before, 0);
+                expect(told.direct !== undefined, `${weapon}, ${slope}, ${dx}, ${up}`).toBe(truth);
+                if (truth) {
+                  struck++;
+                  // As loud as the energy it takes from the tank
+                  expect(told.direct).toEqual({ damage: told.damage, x: tops.x });
+                } else beside++;
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(struck).toBeGreaterThan(20);
+    expect(beside).toBeGreaterThan(20);
+  });
+
+  it("tell no struck tank by the charges of a Sandhog, which dig their way to it (issue 474)", () => {
+    const at = { x: 300, y: 395, radius: 30 };
+    expect(blastHits({ ...at, weapon: "missile" }, [tank(0)]).direct).toEqual({ damage: expect.any(Number), x: 300 });
+    expect(blastHits({ ...at, weapon: "sandhog" }, [tank(0)]).damage).toBeGreaterThan(0);
+    expect(blastHits({ ...at, weapon: "sandhog" }, [tank(0)]).direct).toBeUndefined();
+    // A roller goes off on the ground under a tank that it reaches, which on a slope is lower than the tank
+    expect(blastHits({ ...at, y: 408, weapon: "roller" }, [tank(0)]).direct).toBeDefined();
+    expect(blastHits({ ...at, y: 408, weapon: "missile" }, [tank(0)]).direct).toBeUndefined();
   });
 
   it("tell of no hit by what only digs, throws dirt or burns, nor of a tank that is a wreck", () => {

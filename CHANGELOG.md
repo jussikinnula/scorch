@@ -18,6 +18,12 @@ Version 1.0.0 is the game with the core of the original Scorched Earth done. Unt
 
 - On a laptop or desktop the bar of a round stays one row again: Fuel and Shield are shown as their icons, and a long name or weapon is shortened with "…" only when the row is full.
 
+## 0.142.2 – 2026-12-20
+
+### Fixed
+
+- A tank clangs of metal only when a shot hits it, no longer when a shot only lands near it.
+
 ## 0.142.1 – 2026-12-20
 
 ### Fixed
