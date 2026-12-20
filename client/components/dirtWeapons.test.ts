@@ -11,7 +11,11 @@ import {
   dirtOfWeapon,
   DISRUPTER_LOOKS,
   drawnAsDirt,
+  Fall,
+  followHoles,
   followPulses,
+  Hole,
+  HOLE_REACH,
   outOfGround,
   PULSE,
   shakeOf
@@ -45,27 +49,64 @@ describe("the dirt weapons (issues 456 to 458)", () => {
     expect(BALL_LOOKS[DIRT_LOOK.ball].look).not.toBeNull();
   });
 
-  it("draws a digger as a jet of dirt out of its hole, and not as a ball", () => {
-    const field = makeField();
-    const one = explosion("heavy-digger");
+  /** The dust of a digger or a sandhog that went in at an explosion, once dirt has fallen over it at a time. */
+  const dustOf = (one: Explosion & { dirt?: boolean }, field = makeField(), when = at + 500) => {
     const made = dirtOfWeapon(one, field, looks);
-    expect(one.dirt).toBe(true);
-    expect(made.pulse).toBeNull();
-    expect(made.sources.length).toBeGreaterThan(0);
-    for (const { spray } of made.sources) {
-      // Up out of flat ground, narrow
-      expect(spray.direction).toBeCloseTo(-Math.PI / 2, 5);
-      expect(spray.spread).toBeLessThan(0.7);
-      expect(spray.x).toBe(one.x);
+    return followHoles([made.hole!], [{ at: when, columns: [one.x + 30, one.x + 31] }], field).sources;
+  };
+
+  it("draws a digger and a sandhog as a jet of dirt out of their hole when the dirt over them falls, not as a ball", () => {
+    const field = makeField();
+    for (const weapon of ["heavy-digger", "sandhog"]) {
+      const one = explosion(weapon, 2);
+      const made = dirtOfWeapon(one, field, looks);
+      expect(one.dirt).toBe(true);
+      expect(made.pulse).toBeNull();
+      // Nothing when it digs
+      expect(made.sources).toEqual([]);
+      expect(made.hole).toMatchObject({ x: one.x, y: one.y, weapon });
+      // Nor when dirt falls elsewhere, or fell before it came
+      const far: Fall = { at: at + 500, columns: [one.x + HOLE_REACH + 1] };
+      const before: Fall = { at: at - 1, columns: [one.x] };
+      expect(followHoles([made.hole!], [far, before], field)).toEqual({ holes: [made.hole], sources: [] });
+      // But when it falls over its tunnels, from then on, and the hole is done
+      const fall: Fall = { at: at + 500, columns: [one.x - 50, one.x + 80] };
+      const opened = followHoles([made.hole!], [fall], field);
+      expect(opened.holes).toEqual([]);
+      expect(opened.sources.length).toBeGreaterThan(0);
+      expect(opened.sources[0].start).toBe(at + 500);
+      for (const { spray, start } of opened.sources) {
+        // Up out of flat ground, narrow
+        expect(spray.direction).toBeCloseTo(-Math.PI / 2, 5);
+        expect(spray.spread).toBeLessThan(0.7);
+        expect(spray.x).toBe(one.x);
+        expect(start).toBeGreaterThanOrEqual(at + 500);
+      }
+      const pieces = flyingDirt(opened.sources[0].spray, 0.2, 1, () => false, new Map());
+      expect(pieces.length).toBeGreaterThan(0);
+      for (const piece of pieces) expect(piece.y).toBeLessThan(one.y);
     }
-    const pieces = flyingDirt(made.sources[0].spray, 0.2, 1, () => false, new Map());
-    expect(pieces.length).toBeGreaterThan(0);
-    for (const piece of pieces) expect(piece.y).toBeLessThan(one.y);
+  });
+
+  it("throws the dust of a hole from the ground as it is after the dirt fell", () => {
+    const field = makeField();
+    const one = explosion("digger");
+    const made = dirtOfWeapon(one, field, looks);
+    field.terrain[one.x] = [540, 720];
+    const [first] = followHoles([made.hole!], [{ at: at + 300, columns: [one.x] }], field).sources;
+    expect(first.spray.y).toBe(540);
+  });
+
+  it("draws the charges of a sandhog as before: only where it goes in is its hole", () => {
+    const field = makeField();
+    const charge = explosion("sandhog", 24);
+    expect(dirtOfWeapon(charge, field, looks)).toEqual({ sources: [], pulse: null });
+    expect("dirt" in charge).toBe(false);
+    expect(drawnAsDirt("sandhog", looks)).toBe(false);
   });
 
   it("throws more for a Heavy Digger than for a Baby Digger", () => {
-    const field = makeField();
-    const size = (weapon: string) => dirtOfWeapon(explosion(weapon), field, looks).sources[0].spray;
+    const size = (weapon: string) => dustOf(explosion(weapon))[0].spray;
     expect(size("heavy-digger").size).toBeGreaterThan(size("baby-digger").size);
     expect(size("heavy-digger").strength).toBeGreaterThan(size("baby-digger").strength);
   });
@@ -79,12 +120,12 @@ describe("the dirt weapons (issues 456 to 458)", () => {
 
   it("keeps the ball of a digger and of the Disrupter with the look as it was", () => {
     const field = makeField();
-    for (const weapon of ["digger", "earth-disrupter"]) {
-      const one = explosion(weapon);
+    for (const weapon of ["digger", "earth-disrupter", "sandhog"]) {
+      const one = explosion(weapon, 2);
       expect(dirtOfWeapon(one, field, now)).toEqual({ sources: [], pulse: null });
       expect("dirt" in one).toBe(false);
       expect(drawnAsDirt(weapon, now)).toBe(false);
-      expect(drawnAsDirt(weapon, looks)).toBe(true);
+      expect(drawnAsDirt(weapon, looks)).toBe(weapon !== "sandhog");
     }
   });
 
@@ -165,8 +206,15 @@ describe("the dirt weapons (issues 456 to 458)", () => {
 
   it("throws no dirt and fewer, still puffs with less motion asked for", () => {
     const field = makeField();
-    for (const weapon of ["heavy-digger", "ton-of-dirt", "earth-disrupter"]) {
-      for (const { spray } of dirtOfWeapon(explosion(weapon, 60), field, looks).sources) {
+    const sprays = [
+      ...dustOf(explosion("heavy-digger")),
+      ...["ton-of-dirt", "earth-disrupter"].flatMap(
+        (weapon) => dirtOfWeapon(explosion(weapon, 60), field, looks).sources
+      )
+    ];
+    expect(sprays.length).toBeGreaterThan(2);
+    {
+      for (const { spray } of sprays) {
         expect(flyingDirt(spray, 0.3, 1, () => false, new Map(), { soft: true })).toEqual([]);
         const soft = dustPuffs(spray, 0.5, 0, 1, true);
         expect(soft.length).toBeLessThanOrEqual(dustPuffs(spray, 0.5, 0, 1, false).length);
@@ -177,16 +225,15 @@ describe("the dirt weapons (issues 456 to 458)", () => {
   it("is followed with the dust of the riot bombs, and the same on every screen", () => {
     const field = makeField();
     const explosions = [explosion("digger"), explosion("dirt-ball", 35, 700)];
-    const follow = (look: typeof looks) =>
-      followDirt(
-        [],
-        new WeakSet(),
-        structuredClone(explosions),
-        "normal",
-        { blown: 0 },
-        at,
-        (one) => dirtOfWeapon(one, field, look).sources
-      );
+    const follow = (look: typeof looks) => {
+      const holes: Hole[] = [];
+      const followed = followDirt([], new WeakSet(), structuredClone(explosions), "normal", { blown: 0 }, at, (one) => {
+        const made = dirtOfWeapon(one, field, look);
+        if (made.hole) holes.push(made.hole);
+        return made.sources;
+      });
+      return [...followed, ...followHoles(holes, [{ at: at + 200, columns: [400] }], field).sources];
+    };
     const a = follow(looks);
     expect(a.map(({ spray }) => spray)).toEqual(follow(looks).map(({ spray }) => spray));
     expect(a.length).toBeGreaterThan(1);

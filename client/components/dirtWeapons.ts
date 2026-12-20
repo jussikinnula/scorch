@@ -4,7 +4,9 @@
  * nothing around it (docs/ORIGINAL.md, "Dirt weapons"). They are drawn with the dust and the flying dirt of the riot
  * bombs (dirtSpray.ts), in the colour of the ground of the round:
  *
- * - **Diggers:** a jet of crumbs and dust out of the hole where the digger drills in, in place of the brown ball.
+ * - **Diggers and sandhogs:** a jet of crumbs and dust out of the hole where it drilled in, in place of the brown ball
+ *   of a digger, when the dirt over its tunnels falls: then, and not when it digs. With Suspend Dirt the dirt may stay
+ *   up for a while, and the dust waits for it; if it never falls, no dust comes.
  * - **Earth Disrupter:** a pulse that runs through the ground from where it lands, out to both ends of the field,
  *   raising dust and a few crumbs where it passes, so that one sees that it did something everywhere.
  * - **Dirt Clod, Dirt Ball, Ton of Dirt:** a splash of clods, crumbs and dust thrown out of the edge of the ball. The
@@ -15,6 +17,7 @@
  * every screen is told. Nothing of it is fire, so it does not light the land at night (landGlow.ts).
  */
 import type { FieldState } from "../../shared/protocol";
+import { ORIGINAL_SCALE } from "../../shared/sim/shots";
 import { groundAt, hasCeiling } from "../../shared/sim/terrain";
 import { findWeapon } from "../../shared/weapons";
 import type { Explosion } from "./blasts";
@@ -81,12 +84,12 @@ export const BALL_LOOKS: readonly { name: string; look: BallLook | null }[] = [
 ];
 
 /** The looks that the game draws. */
-export const DIRT_LOOK: DirtLook = { digger: 2, disrupter: 1, ball: 1 };
+export const DIRT_LOOK: DirtLook = { digger: 2, disrupter: 1, ball: 2 };
 
-/** Which group of looks a weapon is drawn by, if any. */
+/** Which group of looks a weapon is drawn by, if any. The sandhogs are drawn as the diggers. */
 export function dirtGroup(weapon: string): keyof DirtLook | null {
   const kind = findWeapon(weapon)?.kind;
-  if (kind === "digger") return "digger";
+  if (kind === "digger" || kind === "sandhog") return "digger";
   if (kind === "disrupter") return "disrupter";
   if (kind === "dirt") return "ball";
   return null;
@@ -94,7 +97,8 @@ export function dirtGroup(weapon: string): keyof DirtLook | null {
 
 /** Whether the explosion of a weapon is drawn as its dust and dirt by a look, and not as the ball it was. */
 export function drawnAsDirt(weapon: string, look: DirtLook = DIRT_LOOK) {
-  const group = dirtGroup(weapon);
+  // Of a sandhog only where it goes into the ground, not its charges (dirtOfWeapon)
+  const group = findWeapon(weapon)?.kind === "sandhog" ? null : dirtGroup(weapon);
   if (group === "digger") return DIGGER_LOOKS[look.digger]?.look != null;
   if (group === "disrupter") return DISRUPTER_LOOKS[look.disrupter]?.look != null;
   return false;
@@ -122,18 +126,26 @@ export function outOfGround(field: Pick<FieldState, "terrain" | "height" | "scen
   return -Math.PI / 2 + 0.5 * Math.atan(slope);
 }
 
-/** The bursts of a digger that drills in at an explosion. */
-function diggerDirt(explosion: Explosion, field: Pick<FieldState, "terrain" | "height" | "scenery">, look: DiggerLook) {
-  const heads = findWeapon(explosion.weapon)?.warheads ?? 1;
+/** The bursts of a digger or a sandhog out of its hole, from the top of the ground there now, from a time on. */
+function diggerDirt(
+  hole: Pick<Hole, "x" | "y" | "weapon">,
+  field: Pick<FieldState, "terrain" | "height" | "scenery">,
+  look: DiggerLook,
+  at: number
+) {
+  const heads = findWeapon(hole.weapon)?.warheads ?? 1;
   // A larger digger, with more heads, throws more: the Baby Digger the least, the Heavy Digger the most
   const size = 20 + 2 * heads;
   const strength = (0.5 + 0.065 * heads) * look.power;
-  const direction = outOfGround(field, explosion.x);
+  const direction = outOfGround(field, hole.x);
+  // From the top of the ground as it is now that the dirt has come down, or where it went in over a hole to the bottom
+  const ground = groundAt(field.terrain, Math.round(hole.x), field.height, hasCeiling(field));
+  const y = ground < field.height ? ground : hole.y;
   return Array.from({ length: look.bursts }, (_, burst) =>
     source(
       {
-        x: explosion.x,
-        y: explosion.y,
+        x: hole.x,
+        y,
         size,
         direction: direction + (burst % 2 === 0 ? 1 : -1) * 0.06 * burst,
         spread: look.spread,
@@ -143,9 +155,51 @@ function diggerDirt(explosion: Explosion, field: Pick<FieldState, "terrain" | "h
         dust: look.dust,
         salt: burst
       },
-      explosion.at + burst * look.gap
+      at + burst * look.gap
     )
   );
+}
+
+/** Where a digger or a sandhog went into the ground, until the dirt over its tunnels falls. */
+export interface Hole {
+  x: number;
+  y: number;
+  weapon: string;
+  at: number;
+  look: DiggerLook;
+}
+
+/** When dirt fell, and in which columns of the field. */
+export interface Fall {
+  at: number;
+  columns: readonly number[];
+}
+
+/**
+ * How far from its hole the dirt that falls is taken to be over the tunnels of a digger or a sandhog, in units of the
+ * field: its tunnels spread about 100 to 150 pixels of the original from where it went in. Our own value.
+ */
+export const HOLE_REACH = 320;
+
+/**
+ * Lets the holes throw their dust when dirt falls over their tunnels, at the time it fell. Returns the holes that are
+ * still waiting, and the dust and dirt of those that are not.
+ */
+export function followHoles(
+  holes: readonly Hole[],
+  falls: readonly Fall[],
+  field: Pick<FieldState, "terrain" | "height" | "scenery">
+): { holes: Hole[]; sources: DirtSource[] } {
+  const sources: DirtSource[] = [];
+  const waiting = holes.filter((hole) => {
+    const fall = falls.find(
+      ({ at, columns }) => at >= hole.at && columns.some((x) => Math.abs(x - hole.x) <= HOLE_REACH)
+    );
+    if (!fall) return true;
+    sources.push(...diggerDirt(hole, field, hole.look, fall.at));
+    return false;
+  });
+  return { holes: waiting, sources };
 }
 
 /** The splash of a ball of dirt as it lands: thrown out of its edge, up and to the sides. */
@@ -227,13 +281,16 @@ export function dirtOfWeapon(
   explosion: Explosion & { dirt?: boolean },
   field: Pick<FieldState, "terrain" | "height" | "scenery">,
   look: DirtLook = DIRT_LOOK
-): { sources: DirtSource[]; pulse: Pulse | null } {
+): { sources: DirtSource[]; pulse: Pulse | null; hole?: Hole } {
   const group = dirtGroup(explosion.weapon);
   if (group === "digger") {
     const chosen = DIGGER_LOOKS[look.digger]?.look;
-    if (!chosen) return { sources: [], pulse: null };
+    // A sandhog goes in with a tiny explosion as wide as its tunnel; its charges are explosions of fire, as before
+    const charge = findWeapon(explosion.weapon)?.kind === "sandhog" && explosion.radius > ORIGINAL_SCALE;
+    if (!chosen || charge) return { sources: [], pulse: null };
     explosion.dirt = true;
-    return { sources: diggerDirt(explosion, field, chosen), pulse: null };
+    const { x, y, weapon, at } = explosion;
+    return { sources: [], pulse: null, hole: { x, y, weapon, at, look: chosen } };
   }
   if (group === "disrupter") {
     const chosen = DISRUPTER_LOOKS[look.disrupter]?.look;

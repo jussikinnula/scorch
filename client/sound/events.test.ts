@@ -434,8 +434,13 @@ describe("the sounds of the field", () => {
     expect(settleDirt(open, [{ op: "carve", x: 1, y: 60, r: 1 }, { op: "settle" }], height)).toBe(0);
     // A hole under the surface does: the dirt over it falls, in each column of the hole
     const cave = ground();
-    expect(settleDirt(cave, [{ op: "carve", x: 1, y: 80, r: 1 }, { op: "settle" }], height)).toBe(3);
+    const fallen: number[] = [];
+    expect(
+      settleDirt(cave, [{ op: "carve", x: 1, y: 80, r: 1 }, { op: "settle" }], height, undefined, false, fallen)
+    ).toBe(3);
     expect(cave[1]).toEqual([63, 100]);
+    // Which columns it fell in, for the dust of the diggers
+    expect(fallen).toEqual([0, 1, 2]);
     // Without settling nothing falls, and the changes are still made
     const hanging = ground();
     expect(settleDirt(hanging, [{ op: "carve", x: 1, y: 80, r: 1 }], height)).toBe(0);

@@ -65,6 +65,8 @@ export interface Scene {
   seed?: number;
   /** The form of the land: Classic by default, as the scenes were made on it. */
   form?: LandForm;
+  /** How long a digger digs, in seconds: DIG_TIME of the game by default (the trial page of the dirt weapons tries others). */
+  digTime?: number;
 }
 
 /** A fire of a weapon at the other tank, as most scenes are. */
@@ -276,7 +278,14 @@ export function playScene(scene: Scene, onDone: () => void): Demo {
     },
     () => {},
     // The scenes were made on the Classic land of their seeds
-    { seed: scene.seed ?? 7, maxWind: 0, kit: true, shopTime: scene.buy ? 60000 : 0, form: scene.form ?? "classic" }
+    {
+      seed: scene.seed ?? 7,
+      maxWind: 0,
+      kit: true,
+      shopTime: scene.buy ? 60000 : 0,
+      form: scene.form ?? "classic",
+      digTime: scene.digTime
+    }
   );
   const send = (member: string, message: ClientMessage) => rules.handle(member, message);
 

@@ -85,7 +85,18 @@ import { auto, canvasRatio, Quality, QualityChoice, qualityOf, useQuality } from
 import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
 import { drawSmokes, followSmoke, hasBlownSmoke, smokeColor, SmokeSource } from "./smoke";
 import { DirtSource, drawDirt, followDirt, prepareDust, spraysDirt } from "./dirtSpray";
-import { DIRT_LOOK, DirtLook, dirtOfWeapon, drawPulses, followPulses, Pulse, shakeOf } from "./dirtWeapons";
+import {
+  DIRT_LOOK,
+  DirtLook,
+  dirtOfWeapon,
+  drawPulses,
+  Fall,
+  followHoles,
+  followPulses,
+  Hole,
+  Pulse,
+  shakeOf
+} from "./dirtWeapons";
 import { followSkyWind, SkyWindFollow } from "./skyWind";
 import { drawCases, drawProjectile, Flights, followFlights, isPictured, noFlights, pictureSize } from "./projectiles";
 import { drawParachute, followParachutes, noParachutes, PARACHUTE_HEIGHT, Parachutes, poseOf } from "./parachute";
@@ -141,6 +152,11 @@ export interface Action {
   }[];
   /** The tanks that go up in sparks, with the rays the sparks fly along (deathSparks.ts). */
   sparks?: SparkBurst[];
+  /**
+   * When dirt fell, and in which columns, since the field last looked: the dust of a digger or a sandhog comes then
+   * (dirtWeapons.ts). The field takes them.
+   */
+  falls?: Fall[];
   /** The beams that are shown right now: from where to where, and since when. */
   beams: { x1: number; y1: number; x2: number; y2: number; at: number; lightning?: boolean; death?: boolean }[];
   /**
@@ -2669,6 +2685,8 @@ export default function Field({
   });
   // The pulses of the Earth Disrupters through the ground, and how far the canvas is moved by them (issue 457)
   const pulses = useRef<{ pulses: Pulse[]; shaken: number }>({ pulses: [], shaken: 0 });
+  // The holes of the diggers and the sandhogs whose dirt has not fallen yet (dirtWeapons.ts)
+  const holes = useRef<Hole[]>([]);
   // Where the drifting cloud of a storm and the lean of its rain were in the last frame
   const followed = useRef<StormFollow | null>(null);
   // Which way the projectiles fly, for their pictures
@@ -3256,11 +3274,13 @@ export default function Field({
         if (sprays.current.seed !== seed) {
           sprays.current = { seed, sources: [], seen: new WeakSet() };
           pulses.current.pulses = [];
+          holes.current = [];
         }
         const { sources, seen: known } = sprays.current;
         const more = (explosion: Action["explosions"][number]) => {
           const made = dirtOfWeapon(explosion, field, scene.current.dirtLook);
           if (made.pulse) pulses.current.pulses.push(made.pulse);
+          if (made.hole) holes.current.push(made.hole);
           return made.sources;
         };
         sprays.current.sources = followDirt(
@@ -3272,6 +3292,11 @@ export default function Field({
           now,
           more
         );
+        // The holes of the diggers and the sandhogs throw their dust when the dirt over them falls
+        const falls = action?.falls?.splice(0) ?? [];
+        const opened = followHoles(holes.current, falls, field);
+        holes.current = opened.holes;
+        sprays.current.sources.push(...opened.sources);
         const pulsing = followPulses(pulses.current.pulses, field, now);
         pulses.current.pulses = pulsing.pulses;
         sprays.current.sources.push(...pulsing.raised);
