@@ -34,6 +34,7 @@ import { followThrown, newThrower, Thrower, throwerOf, throwerOfBlast, withoutEn
 import { Api, useApiMessages } from "./useApiConnection";
 import { useBubbles } from "./useBubbles";
 import { raysFrom } from "../components/deathSparks";
+import { wedgeFrom } from "../components/chargeJets";
 
 /** How many columns of dirt that falls, or how large a ball of dirt in pixels, is heard as a lot of dirt. */
 const DIRT_MOST = 150;
@@ -326,6 +327,11 @@ export function useFieldView(api: Api, room: string) {
           { x: explosion.x, y: explosion.y, at: explosion.at, rays }
         ];
       }
+      // A charge is drawn as the wedge it clears or throws, read from the same changes (chargeJets.ts)
+      for (const explosion of sinceTerrain.current) {
+        const wedge = wedgeFrom(explosion, changes);
+        if (wedge) explosion.wedge = wedge;
+      }
       sinceTerrain.current = [];
       // A tank whose parachute opened is drawn coming down under it, to where it now is
       for (const id of parachutes) {
@@ -339,7 +345,11 @@ export function useFieldView(api: Api, room: string) {
         // The marks of the burnt dirt too, which come with the first Napalm that burns
         const scorched = changes.some((change) => change.op === "scorch");
         const burnt = current.burnt ? [...current.burnt] : scorched ? current.terrain.map(() => []) : undefined;
-        const fell = settleDirt(terrain, changes, current.height, burnt, hasCeiling(current));
+        const fallen: number[] = [];
+        const fell = settleDirt(terrain, changes, current.height, burnt, hasCeiling(current), fallen);
+        // Where it fell, for the dust of the diggers and the sandhogs, which comes when the dirt over their tunnels falls
+        if (fallen.length > 0)
+          action.current.falls = [...(action.current.falls ?? []), { at: performance.now(), columns: fallen, terrain }];
         // The dirt that was left in the air lands
         if (fell > 0) effects.dirt(fell / DIRT_MOST, lastBlast.current);
         // What happened to the tanks is told only by how they are now, and is heard where the tank is now

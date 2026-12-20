@@ -237,10 +237,17 @@ export const NAPALM_DEEP = 6;
 const DEFLECT_KEEP = 0.7;
 const DEFLECT_ASIDE = 90;
 /**
- * How long a digger digs, in seconds: in the original all of its tunnels are there in about a tenth
- * of a second (docs/ORIGINAL.md, "Diggers").
+ * How long a digger digs, in seconds, as the original does on a fast machine: there all of its tunnels are
+ * there in about a tenth of a second at 30,000 cycles of the emulator, and in 0.32 s at 8,000, where they are
+ * seen to grow (docs/ORIGINAL.md, "Diggers"). The original digs as fast as the machine can.
  */
-export const DIG_TIME = 0.1;
+export const DIG_MEASURED = 0.1;
+/**
+ * How long a digger digs in the game, in seconds, slower than DIG_MEASURED, as on a slower machine, so that its
+ * tunnels are seen to grow: our own value, chosen on a trial page from 0.3 to 0.6 s (issue 489). A sandhog is slowed
+ * as much, against what was measured of it. Only the time changes: what is dug, and what falls, stay as they are.
+ */
+export const DIG_TIME = 0.4;
 /** How long after a digger is done the dirt above its tunnels falls, in milliseconds: about 0.1 s in the original. */
 export const DIG_HOLD = 100;
 /**
@@ -272,6 +279,16 @@ const SANDHOG_TUNNEL = 1;
  * (docs/ORIGINAL.md, "Sandhogs").
  */
 const SANDHOG_PACE = 25;
+
+/**
+ * How many pixels of the original a head digs in a step of the simulation as the original on a fast machine: all
+ * the steps of a digger in DIG_MEASURED, a sandhog at SANDHOG_PACE. A slower time of digging (DIG_TIME) walks these
+ * same steps in the same order, only over more steps of the simulation (digGroup).
+ */
+function digPace(weapon: Weapon) {
+  if (weapon.kind === "sandhog") return SANDHOG_PACE;
+  return Math.max(1, Math.ceil((weapon.tunnel ?? 0) / (DIG_MEASURED * STEPS_PER_SECOND)));
+}
 /**
  * How far the head of a tunnel of a sandhog goes straight before it turns, at least and at most, in
  * pixels of the original: as the straight pieces of the tunnels of the original.
@@ -444,7 +461,19 @@ export interface Shot {
    * eight ways it goes (DIG_WAYS), how many steps it has left, and the id of the projectile it came
    * from. The head of a sandhog also has how many steps it still goes straight.
    */
-  walk?: { way: number; left: number; group: number; run?: number };
+  walk?: {
+    way: number;
+    left: number;
+    group: number;
+    run?: number;
+    /** Which of the heads of its weapon it is, and how many steps it has walked. */
+    slot?: number;
+    steps?: number;
+    /** How far the heads of the weapon have come, in steps of the simulation of a fast machine (digGroup). */
+    clock?: number;
+    /** What it has dug of its share of a step of the fast machine that it has not finished: not yet in the field. */
+    pending?: TerrainOp[];
+  };
   /**
    * A roller that has landed and rolls along the ground: which way (-1 is left), how far it has
    * still to go towards the next pixel, the lowest ground it has been on and for how long it has
@@ -507,6 +536,8 @@ interface World {
   hangs: () => boolean;
   settleAfterBlast: (at: { x: number; y: number }, settlement: NonNullable<Shot["settlement"]>, shot: Shot) => void;
   land: (tank: TankState, damage: number, fall: number, by: number, parachute: boolean) => void;
+  /** How long a digger digs, in seconds (DIG_TIME). */
+  digTime?: number;
 }
 
 /** The dirt that has nothing under it falls, unless it stays hanging this time. */
@@ -863,9 +894,10 @@ function burrow(
           way: into + Math.floor(scatter(shot.id, i, 2.71) * 3),
           left: weapon.tunnel ?? 0,
           group: shot.id,
-          run: hogRun(id, 0)
+          run: hogRun(id, 0),
+          slot: i
         }
-      : { way: first, left: weapon.tunnel ?? 0, group: shot.id };
+      : { way: first, left: weapon.tunnel ?? 0, group: shot.id, slot: i };
     heads.push({ ...shot, ...at, id, vx: 0, vy: 0, warhead: true, walk });
   }
   return heads;
@@ -907,18 +939,30 @@ function openAir(column: number[], ceiling: boolean, height: number): [number, n
  *
  * When the last head of the weapon is done, the dirt above the tunnels falls a moment later.
  *
+ * @param until How many steps the head has walked in all when it stops this time.
+ * @param pace How many steps it walks in a step of the fast machine: what it digs is put into the field at the end of
+ *   those, or where a charge goes off, as on the fast machine, also when it stops in between.
  * @param alone Whether this is the last head of its weapon that still digs.
- * @returns The head after the step, or null when it is done.
+ * @returns The head after the steps, or null when it is done.
  */
-function walkShot(field: FieldState, shot: Shot, weapon: Weapon, alone: boolean, events: ShotEvent[], world: World) {
-  const walk = { ...shot.walk! };
+function walkShot(
+  field: FieldState,
+  shot: Shot,
+  weapon: Weapon,
+  until: number,
+  pace: number,
+  events: ShotEvent[],
+  world: World,
+  alone: () => boolean
+) {
+  const { pending, ...kept } = shot.walk!;
+  const walk: NonNullable<Shot["walk"]> = { ...kept, steps: kept.steps ?? 0 };
   const hog = weapon.kind === "sandhog";
   const r = (hog ? SANDHOG_TUNNEL : weapon.radius) * ORIGINAL_SCALE;
-  const pace = hog ? SANDHOG_PACE : Math.ceil((weapon.tunnel ?? 0) / (DIG_TIME * STEPS_PER_SECOND));
   // The charges of a sandhog go off along the tunnel at even distances
   const every = Math.max(1, Math.round((weapon.tunnel ?? 0) / (weapon.charges ?? 1)));
   let { x, y } = shot;
-  let ops: TerrainOp[] = [];
+  let ops: TerrainOp[] = pending ?? [];
   const blow = (at: { x: number; y: number }) => {
     if (ops.length > 0) changeField(field, ops, null, shot.owner, events, world);
     ops = [];
@@ -943,7 +987,7 @@ function walkShot(field: FieldState, shot: Shot, weapon: Weapon, alone: boolean,
     const dy = DIG_WAYS[way][1];
     return p.y < ground && p.y >= open && (up ? dy >= 0 : dy <= 0) ? (up ? 6 : 2) : -1;
   };
-  for (let i = 0; i < pace && walk.left > 0; i++) {
+  for (; walk.steps! < until && walk.left > 0; walk.steps!++) {
     if (hog) {
       if (walk.run! <= 0) {
         const turn = scatter(shot.id * 7.7, walk.left, 7.31);
@@ -996,13 +1040,53 @@ function walkShot(field: FieldState, shot: Shot, weapon: Weapon, alone: boolean,
     }
     if (hog && walk.left % every === 0) blow({ x, y });
   }
+  if (walk.left > 0 && walk.steps! % pace !== 0) return { ...shot, x, y, walk: { ...walk, pending: ops } };
   if (ops.length > 0) changeField(field, ops, null, shot.owner, events, world);
   if (walk.left > 0) return { ...shot, x, y, walk };
-  if (alone && !world.hangs()) {
+  if (alone() && !world.hangs()) {
     const steps = Math.ceil(((hog ? SANDHOG_HOLD : DIG_HOLD) * STEPS_PER_SECOND) / 1000);
     world.settleAfterBlast({ x, y }, { ops: [{ op: "settle" }], steps }, shot);
   }
   return null;
+}
+
+/**
+ * Moves the heads of a digger or a sandhog on by a step of the simulation. They walk the steps they would on a fast
+ * machine, where each head walks digPace steps in a step, one head after the other; when the time of digging is
+ * longer (DIG_TIME), a step of the simulation walks only a part of that, and the next goes on where it stopped. So
+ * the heads always take their steps in the same order, whatever the time: the tunnels of a sandhog depend on the
+ * dirt that the others have dug and blown up, and on the tanks they have hurt, so the order matters.
+ *
+ * @param heads The heads of one weapon, in the order of their slots.
+ * @returns Those that still dig.
+ */
+function digGroup(field: FieldState, heads: Shot[], weapon: Weapon, events: ShotEvent[], world: World): Shot[] {
+  const pace = digPace(weapon);
+  const count = weapon.warheads ?? 1;
+  const clock = heads[0].walk!.clock ?? 0;
+  const target = clock + DIG_MEASURED / (world.digTime ?? DIG_TIME);
+  const walking = new Map<number, Shot | null>(heads.map((head) => [head.walk!.slot ?? 0, head]));
+  const slots = [...walking.keys()].sort((a, b) => a - b);
+  const left = () => [...walking.values()].filter((head) => head !== null).length;
+  for (let step = Math.floor(clock); step < target; step++) {
+    for (const slot of slots) {
+      const head = walking.get(slot);
+      if (!head) continue;
+      // Each head has its share of a step of the fast machine, one after the other
+      const start = step + slot / count;
+      if (start >= target) break;
+      const share = Math.min(1, (target - start) * count);
+      const until = Math.floor(step * pace + share * pace + 1e-9);
+      walking.set(
+        slot,
+        walkShot(field, head, weapon, until, pace, events, world, () => left() === 1)
+      );
+    }
+  }
+  return slots.flatMap((slot) => {
+    const head = walking.get(slot);
+    return head ? [{ ...head, walk: { ...head.walk!, clock: target } }] : [];
+  });
 }
 
 /**
@@ -1517,13 +1601,15 @@ export function stepShots(
   })(),
   parachutes: Record<number, number> = {},
   hangs: () => boolean = () => false,
-  thresholds: Record<number, number> = {}
+  thresholds: Record<number, number> = {},
+  /** How long a digger digs, in seconds: DIG_TIME in the game, others in the tests. */
+  digTime: number = DIG_TIME
 ): { shots: Shot[]; events: ShotEvent[] } {
-  const step = stepOnce(field, shots, nextId, parachutes, hangs, thresholds);
+  const step = stepOnce(field, shots, nextId, parachutes, hangs, thresholds, digTime);
   for (let pass = 1; pass < FUNKY_PACE; pass++) {
     const fast = step.shots.filter(hurries);
     if (fast.length === 0) break;
-    const more = stepOnce(field, fast, nextId, parachutes, hangs, thresholds);
+    const more = stepOnce(field, fast, nextId, parachutes, hangs, thresholds, digTime);
     step.shots = [...step.shots.filter((shot) => !fast.includes(shot)), ...more.shots];
     step.events.push(...more.events);
   }
@@ -1537,7 +1623,8 @@ function stepOnce(
   nextId: () => number,
   parachutes: Record<number, number>,
   hangs: () => boolean,
-  thresholds: Record<number, number>
+  thresholds: Record<number, number>,
+  digTime: number
 ): { shots: Shot[]; events: ShotEvent[] } {
   const dt = 1 / STEPS_PER_SECOND;
   const flying: Shot[] = [];
@@ -1547,6 +1634,7 @@ function stepOnce(
     parachutes,
     thresholds,
     hangs,
+    digTime,
     settleAfterBlast: (at, settlement, shot) =>
       flying.push({
         ...at,
@@ -1580,6 +1668,8 @@ function stepOnce(
       (other.part !== undefined || other.last || (other.settlement !== undefined && other.settlement.steps > 0))
   );
 
+  // The heads of diggers and sandhogs that have walked this step with the first head of their weapon
+  const driven = new Set<Shot>();
   for (const [index, shot] of shots.entries()) {
     // A tank that a Funky Bomb destroyed waits for all of it before it explodes: its time starts only then
     if (shot.death && shot.wait && funkyGoesOn) {
@@ -1661,10 +1751,12 @@ function stepOnce(
       continue;
     }
     if (shot.walk) {
+      // The heads of a weapon walk together, when the first of them comes
+      if (driven.has(shot)) continue;
       const group = shot.walk.group;
-      const others = [...flying, ...shots.slice(index + 1)].some((other) => other.walk?.group === group);
-      const walking = walkShot(field, shot, weapon, !others, events, world);
-      if (walking) flying.push(walking);
+      const heads = shots.slice(index).filter((other) => other.walk?.group === group);
+      for (const head of heads) driven.add(head);
+      flying.push(...digGroup(field, heads, weapon, events, world));
       continue;
     }
     if (weapon.kind === "charge") {

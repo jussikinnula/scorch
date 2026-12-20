@@ -12,6 +12,32 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.151.1 – 2026-12-20
+
+### Fixed
+
+- A sandhog fired up into the roof of the Cavern tunnels up into it, and its charges no longer go off again and again in one place.
+- The charges of a sandhog on the ground go off along its tunnels, each in a place of its own, and all of them go off even near the edges and the bottom of the field.
+- A digger fired up into the roof of the Cavern digs as much as one in the ground.
+
+## 0.151.0 – 2026-12-20
+
+### Changed
+
+- A Digger no longer shows a brown ball: dust billows up from the ground where the dirt over its tunnels falls in, and only when it falls.
+- The sandhogs raise the same dust when the dirt over their tunnels falls; their charges still burn as before.
+- With Suspend Dirt the dust of a digger or a sandhog waits until the hanging dirt comes down, and never comes if it stays up.
+- The diggers and the sandhogs dig more slowly, so that their tunnels can be seen to grow: a Digger takes 0.4 s; what they dig and what falls are the same as before.
+- An Earth Disrupter no longer shows a brown ball: a wave runs through the ground out to both ends of the field, raising dust all along it.
+- A Dirt Clod, a Dirt Ball and a Ton of Dirt throw clods and a cloud of dust out of the edge of the ball as it lands.
+
+## 0.150.0 – 2026-12-20
+
+### Changed
+
+- A Riot Charge or Riot Blast is no longer a small blue ball: a cloud of dust rolls out of the turret along the wedge it clears, wider and fuller for the Riot Blast.
+- A Dirt Charge throws clods out of the turret one after another, as from a hose, and they land as the wedge of dirt.
+
 ## 0.149.1 – 2026-12-20
 
 ### Changed

@@ -59,6 +59,15 @@ describe("flyingDirt", () => {
     expect(half).toBeGreaterThan(all * 0.4);
   });
 
+  it("throws only a share of its dirt when asked to, and the same dust", () => {
+    const all = flyingDirt(bomb, 0.3, row, air, new Map()).length;
+    const few = flyingDirt({ ...bomb, pieces: 0.25 }, 0.3, row, air, new Map()).length;
+    expect(few).toBeLessThan(all * 0.35);
+    expect(few).toBeGreaterThan(all * 0.15);
+    expect(flyingDirt({ ...bomb, pieces: 0 }, 0.3, row, air, new Map())).toEqual([]);
+    expect(dustPuffs({ ...bomb, pieces: 0 }, 0.5, 0, row)).toEqual(dustPuffs(bomb, 0.5, 0, row));
+  });
+
   it("waits for the hole to open", () => {
     expect(flyingDirt({ ...bomb, lag: 0.2 }, 0.15, row, air, new Map())).toEqual([]);
   });

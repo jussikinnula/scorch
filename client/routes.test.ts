@@ -34,6 +34,8 @@ describe("the routes", () => {
     expect(parseRoute("#/tanks")).toEqual({ view: "home" });
     // Nor is the trial page of the hues of a Funky Bomb (issue 383): the hues are in the game
     expect(parseRoute("#/funky")).toEqual({ view: "home" });
+    // Nor is the trial page of the charges (issue 454): the look is in the game
+    expect(parseRoute("#/charges")).toEqual({ view: "home" });
     // Nor is the trial page of the flash of a nuke (issue 237): the flash is in the game
     expect(parseRoute("#/flash")).toEqual({ view: "home" });
     // Nor is the trial page of the storm (issue 243): the storm is in the game
@@ -57,6 +59,8 @@ describe("the routes", () => {
     expect(parseRoute("#/shadows")).toEqual({ view: "home" });
     // Nor is the trial page of the stars (issue 292): the soft stars are in the game
     expect(parseRoute("#/stars")).toEqual({ view: "home" });
+    // Nor is the trial page of the dirt weapons (issues 456 to 458 and 489): their looks and the time of digging are in the game
+    expect(parseRoute("#/dirt")).toEqual({ view: "home" });
     // Nor is the trial page of the flames of Napalm (issue 244): the flames are in the game
     expect(parseRoute("#/flames")).toEqual({ view: "home" });
     // Nor is the trial page of the ground (issue 275): the ground of grains and stones is in the game
