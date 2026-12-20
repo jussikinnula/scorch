@@ -58,6 +58,7 @@ import {
 } from "./wrecks";
 import { auroraOf, drawAurora, drawAuroraHaze } from "./aurora";
 import { drawSkyMotion } from "./skyBodies";
+import { drawFarLayers, FAR_LOOK, FarLook } from "./farLayers";
 import { drawEncounters } from "./encounters";
 import {
   Box,
@@ -540,6 +541,8 @@ interface Props {
   chooseOnLift?: boolean;
   /** The part of the field that is framed, asked for in each frame: what a close-up shows (issue 380). */
   frame?: () => FieldPart | null;
+  /** How the distant layers behind the field look, on their trial page (issue 464). Without it, the look of the game. */
+  far?: FarLook;
 }
 
 /**
@@ -593,6 +596,8 @@ export interface Layout {
   top: number;
   /** Whether this is the layout of a close-up, whose background is drawn often and at a large scale. */
   near?: boolean;
+  /** The look of the distant layers behind the field, on their trial page (issue 464): the look of the game without it. */
+  far?: FarLook;
 }
 
 /** How far down a close-up has the point it shows, of its height: the barrel over a tank has more room. */
@@ -707,7 +712,7 @@ const within = (offset: number, room: number) => offset <= 0 && offset >= room;
  */
 function skyLayer(field: FieldState, width: number, height: number, layout: Layout) {
   const { scale, left, top } = layout;
-  const key = `${JSON.stringify(field.scenery ?? null)} ${field.width} ${field.height} ${width} ${height} ${scale} ${left} ${top}`;
+  const key = `${JSON.stringify(field.scenery ?? null)} ${field.width} ${field.height} ${width} ${height} ${scale} ${left} ${top} ${layout.far?.name ?? ""}`;
   const cache = layout.near ? nearSkies : skies;
   const made = cache.get(key);
   if (made) return made;
@@ -728,6 +733,9 @@ function skyLayer(field: FieldState, width: number, height: number, layout: Layo
   // The faint glow that the aurora of a night round gives the sky stands still
   const aurora = field.scenery?.sky === "stars" ? auroraOf(field.scenery.seed) : null;
   if (context && aurora) drawAuroraHaze(context, left, top, fieldWidth, fieldHeight, aurora);
+  // The distant hills, mountains or forest, in front of the sky and behind everything else (issue 464)
+  if (context && field.scenery)
+    drawFarLayers(context, left, top, fieldWidth, fieldHeight, field.scenery, layout.far ?? FAR_LOOK);
   if (cache.size > (layout.near ? 1 : 3)) cache.delete(cache.keys().next().value!);
   const layer = { picture, dirt };
   cache.set(key, layer);
@@ -2603,7 +2611,8 @@ export default function Field({
   closeUp,
   onLook,
   chooseOnLift = false,
-  frame
+  frame,
+  far
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2696,7 +2705,8 @@ export default function Field({
     choice,
     trees,
     closeUp,
-    frame
+    frame,
+    far
   });
   scene.current = {
     field,
@@ -2719,13 +2729,15 @@ export default function Field({
     choice,
     trees,
     closeUp,
-    frame
+    frame,
+    far
   };
   // The point a close-up showed last, which it keeps while it is told none
   const nearAt = useRef<FieldPoint | null>(null);
   /** Where the field is on the canvas: all of it, or the part of it that a close-up shows. */
   const layoutOf = (shown: FieldState, sideways: boolean): Layout => {
-    const { closeUp: near, width, height, ratio } = scene.current;
+    const { closeUp: near, width, height, ratio, far } = scene.current;
+    if (far) return { ...layoutField(shown, width, height, sideways), far };
     if (!near) return layoutField(shown, width, height, sideways);
     const at = (nearAt.current = near.at() ?? nearAt.current ?? { x: shown.width / 2, y: shown.height / 2 });
     const layout = closeUpLayout(shown, width, height, at, near.scale * ratio);

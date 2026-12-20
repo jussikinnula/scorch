@@ -1,0 +1,117 @@
+/* The trial of the distant layers behind the field (issue 464, the page #/far). Loaded only with that page: every
+   rule is under .far, so the game does not change. */
+
+.far {
+  align-self: center;
+  width: 100%;
+  max-width: 120rem;
+  margin: 0 auto;
+  padding: 0 0.5rem 4rem;
+}
+
+.far > h2 {
+  margin: 0 0 0.5rem;
+  color: #e8a020;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.far__note {
+  max-width: 60rem;
+  margin: 0 0 0.75rem;
+  color: var(--dim);
+  line-height: 1.5;
+}
+
+.far__controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0.75rem 0;
+}
+
+.far__choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.far__label {
+  min-width: 4.5rem;
+  color: var(--dim);
+}
+
+.far__button {
+  padding: 0.25rem 0.65rem;
+  border: 1px solid var(--dim);
+  border-radius: 0.3rem;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.far__button[aria-pressed="true"] {
+  border-color: #e8a020;
+  background: #e8a020;
+  color: #000;
+}
+
+.far__panes {
+  display: grid;
+  gap: 0.75rem;
+}
+
+/* The size of the canvas of a phone in pixels of the page, as wide as a phone held upright shows the field */
+.far__panes--upright {
+  grid-template-columns: repeat(auto-fit, 390px);
+}
+
+/* As wide as a phone held sideways */
+.far__panes--sideways {
+  grid-template-columns: repeat(auto-fit, 844px);
+}
+
+/* A big screen: one field as wide as the page */
+.far__panes--big {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 900px) {
+  .far__panes--upright,
+  .far__panes--sideways {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.far__pane {
+  margin: 0;
+}
+
+.far__pane figcaption {
+  margin-bottom: 0.25rem;
+  color: var(--text);
+}
+
+.far__about {
+  color: var(--dim);
+}
+
+.far__window {
+  overflow: hidden;
+  border-radius: 0.5rem;
+}
+
+.far__window .field--boxed {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.far__measure {
+  margin: 0.5rem 0;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}

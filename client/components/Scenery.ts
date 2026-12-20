@@ -192,6 +192,47 @@ export function caveStops(dirt: string): [number, string][] {
   return bandStops(caveBands(dirt)).filter((_, i) => i !== middle && i !== middle + 2);
 }
 
+/** The bands of the Shaded sky: from pure blue, 4 lighter every 15.5 rows, to #7575ff at the bottom. */
+function shadedBands() {
+  const bands: [number, string][] = [];
+  for (let i = 0; i * 15.5 < ORIGINAL_HEIGHT; i++) bands.push([i * 15.5, hex(i * 4, i * 4, 255)]);
+  return bands;
+}
+
+/** The bands of the Stormy sky: from #20209a, 4 darker every 49 rows, to #000079. */
+function stormBands() {
+  const bands: [number, string][] = [];
+  for (let i = 0; i * 49 < ORIGINAL_HEIGHT; i++) bands.push([i * 49, hex(32 - i * 4, 32 - i * 4, 154 - i * 4)]);
+  return bands;
+}
+
+/**
+ * The colours of the sky of a round from its top to its bottom, as the stops of its gradient (see bandStops), without
+ * what is in it: the sun, the moon, the stars and the clouds. A flat sky has the same colour at both ends.
+ */
+export function skyStops(scenery: Pick<Scenery, "sky" | "seed">): [number, string][] {
+  const flat = (color: string): [number, string][] => [
+    [0, color],
+    [1, color]
+  ];
+  switch (scenery.sky) {
+    case "black":
+      return flat("#000000");
+    case "plain":
+      return flat("#24247d");
+    case "stars":
+      return flat("#141428");
+    case "shaded":
+      return bandStops(shadedBands());
+    case "sunset":
+      return bandStops(SUNSET);
+    case "cavern":
+      return caveStops(dirtColor(scenery));
+    default:
+      return bandStops(stormBands());
+  }
+}
+
 /**
  * Draws the sky of the round in the colours of the original, smoothed (see bandStops), and returns the colour of its
  * dirt. The cloud of a storm drifts, and is drawn on every frame with the storm (storm.ts).
@@ -206,18 +247,10 @@ export function drawScenery(
 ) {
   const { sky, seed } = scenery;
 
-  if (sky === "black") {
-    // Everything is black, as in the original
-    context.fillStyle = "#000";
+  if (sky === "black" || sky === "plain") {
+    // Black is everything black, as in the original
+    context.fillStyle = sky === "black" ? "#000" : "#24247d";
     context.fillRect(left, top, width, height);
-  } else if (sky === "plain") {
-    context.fillStyle = "#24247d";
-    context.fillRect(left, top, width, height);
-  } else if (sky === "shaded") {
-    // From pure blue, 4 lighter every 15.5 rows, to #7575ff at the bottom
-    const bands: [number, string][] = [];
-    for (let i = 0; i * 15.5 < ORIGINAL_HEIGHT; i++) bands.push([i * 15.5, hex(i * 4, i * 4, 255)]);
-    drawGradient(context, left, top, width, height, bandStops(bands));
   } else if (sky === "stars") {
     context.fillStyle = "#141428";
     context.fillRect(left, top, width, height);
@@ -225,21 +258,13 @@ export function drawScenery(
     drawStars(context, left, top, width, height, seed, window.devicePixelRatio || 1);
     // The moon of our own in some rounds (issue 277), in a phase of its own for each round (issue 391)
     if (hasMoon(seed)) drawMoon(context, left, top, width, height, moonPhase(seed), seed);
-  } else if (sky === "sunset") {
-    drawGradient(context, left, top, width, height, bandStops(SUNSET));
+  } else {
+    // Shaded, Sunset, the cave of the Cavern in the colour of the dirt, and Stormy
+    drawGradient(context, left, top, width, height, skyStops(scenery));
     // A sun half set in the middle of the bottom, as wide as half the field is high. The original has it in some of
     // its sunsets only: half of ours have it. The original's is flat yellow; ours looks real (issue 276)
-    if (hasSun(seed)) drawSun(context, left, top, width, height);
-  } else if (sky === "cavern") {
-    // The cave between the ceiling and the ground, in the colour of the dirt
-    const dirt = dirtColor(scenery);
-    drawGradient(context, left, top, width, height, caveStops(dirt));
-  } else {
-    // Storm: from #20209a, 4 darker every 49 rows, to #000079
-    const bands: [number, string][] = [];
-    for (let i = 0; i * 49 < ORIGINAL_HEIGHT; i++) bands.push([i * 49, hex(32 - i * 4, 32 - i * 4, 154 - i * 4)]);
-    drawGradient(context, left, top, width, height, bandStops(bands));
-    // The cloud of our own at the top (issue 243) drifts with the wind, so it is drawn with the storm (storm.ts)
+    if (sky === "sunset" && hasSun(seed)) drawSun(context, left, top, width, height);
+    // The cloud of our own at the top of a storm (issue 243) drifts with the wind, so it is drawn with the storm (storm.ts)
   }
   return dirtColor(scenery);
 }
