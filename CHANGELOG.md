@@ -12,6 +12,32 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.153.0 – 2026-12-20
+
+### Added
+
+- In an online game you can mute another player: its name is shown as "Player 3" and its speech bubbles are hidden, on your device only, and nobody is told.
+- Mute is in the list of the players in the lobby, and under Mute players in the System menu during a round.
+- The host of an online game can mute a player for everyone in the game, and unmute it. A muted player still plays, but cannot say anything.
+
+## 0.152.0 – 2026-12-20
+
+### Added
+
+- How to play is a page of its own beside the game: the ways to play, aiming, the turns, the shop, the keys and tips for a first game.
+- Every weapon and accessory is on a page of its own beside the game, with what each does and its numbers.
+- A page tells the history of Scorched Earth, and how Scorch follows it decades later.
+- What's new is also a page of its own beside the game.
+- The front page links to How to play and History beside the version.
+
+## 0.151.1 – 2026-12-20
+
+### Fixed
+
+- A sandhog fired up into the roof of the Cavern tunnels up into it, and its charges no longer go off again and again in one place.
+- The charges of a sandhog on the ground go off along its tunnels, each in a place of its own, and all of them go off even near the edges and the bottom of the field.
+- A digger fired up into the roof of the Cavern digs as much as one in the ground.
+
 ## 0.151.0 – 2026-12-20
 
 ### Changed

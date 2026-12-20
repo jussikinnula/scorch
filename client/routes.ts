@@ -96,6 +96,14 @@ export function privacyUrl(): string {
   return new URL("privacy/", document.baseURI).toString();
 }
 
+/**
+ * The address of a page of text beside the game, e.g. "how-to-play" (client/pages/site.ts): a page of its own,
+ * as the privacy policy is.
+ */
+export function pageUrl(path: string): string {
+  return new URL(`${path}/`, document.baseURI).toString();
+}
+
 /** Goes to a route. With replace, the new address takes the place of the current one in the history of the browser. */
 export function navigate(route: Route, replace = false) {
   const url = new URL(window.location.href);

@@ -41,6 +41,19 @@ describe("the front page", () => {
     );
   });
 
+  it("links to the pages of text beside the game, at addresses of their own", () => {
+    render(<Home api={api(true)} />);
+    // Not views in the hash of the address: a search engine follows these from the front page
+    expect(screen.getByRole("link", { name: "How to play" })).toHaveAttribute(
+      "href",
+      new URL("how-to-play/", document.baseURI).toString()
+    );
+    expect(screen.getByRole("link", { name: "History" })).toHaveAttribute(
+      "href",
+      new URL("history/", document.baseURI).toString()
+    );
+  });
+
   it("tells how far this device has come in the tutorial", () => {
     forgetDone();
     markDone("first-shot");
