@@ -238,6 +238,47 @@ describe("useFieldView", () => {
     expect(heard.shieldHit).toHaveBeenCalledTimes(1);
   });
 
+  it("hears the clang of a tank only when the projectile strikes it, not when it lands beside it (issue 474)", () => {
+    let receive: (message: ServerMessage) => void = () => {};
+    const api: Api = {
+      connected: true,
+      mismatch: null,
+      send: () => true,
+      subscribe: (listener) => {
+        receive = listener;
+        return () => {};
+      }
+    };
+    const field = createField([0, 1], () => 0.5, 0, "none");
+    const [, second] = field.tanks;
+    renderHook(() => useFieldView(api, "test"));
+    act(() => receive({ type: "field", field }));
+    Object.values(heard).forEach((sound) => sound.mockClear());
+    // A Nuke and a Missile on the ground beside the tank: the blast reaches it, but nothing struck it
+    act(() => receive({ type: "explode", x: second.x + 25, y: second.y, radius: 150, weapon: "nuke" }));
+    act(() => receive({ type: "explode", x: second.x - 20, y: second.y, radius: 40, weapon: "missile" }));
+    expect(heard.nuke).toHaveBeenCalledTimes(1);
+    expect(heard.explode).toHaveBeenCalledTimes(1);
+    expect(heard.tankHit).not.toHaveBeenCalled();
+    // On its top it clangs
+    act(() => receive({ type: "explode", x: second.x - 10, y: second.y - TANK_HEIGHT, radius: 150, weapon: "nuke" }));
+    expect(heard.tankHit).toHaveBeenCalledTimes(1);
+    // With a Mag Deflector up, what gets through to the tank clangs too
+    act(() => {
+      receive({
+        type: "terrain",
+        changes: [],
+        tanks: field.tanks.map((each) =>
+          each.id === second.id ? { ...each, shield: 10, shieldMax: 100, repels: 1.6 } : each
+        )
+      });
+      receive({ type: "explode", x: second.x + 25, y: second.y, radius: 40, weapon: "missile" });
+    });
+    expect(heard.tankHit).toHaveBeenCalledTimes(1);
+    act(() => receive({ type: "explode", x: second.x, y: second.y - 4, radius: 40, weapon: "missile" }));
+    expect(heard.tankHit).toHaveBeenCalledTimes(2);
+  });
+
   it("hears each effect where it happens on the field: a shot at its tank, an explosion and a hit where they are (issue 411)", () => {
     let receive: (message: ServerMessage) => void = () => {};
     const api: Api = {
