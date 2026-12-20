@@ -96,7 +96,7 @@ import { windText } from "./Wind";
 import { drawTrees, followTrees, Grove } from "./trees";
 import { useTreesShown } from "../treesSetting";
 import { Bubbles } from "../hooks/useBubbles";
-import { ShieldStage } from "./shieldTrial";
+import { drawShield, ShieldStage } from "./shieldBubble";
 
 /**
  * What moves on the field faster than the rest of it is redrawn: the projectiles and the explosions.
@@ -1657,7 +1657,7 @@ function drawTanks(
   cloth?: { seen: Parachutes; wind: number; soft: boolean },
   texts?: SmallTexts | null,
   bare = false,
-  trial?: { shields: ShieldTrial; pixel: number; soft: boolean }
+  shields?: { trial?: ShieldTrial; pixel: number; soft: boolean }
 ) {
   const growth = texts?.growth ?? 1;
   /**
@@ -1691,9 +1691,10 @@ function drawTanks(
     // leaves the turret out for the fall, but a barrel that goes and comes back is a flicker (issue 312, our own)
     drawBarrels(context, type, tank.x, tank.y, tank.angle, color);
 
-    if (trial) {
+    // The shield, behind the tank: a bubble of energy, or the poles of a Mag Deflector (shieldBubble.ts, issue 475)
+    if (shields && (shields.trial || tank.shield > 0)) {
       const look = shieldLook(tank);
-      trial.shields.draw(context, {
+      const stage: ShieldStage = {
         tank,
         look,
         ring: look.shape === "ring" ? shieldRing(tank, look, field.terrain) : null,
@@ -1701,35 +1702,12 @@ function drawTanks(
         terrain: field.terrain,
         height: field.height,
         sky: field.scenery?.sky,
-        pixel: trial.pixel,
-        soft: trial.soft
-      });
-    } else if (tank.shield > 0) {
-      // White when whole, and the darker the less of it is left, as in the original
-      const look = shieldLook(tank);
-      const shade = shieldShade(tank.shield, tank.shieldMax) / 255;
-      // A smooth line, as the tanks are drawn, and not in the pixels of the original
-      context.save();
-      context.strokeStyle = `rgb(${look.color.map((part) => Math.round(part * shade)).join(", ")})`;
-      context.lineCap = "round";
-      context.lineJoin = "round";
-      context.beginPath();
-      if (look.shape === "bars") {
-        context.lineWidth = SHIELD_PIXEL;
-        for (const bar of deflectorBars(tank)) {
-          bar.forEach(([x, y], at) => (at === 0 ? context.moveTo(x, y) : context.lineTo(x, y)));
-        }
-      } else {
-        const ring = shieldRing(tank, look, field.terrain);
-        context.lineWidth = ring.width;
-        context.lineCap = "butt";
-        for (const { from, to } of ring.arcs) {
-          context.moveTo(ring.middle.x + Math.cos(from) * ring.radius, ring.middle.y + Math.sin(from) * ring.radius);
-          context.arc(ring.middle.x, ring.middle.y, ring.radius, from, to);
-        }
-      }
-      context.stroke();
-      context.restore();
+        pixel: shields.pixel,
+        soft: shields.soft
+      };
+      if (shields.trial) shields.trial.draw(context, stage);
+      // The time of day, so that its bands of light drift the same on every screen
+      else drawShield(context, stage, tank.shieldMax > 0 ? tank.shield / tank.shieldMax : 1, Date.now());
     }
 
     // The dents of a tank that is hurt, from its id and the seed of the round, so every screen shows the same (issue 289)
@@ -3171,7 +3149,7 @@ export default function Field({
         cloth,
         texts,
         layout.near,
-        shields ? { shields, pixel: 1 / layout.scale, soft } : undefined
+        { trial: shields, pixel: 1 / layout.scale, soft }
       );
       if (newSnow.current) {
         for (const tank of seen.tanks) {

@@ -8,49 +8,18 @@ import { DEFAULT_LAND, standBelow } from "../../shared/sim/terrain";
 import Field, { noAction, ShieldTrial } from "../components/Field";
 import {
   BounceLook,
-  BubbleLook,
   drawShieldDraft,
   HitLook,
   LifeLook,
+  GAME_LOOKS,
   ShieldLooks,
   ShieldMoment
-} from "../components/shieldTrial";
+} from "../components/shieldBubble";
 import { hash } from "../components/stormCloud";
 import "./shieldsPreview.css";
 
 type Look<T extends string> = { id: T; letter: string; name: string; about: string };
 
-/** The looks of the bubble to choose from (issue 475). */
-const BUBBLES: Look<BubbleLook>[] = [
-  {
-    id: "glass",
-    letter: "A",
-    name: "Glass",
-    about:
-      "A clear sphere of glass in the colour of the shield: clear in the middle and denser to its rim, a glint of the sky at its upper left and a faint crescent of light inside its far side. A thick shield has a second rim. The Mag Deflector keeps its two bars as the poles of a magnet, with field lines between them under a low dome."
-  },
-  {
-    id: "energy",
-    letter: "B",
-    name: "Energy",
-    about:
-      "A field of force: a glowing rim, bands of light that drift down over it, and a net of six-sided cells on the thick ones (Heavy Shield, Super Mag). At night it glows. The field lines of the Mag Deflector flow from pole to pole."
-  },
-  {
-    id: "globe",
-    letter: "C",
-    name: "Globe",
-    about:
-      "The sphere is drawn as a globe tipped towards the one who looks: lines of latitude and longitude that turn slowly, the far halves fainter, a shadow on its lower side and the glint. The most clearly 3D. The field lines of the Mag Deflector turn round the axis between its poles."
-  },
-  {
-    id: "soap",
-    letter: "D",
-    name: "Soap bubble",
-    about:
-      "A thin film: the colours of a soap bubble turning slowly round its rim, mixed with the colour of the shield, and the bright window that a bubble reflects. The lightest of the four."
-  }
-];
 const HITS: Look<HitLook>[] = [
   {
     id: "ripple",
@@ -123,7 +92,6 @@ const LIVES: Look<LifeLook>[] = [
 ];
 
 const COMPARE = [
-  { id: "bubbles", name: "Bubbles" },
   { id: "hits", name: "A hit" },
   { id: "bounce", name: "Force Shield bounce" },
   { id: "life", name: "Weak, up and down" },
@@ -231,7 +199,7 @@ function makeField(sky: Sky): FieldState {
 }
 
 /** How long one round of what the page shows is, in milliseconds: then it begins again. */
-const CYCLES: Record<Compare, number> = { bubbles: 6000, hits: 5000, bounce: 4000, life: 7000, all: 10000 };
+const CYCLES: Record<Compare, number> = { hits: 5000, bounce: 4000, life: 7000, all: 10000 };
 
 /** An angle from which a projectile comes in, from above: clockwise from the right, so upwards is -π/2. */
 const fromAbove = (id: number, n: number) => -Math.PI / 2 + (hash(id, n, 4750) - 0.5) * 1.8;
@@ -328,8 +296,6 @@ const titleOf = (looks: readonly Look<string>[], id: string) => {
   return `${look.letter} · ${look.name}`;
 };
 
-const NOW: ShieldLooks = { bubble: "now", hit: "now", bounce: "now", life: "now" };
-
 /** Whether the page asks for little motion. */
 const calm = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
@@ -339,8 +305,7 @@ const calm = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").mat
  * game draws them now. Not linked from anywhere.
  */
 export default function ShieldsPreview() {
-  const [compare, setCompare] = useState<Compare>("bubbles");
-  const [bubble, setBubble] = useState<BubbleLook>("glass");
+  const [compare, setCompare] = useState<Compare>("hits");
   const [hit, setHit] = useState<HitLook>("ripple");
   const [bounce, setBounce] = useState<BounceLook>("membrane");
   const [life, setLife] = useState<LifeLook>("flicker");
@@ -388,25 +353,24 @@ export default function ShieldsPreview() {
         drawShieldDraft(context, { ...stage, soft: still.current }, looks, moment);
       }
     });
-    const chosen: ShieldLooks = { bubble, hit, bounce, life };
-    const before = { title: "0 · Now", shields: trialOf(NOW) };
+    const chosen: ShieldLooks = { hit, bounce, life };
+    const before = { title: "0 · Now", shields: trialOf(GAME_LOOKS) };
     const each = <T extends string>(looks: Look<T>[], name: string, part: keyof ShieldLooks) =>
       looks.map(({ id }) => ({
         title: `${name} ${titleOf(looks, id)}`,
         shields: trialOf({ ...chosen, [part]: id })
       }));
-    if (compare === "bubbles") return [before, ...each(BUBBLES, "Bubble", "bubble")];
     if (compare === "hits") return [before, ...each(HITS, "Hit", "hit")];
     if (compare === "bounce") return [before, ...each(BOUNCES, "Bounce", "bounce")];
     if (compare === "life") return [before, ...each(LIVES, "Weak, up and down", "life")];
     return [
       before,
       {
-        title: `${titleOf(BUBBLES, bubble)}, hit ${titleOf(HITS, hit)}, bounce ${titleOf(BOUNCES, bounce)}, ${titleOf(LIVES, life)}`,
+        title: `Hit ${titleOf(HITS, hit)}, bounce ${titleOf(BOUNCES, bounce)}, ${titleOf(LIVES, life)}`,
         shields: trialOf(chosen)
       }
     ];
-  }, [compare, bubble, hit, bounce, life]);
+  }, [compare, hit, bounce, life]);
 
   const tank = field.tanks[Number(focus)];
   // A close-up is the field of a big screen, three times as large, around one of the five: names and all as they are
@@ -422,7 +386,6 @@ export default function ShieldsPreview() {
   const chosen = panes[Math.min(full ?? panes.length - 1, panes.length - 1)];
   const looks = (
     <>
-      <Choice label="Bubble" options={BUBBLES} value={bubble} onChange={setBubble} />
       <Choice label="Hit" options={HITS} value={hit} onChange={setHit} />
       <Choice label="Bounce" options={BOUNCES} value={bounce} onChange={setBounce} />
       <Choice label="Weak, up, down" options={LIVES} value={life} onChange={setLife} />
@@ -450,11 +413,13 @@ export default function ShieldsPreview() {
     <section className="shields">
       <h2>Shields as bubbles</h2>
       <p className="shields__note">
-        Issue 475. A trial page: nothing of this is in the game yet. Ten tanks have their shields up: the five kinds
-        side by side in the middle of the field (named after their shields), the Shield on a slope so that its bubble
-        meets the dirt, and five more. Where a shield is and what it does stay as in the game; only how it looks
-        changes, in the colours of the original. The drafts can be mixed: the choices below are used for all but what is
-        compared.
+        Issue 475. A trial page. The bubble is chosen and in the game: B · Energy, a glowing rim with bands of light
+        drifting down over it and six-sided cells on the thick shields. What is still to be chosen is shown on it: a
+        hit, the Force Shield throwing a projectile back, and a shield that is weak, goes up and comes down. Ten tanks
+        have their shields up: the five kinds side by side in the middle of the field (named after their shields), on a
+        slope where the bubbles meet the dirt, and five more. Where a shield is and what it does stay as in the game;
+        only how it looks changes, in the colours of the original. The drafts can be mixed: the choices below are used
+        for all but what is compared.
       </p>
       <div className="shields__controls">
         <Choice label="Compare" options={COMPARE} value={compare} onChange={setCompare} />
@@ -516,7 +481,6 @@ export default function ShieldsPreview() {
       )}
       <ul className="shields__about">
         {[
-          { name: "Bubble", looks: BUBBLES },
           { name: "Hit", looks: HITS },
           { name: "Bounce", looks: BOUNCES },
           { name: "Weak, up and down", looks: LIVES }
@@ -528,8 +492,8 @@ export default function ShieldsPreview() {
           ))
         )}
         <li>
-          <strong>0 · Now:</strong> the ring of the original, smooth, darker the less is left; a hit and a bounce show
-          only the projectile, and a shield is there or not at once.
+          <strong>0 · Now:</strong> the game as it is now: the bubble of energy, fainter the less is left, as the
+          original darkens its ring; a hit and a bounce show only the projectile, and a shield is there or not at once.
         </li>
         <li>
           <strong>Frame rate:</strong> <span className="shields__measured">{MEASURED}</span>
@@ -541,4 +505,4 @@ export default function ShieldsPreview() {
 
 /** What was measured of the frame rate, written here when the page was made. */
 const MEASURED =
-  "Measured on 20 December 2026 in Chrome 159 (headless, on Windows), the page as a phone of 390 × 844 with 3 pixels to a point, the processor slowed 4 times (the throttling of the DevTools), in the whole window with the ten shielded tanks and the chosen ones beside now running, 8 seconds each, twice. 0 · Now: 99 to 104 frames a second. With the hit Ripple, the bounce Membrane and the flicker: Glass 90 to 110, Energy 64 to 105, Globe 78 to 107, Soap bubble 86 to 121. Energy with the hit Crackle 81 to 92, Cells 76 to 99, Shock 66 to 103. The longest frame was 30 to 85 ms. A headless browser is not held to 60 by a screen, and the numbers vary with what else the computer does; not measured on a real phone.";
+  "Measured on 20 December 2026 in Chrome 159 (headless, on Windows), the page as a phone of 390 × 844 with 3 pixels to a point, the processor slowed 4 times (the throttling of the DevTools), in the whole window with the ten shielded tanks, 8 seconds each, twice. The game, with the bubble of energy as it is now drawn: 118 to 145 frames a second by day, 118 to 128 at night, where its first draft gave 64 to 105 and the ring before it 99 to 104. With the hit, the bounce of the Force Shield and the flicker running beside it: Ripple 108 to 142, Crackle 96 to 146, Cells 100 to 136, Shock 104 to 108. The longest frame was 24 to 79 ms. A headless browser is not held to 60 by a screen, and the numbers vary with what else the computer does; not measured on a real phone.";
