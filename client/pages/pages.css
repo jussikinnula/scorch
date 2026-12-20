@@ -1,0 +1,252 @@
+/*
+  The pages of the site beside the game (client/pages/site.ts): plain pages of text, in the colours and the font
+  of the game (client/index.css). Unlike the game, a page is as long as its text and scrolls as a whole.
+*/
+@font-face {
+  font-family: "Oxanium";
+  src: url("../assets/fonts/oxanium-500.woff2") format("woff2");
+  font-weight: 400 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Oxanium";
+  src: url("../assets/fonts/oxanium-700.woff2") format("woff2");
+  font-weight: 600 700;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  background: #101018;
+  color: #e8e8f0;
+  font-family: "Oxanium", system-ui, sans-serif;
+  line-height: 1.6;
+  /* The text is at most this wide, in the middle of a wide window */
+  --edge: max(1.25rem, (100% - 72ch) / 2);
+}
+
+body {
+  margin: 0;
+}
+
+a {
+  color: #6dff8a;
+}
+
+/* The top of every page: the name of the game, the pages, and the way to the game */
+.site {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  padding: 0.75rem var(--edge);
+  border-bottom: 1px solid #2a2a3a;
+}
+
+.site__name {
+  color: #ffb52e;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.site nav {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+}
+
+.site nav a {
+  color: #e8e8f0;
+  text-decoration: none;
+}
+
+.site nav a:hover,
+.site nav a[aria-current="page"] {
+  color: #ffb52e;
+}
+
+.site__play,
+.play {
+  display: inline-block;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid #6dff8a;
+  border-radius: 0.25rem;
+  color: #6dff8a;
+  text-decoration: none;
+}
+
+.site__play:hover,
+.play:hover {
+  background: #6dff8a;
+  color: #101018;
+}
+
+main {
+  padding: 2rem var(--edge) 1.5rem;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
+}
+
+h1,
+h2 {
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0 0 0.5rem;
+  font-size: 2rem;
+}
+
+h2 {
+  margin: 2.5rem 0 0.5rem;
+  color: #ffb52e;
+  font-size: 1.25rem;
+}
+
+h3 {
+  margin: 1.5rem 0 0.25rem;
+  font-size: 1.125rem;
+}
+
+.lead {
+  color: #b8b8c8;
+  font-size: 1.125rem;
+}
+
+h2 time,
+.note {
+  color: #8a8aa0;
+}
+
+h2 time {
+  margin-left: 0.5rem;
+  font-size: 1rem;
+}
+
+li {
+  margin: 0.25rem 0;
+}
+
+/* A screenshot of the game, as wide as the text at the most */
+figure {
+  margin: 1.5rem 0;
+}
+
+figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid #2a2a3a;
+}
+
+/* A screenshot of a phone held upright is tall: it is kept narrow */
+figure img.upright {
+  max-width: min(100%, 18rem);
+}
+
+figcaption {
+  margin-top: 0.4rem;
+  color: #8a8aa0;
+  font-size: 0.9375rem;
+}
+
+table {
+  width: 100%;
+  margin: 1rem 0;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.4rem 0.75rem 0.4rem 0;
+  border-bottom: 1px solid #2a2a3a;
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  color: #8a8aa0;
+  font-weight: 400;
+}
+
+/* The weapons and the accessories: the groups as a list of links, then each item with its numbers */
+.index {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.about {
+  color: #b8b8c8;
+}
+
+article {
+  margin: 1.5rem 0;
+  padding-top: 0.25rem;
+  border-top: 1px solid #2a2a3a;
+}
+
+article p {
+  margin: 0.4rem 0;
+}
+
+.summary {
+  color: #b8b8c8;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.5rem 1.5rem;
+  margin: 0.75rem 0 0;
+}
+
+.facts dt {
+  color: #8a8aa0;
+  font-size: 0.875rem;
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.facts small {
+  display: block;
+  color: #8a8aa0;
+}
+
+/* An ad of the site, under the text of a page: never inside it */
+.ad {
+  margin: 1rem var(--edge);
+}
+
+.ad__label {
+  margin: 0 0 0.25rem;
+  color: #8a8aa0;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.site-foot {
+  padding: 1rem var(--edge) 2rem;
+  border-top: 1px solid #2a2a3a;
+  color: #8a8aa0;
+}
+
+.site-foot p {
+  margin: 0.25rem 0;
+}

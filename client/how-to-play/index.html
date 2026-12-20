@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>How to play – Scorch</title>
+    <meta
+      name="description"
+      content="How to play Scorch, the artillery game for the browser: the three ways to play, aiming and firing, wind, the shop between the rounds, the keys and tips for a first game."
+    />
+    <meta name="theme-color" content="#101018" />
+    <meta name="google-adsense-account" content="ca-pub-8314941610092575" />
+    <!-- The paths are relative, so that the page works at /how-to-play/ and in the previews at /pr-N/how-to-play/ -->
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+    <link rel="stylesheet" href="../pages/pages.css" />
+    <!--page:head-->
+  </head>
+  <!--
+    How the game is played, as a page of the site (client/pages/site.ts). It tells what README.md and docs/PLAN.md
+    tell of the game, for a player: when the game changes, this page changes with them.
+  -->
+  <body>
+    <!--page:nav-->
+    <main>
+      <h1>How to play</h1>
+      <p class="lead">
+        Scorch is an artillery game: tanks on a landscape, each with a gun, an angle and a power to set. Hit the others
+        before they hit you, earn money for it, and spend the money on bigger weapons for the next round.
+      </p>
+      <p>
+        It is played in a browser, on a computer, a tablet or a phone. It is free, and it needs no installing and no
+        account. <a href="../">Open the game</a> and choose a way to play, or start with Learn to play on its front
+        page: seven short missions that teach aiming, the wind, the shop, driving and shields by playing them.
+      </p>
+
+      <figure>
+        <img
+          src="../../docs/screenshots/hotseat-round.jpg"
+          width="1920"
+          height="1080"
+          alt="A round of Scorch on a big screen: tanks on hills under a night sky, and a shot in the air."
+        />
+        <figcaption>A round of a hotseat game on the big screen.</figcaption>
+      </figure>
+
+      <h2>Three ways to play</h2>
+      <h3>Single player</h3>
+      <p>
+        One player against computer tanks, in the browser alone: it works without a connection to the server of the
+        game. The computer players are the seven kinds of Scorched Earth, from the Moron, which picks an angle and a
+        power and shoots, to the Cyborg, which counts the wind and goes for the tanks that are weak or winning. Each
+        opponent can be of a kind of its own, or Unknown, which is one of the seven and does not tell which.
+      </p>
+      <h3>Hotseat</h3>
+      <p>
+        A game for one room. One big screen, a TV, a laptop or a projector, shows the field, and two to ten players join
+        it with their phones: by scanning the QR code on the screen, or by typing its code of six characters on the
+        front page of the game. The phones are the controllers, and everyone watches the same screen. The screen can be
+        cast to a TV with Chromecast or Google TV from Chrome on a computer.
+      </p>
+      <figure>
+        <img
+          class="upright"
+          src="../../docs/screenshots/hotseat-phone.jpg"
+          width="780"
+          height="1688"
+          alt="A phone as the controller of a hotseat game: a dial for the angle and the power, the weapon and a FIRE button."
+          loading="lazy"
+        />
+        <figcaption>A phone as the controller of a hotseat game.</figcaption>
+      </figure>
+      <h3>Online</h3>
+      <p>
+        Everyone plays on a device of their own, which shows both the field and the controls. A game is public, in the
+        list of online games for anyone to join, or private, joined only with its link or its code. Another device can
+        also watch a game without playing in it, for example a TV in the room of one of the players.
+      </p>
+      <figure>
+        <img
+          src="../../docs/screenshots/online-phone.jpg"
+          width="1688"
+          height="780"
+          alt="An online game on a phone held sideways: the field on the left and the controls on the right."
+          loading="lazy"
+        />
+        <figcaption>An online game on a phone held sideways.</figcaption>
+      </figure>
+
+      <h2>A game from start to end</h2>
+      <ol>
+        <li>
+          <strong>The lobby.</strong> The players join and choose a name, a colour and a type of tank. The host sets up
+          the game: how many rounds, how the turns go, the money, the physics, the land, the walls and the sky.
+        </li>
+        <li>
+          <strong>The shop.</strong> Everyone buys weapons and accessories on their own device, all at the same time and
+          in private. There is a shop before the first round only when the game starts with money.
+        </li>
+        <li><strong>A round.</strong> It is played until one tank is left, or none.</li>
+        <li>
+          <strong>The result.</strong> Points and money for the damage done, for the tanks destroyed and for staying
+          alive, and interest on the money that was saved.
+        </li>
+        <li>
+          The shop, a round and its result are repeated for as many rounds as the game has, ten unless the host chooses
+          otherwise. Then the final standings tell who won.
+        </li>
+      </ol>
+
+      <h2>Aiming and firing</h2>
+      <p>A shot has three things to set, and the wind to think about:</p>
+      <ul>
+        <li>
+          <strong>The angle</strong> of the turret, from flat along the ground to straight up, to either side. A high
+          angle sends the shot over a hill; a low one is fast and hard to block.
+        </li>
+        <li>
+          <strong>The power.</strong> The more power, the further the shot flies. A tank can fire only as hard as it has
+          energy left: a damaged tank shoots shorter.
+        </li>
+        <li>
+          <strong>The weapon.</strong> The Baby Missile is free and never runs out. Everything else is bought in the
+          shop, and what each does is on the page <a href="../weapons/">Weapons</a>.
+        </li>
+        <li>
+          <strong>The wind</strong> pushes every shot sideways while it flies. Its direction and strength are shown at
+          the top of the field. Against the wind a shot needs more power, with the wind less.
+        </li>
+      </ul>
+      <p>
+        Nobody hits with the first shot. See where it lands, change one thing, the angle or the power, and fire again. A
+        Tracer, sold in the shop, shows the path of a shot without spending a real weapon on it.
+      </p>
+
+      <h2>How the turns go</h2>
+      <p>The host chooses one of three ways, and all of them work in every way of playing:</p>
+      <ul>
+        <li>
+          <strong>Classic.</strong> One player at a time aims and fires, the shot lands, the dirt falls and the turn
+          passes on. A turn clock keeps the game from getting stuck: when the time runs out, the turn is skipped.
+        </li>
+        <li>
+          <strong>Live.</strong> Everyone aims and fires at the same time. After a shot the tank reloads, for a time
+          that depends on the weapon: a Baby Missile is ready again soonest, a Nuke takes long.
+        </li>
+        <li>
+          <strong>Synchronous.</strong> Everyone sets a shot and gets ready, and when all are ready the shots go off
+          together.
+        </li>
+      </ul>
+
+      <h2>The land</h2>
+      <p>
+        The ground is not a backdrop. An explosion takes a bowl out of it, and the dirt above falls. A tank falls when
+        the ground under it goes, and the fall hurts unless it has a parachute. Dirt weapons bury a tank or build a
+        wall, riot bombs dig a buried tank out, diggers hollow out a hill, and napalm runs down a slope and burns in the
+        valley under it. The land of every round is new: gentle slopes, rolling hills, ridges, canyons, mesas or dunes.
+      </p>
+      <p>
+        The edges of the field are open, or walls that a shot explodes against, bounces off or passes through to the
+        other side, by the settings of the game. The sky can do harm too, when the host has chosen so.
+      </p>
+
+      <h2>Money and the shop</h2>
+      <p>
+        Money comes from damage and from winning, and it earns interest between the rounds, so saving for a few rounds
+        is a choice of its own. The shop sells weapons, and accessories that keep a tank alive: shields that take the
+        damage of explosions, parachutes for falls, batteries that give energy back, fuel to drive out of a bad place,
+        and guidance systems that steer a shot to its target. What is not used can be sold back, for less than it cost.
+      </p>
+      <figure>
+        <img
+          src="../../docs/screenshots/single-player.jpg"
+          width="1440"
+          height="900"
+          alt="A single player game on a computer: the field with the controls under it."
+          loading="lazy"
+        />
+        <figcaption>A single player game against computer tanks.</figcaption>
+      </figure>
+
+      <h2>The controls</h2>
+      <p>
+        On a phone the angle is a dial that is dragged, the power a slider, and both have buttons for small steps. The
+        weapon is chosen from a list, and FIRE fires. On a computer the keys are those of Scorched Earth:
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Key</th>
+            <th scope="col">What it does</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Left and right arrow</td>
+            <td>Turn the turret</td>
+          </tr>
+          <tr>
+            <td>Up and down arrow</td>
+            <td>More and less power; with Shift in small steps, with Page Up and Page Down in large ones</td>
+          </tr>
+          <tr>
+            <td>Space or Enter</td>
+            <td>Fire</td>
+          </tr>
+          <tr>
+            <td>Tab</td>
+            <td>The next weapon; with Shift the one before</td>
+          </tr>
+          <tr>
+            <td>A and D</td>
+            <td>Drive the tank left and right, when it has fuel</td>
+          </tr>
+          <tr>
+            <td>S and E</td>
+            <td>Choose a shield, and put it up</td>
+          </tr>
+          <tr>
+            <td>B</td>
+            <td>Use a battery</td>
+          </tr>
+          <tr>
+            <td>G</td>
+            <td>Choose a guidance system for the next shot</td>
+          </tr>
+          <tr>
+            <td>I or T</td>
+            <td>Open the inventory</td>
+          </tr>
+          <tr>
+            <td>F1</td>
+            <td>Open the System Menu</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        A game controller plays single player and online games too: the right stick aims and sets the power, the left
+        stick drives the tank, and the right trigger fires. The Settings page of the game lists every button.
+      </p>
+
+      <h2>Tips for a first game</h2>
+      <ul>
+        <li>Change one thing between two shots. Changing both the angle and the power teaches nothing.</li>
+        <li>Look at the wind before every shot: with Changing Wind on, it moves during a round.</li>
+        <li>A tank in a valley is easy to reach with a Roller or with Napalm. Do not stay in one.</li>
+        <li>A big explosion reaches far. Never fire a Nuke at a tank next to your own.</li>
+        <li>Buy a few parachutes early. Losing the ground under the tank is the most common way to lose energy.</li>
+        <li>
+          A shield has to be up before the shot lands. Put it up on your own turn, not after the others have aimed.
+        </li>
+        <li>A tank with little energy cannot fire far. Use a battery, or drive closer.</li>
+      </ul>
+      <p><a class="play" href="../">Play the game</a></p>
+    </main>
+    <!--page:foot-->
+  </body>
+</html>
