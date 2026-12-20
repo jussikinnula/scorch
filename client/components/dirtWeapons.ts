@@ -22,6 +22,7 @@ import { groundAt, hasCeiling } from "../../shared/sim/terrain";
 import { findWeapon } from "../../shared/weapons";
 import type { Explosion } from "./blasts";
 import { DirtSource, Spray } from "./dirtSpray";
+import type { Landing } from "./fallDust";
 
 /** How the dust rises where the dirt over the tunnels of a digger or a sandhog has fallen. */
 export interface DiggerLook {
@@ -165,6 +166,8 @@ export interface Fall {
   columns: readonly number[];
   /** The terrain after it fell, when the field that is drawn may not have it yet. */
   terrain?: FieldState["terrain"];
+  /** How much fell in each of the columns, for the dust where it lands (fallDust.ts). */
+  landings?: readonly Landing[];
 }
 
 /**
@@ -175,27 +178,35 @@ export const HOLE_REACH = 320;
 
 /**
  * Raises the dust of the holes when dirt falls over their tunnels, at the time it fell and where it fell. Returns the
- * holes that are still waiting, and the dust of those that are not.
+ * holes that are still waiting, the dust of those that are not, and the falls with the columns that no hole took
+ * (rest), whose dirt raises the little dust of any that lands (fallDust.ts): not twice where a hole raised its own.
  */
 export function followHoles(
   holes: readonly Hole[],
   falls: readonly Fall[],
   field: Pick<FieldState, "terrain" | "height" | "scenery">
-): { holes: Hole[]; sources: DirtSource[] } {
+): { holes: Hole[]; sources: DirtSource[]; rest: Fall[] } {
   const sources: DirtSource[] = [];
+  const rest: Fall[] = [];
   let waiting = [...holes];
   for (const fall of falls) {
     const near = (hole: Hole, x: number) => Math.abs(x - hole.x) <= HOLE_REACH;
     const over = waiting.filter((hole) => fall.at >= hole.at && fall.columns.some((x) => near(hole, x)));
-    if (over.length === 0) continue;
+    if (over.length === 0) {
+      rest.push(fall);
+      continue;
+    }
     waiting = waiting.filter((hole) => !over.includes(hole));
     // Dirt that fell over the tunnels of several at once raises its dust once
-    const columns = fall.columns.filter((x) => over.some((hole) => near(hole, x)));
+    const taken = (x: number) => over.some((hole) => near(hole, x));
+    const columns = fall.columns.filter(taken);
     const heads = Math.max(...over.map((hole) => findWeapon(hole.weapon)?.warheads ?? 1));
     const after = fall.terrain ? { ...field, terrain: fall.terrain } : field;
     sources.push(...collapseDust(columns, after, over[0].look, heads, fall.at));
+    const left = fall.columns.filter((x) => !taken(x));
+    if (left.length > 0) rest.push({ ...fall, columns: left, landings: fall.landings?.filter((one) => !taken(one.x)) });
   }
-  return { holes: waiting, sources };
+  return { holes: waiting, sources, rest };
 }
 
 /** The splash of a ball of dirt as it lands: thrown out of its edge, up and to the sides. */

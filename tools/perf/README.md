@@ -20,6 +20,7 @@ The real Screen (hotseat) or Play (online phone) view of a production build, wit
 | `sparks`  | start, sparks4                                         | Four tanks go up in sparks one after another, at night                           |
 | `diggers` | start, dig3, hang, disrupt, balls                      | Three diggers at once, an Earth Disrupter over much hanging dirt, six dirt balls |
 | `charges` | start, charge10, charge5                               | Ten charges at once, then five one after another: jets of dust and dirt          |
+| `falls`   | start, nuke3, mirv2, missile10                         | Nukes, MIRVs and Missiles whose hanging dirt falls: dust where it lands          |
 | others    | start, quiet                                           | A quiet round under each sky                                                     |
 
 A screen is written `<screen>-<gpu|soft>[-<slowdown>][:<quality>]`:

@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.154.0 – 2026-12-20
+
+### Added
+
+- Where the dirt left hanging after an explosion falls, a little dust and a few crumbs rise as it lands, more where more of it fell, and the wind takes the dust.
+
 ## 0.153.0 – 2026-12-20
 
 ### Added
