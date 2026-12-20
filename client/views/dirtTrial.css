@@ -1,0 +1,118 @@
+/* The trial of the dirt weapons (issues 456 to 458, the page #/dirt). Loaded only with that page: every rule is
+   under .dirt-trial, so the game does not change. */
+
+.dirt-trial {
+  align-self: center;
+  width: 100%;
+  max-width: 120rem;
+  margin: 0 auto;
+  padding: 0 0.5rem 4rem;
+}
+
+.dirt-trial > h2 {
+  margin: 0 0 0.5rem;
+  color: #e8a020;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.dirt-trial__note {
+  max-width: 60rem;
+  margin: 0 0 0.75rem;
+  color: var(--dim);
+  line-height: 1.5;
+}
+
+.dirt-trial__controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0.75rem 0;
+}
+
+.dirt-trial__choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.dirt-trial__label {
+  min-width: 4.5rem;
+  color: var(--dim);
+}
+
+.dirt-trial__button {
+  padding: 0.25rem 0.65rem;
+  border: 1px solid var(--dim);
+  border-radius: 0.3rem;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.dirt-trial__button[aria-pressed="true"] {
+  border-color: #e8a020;
+  background: #e8a020;
+  color: #000;
+}
+
+.dirt-trial__panes {
+  display: grid;
+  gap: 0.75rem;
+}
+
+/* As wide as a phone held upright shows the field */
+.dirt-trial__panes--upright {
+  grid-template-columns: repeat(auto-fit, 390px);
+}
+
+/* As wide as a phone held sideways */
+.dirt-trial__panes--sideways {
+  grid-template-columns: repeat(auto-fit, 844px);
+}
+
+/* A big screen: one field as wide as the page */
+.dirt-trial__panes--big {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 900px) {
+  .dirt-trial__panes--upright,
+  .dirt-trial__panes--sideways {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.dirt-trial__pane {
+  margin: 0;
+}
+
+.dirt-trial__pane figcaption {
+  margin-bottom: 0.25rem;
+  color: var(--text);
+}
+
+.dirt-trial__about {
+  color: var(--dim);
+}
+
+.dirt-trial__window {
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border-radius: 0.5rem;
+  background: #000;
+}
+
+.dirt-trial__window .field--boxed {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.dirt-trial__still {
+  width: 100%;
+  height: 100%;
+}

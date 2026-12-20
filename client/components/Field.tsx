@@ -85,6 +85,7 @@ import { auto, canvasRatio, Quality, QualityChoice, qualityOf, useQuality } from
 import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
 import { drawSmokes, followSmoke, hasBlownSmoke, smokeColor, SmokeSource } from "./smoke";
 import { DirtSource, drawDirt, followDirt, prepareDust, spraysDirt } from "./dirtSpray";
+import { DIRT_LOOK, DirtLook, dirtOfWeapon, drawPulses, followPulses, Pulse, shakeOf } from "./dirtWeapons";
 import { followSkyWind, SkyWindFollow } from "./skyWind";
 import { drawCases, drawProjectile, Flights, followFlights, isPictured, noFlights, pictureSize } from "./projectiles";
 import { drawParachute, followParachutes, noParachutes, PARACHUTE_HEIGHT, Parachutes, poseOf } from "./parachute";
@@ -127,7 +128,17 @@ export interface Action {
    * The explosions that went off. One that is a tank going up in sparks is marked so (sparks), and drawn as its sparks
    * are, and not as the ball of its weapon (deathSparks.ts).
    */
-  explosions: { x: number; y: number; radius: number; weapon: string; part?: number; at: number; sparks?: boolean }[];
+  explosions: {
+    x: number;
+    y: number;
+    radius: number;
+    weapon: string;
+    part?: number;
+    at: number;
+    sparks?: boolean;
+    /** Whether it is drawn as the dust and the dirt of its weapon, and not as a ball (dirtWeapons.ts). */
+    dirt?: boolean;
+  }[];
   /** The tanks that go up in sparks, with the rays the sparks fly along (deathSparks.ts). */
   sparks?: SparkBurst[];
   /** The beams that are shown right now: from where to where, and since when. */
@@ -561,6 +572,8 @@ interface Props {
   chooseOnLift?: boolean;
   /** The part of the field that is framed, asked for in each frame: what a close-up shows (issue 380). */
   frame?: () => FieldPart | null;
+  /** The looks of the dirt weapons, for the trial page of them (issues 456 to 458): by default those of the game. */
+  dirtLook?: DirtLook;
 }
 
 /**
@@ -2357,9 +2370,10 @@ function drawAction(
     (explosion) => now - explosion.at < lasts(explosion) + lingerOf(explosion, scale ?? "normal")
   );
   for (const explosion of action.explosions) {
-    // The riot bombs are dust and flying dirt, drawn with those of the others (dirtSpray.ts), and a tank that goes up
-    // in sparks is its sparks (deathSparks.ts)
-    if (!showsExplosion(explosion.weapon) || spraysDirt(explosion.weapon) || explosion.sparks) continue;
+    // The riot bombs, the diggers and the Earth Disrupter are dust and flying dirt, drawn with those of the others
+    // (dirtSpray.ts, dirtWeapons.ts), and a tank that goes up in sparks is its sparks (deathSparks.ts)
+    if (!showsExplosion(explosion.weapon) || spraysDirt(explosion.weapon) || explosion.sparks || explosion.dirt)
+      continue;
     // The plain explosions, the nukes and the Funky Bomb (blasts.ts); the others are a ball of fire, as before
     if (drawBlast(context, explosion, now, scale ?? "normal", pixel, soft, smoke, smokeColor(sky), seen?.tanks))
       continue;
@@ -2612,7 +2626,8 @@ export default function Field({
   closeUp,
   onLook,
   chooseOnLift = false,
-  frame
+  frame,
+  dirtLook = DIRT_LOOK
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2652,6 +2667,8 @@ export default function Field({
     sources: [],
     seen: new WeakSet()
   });
+  // The pulses of the Earth Disrupters through the ground, and how far the canvas is moved by them (issue 457)
+  const pulses = useRef<{ pulses: Pulse[]; shaken: number }>({ pulses: [], shaken: 0 });
   // Where the drifting cloud of a storm and the lean of its rain were in the last frame
   const followed = useRef<StormFollow | null>(null);
   // Which way the projectiles fly, for their pictures
@@ -2710,7 +2727,8 @@ export default function Field({
     choice,
     trees,
     closeUp,
-    frame
+    frame,
+    dirtLook
   });
   scene.current = {
     field,
@@ -2733,7 +2751,8 @@ export default function Field({
     choice,
     trees,
     closeUp,
-    frame
+    frame,
+    dirtLook
   };
   // The point a close-up showed last, which it keeps while it is told none
   const nearAt = useRef<FieldPoint | null>(null);
@@ -3231,21 +3250,39 @@ export default function Field({
       drawWreckFires(context, seen.tanks, gone.tanks, typeOf, playerColor, now, 1 / layout.scale, soft, tint);
       if (teams) drawTeamPower(context, seen, players, actual, bites.current, powerGrowth);
       const minDot = boxed ? ratio / layout.scale : 0;
-      // The dust and the dirt that the riot bombs throw up, over the tanks and under the shots
+      // The dust and the dirt that the riot bombs and the dirt weapons throw up, over the tanks and under the shots
       {
         const seed = field.scenery?.seed ?? 0;
-        if (sprays.current.seed !== seed) sprays.current = { seed, sources: [], seen: new WeakSet() };
+        if (sprays.current.seed !== seed) {
+          sprays.current = { seed, sources: [], seen: new WeakSet() };
+          pulses.current.pulses = [];
+        }
         const { sources, seen: known } = sprays.current;
+        const more = (explosion: Action["explosions"][number]) => {
+          const made = dirtOfWeapon(explosion, field, scene.current.dirtLook);
+          if (made.pulse) pulses.current.pulses.push(made.pulse);
+          return made.sources;
+        };
         sprays.current.sources = followDirt(
           sources,
           known,
           action?.explosions ?? [],
           field.scale ?? "normal",
           blown,
-          now
+          now,
+          more
         );
+        const pulsing = followPulses(pulses.current.pulses, field, now);
+        pulses.current.pulses = pulsing.pulses;
+        sprays.current.sources.push(...pulsing.raised);
+        drawPulses(context, pulsing.pulses, field, now, 1 / layout.scale, soft);
         const particles = scene.current.quality.particles;
         drawDirt(context, field, sprays.current.sources, blown, now, 1 / layout.scale, soft, particles);
+        const shake = shakeOf(pulsing.pulses, now, soft);
+        if (shake !== pulses.current.shaken && canvas.current) {
+          canvas.current.style.translate = shake === 0 ? "" : `0 ${shake}px`;
+          pulses.current.shaken = shake;
+        }
       }
       if (action) {
         drawBurns(context, action, field.terrain, field.height, now, hasCeiling(field), soft);
