@@ -1,28 +1,29 @@
 /**
- * Measures what the styles of the land of the trial (issue 467, shared/sim/terrainStyles.ts) would change in play,
- * with the simulation of the game: over many seeds of each style, how high and steep the land is, where tanks can
- * stand and how often they slip when they move, how far and over what the shots must go, how often the computer
- * players hit with the same skill, and how much dirt falls after a hit. Writes client/views/landNumbers.json,
- * which the page #/land shows.
+ * Measures what the forms of the land (issue 467, shared/sim/landForms.ts) change in play, with the simulation of
+ * the game: over many seeds of each form, how high and steep the land is, where tanks can stand and how often they
+ * slip when they move, how far and over what the shots must go, how often the computer players hit with the same
+ * skill, and how much dirt falls after a hit; and the same for the game as a whole, each form as often as it comes
+ * (FORM_WEIGHTS). Writes client/views/landNumbers.json, which the page #/land shows.
  *
  *   TS_NODE_PROJECT=tsconfig.server.json TS_NODE_TRANSPILE_ONLY=1 node -r ts-node/register tools/terrain/measure.ts [seeds]
  *
- * 500 seeds take about four minutes: the Spoiler tries its shots out with the simulation.
+ * 500 seeds take about six minutes: the Spoiler tries its shots out with the simulation.
  */
 import { writeFileSync } from "fs";
 import { join } from "path";
 
 import { chooseAim, ComputerKind, hasLineOfFire } from "../../client/solo/aim";
-import { DEFAULT_MAX_WIND, FieldState } from "../../shared/protocol";
-import { TANK_WIDTH, widthOf } from "../../shared/sim/field";
+import { DEFAULT_MAX_WIND, FieldState, LAND_FORMS, LandForm } from "../../shared/protocol";
+import { createField, TANK_WIDTH, widthOf } from "../../shared/sim/field";
+import { FORM_WEIGHTS, generateLand } from "../../shared/sim/landForms";
 import { applyMove, planMove } from "../../shared/sim/move";
 import { blastRadius, launch, stepShots } from "../../shared/sim/shots";
+import { createRandom } from "../../shared/sim/random";
 import { carve, Terrain } from "../../shared/sim/terrain";
-import { styledField, TERRAIN_STYLES, TerrainStyle } from "../../shared/sim/terrainStyles";
 import { DEFAULT_WEAPON, findWeapon } from "../../shared/weapons";
 
 const SEEDS = Number(process.argv[2] ?? 300);
-/** Four tanks, as a small game: the tanks are at the same places in every style of a seed. */
+/** Four tanks, as a small game. */
 const PLAYERS = [0, 1, 2, 3];
 /** The computer players measured: one that shoots straight, one that corrects shot by shot, one that does both, and one that tries its shots out.
  * The Poolshark is left out: without walls it aims as the Shooter. */
@@ -139,12 +140,14 @@ const tally = (): Tally => ({
 
 const MISSILE = blastRadius(findWeapon("missile") ?? findWeapon(DEFAULT_WEAPON)!);
 
-function measure(style: TerrainStyle, seed: number, into: Tally) {
+function measure(form: LandForm, seed: number, into: Tally) {
   // The land before the tanks are put on it: the field of the seed has the same land with the spots of the tanks
-  const field = styledField(style, PLAYERS, seed, {}, DEFAULT_MAX_WIND);
-  const bare = styledField(style, [], seed);
+  const scenery = { sky: "plain" as const, ground: "earth" as const, seed, form };
+  const field = createField(PLAYERS, createRandom(seed), DEFAULT_MAX_WIND, "none", {}, "large", undefined, scenery);
+  // The land before the tanks are put on it: the field draws the same land first, and then digs a spot for each
+  const bare = generateLand(form, field.width, field.height, createRandom(seed));
   const { width, height } = field;
-  const land = tops(bare.terrain);
+  const land = tops(bare);
 
   into.highest.push(Math.min(...land) / height);
   into.lowest.push(Math.max(...land) / height);
@@ -213,12 +216,12 @@ function measure(style: TerrainStyle, seed: number, into: Tally) {
   }
 }
 
-const results: Record<string, unknown> = {};
-for (const style of TERRAIN_STYLES) {
+const results: Record<string, Record<string, unknown>> = {};
+for (const form of LAND_FORMS) {
   const started = Date.now();
   const t = tally();
-  for (let seed = 1; seed <= SEEDS; seed++) measure(style, seed, t);
-  results[style] = {
+  for (let seed = 1; seed <= SEEDS; seed++) measure(form, seed, t);
+  results[form] = {
     highest: round(mean(t.highest) * 100),
     lowest: round(mean(t.lowest) * 100),
     middle: round(mean(t.middle) * 100),
@@ -238,12 +241,30 @@ for (const style of TERRAIN_STYLES) {
     dirt: round(mean(t.dirt), 0),
     drop: round(mean(t.drop))
   };
-  console.log(style, `${((Date.now() - started) / 1000).toFixed(0)} s`, JSON.stringify(results[style]));
+  console.log(form, `${((Date.now() - started) / 1000).toFixed(0)} s`, JSON.stringify(results[form]));
 }
 
+/** The game as a whole: each number of each form as often as the form comes. */
+const total = LAND_FORMS.reduce((sum, form) => sum + FORM_WEIGHTS[form], 0);
+const mix = (value: (numbers: Record<string, unknown>) => number) =>
+  round(LAND_FORMS.reduce((sum, form) => sum + value(results[form]) * FORM_WEIGHTS[form], 0) / total);
+const game: Record<string, unknown> = {};
+for (const key of Object.keys(results.classic)) {
+  game[key] =
+    key === "hit"
+      ? Object.fromEntries(KINDS.map((kind) => [kind, mix((n) => (n.hit as Record<string, number>)[kind])]))
+      : mix((n) => n[key] as number);
+}
+console.log("game", JSON.stringify(game));
+
 const out = join(__dirname, "../../client/views/landNumbers.json");
+const weights = Object.fromEntries(LAND_FORMS.map((form) => [form, FORM_WEIGHTS[form]]));
 writeFileSync(
   out,
-  JSON.stringify({ seeds: SEEDS, tanks: PLAYERS.length, span: SPAN, kinds: KINDS, styles: results }, null, 2) + "\n"
+  JSON.stringify(
+    { seeds: SEEDS, tanks: PLAYERS.length, span: SPAN, kinds: KINDS, weights, forms: { ...results, game } },
+    null,
+    2
+  ) + "\n"
 );
 console.log("wrote", out);

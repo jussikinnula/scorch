@@ -41,8 +41,8 @@ const LOWEST = [0.8, 0.93];
  * height, however steep it is: room over the highest hill for a tank and its name, and valleys no deeper than at the
  * default slope.
  */
-const TOP_MARGIN = 0.1;
-const LOWEST_EVER = LOWEST[1];
+export const TOP_MARGIN = 0.1;
+export const LOWEST_EVER = LOWEST[1];
 /** The size of the small bumps on top of the hills, in pixels, at the default bumpiness. */
 const BUMP_STEP = 12;
 const BUMP_HEIGHT = 5;
@@ -102,7 +102,7 @@ function curve(width: number, step: number, next: (previous: number | null) => n
  * Keeps the land from rising or falling more than a number of pixels from a column to the next, by taking dirt
  * off the tops: a hill that is too steep is cut down to the steepest slope allowed.
  */
-function limitSteepness(tops: number[], steepness: number) {
+export function limitSteepness(tops: number[], steepness: number) {
   for (let x = 1; x < tops.length; x++) tops[x] = Math.max(tops[x], tops[x - 1] - steepness);
   for (let x = tops.length - 2; x >= 0; x--) tops[x] = Math.max(tops[x], tops[x + 1] - steepness);
 }
@@ -162,9 +162,16 @@ export function generateTerrain(
  * from the top, which is a land of its own upside down. The cave between them is about in the middle of the field,
  * as in the original. The two never meet.
  */
-export function generateCavern(width: number, height: number, random: Random, land: Land = DEFAULT_LAND): Terrain {
-  const ground = generateTerrain(width, height, random, land, CAVERN_GROUND);
-  const ceiling = generateTerrain(width, height, random, land, [1 - CAVERN_CEILING[1], 1 - CAVERN_CEILING[0]]);
+export function generateCavern(
+  width: number,
+  height: number,
+  random: Random,
+  land: Land = DEFAULT_LAND,
+  /** Makes a land in a band of the height: the land of the form of the round (landForms.ts), else generateTerrain. */
+  make: (band: [number, number]) => Terrain = (band) => generateTerrain(width, height, random, land, band)
+): Terrain {
+  const ground = make(CAVERN_GROUND);
+  const ceiling = make([1 - CAVERN_CEILING[1], 1 - CAVERN_CEILING[0]]);
   return ground.map(([top], x) => {
     const edge = Math.max(1, Math.min(height - ceiling[x][0], top - 1));
     return [0, edge, top, height];

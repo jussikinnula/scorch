@@ -83,7 +83,8 @@ describe("how often a round has a scanned mountain", () => {
     for (const seed of [1, 2, 3]) {
       const [none, some] = [createRandom(seed), createRandom(seed)];
       const [a, b] = [drawScenery(none, "random", 0), drawScenery(some, "random", 100)];
-      expect({ ...b, mountain: undefined }).toEqual({ ...a, mountain: undefined });
+      // The mountain takes the place of the form of the land, and nothing else changes
+      expect({ ...b, mountain: undefined, form: undefined }).toEqual({ ...a, mountain: undefined, form: undefined });
       expect(none()).toBe(some());
     }
   });

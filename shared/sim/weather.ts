@@ -1,5 +1,6 @@
 import { FieldState, GROUND_PALETTES, MOUNTAINS, RANDOM_SKIES, Scenery, SkySetting } from "../protocol";
 import { TANK_HEIGHT, widthOf } from "./field";
+import { drawForm } from "./landForms";
 import { createRandom, Random, randomInteger } from "./random";
 import { groundAt } from "./terrain";
 
@@ -7,9 +8,9 @@ export const LIGHTNING_CHANCE = 0.18;
 export const LIGHTNING_DAMAGE = 8;
 
 /**
- * The scenery of a round: its sky, the seed of its details and whether its land is a scanned mountain. A sky is
- * drawn also when the room is set to one sky, and then not used, so that the rest of what is random in a round does
- * not depend on the setting.
+ * The scenery of a round: its sky, the seed of its details, and whether its land is a scanned mountain or else the
+ * form of its land. A sky is drawn also when the room is set to one sky, and then not used, so that the rest of what
+ * is random in a round does not depend on the setting.
  */
 export function drawScenery(random: Random, setting: SkySetting = "random", scannedMountains = 0): Scenery {
   const drawn = RANDOM_SKIES[randomInteger(random, 0, RANDOM_SKIES.length - 1)];
@@ -25,7 +26,9 @@ export function drawScenery(random: Random, setting: SkySetting = "random", scan
   const pick = createRandom(scenery.seed ^ 0x3a7e3a7e);
   const scanned = pick() * 100 < scannedMountains;
   const mountain = MOUNTAINS[randomInteger(pick, 0, MOUNTAINS.length - 1)];
-  return scanned && sky !== "cavern" ? { ...scenery, mountain } : scenery;
+  if (scanned && sky !== "cavern") return { ...scenery, mountain };
+  // The form of the land (issue 467), also from a generator of its own, and the dirt is drawn to suit it
+  return { ...scenery, form: drawForm(createRandom(scenery.seed ^ 0x1a2d0f0e)) };
 }
 
 /**

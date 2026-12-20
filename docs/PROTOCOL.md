@@ -2,7 +2,7 @@
 
 How the clients and the server talk to each other. The types of the messages and the limits are in [`shared/protocol.ts`](../shared/protocol.ts), which both sides import; this document tells how they are used and why.
 
-Status: implemented, protocol version 51 (`PROTOCOL_VERSION`): hotseat and online rooms, spectators, the lobby, playing again, returning after a lost connection, the playing field, the three ways of taking turns, the whole arsenal and the accessories, the shop, teams and the speech bubbles. The single player game uses no connection: it runs the rules of the server in the browser. What is still only planned is under "Later". Notes such as "added in version 21" tell when a part of the protocol came.
+Status: implemented, protocol version 52 (`PROTOCOL_VERSION`): hotseat and online rooms, spectators, the lobby, playing again, returning after a lost connection, the playing field, the three ways of taking turns, the whole arsenal and the accessories, the shop, teams and the speech bubbles. The single player game uses no connection: it runs the rules of the server in the browser. What is still only planned is under "Later". Notes such as "added in version 21" tell when a part of the protocol came.
 
 ## Principles
 
@@ -43,7 +43,7 @@ Six characters are 887 million codes, and a private online room is behind its co
 
 ```
 client                              server
-  │ ── /ws?protocol=51 ───────────────▶ │
+  │ ── /ws?protocol=52 ───────────────▶ │
   │ ◀──────── hello { protocol } ────── │
   │ ── ping ──────────────────────────▶ │   every 25 s
   │ ◀──────────────────────── pong ──── │
@@ -79,6 +79,11 @@ Protocol 17 adds the authoritative round scenery to `field`: the sky, terrain pa
 procedural details. The server draws both palettes independently at the beginning of each round.
 The terrain palette is no longer used by the client: it draws the dirt colour from the seed, among
 the six flat colours of the original. The palette is kept so that the messages stay the same.
+Version 52 adds `scenery.form` (issue 467): the form of the land of the round, one of `classic`, `gentle`, `rolling`,
+`ridges`, `canyon`, `mesas` and `dunes` (`LAND_FORMS`), drawn by the server from the seed (`drawForm` in
+`shared/sim/landForms.ts`). The land itself is in the `terrain` as before; those who show the field draw the dirt
+colour from the seed among the colours that suit the form (`FORM_DIRTS` in `client/components/Scenery.ts`), so that
+every screen has the same. Not there with a scanned mountain; without it the land is `classic`.
 On a storm sky it rolls for a lightning strike at the start of each Classic turn, before each time the
 shots of the Synchronous mode are set, or once at the start of a Live round. The `beam` message uses `weapon: "lightning"` for its visual. A hit removes
 up to eight energy, leaving at least one, without awarding damage money or changing the terrain.
@@ -88,7 +93,7 @@ The affected player receives `energy` and field viewers receive updated tanks in
 
 A client and a server talk only if they have the same version of the protocol (`PROTOCOL_VERSION`). The two are deployed separately, and the previews of pull requests use the production server, so they do meet each other in different versions.
 
-- The client tells its version in the address it connects to: `/ws?protocol=<PROTOCOL_VERSION>`, e.g. `/ws?protocol=51`.
+- The client tells its version in the address it connects to: `/ws?protocol=<PROTOCOL_VERSION>`, e.g. `/ws?protocol=52`.
 - The server tells its version in the greeting: `hello { protocol }`.
 - **The server** greets a client of another version (or one that does not tell its version), so that the client learns the version of the server, and answers its pings. Everything else it sends is refused with the error `wrong-version`, and nothing is done. The version is checked before the message, so this is the answer even to what is not a message of the server's version at all; then the error has no `re`.
 - **The client** sends nothing before the greeting, and nothing at all if the version of the greeting is not its own. To the views this is the same as having no connection. The page tells which way it is: if the server is older, it is being updated, and the game goes on by itself when the server comes back with the right version; if the server is newer, the page is an old one and offers to reload itself.

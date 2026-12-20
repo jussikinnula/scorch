@@ -19,7 +19,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 51;
+export const PROTOCOL_VERSION = 52;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -635,6 +635,13 @@ export const GROUND_PALETTES = ["earth", "sand", "grass", "snow", "rock"] as con
 export const MOUNTAINS = ["rock", "ice", "snow"] as const;
 export type Mountain = (typeof MOUNTAINS)[number];
 
+/**
+ * The forms of the land (issue 467): the profile of the land of a round, drawn from the seed of its scenery. Classic
+ * is the land SCORCH has always had, of the original's kind; the others are our own (docs/ORIGINAL.md, "The land").
+ */
+export const LAND_FORMS = ["classic", "gentle", "rolling", "ridges", "canyon", "mesas", "dunes"] as const;
+export type LandForm = (typeof LAND_FORMS)[number];
+
 export interface Scenery {
   sky: Sky;
   ground: (typeof GROUND_PALETTES)[number];
@@ -645,6 +652,11 @@ export interface Scenery {
    * snow, drawn from the seed. Not there in the other rounds.
    */
   mountain?: Mountain;
+  /**
+   * The form of the land of the round, which the dirt is drawn to suit: under the Cavern its ground and its ceiling.
+   * Not there with a scanned mountain, and the land is Classic when it is not told.
+   */
+  form?: LandForm;
 }
 
 /** The playing field at the start of a round. */
