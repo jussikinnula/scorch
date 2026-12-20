@@ -14,6 +14,7 @@
       content="An artillery game between friends: from a shared screen with phones as controllers, or over the network."
     />
     <meta name="theme-color" content="#101018" />
+    <link rel="canonical" href="https://scorch.mobile/" />
     <!--
       The site in AdSense. Only this line and client/public/ads.txt are in every build: the script of the ads
       is added by client/ads/ads.ts, and only in production (ADSENSE_CLIENT).
@@ -61,6 +62,23 @@
   </head>
   <body>
     <div id="root"></div>
+    <!--
+      What the page is, for one who reads it without running the game: the game needs scripts, and the pages of
+      text beside it (client/pages/site.ts) do not.
+    -->
+    <noscript>
+      <h1>Scorch</h1>
+      <p>
+        An artillery game for the browser, after Scorched Earth: tanks on a landscape that is blown apart, wind, a large
+        arsenal, and a shop between the rounds. Play it alone against computer tanks, with friends around one big screen
+        with phones as the controllers, or online. The game needs JavaScript.
+      </p>
+      <p>
+        <a href="./how-to-play/">How to play</a> · <a href="./weapons/">Weapons and accessories</a> ·
+        <a href="./history/">The history of Scorched Earth, and Scorch</a> · <a href="./whats-new/">What's new</a> ·
+        <a href="./privacy/">Privacy</a>
+      </p>
+    </noscript>
     <script type="module" src="./index.tsx"></script>
   </body>
 </html>

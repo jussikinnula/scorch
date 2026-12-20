@@ -2,7 +2,7 @@ import React, { FormEvent, useRef, useState } from "react";
 
 import { JOIN_CODE_LENGTH, parseJoinCode } from "../../shared/protocol";
 import { Api } from "../hooks/useApiConnection";
-import { navigate, privacyUrl, toHash } from "../routes";
+import { navigate, pageUrl, privacyUrl, toHash } from "../routes";
 import AdBanner from "../components/AdBanner";
 import LogoArt from "../components/LogoArt";
 import { hasPrivacyChoices, showPrivacyChoices } from "../ads/ads";
@@ -160,6 +160,11 @@ export default function Home({ api }: Props) {
         )}
         <p className="home__version">
           <a href={toHash({ view: "changelog" })}>Version {VERSION}</a>
+          {" · "}
+          {/* The pages of text beside the game: real links, so that a search engine finds them from here */}
+          <a href={pageUrl("how-to-play")}>How to play</a>
+          {" · "}
+          <a href={pageUrl("history")}>History</a>
           {" · "}
           <a href={privacyUrl()}>Privacy</a>
           {hasPrivacyChoices() && (
