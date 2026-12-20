@@ -62,7 +62,7 @@ export function raysFrom(explosion: { x: number; y: number; weapon: string }, ch
   return rays;
 }
 
-/** How the sparks look: one of the looks tried on the trial page, and the one of the game. */
+/** How the sparks look (SPARK_LOOK). */
 export interface SparkLook {
   /** How many sparks fly along each ray. */
   perRay: number;
@@ -85,74 +85,28 @@ export interface SparkLook {
   cooling: [[number, number, number], [number, number, number], [number, number, number]];
 }
 
-const ORANGE: SparkLook["cooling"] = [
-  [255, 236, 170],
-  [255, 128, 32],
-  [120, 24, 8]
-];
-
-/** The looks tried on the trial page; the one of the game is SPARK_LOOK. */
-export const SPARK_LOOKS: { name: string; look: SparkLook | null }[] = [
-  { name: "0 · Now", look: null },
-  {
-    name: "1 · Streaks",
-    look: {
-      perRay: 1,
-      travel: 0.28,
-      stagger: 0,
-      tail: 0.09,
-      width: 1.7,
-      fall: 0.45,
-      rim: 1,
-      pop: 0.55,
-      popSize: 22,
-      head: "#fff6d8",
-      tailColor: [255, 150, 40],
-      cooling: ORANGE
-    }
-  },
-  {
-    name: "2 · Shower",
-    look: {
-      perRay: 3,
-      travel: 0.32,
-      stagger: 0.06,
-      tail: 0.05,
-      width: 1.2,
-      fall: 0.6,
-      rim: 1,
-      pop: 0.5,
-      popSize: 20,
-      head: "#fff2c4",
-      tailColor: [255, 140, 36],
-      cooling: ORANGE
-    }
-  },
-  {
-    name: "3 · Smouldering",
-    look: {
-      perRay: 2,
-      travel: 0.42,
-      stagger: 0.1,
-      tail: 0.06,
-      width: 1.3,
-      fall: 0.35,
-      rim: 1.9,
-      pop: 0.42,
-      popSize: 18,
-      head: "#ffe0a0",
-      tailColor: [255, 110, 24],
-      cooling: [
-        [255, 220, 140],
-        [240, 90, 20],
-        [100, 16, 6]
-      ]
-    }
-  }
-];
-
-/** The look of the game, chosen on the trial page. */
-export const SPARK_LOOK = SPARK_LOOKS[2].look as SparkLook;
+/**
+ * The look of the game: one long streak along each ray. Chosen on a trial page (PR 485) beside three smaller sparks
+ * along each ray ("Shower") and two slower ones with edges that glowed longer ("Smouldering").
+ */
+export const SPARK_LOOK: SparkLook = {
+  perRay: 1,
+  travel: 0.28,
+  stagger: 0,
+  tail: 0.09,
+  width: 1.7,
+  fall: 0.45,
+  rim: 1,
+  pop: 0.55,
+  popSize: 22,
+  head: "#fff6d8",
+  tailColor: [255, 150, 40],
+  cooling: [
+    [255, 236, 170],
+    [255, 128, 32],
+    [120, 24, 8]
+  ]
+};
 
 /** How much slower the sparks fly, and how much softer the pop is, for those who ask for less motion. */
 const CALM = 2;
@@ -251,8 +205,7 @@ function cooled(look: SparkLook, part: number) {
 
 /**
  * Draws the bursts of sparks: the edges of the holes that glow, the pop of light, and the sparks over them. pixel is a
- * pixel of the screen in pixels of the field, soft whether less motion is asked for, and particles how much of what
- * is only decoration is drawn (the quality): fewer sparks along each ray at the least.
+ * pixel of the screen in pixels of the field, and soft whether less motion is asked for.
  */
 export function drawSparks(
   context: CanvasRenderingContext2D,
@@ -261,8 +214,7 @@ export function drawSparks(
   now: number,
   look: SparkLook,
   pixel = 1,
-  soft = false,
-  particles = 1
+  soft = false
 ) {
   if (bursts.length === 0) return;
   context.save();
@@ -272,7 +224,7 @@ export function drawSparks(
   const edges = new Map<number, Path2D>();
   const sparks = new Map<string, { level: number; lead: boolean; parts: Path2D[]; heads: Path2D }>();
   const rim = look.rim * (soft ? CALM : 1);
-  const perRay = Math.max(1, Math.round((soft ? 1 : look.perRay) * particles));
+  const perRay = soft ? 1 : look.perRay;
   for (const burst of bursts) {
     const time = (now - burst.at) / 1000;
     if (time < 0) continue;

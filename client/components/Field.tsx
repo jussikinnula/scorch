@@ -109,7 +109,7 @@ import {
   ShieldEvent,
   ShieldLives
 } from "./shieldEvents";
-import { drawSparks, followSparks, SPARK_LOOK, SparkBurst, SparkLook } from "./deathSparks";
+import { drawSparks, followSparks, SPARK_LOOK, SparkBurst } from "./deathSparks";
 
 /**
  * What moves on the field faster than the rest of it is redrawn: the projectiles and the explosions.
@@ -559,8 +559,6 @@ interface Props {
   chooseOnLift?: boolean;
   /** The part of the field that is framed, asked for in each frame: what a close-up shows (issue 380). */
   frame?: () => FieldPart | null;
-  /** How a tank that goes up in sparks looks, in place of the look of the game (a trial page, issue 461). */
-  sparkLook?: SparkLook;
 }
 
 /**
@@ -2612,8 +2610,7 @@ export default function Field({
   closeUp,
   onLook,
   chooseOnLift = false,
-  frame,
-  sparkLook = SPARK_LOOK
+  frame
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2709,8 +2706,7 @@ export default function Field({
     choice,
     trees,
     closeUp,
-    frame,
-    sparkLook
+    frame
   });
   scene.current = {
     field,
@@ -2733,8 +2729,7 @@ export default function Field({
     choice,
     trees,
     closeUp,
-    frame,
-    sparkLook
+    frame
   };
   // The point a close-up showed last, which it keeps while it is told none
   const nearAt = useRef<FieldPoint | null>(null);
@@ -3261,10 +3256,8 @@ export default function Field({
       }
       // A tank that goes up in sparks: the sparks over the tanks and what flies, and the edges of the holes they burnt
       if (action?.sparks?.length) {
-        const look = scene.current.sparkLook;
-        action.sparks = followSparks(action.sparks, look, now, soft);
-        const particles = scene.current.quality.particles;
-        drawSparks(context, action.sparks, field.terrain, now, look, 1 / layout.scale, soft, particles);
+        action.sparks = followSparks(action.sparks, SPARK_LOOK, now, soft);
+        drawSparks(context, action.sparks, field.terrain, now, SPARK_LOOK, 1 / layout.scale, soft);
       }
       if (mark) drawMark(context, mark, now, minDot);
       const framed = scene.current.frame?.();

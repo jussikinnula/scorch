@@ -15,7 +15,7 @@ import {
   stepShots
 } from "../../shared/sim/shots";
 import type { TerrainOp } from "../../shared/sim/terrain";
-import { burstTime, followSparks, raysFrom, SPARK_LOOK, SPARK_LOOKS, sparkAt } from "./deathSparks";
+import { burstTime, followSparks, raysFrom, SPARK_LOOK, sparkAt } from "./deathSparks";
 
 /** A tank at x 600 in a hollow, so that its rays have dirt to go through on both sides, and one more beside it. */
 function hollow(): FieldState {
@@ -156,10 +156,5 @@ describe("the sparks of a tank that goes up in them (issue 461)", () => {
       expect([spark.tx, spark.ty]).toEqual([spark.x, spark.y]);
       expect(Math.hypot(spark.x, spark.y)).toBeLessThan(ray.reach + 10);
     }
-  });
-
-  it("are tried in looks beside the Riot Blast ball of before, and the game has one of them", () => {
-    expect(SPARK_LOOKS[0]).toEqual({ name: "0 · Now", look: null });
-    expect(SPARK_LOOKS.some(({ look }) => look === SPARK_LOOK)).toBe(true);
   });
 });
