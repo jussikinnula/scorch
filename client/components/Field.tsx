@@ -58,6 +58,7 @@ import {
 } from "./wrecks";
 import { auroraOf, drawAurora, drawAuroraHaze } from "./aurora";
 import { drawSkyMotion } from "./skyBodies";
+import { drawEncounters } from "./encounters";
 import {
   Box,
   CROSS_TAIL,
@@ -77,6 +78,7 @@ import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
 import { hash } from "./dirtTexture";
 import { drawBurnt, groundPicture, pictureScale } from "./groundPicture";
 import { lightUp } from "./skyLight";
+import { SURFACE_LIGHT_REACH, surfaceLight } from "./surfaceLight";
 import { auto, canvasRatio, Quality, QualityChoice, qualityOf, useQuality } from "../quality";
 import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
 import { drawSmokes, followSmoke, hasBlownSmoke, smokeColor, SmokeSource } from "./smoke";
@@ -85,6 +87,7 @@ import { followSkyWind, SkyWindFollow } from "./skyWind";
 import { drawCases, drawProjectile, Flights, followFlights, isPictured, noFlights, pictureSize } from "./projectiles";
 import { drawParachute, followParachutes, noParachutes, PARACHUTE_HEIGHT, Parachutes, poseOf } from "./parachute";
 import { drawThinClouds, hasThinClouds } from "./thinClouds";
+import { drawRainCloud, NO_RAIN, rainsIn, rainWeather } from "./rainCloud";
 import { drawWreckSnow, followNewSnow, NewSnow } from "./newSnow";
 import { drawSnowClouds, hasSnowClouds, SNOW_CLOUD_DEPTH, SnowClouds } from "./snowCloud";
 import { drawFlakes, snowsIn, snowWeather, WeatherAgo } from "./snowfall";
@@ -745,6 +748,7 @@ function drawBackground(
   width: number,
   height: number,
   layout: Layout,
+  lit: boolean,
   withSky = true,
   over: HTMLCanvasElement | null = null,
   span: readonly [number, number] = [0, field.width]
@@ -753,7 +757,7 @@ function drawBackground(
     const canvas = document.createElement("canvas");
     [canvas.width, canvas.height] = [width, height];
     const context = canvas.getContext("2d");
-    if (context) paintBackground(context, field, width, height, layout, withSky, span);
+    if (context) paintBackground(context, field, width, height, layout, lit, withSky, span);
     return canvas;
   }
   // Only the columns, from whole pixels to whole pixels of the canvas, cleared before any clip that is not on whole
@@ -769,7 +773,7 @@ function drawBackground(
   context.beginPath();
   context.rect(from, 0, to - from, height);
   context.clip();
-  paintBackground(context, field, width, height, layout, withSky, span);
+  paintBackground(context, field, width, height, layout, lit, withSky, span);
   context.restore();
   return over;
 }
@@ -781,6 +785,7 @@ function paintBackground(
   width: number,
   height: number,
   layout: Layout,
+  lit: boolean,
   withSky: boolean,
   [first, end]: readonly [number, number]
 ) {
@@ -833,6 +838,26 @@ function paintBackground(
       { ...layout, left: left + from * scale },
       !!fine || field.scenery?.mountain !== "ice"
     );
+  }
+  // The light on the shape of the land, over all of the dirt as it is now (issue 418)
+  const light = lit && field.scenery ? surfaceLight(field.terrain, field.width, field.height, field.scenery.sky) : null;
+  if (light) {
+    // Of the columns drawn and one beside them, enlarged and smoothed from the pixels of the field
+    const [from, to] = [Math.max(0, first - 1), Math.min(field.width, end + 1)];
+    context.globalCompositeOperation = "soft-light";
+    context.imageSmoothingEnabled = true;
+    context.drawImage(
+      light,
+      from,
+      0,
+      to - from,
+      field.height,
+      left + from * scale,
+      top,
+      (to - from) * scale,
+      bottom - top
+    );
+    context.globalCompositeOperation = "source-over";
   }
   context.restore();
   context.restore();
@@ -2326,7 +2351,8 @@ function drawAction(
     // The riot bombs are dust and flying dirt, drawn with those of the others (dirtSpray.ts)
     if (!showsExplosion(explosion.weapon) || spraysDirt(explosion.weapon)) continue;
     // The plain explosions, the nukes and the Funky Bomb (blasts.ts); the others are a ball of fire, as before
-    if (drawBlast(context, explosion, now, scale ?? "normal", pixel, soft, smoke, smokeColor(sky))) continue;
+    if (drawBlast(context, explosion, now, scale ?? "normal", pixel, soft, smoke, smokeColor(sky), seen?.tanks))
+      continue;
     if (now - explosion.at >= lasts(explosion)) continue;
     // The ball of fire grows fast to its full size and then fades
     const age = (now - explosion.at) / lasts(explosion);
@@ -2579,6 +2605,8 @@ export default function Field({
     /** The terrain alone, without the sky, drawn again over the thin clouds behind it, and the top of its highest hill. */
     land: HTMLCanvasElement | null;
     highest: number;
+    /** Whether the dirt was lit by its shape (surfaceLight.ts). */
+    lit?: boolean;
     /** How much of the fine picture of a material was painted when this was drawn, and when. */
     painted?: number;
     at?: number;
@@ -2779,6 +2807,8 @@ export default function Field({
         lastAction = action;
       }
 
+      // Whether the dirt is lit by its shape, at this quality
+      const lit = scene.current.quality.surfaceLight;
       // Thin clouds drift between the sky and the land, so the land is then also a picture of its own
       const cloudy = hasThinClouds(field.scenery?.sky);
       const smoky = hasBlownSmoke(field.scenery?.sky);
@@ -2804,7 +2834,8 @@ export default function Field({
         (layout.near
           ? within(layout.left - drawn.layout.left, width - drawn.width) &&
             within(layout.top - drawn.layout.top, height - drawn.height)
-          : drawn.layout.left === layout.left && drawn.layout.top === layout.top);
+          : drawn.layout.left === layout.left && drawn.layout.top === layout.top) &&
+        drawn.lit === lit;
       if (same && (drawn.of !== field.terrain || drawn.burnt !== field.burnt)) {
         // Only the columns that changed are drawn anew
         let [first, end] = [field.terrain.length, 0];
@@ -2814,9 +2845,12 @@ export default function Field({
           end = x + 1;
         }
         if (first < end) {
-          const span = [Math.max(0, first - 2), Math.min(field.width, end + 2)] as const;
-          if (drawn.picture) drawBackground(field, drawn.width, drawn.height, drawn.layout, true, drawn.picture, span);
-          if (drawn.land) drawBackground(field, drawn.width, drawn.height, drawn.layout, false, drawn.land, span);
+          // The light on the land of a column looks at the columns beside it
+          const beside = 2 + (lit ? SURFACE_LIGHT_REACH : 0);
+          const span = [Math.max(0, first - beside), Math.min(field.width, end + beside)] as const;
+          if (drawn.picture)
+            drawBackground(field, drawn.width, drawn.height, drawn.layout, lit, true, drawn.picture, span);
+          if (drawn.land) drawBackground(field, drawn.width, drawn.height, drawn.layout, lit, false, drawn.land, span);
           // What is made of the background (the specks of rain, the snow) is made anew, as it was when all of it was
           wetted.current = null;
         }
@@ -2837,6 +2871,7 @@ export default function Field({
           picture: null,
           land: null,
           highest: Math.min(...field.terrain.map((column) => column[0] ?? field.height)),
+          lit,
           painted: fine?.version,
           at: performance.now()
         };
@@ -2844,7 +2879,7 @@ export default function Field({
       // What the background is drawn on, and where the canvas is on it
       const tile = background.current!;
       const [across, down] = [layout.left - tile.layout.left, layout.top - tile.layout.top];
-      if (cloudy && !tile.land) tile.land = drawBackground(field, tile.width, tile.height, tile.layout, false);
+      if (cloudy && !tile.land) tile.land = drawBackground(field, tile.width, tile.height, tile.layout, lit, false);
 
       const now = performance.now();
       const soft = !!still?.matches;
@@ -2863,8 +2898,8 @@ export default function Field({
       const snowing = snow?.(0);
       // In the rain of a storm, drops tint the top of the dirt bluish here and there, fading: the background with
       // the specks on it, of which a strip is drawn anew in each tick of their clock
-      const both = () => (tile.picture ??= drawBackground(field, tile.width, tile.height, tile.layout, true));
-      const landAlone = () => (tile.land ??= drawBackground(field, tile.width, tile.height, tile.layout, false));
+      const both = () => (tile.picture ??= drawBackground(field, tile.width, tile.height, tile.layout, lit, true));
+      const landAlone = () => (tile.land ??= drawBackground(field, tile.width, tile.height, tile.layout, lit, false));
       let ground: HTMLCanvasElement | null = null;
       if (field.scenery?.sky === "storm" && !snow) {
         const { seed } = field.scenery;
@@ -2902,7 +2937,10 @@ export default function Field({
       const land = tile.land;
       // The fair weather clouds are gone when those that bring snow are there
       const fair = snowing ? Math.max(0, 1 - snowing.cover * 2.5) : 1;
-      if (cloudy && land && fair > 0) {
+      // A small rain cloud now and then in some rounds on a day sky, and its rainbow
+      const raining = rainsIn(field.scenery) ? rainWeather(field.scenery!.seed, Date.now() / 1000) : NO_RAIN;
+      const showery = raining.cloud > 0 && !snowing;
+      if (cloudy && land && (fair > 0 || showery)) {
         // The clouds over the sky, and the land again over them, only as far down as the clouds reach
         context.save();
         context.setTransform(layout.scale, 0, 0, layout.scale, layout.left, layout.top);
@@ -2910,7 +2948,21 @@ export default function Field({
         context.rect(0, 0, field.width, field.height);
         context.clip();
         context.globalAlpha = fair;
-        const reach = drawThinClouds(context, field, blown.clouds, layout.scale);
+        let reach = fair > 0 ? drawThinClouds(context, field, blown.clouds, layout.scale) : 0;
+        context.globalAlpha = 1;
+        if (showery) {
+          const shower = drawRainCloud(
+            context,
+            field,
+            raining,
+            blown.clouds,
+            blown.wind,
+            Date.now(),
+            layout.scale,
+            soft
+          );
+          reach = Math.max(reach, shower);
+        }
         context.restore();
         // Between the top of the highest hill and the bottom of the clouds
         const from = Math.max(0, Math.floor(layout.top + background.current!.highest * layout.scale) - 1);
@@ -2941,6 +2993,8 @@ export default function Field({
       if (snowing) context.globalAlpha = 1 - snowing.cover;
       drawAurora(context, field, Date.now(), soft, layout);
       drawSkyMotion(context, field, Date.now(), 1 / layout.scale, soft);
+      // Now and then a small surprise: a cyclist across the full moon, a jet high in a day sky (issue 389)
+      drawEncounters(context, field, Date.now(), soft, blown.wind);
       context.globalAlpha = 1;
       if (snowing && snowing.cover > 0 && hasSnowClouds(field.scenery?.sky)) {
         context.save();

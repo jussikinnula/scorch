@@ -22,6 +22,8 @@ export interface Quality {
   least: number;
   /** How much of the purely decorative particles is drawn, from 0 to 1: the flakes of snow, the puffs of smoke and the dust and dirt that riot bombs throw. */
   particles: number;
+  /** Whether the dirt is lit by the shape of its surface (surfaceLight.ts), which a slow phone pays for when it is carved. */
+  surfaceLight: boolean;
 }
 
 /** The qualities from the lightest to the finest. Ultra is the game as it was drawn before there was a choice. */
@@ -29,11 +31,11 @@ export const QUALITY_LEVELS: readonly QualityLevel[] = ["performance", "balanced
 
 export const QUALITIES: Record<QualityLevel, Quality> = {
   // About Full HD in all, which a 4K TV shows enlarged, and half the decorative particles
-  performance: { level: "performance", ratio: 1.5, megapixels: 2.1, least: 0.5, particles: 0.5 },
+  performance: { level: "performance", ratio: 1.5, megapixels: 2.1, least: 0.5, particles: 0.5, surfaceLight: false },
   // All of the look, but no more than two pixels to one of the page, which the eye does not tell from three on a
   // phone, and no more than 4K in all
-  balanced: { level: "balanced", ratio: 2, megapixels: 8.3, least: 1, particles: 1 },
-  ultra: { level: "ultra", ratio: Infinity, megapixels: Infinity, least: 1, particles: 1 }
+  balanced: { level: "balanced", ratio: 2, megapixels: 8.3, least: 1, particles: 1, surfaceLight: true },
+  ultra: { level: "ultra", ratio: Infinity, megapixels: Infinity, least: 1, particles: 1, surfaceLight: true }
 };
 
 export const QUALITY_KEY = "scorch.quality";

@@ -1173,10 +1173,18 @@ a.button {
   height: 1.35em;
 }
 
-.standings__tank canvas {
-  position: relative;
-  width: 2.4em;
+/* The canvas has room for the barrel over the picture (TankPicture.tsx), and a margin as high gives it back: the room
+   is drawn over what is above, and the picture takes as much of the page as it did without it */
+.standings__tank canvas,
+.portrait canvas {
+  width: var(--picture);
   height: auto;
+  margin-top: calc(var(--picture) * var(--over) * -1);
+}
+
+.standings__tank canvas {
+  --picture: 2.4em;
+  position: relative;
 }
 
 /* The halo is behind the tank, and over the plates of the rows beside it */
@@ -1270,9 +1278,8 @@ a.button {
 }
 
 .portrait canvas {
+  --picture: calc(var(--halo) * 0.62);
   position: relative;
-  width: calc(var(--halo) * 0.62);
-  height: auto;
 }
 
 .portrait__emblem {
@@ -6122,6 +6129,10 @@ select option,
     gap: 0.25em;
     min-height: 0;
     overflow-y: auto;
+    /* The barrel of a tank in the first row is over the top of its row (TankPicture.tsx): the list scrolls, and so
+       has room for it over its rows, and is as much higher, so that the rows stay where they were */
+    margin-top: -0.2em;
+    padding-top: 0.2em;
     font-size: clamp(0.75rem, min(var(--row) * 0.56, 2.45vw), 1.5rem);
     scrollbar-width: thin;
   }

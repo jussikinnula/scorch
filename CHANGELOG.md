@@ -12,6 +12,36 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.142.1 – 2026-12-20
+
+### Fixed
+
+- The tanks in the standings between rounds and in the final result have their whole barrels again: the tips are no longer cut flat at the top.
+
+## 0.142.0 – 2026-12-20
+
+### Added
+
+- Now and then a small rain cloud drifts across a day sky and rains behind the land, and half of them bring a rainbow that looks real.
+
+## 0.141.0 – 2026-12-20
+
+### Added
+
+- Now and then, rarely, a small surprise crosses the sky: a cyclist with a basket across a full moon, or a jet plane with a white trail high in a day sky or a sunset.
+
+## 0.140.0 – 2026-12-19
+
+### Changed
+
+- At the Balanced and Ultra graphics quality the dirt is lit by its shape: slopes facing the light are lighter, slopes turned away, valleys, deep dirt and the undersides of overhangs darker.
+
+## 0.139.0 – 2026-12-19
+
+### Changed
+
+- The Plasma Blast is a cloud of violet and pink plasma that wells out of the tank, with threads of light that reach for the tanks it hurts, in place of the red ball.
+
 ## 0.138.0 – 2026-12-19
 
 ### Changed
