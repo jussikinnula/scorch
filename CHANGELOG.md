@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.146.0 – 2026-12-20
+
+### Changed
+
+- The Laser is a thin white-hot beam in a deep ruby glow: it shoots out from the turret, the dirt it burns through glows and cools after it, and a tank it goes through throws sparks.
+
 ## 0.145.0 – 2026-12-20
 
 ### Changed
