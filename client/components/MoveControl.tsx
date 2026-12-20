@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from "react";
 
 import { MOVE_INTERVAL } from "../../shared/sim/move";
+import WeaponIcon from "./WeaponIcon";
 
 interface Props {
   /** The units of fuel the tank has. */
@@ -67,8 +68,11 @@ export default function MoveControl({ fuel, disabled = false, active = false, on
     // As the angle and the power beside it: the value in a window between its two buttons
     <div className={`bar__group move${active ? " move--active" : ""}`} role="group" aria-label="Move">
       {button(-1, "Move left", "◀")}
+      {/* The word, or on a wide window the fuel can of the status bar of the original, which leaves the bar its
+          one row (index.css, #471) */}
       <span className="bar__value move__fuel">
-        <small>Fuel</small>
+        <small className="bar__word">Fuel</small>
+        <WeaponIcon id="fuel" />
         <output aria-label="Fuel" className="bar__digits bar__digits--4">
           {fuel}
         </output>

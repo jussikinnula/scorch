@@ -891,3 +891,33 @@ describe("the layout of the pages", () => {
     }
   });
 });
+
+describe("the bar of a round on a wide window (#471)", () => {
+  const WIDE = "@media (min-width: 900px) and (min-height: 501px)";
+
+  it("has the icons of the fuel and the shield in place of their words, and a phone keeps the words", () => {
+    expect(ruleIn(WIDE, ".online .bar .bar__word")).toMatch(/display: none;/);
+    expect(ruleIn(WIDE, ".online .bar .bar__value > .icon")).toMatch(/display: block;/);
+    // Everywhere else, the controller of a hotseat game too, only the word
+    expect(rule(".bar__value > .icon")).toMatch(/display: none;/);
+  });
+
+  it("lets the name and the weapon give way when the row is full, and grow to their whole length while it is not", () => {
+    for (const selector of [".online .bar > .bar__status", ".online .bar .arms"]) {
+      const declarations = ruleIn(WIDE, selector);
+      // They take what is left of the row before the turn does, which grows by 1
+      expect(declarations, selector).toMatch(/flex: 100 1 6rem;/);
+      expect(declarations, selector).toMatch(/max-width: max-content;/);
+    }
+    expect(ruleIn(WIDE, ".online .bar .arms")).toMatch(/min-width: 0;/);
+    // The name of the weapon is cut with an ellipsis inside its button, which may now be narrower than it
+    expect(ruleIn(WIDE, ".online .bar .arms__button")).toMatch(/max-width: 100%;/);
+  });
+
+  it("still wraps rather than putting anything past the edge (#321), and then has the name and the weapon whole", () => {
+    expect(ruleIn(WIDE, ".play--playing .bar")).toMatch(/flex-wrap: wrap;/);
+    // useBarWraps marks the bar that takes a second row even with the two cut short
+    expect(ruleIn(WIDE, ".online .bar[data-wraps] > .bar__status")).toMatch(/flex: none;/);
+    expect(ruleIn(WIDE, ".online .bar[data-wraps] .arms")).toMatch(/flex: none;/);
+  });
+});
