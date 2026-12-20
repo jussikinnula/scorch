@@ -34,6 +34,7 @@ import { followThrown, newThrower, Thrower, throwerOf, throwerOfBlast, withoutEn
 import { Api, useApiMessages } from "./useApiConnection";
 import { useBubbles } from "./useBubbles";
 import { raysFrom } from "../components/deathSparks";
+import { wedgeFrom } from "../components/chargeJets";
 
 /** How many columns of dirt that falls, or how large a ball of dirt in pixels, is heard as a lot of dirt. */
 const DIRT_MOST = 150;
@@ -325,6 +326,11 @@ export function useFieldView(api: Api, room: string) {
           ...(action.current.sparks ?? []),
           { x: explosion.x, y: explosion.y, at: explosion.at, rays }
         ];
+      }
+      // A charge is drawn as the wedge it clears or throws, read from the same changes (chargeJets.ts)
+      for (const explosion of sinceTerrain.current) {
+        const wedge = wedgeFrom(explosion, changes);
+        if (wedge) explosion.wedge = wedge;
       }
       sinceTerrain.current = [];
       // A tank whose parachute opened is drawn coming down under it, to where it now is

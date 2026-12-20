@@ -249,6 +249,41 @@ export const SESSIONS: Session[] = [
     ]
   },
   {
+    name: "charges",
+    about: "Ten charges at once (riot blasts, riot charges, dirt charges), then five one after another (issue 454)",
+    clock: DAY,
+    open: { seed: 7, settings: { sky: "sunset" }, scenery: { seed: 3 }, wind: 70 },
+    scenes: [
+      {
+        name: "charge10",
+        ms: 5000,
+        cmds: fire(
+          [0, "riot-blast", 20, 0],
+          [1, "riot-charge", 160, 0],
+          [2, "dirt-charge", 30, 0],
+          [3, "riot-blast", 150, 0],
+          [4, "riot-charge", 45, 0],
+          [5, "dirt-charge", 135, 0],
+          [6, "riot-blast", 10, 0],
+          [7, "riot-charge", 170, 0],
+          [8, "dirt-charge", 60, 0],
+          [9, "riot-blast", 120, 0]
+        )
+      },
+      {
+        name: "charge5",
+        ms: 5000,
+        cmds: fire(
+          [0, "riot-charge", 30, 0],
+          [2, "riot-blast", 150, 0, 300],
+          [4, "dirt-charge", 40, 0, 600],
+          [6, "riot-blast", 20, 0, 900],
+          [8, "riot-charge", 160, 0, 1200]
+        )
+      }
+    ]
+  },
+  {
     name: "beams",
     about: "Three tanks go up in plasma beams at once, three Funky Bombs, and a tab hidden for 20 s",
     clock: DAY,

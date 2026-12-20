@@ -273,7 +273,8 @@ export function lightAt(sky: Sky, depth: number): Gain {
   return from.map((value, c) => value + (to[c] - value) * u) as Gain;
 }
 
-const shine = (color: Rgb, gain: Gain) => color.map((value, c) => Math.min(255, Math.round(value * gain[c]))) as Rgb;
+export const shine = (color: Rgb, gain: Gain) =>
+  color.map((value, c) => Math.min(255, Math.round(value * gain[c]))) as Rgb;
 
 /**
  * How much less light dust in the air catches than the ground under a sky: at night and in the dark it would shine
@@ -361,7 +362,7 @@ function drawAirShock(context: CanvasRenderingContext2D, spray: Spray, time: num
 }
 
 /** A clod as an uneven four-cornered stone, turned, added to the path. */
-function addClod(context: CanvasRenderingContext2D, clod: Clod, least: number) {
+export function addClod(context: CanvasRenderingContext2D, clod: Clod, least: number) {
   const size = Math.max(least, clod.size);
   for (let corner = 0; corner < 5; corner++) {
     const angle = clod.turn + (corner * 2 * Math.PI) / 5 + (hash(clod.shape, corner, 1) - 0.5) * 0.6;
