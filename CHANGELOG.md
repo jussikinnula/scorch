@@ -12,6 +12,18 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.145.0 – 2026-12-20
+
+### Changed
+
+- The shields are glowing bubbles of energy: a hit crackles round the rim, a Force Shield wobbles like jelly when it throws a shot back, and a shield grows out of its tank, flickers when weak and bursts as it comes down.
+
+## 0.144.0 – 2026-12-20
+
+### Added
+
+- The land of each round now has a form of its own: the classic hills, gentle slopes, rolling hills, ridges, a canyon, mesas or dunes, with dirt that suits it.
+
 ## 0.143.0 – 2026-12-20
 
 ### Added

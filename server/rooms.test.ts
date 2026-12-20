@@ -5,6 +5,7 @@ import {
   AGAIN_TIME,
   DEFAULT_MAX_PLAYERS,
   FieldState,
+  LandForm,
   JOIN_CODE_LENGTH,
   MAX_NAME_LENGTH,
   MAX_SPECTATORS,
@@ -78,12 +79,15 @@ describe("Rooms", () => {
     return controller;
   };
 
-  /** Rooms with no wind and the same terrains every time, so that a shot lands where it is aimed. */
+  /**
+   * Rooms with no wind and the same terrains every time, so that a shot lands where it is aimed: of the Classic form,
+   * on which the tests of the rules were made (the forms of the land are tested on their own).
+   */
   const createRooms = (options: RoomsOptions<Member>) =>
     new Rooms<Member>(
       (to, message) => to.messages.push(message),
       (who) => (who.closed = true),
-      { roomTimeout: ROOM_TIMEOUT, seed: 1, maxWind: 0, addressOf: (who) => who.address, ...options }
+      { roomTimeout: ROOM_TIMEOUT, seed: 1, maxWind: 0, form: "classic", addressOf: (who) => who.address, ...options }
     );
 
   beforeEach(() => {
@@ -1704,6 +1708,36 @@ describe("Rooms", () => {
       const tops = always.terrain.map((column) => column[0]);
       expect(tops.filter((top, x) => x % 2 === 1 && top !== tops[x - 1]).length).toBeLessThan(10);
       expect(sceneryOf(0).scenery?.mountain).toBeUndefined();
+    });
+
+    it("draws the form of the land of each round with its scenery, and makes the land of that form (issue 467)", () => {
+      rooms.shutdown();
+      const fieldOf = (seed: number, form?: LandForm) => {
+        rooms = createRooms({ kit: true, shopTime: 0, seed, form });
+        const screen = createRoom();
+        joinRoom(screen, "Ann");
+        joinRoom(screen, "Bob");
+        const settings = { ...state(screen).settings, sky: "plain" as const, scannedMountains: 0 };
+        rooms.handle(screen, { type: "settings", settings });
+        rooms.handle(screen, { type: "start" });
+        const { field } = last(screen, "field");
+        rooms.shutdown();
+        return field;
+      };
+      const forms = new Set<LandForm | undefined>();
+      for (let seed = 1; seed <= 40; seed++) {
+        const field = fieldOf(seed);
+        forms.add(field.scenery?.form);
+        for (const tank of field.tanks) expect(tank.y).toBe(field.terrain[tank.x][0]);
+      }
+      expect(forms.size).toBeGreaterThan(4);
+      expect(forms.has(undefined)).toBe(false);
+      // The same seed with another form has another land
+      const [classic, dunes] = [fieldOf(3, "classic"), fieldOf(3, "dunes")];
+      expect(classic.scenery?.form).toBe("classic");
+      expect(dunes.scenery?.form).toBe("dunes");
+      expect(dunes.terrain).not.toEqual(classic.terrain);
+      rooms = createRooms({ kit: true, shopTime: 0 });
     });
 
     it("gives the field the size of the explosions the room is set to", () => {

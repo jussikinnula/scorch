@@ -29,7 +29,7 @@ const [PIECE_WIDTH, PIECE_HEIGHT, FRAME_TIME] = [256, 128, 7];
  * The material the ground of a round is painted in and the colour of its dirt, or null for a round that has none: a
  * scanned mountain, dirt of a colour without one, and all dirt under the Cavern, which was chosen to stay as it was.
  */
-export function materialOf(scenery: Pick<Scenery, "mountain" | "seed" | "sky">) {
+export function materialOf(scenery: Pick<Scenery, "mountain" | "seed" | "sky" | "form">) {
   if (scenery.mountain || scenery.sky === "cavern") return null;
   const color = dirtColor(scenery);
   const paint = MATERIALS[color];
@@ -121,7 +121,7 @@ const pictures = new Map<string, GroundPicture>();
  * where there is dirt.
  */
 export function materialPicture(
-  scenery: Pick<Scenery, "mountain" | "seed" | "sky">,
+  scenery: Pick<Scenery, "mountain" | "seed" | "sky" | "form">,
   fieldWidth: number,
   fieldHeight: number,
   scale: number
