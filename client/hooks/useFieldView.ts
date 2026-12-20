@@ -35,6 +35,7 @@ import { Api, useApiMessages } from "./useApiConnection";
 import { useBubbles } from "./useBubbles";
 import { raysFrom } from "../components/deathSparks";
 import { wedgeFrom } from "../components/chargeJets";
+import type { Landing } from "../components/fallDust";
 
 /** How many columns of dirt that falls, or how large a ball of dirt in pixels, is heard as a lot of dirt. */
 const DIRT_MOST = 150;
@@ -346,10 +347,15 @@ export function useFieldView(api: Api, room: string) {
         const scorched = changes.some((change) => change.op === "scorch");
         const burnt = current.burnt ? [...current.burnt] : scorched ? current.terrain.map(() => []) : undefined;
         const fallen: number[] = [];
-        const fell = settleDirt(terrain, changes, current.height, burnt, hasCeiling(current), fallen);
-        // Where it fell, for the dust of the diggers and the sandhogs, which comes when the dirt over their tunnels falls
+        const landings: Landing[] = [];
+        const fell = settleDirt(terrain, changes, current.height, burnt, hasCeiling(current), fallen, landings);
+        // Where it fell and how much, for the dust of the diggers and the sandhogs, which comes when the dirt over
+        // their tunnels falls, and for the little dust where any other lands (fallDust.ts)
         if (fallen.length > 0)
-          action.current.falls = [...(action.current.falls ?? []), { at: performance.now(), columns: fallen, terrain }];
+          action.current.falls = [
+            ...(action.current.falls ?? []),
+            { at: performance.now(), columns: fallen, terrain, landings }
+          ];
         // The dirt that was left in the air lands
         if (fell > 0) effects.dirt(fell / DIRT_MOST, lastBlast.current);
         // What happened to the tanks is told only by how they are now, and is heard where the tank is now

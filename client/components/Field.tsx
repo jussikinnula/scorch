@@ -87,6 +87,7 @@ import { drawSmokes, followSmoke, hasBlownSmoke, smokeColor, SmokeSource } from 
 import { DirtSource, drawDirt, followDirt, prepareDust, spraysDirt } from "./dirtSpray";
 import { ChargeSource, drawCharges, followCharges, isCharge, Wedge } from "./chargeJets";
 import { dirtOfWeapon, Fall, followHoles, followPulses, Hole, Pulse } from "./dirtWeapons";
+import { FALL_LOOK, FALL_LOOKS, fallsDust } from "./fallDust";
 import { followSkyWind, SkyWindFollow } from "./skyWind";
 import { drawCases, drawProjectile, Flights, followFlights, isPictured, noFlights, pictureSize } from "./projectiles";
 import { drawParachute, followParachutes, noParachutes, PARACHUTE_HEIGHT, Parachutes, poseOf } from "./parachute";
@@ -580,6 +581,8 @@ interface Props {
   chooseOnLift?: boolean;
   /** The part of the field that is framed, asked for in each frame: what a close-up shows (issue 380). */
   frame?: () => FieldPart | null;
+  /** Which look of the dust where falling dirt lands (FALL_LOOKS), for the trial page of it (issue 455). */
+  fallLook?: number;
 }
 
 /**
@@ -2634,7 +2637,8 @@ export default function Field({
   closeUp,
   onLook,
   chooseOnLift = false,
-  frame
+  frame,
+  fallLook = FALL_LOOK
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2742,7 +2746,8 @@ export default function Field({
     choice,
     trees,
     closeUp,
-    frame
+    frame,
+    fallLook
   });
   scene.current = {
     field,
@@ -2765,7 +2770,8 @@ export default function Field({
     choice,
     trees,
     closeUp,
-    frame
+    frame,
+    fallLook
   };
   // The point a close-up showed last, which it keeps while it is told none
   const nearAt = useRef<FieldPoint | null>(null);
@@ -3292,10 +3298,14 @@ export default function Field({
         const opened = followHoles(holes.current, falls, field);
         holes.current = opened.holes;
         sprays.current.sources.push(...opened.sources);
-        const pulsing = followPulses(pulses.current.pulses, field, now);
-        pulses.current.pulses = pulsing.pulses;
-        sprays.current.sources.push(...pulsing.raised);
         const particles = scene.current.quality.particles;
+        // Where any other dirt lands, a little dust (fallDust.ts)
+        const look = FALL_LOOKS[scene.current.fallLook] ?? FALL_LOOKS[FALL_LOOK];
+        const pulsing = pulses.current.pulses.length > 0;
+        sprays.current.sources.push(...fallsDust(opened.rest, field, look, { particles, soft, pulsing }));
+        const pulsed = followPulses(pulses.current.pulses, field, now);
+        pulses.current.pulses = pulsed.pulses;
+        sprays.current.sources.push(...pulsed.raised);
         drawDirt(context, field, sprays.current.sources, blown, now, 1 / layout.scale, soft, particles);
         // And those of the charges, out of the turret along the wedge
         if (jets.current.seed !== seed) jets.current = { seed, sources: [], seen: new WeakSet() };

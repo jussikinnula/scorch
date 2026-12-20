@@ -33,6 +33,7 @@ import Watch from "./views/Watch";
 
 const Solo = lazy(() => import("./views/Solo"));
 const Tutorial = lazy(() => import("./views/Tutorial"));
+const FallTrial = lazy(() => import("./views/FallTrial"));
 
 interface Props {
   /** The address of the backend. The default is the one given in the build. */
@@ -137,6 +138,11 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         {route.view === "reference" && <Reference item={route.item} />}
         {route.view === "settings" && <Settings />}
         {route.view === "symbols" && <Symbols />}
+        {route.view === "fall" && (
+          <Suspense fallback={null}>
+            <FallTrial />
+          </Suspense>
+        )}
         {route.view === "online" && <Online api={api} />}
         {route.view === "new" && <NewGame api={api} />}
         {route.view === "hotseat" && <HotseatSetup api={api} />}
