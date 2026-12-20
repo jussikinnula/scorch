@@ -464,8 +464,13 @@ describe("a hotseat game", () => {
       expect(document.activeElement).toBe(begin);
       pad(" ");
       expect(await screen.findByRole("img", { name: "The playing field" }, FIND)).toBeInTheDocument();
-      pad("F1");
-      expect(screen.getByRole("dialog")).toBeVisible();
+      // The round comes in a message of the server, and React runs the effects of that update a moment after it has
+      // drawn it: the System Menu takes F1 only once its effect has run, so a press before that is not heard (#481).
+      // Menu is pressed until the menu opens, as a player would press it again
+      await vi.waitFor(() => {
+        if (!screen.queryByRole("dialog")) pad("F1");
+        expect(screen.getByRole("dialog")).toBeVisible();
+      }, FIND);
       pad("Escape");
       expect(screen.queryByRole("dialog")).toBeNull();
     });
@@ -1535,6 +1540,15 @@ describe("a hotseat game", () => {
       expect(screen.getByLabelText("Energy")).toHaveTextContent("100");
       expect(screen.queryByText("The screen of the game is away.")).toBeNull();
       await vi.waitFor(() => expect(fire).toBeEnabled(), FIND);
+
+      // The controls listen to the keys from an effect, which React runs a moment after it has drawn the round that the
+      // server told (#481): a key is pressed until it is heard, and the presses are counted from there
+      const heard = Number(screen.getByLabelText("Power value").textContent);
+      await vi.waitFor(() => {
+        if (Number(screen.getByLabelText("Power value").textContent) === heard)
+          fireEvent.keyDown(window, { key: "ArrowDown", shiftKey: true });
+        expect(Number(screen.getByLabelText("Power value").textContent)).toBe(heard - 1);
+      }, FIND);
 
       // The keys work as in the original: the arrows aim, with Shift finely, Tab changes the weapon, the space bar fires
       const power = Number(screen.getByLabelText("Power value").textContent);
