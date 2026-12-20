@@ -27,110 +27,28 @@ export const LASER_LINGER = 900;
 const COMES = 70;
 const THINS = 230;
 
-/** A look of the beam: how wide and how bright each of its parts is, in pixels of the field. */
-export interface LaserLook {
-  /** The flat look the game had before issue 460: a red line with a white one in it, a shadowBlur and nothing else. */
-  flat?: boolean;
+/**
+ * How the beam looks, in pixels of the field: "C · Thin ruby", chosen on a trial page among a firmer white-hot beam, a
+ * wider soft glow and a searing one, beside the flat red line it was before.
+ */
+export const LASER_LOOK = {
   /** How wide the white-hot core is. */
-  core: number;
-  /** How far the red glow reaches to each side of the core, and how strong it is, from 0 to 1. */
-  glow: number;
-  glowLevel: number;
-  /** The colour of the glow. */
-  color: Rgb;
-  /** How far the faint light on the land and the sky reaches to each side, and how strong it is. */
-  light: number;
-  lightLevel: number;
-  /** How many times wider than the glow it is where it leaves the barrel. */
-  muzzle: number;
-  /** How hot the dirt it goes through glows, from 0 to 1, and how wide that glow is to each side of the core. */
-  dirt: number;
-  dirtWide: number;
-  /** How many sparks a tank it goes through throws over the time of the beam. */
-  sparks: number;
-}
-
-const NOW: LaserLook = {
-  flat: true,
-  core: 2.5,
-  glow: 3.5,
+  core: 1.8,
+  /** How far the red glow reaches to each side of the core, how strong it is (0 to 1), and its colour. */
+  glow: 8,
   glowLevel: 1,
-  color: [255, 59, 59],
-  light: 0,
-  lightLevel: 0,
-  muzzle: 1,
-  dirt: 0,
-  dirtWide: 0,
-  sparks: 0
+  color: [228, 16, 34] as Rgb,
+  /** How far the faint light on the land and the sky reaches to each side, and how strong it is. */
+  light: 32,
+  lightLevel: 0.22,
+  /** How many times wider than the glow it is where it leaves the barrel. */
+  muzzle: 1.6,
+  /** How hot the dirt it goes through glows (0 to 1), and how wide that glow is to each side of the core. */
+  dirt: 1,
+  dirtWide: 3.5,
+  /** How many sparks a tank it goes through throws over the time of the beam. */
+  sparks: 18
 };
-
-/** The looks tried on the trial page (client/views/LaserTrial.tsx), beside the look of before. */
-export const LASER_LOOKS: { name: string; look: LaserLook }[] = [
-  { name: "0 · Now", look: NOW },
-  {
-    name: "A · White-hot",
-    look: {
-      core: 2.6,
-      glow: 11,
-      glowLevel: 0.95,
-      color: [255, 44, 36],
-      light: 46,
-      lightLevel: 0.3,
-      muzzle: 1.9,
-      dirt: 1,
-      dirtWide: 4.5,
-      sparks: 14
-    }
-  },
-  {
-    name: "B · Soft glow",
-    look: {
-      core: 2.2,
-      glow: 18,
-      glowLevel: 0.8,
-      color: [255, 58, 48],
-      light: 72,
-      lightLevel: 0.36,
-      muzzle: 2.2,
-      dirt: 0.85,
-      dirtWide: 5,
-      sparks: 10
-    }
-  },
-  {
-    name: "C · Thin ruby",
-    look: {
-      core: 1.8,
-      glow: 8,
-      glowLevel: 1,
-      color: [228, 16, 34],
-      light: 32,
-      lightLevel: 0.22,
-      muzzle: 1.6,
-      dirt: 1,
-      dirtWide: 3.5,
-      sparks: 18
-    }
-  },
-  {
-    name: "D · Searing",
-    look: {
-      core: 3.4,
-      glow: 22,
-      glowLevel: 0.95,
-      color: [255, 72, 52],
-      light: 96,
-      lightLevel: 0.4,
-      muzzle: 2.6,
-      dirt: 1,
-      dirtWide: 6,
-      sparks: 22
-    }
-  }
-];
-
-/** The look of the beam in the game. */
-export const LASER_LOOK = LASER_LOOKS[1].look;
 
 /** A beam, as the field keeps it: from the end of the turret to far past the edge of the field. */
 export interface LaserBeam {
@@ -387,29 +305,6 @@ function drawSparks(
   context.restore();
 }
 
-/** The look of before issue 460: a red glow that fades around a white line that thins. */
-function drawFlat(context: CanvasRenderingContext2D, beam: LaserBeam, age: number) {
-  const left = 1 - age / BEAM_TIME;
-  if (left <= 0) return;
-  context.save();
-  context.lineCap = "round";
-  context.shadowColor = "#ff2a2a";
-  context.shadowBlur = 16;
-  for (const [color, width] of [
-    ["#ff3b3b", 7],
-    ["#fff", 2.5]
-  ] as const) {
-    context.globalAlpha = left;
-    context.strokeStyle = color;
-    context.lineWidth = Math.max(1, width * left);
-    context.beginPath();
-    context.moveTo(beam.x1, beam.y1);
-    context.lineTo(beam.x2, beam.y2);
-    context.stroke();
-  }
-  context.restore();
-}
-
 /**
  * Draws the beam of a Laser at an age, in milliseconds, and the dirt it went through as that cools after it.
  *
@@ -422,15 +317,10 @@ export function drawLaser(
   age: number,
   field: { width: number; height: number; terrain: Terrain; tanks?: readonly TankState[] },
   pixel: number,
-  soft: boolean,
-  look: LaserLook = LASER_LOOK
+  soft: boolean
 ) {
-  if (age < 0) return;
-  if (look.flat) {
-    drawFlat(context, beam, age);
-    return;
-  }
-  if (age >= BEAM_TIME + LASER_LINGER) return;
+  if (age < 0 || age >= BEAM_TIME + LASER_LINGER) return;
+  const look = LASER_LOOK;
   const length = laserLength(beam, field);
   if (length <= 0) return;
   const full = Math.hypot(beam.x2 - beam.x1, beam.y2 - beam.y1);

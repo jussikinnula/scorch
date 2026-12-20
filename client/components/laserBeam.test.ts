@@ -8,7 +8,6 @@ import {
   dirtHeat,
   LASER_LINGER,
   LASER_LOOK,
-  LASER_LOOKS,
   laserAt,
   laserLength,
   tanksCrossed
@@ -70,10 +69,7 @@ describe("the beam of a Laser (issue 460)", () => {
     expect(crossed[0].x).toBeCloseTo(500, 0);
   });
 
-  it("is tried in several looks beside the look of before, one of them the game's", () => {
-    expect(LASER_LOOKS[0].look.flat).toBe(true);
-    expect(LASER_LOOKS.length).toBeGreaterThanOrEqual(4);
-    expect(LASER_LOOKS.map(({ look }) => look)).toContain(LASER_LOOK);
-    expect(LASER_LOOK.flat).toBeFalsy();
+  it("is the thin ruby beam chosen on the trial page", () => {
+    expect(LASER_LOOK).toMatchObject({ core: 1.8, glow: 8, color: [228, 16, 34], light: 32 });
   });
 });
