@@ -53,6 +53,14 @@ export const ReassignIcon = () => (
   </Icon>
 );
 
+/** A speech bubble, struck through: muting a player. */
+export const MuteIcon = () => (
+  <Icon>
+    <path d="M2 2.5h12v8H7l-3 3v-3H2z" stroke="currentColor" strokeWidth="1.3" fill="none" strokeLinejoin="round" />
+    <path d="M1.5 14.5l13-13" stroke="currentColor" strokeWidth="1.5" />
+  </Icon>
+);
+
 /** A door with an arrow out of it. */
 export const LeaveIcon = () => (
   <Icon>
