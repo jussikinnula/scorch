@@ -87,6 +87,7 @@ import { followSkyWind, SkyWindFollow } from "./skyWind";
 import { drawCases, drawProjectile, Flights, followFlights, isPictured, noFlights, pictureSize } from "./projectiles";
 import { drawParachute, followParachutes, noParachutes, PARACHUTE_HEIGHT, Parachutes, poseOf } from "./parachute";
 import { drawThinClouds, hasThinClouds } from "./thinClouds";
+import { drawRainCloud, NO_RAIN, rainsIn, rainWeather } from "./rainCloud";
 import { drawWreckSnow, followNewSnow, NewSnow } from "./newSnow";
 import { drawSnowClouds, hasSnowClouds, SNOW_CLOUD_DEPTH, SnowClouds } from "./snowCloud";
 import { drawFlakes, snowsIn, snowWeather, WeatherAgo } from "./snowfall";
@@ -2936,7 +2937,10 @@ export default function Field({
       const land = tile.land;
       // The fair weather clouds are gone when those that bring snow are there
       const fair = snowing ? Math.max(0, 1 - snowing.cover * 2.5) : 1;
-      if (cloudy && land && fair > 0) {
+      // A small rain cloud now and then in some rounds on a day sky, and its rainbow
+      const raining = rainsIn(field.scenery) ? rainWeather(field.scenery!.seed, Date.now() / 1000) : NO_RAIN;
+      const showery = raining.cloud > 0 && !snowing;
+      if (cloudy && land && (fair > 0 || showery)) {
         // The clouds over the sky, and the land again over them, only as far down as the clouds reach
         context.save();
         context.setTransform(layout.scale, 0, 0, layout.scale, layout.left, layout.top);
@@ -2944,7 +2948,21 @@ export default function Field({
         context.rect(0, 0, field.width, field.height);
         context.clip();
         context.globalAlpha = fair;
-        const reach = drawThinClouds(context, field, blown.clouds, layout.scale);
+        let reach = fair > 0 ? drawThinClouds(context, field, blown.clouds, layout.scale) : 0;
+        context.globalAlpha = 1;
+        if (showery) {
+          const shower = drawRainCloud(
+            context,
+            field,
+            raining,
+            blown.clouds,
+            blown.wind,
+            Date.now(),
+            layout.scale,
+            soft
+          );
+          reach = Math.max(reach, shower);
+        }
         context.restore();
         // Between the top of the highest hill and the bottom of the clouds
         const from = Math.max(0, Math.floor(layout.top + background.current!.highest * layout.scale) - 1);

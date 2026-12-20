@@ -26,7 +26,7 @@ export const CLOUD_DEPTH = 0.6;
  * the black sky stays black as in the original, the cave has no sky, and the night of the Stars sky stays clear
  * (Jussi, on the trial page).
  */
-interface CloudLight {
+export interface CloudLight {
   lit: [number, number, number];
   shade: [number, number, number];
   alpha: number;
@@ -72,7 +72,14 @@ export function cloudKind(seed: number): CloudKind {
  * smaller ones heaped up, highest in the middle, as the cauliflower top of a fair weather cumulus. Stretched, it is
  * wider and lower, as one pulled along by the wind.
  */
-function heap(random: () => number, x: number, base: number, wide: number, tall: number, stretch: number): Billow[] {
+export function heap(
+  random: () => number,
+  x: number,
+  base: number,
+  wide: number,
+  tall: number,
+  stretch: number
+): Billow[] {
   const billows: Billow[] = [];
   const along = Math.max(2, Math.round(wide / (12 * stretch)) + Math.floor(random() * 2));
   for (let k = 0; k < along; k++) {
@@ -176,7 +183,7 @@ const LIGHT_STEPS = 6;
  * cumulus, and its base cut flat. Its light is traced from each point towards the sun through the cloud: where
  * little of the cloud is between, it is bright, and deep inside and under it, grey. At sunset the light is from below.
  */
-function paintCumulus(cloud: Cumulus, unit: number, light: CloudLight) {
+export function paintCumulus(cloud: Cumulus, unit: number, light: CloudLight) {
   const left = Math.min(...cloud.billows.map((b) => b.x - b.rx)) - 5;
   const right = Math.max(...cloud.billows.map((b) => b.x + b.rx)) + 5;
   const top = Math.min(...cloud.billows.map((b) => b.y - b.ry)) - 5;
