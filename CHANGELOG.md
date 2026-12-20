@@ -12,6 +12,17 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.151.0 – 2026-12-20
+
+### Changed
+
+- A Digger no longer shows a brown ball: dust billows up from the ground where the dirt over its tunnels falls in, and only when it falls.
+- The sandhogs raise the same dust when the dirt over their tunnels falls; their charges still burn as before.
+- With Suspend Dirt the dust of a digger or a sandhog waits until the hanging dirt comes down, and never comes if it stays up.
+- The diggers and the sandhogs dig more slowly, so that their tunnels can be seen to grow: a Digger takes 0.4 s; what they dig and what falls are the same as before.
+- An Earth Disrupter no longer shows a brown ball: a wave runs through the ground out to both ends of the field, raising dust all along it.
+- A Dirt Clod, a Dirt Ball and a Ton of Dirt throw clods and a cloud of dust out of the edge of the ball as it lands.
+
 ## 0.150.0 – 2026-12-20
 
 ### Changed

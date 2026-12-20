@@ -34,7 +34,7 @@ export interface Session {
   clock: number;
   open: {
     seed: number;
-    settings: { sky: Sky; hostile?: boolean };
+    settings: { sky: Sky; hostile?: boolean; suspendDirt?: number };
     scenery: { seed: number; mountain?: Mountain };
     wind: number;
   };
@@ -244,6 +244,46 @@ export const SESSIONS: Session[] = [
           [4, "riot-bomb", 70, 300, 600],
           [6, "riot-bomb", 110, 300, 900],
           [8, "riot-bomb", 90, 200, 1200]
+        )
+      }
+    ]
+  },
+  {
+    name: "diggers",
+    about: "The dirt weapons: three diggers at once, an Earth Disrupter over much hanging dirt, a row of dirt balls",
+    clock: DAY,
+    open: { seed: 7, settings: { sky: "sunset", suspendDirt: 100 }, scenery: { seed: 3 }, wind: 30 },
+    scenes: [
+      {
+        name: "dig3",
+        ms: 5000,
+        cmds: fire([1, "heavy-digger", 80, 300], [4, "digger", 100, 300], [7, "baby-digger", 85, 300])
+      },
+      {
+        // Heavy Riot Bombs, sandhogs and diggers leave the dirt over their holes and tunnels hanging, as Suspend Dirt keeps it
+        name: "hang",
+        ms: 6000,
+        cmds: fire(
+          [0, "heavy-riot-bomb", 70, 300],
+          [2, "heavy-sandhog", 100, 300],
+          [3, "heavy-riot-bomb", 110, 350],
+          [5, "heavy-digger", 105, 300],
+          [6, "heavy-sandhog", 85, 350],
+          [8, "heavy-digger", 120, 300],
+          [9, "heavy-riot-bomb", 60, 300]
+        )
+      },
+      { name: "disrupt", ms: 6000, cmds: fire([4, "earth-disrupter", 90, 300]) },
+      {
+        name: "balls",
+        ms: 7000,
+        cmds: fire(
+          [0, "dirt-ball", 80, 250],
+          [2, "dirt-ball", 100, 250, 300],
+          [4, "dirt-clod", 70, 300, 600],
+          [6, "ton-of-dirt", 110, 300, 900],
+          [8, "dirt-ball", 90, 200, 1200],
+          [9, "dirt-ball", 60, 300, 1500]
         )
       }
     ]

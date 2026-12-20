@@ -1,7 +1,7 @@
 /**
  * Dust and flying dirt (issue 384), our own: the original draws no dirt in the air. Two parts that the weapons which
  * move dirt share, each with a size, a direction, a spread and a strength, so that a Riot Bomb throws its dirt up out
- * of its hole, a Riot Charge can throw a wedge, a Digger a jet out of its hole, and falling dirt only a little dust:
+ * of its hole, a Riot Charge can throw a wedge, a Digger dust where its tunnels fall in, and falling dirt only a little dust:
  *
  * - **Flying dirt:** clods and crumbs thrown up, that turn, fall and land on the ground, where they settle into it.
  * - **Dust:** puffs that swell, hang and thin, and that the wind blows as it does the smoke (smoke.ts).
@@ -36,6 +36,20 @@ export interface Spray {
   strength: number;
   /** How long after the spray begins the dirt flies, in seconds: the dust comes first, to cover the hole as it opens. */
   lag?: number;
+  /**
+   * How far from the middle the dirt and the dust start, in sizes: by default from within the hole. A ball of dirt
+   * throws them from its edge (dirtWeapons.ts).
+   */
+  rim?: number;
+  /** How much dust there is, as a share of the usual: fewer and fainter puffs below 1. */
+  dust?: number;
+  /** Another number for the chance of its pieces, for sprays that start at the same place one after another. */
+  salt?: number;
+  /**
+   * How much of the flying dirt it throws, as a share of what its strength throws: the dust of dirt that has fallen
+   * rises as strongly as that of a bomb, with only a few crumbs (dirtWeapons.ts). All of it by default.
+   */
+  pieces?: number;
 }
 
 /** How the parts are made. Our own values, chosen by eye beside the explosions of fire. */
@@ -113,11 +127,11 @@ export function flyingDirt(
   options: { soft?: boolean; particles?: number; tufts?: boolean; bottom?: number } = {}
 ): Clod[] {
   const { soft = false, particles = 1, tufts = false, bottom = Infinity } = options;
-  const amount = amountOf(spray);
+  const amount = amountOf(spray) * Math.max(0, spray.pieces ?? 1);
   if (soft || amount <= 0.05) return [];
   const clods = Math.round(DIRT.clods * amount * particles);
   const crumbs = Math.round(DIRT.crumbs * amount * particles);
-  const seed = hash(Math.round(spray.x), Math.round(spray.y), spray.size, 384);
+  const seed = hash(Math.round(spray.x), Math.round(spray.y), spray.size, 384 + (spray.salt ?? 0));
   const g = DIRT.gravity * row;
   const pieces: Clod[] = [];
   for (let i = 0; i < clods + crumbs; i++) {
@@ -129,7 +143,7 @@ export function flyingDirt(
     const angle = spray.direction + (h(1) + h(2) - 1) * spray.spread;
     const power = (0.35 + 0.65 * h(3)) * Math.sqrt(Math.min(2, spray.strength)) * (crumb ? 1.1 : 1);
     const speed = Math.sqrt(2 * g * spray.size * DIRT.reach) * power;
-    const from = spray.size * (0.3 + 0.45 * h(4));
+    const from = spray.size * ((spray.rim ?? 0.3) + 0.45 * h(4));
     const [x0, y0] = [spray.x + Math.cos(angle) * from, spray.y + Math.sin(angle) * from];
     const [vx, vy] = [Math.cos(angle) * speed, Math.sin(angle) * speed];
     const size =
@@ -188,8 +202,9 @@ export function dustPuffs(spray: Spray, seconds: number, blown: number, row: num
   if (seconds <= 0) return [];
   const strength = Math.max(0, spray.strength);
   const full = Math.min(1, strength);
-  const count = Math.max(1, Math.round((2 + (DIRT.puffs - 2) * full) * (soft ? 0.5 : 1)));
-  const seed = hash(Math.round(spray.x), Math.round(spray.y), spray.size, 385);
+  const dust = Math.max(0, spray.dust ?? 1);
+  const count = Math.max(1, Math.round((2 + (DIRT.puffs - 2) * full) * (soft ? 0.5 : 1) * Math.min(1, dust)));
+  const seed = hash(Math.round(spray.x), Math.round(spray.y), spray.size, 385 + (spray.salt ?? 0));
   const r = spray.size;
   const puffs: DustPuff[] = [];
   for (let each = 0; each < count; each++) {
@@ -198,7 +213,8 @@ export function dustPuffs(spray: Spray, seconds: number, blown: number, row: num
     if (seconds >= life) continue;
     const t = seconds / life;
     const angle = spray.direction + (h(2) + h(3) - 1) * spray.spread * 0.8;
-    const out = soft ? 0 : r * (0.25 + 0.85 * h(4)) * Math.sqrt(full) * (1 - Math.exp(-seconds / 0.3));
+    const rim = spray.rim === undefined ? 0 : r * spray.rim;
+    const out = rim + (soft ? 0 : r * (0.25 + 0.85 * h(4)) * Math.sqrt(full) * (1 - Math.exp(-seconds / 0.3)));
     const up = soft ? 0 : r * (0.2 + 0.4 * h(5)) * (1 - Math.exp(-seconds / 1.4));
     const x = spray.x + Math.cos(angle) * out + blown * DIRT.drift * row * (0.6 + 0.4 * h(6));
     const y = spray.y + Math.sin(angle) * out - up;
@@ -206,7 +222,11 @@ export function dustPuffs(spray: Spray, seconds: number, blown: number, row: num
     const size = r * (0.3 + 0.2 * h(7)) * (0.55 + 0.45 * full) * swell;
     // Thick at once, to cover the hole as it opens, then thinning as the smoke does
     const alpha =
-      DIRT.alpha * Math.min(1, seconds / 0.1) * (puffLevel(Math.max(t, 0.13)) / puffLevel(0.13)) * (0.5 + 0.5 * full);
+      DIRT.alpha *
+      Math.min(1, seconds / 0.1) *
+      (puffLevel(Math.max(t, 0.13)) / puffLevel(0.13)) *
+      (0.5 + 0.5 * full) *
+      Math.min(1, dust);
     if (alpha <= 0.005) continue;
     puffs.push({
       x,
@@ -320,14 +340,17 @@ const FOLLOWED = Math.max(DIRT.flight, DIRT.linger * 1.3) * 1000;
 /**
  * Takes the sprays of the new explosions of an action into those that are followed, and lets go of those that are
  * over. now is performance.now(), the clock of the beams.
+ *
+ * @param more The dirt of the other explosions that throw it, of the weapons that move dirt (dirtWeapons.ts).
  */
-export function followDirt(
+export function followDirt<E extends Explosion>(
   sources: DirtSource[],
   seen: WeakSet<object>,
-  explosions: readonly Explosion[],
+  explosions: readonly E[],
   scale: ExplosionScale,
   follow: Pick<SkyWindFollow, "blown">,
-  now: number
+  now: number,
+  more?: (explosion: E) => readonly DirtSource[]
 ): DirtSource[] {
   const kept = sources.filter((source) => now < source.start + FOLLOWED);
   for (const explosion of explosions) {
@@ -335,6 +358,7 @@ export function followDirt(
     seen.add(explosion);
     const spray = sprayOf(explosion, scale);
     if (spray) kept.push({ spray, start: explosion.at, blown: null, shock: true, landed: new Map() });
+    else if (more) kept.push(...more(explosion));
   }
   for (const source of kept) if (source.blown === null && now >= source.start) source.blown = follow.blown;
   return kept;

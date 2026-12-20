@@ -352,7 +352,8 @@ export function absorbed(earlier: ShotState[], before: ShotState[], now: ShotSta
 
 /**
  * Makes changes to a terrain, and to the marks of its burnt dirt when it has any, and tells in how many columns
- * dirt fell when it settled: those that had dirt with nothing under it. The terrain and the marks are changed.
+ * dirt fell when it settled: those that had dirt with nothing under it. The terrain and the marks are changed, and
+ * the columns where dirt fell are added to `fallen`, when it is given.
  */
 export function settleDirt(
   terrain: Terrain,
@@ -360,15 +361,19 @@ export function settleDirt(
   height: number,
   burnt?: Terrain,
   /** Whether the field has a ceiling, which does not fall: it is not counted. */
-  ceiling = false
+  ceiling = false,
+  fallen?: number[]
 ) {
   let fell = 0;
   for (const change of changes) {
     if (change.op === "settle") {
-      fell += terrain.filter((column) => {
+      terrain.forEach((column, x) => {
         const rest = ceiling && column[0] === 0 ? column.slice(2) : column;
-        return rest.length > 2 || (rest.length === 2 && rest[1] !== height);
-      }).length;
+        if (rest.length > 2 || (rest.length === 2 && rest[1] !== height)) {
+          fell++;
+          fallen?.push(x);
+        }
+      });
     }
     applyTerrainOp(terrain, change, height, burnt, ceiling);
   }

@@ -6,20 +6,21 @@ Scripts that play seeded stress scenes of the game in a browser and measure how 
 
 The real Screen (hotseat) or Play (online phone) view of a production build, with the real rules of the game (`server/rooms.ts`) in a worker in place of the server (`stress.worker.ts`). Every run of a scene is the same round: the same field, the same shots at the same moments, the same clock of the sky (`scenes.ts`). The scenes:
 
-| Session   | Scenes                                                 | What it is                                                                      |
-| --------- | ------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| `day`     | start, quiet, mirv, funky, nuke, napalm, chutes, smoke | A windy day with clouds: the large weapons one after another, parachutes, smoke |
-| `blast`   | start, blow10, wrecks                                  | Ten tanks blow up within 1.4 s, then burn                                       |
-| `worst`   | start, all                                             | Everything at once: all ten fire the largest at night, five blow up             |
-| `snow`    | start, storm, shots                                    | A snowstorm on the snow mountain in a hard wind, and shots into it              |
-| `beams`   | start, beam3, funky, hidden                            | Three plasma beams at once, three Funky Bombs, a tab hidden for 20 s            |
-| `storm`   | start, dry, rain                                       | A storm, dry and in heavy rain                                                  |
-| `aurora`  | start, quiet                                           | The pink aurora with shooting stars                                             |
-| `dirt`    | start, riot10, riot                                    | Ten Heavy Riot Bombs at once, then five Riot Bombs: dust and flying dirt        |
-| `mud`     | start, one, pour, drying                               | One Liquid Dirt as in a game, then ten at once, wet while they flow, and drying |
-| `sparks`  | start, sparks4                                         | Four tanks go up in sparks one after another, at night                          |
-| `charges` | start, charge10, charge5                               | Ten charges at once, then five one after another: jets of dust and dirt         |
-| others    | start, quiet                                           | A quiet round under each sky                                                    |
+| Session   | Scenes                                                 | What it is                                                                       |
+| --------- | ------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| `day`     | start, quiet, mirv, funky, nuke, napalm, chutes, smoke | A windy day with clouds: the large weapons one after another, parachutes, smoke  |
+| `blast`   | start, blow10, wrecks                                  | Ten tanks blow up within 1.4 s, then burn                                        |
+| `worst`   | start, all                                             | Everything at once: all ten fire the largest at night, five blow up              |
+| `snow`    | start, storm, shots                                    | A snowstorm on the snow mountain in a hard wind, and shots into it               |
+| `beams`   | start, beam3, funky, hidden                            | Three plasma beams at once, three Funky Bombs, a tab hidden for 20 s             |
+| `storm`   | start, dry, rain                                       | A storm, dry and in heavy rain                                                   |
+| `aurora`  | start, quiet                                           | The pink aurora with shooting stars                                              |
+| `dirt`    | start, riot10, riot                                    | Ten Heavy Riot Bombs at once, then five Riot Bombs: dust and flying dirt         |
+| `mud`     | start, one, pour, drying                               | One Liquid Dirt as in a game, then ten at once, wet while they flow, and drying  |
+| `sparks`  | start, sparks4                                         | Four tanks go up in sparks one after another, at night                           |
+| `diggers` | start, dig3, hang, disrupt, balls                      | Three diggers at once, an Earth Disrupter over much hanging dirt, six dirt balls |
+| `charges` | start, charge10, charge5                               | Ten charges at once, then five one after another: jets of dust and dirt          |
+| others    | start, quiet                                           | A quiet round under each sky                                                     |
 
 A screen is written `<screen>-<gpu|soft>[-<slowdown>][:<quality>]`:
 

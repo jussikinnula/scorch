@@ -17,6 +17,7 @@ import {
   deathShot,
   DIRT_HOLD,
   DIG_HOLD,
+  DIG_MEASURED,
   DIG_TIME,
   EXPLOSION_GROWTH,
   explosionTime,
@@ -101,6 +102,9 @@ const fly = (field: FieldState, shot: Shot, untilRest = false) => {
   }
   return { steps, highest, events };
 };
+
+/** Times of digging to try, as were offered on the trial page of issue 489, DIG_TIME among them. */
+const DIG_TIMES_TRIED = [0.3, 0.4, 0.5, 0.6];
 
 describe("the terrain", () => {
   const column = (terrain: Terrain, x: number) => terrain[x];
@@ -2023,7 +2027,7 @@ describe("the weapons of the fourth phase", () => {
     expect(dig("heavy-digger")).toEqual(heavy);
   });
 
-  it("dig all the tunnels of a digger in a tenth of a second, and let the ground down a moment later", () => {
+  it("dig all the tunnels of a digger in DIG_TIME, and let the ground down a moment later", () => {
     const field = flatField(300);
     let shots = [falling("heavy-digger", 640)];
     let id = 1;
@@ -2124,13 +2128,98 @@ describe("the weapons of the fourth phase", () => {
       if (ops.some((op) => op.op === "settle")) settled = step;
       shots = result.shots;
     }
-    // About half a second, as the Heavy Sandhog of the original
-    expect(dug).toBeGreaterThan(0.2 * STEPS_PER_SECOND);
-    expect(dug).toBeLessThan(0.5 * STEPS_PER_SECOND);
+    // About half a second, as the Heavy Sandhog of the original on a fast machine, slowed as much as a digger is
+    const slower = DIG_TIME / DIG_MEASURED;
+    expect(dug).toBeGreaterThan(0.2 * slower * STEPS_PER_SECOND);
+    expect(dug).toBeLessThan(0.5 * slower * STEPS_PER_SECOND);
     expect(settled - dug).toBeGreaterThanOrEqual((SANDHOG_HOLD * STEPS_PER_SECOND) / 1000);
     expect(settled - dug).toBeLessThanOrEqual((SANDHOG_HOLD * STEPS_PER_SECOND) / 1000 + 2);
     // No dirt hangs in the air afterwards
     expect(field.terrain.every((column) => column.length === 2)).toBe(true);
+  });
+
+  it("dig the same tunnels and let the same dirt fall at every time of digging: only when changes", () => {
+    // Every digger and sandhog, also one beside a tank that its heads reach, and one under a ceiling of hanging dirt
+    const fields = () => [
+      flatField(300),
+      flatField(300, [{ x: 100 }, { x: 680, y: 360 }]),
+      (() => {
+        const field = flatField(300, [{ x: 100 }]);
+        for (let x = 560; x < 720; x++) field.terrain[x] = [300, 330, 380, FIELD_HEIGHT];
+        return field;
+      })()
+    ];
+    const weapons = ["baby-digger", "digger", "heavy-digger", "baby-sandhog", "sandhog", "heavy-sandhog"];
+    // What a shot does, by the time of digging: the field after it, what was dug and blown up (in any order), and
+    // the steps when the last tunnel was dug and when the dirt fell
+    const run = (field: FieldState, weapon: string, digTime: number) => {
+      let shots = [falling(weapon, 640)];
+      let id = 1;
+      const told: string[] = [];
+      let dug = -1;
+      let settled = -1;
+      for (let step = 0; shots.length > 0 && step < 5000; step++) {
+        const result = stepShots(
+          field,
+          shots,
+          () => ++id,
+          {},
+          () => false,
+          {},
+          digTime
+        );
+        for (const event of result.events) {
+          if (event.event === "terrain") {
+            for (const op of event.ops) told.push(JSON.stringify(op));
+            if (event.ops.some((op) => op.op === "carve")) dug = step;
+            if (event.ops.some((op) => op.op === "settle")) settled = step;
+          } else told.push(JSON.stringify(event));
+        }
+        shots = result.shots.filter((shot) => !shot.death);
+      }
+      return { field, told: told.sort(), dug, settled };
+    };
+    for (const [index] of fields().entries()) {
+      for (const weapon of weapons) {
+        const fast = run(fields()[index], weapon, DIG_MEASURED);
+        let before = fast.dug;
+        for (const digTime of DIG_TIMES_TRIED) {
+          const slow = run(fields()[index], weapon, digTime);
+          expect(slow.field).toEqual(fast.field);
+          expect(slow.told).toEqual(fast.told);
+          // Longer the slower it digs, and the dirt waits as long after it
+          expect(slow.dug).toBeGreaterThan(before);
+          before = slow.dug;
+          expect(slow.settled - slow.dug).toBe(fast.settled - fast.dug);
+        }
+      }
+    }
+  });
+
+  it("dig all the tunnels of a digger in the time of digging that was chosen", () => {
+    for (const digTime of DIG_TIMES_TRIED) {
+      const field = flatField(300);
+      let shots = [falling("digger", 640)];
+      let id = 1;
+      let dug = -1;
+      for (let step = 0; shots.length > 0 && step < 1000; step++) {
+        const result = stepShots(
+          field,
+          shots,
+          () => ++id,
+          {},
+          () => false,
+          {},
+          digTime
+        );
+        if (result.events.some((event) => event.event === "terrain" && event.ops.some((op) => op.op === "carve"))) {
+          dug = step;
+        }
+        shots = result.shots;
+      }
+      // From the step it lands, give or take a step
+      expect(Math.abs(dug - digTime * STEPS_PER_SECOND)).toBeLessThanOrEqual(2);
+    }
   });
 
   it("set off a charge of a sandhog where a tunnel reaches a tank", () => {

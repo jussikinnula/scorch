@@ -86,6 +86,7 @@ import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./we
 import { drawSmokes, followSmoke, hasBlownSmoke, smokeColor, SmokeSource } from "./smoke";
 import { DirtSource, drawDirt, followDirt, prepareDust, spraysDirt } from "./dirtSpray";
 import { ChargeSource, drawCharges, followCharges, isCharge, Wedge } from "./chargeJets";
+import { dirtOfWeapon, Fall, followHoles, followPulses, Hole, Pulse } from "./dirtWeapons";
 import { followSkyWind, SkyWindFollow } from "./skyWind";
 import { drawCases, drawProjectile, Flights, followFlights, isPictured, noFlights, pictureSize } from "./projectiles";
 import { drawParachute, followParachutes, noParachutes, PARACHUTE_HEIGHT, Parachutes, poseOf } from "./parachute";
@@ -137,10 +138,17 @@ export interface Action {
     part?: number;
     at: number;
     sparks?: boolean;
+    /** Whether it is drawn as the dust and the dirt of its weapon, and not as a ball (dirtWeapons.ts). */
+    dirt?: boolean;
     wedge?: Wedge;
   }[];
   /** The tanks that go up in sparks, with the rays the sparks fly along (deathSparks.ts). */
   sparks?: SparkBurst[];
+  /**
+   * When dirt fell, and in which columns, since the field last looked: the dust of a digger or a sandhog comes then
+   * (dirtWeapons.ts). The field takes them.
+   */
+  falls?: Fall[];
   /** The beams that are shown right now: from where to where, and since when. */
   beams: { x1: number; y1: number; x2: number; y2: number; at: number; lightning?: boolean; death?: boolean }[];
   /**
@@ -2368,9 +2376,11 @@ function drawAction(
     (explosion) => now - explosion.at < lasts(explosion) + lingerOf(explosion, scale ?? "normal")
   );
   for (const explosion of action.explosions) {
-    // The riot bombs are dust and flying dirt, drawn with those of the others (dirtSpray.ts), and a tank that goes up
-    // in sparks is its sparks (deathSparks.ts), and a charge is a jet along its wedge (chargeJets.ts)
-    if (!showsExplosion(explosion.weapon) || spraysDirt(explosion.weapon) || explosion.sparks) continue;
+    // The riot bombs, the diggers and the Earth Disrupter are dust and flying dirt, drawn with those of the others
+    // (dirtSpray.ts, dirtWeapons.ts), a tank that goes up in sparks is its sparks (deathSparks.ts), and a charge is a
+    // jet along its wedge (chargeJets.ts)
+    if (!showsExplosion(explosion.weapon) || spraysDirt(explosion.weapon) || explosion.sparks || explosion.dirt)
+      continue;
     if (isCharge(explosion.weapon)) continue;
     // The plain explosions, the nukes and the Funky Bomb (blasts.ts); the others are a ball of fire, as before
     if (drawBlast(context, explosion, now, scale ?? "normal", pixel, soft, smoke, smokeColor(sky), seen?.tanks))
@@ -2664,6 +2674,10 @@ export default function Field({
     sources: [],
     seen: new WeakSet()
   });
+  // The pulses of the Earth Disrupters through the ground (issue 457)
+  const pulses = useRef<{ pulses: Pulse[] }>({ pulses: [] });
+  // The holes of the diggers and the sandhogs whose dirt has not fallen yet (dirtWeapons.ts)
+  const holes = useRef<Hole[]>([]);
   // The jets of dust and dirt of the charges (issue 454)
   const jets = useRef<{ seed: number; sources: ChargeSource[]; seen: WeakSet<object> }>({
     seed: -1,
@@ -3249,19 +3263,38 @@ export default function Field({
       drawWreckFires(context, seen.tanks, gone.tanks, typeOf, playerColor, now, 1 / layout.scale, soft, tint);
       if (teams) drawTeamPower(context, seen, players, actual, bites.current, powerGrowth);
       const minDot = boxed ? ratio / layout.scale : 0;
-      // The dust and the dirt that the riot bombs throw up, over the tanks and under the shots
+      // The dust and the dirt that the riot bombs and the dirt weapons throw up, over the tanks and under the shots
       {
         const seed = field.scenery?.seed ?? 0;
-        if (sprays.current.seed !== seed) sprays.current = { seed, sources: [], seen: new WeakSet() };
+        if (sprays.current.seed !== seed) {
+          sprays.current = { seed, sources: [], seen: new WeakSet() };
+          pulses.current.pulses = [];
+          holes.current = [];
+        }
         const { sources, seen: known } = sprays.current;
+        const more = (explosion: Action["explosions"][number]) => {
+          const made = dirtOfWeapon(explosion);
+          if (made.pulse) pulses.current.pulses.push(made.pulse);
+          if (made.hole) holes.current.push(made.hole);
+          return made.sources;
+        };
         sprays.current.sources = followDirt(
           sources,
           known,
           action?.explosions ?? [],
           field.scale ?? "normal",
           blown,
-          now
+          now,
+          more
         );
+        // The holes of the diggers and the sandhogs throw their dust when the dirt over them falls
+        const falls = action?.falls?.splice(0) ?? [];
+        const opened = followHoles(holes.current, falls, field);
+        holes.current = opened.holes;
+        sprays.current.sources.push(...opened.sources);
+        const pulsing = followPulses(pulses.current.pulses, field, now);
+        pulses.current.pulses = pulsing.pulses;
+        sprays.current.sources.push(...pulsing.raised);
         const particles = scene.current.quality.particles;
         drawDirt(context, field, sprays.current.sources, blown, now, 1 / layout.scale, soft, particles);
         // And those of the charges, out of the turret along the wedge
