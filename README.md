@@ -8,7 +8,7 @@ An artillery game in the browser, after the original Scorched Earth 1.5: tanks o
 
 - **Hotseat**: one big screen (a TV, a laptop, a projector) shows the field, and 2 to 10 players join with their phones by scanning its QR code or typing its six-character code on the front page. The phones are the controllers. The big screen can be cast to a TV with Chromecast or Google TV (see "Casting the big screen to a TV").
 - **Online**: everyone plays on a device of their own, which shows both the field and the controls. A game is public (in the list of online games) or private (joined with its link or code).
-- **Watching**: a TV, a projector or another device can watch a hotseat or online game without playing in it, also one that has already started: open the link of watching from the lobby of an online game, or join with the code and choose Watch the game. It shows the field as the big screen of a hotseat game does, with its own sound and full screen.
+- **Watching**: a TV, a projector or another device can watch a hotseat or online game without playing in it, also one that has already started: open the link of watching from the lobby of an online game, or join with the code and choose Watch the game. It shows the field as the big screen of a hotseat game does, with its own sound and full screen. A game can have ten watching at a time.
 - **Single player**: against computer tanks, from Moron to Cyborg as in the original. It runs in the browser alone, with no connection to the server.
 - **Tutorial**: seven short missions that teach how to aim, fire and correct a shot, shop, drive with fuel and use a shield, and end with a first battle against a computer tank: Learn to play on the front page. It runs in the browser alone, as single player does.
 
@@ -24,9 +24,9 @@ In every way of playing the turns go one at a time (classic), all at once with a
 
 What is not in the game, on purpose: computer players in hotseat and online games (only single player has them), accounts, and saving a game. What is still to be done is in the [issues](https://github.com/jussikinnula/scorch/issues); those labelled `1.0.0` are what is left for the first release for everyone.
 
-The settings of a device (the music, the effects, the volume, the day or night look, the quality of the graphics, whether the trees of the field are drawn and the thumb stick of a phone held sideways) are on the Settings page of the front page and in the System menu of a game, which are the same settings. The quality of the graphics is Auto (the default, which steps down by itself on a slow device), Performance, Balanced or Ultra.
+The settings of a device (the music, the effects and their flight sounds, the volume, the day or night look, the quality of the graphics, whether the trees of the field are drawn and the thumb stick of a phone held sideways) are on the Settings page of the front page and in the System menu of a game, which are the same settings. The quality of the graphics is Auto (the default, which steps down by itself on a slow device), Performance, Balanced or Ultra.
 
-A game controller (an Xbox One or Series or a PlayStation 4 or 5 controller, or any the browser reads with its standard mapping) plays single player and online games as the keyboard does, and goes through the menus of every page, also on the big screen of a hotseat game: the right stick aims and sets the power and the D-pad does it a step at a time, the left stick moves the tank, RT fires, LT engages the shield, the bumpers change the weapon, A opens the inventory and Menu the System menu. In the menus the left stick and the D-pad go from one control to the next, A chooses, B goes back and the right stick scrolls. The Settings page lists every button, named as on the controller that is connected.
+A game controller (an Xbox One or Series or a PlayStation 4 or 5 controller, or any the browser reads with its standard mapping) plays single player and online games as the keyboard does, and goes through the menus of every page, also on the big screen of a hotseat game: the right stick aims and sets the power and the D-pad does it a step at a time, the left stick moves the tank, RT fires, LT engages the shield, the bumpers change the weapon, A opens the inventory, X uses a battery, Y chooses the guidance, View tells the state of the game and Menu opens the System menu. In the menus the left stick and the D-pad go from one control to the next, A chooses, B goes back, the bumpers go through the tabs of the shop and the settings, and the right stick scrolls. The Settings page lists every button, named as on the controller that is connected.
 
 Weapons on the front page is a reference of every weapon and accessory, grouped by what they do: what each does, its numbers from the game itself, and a short scene of the real game where a tank uses it. In the shop, the name of an item opens its entry over the shop.
 
@@ -46,16 +46,19 @@ This starts the backend and the Vite development server of the frontend: open [h
 - `npm run dev:server` = starts the development server (backend)
 - `npm run start` = starts the backend
 - `npm run start:app` = frontend production build + starts the backend so that it also serves the frontend -> [http://localhost:4101](http://localhost:4101)
-- `npm run build` = build (frontend, production build, into `dist`)
+- `npm run build` = build (frontend, production build, into `dist`). Without `API_URL` a build connects to no backend, and only what runs in the browser alone works in it (single player, the tutorial)
+- `npm run clean` = removes `dist`
 - `npm run typecheck` = type check (frontend and backend)
 - `npm run lint` / `npm run lint:fix` = lint (ESLint)
 - `npm run format` / `npm run format:fix` = check format (Prettier)
 - `npm run test` / `npm run test:watch` = run tests (Vitest)
 - `npm run check:version` = check that the version is newer than that of `origin/main` (see `AGENTS.md`)
 
+`.env` is read by the frontend only (`dev:client`). The backend takes its variables (see "Frontend and backend") from the environment. `start:app` and the examples with a variable before `npm` are written for a POSIX shell: on Windows run them in Git Bash or WSL, or set the variable first in PowerShell (`$env:MAX_ONLINE_ROOMS_PER_ADDRESS = "10"`).
+
 ## Testing
 
-A change is ready when these four pass. The pre-commit hook (`.husky/pre-commit`) and the CI (`.github/workflows/ci.yml`) run the same ones:
+A change is ready when these four pass. The pre-commit hook (`.husky/pre-commit`) and the CI (`.github/workflows/ci.yml`) run the same ones, and the CI of a pull request also checks that its version is newer than that of `main` (`npm run check:version`):
 
 ```
 npm run lint
@@ -92,7 +95,7 @@ To try a hotseat game with phones, see "Trying it with phones" below. The screen
 | `CHANGELOG.md` | What changed in each version. The game shows it on the page "What's new" (`#/changelog`); how the version is chosen is at its top   |
 | `tools`        | Scripts that are not part of the game: measuring the original game, making the icon and the preview picture, the screenshots        |
 
-The frontend is a static site in GitHub Pages, which cannot serve the same page for every path. That is why the view is in the hash of the address (`client/routes.ts`): `#/hotseat` (setting up a hotseat game), `#/screen/<room>` (its big screen), `#/join/<token>` (where its QR code leads), `#/controller/<room>` (a phone), `#/online` (the list of online games), `#/online/new`, `#/play/<room>` (an online game), `#/solo`, `#/tutorial`, `#/changelog`, `#/reference` and `#/reference/<item>` (the weapons and the accessories, and what each does) and `#/symbols` (the icons of the weapons, not linked from anywhere). The privacy policy is a page of its own, `/privacy/` (`client/privacy/index.html`, a second entry of the Vite build), as the consent message of the ads needs an address of its own for it; `#/privacy` leads there.
+The frontend is a static site in GitHub Pages, which cannot serve the same page for every path. That is why the view is in the hash of the address (`client/routes.ts`): `#/hotseat` (setting up a hotseat game), `#/screen/<room>` (its big screen), `#/join/<token>` (where its QR code leads), `#/controller/<room>` (a phone), `#/online` (the list of online games), `#/online/new` (setting up an online game), `#/play/<room>` (an online game), `#/watch/<code>` (watching a game), `#/solo`, `#/tutorial`, `#/settings` (the settings of the device), `#/changelog`, `#/reference` and `#/reference/<item>` (the weapons and the accessories, and what each does) and `#/symbols` (the icons of the weapons, not linked from anywhere). The privacy policy is a page of its own, `/privacy/` (`client/privacy/index.html`, a second entry of the Vite build), as the consent message of the ads needs an address of its own for it; `#/privacy` leads there.
 
 The single player game (`#/solo`) needs no backend: it runs the rules of the backend (`server/rooms.ts`) in the browser, against computer players (`client/solo`). Its view has the settings of a game and some of its own: the kind of each computer opponent, with the names of the original from Moron to Cyborg, and Unknown (a menu sets all of them at once), Computers Buy (off: the computer players keep their money) and Fast Computers (on: the round goes faster once only computers are left in it, two or more), and in a game of teams the team of the human and of each computer player. During a round, Reassign Players of the System Menu (F1) turns the tank of the player over to a computer and back, and changes the kind of a computer tank. With the setting Free Market, where the prices of the shop follow the demand, the computer players pay the prices of the day as everyone does. It tells the rules which of its players are computers (`isComputer`), so Talking Tanks can be set to Computers there. That is why `server/rooms.ts` and what it imports must not use anything that only Node has.
 
@@ -155,10 +158,10 @@ The frontend and the backend are deployed separately: the frontend is a static s
 
 ### Deploys
 
-- `.github/workflows/ci.yml` runs lint, format, typecheck and the tests.
+- `.github/workflows/ci.yml` runs lint, format, typecheck and the tests, and for a pull request `check:version`.
 - `.github/workflows/deploy-frontend.yml` builds the frontend of production from `main` and publishes it by GitHub Pages of this repository straight from the build (the environment `github-pages`).
-- `.github/workflows/deploy-preview.yml` builds the preview of each pull request and pushes it to `pr-N/` of the repository `jussikinnula/scorch-previews`, whose own Pages publishes it at `https://previews.scorch.mobile/pr-N/`; it is removed when the pull request closes. The workflow tells GitHub of each preview (the environment `preview`), so that a pull request shows its preview with a link.
-- `.github/workflows/deploy-api.yml` deploys the backend to Render.com from `main`, when what the server runs has changed since the commit that is live there (`server` and `shared` without their tests, the dependencies, `tsconfig.server.json`, `.node-version` or `render.yaml`; see `tools/server-changed.mjs`). The version in `package.json` alone is not a change: every pull request raises it, and a deploy ends the games in progress. Starting the workflow by hand always deploys.
+- `.github/workflows/deploy-preview.yml` builds the preview of each pull request and pushes it to `pr-N/` of the repository `jussikinnula/scorch-previews`, whose own Pages publishes it at `https://previews.scorch.mobile/pr-N/`; it is removed when the pull request closes. A preview always has the test phones (`PLAYER_TESTING_MODE`). The workflow tells GitHub of each preview (the environment `preview`) and writes its link in a comment of the pull request.
+- `.github/workflows/deploy-api.yml` deploys the backend to Render.com from `main`, when what the server runs has changed since the commit that is live there (`server` and `shared` without their tests, the dependencies, `tsconfig.server.json`, `.node-version` or `render.yaml`; see `tools/server-changed.mjs`). The version in `package.json` alone is not a change: every pull request raises it, and a deploy ends the games in progress. Starting the workflow by hand always deploys. It runs the type check and the tests first, waits until Render.com tells that the deploy is live, and then checks that `/health` of `API_URL` answers.
 
 To set them up:
 
@@ -166,7 +169,7 @@ To set them up:
 2. In the settings of the GitHub repository (Secrets and variables -> Actions), add
    - the secret `RENDER_API_KEY`: an API key from the account settings of Render.com
    - the variable `RENDER_SERVICE_ID`: the id of the service (`srv-...`)
-   - the variable `API_URL`: the address of the service, `https://api.scorch.mobile` (a custom domain of the service in Render.com; at first the address Render gives it, `https://<name>.onrender.com`)
+   - the variable `API_URL`: the address of the service, which the builds of the frontend are given and the deploy of the backend checks, `https://api.scorch.mobile` (a custom domain of the service in Render.com; at first the address Render gives it, `https://<name>.onrender.com`)
    - the variable `PLAYER_TESTING_MODE`: `true` to have the test phones in production
    - the secret `PREVIEW_PUBLISH_TOKEN`: a token that may push to `jussikinnula/scorch-previews` (contents: read and write)
    - the variable `UMAMI_WEBSITE_ID`: the website id of the site in Umami Cloud, to count how the game is played
@@ -174,7 +177,7 @@ To set them up:
    - the variable `SENTRY_DSN` (the DSN of `scorch-frontend`) and the secret `SENTRY_AUTH_TOKEN`, for the reports of errors
      In Render.com, set `SENTRY_DSN` of the service to the DSN of `scorch-server`.
 3. In the settings of the GitHub repository (Pages), choose GitHub Actions as the source, and `scorch.mobile` as the custom domain.
-4. In `jussikinnula/scorch-previews`, publish Pages from the branch `main` with the custom domain `previews.scorch.mobile`. The root of its `main` has `CNAME`, `.nojekyll` and a `robots.txt` that keeps the previews out of search engines.
+4. In `jussikinnula/scorch-previews`, publish Pages from the branch `main` with the custom domain `previews.scorch.mobile`. The root of its `main` has `CNAME`, `.nojekyll`, an `index.html` and a `robots.txt` that keeps the previews out of search engines.
 5. Run the Deploy frontend workflow from the Actions tab (or push to `main`).
 
 The frontend is deployed with the domain `scorch.mobile`, and the previews with `previews.scorch.mobile`. Both addresses are in `ALLOWED_ORIGINS` in `render.yaml`.
@@ -183,7 +186,7 @@ The frontend is deployed with the domain `scorch.mobile`, and the previews with 
 
 The ads of AdSense pay for the backend, which is on the paid Starter plan of Render so that it never sleeps. They are only in the pauses of the game:
 
-- a banner on the front page, on the pages where single player and online games are chosen, in the lobby of an online game and on the big screen of a hotseat game in its lobby and in the shop;
+- a banner on the front page, on the pages where single player and online games are chosen, on the list of the missions of the tutorial, in the lobby of an online game and on the big screen of a hotseat game in its lobby and in the shop;
 - a full-screen ad (H5 Games Ads) when a player with a device of their own, online or in single player, is done in the shop, at most after every third shop, and only before the player is told to be ready, so that it takes none of the time of the shop;
 - never on a hotseat phone, never during a round and never over the field.
 
