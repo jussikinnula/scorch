@@ -29,7 +29,7 @@ export const NIGHT_SKIES: ReadonlySet<Sky> = new Set<Sky>(["stars", "black", "ca
 export const glowShown = (sky: Sky | undefined, quality: Pick<Quality, "surfaceLight">) =>
   quality.surfaceLight && sky !== undefined && NIGHT_SKIES.has(sky);
 
-/** How the light looks: chosen on the trial page (#/glow) among a few. */
+/** How the light looks: how bright, how far and how deep. */
 export interface GlowLook {
   /**
    * How bright it is: how many times its colour is added to dirt that faces a fire right beside it, at most all of
@@ -42,7 +42,7 @@ export interface GlowLook {
   depth: number;
 }
 
-/** The look of the game: B of the trial page. */
+/** The look of the game, chosen on a trial page among four as "B · Warm". */
 export const GLOW_LOOK: GlowLook = { strength: 1.8, reach: 1, depth: 26 };
 
 /** A light: a point, or a line of fire along the ground from `x` to `x + wide` (burning Napalm). */
