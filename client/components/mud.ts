@@ -1,9 +1,9 @@
 /**
  * The wet mud of Liquid Dirt (issue 459), our own: the original shows what Liquid Dirt makes as dry dirt from the first
  * moment. Here the dirt that it makes is wet while it still flows: darker than the dry dirt, with a soft shine of the
- * sky on its top, a slow ripple in it, and a rounded edge. When a column has stopped rising, its mud dries into the
- * dirt of the round over a few seconds. It is only drawn: where the dirt goes, how much of it there is and how long it
- * takes are those of the simulation, and nothing is told for it.
+ * sky on its top that thins out at its ends, as on a rounded edge. When a column has stopped rising, its mud dries into
+ * the dirt of the round over a few seconds. It is only drawn: where the dirt goes, how much of it there is and how long
+ * it takes are those of the simulation, and nothing is told for it.
  *
  * Which dirt is the mud is seen from the terrain the screen is told: a column whose ground rises while Liquid Dirt
  * pours out has new mud on it, from the ground as it was before down to where it is now. The mud is drawn over the
@@ -14,41 +14,16 @@ import { ceilingOf, groundAt, Terrain } from "../../shared/sim/terrain";
 import { findWeapon } from "../../shared/weapons";
 import type { Surface } from "./wetGround";
 
-/** How the mud looks: our own values, chosen on a trial page. */
-export interface MudLook {
-  /** What the dirt is multiplied with where it is wet, as red, green and blue: the darker, the wetter it looks. */
-  wet: [number, number, number];
-  /** How strong the shine of the sky on its top is, from 0 to 1. */
-  shine: number;
-  /** How deep the shine reaches from the top, in pixels of the field. */
-  sheen: number;
-  /** Whether the shine ripples slowly while the mud flows. */
-  ripple: boolean;
-  /** Whether a wet film runs on the ground from where it pours out down to where it gathers, while it pours. */
-  stream: boolean;
-  /** How long the mud takes to dry when it has stopped, in seconds. */
-  dry: number;
-}
-
-/** The looks of the trial page, and the one of the game. "0 · Now" has no mud: the dirt is dry from the first moment. */
-export const MUD_LOOKS: readonly { name: string; look: MudLook | null }[] = [
-  { name: "0 · Now", look: null },
-  {
-    name: "1 · Dark and shining",
-    look: { wet: [150, 120, 96], shine: 0.5, sheen: 2, ripple: false, stream: false, dry: 4 }
-  },
-  {
-    name: "2 · Glossy, rippling",
-    look: { wet: [125, 96, 74], shine: 0.75, sheen: 4, ripple: true, stream: false, dry: 5 }
-  },
-  {
-    name: "3 · Running down",
-    look: { wet: [125, 96, 74], shine: 0.75, sheen: 4, ripple: true, stream: true, dry: 5 }
-  }
-];
-
-/** The look of the mud in the game. */
-export const MUD_LOOK: MudLook = MUD_LOOKS[3].look!;
+/**
+ * How the mud looks, our own values, chosen on a trial page as "Dark and shining" among a glossier, rippling look and
+ * one with a wet film running down to it: what the dirt is multiplied with where it is wet, as red, green and blue,
+ * how strong the shine of the sky on its top is, from 0 to 1, how deep its sheen reaches, in pixels of the field, and
+ * how long it takes to dry when it has stopped, in seconds.
+ */
+export const MUD_WET: readonly [number, number, number] = [150, 120, 96];
+export const MUD_SHINE = 0.5;
+const MUD_SHEEN = 2;
+export const MUD_DRY = 4;
 
 /**
  * How long a column stays wholly wet after it last rose, in milliseconds: the pour steps come a frame or two apart,
@@ -66,19 +41,11 @@ export const MUD_CALM_DRYING = 2.5;
 const SHADES = 10;
 /** Over how many columns the shine thins out at the ends of the mud, as on a rounded edge. */
 export const MUD_EDGE = 6;
-/** The ripple: how long its waves are, in pixels of the field, how fast they go, in radians a second, and how much. */
-const RIPPLE_LENGTH = 22;
-const RIPPLE_SPEED = 2.2;
-const RIPPLE_DEPTH = 0.45;
-/** How fast the front of the wet film runs down from where Liquid Dirt pours out, in pixels of the field a second. */
-export const STREAM_SPEED = 420;
 /** How deep the bright line of the shine is, in pixels of the field, and how strong the sheen under it is, as a part of it. */
 const GLOSS = 1;
 const SHEEN = 0.35;
 /** How deep under its top the mud is wet, in pixels of the field: the lower half of it half as wet. */
 export const MUD_DEPTH = 24;
-/** How thick the wet film is on the ground it runs over, in pixels of the field. */
-const FILM = 2;
 
 /** The light of each sky that shines on the wet mud, and how strong it is there: our own values. */
 const SKY_SHINE: Record<Sky, { colour: string; strength: number }> = {
@@ -104,30 +71,26 @@ export interface Mud {
   seed?: number;
   /** The columns with mud on them, by their x. */
   columns: Map<number, MudColumn>;
-  /** Where Liquid Dirt pours out now, or null when it does not. */
-  pour: number | null;
-  /** When the pour was last seen, and when the one now began (milliseconds). */
+  /** When Liquid Dirt was last seen pouring out (milliseconds). */
   pouredAt: number;
-  began: number;
 }
 
-/** Where Liquid Dirt pours out now, of the shots in the air: the column of one that has landed, or null. */
-export function pourOf(shots: readonly ShotState[]): number | null {
-  const pouring = shots.find((shot) => shot.landed && findWeapon(shot.weapon)?.kind === "liquid");
-  return pouring ? Math.round(pouring.x) : null;
-}
+/** Whether Liquid Dirt pours out now, of the shots in the air: one of it has landed. */
+export const pouring = (shots: readonly ShotState[]) =>
+  shots.some((shot) => shot.landed && findWeapon(shot.weapon)?.kind === "liquid");
 
 /**
  * Follows the mud: the columns whose ground rose while Liquid Dirt poured out are wet from then, and those that rose
  * otherwise, or lost their mud, are not. The terrain is only read.
  *
- * @param pour Where Liquid Dirt pours out now (pourOf), or null.
+ * @param pours Whether Liquid Dirt pours out now (pouring).
  * @param now The time of the frame, in milliseconds.
+ * @param dry How long the mud takes to dry, in seconds (dryingTime).
  */
 export function followMud(
   mud: Mud | null,
   field: Pick<FieldState, "terrain" | "height" | "scenery">,
-  pour: number | null,
+  pours: boolean,
   now: number,
   dry: number
 ): Mud {
@@ -136,23 +99,17 @@ export function followMud(
   const seed = field.scenery?.seed;
   // A new round, or another field, has no mud yet: its land is not the dirt of a pour
   const same = mud && mud.seed === seed && mud.of.length === terrain.length;
-  const followed: Mud = same
-    ? mud
-    : { of: terrain, seed, columns: new Map(), pour: null, pouredAt: -Infinity, began: now };
-  if (pour !== null) {
-    if (followed.pour === null) followed.began = now;
-    followed.pouredAt = now;
-  }
-  followed.pour = pour;
+  const followed: Mud = same ? mud : { of: terrain, seed, columns: new Map(), pouredAt: -Infinity };
+  if (pours) followed.pouredAt = now;
   if (terrain !== followed.of) {
-    const pouring = now - followed.pouredAt <= MUD_GRACE;
+    const poured = now - followed.pouredAt <= MUD_GRACE;
     const before = followed.of;
     // The columns that changed are new arrays: the others are the same ones
     for (let x = 0; x < terrain.length; x++) {
       if (terrain[x] === before[x] || !before[x]) continue;
       const [was, is] = [groundAt(before, x, height, ceiling), groundAt(terrain, x, height, ceiling)];
       const known = followed.columns.get(x);
-      if (pouring && is < was) followed.columns.set(x, { base: known?.base ?? was, wetAt: now });
+      if (poured && is < was) followed.columns.set(x, { base: known?.base ?? was, wetAt: now });
       else if (known && (is < was || is >= known.base)) followed.columns.delete(x);
     }
     followed.of = terrain;
@@ -163,8 +120,8 @@ export function followMud(
   return followed;
 }
 
-/** How long the mud takes to dry, in seconds, with a look and whether less motion is asked for. */
-export const dryingTime = (look: MudLook, calm: boolean) => look.dry * (calm ? MUD_CALM_DRYING : 1);
+/** How long the mud takes to dry, in seconds, by whether less motion is asked for. */
+export const dryingTime = (calm: boolean) => MUD_DRY * (calm ? MUD_CALM_DRYING : 1);
 
 /** How wet a column of mud is at a time, from 1 (it flows) to 0 (it has dried into the dirt). */
 export function wetness(column: MudColumn, now: number, dry: number) {
@@ -186,66 +143,38 @@ function fromEnds(columns: Map<number, MudColumn>, x: number) {
   return Math.min(left, right);
 }
 
-/** The columns of the wet film from where Liquid Dirt pours out down to the mud, each way that the ground goes down. */
-export function streamColumns(mud: Mud, terrain: Terrain, height: number, ceiling: boolean) {
-  const from = mud.pour;
-  if (from === null || from < 0 || from >= terrain.length) return [];
-  const ground = (x: number) => groundAt(terrain, x, height, ceiling);
-  const film: number[] = [];
-  for (const way of [-1, 1]) {
-    const run: number[] = [];
-    let at = from;
-    for (let steps = 0; steps < terrain.length; steps++) {
-      const next = at + way;
-      // It runs as long as the ground does not go up, and has reached the mud where it gathers
-      if (next < 0 || next >= terrain.length || ground(next) < ground(at)) break;
-      if (mud.columns.has(next)) {
-        film.push(...run);
-        break;
-      }
-      run.push(next);
-      at = next;
-    }
-  }
-  return mud.columns.has(from) ? film : [from, ...film];
-}
-
 /**
  * Draws the mud on the top of the dirt, in pixels of the field: each column of it darker as wet as it is, from the
- * ground before it down, with the shine of the sky on its top. While it pours, a wet film runs over the ground from
- * where it pours out to where it gathers.
+ * ground before it down, with the shine of the sky on its top.
  *
- * @param calm Whether less motion is asked for: no ripple, and the film is there at once.
+ * @param calm Whether less motion is asked for: it dries more slowly.
  */
 export function drawMud(
   context: CanvasRenderingContext2D,
   mud: Mud | null,
   field: Pick<FieldState, "terrain" | "height" | "scenery">,
-  look: MudLook | null,
   now: number,
   calm: boolean,
   surface: Surface
 ) {
-  if (!mud || !look || typeof Path2D === "undefined") return;
-  const { terrain, height } = field;
+  if (!mud || mud.columns.size === 0 || typeof Path2D === "undefined") return;
+  const { terrain } = field;
   const ceiling = field.scenery?.sky === "cavern";
-  const film = look.stream ? streamColumns(mud, terrain, height, ceiling) : [];
-  if (mud.columns.size === 0 && film.length === 0) return;
-  const dry = dryingTime(look, calm);
+  const dry = dryingTime(calm);
   const sky = SKY_SHINE[field.scenery?.sky ?? "plain"];
   const dark = new Shapes();
   const sheens = new Shapes();
   const glosses = new Shapes();
-  const time = now / 1000;
-  /** Adds the column x from its top down to y, and its shine as deep as sheen, rounded at the ends as far as edge. */
-  const add = (x: number, to: number, wet: number, edge: number, sheen: number) => {
+  // From the left, so that the columns side by side are one shape
+  for (const x of [...mud.columns.keys()].sort((a, b) => a - b)) {
+    const column = mud.columns.get(x)!;
+    const wet = wetness(column, now, dry);
     const pieces = terrain[x];
     const index = pieces ? ceilingOf(pieces, ceiling) : 0;
-    if (!pieces || pieces.length < index + 2 || to <= pieces[index]) return;
-    const [left, right] = surface(terrain, x, pieces[index], pieces[index + 1]);
-    const bottom = Math.min(pieces[index + 1], to);
     const shade = shadeOf(wet);
-    if (shade < 0) return;
+    if (!pieces || pieces.length < index + 2 || column.base <= pieces[index] || shade < 0) continue;
+    const [left, right] = surface(terrain, x, pieces[index], pieces[index + 1]);
+    const bottom = Math.min(pieces[index + 1], column.base);
     // Wet in a strip under its top, whose lower half is half as wet: a deep pool filled whole costs a slow phone more
     // frames for little more to see
     const top = Math.max(left, right);
@@ -254,43 +183,27 @@ export function drawMud(
     if (half >= 0 && bottom > top + MUD_DEPTH / 2)
       dark.add(half, x, top + MUD_DEPTH / 2, top + MUD_DEPTH / 2, Math.min(bottom, top + MUD_DEPTH));
     // The rounded edge: the shine thins out to nothing at the ends, as the light on a drop does
+    const edge = fromEnds(mud.columns, x);
     const round = Math.sqrt(Math.max(0, 1 - (1 - Math.min(1, (edge + 0.5) / MUD_EDGE)) ** 2));
-    const ripple =
-      look.ripple && !calm
-        ? 1 - RIPPLE_DEPTH * wet * (0.5 + 0.5 * Math.sin((x * 2 * Math.PI) / RIPPLE_LENGTH - time * RIPPLE_SPEED))
-        : 1;
-    const bright = shadeOf(wet * ripple * (0.4 + 0.6 * round));
-    if (bright < 0) return;
-    // A soft sheen as deep as the look has it, and over it a thin bright line where the sky is mirrored
-    const under = (deep: number) => Math.min(bottom, Math.max(left, right) + deep);
-    sheens.add(bright, x, left, right, under(Math.max(GLOSS, sheen * round)));
+    const bright = shadeOf(wet * (0.4 + 0.6 * round));
+    if (bright < 0) continue;
+    // A soft sheen, and over it a thin bright line where the sky is mirrored
+    const under = (deep: number) => Math.min(bottom, top + deep);
+    sheens.add(bright, x, left, right, under(Math.max(GLOSS, MUD_SHEEN * round)));
     glosses.add(bright, x, left, right, under(GLOSS));
-  };
-  // From the left, so that the columns side by side are one shape
-  for (const x of [...mud.columns.keys()].sort((a, b) => a - b)) {
-    const column = mud.columns.get(x)!;
-    const wet = wetness(column, now, dry);
-    add(x, column.base, wet, fromEnds(mud.columns, x), look.sheen);
-  }
-  // The film runs out from where it pours, its front a moment behind, at once when less motion is asked for
-  const reach = calm ? Infinity : ((now - mud.began) / 1000) * STREAM_SPEED;
-  for (const x of [...film].sort((a, b) => a - b)) {
-    if (Math.abs(x - mud.pour!) > reach) continue;
-    const top = groundAt(terrain, x, height, ceiling);
-    add(x, top + FILM, 1, MUD_EDGE, look.sheen * 0.6);
   }
   context.save();
   context.globalCompositeOperation = "multiply";
   dark.done().forEach((path, shade) => {
     const part = (shade + 1) / SHADES;
-    const [r, g, b] = look.wet.map((wet) => Math.round(255 - (255 - wet) * part));
+    const [r, g, b] = MUD_WET.map((wet) => Math.round(255 - (255 - wet) * part));
     context.fillStyle = `rgb(${r}, ${g}, ${b})`;
     context.fill(path);
   });
   context.globalCompositeOperation = "source-over";
   const shine = (paths: Path2D[], part: number) =>
     paths.forEach((path, shade) => {
-      context.fillStyle = `rgba(${sky.colour}, ${(look.shine * part * sky.strength * (shade + 1)) / SHADES})`;
+      context.fillStyle = `rgba(${sky.colour}, ${(MUD_SHINE * part * sky.strength * (shade + 1)) / SHADES})`;
       context.fill(path);
     });
   shine(sheens.done(), SHEEN);

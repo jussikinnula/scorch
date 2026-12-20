@@ -189,10 +189,11 @@ export const SESSIONS: Session[] = [
   },
   {
     name: "mud",
-    about: "Liquid Dirt poured by all ten at once, wet while it flows, and drying",
+    about: "Liquid Dirt poured once, as in a game, then by all ten at once, wet while it flows, and drying",
     clock: DAY,
     open: { seed: 7, settings: { sky: "plain" }, scenery: { seed: 4 }, wind: 0 },
     scenes: [
+      { name: "one", ms: 7000, cmds: fire([4, "liquid-dirt", 75, 300]) },
       {
         name: "pour",
         ms: 6000,

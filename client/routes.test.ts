@@ -19,7 +19,6 @@ describe("the routes", () => {
     expect(parseRoute("#/settings")).toEqual({ view: "settings" });
     expect(parseRoute("#/privacy")).toEqual({ view: "privacy" });
     expect(parseRoute("#/symbols")).toEqual({ view: "symbols" });
-    expect(parseRoute("#/mud")).toEqual({ view: "mud" });
     expect(parseRoute("#/screen/abc")).toEqual({ view: "screen", room: "abc" });
     expect(parseRoute("#/play/abc")).toEqual({ view: "play", room: "abc" });
     expect(parseRoute("#/controller/abc")).toEqual({ view: "controller", room: "abc" });
@@ -62,6 +61,8 @@ describe("the routes", () => {
     expect(parseRoute("#/terrain")).toEqual({ view: "home" });
     // Nor is the trial page of the forms of the land (issue 467): the forms are in the game
     expect(parseRoute("#/land")).toEqual({ view: "home" });
+    // Nor is the trial page of the mud of Liquid Dirt (issue 459): the mud is in the game
+    expect(parseRoute("#/mud")).toEqual({ view: "home" });
     // Nor that of the greens and the mountains: tufts, moss and smooth mountains are in the game
     expect(parseRoute("#/ground")).toEqual({ view: "home" });
     // Nor is that of the materials of the ground (issue 305): those that were chosen are in the game
