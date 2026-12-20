@@ -830,9 +830,9 @@ function spillShot(field: FieldState, shot: Shot, weapon: Weapon, events: ShotEv
 }
 
 /**
- * A weapon that tunnels has come down: it goes on into the dirt. A digger sends its heads the way it
- * was going, which then wander (walkShot). A sandhog digs one tunnel after another, sideways under
- * the ground (digShot). Each head is a projectile like the others.
+ * A weapon that tunnels has hit the dirt: it goes on into it. A digger sends its heads the way it
+ * was going, which then wander (walkShot). The heads of a sandhog dig straight tunnels into the dirt:
+ * down under the ground, or up into a ceiling that it rose into. Each head is a projectile like the others.
  *
  * @param way The speed the weapon came down with: only its direction matters.
  * @returns The heads of the tunnels.
@@ -851,14 +851,16 @@ function burrow(
   const straight = Math.atan2(way.vy, way.vx);
   events.push({ event: "explode", ...at, radius: r, weapon: weapon.id });
   // The heads of a digger set off the way it came, and wander from there. Those of a sandhog set off
-  // down or down to a side, each its own way, and go straight for a while
+  // into the dirt, each its own way, and go straight for a while: down or down to a side, or, into a
+  // ceiling from below, up or up to a side (docs/ORIGINAL.md, "Sandhogs")
   const first = (Math.round(straight / (Math.PI / 4)) + 8) % 8;
+  const into = way.vy < 0 ? 5 : 1;
   const heads: Shot[] = [];
   for (let i = 0; i < count; i++) {
     const id = i === 0 ? shot.id : nextId();
     const walk = hog
       ? {
-          way: 1 + Math.floor(scatter(shot.id, i, 2.71) * 3),
+          way: into + Math.floor(scatter(shot.id, i, 2.71) * 3),
           left: weapon.tunnel ?? 0,
           group: shot.id,
           run: hogRun(id, 0)
@@ -875,14 +877,32 @@ function hogRun(id: number, at: number) {
 }
 
 /**
+ * The open air of a column, from its top to its bottom, which the head of a sandhog does not dig out
+ * into: over the ground, or under a ceiling the cave. The cave is the widest stretch of air under the
+ * ceiling: the tunnels and the holes that the charges blow in the ceiling and in the ground are much
+ * narrower, and dirt under a hole in the ceiling still lies over the cave.
+ */
+function openAir(column: number[], ceiling: boolean, height: number): [number, number] {
+  let cave: [number, number] | null = null;
+  // The stretches of air between the dirt of the column, and under its lowest dirt
+  for (let i = 1; ceiling && i < column.length; i += 2) {
+    const below = i + 1 < column.length ? column[i + 1] : height;
+    if (below > column[i] && (!cave || below - column[i] > cave[1] - cave[0])) cave = [column[i], below];
+  }
+  return cave ?? [0, column.length > 0 ? column[0] : height];
+}
+
+/**
  * Moves the head of a tunnel of a digger or a sandhog one step of the simulation forward. As in the
  * original it goes through the dirt a pixel of the original at a time, in one of eight ways, and eats
- * a narrow tunnel where it goes. A head that reaches the edge of the field stops there.
+ * a narrow tunnel where it goes.
  *
  * - The head of a digger turns this way and that at any step by chance, and all of its steps take
- *   DIG_TIME. One that reaches a tank stops there.
+ *   DIG_TIME. One that reaches a tank, a side or the bottom of the field stops there; from the top it
+ *   turns back down.
  * - The head of a sandhog goes straight for a while, then turns by an eighth or a quarter of a turn,
- *   and it keeps under the ground: where the ground ends, it turns. Along its tunnel it sets off its charges,
+ *   and it keeps in the dirt: where the ground or the ceiling ends, it turns back into it, and from the
+ *   edges of the field it turns back in. Along its tunnel it sets off its charges,
  *   the last at the end of it, and one that reaches a tank goes off there.
  *
  * When the last head of the weapon is done, the dirt above the tunnels falls a moment later.
@@ -905,6 +925,24 @@ function walkShot(field: FieldState, shot: Shot, weapon: Weapon, alone: boolean,
     // The dirt falls when all of the sandhog is done, not at each charge
     detonate(field, weapon, at, shot, events, { ...world, hangs: () => true });
   };
+  const stepOf = (way: number) => ({
+    x: x + DIG_WAYS[way][0] * ORIGINAL_SCALE,
+    y: y + DIG_WAYS[way][1] * ORIGINAL_SCALE
+  });
+  // Where a head of a sandhog that steps to p, going that way, would go out of the dirt or off the field: the way
+  // that leads back, away from the edge or the air. -1 when it stays in the dirt, where it goes on through tunnels
+  // and caves, and through the mouth of a tunnel that opens on the air towards the dirt, which in the picture of
+  // a column is the air
+  const awayFrom = (p: { x: number; y: number }, way: number) => {
+    if (p.x < 0 || p.x >= field.width || p.y < 0 || p.y >= field.height) {
+      return p.x < 0 ? 0 : p.x >= field.width ? 4 : p.y < 0 ? 2 : 6;
+    }
+    const [open, ground] = openAir(field.terrain[p.x], hasCeiling(field), field.height);
+    // The dirt of a head in the open air is the ceiling above it when it is nearer to that than to the ground
+    const up = open > 0 && p.y - open < ground - p.y;
+    const dy = DIG_WAYS[way][1];
+    return p.y < ground && p.y >= open && (up ? dy >= 0 : dy <= 0) ? (up ? 6 : 2) : -1;
+  };
   for (let i = 0; i < pace && walk.left > 0; i++) {
     if (hog) {
       if (walk.run! <= 0) {
@@ -918,25 +956,40 @@ function walkShot(field: FieldState, shot: Shot, weapon: Weapon, alone: boolean,
       if (turn < DIG_TURN) walk.way = (walk.way + 1) % 8;
       else if (turn < 2 * DIG_TURN) walk.way = (walk.way + 7) % 8;
     }
-    const next = { x: x + DIG_WAYS[walk.way][0] * ORIGINAL_SCALE, y: y + DIG_WAYS[walk.way][1] * ORIGINAL_SCALE };
-    if (next.x < 0 || next.x >= field.width || next.y >= field.height) {
+    let next = stepOf(walk.way);
+    if (next.y < 0 && !hog) {
+      // At the top of the field the head of a digger turns back down, as a mirror throws it: in the original
+      // a digger dug as much up into a ceiling as down into the ground (docs/ORIGINAL.md, "Diggers")
+      walk.way = (8 - walk.way) % 8;
+      next = stepOf(walk.way);
+    }
+    const off = next.x < 0 || next.x >= field.width || next.y < 0 || next.y >= field.height;
+    if (off && !hog) {
       walk.left = 0;
       break;
     }
-    if (field.tanks.some((tank) => tank.energy > 0 && hitsTank(tank, next.x, next.y))) {
+    if (!off && field.tanks.some((tank) => tank.energy > 0 && hitsTank(tank, next.x, next.y))) {
       if (hog) blow(next);
       walk.left = 0;
       break;
     }
     walk.left -= 1;
-    const column = field.terrain[next.x];
-    // Over the ground is the air, and under a ceiling only the cave between the two
-    const hangs = hasCeiling(field) && column[0] === 0 ? column[1] : 0;
-    if (hog && next.y < groundAt(field.terrain, next.x, field.height, hasCeiling(field)) && next.y >= hangs) {
-      // Out of the ground the head of a sandhog does not go: it turns back down into it. Through
-      // tunnels and caves it goes on
-      walk.way = 1 + Math.floor(scatter(shot.id * 7.7, walk.left, 3.91) * 3);
+    const away = hog ? awayFrom(next, walk.way) : -1;
+    if (away >= 0) {
+      // It turns to the way away or to one beside it, by chance, and stays where it is for this step. If that
+      // way leads out too, it takes the next that leads back into the dirt, the nearest to the way away first.
+      // Where none does, it goes on away through the open air, as through a cave
+      const first = Math.floor(scatter(shot.id * 7.7, walk.left, 3.91) * 3);
+      const ways = [0, 1, 2].map((k) => (away + 7 + ((first + k) % 3)) % 8);
+      ways.push((away + 2) % 8, (away + 6) % 8, (away + 3) % 8, (away + 5) % 8);
+      const back = ways.find((way) => awayFrom(stepOf(way), way) < 0);
+      walk.way = back ?? away;
       walk.run = hogRun(shot.id, walk.left);
+      const on = stepOf(away);
+      if (back === undefined && on.x >= 0 && on.x < field.width && on.y >= 0 && on.y < field.height) {
+        ({ x, y } = on);
+        ops.push({ op: "carve", x, y, r });
+      }
     } else {
       ({ x, y } = next);
       ops.push({ op: "carve", x, y, r });

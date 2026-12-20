@@ -2158,6 +2158,71 @@ describe("the weapons of the fourth phase", () => {
     expect(field.tanks[1].energy).toBeLessThan(100);
   });
 
+  it.each([
+    ["baby-sandhog", 300, 640, 20, 10],
+    ["sandhog", 300, 640, 24, 14],
+    ["heavy-sandhog", 300, 640, 30, 24],
+    // Near the bottom and near a side of the field the heads turn back in from the edge
+    ["heavy-sandhog", 660, 640, 30, 24],
+    ["heavy-sandhog", 300, 8, 30, 24]
+  ])(
+    "set off every charge of a %s that lands at %d, %d, each at a place of its own",
+    (weapon, ground, x, radius, count) => {
+      // Issue 491: the first head's shaft opened the dirt at the point of impact to the air, and the other heads
+      // turned there for good, setting off their charges again and again at that one place
+      const events = play(flatField(ground), { ...falling(weapon, x), y: ground - 50 });
+      const charges = explosions(events).filter((blast) => blast.radius === radius);
+      expect(charges).toHaveLength(count);
+      expect(new Set(charges.map((blast) => `${blast.x},${blast.y}`)).size).toBe(count);
+      const tunnels = carves(events).filter((op) => op.r === 2);
+      expect(tunnels.every((op) => op.x >= 0 && op.x < FIELD_WIDTH && op.y >= ground && op.y < FIELD_HEIGHT)).toBe(
+        true
+      );
+    }
+  );
+
+  /** A field under the Cavern sky with a level ground at 600 and a ceiling down to 250, and a shot rising into it. */
+  const underCeiling = (): FieldState => {
+    const field: FieldState = { ...flatField(600), scenery: { sky: "cavern", ground: "earth", seed: 1 } };
+    for (const column of field.terrain) column.unshift(0, 250);
+    return field;
+  };
+  const rising = (weapon: string, vx = 0): Shot => ({ id: 1, owner: 0, weapon, x: 640, y: 400, vx, vy: -500 });
+
+  it.each([
+    ["baby-sandhog", 0, 20],
+    ["sandhog", 0, 24],
+    ["heavy-sandhog", 0, 30],
+    ["sandhog", 150, 24]
+  ])("tunnel up into the ceiling with a %s fired up into it (going %d sideways)", (weapon, vx, radius) => {
+    // Issue 491: the heads set off down, out of the ceiling, and turned back at once where they were,
+    // so that every charge went off at the same place. In the original they tunnel on up into the ceiling
+    const events = play(underCeiling(), rising(weapon, vx));
+    const tunnels = carves(events).filter((op) => op.r === 2);
+    expect(tunnels.length).toBeGreaterThan(500);
+    // Into the ceiling, and never down out of it into the cave or past the top of the field
+    expect(tunnels.every((op) => op.y <= 250 && op.y >= 0)).toBe(true);
+    expect(Math.min(...tunnels.map((op) => op.y))).toBeLessThan(150);
+    const charges = explosions(events).filter((blast) => blast.radius === radius);
+    expect(charges.length).toBeGreaterThan(5);
+    // Each charge goes off at a place of its own
+    expect(new Set(charges.map((blast) => `${blast.x},${blast.y}`)).size).toBe(charges.length);
+  });
+
+  it.each(["baby-digger", "digger", "heavy-digger"])(
+    "tunnel up into the ceiling with a %s fired up into it",
+    (weapon) => {
+      const events = play(underCeiling(), rising(weapon));
+      const tunnels = carves(events).filter((op) => op.r < 20);
+      expect(tunnels.length).toBeGreaterThan(100);
+      expect(tunnels.every((op) => op.y >= 0)).toBe(true);
+      // Up into the ceiling, from where it hit it. Its heads wander through the cave as through the air over the ground
+      const above = tunnels.filter((op) => op.y < 240).length;
+      expect(above / tunnels.length).toBeGreaterThan(0.6);
+      expect(Math.min(...tunnels.map((op) => op.y))).toBeLessThan(200);
+    }
+  );
+
   it("throw a wedge of dirt with a dirt charge: it falls in front of the tank and does not bury the turret", () => {
     const field = flatField(600, [{ x: 100, angle: 30, power: 300 }, { x: 700 }]);
     const shot = launch(field.tanks[0], 1, "dirt-charge");
