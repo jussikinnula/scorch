@@ -1173,10 +1173,18 @@ a.button {
   height: 1.35em;
 }
 
-.standings__tank canvas {
-  position: relative;
-  width: 2.4em;
+/* The canvas has room for the barrel over the picture (TankPicture.tsx), and a margin as high gives it back: the room
+   is drawn over what is above, and the picture takes as much of the page as it did without it */
+.standings__tank canvas,
+.portrait canvas {
+  width: var(--picture);
   height: auto;
+  margin-top: calc(var(--picture) * var(--over) * -1);
+}
+
+.standings__tank canvas {
+  --picture: 2.4em;
+  position: relative;
 }
 
 /* The halo is behind the tank, and over the plates of the rows beside it */
@@ -1270,9 +1278,8 @@ a.button {
 }
 
 .portrait canvas {
+  --picture: calc(var(--halo) * 0.62);
   position: relative;
-  width: calc(var(--halo) * 0.62);
-  height: auto;
 }
 
 .portrait__emblem {
@@ -4137,6 +4144,59 @@ select option,
   background: transparent;
 }
 
+/* The fuel and the shield in the bar are words on a phone, and the controller of a hotseat game has only the words */
+.bar__value > .icon {
+  display: none;
+}
+
+/* On a wide window the bar of a round is one row, as the status bar of the original is (#471). The fuel and the
+   shield are its icons in place of their words, as high as the digits, the gaps are tight, and when the row is still
+   full the name and the weapon give way, with an ellipsis: they are on the field and in the list in full. Until then
+   they take what room is left before the lamp of the turn does. When even that is not enough, the bar still wraps
+   rather than running out of the window (#321), and then the two are whole again. */
+@media (min-width: 900px) and (min-height: 501px) {
+  .online .bar {
+    column-gap: 0.4rem;
+  }
+
+  .online .bar .bar__word {
+    display: none;
+  }
+
+  .online .bar .bar__value > .icon {
+    display: block;
+    width: 1.15em;
+    height: 1em;
+    align-self: center;
+  }
+
+  .online .bar .bar__value {
+    gap: 0.25em;
+  }
+
+  .online .bar > .bar__status {
+    flex: 100 1 6rem;
+    max-width: max-content;
+  }
+
+  .online .bar .arms {
+    flex: 100 1 6rem;
+    min-width: 0;
+    max-width: max-content;
+  }
+
+  .online .bar .arms__button {
+    flex: 1 1 auto;
+    max-width: 100%;
+  }
+
+  /* A bar that takes a second row all the same has room for them whole there (useBarWraps) */
+  .online .bar[data-wraps] > .bar__status,
+  .online .bar[data-wraps] .arms {
+    flex: none;
+  }
+}
+
 /* On a phone the list is a sheet at the bottom of the screen, wherever its button is: also on one held
    sideways, which can be wider than that */
 @media (max-width: 899px), (orientation: landscape) and (max-height: 500px) {
@@ -6069,6 +6129,10 @@ select option,
     gap: 0.25em;
     min-height: 0;
     overflow-y: auto;
+    /* The barrel of a tank in the first row is over the top of its row (TankPicture.tsx): the list scrolls, and so
+       has room for it over its rows, and is as much higher, so that the rows stay where they were */
+    margin-top: -0.2em;
+    padding-top: 0.2em;
     font-size: clamp(0.75rem, min(var(--row) * 0.56, 2.45vw), 1.5rem);
     scrollbar-width: thin;
   }

@@ -1,5 +1,5 @@
 import { FieldState, SHOTS_INTERVAL, ShotState, TankState, TerrainChange } from "../../shared/protocol";
-import { SHIELD_RADIUS, shieldMiddle } from "../../shared/sim/field";
+import { SHIELD_RADIUS, shieldMiddle, TANK_HEIGHT, widthOf } from "../../shared/sim/field";
 import {
   damageOnShield,
   damageTo,
@@ -191,21 +191,42 @@ export function explosionSound(weapon: string, radius: number, last = false): Ex
 const HITTING: ExplosionSound[] = ["explosion", "nuke", "funky"];
 
 /**
+ * Whether an explosion went off on a tank, as a projectile that strikes it does: on its body, where the simulation
+ * stops a projectile at a tank (`hitsTank` in shared/sim/shots.ts), and not beside it. The simulation tells where
+ * an explosion is in whole pixels, which keeps one on the body on it: the middle and the half width of a tank are
+ * whole pixels too. A roller that reaches a tank goes off on the ground under it, which on a slope is lower than the
+ * tank by as much as the height of a tank (`rollShot`).
+ */
+export function onTank({ x, y, weapon }: { x: number; y: number; weapon: string }, tank: TankState) {
+  const below = findWeapon(weapon)?.kind === "roller" ? TANK_HEIGHT : 0;
+  return Math.abs(x - tank.x) <= widthOf(tank) / 2 && y >= tank.y - TANK_HEIGHT && y <= tank.y + below;
+}
+
+/**
  * What an explosion hits, at the moment it goes off: the most energy it takes from a tank, whether it reaches a
- * shield, and where the tank is that it hurts the most, or else whose shield it reaches (x, undefined when none). The server takes the energy only when the explosion has faded, so that nothing is seen to be hurt before
- * that, but a hit is heard together with the explosion: so it is told here as the server reckons it (`blastDamage`).
+ * shield, and where the tank is that it hurts the most, or else whose shield it reaches (x, undefined when none). The
+ * server takes the energy only when the explosion has faded, so that nothing is seen to be hurt before that, but a
+ * hit is heard together with the explosion: so it is told here as the server reckons it (`blastDamage`).
+ *
+ * Of a tank that the projectile struck itself (onTank) it tells also how much energy it takes, and where that tank
+ * is (direct): only such a tank clangs, not one that the blast only reaches (issue 474). The charges of a Sandhog
+ * dig their way to a tank, and do not strike it. The last, large ball of a Funky Bomb goes off where the Funky Bomb
+ * came down, which may be on a tank: but it was not thrown at it, and the Funky Bomb that struck it clanged already.
  *
  * @param by The id of the one who fired, whose own shield does not stop it. Undefined when it is not known.
+ * @param last Whether it is the last, large ball of a Funky Bomb (isFunkyLast).
  */
 export function blastHits(
   { x, y, radius, weapon }: { x: number; y: number; radius: number; weapon: string },
   tanks: TankState[],
-  by?: number
-) {
+  by?: number,
+  last = false
+): { damage: number; shield: boolean; x?: number; direct?: { damage: number; x: number } } {
   let damage = 0;
   let shield = false;
   let hit: number | undefined;
   let shielded: number | undefined;
+  let direct: { damage: number; x: number } | undefined;
   const most = findWeapon(weapon)?.damage ?? 0;
   if (most <= 0 || !HITTING.includes(explosionSound(weapon, radius))) return { damage, shield };
   // The charges of a sandhog go through a shield
@@ -226,8 +247,11 @@ export function blastHits(
       damage = left;
       hit = tank.x;
     }
+    if (left > 0 && !through && !last && left > (direct?.damage ?? 0) && onTank({ x, y, weapon }, tank)) {
+      direct = { damage: left, x: tank.x };
+    }
   }
-  return { damage, shield, x: hit ?? shielded };
+  return { damage, shield, x: hit ?? shielded, ...(direct ? { direct } : {}) };
 }
 
 /** A tank that came down less than this, in pixels, did not fall: it sank with the ground or took a step downhill. */

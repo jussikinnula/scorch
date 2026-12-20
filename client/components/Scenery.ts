@@ -1,4 +1,4 @@
-import { Scenery } from "../../shared/protocol";
+import { LandForm, Scenery } from "../../shared/protocol";
 import { createRandom } from "../../shared/sim/random";
 import { drawMoon, drawSun, hasMoon, moonPhase } from "./skyBodies";
 import { drawStars } from "./stars";
@@ -11,14 +11,29 @@ const ORIGINAL_HEIGHT = 440;
 export const DIRT_COLORS = ["#d7d7be", "#9a6545", "#51fb51", "#248e24", "#db9271", "#92db71"];
 
 /**
+ * The dirts of the original that suit each form of the land (issue 467): limestone (#d7d7be), earth (#9a6545), moss,
+ * grass and meadow (#51fb51, #248e24, #92db71) and sand (#db9271). Classic has all six, as the original. Our own.
+ */
+export const FORM_DIRTS: Record<LandForm, readonly string[]> = {
+  classic: DIRT_COLORS,
+  gentle: ["#9a6545", "#248e24", "#92db71", "#51fb51"],
+  rolling: ["#248e24", "#92db71", "#51fb51"],
+  ridges: ["#d7d7be", "#9a6545", "#248e24"],
+  canyon: ["#db9271", "#d7d7be", "#9a6545"],
+  mesas: ["#db9271", "#d7d7be"],
+  dunes: ["#db9271"]
+};
+
+/**
  * The dirt colour of a round. The server draws one of five palettes, whose names are from before the
  * colours of the original were measured; the original has six colours, so the colour is drawn from
- * the seed of the round instead, the same on every screen, and the protocol stays as it was.
+ * the seed of the round instead, the same on every screen, among those that suit the form of its land.
  */
-export function dirtColor(scenery: Pick<Scenery, "seed">) {
+export function dirtColor(scenery: Pick<Scenery, "seed" | "form">) {
   // A generator of its own, so that the details of the sky do not change the colour
   const random = createRandom(scenery.seed ^ 0x5eed);
-  return DIRT_COLORS[Math.floor(random() * DIRT_COLORS.length)];
+  const colors = FORM_DIRTS[scenery.form ?? "classic"];
+  return colors[Math.floor(random() * colors.length)];
 }
 
 /** How many of the Sunset skies have a sun: our own value, as the original has it in some of them. */

@@ -15,6 +15,7 @@ import { FIELD_WIDTH, widthOf } from "../../shared/sim/field";
 import { createRandom, Random } from "../../shared/sim/random";
 import { groundAt, hasCeiling } from "../../shared/sim/terrain";
 import { blastKind } from "./blasts";
+import type { Caster } from "./contactShadows";
 import type { Action } from "./Field";
 import { clamp, rise } from "./fireFilm";
 import { dirtColor } from "./Scenery";
@@ -29,7 +30,7 @@ export type TreeKind =
   "oak" | "bush" | "spruce" | "birch" | "pine" | "snag" | "bent" | "shrub" | "palm" | "cactus" | "fir" | "mushroom";
 
 /** The land of a round: the Cavern and the scanned mountains whatever their dirt, and else by the colour of the dirt. */
-export function landOf(scenery: Pick<Scenery, "sky" | "mountain" | "seed">): Land {
+export function landOf(scenery: Pick<Scenery, "sky" | "mountain" | "seed" | "form">): Land {
   if (scenery.sky === "cavern") return "cavern";
   if (scenery.mountain) return "mountain";
   const lands: Record<string, Land> = {
@@ -159,7 +160,7 @@ const SPARES = 3;
  * same on every screen. The first of the places where a tree may stand are taken (siteTrees).
  */
 export function plantTrees(
-  scenery: Pick<Scenery, "sky" | "mountain" | "seed">,
+  scenery: Pick<Scenery, "sky" | "mountain" | "seed" | "form">,
   width: number
 ): { wanted: number; trees: Tree[] } {
   const flora = FLORA[landOf(scenery)];
@@ -973,6 +974,24 @@ export function drawTrees(
     if (one.flying) drawFlying(context, one, sky, scale, now, soft);
   }
   context.restore();
+}
+
+/**
+ * What of the trees drawn casts a soft shadow on the dirt (contactShadows.ts, issue 465): those that stand, or their
+ * stumps, with their foot in the open. The crown is wider than the foot, but its shadow on the dirt is narrower than
+ * it, as the light comes from above.
+ */
+export function treeCasters(grove: Grove | null, density: number): Caster[] {
+  if (!grove) return [];
+  const share = 0.4 + 0.6 * density;
+  return grove.trees
+    .filter((one) => one.tree.rank < share && one.state !== "gone" && one.buried <= 0 && !one.flying?.whole)
+    .map(({ tree, base, state }) => ({
+      x: tree.x,
+      y: base,
+      half: SHAPES[tree.kind].half * tree.size * (state === "snapped" ? 0.5 : 0.7),
+      high: heightOf(tree) * (state === "snapped" ? STUMP : 1)
+    }));
 }
 
 let warming = false;

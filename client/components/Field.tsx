@@ -93,7 +93,8 @@ import { drawSnowClouds, hasSnowClouds, SNOW_CLOUD_DEPTH, SnowClouds } from "./s
 import { drawFlakes, snowsIn, snowWeather, WeatherAgo } from "./snowfall";
 import { SnowLayer, snowOver } from "./snowLayer";
 import { windText } from "./Wind";
-import { drawTrees, followTrees, Grove } from "./trees";
+import { drawTrees, followTrees, Grove, treeCasters } from "./trees";
+import { Caster, drawContactShadows, Shadow, SHADOW_LOOK, shadowOf } from "./contactShadows";
 import { useTreesShown } from "../treesSetting";
 import { Bubbles } from "../hooks/useBubbles";
 import { drawShield, ShieldStage } from "./shieldBubble";
@@ -2430,6 +2431,19 @@ export function drainTanks(
 /** How much lower than the ground it stands on a tank is drawn at most, in pixels. Our own value. */
 export const SINK_MOST = TANK_HEIGHT / 2;
 
+/** How tall a wreck is against a tank, for its shadow: what is left of it lies low. */
+const WRECK_HIGH = 0.6;
+
+/** What of the tanks casts a soft shadow on the dirt (contactShadows.ts): each tank and wreck where it is drawn. */
+export function tankCasters(tanks: readonly TankState[], wrecked: (id: number) => boolean): Caster[] {
+  return tanks.map((tank) => ({
+    x: tank.x,
+    y: tank.y,
+    half: widthOf(tank) / 2,
+    high: TANK_HEIGHT * (wrecked(tank.id) ? WRECK_HIGH : 1)
+  }));
+}
+
 /**
  * The tanks where they are drawn on uneven ground. A tank stands on the highest ground under it, and
  * drawn there it seems to hover over the lower side, so it is drawn down on the lowest ground under
@@ -3089,6 +3103,19 @@ export default function Field({
       // The trees of the land, behind the tanks (issue 386). They are followed also when they are not drawn, so that
       // turning them on shows them as they are
       grove.current = followTrees(grove.current, field, action, now);
+      // The soft shadows on the dirt under the tanks, the wrecks and the trees, under all of them (issue 465)
+      if (scene.current.quality.shadows) {
+        const casters = tankCasters(seen.tanks, (id) => {
+          const one = dead.current.tanks.get(id);
+          return one !== undefined && isWreck(one, now);
+        });
+        if (scene.current.trees) casters.push(...treeCasters(grove.current, scene.current.quality.particles));
+        const sky = field.scenery?.sky ?? "plain";
+        const shadows = casters
+          .map((caster) => shadowOf(caster, field.terrain, field.height, sky, SHADOW_LOOK))
+          .filter((shadow): shadow is Shadow => shadow !== null);
+        drawContactShadows(context, shadows, field.terrain);
+      }
       if (scene.current.trees)
         drawTrees(context, grove.current, field, blown.wind, now, soft, scene.current.quality.particles);
       // The smoke of the tanks that are hurt, under them, so that their barrels and names stay over it (issue 289)

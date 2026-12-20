@@ -24,6 +24,7 @@ describe("the qualities of the graphics (issue 413)", () => {
       expect(lower.megapixels).toBeLessThanOrEqual(higher.megapixels);
       expect(lower.particles).toBeLessThanOrEqual(higher.particles);
       expect(Number(lower.surfaceLight)).toBeLessThanOrEqual(Number(higher.surfaceLight));
+      expect(Number(lower.shadows)).toBeLessThanOrEqual(Number(higher.shadows));
     }
   });
 
@@ -33,6 +34,11 @@ describe("the qualities of the graphics (issue 413)", () => {
     expect(canvasRatio(2, 2560, 1440, ultra)).toBe(2);
     expect(canvasRatio(1, 3840, 2160, ultra)).toBe(1);
     expect(ultra.particles).toBe(1);
+  });
+
+  it("draw no soft shadows under the tanks at Performance, which a slow phone needs its frames for (issue 465)", () => {
+    expect(QUALITIES.performance.shadows).toBe(false);
+    expect(QUALITIES.balanced.shadows).toBe(true);
   });
 
   it("draw a phone with three pixels to one at two at Balanced and one and a half at Performance", () => {
