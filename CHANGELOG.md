@@ -12,6 +12,14 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.151.1 – 2026-12-20
+
+### Fixed
+
+- A sandhog fired up into the roof of the Cavern tunnels up into it, and its charges no longer go off again and again in one place.
+- The charges of a sandhog on the ground go off along its tunnels, each in a place of its own, and all of them go off even near the edges and the bottom of the field.
+- A digger fired up into the roof of the Cavern digs as much as one in the ground.
+
 ## 0.151.0 – 2026-12-20
 
 ### Changed
