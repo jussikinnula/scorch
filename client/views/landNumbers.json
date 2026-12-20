@@ -1,0 +1,133 @@
+{
+  "seeds": 500,
+  "tanks": 4,
+  "span": 8,
+  "kinds": ["shooter", "tosser", "chooser", "spoiler"],
+  "styles": {
+    "now": {
+      "highest": 27,
+      "lowest": 86.8,
+      "middle": 56.6,
+      "slope": 38.8,
+      "slope90": 64.3,
+      "steep45": 40.3,
+      "level": 3.8,
+      "notch": 34.7,
+      "notch90": 70,
+      "slips": 36.4,
+      "blocked": 39.7,
+      "hidden": 76.5,
+      "hill": 37.1,
+      "hill90": 115,
+      "climb": 113.3,
+      "hit": {
+        "shooter": 24.3,
+        "tosser": 32.4,
+        "chooser": 45.1,
+        "spoiler": 94.2
+      },
+      "dirt": 305,
+      "drop": 20.7
+    },
+    "gentle": {
+      "highest": 26.9,
+      "lowest": 86.4,
+      "middle": 56.8,
+      "slope": 32.3,
+      "slope90": 55.9,
+      "steep45": 26.3,
+      "level": 11.7,
+      "notch": 24.3,
+      "notch90": 49,
+      "slips": 34.2,
+      "blocked": 34.9,
+      "hidden": 70.7,
+      "hill": 16.8,
+      "hill90": 61,
+      "climb": 148.1,
+      "hit": {
+        "shooter": 30.1,
+        "tosser": 35.9,
+        "chooser": 52.1,
+        "spoiler": 95.8
+      },
+      "dirt": 168,
+      "drop": 17
+    },
+    "rolling": {
+      "highest": 38.8,
+      "lowest": 82.9,
+      "middle": 60.7,
+      "slope": 31.2,
+      "slope90": 55.6,
+      "steep45": 23.9,
+      "level": 13.3,
+      "notch": 22.1,
+      "notch90": 47,
+      "slips": 31.7,
+      "blocked": 33.3,
+      "hidden": 73.2,
+      "hill": 21.1,
+      "hill90": 65,
+      "climb": 126.7,
+      "hit": {
+        "shooter": 29.6,
+        "tosser": 35.3,
+        "chooser": 50.4,
+        "spoiler": 95
+      },
+      "dirt": 152,
+      "drop": 15.4
+    },
+    "mesas": {
+      "highest": 28.9,
+      "lowest": 87.6,
+      "middle": 58.2,
+      "slope": 17.7,
+      "slope90": 72,
+      "steep45": 17.4,
+      "level": 63.5,
+      "notch": 31.6,
+      "notch90": 108,
+      "slips": 27.7,
+      "blocked": 35.5,
+      "hidden": 81.3,
+      "hill": 31.7,
+      "hill90": 128,
+      "climb": 138.4,
+      "hit": {
+        "shooter": 22.3,
+        "tosser": 27.7,
+        "chooser": 39.4,
+        "spoiler": 91.8
+      },
+      "dirt": 498,
+      "drop": 15.6
+    },
+    "dunes": {
+      "highest": 51,
+      "lowest": 73,
+      "middle": 62,
+      "slope": 19.8,
+      "slope90": 36.7,
+      "steep45": 1.4,
+      "level": 21.2,
+      "notch": 12.1,
+      "notch90": 23,
+      "slips": 22.2,
+      "blocked": 23.8,
+      "hidden": 79.3,
+      "hill": 10.5,
+      "hill90": 29,
+      "climb": 45,
+      "hit": {
+        "shooter": 26.5,
+        "tosser": 56.7,
+        "chooser": 65.5,
+        "spoiler": 95.9
+      },
+      "dirt": 35,
+      "drop": 7.6
+    }
+  }
+}

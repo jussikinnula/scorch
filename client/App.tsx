@@ -32,6 +32,7 @@ import Screen from "./views/Screen";
 import Watch from "./views/Watch";
 
 const Solo = lazy(() => import("./views/Solo"));
+const LandPreview = lazy(() => import("./views/LandPreview"));
 const Tutorial = lazy(() => import("./views/Tutorial"));
 
 interface Props {
@@ -137,6 +138,11 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         {route.view === "reference" && <Reference item={route.item} />}
         {route.view === "settings" && <Settings />}
         {route.view === "symbols" && <Symbols />}
+        {route.view === "land" && (
+          <Suspense fallback={null}>
+            <LandPreview />
+          </Suspense>
+        )}
         {route.view === "online" && <Online api={api} />}
         {route.view === "new" && <NewGame api={api} />}
         {route.view === "hotseat" && <HotseatSetup api={api} />}
