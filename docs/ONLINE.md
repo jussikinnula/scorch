@@ -4,7 +4,7 @@ How the online mode is built. This was written as the design of phase 3, before 
 
 ## 1. What online is
 
-Everyone plays on their own device, which shows both the playing field and the controls. There is no shared screen. The one who creates the room chooses whether it is public (in the list of open games, anyone can join) or private (joined only with a link that can be copied).
+Everyone plays on their own device, which shows both the playing field and the controls. There is no shared screen. The one who creates the room chooses whether it is public (in the list of open games, anyone can join) or private (joined only with its link or its code, which the lobby can copy and share).
 
 The game itself is the same: the same rooms, rounds, turns, weapons, money and shop, run by the same server code. Online changes three things only:
 
@@ -14,22 +14,22 @@ The game itself is the same: the same rooms, rounds, turns, weapons, money and s
 
 ## 2. What is reused as it is
 
-| Part                                                                               | Why it needs no change                                                 |
-| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| The simulation (`shared/sim`)                                                      | It knows nothing of who watches.                                       |
-| Rounds, turns, damage, money, the shop                                             | They are about players, not about devices.                             |
-| `aim`, `weapon`, `fire`, `say`, `buy`, `sell`, `ready`                             | A player sends them the same way from a phone or from the online view. |
-| `weapons`, `energy`, `reload`                                                      | They already go to the player they are about.                          |
-| The state of the room (`room`)                                                     | It already goes to everyone in the room.                               |
-| `Field`, `AimControl`, `FireControl`, `WeaponControl`, `Shop`, `Standings`, `Wind` | The online view is these components on one page.                       |
-| The version handshake, the rate limit, the type guards                             | They are per connection.                                               |
-| Returning after a lost connection (`resume`)                                       | A player key in the storage of the device, as now.                     |
+| Part                                                                               | Why it needs no change                                                          |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| The simulation (`shared/sim`)                                                      | It knows nothing of who watches.                                                |
+| Rounds, turns, damage, money, the shop                                             | They are about players, not about devices.                                      |
+| `aim`, `weapon`, `fire`, `say`, `buy`, `sell`, `ready`                             | A player sends them the same way from a phone or from the online view.          |
+| `weapons`, `energy`, `reload`                                                      | They already go to the player they are about.                                   |
+| The state of the room (`room`)                                                     | It already goes to everyone in the room.                                        |
+| `Field`, `AimControl`, `FireControl`, `WeaponControl`, `Shop`, `Standings`, `Wind` | The online view is these components on one page, through the `Controller` view. |
+| The version handshake, the rate limit, the type guards                             | They are per connection.                                                        |
+| Returning after a lost connection (`resume`)                                       | A player key in the storage of the device, as now.                              |
 
 ## 3. What changes on the server
 
 ### 3.1 Those who show the field
 
-Today the messages of the field (`field`, `shots`, `explode`, `terrain`, `aim` of the others, `say`) are sent to the screen of the room. They now go through one place in `server/rooms.ts`, `viewers(room)`, which answers "the screen" for a hotseat room and "every connected player" for an online room.
+Today the messages of the field (`field`, `shots`, `explode`, `terrain`, `aim` of the others, `say`) are sent to the screen of the room. They now go through one place in `server/rooms.ts`, `viewers(room)`, which answers "the screen" for a hotseat room and "every connected player" for an online room, and the spectators of the room in both (PLAN.md, "Watching a game").
 
 Two details follow:
 
@@ -51,10 +51,10 @@ New and changed messages (**done**, as described in [PROTOCOL.md](PROTOCOL.md)):
 
 | From   | Message                                                                 | Meaning                                                                                                          |
 | ------ | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Client | `create { mode: "online", name, public, settings }`                     | Creates an online room. The creator is its first player and its host. Answered with `joined`.                    |
+| Client | `create { mode: "online", name, public, settings, tank? }`              | Creates an online room. The creator is its first player and its host. Answered with `joined`.                    |
 | Client | `list`                                                                  | Asks for the public rooms that can be joined. Answered with `rooms`.                                             |
 | Server | `rooms { rooms: [{ room, token, host, players, settings, startsIn }] }` | The public rooms that are in the lobby and not full, with their settings and how long their lobby is still open. |
-| Client | `join { token, name }`                                                  | As now. The token of an online room does not rotate: it is the link.                                             |
+| Client | `join { token, name, tank?, team? }`                                    | As now. The token of an online room does not rotate: it is the link.                                             |
 | Server | `joined { room, id, playerKey }`                                        | As now.                                                                                                          |
 
 - **The link** of a private room is `#/join/<token>`, the same address a QR code leads to in hotseat. The code of an online room does not change and is valid while the room is in the lobby. Since protocol 18 it has six characters, like every room, and wrong tries are limited by address (see PROTOCOL.md).
@@ -79,7 +79,7 @@ Hotseat is played among people in one room. A public online game is not, so thes
 | Protection                                    | State                                                                                                                           |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | Every input checked on the server             | Done: type guards, the turn, the reload, what the player has.                                                                   |
-| A limit on messages per connection            | Done: 40 a second.                                                                                                              |
+| A limit on messages per connection            | Done: 40 a second, each at most 1024 bytes.                                                                                     |
 | The host can remove a player                  | Done: the screen of a hotseat room, the host of an online room.                                                                 |
 | A limit on the length and characters of names | Done. A word filter, for names and speech bubbles alike, is not built (#492).                                                   |
 | The host can mute a player                    | Done (#417): for everyone in the room, its speech bubbles and its name. Any player can also mute another on its own device.     |
