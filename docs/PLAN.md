@@ -1,6 +1,6 @@
 # SCORCH – plan
 
-Status: version 0.151.0, 20 December 2026. The core of the original is in the game: the three ways to play, the whole arsenal, the settings of the original and its computer players in single player. This plan tells what the game is and how it is built. What is still to be done is in the [GitHub issues](https://github.com/jussikinnula/scorch/issues), not here; where this plan names something that is not built, it says so.
+Status: version 0.154.2, 21 December 2026. The core of the original is in the game: the three ways to play, the whole arsenal, the settings of the original and its computer players in single player. This plan tells what the game is and how it is built. What is still to be done is in the [GitHub issues](https://github.com/jussikinnula/scorch/issues), not here; where this plan names something that is not built, it says so.
 
 Sources: the original Scorched Earth 1.5 (its manual and the game itself run in DOSBox-X, see [ORIGINAL.md](ORIGINAL.md)), the tank-duel prototype and sirad-web-app. The original is the source of the rules and the numbers, tank-duel is only a reference for ideas, and sirad-web-app is the model for the server, the tests and the deploys.
 
