@@ -4212,6 +4212,55 @@ describe("Rooms", () => {
       expect(of(bob, "say")).toEqual([{ type: "say", id: 2, text: "Sorry" }]);
     });
 
+    it("refuses a name with a listed word in a public room, and lets it into a private one (issue 492)", () => {
+      // The host of a public room: no room is made, and the place of the address is not taken
+      const rude = createOnline("Sh1thead", true);
+      expect(errors(rude)).toEqual([{ type: "error", code: "bad-name", re: "create" }]);
+      expect(of(rude, "joined")).toEqual([]);
+      expect(rooms.size).toBe(0);
+
+      // One who joins a public room, and can then try another name
+      const ann = createOnline("Ann", true);
+      const bob = member("Bob");
+      const { token } = last(ann, "token");
+      rooms.handle(bob, { type: "join", token, name: "f u c k e r" });
+      expect(errors(bob)).toEqual([{ type: "error", code: "bad-name", re: "join" }]);
+      expect(state(ann).players.map((player) => player.name)).toEqual(["Ann"]);
+      rooms.handle(bob, { type: "join", token, name: "Scunthorpe" });
+      expect(state(ann).players.map((player) => player.name)).toEqual(["Ann", "Scunthorpe"]);
+
+      // A private room is among people who know each other
+      const cid = createOnline("Shithead");
+      expect(errors(cid)).toEqual([]);
+      const dan = joinOnline(cid, "Bitch");
+      expect(errors(dan)).toEqual([]);
+      expect(state(cid).players.map((player) => player.name)).toEqual(["Shithead", "Bitch"]);
+    });
+
+    it("refuses a speech bubble with a listed word in a public room, and nobody gets it (issue 492)", () => {
+      const ann = createOnline("Ann", true);
+      const bob = joinOnline(ann, "Bob");
+      rooms.handle(ann, { type: "start" });
+
+      rooms.handle(bob, { type: "say", text: "You b1tch" });
+      expect(errors(bob)).toEqual([{ type: "error", code: "bad-text", re: "say" }]);
+      expect(of(ann, "say")).toEqual([]);
+      expect(of(bob, "say")).toEqual([]);
+      // What was refused does not count as said: the player can write something else at once
+      rooms.handle(bob, { type: "say", text: "Nice shot, Scunthorpe!" });
+      expect(errors(bob)).toHaveLength(1);
+      expect(of(ann, "say")).toEqual([{ type: "say", id: 1, text: "Nice shot, Scunthorpe!" }]);
+    });
+
+    it("does not filter the speech bubbles of a private room (issue 492)", () => {
+      const ann = createOnline("Ann");
+      const bob = joinOnline(ann, "Bob");
+      rooms.handle(ann, { type: "start" });
+      rooms.handle(bob, { type: "say", text: "Oh shit" });
+      expect(errors(bob)).toEqual([]);
+      expect(of(ann, "say")).toEqual([{ type: "say", id: 1, text: "Oh shit" }]);
+    });
+
     it("hides the name of a muted host in the list of public games", () => {
       const ann = createOnline("Ann", true);
       const bob = joinOnline(ann, "Bob");

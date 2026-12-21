@@ -75,6 +75,7 @@ import {
 import { DEATH_LINES, FIRE_LINES, pickLine, TALK_INTERVAL, talks } from "../shared/talk";
 import { areAllies, isRoundOver, mayChangeTeam, movedToEven, smallerTeam, teamsInPlay } from "../shared/teams";
 import { batteriesFor, DEFAULT_WEAPON, findWeapon, starterKit, TRIPLE_WEAPONS } from "../shared/weapons";
+import { hasRefusedWord } from "../shared/wordFilter";
 
 /** How long a room is kept when its screen is away, in milliseconds. */
 export const ROOM_TIMEOUT = 5 * 60 * 1000;
@@ -656,6 +657,8 @@ class Rooms<Member> {
    * when it is created and stay as they are, so that those who see the room can choose it by them.
    */
   private createOnline(member: Member, name: string, open: boolean, settings: RoomSettings, tank?: TankType) {
+    // The name of the host is in the list of public games, for everyone to read (issue 492)
+    if (open && hasRefusedWord(name)) return this.refuse(member, "bad-name", "create");
     if (!this.hasRoomFor(member, "online")) return;
     this.disconnect(member);
     const room = this.newRoom("online", member);
@@ -800,6 +803,9 @@ class Rooms<Member> {
     const again = room.phase === "finished" ? room.again : null;
     if (room.phase !== "lobby" && !again) return this.refuse(member, "wrong-phase", "join");
     if (this.places(room) >= room.settings.maxPlayers) return this.refuse(member, "room-full", "join");
+    // Anyone can come into a public game, so its names are filtered (issue 492). A private room, a hotseat game and
+    // single player are among people who know each other, and are not
+    if (room.public && hasRefusedWord(name)) return this.refuse(member, "bad-name", "join");
     this.disconnect(member);
 
     const player = this.addPlayer(room, member, name, tank, team);
@@ -2129,6 +2135,8 @@ class Rooms<Member> {
     // A speech bubble is above a tank, so there are none before the game
     if (!room.field?.tanks.some((tank) => tank.id === player.id)) return this.refuse(member, "wrong-phase", "say");
     if (player.muted) return this.refuse(member, "muted", "say");
+    // Refused, not covered with stars, and before the limit of time: the player can write something else at once
+    if (room.public && hasRefusedWord(text)) return this.refuse(member, "bad-text", "say");
     if (Date.now() - player.saidAt < SAY_INTERVAL) return this.refuse(member, "rate-limited", "say");
     player.saidAt = Date.now();
 

@@ -4,8 +4,7 @@
  * they are described: both the server and the frontend import it. docs/PROTOCOL.md tells how the
  * messages are used.
  *
- * Everything here is implemented, for hotseat, online and single player games, except the error
- * "bad-name", which is kept for a word filter of names that is not made yet.
+ * Everything here is implemented, for hotseat, online and single player games.
  */
 
 /** The path of the WebSocket API on the server. */
@@ -19,12 +18,12 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 53;
+export const PROTOCOL_VERSION = 54;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
 
-/** The path a client of this version connects to, e.g. /ws?protocol=51. */
+/** The path a client of this version connects to, e.g. /ws?protocol=54. */
 export const socketPath = () => `${SOCKET_PATH}?${PROTOCOL_PARAMETER}=${PROTOCOL_VERSION}`;
 
 /**
@@ -727,8 +726,13 @@ export type ErrorCode =
   | "room-full"
   /** The server has as many games as it takes, in all or from this address. */
   | "busy"
-  /** Not sent yet: kept for a word filter of names (issue 492). A name that is too long or empty is a bad-message. */
+  /**
+   * The name has a word that is not allowed in a public online game (issue 492, shared/wordFilter.ts). Sent since
+   * version 54. A name that is too long or empty is a bad-message.
+   */
   | "bad-name"
+  /** The speech bubble has a word that is not allowed in a public online game (issue 492). Added in version 54. */
+  | "bad-text"
   /** The client is not in a room, or its role may not do this. */
   | "not-allowed"
   /** The room is not in a phase where this can be done. */

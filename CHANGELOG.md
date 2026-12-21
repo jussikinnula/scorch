@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.155.0 – 2026-12-21
+
+### Added
+
+- In a public online game, a name or a speech bubble with a slur or a coarse insult in it is refused, and you are asked to write something else. Private games, hotseat games and single player are not filtered.
+
 ## 0.154.2 – 2026-12-21
 
 ### Changed
