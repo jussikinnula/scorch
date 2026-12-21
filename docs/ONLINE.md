@@ -1,6 +1,6 @@
 # Online play
 
-How the online mode is built. This was written as the design of phase 3, before it was built, from what [PLAN.md](PLAN.md) decides (2.1 "Online", 4.7, 4.8): what is reused, what is new, in which steps it was built, and which questions were open. It now tells how it is. All the steps are built but the last, the word filter and muting, which is not (see "Protections").
+How the online mode is built. This was written as the design of phase 3, before it was built, from what [PLAN.md](PLAN.md) decides (2.1 "Online", 4.7, 4.8): what is reused, what is new, in which steps it was built, and which questions were open. It now tells how it is. All the steps are built but the word filter of the last one (see "Protections").
 
 ## 1. What online is
 
@@ -81,10 +81,19 @@ Hotseat is played among people in one room. A public online game is not, so thes
 | Every input checked on the server             | Done: type guards, the turn, the reload, what the player has.                                                                   |
 | A limit on messages per connection            | Done: 40 a second, each at most 1024 bytes.                                                                                     |
 | The host can remove a player                  | Done: the screen of a hotseat room, the host of an online room.                                                                 |
-| A limit on the length and characters of names | Done. A word filter, for names and speech bubbles alike, is not built.                                                          |
-| The host can mute a player's speech bubbles   | Not built. Reports and moderation are a question for after 1.0.0 (#417).                                                        |
+| A limit on the length and characters of names | Done. A word filter, for names and speech bubbles alike, is not built (#492).                                                   |
+| The host can mute a player                    | Done (#417): for everyone in the room, its speech bubbles and its name. Any player can also mute another on its own device.     |
 | A limit on rooms and connections per address  | Done: 5 rooms and 60 connections. Behind Render the address comes from `X-Forwarded-For`, which a client can also write itself. |
 | A limit on the number of rooms in all         | Done: 200.                                                                                                                      |
+
+### 5.1 Muting
+
+A player can be muted in an online game in two ways (#417). Neither touches the game: a muted player aims, fires, buys and scores as before.
+
+- **On one's own device.** Every player can mute another with Mute, in the list of the players of the lobby or under Mute players in the System menu during a round. Its name is then shown as "Player 3" (the number of its colour) and its speech bubbles are not shown, on that device only. Nobody is told, the server included. It lasts as long as the tab is open in the room, and is kept when the page is loaded again. A new player who gets the number of one who was muted and left is not muted.
+- **By the host, for everyone.** The host's Mute mutes for everyone in the room: the server refuses what the player says and sends its name as "Player 3" to everyone, itself included, so its real name is not sent at all. The muted player sees that it cannot say anything. The host can unmute. It lasts as long as the room. Not in hotseat, where the players are in one room together.
+
+Reports, and how a mute could follow a player from one room to another before there are accounts, are what is left of #417. A word filter is #492, and moderation assisted by a language model is #493, after 1.0.0.
 
 ## 6. Steps
 
@@ -95,7 +104,7 @@ Each step was merged and tried on its own, and hotseat kept working after each.
 3. **The online view** (**done**): `#/play/<room>` with the lobby and a round, first for a wide screen. Two browser windows can play a whole game through a private link.
 4. **The layout of a round as in the original, and the keys** (**done**).
 5. **Public rooms** (**done**): `list`, the list on the front page, and the limits per address.
-6. **The word filter and muting**: not built.
+6. **The word filter and muting**: muting is done (#417), the word filter is not (#492).
 
 ## 7. Decided
 
@@ -114,5 +123,5 @@ These were open when online was designed. What they are now:
 
 1. **Is the shop time the same online?** Sixty seconds is short among friends in one room and long among strangers. For now it is the same, 60 seconds (`SHOP_TIME`).
 2. **Can a public room be watched** without playing? **Decided** (#419): any room, public or private, can be watched with its code, at `#/watch/<code>`, also in the middle of a game (PROTOCOL.md, "Spectators"). The list still shows only rooms in their lobby, to join: a game in progress is not listed to watch.
-3. **Which words does the filter refuse**, and in which languages? Open, as the filter is not built (step 6; see also #417).
+3. **Which words does the filter refuse**, and in which languages? Open, as the filter is not built (step 6, #492).
 4. ~~**The free plan of Render sleeps**~~ **Decided:** the backend is on the Starter plan of Render, which is always on, so the list of public games is not emptied by a sleeping server. The ads pay for it (#174, README.md "Ads").

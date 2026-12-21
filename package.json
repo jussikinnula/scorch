@@ -1,11 +1,11 @@
 {
   "name": "scorch",
   "license": "MIT",
-  "version": "0.151.0",
+  "version": "0.154.1",
   "private": true,
   "engines": {
-    "node": "22.23.x",
-    "npm": "10.9.x"
+    "node": "26.15.x",
+    "npm": "11.21.x"
   },
   "scripts": {
     "start": "ts-node --transpile-only --project ./tsconfig.server.json ./server/index.ts",

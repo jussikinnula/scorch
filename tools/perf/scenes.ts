@@ -289,6 +289,33 @@ export const SESSIONS: Session[] = [
     ]
   },
   {
+    name: "falls",
+    about:
+      "Dirt left hanging over the holes that fall a moment later: three Nukes, two MIRVs, ten Missiles (issue 455)",
+    clock: DAY,
+    open: { seed: 7, settings: { sky: "sunset" }, scenery: { seed: 3 }, wind: 30 },
+    scenes: [
+      { name: "nuke3", ms: 7000, cmds: fire([1, "nuke", 80, 300], [4, "nuke", 100, 280], [7, "nuke", 85, 320]) },
+      { name: "mirv2", ms: 7000, cmds: fire([2, "mirv", 75, 400], [8, "mirv", 110, 400]) },
+      {
+        name: "missile10",
+        ms: 6000,
+        cmds: fire(
+          [0, "missile", 70, 300],
+          [1, "missile", 80, 350],
+          [2, "missile", 100, 300],
+          [3, "missile", 110, 350],
+          [4, "missile", 75, 300],
+          [5, "missile", 105, 300],
+          [6, "missile", 85, 350],
+          [7, "missile", 95, 350],
+          [8, "missile", 120, 300],
+          [9, "missile", 60, 300]
+        )
+      }
+    ]
+  },
+  {
     name: "charges",
     about: "Ten charges at once (riot blasts, riot charges, dirt charges), then five one after another (issue 454)",
     clock: DAY,

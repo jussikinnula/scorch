@@ -32,7 +32,7 @@ Weapons on the front page is a reference of every weapon and accessory, grouped 
 
 ## Running it
 
-It needs Node 22 and npm 10 (the exact version is in `.node-version`).
+It needs Node 26 and npm 11 (the exact version is in `.node-version`, which fnm, Render and the workflows all read; `.nvmrc` has the same for nvm).
 
 ```
 npm ci
@@ -96,6 +96,8 @@ To try a hotseat game with phones, see "Trying it with phones" below. The screen
 | `tools`        | Scripts that are not part of the game: measuring the original game, making the icon and the preview picture, the screenshots        |
 
 The frontend is a static site in GitHub Pages, which cannot serve the same page for every path. That is why the view is in the hash of the address (`client/routes.ts`): `#/hotseat` (setting up a hotseat game), `#/screen/<room>` (its big screen), `#/join/<token>` (where its QR code leads), `#/controller/<room>` (a phone), `#/online` (the list of online games), `#/online/new` (setting up an online game), `#/play/<room>` (an online game), `#/watch/<code>` (watching a game), `#/solo`, `#/tutorial`, `#/settings` (the settings of the device), `#/changelog`, `#/reference` and `#/reference/<item>` (the weapons and the accessories, and what each does) and `#/symbols` (the icons of the weapons, not linked from anywhere). The privacy policy is a page of its own, `/privacy/` (`client/privacy/index.html`, a second entry of the Vite build), as the consent message of the ads needs an address of its own for it; `#/privacy` leads there.
+
+Beside the game the site has pages of text, each at an address of its own, so that a search engine, which does not follow the hash of an address, has something to read: `/how-to-play/`, `/weapons/` (every weapon and accessory), `/history/` (Scorched Earth, and how SCORCH follows it) and `/whats-new/` (the changelog). They are listed in `client/pages/site.ts`, and each is `client/<path>/index.html`, an entry of the Vite build as the privacy policy is, with the look of `client/pages/pages.css`. The build fills the marks of a page (`<!--page:…-->`, `client/pages/render.ts`): the links between the pages and its foot, and what comes from the data of the game, which is the list of the weapons (the words and the numbers of the reference of the game, `client/arsenal`) and the releases of `CHANGELOG.md`. It also writes `sitemap.xml`, which `client/public/robots.txt` points to. The front page links to the pages under its menu, and in a `noscript` for one who reads it without scripts. What How to play and History tell is written by hand: when the game changes in something they tell, they change with it.
 
 The single player game (`#/solo`) needs no backend: it runs the rules of the backend (`server/rooms.ts`) in the browser, against computer players (`client/solo`). Its view has the settings of a game and some of its own: the kind of each computer opponent, with the names of the original from Moron to Cyborg, and Unknown (a menu sets all of them at once), Computers Buy (off: the computer players keep their money) and Fast Computers (on: the round goes faster once only computers are left in it, two or more), and in a game of teams the team of the human and of each computer player. During a round, Reassign Players of the System Menu (F1) turns the tank of the player over to a computer and back, and changes the kind of a computer tank. With the setting Free Market, where the prices of the shop follow the demand, the computer players pay the prices of the day as everyone does. It tells the rules which of its players are computers (`isComputer`), so Talking Tanks can be set to Computers there. That is why `server/rooms.ts` and what it imports must not use anything that only Node has.
 
@@ -186,11 +188,12 @@ The frontend is deployed with the domain `scorch.mobile`, and the previews with 
 
 The ads of AdSense pay for the backend, which is on the paid Starter plan of Render so that it never sleeps. They are only in the pauses of the game:
 
+- a banner under the text of each page of text beside the game (`/how-to-play/` and the others), never inside the text;
 - a banner on the front page, on the pages where single player and online games are chosen, on the list of the missions of the tutorial, in the lobby of an online game and on the big screen of a hotseat game in its lobby and in the shop;
 - a full-screen ad (H5 Games Ads) when a player with a device of their own, online or in single player, is done in the shop, at most after every third shop, and only before the player is told to be ready, so that it takes none of the time of the shop;
 - never on a hotseat phone, never during a round and never over the field.
 
-The ads are in a production build at the root of the site only: never in development or in the previews of pull requests (`client/ads/config.ts`). `client/public/ads.txt` and the `google-adsense-account` line of `client/index.html` tell AdSense whose the site is, and are in every build. The script of AdSense also brings the consent message of Google to those in the EU, the UK and Switzerland, as it is set up in the account (Privacy & messaging); "Privacy choices" on the front page opens it again. Everything the page does with ads goes through `client/ads/ads.ts` and the `AdBanner` component, so a later version without ads for those who pay (#176) has one place to switch them off.
+The ads are in a production build at the root of the site only: never in development or in the previews of pull requests (`client/ads/config.ts`). `client/public/ads.txt` and the `google-adsense-account` line of `client/index.html` tell AdSense whose the site is, and are in every build. The script of AdSense also brings the consent message of Google to those in the EU, the UK and Switzerland, as it is set up in the account (Privacy & messaging); "Privacy choices" on the front page opens it again. Everything the game does with ads goes through `client/ads/ads.ts` and the `AdBanner` component, and the pages of text get theirs from `client/pages/render.ts`, so a later version without ads for those who pay (#176) has two places to switch them off.
 
 To set them up:
 

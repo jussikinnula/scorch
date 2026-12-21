@@ -59,6 +59,8 @@ describe("the routes", () => {
     expect(parseRoute("#/shadows")).toEqual({ view: "home" });
     // Nor is the trial page of the stars (issue 292): the soft stars are in the game
     expect(parseRoute("#/stars")).toEqual({ view: "home" });
+    // Nor is the trial page of the dust where falling dirt lands (issue 455): "Crumbs" is in the game
+    expect(parseRoute("#/fall")).toEqual({ view: "home" });
     // Nor is the trial page of the dirt weapons (issues 456 to 458 and 489): their looks and the time of digging are in the game
     expect(parseRoute("#/dirt")).toEqual({ view: "home" });
     // Nor is the trial page of the flames of Napalm (issue 244): the flames are in the game

@@ -19,7 +19,7 @@ export const SOCKET_PATH = "/ws";
  * A client tells its version in the address it connects to (see socketPath), the server in its
  * greeting. The test of this file fails when the messages change and the version does not.
  */
-export const PROTOCOL_VERSION = 52;
+export const PROTOCOL_VERSION = 53;
 
 /** The name of the part of the address of the WebSocket API where a client tells its version. */
 export const PROTOCOL_PARAMETER = "protocol";
@@ -367,6 +367,12 @@ export const DEFAULT_TANK: TankType = "tank";
 /** Whether a tank of a type moves with fuel: all but the bunker, a fixed emplacement. */
 export const canMove = (type: TankType) => type !== "bunker";
 
+/**
+ * What is shown of the name of a player who is muted (issue 417), by the host for everyone or by a player on its
+ * own device: a name says as much as a speech bubble can, so it is hidden too. The number is that of the colour.
+ */
+export const mutedName = (id: number) => `Player ${id + 1}`;
+
 export interface PlayerInfo {
   /** The number of the player in the room, from 0. It also picks the colour of the tank. */
   id: number;
@@ -393,6 +399,11 @@ export interface PlayerInfo {
    * it means something only with a team mode (shared/teams.ts).
    */
   team: number;
+  /**
+   * Whether the host of an online room has muted the player (issue 417): its speech bubbles are not shown, and its
+   * name is the stand-in of mutedName. Added in version 53; absent when the player is not muted.
+   */
+  muted?: boolean;
 }
 
 /** The settings of a new room: those of the original where it has them. */
@@ -716,13 +727,15 @@ export type ErrorCode =
   | "room-full"
   /** The server has as many games as it takes, in all or from this address. */
   | "busy"
-  /** Not sent yet: kept for a word filter of names (issue 417). A name that is too long or empty is a bad-message. */
+  /** Not sent yet: kept for a word filter of names (issue 492). A name that is too long or empty is a bad-message. */
   | "bad-name"
   /** The client is not in a room, or its role may not do this. */
   | "not-allowed"
   /** The room is not in a phase where this can be done. */
   | "wrong-phase"
   | "rate-limited"
+  /** The host of the online room has muted the player: what it says is not shown (issue 417). */
+  | "muted"
   /** The tank is still reloading after its last shot. */
   | "reloading"
   /** There is no such weapon, or the player has none of it. */
@@ -786,6 +799,11 @@ export type ClientMessage =
   | { type: "settings"; settings: RoomSettings }
   /** The host removes a player. */
   | { type: "kick"; id: number }
+  /**
+   * The host of an online room mutes a player for everyone in the room, or unmutes it (issue 417). A muted player
+   * still plays, but its speech bubbles are refused and its name is hidden. It lasts as long as the room.
+   */
+  | { type: "mute"; id: number; muted: boolean }
   /** The host starts the game. */
   | { type: "start" }
   /** The host takes a finished game back to the lobby, where a new one can be started and new players can join. */
@@ -1101,6 +1119,8 @@ export function isClientMessage(value: unknown): value is ClientMessage {
       return isRoomSettings(message.settings);
     case "kick":
       return isInteger(message.id, 0, MAX_PLAYERS - 1);
+    case "mute":
+      return isInteger(message.id, 0, MAX_PLAYERS - 1) && typeof message.muted === "boolean";
     case "aim": {
       const { angle, power } = message;
       if (angle === undefined && power === undefined) return false;

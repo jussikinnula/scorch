@@ -42,7 +42,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version-file: .node-version
 
       # Not the commit before this push: a deploy may have failed or been skipped since the live one
       - name: Find the commit that is live on Render
@@ -80,7 +80,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version-file: .node-version
       - run: npm ci
       - run: npm run typecheck
       - run: npm run test

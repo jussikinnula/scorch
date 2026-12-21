@@ -2,7 +2,7 @@
 
 How the clients and the server talk to each other. The types of the messages and the limits are in [`shared/protocol.ts`](../shared/protocol.ts), which both sides import; this document tells how they are used and why.
 
-Status: implemented, protocol version 52 (`PROTOCOL_VERSION`): hotseat and online rooms, spectators, the lobby, playing again, returning after a lost connection, the playing field, the three ways of taking turns, the whole arsenal and the accessories, the shop, teams and the speech bubbles. The single player game uses no connection: it runs the rules of the server in the browser. What is still only planned is under "Later". Notes such as "added in version 21" tell when a part of the protocol came.
+Status: implemented, protocol version 53 (`PROTOCOL_VERSION`): hotseat and online rooms, spectators, the lobby, playing again, returning after a lost connection, the playing field, the three ways of taking turns, the whole arsenal and the accessories, the shop, teams and the speech bubbles. The single player game uses no connection: it runs the rules of the server in the browser. What is still only planned is under "Later". Notes such as "added in version 21" tell when a part of the protocol came.
 
 ## Principles
 
@@ -43,7 +43,7 @@ Six characters are 887 million codes, and a private online room is behind its co
 
 ```
 client                              server
-  │ ── /ws?protocol=52 ───────────────▶ │
+  │ ── /ws?protocol=53 ───────────────▶ │
   │ ◀──────── hello { protocol } ────── │
   │ ── ping ──────────────────────────▶ │   every 25 s
   │ ◀──────────────────────── pong ──── │
@@ -93,7 +93,7 @@ The affected player receives `energy` and field viewers receive updated tanks in
 
 A client and a server talk only if they have the same version of the protocol (`PROTOCOL_VERSION`). The two are deployed separately, and the previews of pull requests use the production server, so they do meet each other in different versions.
 
-- The client tells its version in the address it connects to: `/ws?protocol=<PROTOCOL_VERSION>`, e.g. `/ws?protocol=52`.
+- The client tells its version in the address it connects to: `/ws?protocol=<PROTOCOL_VERSION>`, e.g. `/ws?protocol=53`.
 - The server tells its version in the greeting: `hello { protocol }`.
 - **The server** greets a client of another version (or one that does not tell its version), so that the client learns the version of the server, and answers its pings. Everything else it sends is refused with the error `wrong-version`, and nothing is done. The version is checked before the message, so this is the answer even to what is not a message of the server's version at all; then the error has no `re`.
 - **The client** sends nothing before the greeting, and nothing at all if the version of the greeting is not its own. To the views this is the same as having no connection. The page tells which way it is: if the server is older, it is being updated, and the game goes on by itself when the server comes back with the right version; if the server is newer, the page is an old one and offers to reload itself.
@@ -197,6 +197,7 @@ player                                server
 
 - **A game that is over stays as it ended.** A player who leaves after the last round is still among the players of the room, with `connected: false`, so that the result everyone sees does not change; it is taken from the room when the room goes back to the lobby, and it cannot return as that player. An online room is gone when all of its players have left. When the original creator explicitly leaves after finishing, the room still counts toward the global and total per-address room limits, but it no longer uses the creator’s online-specific room allowance.
 - **The one who creates the room is its first player and its host.** The host plays as everyone else does; being the host matters for setting the game up: `start`, `kick` and `lobby` are the host's, and anyone else gets `not-allowed`. The state of the room tells who the host is (`host`, the id of the player; null in a hotseat room). The host cannot `kick` itself: it leaves with `leave`, as anyone.
+- **Muting** (issue 417). The host can mute a player for everyone in the room with `mute { id, muted: true }`, and unmute it with `muted: false`. A muted player still plays: its aim, its shots, its money and its score are as before. But its `say` is refused with `muted` and goes to nobody, and in the state of the room it has `muted: true` and the name `Player <id + 1>` (`mutedName`), also in the list of public games if it becomes the host: a name says as much as a speech bubble can. Its real name is not sent while it is muted. The host cannot mute itself, and `mute` from anyone else, or in a hotseat room, is refused with `not-allowed`. A mute lasts as long as the room. A player can also mute another on its own device only: that is the page's alone, and the server is not told. Added in version 53.
 - **The settings are fixed.** They are given in `create` and stay as they are: those who see the room in the list choose it by them. A `settings` message is refused with `not-allowed` in an online room, also from its host. The front page is where they are chosen.
 - **The lobby is open for five minutes** (`LOBBY_TIME`). The state of the room tells how long is left (`startsIn`, in milliseconds; null outside the lobby and in a hotseat room), and so does each room of the list. When the time is out, the game starts by itself with those who are there; if they are fewer than two, the room is closed, and its player is told `no-room`. The host can start the game sooner, and a room that is full starts at once. After a game, a new lobby has a new five minutes. **Play again** uses the existing `lobby` message and follows it with `start` when enough players remain. A full room starts automatically. The same room, token, host, settings, and remaining player sessions carry over.
 - **The link.** The address `#/join/<code>` is the link to the room, and the code can also be typed. Every player of the room is told the code, at first and on return.
@@ -510,6 +511,7 @@ controller                          server                          screen
 
 - The text is 1–60 characters (`MAX_SAY_LENGTH`) with no control characters.
 - At most one bubble per player every two seconds (`SAY_INTERVAL`); more often is refused with `rate-limited`.
+- A player the host of an online room has muted says nothing: its `say` is refused with `muted` (see "An online room").
 - The server may change the text (the word filter of the public online games, later), which is why the one who said it gets the text back too: the controller shows what was really shown.
 - A speech bubble is above a tank, so one before the game has started is refused with `wrong-phase`.
 - The spaces at the ends of the text are dropped, and several spaces in a row become one.
@@ -539,6 +541,7 @@ When the server refuses something, it answers `error { code, re }`, where `re` i
 | `too-many`       | In the shop: the player has as many of the item as anyone can have.                                                                                                                                                                                                 |
 | `destroyed`      | The tank of the player has been destroyed.                                                                                                                                                                                                                          |
 | `not-your-turn`  | In the classic mode: it is not the turn of the player, or the player has already fired on this turn. In the synchronous mode: the player is ready, or the shots are in the air. In the Auto Defense turn: firing, or the player is not an owner who is still in it. |
+| `muted`          | The host of the online room has muted the player: what it says is not shown.                                                                                                                                                                                        |
 | `rate-limited`   | Too many messages.                                                                                                                                                                                                                                                  |
 | `replaced`       | Another connection took over this screen or player. The connection is closed.                                                                                                                                                                                       |
 | `left-out`       | The next hotseat game started without this player, who did not choose to play again. Its key no longer works.                                                                                                                                                       |

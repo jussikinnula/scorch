@@ -2,11 +2,13 @@ import React, { useEffect, useRef, useState } from "react";
 
 import { playerColor } from "../colors";
 import DeviceSettings from "./DeviceSettings";
-import { ClearIcon, MassKillIcon, MenuIcon, ReassignIcon, RetreatIcon } from "./Icons";
+import { MuteButton, Muting } from "./PlayerList";
+import { PlayerInfo } from "../../shared/protocol";
+import { ClearIcon, MassKillIcon, MenuIcon, MuteIcon, ReassignIcon, RetreatIcon } from "./Icons";
 import { menuLabels } from "./menuLabels";
 
 /** What the menu can be opened at: its list, one of the questions it asks before it does something, or the list of the tanks. */
-export type MenuStep = "menu" | "retreat" | "massKill" | "reassign";
+export type MenuStep = "menu" | "retreat" | "massKill" | "reassign" | "players";
 
 /** Reassign Players: the tanks of the game, what plays each now, and what it can be turned over to. */
 export interface Reassign {
@@ -24,6 +26,8 @@ interface Props {
   onMassKill?: () => void;
   /** Reassign Players: only single player has it, where the computer players are. Without it there is no such button. */
   reassign?: Reassign;
+  /** In an online game: the players, to mute one (issue 417). Without it there is no such button. */
+  players?: Muting & { list: PlayerInfo[] };
   /** Only a picture on the button, for the bar of a round. */
   compact?: boolean;
   className?: string;
@@ -36,7 +40,10 @@ interface Props {
   volumeOf?: "volume" | "castVolume";
 }
 
-const QUESTIONS: Record<Exclude<MenuStep, "menu" | "reassign">, { title: string; text: string; yes: string }> = {
+const QUESTIONS: Record<
+  Exclude<MenuStep, "menu" | "reassign" | "players">,
+  { title: string; text: string; yes: string }
+> = {
   retreat: {
     title: "Retreat from the round?",
     text: "Your tank leaves the round and blows up behind you. Nobody gets points for it, and it costs you nothing.",
@@ -61,6 +68,7 @@ export default function SystemMenu({
   canRetreat = false,
   onMassKill,
   reassign,
+  players,
   compact = false,
   className,
   opener,
@@ -76,12 +84,13 @@ export default function SystemMenu({
       if (wanted === "retreat" && !(onRetreat && canRetreat)) return;
       if (wanted === "massKill" && !onMassKill) return;
       if (wanted === "reassign" && !reassign) return;
+      if (wanted === "players" && !players) return;
       setStep(wanted);
     };
     return () => {
       opener.current = null;
     };
-  }, [opener, onRetreat, canRetreat, onMassKill, reassign !== undefined]);
+  }, [opener, onRetreat, canRetreat, onMassKill, reassign !== undefined, players !== undefined]);
 
   // While the menu is open the keys of the game do nothing, and Escape closes it
   useEffect(() => {
@@ -100,7 +109,8 @@ export default function SystemMenu({
     action?.();
     close();
   };
-  const question = step !== null && step !== "menu" && step !== "reassign" ? QUESTIONS[step] : null;
+  const question =
+    step !== null && step !== "menu" && step !== "reassign" && step !== "players" ? QUESTIONS[step] : null;
 
   return (
     <>
@@ -164,6 +174,12 @@ export default function SystemMenu({
                   Reassign players
                 </button>
               )}
+              {players && (
+                <button type="button" className="button button--pictured" onClick={() => setStep("players")}>
+                  <MuteIcon />
+                  Mute players
+                </button>
+              )}
               {/* The settings of this device, the same rows as on the page of the settings of the front page */}
               <DeviceSettings volumeOf={volumeOf} />
             </div>
@@ -208,6 +224,42 @@ export default function SystemMenu({
                   </select>
                 </label>
               ))}
+            </div>
+            <div className="ask__answers">
+              <button type="button" className="button" ref={safe} onClick={close}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {step === "players" && players && (
+        <div className="ask" onClick={close}>
+          <div
+            className="ask__plate"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="system-menu-players"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 id="system-menu-players">Mute players</h2>
+            <p>
+              {players.forEveryone
+                ? "A player you mute is muted for everyone in the game: its name and what it says are hidden. It still plays."
+                : "A player you mute has its name and what it says hidden on this device only. Nobody is told."}
+            </p>
+            <div className="gear__list">
+              {players.list
+                .filter((player) => player.id !== players.self)
+                .map((player) => (
+                  <div key={player.id} className="reassign__tank">
+                    <span>
+                      <span className="players__color" style={{ background: playerColor(player.id) }} />
+                      {player.name}
+                    </span>
+                    <MuteButton player={player} muting={players} />
+                  </div>
+                ))}
             </div>
             <div className="ask__answers">
               <button type="button" className="button" ref={safe} onClick={close}>
