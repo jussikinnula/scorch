@@ -13,12 +13,19 @@ import { SESSIONS } from "./scenes.ts";
 
 const [out, builds, configs, wanted, repeats, extra] = process.argv.slice(2);
 const sessions = wanted === "all" ? SESSIONS : SESSIONS.filter((session) => wanted.split(",").includes(session.name));
-/** How busy the graphics chip of a Mac is, in per cent: of all that use it, not of the bench alone. */
+/**
+ * How busy the graphics chip is, in per cent: of all that use it, not of the bench alone. Read from ioreg on a Mac and
+ * from nvidia-smi on Windows with an NVIDIA chip; -1 where neither tells.
+ */
 const gpuUse = () =>
   new Promise((done) =>
-    execFile("ioreg", ["-r", "-d", "1", "-c", "IOAccelerator"], (error, output) =>
-      done(+(/"Device Utilization %"=(\d+)/.exec(output ?? "")?.[1] ?? -1))
-    )
+    process.platform === "win32"
+      ? execFile("nvidia-smi", ["--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"], (error, output) =>
+          done(error ? -1 : +(/\d+/.exec(output ?? "")?.[0] ?? -1))
+        )
+      : execFile("ioreg", ["-r", "-d", "1", "-c", "IOAccelerator"], (error, output) =>
+          done(+(/"Device Utilization %"=(\d+)/.exec(output ?? "")?.[1] ?? -1))
+        )
   );
 
 async function run(dir, config, session, rep) {
