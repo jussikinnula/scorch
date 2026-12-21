@@ -19,12 +19,18 @@ export const SCREENS = {
   // Full HD and 4K at one pixel to one, and Full HD at two (a 4K display at 200 %)
   hd: [1920, 1080, 1],
   uhd: [3840, 2160, 1],
-  uhd2: [1920, 1080, 2]
+  uhd2: [1920, 1080, 2],
+  // An ultrawide desktop monitor (3440x1440, 21:9) at one pixel to one
+  wide: [3440, 1440, 1]
 };
 
-/** With the graphics chip (Metal on a Mac), or all drawing on the processor, as a phone that has no GPU for it. */
+/**
+ * With the graphics chip (Metal on a Mac, Direct3D 11 on Windows), or all drawing on the processor, as a phone that
+ * has no GPU for it.
+ */
+const ANGLE = { darwin: "metal", win32: "d3d11" }[process.platform] ?? "default";
 export const MODES = {
-  gpu: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"],
+  gpu: [`--use-angle=${ANGLE}`, "--enable-gpu", "--ignore-gpu-blocklist"],
   soft: ["--disable-gpu"]
 };
 
