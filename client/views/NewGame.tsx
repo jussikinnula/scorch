@@ -1,6 +1,7 @@
 import React, { FormEvent, useRef, useState } from "react";
 
 import { defaultSettings, MAX_NAME_LENGTH, RoomSettings } from "../../shared/protocol";
+import { hasRefusedWord } from "../../shared/wordFilter";
 import LobbySettings from "../components/LobbySettings";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
 import { bringIntoView } from "../bringIntoView";
@@ -14,6 +15,8 @@ interface Props {
   api: Api;
 }
 
+/** What is told of a name the word filter of the public games refuses (issue 492): not which word it was. */
+const BAD_NAME = "That name is not allowed in a public game. Try another one, or make the game private.";
 /** Why the settings are chosen here and not in the lobby. */
 const FIXED = "The settings cannot be changed after the game has been created: the others choose it by them.";
 
@@ -47,7 +50,9 @@ export default function NewGame({ api }: Props) {
       setProblem(
         message.code === "busy"
           ? "The server has as many games as it takes right now. Try again in a while."
-          : "Starting a game did not work. Try again."
+          : message.code === "bad-name"
+            ? BAD_NAME
+            : "Starting a game did not work. Try again."
       );
     }
   });
@@ -55,6 +60,8 @@ export default function NewGame({ api }: Props) {
   const create = (event: FormEvent) => {
     event.preventDefault();
     setProblem(null);
+    // The server refuses such a name too (issue 492): asked here first, so that the player is told at once
+    if (open && hasRefusedWord(name)) return setProblem(BAD_NAME);
     setCreating(api.send({ type: "create", mode: "online", name: name.trim(), public: open, settings, tank }));
   };
 

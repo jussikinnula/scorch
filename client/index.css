@@ -1472,9 +1472,18 @@ a.button {
 
 .say {
   display: flex;
+  /* The note of a refused text goes on a row of its own, under the field */
+  flex-wrap: wrap;
   gap: 0.5rem;
   max-width: 28rem;
   margin: 1.5rem auto 0;
+}
+
+.say__refused {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--error);
+  font-size: 0.9rem;
 }
 
 .say input {

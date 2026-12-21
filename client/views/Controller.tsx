@@ -739,6 +739,8 @@ export default function Controller({
   const sayProps = {
     disabled: offline,
     muted: me?.muted === true,
+    // The speech bubbles of a public online game go through the word filter (issue 492)
+    filtered: state?.public === true,
     onSay: (text: string) => api.send({ type: "say", text })
   };
   // Muting another player (issue 417): the host of an online game mutes for everyone, the others on their own device

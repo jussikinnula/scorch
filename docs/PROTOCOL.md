@@ -2,7 +2,7 @@
 
 How the clients and the server talk to each other. The types of the messages and the limits are in [`shared/protocol.ts`](../shared/protocol.ts), which both sides import; this document tells how they are used and why.
 
-Status: implemented, protocol version 53 (`PROTOCOL_VERSION`): hotseat and online rooms, spectators, the lobby, playing again, returning after a lost connection, the playing field, the three ways of taking turns, the whole arsenal and the accessories, the shop, teams and the speech bubbles. The single player game uses no connection: it runs the rules of the server in the browser. What is still only planned is under "Later". Notes such as "added in version 21" tell when a part of the protocol came.
+Status: implemented, protocol version 54 (`PROTOCOL_VERSION`): hotseat and online rooms, spectators, the lobby, playing again, returning after a lost connection, the playing field, the three ways of taking turns, the whole arsenal and the accessories, the shop, teams and the speech bubbles. The single player game uses no connection: it runs the rules of the server in the browser. What is still only planned is under "Later". Notes such as "added in version 21" tell when a part of the protocol came.
 
 ## Principles
 
@@ -43,7 +43,7 @@ Six characters are 887 million codes, and a private online room is behind its co
 
 ```
 client                              server
-  │ ── /ws?protocol=53 ───────────────▶ │
+  │ ── /ws?protocol=54 ───────────────▶ │
   │ ◀──────── hello { protocol } ────── │
   │ ── ping ──────────────────────────▶ │   every 25 s
   │ ◀──────────────────────── pong ──── │
@@ -93,7 +93,7 @@ The affected player receives `energy` and field viewers receive updated tanks in
 
 A client and a server talk only if they have the same version of the protocol (`PROTOCOL_VERSION`). The two are deployed separately, and the previews of pull requests use the production server, so they do meet each other in different versions.
 
-- The client tells its version in the address it connects to: `/ws?protocol=<PROTOCOL_VERSION>`, e.g. `/ws?protocol=53`.
+- The client tells its version in the address it connects to: `/ws?protocol=<PROTOCOL_VERSION>`, e.g. `/ws?protocol=54`.
 - The server tells its version in the greeting: `hello { protocol }`.
 - **The server** greets a client of another version (or one that does not tell its version), so that the client learns the version of the server, and answers its pings. Everything else it sends is refused with the error `wrong-version`, and nothing is done. The version is checked before the message, so this is the answer even to what is not a message of the server's version at all; then the error has no `re`.
 - **The client** sends nothing before the greeting, and nothing at all if the version of the greeting is not its own. To the views this is the same as having no connection. The page tells which way it is: if the server is older, it is being updated, and the game goes on by itself when the server comes back with the right version; if the server is newer, the page is an old one and offers to reload itself.
@@ -202,6 +202,7 @@ player                                server
 - **The lobby is open for five minutes** (`LOBBY_TIME`). The state of the room tells how long is left (`startsIn`, in milliseconds; null outside the lobby and in a hotseat room), and so does each room of the list. When the time is out, the game starts by itself with those who are there; if they are fewer than two, the room is closed, and its player is told `no-room`. The host can start the game sooner, and a room that is full starts at once. After a game, a new lobby has a new five minutes. **Play again** uses the existing `lobby` message and follows it with `start` when enough players remain. A full room starts automatically. The same room, token, host, settings, and remaining player sessions carry over.
 - **The link.** The address `#/join/<code>` is the link to the room, and the code can also be typed. Every player of the room is told the code, at first and on return.
 - **Joining** is the same `join { token, name }` as in hotseat, and only in the lobby. The page of a player is `#/play/<room>`. A player chooses its team with `team`, as in hotseat.
+- **The word filter** (issue 492). In a public room, a name or a speech bubble with a word of the list of `shared/wordFilter.ts` (`hasRefusedWord`) is refused, not changed: `create` with `public: true` and `join` to a public room with `bad-name`, and `say` with `bad-text`. The error does not tell which word it was. The page asks the same function before it sends, so the server refuses only what a page of its own would not have sent. A private room, a hotseat room and single player are not filtered. Added in version 54; `bad-name` was kept for this before, and never sent.
 - **The list of public games.** `list` is answered with `rooms { rooms }`: the public rooms that are in the lobby and not full, each with its `room`, `token`, the name of its `host`, the number of its `players`, its `settings`, and `startsIn`, how long its lobby is still open. Those with the most players come first, as they are the nearest to starting, and the older of two with as many. A room that is full has started, and is not in the list. The page of the online games (`#/online`) can show only the games of one way of taking turns, and asks for the list every five seconds while it is shown. A private room is never in the list.
 - **Every player shows the field.** What goes to the screen of a hotseat room (`field`, `shots`, `explode`, `terrain`, the `aim` of the others, `say`) goes to every connected player of an online room. A player's own `aim` is not sent back to it. A player who returns gets the whole `field` as it is, with what a controller gets.
 - **When the host goes.** A host that leaves is replaced at once, and one that loses its connection after ten seconds (`HOST_GRACE`) unless it has come back: the player who has been in the room the longest becomes the host, one who is connected if there is one. A host that has only lost its connection, when no other player is connected, stays the host. The one who was the host stays a player.
@@ -512,7 +513,8 @@ controller                          server                          screen
 - The text is 1–60 characters (`MAX_SAY_LENGTH`) with no control characters.
 - At most one bubble per player every two seconds (`SAY_INTERVAL`); more often is refused with `rate-limited`.
 - A player the host of an online room has muted says nothing: its `say` is refused with `muted` (see "An online room").
-- The server may change the text (the word filter of the public online games, later), which is why the one who said it gets the text back too: the controller shows what was really shown.
+- In a public online room a text with a word of the word filter is refused with `bad-text` and goes to nobody (see "An online room"). It does not count as said: the player can say something else at once.
+- The one who said it gets the text back too, with its spaces as the server left them: the controller shows what was really shown.
 - A speech bubble is above a tank, so one before the game has started is refused with `wrong-phase`.
 - The spaces at the ends of the text are dropped, and several spaces in a row become one.
 - The screen shows a bubble above the tank for about five seconds. A new bubble replaces the old one. Bubbles are not stored: a screen that returns does not get the old ones.
@@ -532,7 +534,8 @@ When the server refuses something, it answers `error { code, re }`, where `re` i
 | `no-session`     | The key does not open the room.                                                                                                                                                                                                                                     |
 | `room-full`      | The room has its maximum number of players, or of spectators (`watch`).                                                                                                                                                                                             |
 | `busy`           | The server has as many games as it takes: in all (200), online (50), or from this address (5, of which one online).                                                                                                                                                 |
-| `bad-name`       | Not sent yet: kept for a word filter of names.                                                                                                                                                                                                                      |
+| `bad-name`       | The name has a word that is not allowed in a public online game (`create` of a public room, `join` to one). Sent since version 54.                                                                                                                                  |
+| `bad-text`       | The speech bubble has a word that is not allowed in a public online game. Added in version 54.                                                                                                                                                                      |
 | `not-allowed`    | The client is not in a room, or its role may not do this.                                                                                                                                                                                                           |
 | `wrong-phase`    | The room is not in a phase where this can be done, e.g. joining a game that has started.                                                                                                                                                                            |
 | `reloading`      | The tank is still reloading after its last shot.                                                                                                                                                                                                                    |
