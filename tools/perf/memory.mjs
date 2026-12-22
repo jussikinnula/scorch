@@ -1,14 +1,17 @@
-// memory.mjs <out.jsonl> <builds> <config> <rounds>: a long game with everything in it, a round after another with
-// random skies, and what is kept after each round once the garbage is collected: the heap of the script, the canvases
-// (their pixels in MB) and the memory of the processes of the page and of the graphics chip (`footprint` of macOS).
+// memory.mjs <out.jsonl> <builds> <config> <rounds> [all]: a long game with everything in it, a round after another
+// with random skies, and what is kept after each round once the garbage is collected: the heap of the script, the
+// canvases (how many, and their pixels in MB) and the memory of the processes of the page and of the graphics chip
+// (`footprint` of macOS). The tanks fire ten large weapons by turns; with `all` every weapon of the game, ten others in
+// each round, which makes the most pictures of projectiles that a game can (issue 511).
+// With BENCH_SITES=1, and a build that is not minified, also how many canvases each place of the code has alive.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import process from "node:process";
 
 import { calm, closeSites, open } from "./common.mjs";
 
-const [out, builds, config, rounds] = process.argv.slice(2);
-const WEAPONS = [
+const [out, builds, config, rounds, which] = process.argv.slice(2);
+const LARGE = [
   "nuke",
   "mirv",
   "funky-bomb",
@@ -34,9 +37,12 @@ for (const dir of builds.split(",")) {
   await calm();
   const x = await open(dir, config);
   await x.cdp.send("Performance.enable");
+  if (process.env.BENCH_SITES) await x.page.evaluate(() => window.traceCanvases());
   const settings = { rounds: +rounds, sky: "random", scannedMountains: 30, maxWind: 200 };
   await x.page.evaluate((c) => window.open_(c), { view: x.view, seed: 100, endless: false, settings });
   await x.page.evaluate(() => window.cmd({ t: "begin" }));
+  const weapons = which === "all" ? await x.page.evaluate(() => window.WEAPONS) : LARGE;
+  const step = which === "all" ? 10 : 1;
   let last = null;
   for (let round = 1; round <= +rounds; round++) {
     // The next round, once it has begun
@@ -49,7 +55,7 @@ for (const dir of builds.split(",")) {
     await x.page.waitForTimeout(1500);
     const shots = state.tanks.map((tank, i) => ({
       id: tank.id,
-      weapon: WEAPONS[(i + round) % WEAPONS.length],
+      weapon: weapons[(i + round * step) % weapons.length],
       angle: tank.x < state.w / 2 ? 75 : 105,
       power: 350,
       at: i * 250

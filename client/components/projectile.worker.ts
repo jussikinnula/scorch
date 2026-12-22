@@ -18,6 +18,8 @@ export interface ShapePainted extends ReturnType<typeof paintShape> {
   scale: number;
   index: number;
   phase: number;
+  /** Whether it is the last of the pictures of its shape. */
+  last: boolean;
 }
 
 /** Paints all the pictures of a shape, as the page does where there is no worker, and tells each as it is done. */
@@ -27,8 +29,10 @@ export function paintAll({ key, weapon, kind, scale }: ShapeAsked, tell: (painte
   const phases = shape.phases ?? 1;
   for (let step = 0; step < phases; step++) {
     const phase = step / phases;
-    for (let index = 0; index < WAYS; index++)
-      tell({ key, scale, index, phase, ...paintShape(shape, wayAngle(index), phase, scale) });
+    for (let index = 0; index < WAYS; index++) {
+      const last = step === phases - 1 && index === WAYS - 1;
+      tell({ key, scale, index, phase, last, ...paintShape(shape, wayAngle(index), phase, scale) });
+    }
   }
 }
 

@@ -8,6 +8,7 @@ import { BombIcon, SHOTS_INTERVAL, ShotState } from "../../shared/protocol";
 import { findWeapon } from "../../shared/weapons";
 import { funkyIndex } from "./fireFilm";
 import type { ShapeAsked, ShapePainted } from "./projectile.worker";
+import { keptOf } from "../kept";
 import { CASE, Kind, Rgb, Shape, shapeOf, Surface } from "../projectileShapes";
 
 type Way = { x: number; y: number };
@@ -241,9 +242,13 @@ function outline(values: Uint8ClampedArray, cover: Float32Array, wide: number, h
 export const WAYS = 48;
 /** The direction of each of them, in radians. */
 export const wayAngle = (index: number) => (index * FULL) / WAYS;
-/** How many pictures are kept at the most. They are small, and a flight needs about twenty. */
+/**
+ * How many pictures are kept at the most. They are small, and a flight needs about twenty. Beyond it the ones used
+ * the longest ago are let go, never those in flight, and the shape of one that is let go is painted beside the page
+ * again when it is next fired.
+ */
 const KEPT = 2500;
-const pictures = new Map<string, Picture | null>();
+const pictures = keptOf<string, Picture | null>(KEPT);
 
 function toCanvas(values: Uint8ClampedArray, wide: number, high: number) {
   const canvas = document.createElement("canvas");
@@ -259,7 +264,6 @@ function toCanvas(values: Uint8ClampedArray, wide: number, high: number) {
 function kept(key: string, make: () => Picture | null) {
   let picture = pictures.get(key);
   if (picture === undefined) {
-    if (pictures.size >= KEPT) pictures.clear();
     picture = make();
     pictures.set(key, picture);
   }
@@ -268,15 +272,20 @@ function kept(key: string, make: () => Picture | null) {
 
 /** The name a picture of a shape is kept under. */
 const pictureKey = (key: string, scale: number, index: number, phase: number) => `${key}|${scale}|${index}|${phase}`;
+/** The name all the pictures of a shape at a size are asked for under. */
+const shapeKey = (key: string, scale: number) => `${key}|${scale}`;
 
 /**
  * The worker that paints the pictures of the shapes beside the page (projectile.worker.ts), the shapes it was asked
  * for, and the pixels it has painted that were not needed yet. A projectile needs a new picture for each direction it
  * turns to, and on a slow screen ten in flight paint for a good part of every frame (issue 508). A picture that is
- * needed before the worker has made it is painted by the page, as all of them are where there is no worker.
+ * needed before the worker has made it is painted by the page, as all of them are where there is no worker. `done`
+ * are the shapes it has painted all the pictures of: when one of those is needed and is no longer there, because it
+ * was let go after a long while unused, the shape is asked for again.
  */
 let painter: Worker | null | undefined;
 const asked = new Set<string>();
+const done = new Set<string>();
 const beside = new Map<string, ShapePainted>();
 
 function painterOf() {
@@ -287,6 +296,7 @@ function painterOf() {
     const worker = new Worker(new URL("./projectile.worker.ts", import.meta.url), { type: "module" });
     worker.onmessage = ({ data }: MessageEvent<ShapePainted>) => {
       const name = pictureKey(data.key, data.scale, data.index, data.phase);
+      if (data.last) done.add(shapeKey(data.key, data.scale));
       if (pictures.has(name)) return;
       if (beside.size >= KEPT) beside.clear();
       beside.set(name, data);
@@ -304,9 +314,12 @@ function painterOf() {
 
 /** Has all the pictures of a shape at a size painted beside the page, once, where that can be. */
 function paintAhead(key: string, weapon: string | null, kind: Kind, scale: number) {
-  const name = `${key}|${scale}`;
+  const name = shapeKey(key, scale);
   if (asked.has(name)) return;
-  if (asked.size > 200) asked.clear();
+  if (asked.size > 200) {
+    asked.clear();
+    done.clear();
+  }
   asked.add(name);
   painterOf()?.postMessage({ key, weapon, kind, scale } satisfies ShapeAsked);
 }
@@ -345,6 +358,8 @@ function pictureOf(
     // Painted beside the page already, or else now
     const made = beside.get(name);
     beside.delete(name);
+    // Painted beside the page once and let go since: the next frame asks for the pictures of the shape again
+    if (!made && done.delete(shapeKey(key, scale))) asked.delete(shapeKey(key, scale));
     const { values, wide, high, left, top } = made ?? paintShape(shape, wayAngle(index), phase, scale);
     const canvas = toCanvas(values, wide, high);
     return canvas && { canvas, x: -left, y: -top, scale };

@@ -17,6 +17,7 @@ import {
   Sheet,
   sizeOn
 } from "./tankPaint";
+import { keptOf } from "./kept";
 import { Point, TANK_PLANS, TANK_SHAPES } from "./tanks";
 
 /*
@@ -196,8 +197,8 @@ function wreckPicture(
   return picture(name, light, color, scale, allowance, order);
 }
 
-const wrecks = new Map<string, HTMLCanvasElement>();
 const WRECKS_KEPT = 120;
+const wrecks = keptOf<string, HTMLCanvasElement>(WRECKS_KEPT);
 /** How far the barrel of a wreck reaches out of the box of its tank to the front, in pixels of the field. */
 const OUT = 12;
 
@@ -258,7 +259,6 @@ function wreckWithBarrels(
   context.drawImage(image, left, 0, wide, high);
   // Put together from a rough picture, while the fine one is not shaped and lit yet, it is not kept
   if (isRough(image)) return made;
-  if (wrecks.size > WRECKS_KEPT) wrecks.clear();
   wrecks.set(key, made);
   return made;
 }
@@ -316,7 +316,8 @@ export function prepareWreck(
   if (!wreck.turret && now(WHOLE, flipped, true)) turretPicture(type, flipped, color, scale, allowance);
 }
 
-const turrets = new Map<string, HTMLCanvasElement>();
+const TURRETS_KEPT = 60;
+const turrets = keptOf<string, HTMLCanvasElement>(TURRETS_KEPT);
 /** How far a turret with its barrel reaches from its middle, along and across it, in pixels of the field. */
 const REACH = 24;
 const THICK = 8;
@@ -342,11 +343,9 @@ function turretPicture(type: TankType, flipped: boolean, color: string, scale: n
   const root: Point = [width / 2 - across, 1 - middle[1]];
   drawBarrel(context, root, [root[0] + Math.cos(up) * 15, root[1] - Math.sin(up) * 15], burntColor(color));
   context.drawImage(image, -across, -middle[1], width, TANK_HEIGHT);
-  if (turrets.size > TURRETS_KEPT) turrets.clear();
   turrets.set(key, made);
   return made;
 }
-const TURRETS_KEPT = 60;
 
 /** Draws a picture turned around its middle. The canvas is turned back and not saved, which is slow for this many at 4K. */
 function drawTurned(
@@ -381,8 +380,8 @@ export function drawTurret(
   drawTurned(context, image, x, y, turned, REACH, THICK);
 }
 
-const scraps = new Map<string, HTMLCanvasElement>();
 const SCRAPS_KEPT = 200;
+const scraps = keptOf<string, HTMLCanvasElement>(SCRAPS_KEPT);
 
 /** Draws a plate torn off a tank, cut from its burnt picture, with its middle at (x, y). */
 export function drawScrap(
@@ -417,7 +416,6 @@ export function drawScrap(
     const hull = turretOf(type).top + size;
     const from = size + noise(which * 5.1, 2, 13) * (TANK_WIDTHS[type] - 2 * size);
     own.drawImage(image, half - from * scale, half - hull * scale, TANK_WIDTHS[type] * scale, TANK_HEIGHT * scale);
-    if (scraps.size > SCRAPS_KEPT) scraps.clear();
     scraps.set(key, cut);
   }
   drawTurned(context, cut, scrap.x, scrap.y, scrap.turned, size, size);
