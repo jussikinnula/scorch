@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.155.7 – 2026-12-22
+
+### Fixed
+
+- A TV or another slow large screen no longer stutters as much when tanks blow up, when many shots fly and in a snowstorm.
+
 ## 0.155.6 – 2026-12-22
 
 ### Fixed
