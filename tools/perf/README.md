@@ -52,7 +52,7 @@ node tools/perf/stats.mjs out.jsonl
 ```
 
 - `prof.mjs <build> <screen> <session>` tells where the time of each scene goes, in a build made with `MINIFY=false tools/perf/build.sh …`.
-- `memory.mjs <out> <builds> <screen> <rounds>` plays a long game and tells what is kept after each round.
+- `memory.mjs <out> <builds> <screen> <rounds> [all]` plays a long game and tells what is kept after each round. With `all` the tanks fire every weapon of the game by turns, not ten large ones: the most pictures of projectiles a game can make. With `BENCH_SITES=1`, and a build that is not minified, each round also tells how many canvases each place of the code has alive (`sites`: the functions that made them, their number and their pixels in thousands).
 - `shots.mjs <build> <screen> <session> <dir>` takes pictures of a session, e.g. to compare the qualities.
 
 Other programs on the machine disturb the numbers. Each run is begun when fewer than five cores are busy, and played again (up to four times) when others took more during it; what is still disturbed is marked so. That check does not see the GPU: close what uses it (a video, another browser) before measuring with `gpu`. Run each cell three times or more and read the medians: one run is an indication, not a result.
@@ -62,7 +62,8 @@ Other programs on the machine disturb the numbers. Each run is begun when fewer 
 - A 60 Hz screen shows every frame (60 fps, p95 16.7 ms) in a quiet round at every quality, on every screen.
 - In the heavy scenes (ten tanks blow up, Funky Bombs, shots into a snowstorm) a phone slowed four times without its graphics chip stays above 50 fps at Balanced, with a handful of frames over 33 ms at most; "everything at once" is allowed to fall lower.
 - In the same heavy scenes a 4K screen whose main thread is slowed four times, with its graphics chip (`uhd-gpu-4`, a TV), stays above 55 fps at Auto and Balanced, above 45 in its worst second, with three frames over 33 ms at most. Met on the Mac of the results of issue 508 below; not measured there on the Windows PC, whose numbers before were much lower.
-- The canvases do not grow round after round, and neither does the heap beyond a few MB.
+- The megabytes of the canvases do not grow round after round, and neither does the heap beyond a few MB.
+- The number of canvases alive levels off within some ten rounds, and stays under 4500 however long the game and whatever is fired (`memory.mjs … 30 all`). It never falls by a thousand or more from a round to the next: that would be a cache letting go of all its pictures at once, also of those on the screen.
 
 ## Results of 0.125.0
 
@@ -167,6 +168,27 @@ On 22 December 2026, a MacBook with an Apple M5 Max and a 60 Hz screen, the medi
 - The one frame over 33 ms that is left in each scene, 150–230 ms, is the `AudioContext` of the first sound, as in the results above.
 - Left as it was, as it cannot be made cheaper without changing the look or when a picture first appears: the aurora (`drawAurora`, about 700 ms of the 10 s of "everything at once": some 600 strips drawn into its small picture in every frame), the balls of fire that are melted from two pictures of their film in every frame (`drawFire`, about 1.3 s there), and the start of a round, where the picture of a snow mountain (`groundPicture`, about 700 ms slowed four times), the flames and the first picture of the ground are made on the page.
 - The pictures of the explosions for a 4K screen (308 of them) take the worker about 1.4 s on this Mac; an explosion that comes before they are done has its pictures made on the page (`filmPixels`, about 150 ms in the scenes of the bench, which begin at once). A real round seldom has an explosion that early, but a slow TV needs longer.
+
+## Results of issue 511: the canvases alive over a long game
+
+On 22 December 2026, a MacBook with an Apple M5 Max, `main` (0.155.7) and the fix, one run of each game; a count of canvases does not depend on what else the machine does. The canvases alive after a round, once the garbage is collected:
+
+| Round                                  | 1    | 2    | 4    | 6    | 8    | 10   | 12   | 14   | 20   | 30   |
+| -------------------------------------- | ---- | ---- | ---- | ---- | ---- | ---- | ---- | ---- | ---- | ---- |
+| `phone-soft-4`, before                 | 826  | 1150 | 1726 | 1729 | 1888 | 1892 | 1982 | 2010 | 2005 | 2095 |
+| `phone-soft-4`, after                  | 829  | 1045 | 1687 | 1925 | 2066 | 2122 | 2154 | 2135 | 2206 | 2239 |
+| `upright-soft-4`, before               | 1513 | 2197 | 2626 | 2849 | 2828 | 2901 | 3082 | 2968 |      |      |
+| `upright-soft-4`, after                | 1501 | 2234 | 2770 | 2958 | 3013 | 3108 | 3123 | 3157 |      |      |
+| `hd-gpu`, before                       | 927  | 1160 | 1444 | 1510 | 1648 | 1578 | 1673 | 1586 |      |      |
+| `hd-gpu`, after                        | 928  | 1155 | 1432 | 1566 | 1667 | 1720 | 1752 | 1742 |      |      |
+| `upright-soft-4`, every weapon, before | 1366 | 2418 | 1090 | 2522 | 1895 | 2899 | 1585 | 2609 | 1952 | 3489 |
+| `upright-soft-4`, every weapon, after  | 1517 | 2665 | 3731 | 3725 | 3772 | 3794 | 3814 | 3808 | 3828 | 3886 |
+
+- **Nothing leaks: every canvas that is kept is in a cache with a bound**, and the count has a ceiling. The growth of some 100 a round that 0.155.0 showed is the pictures of the projectiles (`projectiles.ts`): a small picture for each shape, each of the 48 directions it points in and each step of what moves on it, at each size it is drawn in, 2500 of them at the most. With the ten weapons of the usual run they come to about 1070 on a phone held sideways, and the count levels off; they are 1.8 MB there, and about 16 MB for 2500 of them on a 4K screen. The rest: the pictures of the explosions (264 on a phone, twice that upright as the close-up has its own, 308 on a 4K screen: 30, 85 and 73 MB, the largest share of the megabytes), up to 200 scraps of blown-up tanks, 120 wrecks, 60 turrets, 160 tanks, 120 parachutes, 64 trees and 64 flames, and a handful of large ones (the sky, the land and its light).
+- **What was wrong is how a full cache made room: it let go of all its pictures at once**, also of those on the screen, which were made anew in the frames that needed them. In a game with every weapon on a phone held upright (two sizes of every picture) that happened every three or four rounds: the count fell by 900 to 2100 seven times in 30 rounds, to between 1100 and 1900, and the projectiles in flight were painted on the page again, as before issue 508, since their shapes were not asked of the worker a second time. Now the picture that was used the longest ago is let go (`client/kept.ts`: the projectiles, the tanks, the wrecks, the turrets and the scraps), and a shape whose picture was let go is painted beside the page again when it is next fired.
+- So the count is flat where it sawed, and a little higher than the average before, as the caches stay full: 2239 against 2095 after 30 rounds sideways, at most 3886 in the game with every weapon. The megabytes are the same (91 against 89 MB sideways after 30 rounds, 232 against 227 MB upright with every weapon, most of it the explosions), and the heap too (13.0 against 13.4 MB).
+- From the bounds the ceiling is about 4000 canvases on a phone held sideways and 4300 upright; the slow climb that is left after round ten (some 3 a round) is the smaller caches filling up to theirs.
+- Not measured: the frame times of the rounds in which `main` lets all go (another measurement ran on the machine), a real phone, and a 4K screen over a long game. The start of a round does not change: nothing is let go between rounds.
 
 ## On a real device
 

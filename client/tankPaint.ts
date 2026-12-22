@@ -1,6 +1,7 @@
 import { TankType } from "../shared/protocol";
 import { TANK_HEIGHT, TANK_WIDTHS, TURRET_LENGTH } from "../shared/sim/field";
 import { barrelAngle, MIDDLE_BARREL, SIDE_BARRELS } from "../shared/sim/shots";
+import { keptOf } from "./kept";
 import type { LightAsked, LightMade, LightOrder } from "./tankLight.worker";
 import { around, bodyFacing, Circle, Corner, Point, rounded, TANK_PLANS, TANK_SHAPES } from "./tanks";
 
@@ -1049,10 +1050,13 @@ export function litColor(color: readonly number[], share: number, grey: number, 
 
 export const linear = (color: string) => [1, 3, 5].map((at) => toLinear(parseInt(color.slice(at, at + 2), 16)));
 
-const litTanks = new Map<string, Lit>();
-const painted = new Map<string, HTMLCanvasElement>();
-/** How many pictures are kept: more than ten tanks need both ways they face. */
+/**
+ * How many pictures are kept: more than ten tanks need both ways they face. Beyond it the ones used the longest ago
+ * are let go, never those of the tanks on the screen.
+ */
 const KEPT = 160;
+const litTanks = keptOf<string, Lit>(KEPT);
+const painted = keptOf<string, HTMLCanvasElement>(KEPT);
 
 /**
  * How many tanks may still be shaped and lit in a frame. The field gives one to each of its frames, so that the first
@@ -1100,7 +1104,6 @@ function lighterOf() {
 }
 
 function keepLit(shape: string, lit: Lit) {
-  if (litTanks.size > KEPT) litTanks.clear();
   litTanks.set(shape, lit);
 }
 
@@ -1170,7 +1173,6 @@ export function picture(
   }
   context.putImageData(image, 0, 0);
   if (rough) roughs.add(canvas);
-  if (painted.size > KEPT) painted.clear();
   painted.set(key, canvas);
   return canvas;
 }

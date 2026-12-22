@@ -57,13 +57,23 @@ const context = () =>
     set: (kept, name: string, value) => ((kept[name] = value), true)
   }) as unknown as CanvasRenderingContext2D;
 // A weapon whose projectile is its picture alone: no flame or light of its own, and it points the way it flies
-const plain = WEAPONS.find(({ id }) => {
+const plains = WEAPONS.filter(({ id }) => {
   const shape = shapeOf(id);
   return shape && !shape.flame && !shape.light && !shape.phases && !shape.tumbles;
-})!.id;
+}).map(({ id }) => id);
+const [plain, ...rest] = plains;
 const missile: ShotState = { id: 1, owner: 0, weapon: plain, x: 100, y: 100 };
 const flight = (to: number) => ({ from: to, to, turned: 0, turning: 0, warhead: false });
 const view = { at: 0, now: 100, scale: 2, size: 0.75, soft: false };
+/** The time a test of a long game may take, in ms: it paints more pictures than are kept, some 2700 of them. */
+const LONG = 30_000;
+/** The frames of a long game: other weapons at other sizes in every direction, each a picture of its own. */
+function* others(ways: number, wayAngle: (index: number) => number) {
+  for (let size = 1; ; size++)
+    for (const weapon of rest)
+      for (let way = 0; way < ways; way++)
+        yield [{ ...missile, id: 2, weapon }, flight(wayAngle(way)), { ...view, scale: (size + 1) / 3 }] as const;
+}
 
 describe("the pictures of a projectile, where they can be painted beside the page", () => {
   it("are asked for once for a shape and a size, in every direction, and then only put on a canvas", async () => {
@@ -98,6 +108,55 @@ describe("the pictures of a projectile, where they can be painted beside the pag
     expect(made).toHaveLength(2);
     expect(made[1]).toEqual(paintShape(shapeOf(plain)!, wayAngle(5), 0, 1.5).values);
   });
+
+  it(
+    "are let go one at a time in a long game, and never the one in flight (issue 511)",
+    async () => {
+      const { drawProjectile, WAYS, wayAngle } = await import("./projectiles");
+      drawProjectile(context(), missile, flight(0), view);
+      expect(made).toHaveLength(1);
+      // More pictures than are kept, of other sizes, while the first projectile flies on as it was
+      let again = 0;
+      for (const [shot, way, seen] of others(WAYS, wayAngle)) {
+        drawProjectile(context(), shot, way, seen);
+        const before = made.length;
+        drawProjectile(context(), missile, flight(0), view);
+        again += made.length - before;
+        if (made.length > 2700) break;
+      }
+      // Its picture was not made anew, as it would be had they all been let go when they were too many
+      expect(again).toBe(0);
+    },
+    LONG
+  );
+
+  it(
+    "are asked for again when a picture that was let go is needed",
+    async () => {
+      vi.stubGlobal("Worker", Beside);
+      const { drawProjectile, WAYS, wayAngle } = await import("./projectiles");
+      drawProjectile(context(), missile, flight(0), view);
+      const [worker] = Beside.all;
+      await worker.answer();
+      // A long while of other pictures, which the page paints as the worker does not answer
+      for (const [shot, way, seen] of others(WAYS, wayAngle)) {
+        drawProjectile(context(), shot, way, seen);
+        if (made.length > 2700) break;
+      }
+      worker.asked = [];
+      const before = made.length;
+      // The first is no longer kept: the page paints it now, and the frame after has its shape painted beside the page
+      drawProjectile(context(), missile, flight(0), view);
+      expect(made).toHaveLength(before + 1);
+      expect(worker.asked).toHaveLength(0);
+      drawProjectile(context(), missile, flight(0), view);
+      expect(worker.asked).toEqual([{ key: `${plain}|whole`, weapon: plain, kind: "whole", scale: 1.5 }]);
+      // Once, however many frames pass before the worker answers
+      drawProjectile(context(), missile, flight(wayAngle(3)), view);
+      expect(worker.asked).toHaveLength(1);
+    },
+    LONG
+  );
 
   it("are painted by the page where there is no worker", async () => {
     const { drawProjectile } = await import("./projectiles");

@@ -11,19 +11,23 @@ import type { Api } from "../../client/hooks/useApiConnection";
 import { saveHostKey } from "../../client/session";
 import Play from "../../client/views/Play";
 import Screen from "../../client/views/Screen";
+import { WEAPONS } from "../../shared/weapons";
 import { SESSIONS } from "./scenes";
 import type { FromStress, ToStress } from "./stress.worker";
 
 /** What the scripts call, by window. */
 interface Bench {
   SESSIONS: typeof SESSIONS;
+  /** Every weapon of the game, for a long game that fires them all (memory.mjs). */
+  WEAPONS: string[];
   open_(config: Omit<Extract<ToStress, { t: "create" }>, "t">): Promise<void>;
   begin_(ms: number): Promise<unknown>;
   record(ms: number): Promise<Recorded>;
   cmd(command: ToStress): void;
   tanks(): Promise<unknown>;
   clock(at: number): void;
-  live(): { canvases: number; mb: number; workers: number; alive: number };
+  live(): { canvases: number; mb: number; workers: number; alive: number; sites?: Record<string, [number, number]> };
+  traceCanvases(): void;
   canvasSize(): [number, number];
 }
 interface Recorded {
@@ -35,6 +39,7 @@ interface Recorded {
 }
 const bench = window as unknown as Bench;
 bench.SESSIONS = SESSIONS;
+bench.WEAPONS = WEAPONS.map(({ id }) => id);
 
 // --- What is measured ------------------------------------------------------------------------------------------------
 // Every frame and how long the script of the frame took
@@ -63,12 +68,22 @@ raf(loop);
 // Every canvas that is made, for the memory and for how often large pictures are drawn anew
 const canvases = new Set<WeakRef<HTMLCanvasElement>>();
 const made: { at: number; canvas: WeakRef<HTMLCanvasElement> }[] = [];
+// Where each canvas was made, when that is asked for (memory.mjs with BENCH_SITES): the functions that made it
+let traced: WeakMap<HTMLCanvasElement, string> | null = null;
+bench.traceCanvases = () => (traced = new WeakMap());
+const site = () =>
+  (new Error().stack ?? "")
+    .split("\n")
+    .slice(3, 6)
+    .map((line) => /at (?:new )?(\S+) \(/.exec(line)?.[1] ?? "?")
+    .join(" < ");
 const create = document.createElement.bind(document);
 document.createElement = ((tag: string, options?: ElementCreationOptions) => {
   const element = create(tag, options);
   if (tag === "canvas") {
     const ref = new WeakRef(element as HTMLCanvasElement);
     canvases.add(ref);
+    traced?.set(element as HTMLCanvasElement, site());
     made.push({ at: performance.now(), canvas: ref });
   }
   return element;
@@ -88,16 +103,24 @@ window.Worker = class extends NativeWorker {
 };
 bench.live = () => {
   let [count, pixels] = [0, 0];
+  // For each place: how many canvases, and their pixels in thousands
+  const sites: Record<string, [number, number]> = {};
   for (const ref of canvases) {
     const canvas = ref.deref();
     if (!canvas) canvases.delete(ref);
     else {
       count++;
       pixels += canvas.width * canvas.height;
+      const from = traced?.get(canvas);
+      if (from) {
+        const [had, size] = sites[from] ?? [0, 0];
+        sites[from] = [had + 1, size + (canvas.width * canvas.height) / 1000];
+      }
     }
   }
   // The worker of the rules is not the game's own
-  return { canvases: count, mb: Math.round((pixels * 4) / 1048576), workers: workers - 1, alive: alive - 1 };
+  const live = { canvases: count, mb: Math.round((pixels * 4) / 1048576), workers: workers - 1, alive: alive - 1 };
+  return traced ? { ...live, sites } : live;
 };
 bench.canvasSize = () => {
   const field = document.querySelector<HTMLCanvasElement>("canvas.field");
