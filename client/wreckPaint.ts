@@ -4,6 +4,8 @@ import {
   Allowance,
   DEEP,
   drawBarrel,
+  isRough,
+  lightAhead,
   lightSheet,
   linear,
   Lit,
@@ -173,6 +175,12 @@ function burntColor(color: string) {
   return `#${parts.map((part) => part.toString(16).padStart(2, "0")).join("")}`;
 }
 
+/** The name a wreck, or only its turret, is kept under (tankPaint.ts), and what the worker is told to shape and light. */
+function wreckOrder(type: TankType, flipped: boolean, wreck: Wreck, only: boolean) {
+  const name = ["wreck", type, flipped, wreck.look, wreck.turret, wreck.plates, only].join("|");
+  return { name, order: { of: "wreck", type, flipped, wreck, only } as const };
+}
+
 /** The picture of a wreck, or of only its turret where it was on the tank. */
 function wreckPicture(
   type: TankType,
@@ -183,9 +191,9 @@ function wreckPicture(
   scale: number,
   allowance?: Allowance
 ) {
-  const name = ["wreck", type, flipped, wreck.look, wreck.turret, wreck.plates, only].join("|");
+  const { name, order } = wreckOrder(type, flipped, wreck, only);
   const light = (size: number, fine?: number) => lightWreck(type, flipped, wreck, only, size, fine);
-  return picture(name, light, color, scale, allowance);
+  return picture(name, light, color, scale, allowance, order);
 }
 
 const wrecks = new Map<string, HTMLCanvasElement>();
@@ -236,8 +244,6 @@ function wreckWithBarrels(
   const key = [type, flipped, wreck.look, wreck.turret, wreck.plates, color, scale].join("|");
   const known = wrecks.get(key);
   if (known) return known;
-  // While the allowance is used up the picture is a rough one, which is not kept
-  const rough = allowance !== undefined && allowance.left <= 0;
   const image = wreckPicture(type, flipped, wreck, false, color, scale, allowance);
   const made = document.createElement("canvas");
   const [wide, high] = [Math.ceil(TANK_WIDTHS[type] * scale), Math.ceil(TANK_HEIGHT * scale)];
@@ -250,7 +256,8 @@ function wreckWithBarrels(
   if (wreck.turret) drawWreckBarrels(context, type, flipped, wreck.look, color);
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.drawImage(image, left, 0, wide, high);
-  if (rough) return made;
+  // Put together from a rough picture, while the fine one is not shaped and lit yet, it is not kept
+  if (isRough(image)) return made;
   if (wrecks.size > WRECKS_KEPT) wrecks.clear();
   wrecks.set(key, made);
   return made;
@@ -285,7 +292,10 @@ export function drawWreck(
 /** What the turret and the plates that fly are cut from: the tank, burnt but with nothing torn off. */
 const WHOLE: Wreck = { look: "burnt", turret: true, plates: 0 };
 
-/** Paints the pictures that a tank needs when it blows up, one for each of the allowance that is left. */
+/**
+ * Paints the pictures that a tank needs when it blows up. They are shaped and lit beside the page where that can be,
+ * all of them at once, and painted when that is done; else one for each of the allowance that is left.
+ */
 export function prepareWreck(
   context: CanvasRenderingContext2D,
   type: TankType,
@@ -296,9 +306,14 @@ export function prepareWreck(
 ) {
   const flipped = angle > 90;
   const scale = sizeOn(context);
-  if (allowance.left > 0) wreckWithBarrels(type, flipped, wreck, color, scale, allowance);
-  if (allowance.left > 0 && wreck.plates > 0) wreckPicture(type, false, WHOLE, false, color, scale, allowance);
-  if (allowance.left > 0 && !wreck.turret) turretPicture(type, flipped, color, scale, allowance);
+  // Whether one may be painted now: when it is shaped and lit, or when this frame is to do that itself
+  const now = (of: Wreck, way: boolean, only: boolean) => {
+    const { name, order } = wreckOrder(type, way, of, only);
+    return lightAhead(name, order, scale) ?? allowance.left > 0;
+  };
+  if (now(wreck, flipped, false)) wreckWithBarrels(type, flipped, wreck, color, scale, allowance);
+  if (wreck.plates > 0 && now(WHOLE, false, false)) wreckPicture(type, false, WHOLE, false, color, scale, allowance);
+  if (!wreck.turret && now(WHOLE, flipped, true)) turretPicture(type, flipped, color, scale, allowance);
 }
 
 const turrets = new Map<string, HTMLCanvasElement>();

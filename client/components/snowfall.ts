@@ -151,6 +151,80 @@ const ASIDE = 14;
 const PAST_STEP = 0.5;
 
 /**
+ * Tells each flake that is in the air now: its kind, where it is and its radius, in pixels of the field, and how much
+ * of it is seen. A snowstorm has some thousands of them in every frame, so they are told and not kept (issue 508).
+ */
+function eachFlake(
+  field: Pick<FieldState, "width" | "height" | "terrain" | "scenery">,
+  seconds: number,
+  blown: number,
+  weather: WeatherAgo,
+  soft: boolean,
+  far: number,
+  tell: (kind: number, x: number, y: number, r: number, alpha: number) => void
+) {
+  const row = field.height / 440;
+  const seed = field.scenery?.seed ?? 0;
+  const wide = field.width / row + 2 * ASIDE;
+  const squares = (wide * 440) / 10000;
+  const past: SnowWeather[] = [];
+  // Gusts: the snow heaves together, in waves that go over the field, the more the harder it is
+  const now = weather(0);
+  // The last of the flakes are gone with the clouds, also the slow ones of less motion
+  const lasts = smooth(0, 0.3, now.cover);
+  const gust = soft ? 0 : 3 + 4 * clamp(now.strength - 1, 0, 2);
+  const most = FLAKE_KINDS.map((kind) => Math.ceil(kind.many[3] * squares * (soft ? SOFT_MANY : 1)));
+  const own = chances(seed, most);
+  FLAKE_KINDS.forEach((kind, k) => {
+    const of = own.kinds[k];
+    const radius = own.radii[k];
+    const sinks = kind.sinks * (soft ? SOFT_SINKS : 1);
+    // How many of the kind fall when so much snow does as left the clouds at a time of the past: the same for all
+    // the flakes that left then, and there are thousands of flakes for a few dozen of such times
+    const fell: number[] = [];
+    for (let each = 0; each < most[k]; each++) {
+      const at = each * OF;
+      const pace = 0.8 + 0.4 * of[at + 0];
+      // Larger flakes of a kind sink faster, so size and pace go together
+      const r = radius[each];
+      const top = 18 + 34 * of[at + 2];
+      const span = 440 + 2 * r - top;
+      const way = of[at + 3] * span + sinks * pace * seconds;
+      const fallen = way % span;
+      const slot = Math.round(fallen / (sinks * pace) / PAST_STEP);
+      let many = fell[slot];
+      if (many === undefined) {
+        const then = (past[slot] ??= weather(slot * PAST_STEP));
+        // This flake is one of those that fall when so much snow does
+        const dense = (flakesAt(kind, then.strength) / kind.many[3]) * then.fall;
+        many = fell[slot] = dense * most[k] * (k === 0 ? far : 1);
+      }
+      if (each + 0.5 > many) continue;
+      const y = top + fallen;
+      const start = of[at + 4];
+      const phase = of[at + 5] * 2 * Math.PI;
+      let x = start * wide + kind.blown * pace * blown;
+      if (!soft) {
+        const slow = 0.9 + 0.9 * of[at + 6];
+        x +=
+          kind.swing * Math.sin(seconds * slow + phase) + kind.swing * 0.4 * Math.sin(seconds * slow * 2.3 + 2 * phase);
+        x += gust * Math.sin(seconds * 0.7 + start * 9 + y * 0.011);
+      }
+      x = (((x % wide) + wide) % wide) - ASIDE;
+      const fx = x * row;
+      const fy = y * row;
+      // Over the land only the nearest go on, as they are in front of it
+      const ground = field.terrain[clamp(Math.floor(fx), 0, field.terrain.length - 1)]?.[0] ?? field.height;
+      if (k < 2 && fy > ground) continue;
+      const low = k === 2 ? 1 - smooth(ground, ground + 90 * row, fy) : 1;
+      const here = Math.min(1, (many - each) / (FADING * many));
+      const alpha = smooth(0, 16, fallen) * low * here * lasts * (0.65 + 0.35 * of[at + 7]);
+      if (alpha > 0.02) tell(k, fx, fy, r * row, alpha);
+    }
+  });
+}
+
+/**
  * The flakes of each kind in the air now, in pixels of the field. A flake is in the air when there was snow enough as it
  * left the clouds, so a shower begins at the clouds and comes down, and no flake appears or is gone in the middle of the
  * air. Those of the far kinds that have come down to the land are gone.
@@ -166,89 +240,51 @@ export function flakesNow(
   soft = false,
   far = 1
 ) {
-  const row = field.height / 440;
-  const seed = field.scenery?.seed ?? 0;
-  const wide = field.width / row + 2 * ASIDE;
-  const squares = (wide * 440) / 10000;
-  const past: SnowWeather[] = [];
-  const before = (ago: number) =>
-    (past[Math.round(ago / PAST_STEP)] ??= weather(Math.round(ago / PAST_STEP) * PAST_STEP));
-  // Gusts: the snow heaves together, in waves that go over the field, the more the harder it is
-  const now = weather(0);
-  // The last of the flakes are gone with the clouds, also the slow ones of less motion
-  const lasts = smooth(0, 0.3, now.cover);
-  const gust = soft ? 0 : 3 + 4 * clamp(now.strength - 1, 0, 2);
-  const most = FLAKE_KINDS.map((kind) => Math.ceil(kind.many[3] * squares * (soft ? SOFT_MANY : 1)));
-  const own = chances(seed, most);
-  return FLAKE_KINDS.map((kind, k) => {
-    const of = own[k];
-    const sinks = kind.sinks * (soft ? SOFT_SINKS : 1);
-    const flakes: Flake[] = [];
-    for (let each = 0; each < most[k]; each++) {
-      const at = each * OF;
-      const pace = 0.8 + 0.4 * of[at + 0];
-      // Larger flakes of a kind sink faster, so size and pace go together
-      const r = kind.size[0] + (kind.size[1] - kind.size[0]) * of[at + 1] ** 1.6;
-      const top = 18 + 34 * of[at + 2];
-      const span = 440 + 2 * r - top;
-      const way = of[at + 3] * span + sinks * pace * seconds;
-      const fallen = way % span;
-      const then = before(fallen / (sinks * pace));
-      // This flake is one of those that fall when so much snow does
-      const dense = (flakesAt(kind, then.strength) / kind.many[3]) * then.fall;
-      const many = dense * most[k] * (k === 0 ? far : 1);
-      if (each + 0.5 > many) continue;
-      const y = top + fallen;
-      const start = of[at + 4];
-      const phase = of[at + 5] * 2 * Math.PI;
-      let x = start * wide + kind.blown * pace * blown;
-      if (!soft) {
-        const slow = 0.9 + 0.9 * of[at + 6];
-        x +=
-          kind.swing * Math.sin(seconds * slow + phase) + kind.swing * 0.4 * Math.sin(seconds * slow * 2.3 + 2 * phase);
-        x += gust * Math.sin(seconds * 0.7 + start * 9 + y * 0.011);
-      }
-      x = (((x % wide) + wide) % wide) - ASIDE;
-      const [fx, fy] = [x * row, y * row];
-      // Over the land only the nearest go on, as they are in front of it
-      const ground = field.terrain[clamp(Math.floor(fx), 0, field.terrain.length - 1)]?.[0] ?? field.height;
-      if (k < 2 && fy > ground) continue;
-      const low = k === 2 ? 1 - smooth(ground, ground + 90 * row, fy) : 1;
-      const here = Math.min(1, (many - each) / (FADING * many));
-      const alpha = smooth(0, 16, fallen) * low * here * lasts * (0.65 + 0.35 * of[at + 7]);
-      if (alpha > 0.02) flakes.push({ x: fx, y: fy, r: r * row, alpha });
-    }
-    return flakes;
-  });
+  const flakes: Flake[][] = FLAKE_KINDS.map(() => []);
+  eachFlake(field, seconds, blown, weather, soft, far, (k, x, y, r, alpha) => flakes[k].push({ x, y, r, alpha }));
+  return flakes;
 }
 
 /** What each flake of a round is by chance, kept as they are the same in every frame: OF numbers for each. */
 const OF = 8;
-let drawn: { key: string; kinds: Float32Array[] } = { key: "", kinds: [] };
+let drawn: { key: string; kinds: Float32Array[]; radii: Float64Array[] } = { key: "", kinds: [], radii: [] };
 
-/** The numbers from 0 to 1 of the flakes of each kind of a round, `most` of them of each kind. */
+/**
+ * The numbers from 0 to 1 of the flakes of each kind of a round, `most` of them of each kind, and the radius of each
+ * flake in rows, which comes from one of them and is the same in every frame too.
+ */
 function chances(seed: number, most: readonly number[]) {
   const key = `${seed} ${most}`;
-  if (drawn.key !== key)
-    drawn = {
-      key,
-      kinds: most.map((count, k) =>
-        Float32Array.from({ length: count * OF }, (_, at) =>
-          hash(seed, Math.floor(at / OF) + k * 100003, 41 + (at % OF))
-        )
-      )
-    };
-  return drawn.kinds;
+  if (drawn.key !== key) {
+    const kinds = most.map((count, k) =>
+      Float32Array.from({ length: count * OF }, (_, at) => hash(seed, Math.floor(at / OF) + k * 100003, 41 + (at % OF)))
+    );
+    const radii = kinds.map((of, k) => {
+      const [least, largest] = FLAKE_KINDS[k].size;
+      return Float64Array.from({ length: most[k] }, (_, each) => least + (largest - least) * of[each * OF + 1] ** 1.6);
+    });
+    drawn = { key, kinds, radii };
+  }
+  return drawn;
 }
 
-const pictures = new Map<string, HTMLCanvasElement>();
+/** The pictures of the flakes in a light, near or not, by four times their radius: looked up for every flake of every frame. */
+const pictures = new Map<string, Map<number, HTMLCanvasElement>>();
+let kept = 0;
+
+/** The pictures of the flakes in a light, near (out of focus) or not. */
+function flakePictures(light: Light, near: boolean) {
+  const key = [light, near].join(" ");
+  let made = pictures.get(key);
+  if (!made) pictures.set(key, (made = new Map()));
+  return made;
+}
 
 /** The picture of a flake of a radius in pixels of the screen: a soft point. A near one is out of focus, so it is softer. */
-function flakePicture(light: Light, radius: number, near: boolean) {
+function flakePicture(of: Map<number, HTMLCanvasElement>, light: Light, radius: number, near: boolean) {
   // Sizes are rounded to a few, so that few pictures are made
   const r = Math.max(0.6, Math.round(radius * 4) / 4);
-  const key = [light, r, near].join(" ");
-  const made = pictures.get(key);
+  const made = of.get(r * 4);
   if (made) return made;
   const size = Math.ceil(r * 2.8) + 2;
   const picture = document.createElement("canvas");
@@ -262,8 +298,12 @@ function flakePicture(light: Light, radius: number, near: boolean) {
   glow.addColorStop(1, `rgba(${light}, 0)`);
   context.fillStyle = glow;
   context.fillRect(0, 0, size, size);
-  if (pictures.size > 300) pictures.clear();
-  pictures.set(key, picture);
+  // All are let go when there are many, of this light and of the others
+  if (++kept > 300) {
+    pictures.forEach((each) => each.clear());
+    kept = 1;
+  }
+  of.set(r * 4, picture);
   return picture;
 }
 
@@ -299,13 +339,12 @@ export function drawFlakes(
   context.save();
   // Each is copied to whole pixels of the screen as it is, neither turned nor scaled, which costs the least
   context.setTransform(1, 0, 0, 1, 0, 0);
-  flakesNow(field, seconds, blown, weather, soft, far).forEach((flakes, k) => {
-    for (const one of flakes) {
-      const picture = flakePicture(light, Math.max(least, one.r) / pixel, k === 2);
-      const half = picture.width / 2;
-      context.globalAlpha = FLAKE_KINDS[k].alpha * one.alpha;
-      context.drawImage(picture, Math.round(at.a * one.x + at.e - half), Math.round(at.d * one.y + at.f - half));
-    }
+  const kinds = FLAKE_KINDS.map((kind, k) => ({ alpha: kind.alpha, pictures: flakePictures(light, k === 2) }));
+  eachFlake(field, seconds, blown, weather, soft, far, (k, x, y, r, alpha) => {
+    const picture = flakePicture(kinds[k].pictures, light, Math.max(least, r) / pixel, k === 2);
+    const half = picture.width / 2;
+    context.globalAlpha = kinds[k].alpha * alpha;
+    context.drawImage(picture, Math.round(at.a * x + at.e - half), Math.round(at.d * y + at.f - half));
   });
   context.restore();
 }

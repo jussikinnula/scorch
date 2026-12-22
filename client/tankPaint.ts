@@ -1,6 +1,7 @@
 import { TankType } from "../shared/protocol";
 import { TANK_HEIGHT, TANK_WIDTHS, TURRET_LENGTH } from "../shared/sim/field";
 import { barrelAngle, MIDDLE_BARREL, SIDE_BARRELS } from "../shared/sim/shots";
+import type { LightAsked, LightMade, LightOrder } from "./tankLight.worker";
 import { around, bodyFacing, Circle, Corner, Point, rounded, TANK_PLANS, TANK_SHAPES } from "./tanks";
 
 /*
@@ -1063,23 +1064,87 @@ export interface Allowance {
 
 /** The size a rough picture is painted in: a tenth of the work of a fine one on a phone, and less on a larger screen. */
 const ROUGH = { scale: 1, fine: 2 };
+/** The rough pictures, so that what is put together from one is not kept as if it were fine (wreckPaint.ts). */
+const roughs = new WeakSet<HTMLCanvasElement>();
+export const isRough = (image: HTMLCanvasElement) => roughs.has(image);
 
 /**
- * The picture of a tank or of a wreck, painted the first time it is asked for, and rough while the allowance is used up.
+ * The worker that shapes and lights beside the page (tankLight.worker.ts), and what it has been asked for and has not
+ * made yet. To shape and light a tank or a wreck takes a slow screen a frame or more, and ten tanks that blow up need
+ * some thirty of them (issue 508). Null where there is no worker, or it failed: then the page does it, one in a frame.
+ */
+let lighter: Worker | null | undefined;
+const asked = new Set<string>();
+
+function lighterOf() {
+  if (lighter !== undefined) return lighter;
+  lighter = null;
+  if (typeof Worker === "undefined") return null;
+  try {
+    const worker = new Worker(new URL("./tankLight.worker.ts", import.meta.url), { type: "module" });
+    worker.onmessage = ({ data }: MessageEvent<LightMade>) => {
+      asked.delete(data.key);
+      keepLit(data.key, data.lit);
+    };
+    // A worker that cannot start or fails: the page shapes and lights as it did before
+    worker.onerror = () => {
+      lighter = null;
+      asked.clear();
+      worker.terminate();
+    };
+    lighter = worker;
+  } catch {
+    lighter = null;
+  }
+  return lighter;
+}
+
+function keepLit(shape: string, lit: Lit) {
+  if (litTanks.size > KEPT) litTanks.clear();
+  litTanks.set(shape, lit);
+}
+
+const fineName = (name: string, scale: number) => [name, scale].join("|");
+
+/**
+ * Has a picture shaped and lit beside the page ahead of when it is drawn, so that it is there by then.
+ *
+ * @returns True when it is shaped and lit already, false when it is on its way, and null where nothing is made beside
+ * the page: then it is for the caller to make it in a frame that has the time.
+ */
+export function lightAhead(name: string, order: LightOrder, scale: number): boolean | null {
+  const shape = fineName(name, scale);
+  if (litTanks.has(shape)) return true;
+  const worker = lighterOf();
+  if (!worker) return null;
+  if (!asked.has(shape)) {
+    asked.add(shape);
+    worker.postMessage({ key: shape, order, scale } satisfies LightAsked);
+  }
+  return false;
+}
+
+/**
+ * The picture of a tank or of a wreck, painted the first time it is asked for. With an allowance it is rough until it
+ * is shaped and lit: beside the page where that can be, and else in a frame that has the allowance for it.
  *
  * @param name What it is a picture of, with the way it faces.
  * @param light Shapes and lights it, at a size and a fineness.
+ * @param order The same in words, for the worker. Without it the page shapes and lights it.
  */
 export function picture(
   name: string,
   light: (scale: number, fine?: number) => Lit,
   color: string,
   scale: number,
-  allowance?: Allowance
+  allowance?: Allowance,
+  order?: LightOrder
 ) {
-  let shape = [name, scale].join("|");
+  let shape = fineName(name, scale);
   let lit = litTanks.get(shape);
-  const rough = !lit && allowance !== undefined && allowance.left <= 0;
+  // A frame that may wait for nothing has it made beside the page, where that can be
+  const coming = !lit && allowance !== undefined && order !== undefined && lightAhead(name, order, scale) === false;
+  const rough = !lit && allowance !== undefined && (coming || allowance.left <= 0);
   if (rough) {
     shape = [name, "rough"].join("|");
     lit = litTanks.get(shape);
@@ -1087,8 +1152,7 @@ export function picture(
   if (!lit) {
     if (allowance && !rough) allowance.left--;
     lit = rough ? light(ROUGH.scale, ROUGH.fine) : light(scale);
-    if (litTanks.size > KEPT) litTanks.clear();
-    litTanks.set(shape, lit);
+    keepLit(shape, lit);
   }
   const key = `${shape}|${color}`;
   const had = painted.get(key);
@@ -1105,6 +1169,7 @@ export function picture(
     image.data.set([...litColor(base, share, grey, white), Math.round(cover * 255)], at);
   }
   context.putImageData(image, 0, 0);
+  if (rough) roughs.add(canvas);
   if (painted.size > KEPT) painted.clear();
   painted.set(key, canvas);
   return canvas;
@@ -1152,7 +1217,7 @@ export function drawTankBody(
   const scale = sizeOn(context);
   const flipped = angle > 90;
   const light = (size: number, fine?: number) => lightTank(type, flipped, size, fine);
-  const image = picture([type, flipped].join("|"), light, color, scale, allowance);
+  const image = picture([type, flipped].join("|"), light, color, scale, allowance, { of: "tank", type, flipped });
   if (image) {
     const { a, d, e, f } = context.getTransform();
     const [wide, high] = [Math.ceil(TANK_WIDTHS[type] * scale), Math.ceil(TANK_HEIGHT * scale)];
