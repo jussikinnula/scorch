@@ -1007,6 +1007,10 @@ function drawnPiece(terrain: Terrain, x: number, i: number, { scale, left, top }
  * Adds the outline of all the dirt to the path of the canvas, a shape for each piece of dirt of each column
  * (drawnPiece). The shapes go round the same way, so that where they touch the dirt is filled without a seam. With
  * `first` and `end`, only those columns.
+ *
+ * The shapes are left open: filling or clipping closes each of them the same, with the same pixels. Chrome measures
+ * the whole path at each closePath, so closing them cost a time that grew with the square of the pieces of dirt:
+ * about 90 ms for 8000 of them, which is what much hanging dirt has, in each frame in which it changed (issue 505).
  */
 export function dirtOutline(
   context: CanvasRenderingContext2D,
@@ -1023,7 +1027,6 @@ export function dirtOutline(
       context.lineTo(to, atRight);
       context.lineTo(to, bottom);
       context.lineTo(from, bottom);
-      context.closePath();
     }
   });
 }
