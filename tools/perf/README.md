@@ -84,6 +84,32 @@ On 18 December 2026, a MacBook with Apple silicon, while other programs kept 1.5
 - Memory over 14 rounds (`phone-soft-4`, Auto): the heap grows from about 7.5 to 10 MB in both, with no climb that would be a leak; the canvases take 120–200 MB in 0.123.0 and 60–100 MB now.
 - A frame of 150–230 ms at the first explosion of a scene, at every quality and with the graphics chip too, is the `AudioContext` made at the first sound. A real game makes it earlier, for the music of the lobby.
 
+## Results of 0.155.0 on a phone
+
+On 21 December 2026, a MacBook with an Apple M5 Max (18 cores), the median of three runs, while other programs kept about one core busy. A phone is played slowed four times, held sideways without its graphics chip (`phone-soft-4`, all sessions), upright without it (`upright-soft-4`) and sideways with it (`phone-gpu-4`), the last two in twelve sessions. fps over the scene (in its worst second) and frames over 33 ms:
+
+| `phone-soft-4`                  | Ultra        | Balanced     | Performance | Auto         |
+| ------------------------------- | ------------ | ------------ | ----------- | ------------ |
+| quiet day                       | 60 (59) · 0  | 60 (60) · 0  | 60 (59) · 0 | 60 (59) · 0  |
+| aurora quiet                    | 45 (42) · 0  | 60 (59) · 0  | 60 (60) · 0 | 60 (60) · 0  |
+| blast blow10                    | 55 (42) · 3  | 58 (49) · 2  | 58 (48) · 2 | 58 (49) · 1  |
+| worst all                       | 19 (8) · 115 | 35 (17) · 41 | 52 (39) · 4 | 38 (18) · 33 |
+| beams funky                     | 51 (37) · 6  | 59 (56) · 2  | 60 (59) · 0 | 59 (56) · 1  |
+| snow shots                      | 40 (28) · 15 | 56 (49) · 5  | 58 (51) · 2 | 57 (50) · 4  |
+| dirt riot10                     | 42 (23) · 20 | 55 (46) · 4  | 58 (50) · 1 | 56 (48) · 4  |
+| falls nuke3                     | 40 (29) · 19 | 54 (46) · 8  | 58 (52) · 2 | 55 (48) · 6  |
+| diggers hang                    | 31 (3) · 18  | 36 (4) · 12  | 42 (5) · 14 | 38 (4) · 12  |
+| start of a round, longest frame | 0.45–1.12 s  | 0.33–0.77 s  | 0.23–0.63 s | 0.32–0.77 s  |
+| canvas                          | 2004×1170    | 1336×780     | 1002×585    | 1336×780     |
+
+- **Sideways the targets are met**: a quiet round holds 60 fps under every sky at Performance, Balanced and Auto, and the heavy scenes stay above 50 fps at Balanced with 2 to 8 frames over 33 ms. Auto chooses the canvas of Balanced. The aurora at Ultra holds 45 fps, as in 0.125.0.
+- **Nothing got slower since 0.125.0** in the cells that were measured then, though the light on the land, the contact shadows, the night glow, the trees, the shields and the sparks have come since. `blast blow10` at Ultra went from 39 to 55 fps and "everything at once" at Performance from 46 to 52; part of that may be the quieter machine.
+- The scenes added since 0.125.0 (`dirt`, `mud`, `sparks`, `diggers`, `charges`, `falls`, `laser`) are at 54 fps or more at Balanced, but for `diggers hang`: much hanging dirt stutters at every quality (issue 505).
+- **Upright without the graphics chip is two to five times slower** than sideways wherever something happens, though its canvas (748×540) has 0.4 times the pixels: `blast blow10` 27 (8) fps with 38 frames over 33 ms, `snow shots` 17 (4) with 52, `beams funky` 26 (3) with 27, "everything at once" 8 (1), at Balanced. A quiet day holds 60. The target of the heavy scenes is not met upright (issue 504). Upright was not measured for 0.125.0, nor with the graphics chip now.
+- `phone-gpu-4`: 57–60 fps with 0 to 2 frames over 33 ms at Ultra, Balanced and Auto, also in "everything at once"; `diggers hang` 43 (6) with 14. The start of a round 270–530 ms at Balanced.
+- Memory over 14 rounds (`phone-soft-4`, Auto): the heap grows from 8.9 to 12.5 MB, slowing down, and the canvases level at about 112 MB. The number of canvases alive grows every round, from 822 to 2114, and had not stopped: they are small ones, as the megabytes do not follow, but something keeps them.
+- The longest frame of 150–183 ms in the scenes that begin with an explosion is the `AudioContext` of the first sound, as in 0.125.0.
+
 ## Results of 0.155.0 on a desktop
 
 On 21 December 2026, a Windows PC with an NVIDIA GeForce RTX 4060 Ti (Direct3D 11) and 24 threads, at Auto, the median of three runs. The browser of the bench followed the refresh rate of the machine's screen, which was 165 Hz in some runs and about 130 Hz in others, so 130 to 165 fps is "every frame shown"; `hd-soft` is held to 60 by its software compositor. fps over the scene (in its worst second) and frames over 33 ms:
