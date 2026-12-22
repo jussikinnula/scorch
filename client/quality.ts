@@ -116,10 +116,13 @@ export function useQualityChoice(): QualityChoice {
 }
 
 /**
- * Auto: Balanced, until this device has drawn slowly for a while; then Performance for as long as the page is open.
- * It is judged by the time between the frames, over windows of a couple of seconds, so that one long frame (a round
- * that starts, a large explosion) changes nothing. It only steps down, and only once, so that it never jumps between
- * the qualities; the player can choose any of them by hand. It does not touch the clock of the game.
+ * Auto: Balanced, until this device has drawn slowly; then Performance for as long as the page is open. It is judged
+ * by the time between the frames, in two ways (issue 509). Slowness that lasts: windows of a couple of seconds in a
+ * row in which a good share of the frames are slow. Slowness that comes in bursts, as on a TV that draws a quiet
+ * round well and a blast at ten frames a second: so many frames that are seen as a jerk within a minute, however
+ * fast the frames between them are. One long frame (a round that starts, the first sound) is one slow frame in both,
+ * and changes nothing alone. It only steps down, and only once, so that it never jumps between the qualities; the
+ * player can choose any of them by hand. It does not touch the clock of the game.
  */
 export const AUTO = {
   start: "balanced" as QualityLevel,
@@ -131,8 +134,12 @@ export const AUTO = {
   slowShare: 0.3,
   /** After so many slow windows in a row Auto steps down. */
   slowWindows: 3,
-  /** A gap between frames longer than this is a pause (a hidden tab, a dialog), not slowness: the window begins again. */
-  pause: 250
+  /** A frame longer than this is a stutter, a jerk that is seen: under 20 frames a second. */
+  stutter: 50,
+  /** After so many stutters within `stutterTime` Auto steps down, whatever is between them. */
+  stutters: 20,
+  /** How long a stutter is remembered, in milliseconds. */
+  stutterTime: 60000
 };
 
 export class AutoQuality {
@@ -142,26 +149,40 @@ export class AutoQuality {
   private frames = 0;
   private slow = 0;
   private slowWindows = 0;
+  /** When the stutters still remembered were, the oldest first. */
+  private stutters: number[] = [];
+
+  /**
+   * Tells that no frames are drawn for a while for another reason than slowness: the tab is hidden, or the field is
+   * taken away. The time to the next frame is then not judged. A long time between two frames with no such word is
+   * slowness: a very slow device draws all of its frames so (issue 509).
+   */
+  pause() {
+    [this.from, this.last] = [-1, -1];
+  }
 
   /** Tells that a frame was drawn at the time `at` (performance.now()); returns the level to draw at. */
   frame(at: number): QualityLevel {
     const gap = this.last < 0 ? 0 : at - this.last;
+    const first = this.last < 0;
     this.last = at;
-    if (this.from < 0 || gap > AUTO.pause) {
-      [this.from, this.frames, this.slow] = [at, 0, 0];
-      return this.level;
-    }
+    if (this.from < 0) [this.from, this.frames, this.slow] = [at, 0, 0];
+    if (first || this.level === QUALITY_LEVELS[0]) return this.level;
     this.frames++;
     if (gap > AUTO.slowFrame) this.slow++;
+    if (gap > AUTO.stutter) this.stutters.push(at);
+    while (this.stutters.length && this.stutters[0] <= at - AUTO.stutterTime) this.stutters.shift();
+    let down = this.stutters.length >= AUTO.stutters;
     if (at - this.from >= AUTO.window) {
-      const slow = this.frames >= 10 && this.slow / this.frames > AUTO.slowShare;
-      this.slowWindows = slow ? this.slowWindows + 1 : 0;
-      if (this.slowWindows >= AUTO.slowWindows && this.level !== QUALITY_LEVELS[0]) {
-        this.level = QUALITY_LEVELS[QUALITY_LEVELS.indexOf(this.level) - 1];
-        this.slowWindows = 0;
-        autoChanged();
-      }
+      this.slowWindows = this.slow / this.frames > AUTO.slowShare ? this.slowWindows + 1 : 0;
+      down ||= this.slowWindows >= AUTO.slowWindows;
       [this.from, this.frames, this.slow] = [at, 0, 0];
+    }
+    if (down) {
+      this.level = QUALITY_LEVELS[QUALITY_LEVELS.indexOf(this.level) - 1];
+      // The lower quality is judged anew
+      [this.slowWindows, this.stutters] = [0, []];
+      autoChanged();
     }
     return this.level;
   }
@@ -169,6 +190,9 @@ export class AutoQuality {
 
 /** The Auto of this page: one for all the fields of the page, which are drawn by the same device. */
 export const auto = new AutoQuality();
+// A hidden tab draws no frames, and the time it was hidden is not slowness
+if (typeof document !== "undefined")
+  document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && auto.pause());
 const autoListeners = new Set<() => void>();
 const autoChanged = () => autoListeners.forEach((listener) => listener());
 const subscribeAuto = (listener: () => void) => {
