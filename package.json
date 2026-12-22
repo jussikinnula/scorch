@@ -1,7 +1,7 @@
 {
   "name": "scorch",
   "license": "MIT",
-  "version": "0.155.4",
+  "version": "0.155.5",
   "private": true,
   "engines": {
     "node": "26.15.x",
