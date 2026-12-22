@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.155.5 – 2026-12-22
+
+### Fixed
+
+- The game no longer stutters when much dirt is left hanging over holes and tunnels, as after several diggers and sandhogs at once: it looks the same and falls when it did.
+
 ## 0.155.4 – 2026-12-22
 
 ### Fixed

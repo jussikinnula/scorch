@@ -1025,6 +1025,26 @@ describe("the surface of the dirt", () => {
     // The two columns of a slope meet at the same height
     expect(ys[1]).toBe(ys[4]);
   });
+
+  it("is outlined without closing each shape, which Chrome takes ever longer to do in a long path (#505)", () => {
+    const calls: string[] = [];
+    const context = {
+      moveTo: () => calls.push("moveTo"),
+      lineTo: () => calls.push("lineTo"),
+      closePath: () => calls.push("closePath")
+    } as unknown as CanvasRenderingContext2D;
+    // Hanging dirt: several pieces in each column
+    const terrain = Array.from({ length: 50 }, (_, x) => [100 + (x % 3), 120, 200, 230 + (x % 2), 400, 720]);
+    dirtOutline(context, terrain, { scale: 2.5, left: 0.3, top: 0.7 });
+    // Filling and clipping close an open shape themselves: each piece is its four corners and nothing more
+    expect(calls).toHaveLength(50 * 3 * 4);
+    expect(calls.filter((call) => call === "moveTo")).toHaveLength(50 * 3);
+    expect(calls).not.toContain("closePath");
+    // Only the columns asked for are traced
+    calls.length = 0;
+    dirtOutline(context, terrain, { scale: 2.5, left: 0.3, top: 0.7 }, 10, 12);
+    expect(calls).toHaveLength(2 * 3 * 4);
+  });
 });
 
 describe("the font of the field", () => {

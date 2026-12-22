@@ -81,6 +81,7 @@ import { hash } from "./dirtTexture";
 import { drawBurnt, groundPicture, pictureScale } from "./groundPicture";
 import { lightUp } from "./skyLight";
 import { SURFACE_LIGHT_REACH, surfaceLight } from "./surfaceLight";
+import { changedSpans } from "./changedSpans";
 import { auto, canvasRatio, Quality, QualityChoice, qualityOf, useQuality } from "../quality";
 import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
 import { drawSmokes, followSmoke, hasBlownSmoke, smokeColor, SmokeSource } from "./smoke";
@@ -1007,6 +1008,10 @@ function drawnPiece(terrain: Terrain, x: number, i: number, { scale, left, top }
  * Adds the outline of all the dirt to the path of the canvas, a shape for each piece of dirt of each column
  * (drawnPiece). The shapes go round the same way, so that where they touch the dirt is filled without a seam. With
  * `first` and `end`, only those columns.
+ *
+ * The shapes are left open: filling or clipping closes each of them the same, with the same pixels. Chrome measures
+ * the whole path at each closePath, so closing them cost a time that grew with the square of the pieces of dirt:
+ * about 90 ms for 8000 of them, which is what much hanging dirt has, in each frame in which it changed (issue 505).
  */
 export function dirtOutline(
   context: CanvasRenderingContext2D,
@@ -1023,7 +1028,6 @@ export function dirtOutline(
       context.lineTo(to, atRight);
       context.lineTo(to, bottom);
       context.lineTo(from, bottom);
-      context.closePath();
     }
   });
 }
@@ -2898,23 +2902,20 @@ export default function Field({
           : drawn.layout.left === layout.left && drawn.layout.top === layout.top) &&
         drawn.lit === lit;
       if (same && (drawn.of !== field.terrain || drawn.burnt !== field.burnt)) {
-        // Only the columns that changed are drawn anew
-        let [first, end] = [field.terrain.length, 0];
-        for (let x = 0; x < field.terrain.length; x++) {
-          if (drawn.of[x] === field.terrain[x] && drawn.burnt?.[x] === field.burnt?.[x]) continue;
-          first = Math.min(first, x);
-          end = x + 1;
-        }
-        if (first < end) {
-          // The light on the land of a column looks at the columns beside it
-          const beside = 2 + (lit ? SURFACE_LIGHT_REACH : 0);
-          const span = [Math.max(0, first - beside), Math.min(field.width, end + beside)] as const;
+        // Only the columns that changed are drawn anew, with those beside them that the light on the land of a
+        // column looks at: a span for each place that changed, and not the land between two of them
+        const spans = changedSpans(
+          field.terrain.length,
+          (x) => drawn.of[x] !== field.terrain[x] || drawn.burnt?.[x] !== field.burnt?.[x],
+          2 + (lit ? SURFACE_LIGHT_REACH : 0)
+        );
+        for (const span of spans) {
           if (drawn.picture)
             drawBackground(field, drawn.width, drawn.height, drawn.layout, lit, true, drawn.picture, span);
           if (drawn.land) drawBackground(field, drawn.width, drawn.height, drawn.layout, lit, false, drawn.land, span);
-          // What is made of the background (the specks of rain, the snow) is made anew, as it was when all of it was
-          wetted.current = null;
         }
+        // What is made of the background (the specks of rain, the snow) is made anew, as it was when all of it was
+        if (spans.length > 0) wetted.current = null;
         background.current = {
           ...drawn,
           of: field.terrain,
