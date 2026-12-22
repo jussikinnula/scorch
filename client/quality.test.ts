@@ -1,8 +1,9 @@
 import { act, renderHook } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   AUTO,
+  auto as pageAuto,
   AutoQuality,
   canvasRatio,
   nextQualityChoice,
@@ -136,12 +137,74 @@ describe("Auto", () => {
     expect(auto.level).toBe("performance");
   });
 
-  it("takes a hidden tab or a pause for no slowness", () => {
+  it("takes a hidden tab or a field that is taken away for no slowness, when it is told of it", () => {
     const auto = new AutoQuality();
     let at = 0;
+    for (let k = 0; k < 60; k++) {
+      at = frames(auto, at, 1000 / 60, 1000);
+      auto.pause();
+      at += 1000;
+    }
+    expect(auto.level).toBe("balanced");
+  });
+
+  it("is told by the page that the tab is hidden", () => {
+    const visibility = vi.spyOn(document, "visibilityState", "get");
+    let at = 0;
+    for (let k = 0; k < 60; k++) {
+      at = frames(pageAuto, at, 1000 / 60, 1000);
+      visibility.mockReturnValue("hidden");
+      document.dispatchEvent(new Event("visibilitychange"));
+      at += 1000;
+      visibility.mockReturnValue("visible");
+      document.dispatchEvent(new Event("visibilitychange"));
+    }
+    visibility.mockRestore();
+    expect(pageAuto.level).toBe("balanced");
+  });
+
+  it("steps down on a very slow device, whose every frame is longer than a quarter of a second (issue 509)", () => {
+    const auto = new AutoQuality();
+    frames(auto, 0, 300, 10000);
+    expect(auto.level).toBe("performance");
+    // One frame in three seconds: every window is one slow frame
+    const slower = new AutoQuality();
+    frames(slower, 0, 3000, 15000);
+    expect(slower.level).toBe("performance");
+  });
+
+  it("steps down on slowness that comes in bursts between fast frames, as a blast on a slow TV (issue 509)", () => {
+    const auto = new AutoQuality();
+    // A quiet round at 126 frames a second, and a second and a half at nine now and then
+    let at = frames(auto, 0, 1000 / 126, 10000);
+    at = frames(auto, at, 110, 1500);
+    at = frames(auto, at, 1000 / 126, 15000);
+    expect(auto.level).toBe("balanced");
+    at = frames(auto, at, 110, 1500);
+    frames(auto, at, 1000 / 126, 5000);
+    expect(auto.level).toBe("performance");
+  });
+
+  it("forgets a burst after a minute: a blast now and then is not a slow device", () => {
+    const auto = new AutoQuality();
+    let at = 0;
+    for (let k = 0; k < 10; k++) {
+      at = frames(auto, at, 1000 / 60, AUTO.stutterTime);
+      at = frames(auto, at, 110, 110 * (AUTO.stutters - 2));
+    }
+    expect(auto.level).toBe("balanced");
+  });
+
+  it("does not step down for one long frame alone, however long, nor for a few at the start of each round", () => {
+    const auto = new AutoQuality();
+    let at = frames(auto, 0, 1000 / 60, 10000);
+    auto.frame((at += 5000));
+    at = frames(auto, at, 1000 / 60, 10000);
+    expect(auto.level).toBe("balanced");
+    // The first sound and a round that starts: three long frames, every half a minute for ten minutes
     for (let k = 0; k < 20; k++) {
-      at = frames(auto, at, 1000 / 60, 1500);
-      at += 5000;
+      for (const long of [600, 200, 120]) auto.frame((at += long));
+      at = frames(auto, at, 1000 / 60, 30000);
     }
     expect(auto.level).toBe("balanced");
   });
