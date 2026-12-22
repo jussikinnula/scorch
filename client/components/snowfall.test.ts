@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Scenery, SKIES } from "../../shared/protocol";
 import { followNewSnow, snowDepths } from "./newSnow";
 import { coverAt, hasSnowClouds } from "./snowCloud";
 import {
+  drawFlakes,
   FLAKE_KINDS,
   flakesNow,
   showerAt,
@@ -137,6 +138,56 @@ describe("the flakes", () => {
   it("that are far are gone where they come down to the land", () => {
     const [far, middle] = flakesNow(field, 1000, 3, always(3));
     for (const { y } of [...far, ...middle]) expect(y).toBeLessThanOrEqual(500);
+  });
+
+  afterEach(() => void vi.unstubAllGlobals());
+
+  it("are drawn as they are in the air: each once, on whole pixels, from one picture for each size", () => {
+    const pictures: { width: number; height: number }[] = [];
+    const gradient = { addColorStop() {} };
+    vi.stubGlobal("document", {
+      createElement: () => {
+        const picture = {
+          width: 0,
+          height: 0,
+          getContext: () => ({ createRadialGradient: () => gradient, fillRect() {} })
+        };
+        pictures.push(picture);
+        return picture;
+      }
+    });
+    const drawn: { size: number; x: number; y: number; alpha: number }[] = [];
+    const context = {
+      globalAlpha: 1,
+      getTransform: () => ({ a: 3, d: 3, e: 10, f: 20 }),
+      setTransform() {},
+      save() {},
+      restore() {},
+      drawImage(picture: { width: number }, x: number, y: number) {
+        drawn.push({ size: picture.width, x, y, alpha: this.globalAlpha });
+      }
+    };
+    const draw = () =>
+      drawFlakes(context as unknown as CanvasRenderingContext2D, field as never, 1000, 3, always(3), 1 / 3, 1, false);
+    draw();
+    const kinds = flakesNow(field, 1000, 3, always(3));
+    expect(drawn).toHaveLength(count(kinds));
+    expect(drawn.length).toBeGreaterThan(2000);
+    // In the order of the kinds, the far ones first, each where it is, as clear as its kind and itself
+    const flakes = kinds.flatMap((of, k) => of.map((one) => ({ ...one, k })));
+    drawn.forEach(({ size, x, y, alpha }, i) => {
+      const { k, ...one } = flakes[i];
+      const r = Math.max(0.6, Math.round(Math.max(0.75 / 3, one.r) * 3 * 4) / 4);
+      expect(size).toBe(Math.ceil(r * 2.8) + 2);
+      expect(x).toBe(Math.round(3 * one.x + 10 - size / 2));
+      expect(y).toBe(Math.round(3 * one.y + 20 - size / 2));
+      expect(alpha).toBeCloseTo(FLAKE_KINDS[k].alpha * one.alpha, 12);
+    });
+    // A few pictures for the thousands of flakes, and none new in the next frame
+    const made = pictures.length;
+    expect(made).toBeLessThan(80);
+    draw();
+    expect(pictures).toHaveLength(made);
   });
 });
 

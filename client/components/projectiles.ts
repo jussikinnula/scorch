@@ -7,6 +7,7 @@
 import { BombIcon, SHOTS_INTERVAL, ShotState } from "../../shared/protocol";
 import { findWeapon } from "../../shared/weapons";
 import { funkyIndex } from "./fireFilm";
+import type { ShapeAsked, ShapePainted } from "./projectile.worker";
 import { CASE, Kind, Rgb, Shape, shapeOf, Surface } from "../projectileShapes";
 
 type Way = { x: number; y: number };
@@ -237,7 +238,9 @@ function outline(values: Uint8ClampedArray, cover: Float32Array, wide: number, h
 }
 
 /** Into how many directions a turn is cut: between two of them a picture is turned as it is placed. */
-const WAYS = 48;
+export const WAYS = 48;
+/** The direction of each of them, in radians. */
+export const wayAngle = (index: number) => (index * FULL) / WAYS;
 /** How many pictures are kept at the most. They are small, and a flight needs about twenty. */
 const KEPT = 2500;
 const pictures = new Map<string, Picture | null>();
@@ -261,6 +264,51 @@ function kept(key: string, make: () => Picture | null) {
     pictures.set(key, picture);
   }
   return picture;
+}
+
+/** The name a picture of a shape is kept under. */
+const pictureKey = (key: string, scale: number, index: number, phase: number) => `${key}|${scale}|${index}|${phase}`;
+
+/**
+ * The worker that paints the pictures of the shapes beside the page (projectile.worker.ts), the shapes it was asked
+ * for, and the pixels it has painted that were not needed yet. A projectile needs a new picture for each direction it
+ * turns to, and on a slow screen ten in flight paint for a good part of every frame (issue 508). A picture that is
+ * needed before the worker has made it is painted by the page, as all of them are where there is no worker.
+ */
+let painter: Worker | null | undefined;
+const asked = new Set<string>();
+const beside = new Map<string, ShapePainted>();
+
+function painterOf() {
+  if (painter !== undefined) return painter;
+  painter = null;
+  if (typeof Worker === "undefined") return null;
+  try {
+    const worker = new Worker(new URL("./projectile.worker.ts", import.meta.url), { type: "module" });
+    worker.onmessage = ({ data }: MessageEvent<ShapePainted>) => {
+      const name = pictureKey(data.key, data.scale, data.index, data.phase);
+      if (pictures.has(name)) return;
+      if (beside.size >= KEPT) beside.clear();
+      beside.set(name, data);
+    };
+    worker.onerror = () => {
+      painter = null;
+      worker.terminate();
+    };
+    painter = worker;
+  } catch {
+    painter = null;
+  }
+  return painter;
+}
+
+/** Has all the pictures of a shape at a size painted beside the page, once, where that can be. */
+function paintAhead(key: string, weapon: string | null, kind: Kind, scale: number) {
+  const name = `${key}|${scale}`;
+  if (asked.has(name)) return;
+  if (asked.size > 200) asked.clear();
+  asked.add(name);
+  painterOf()?.postMessage({ key, weapon, kind, scale } satisfies ShapeAsked);
 }
 
 const shapes = new Map<string, Shape | null>();
@@ -292,8 +340,12 @@ function pictureOf(
 ): { picture: Picture | null; rest: number } {
   const way = Math.round((angle / FULL) * WAYS);
   const index = ((way % WAYS) + WAYS) % WAYS;
-  const picture = kept(`${key}|${scale}|${index}|${phase}`, () => {
-    const { values, wide, high, left, top } = paintShape(shape, (index * FULL) / WAYS, phase, scale);
+  const name = pictureKey(key, scale, index, phase);
+  const picture = kept(name, () => {
+    // Painted beside the page already, or else now
+    const made = beside.get(name);
+    beside.delete(name);
+    const { values, wide, high, left, top } = made ?? paintShape(shape, wayAngle(index), phase, scale);
     const canvas = toCanvas(values, wide, high);
     return canvas && { canvas, x: -left, y: -top, scale };
   });
@@ -455,6 +507,7 @@ export function drawProjectile(
 
   const phases = shape.phases;
   const phase = phases && !soft ? (Math.floor(now / 35) % phases) / phases : 0;
+  paintAhead(key, shot.weapon, kindOf(shot, flight), sharp);
   const { picture, rest } = pictureOf(key, shape, angle, phase, sharp);
   if (!picture) return false;
   place(context, picture, x, y, rest, size);
@@ -469,6 +522,7 @@ export function drawCases(
 ) {
   flights.cases = flights.cases.filter((each) => now - each.at < CASE_TIME);
   const sharp = Math.max(0.5, Math.ceil(scale * size * 4) / 4);
+  if (flights.cases.length > 0) paintAhead("case", null, "whole", sharp);
   for (const { x, y, angle, speed, at } of flights.cases) {
     const t = Math.max(0, now - at) / 1000;
     for (const side of [-1, 1]) {

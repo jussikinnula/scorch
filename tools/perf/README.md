@@ -61,6 +61,7 @@ Other programs on the machine disturb the numbers. Each run is begun when fewer 
 
 - A 60 Hz screen shows every frame (60 fps, p95 16.7 ms) in a quiet round at every quality, on every screen.
 - In the heavy scenes (ten tanks blow up, Funky Bombs, shots into a snowstorm) a phone slowed four times without its graphics chip stays above 50 fps at Balanced, with a handful of frames over 33 ms at most; "everything at once" is allowed to fall lower.
+- In the same heavy scenes a 4K screen whose main thread is slowed four times, with its graphics chip (`uhd-gpu-4`, a TV), stays above 55 fps at Auto and Balanced, above 45 in its worst second, with three frames over 33 ms at most. Met on the Mac of the results of issue 508 below; not measured there on the Windows PC, whose numbers before were much lower.
 - The canvases do not grow round after round, and neither does the heap beyond a few MB.
 
 ## Results of 0.125.0
@@ -147,6 +148,25 @@ On 21 December 2026, the same Windows PC, the median of three runs of ten sessio
 - 8K and the integrated graphics show every frame, or nearly, in all but `diggers hang` (issue 505). The integrated chip draws 4K at about 105 fps where the graphics card draws 130.
 - A slowed 4K screen stutters in the heavy scenes at Auto and Balanced, which are the same here: Auto did not step down in any run of `uhd-gpu-4`. Performance halves the stutter but does not end it. The time is in the script of the main thread, not in the pixels: in `blast blow10` the pictures of the wrecks are made while the tanks blow up (`prepareWreck` about 1 s of the scene), in `snow shots` `drawFlakes` takes 2.2 s, and in `worst all` `drawImage` of the fires and the aurora about 1.1 s.
 - Without the graphics chip a slowed 4K screen is not playable at Auto or Balanced (0.5 to 16 fps in the scenes where something happens, and a round whose first frame comes after 1.8 to 4.9 s), and Auto steps down late or not at all. At Performance a quiet round holds about 50 fps.
+
+## Results of issue 508: a TV in the heavy scenes
+
+On 22 December 2026, a MacBook with an Apple M5 Max and a 60 Hz screen, the median of three runs, `main` (0.155.6) and the fix played by turns; no run was disturbed. These are not to be compared with the numbers of the Windows PC above, whose screen is 165 Hz. A TV is `uhd-gpu-4`. fps over the scene (in its worst second) and frames over 33 ms:
+
+| `uhd-gpu-4`                     | Auto, before | Auto, after | Performance, before | Performance, after |
+| ------------------------------- | ------------ | ----------- | ------------------- | ------------------ |
+| blast blow10                    | 55 (39) · 4  | 59 (52) · 1 | 58 (48) · 1         | 59 (52) · 1        |
+| worst all                       | 54 (41) · 10 | 58 (47) · 2 | 58 (50) · 2         | 59 (49) · 1        |
+| snow shots                      | 56 (50) · 6  | 58 (48) · 1 | 58 (51) · 2         | 59 (51) · 1        |
+| dirt riot10                     | 56 (45) · 4  | 58 (50) · 1 | 58 (50) · 1         | 59 (51) · 1        |
+| falls nuke3                     | 56 (47) · 5  | 58 (51) · 1 | 58 (52) · 1         | 59 (51) · 1        |
+| start of a round, longest frame | 0.42–0.75 s  | 0.35–0.70 s | 0.35–0.55 s         | 0.32–0.57 s        |
+
+- **What was slow was script that made pictures while they were needed.** In `blast blow10` the wrecks, the turrets and the plates of the tanks that blow up were shaped and lit on the page, one in a frame (`prepareWreck`, 625 ms of the scene in the profile, 60 ms now); in "everything at once" also a picture of each projectile for each direction it turned to (`paintShape`, 612 ms, 149 ms now). Both are made in workers now (`client/tankLight.worker.ts`, `client/components/projectile.worker.ts`), and the tanks of a new round with them (`lightTank`, about 340 ms of its first frames).
+- The snowflakes are drawn with less script for each (no text key and no object for a flake, and what is the same in every frame is kept): `drawFlakes` went from 4.0 to 3.1 ms a frame slowed four times. A third of it is the `drawImage` of each of some 3000 flakes, which fewer or other flakes alone would lessen.
+- The one frame over 33 ms that is left in each scene, 150–230 ms, is the `AudioContext` of the first sound, as in the results above.
+- Left as it was, as it cannot be made cheaper without changing the look or when a picture first appears: the aurora (`drawAurora`, about 700 ms of the 10 s of "everything at once": some 600 strips drawn into its small picture in every frame), the balls of fire that are melted from two pictures of their film in every frame (`drawFire`, about 1.3 s there), and the start of a round, where the picture of a snow mountain (`groundPicture`, about 700 ms slowed four times), the flames and the first picture of the ground are made on the page.
+- The pictures of the explosions for a 4K screen (308 of them) take the worker about 1.4 s on this Mac; an explosion that comes before they are done has its pictures made on the page (`filmPixels`, about 150 ms in the scenes of the bench, which begin at once). A real round seldom has an explosion that early, but a slow TV needs longer.
 
 ## On a real device
 
