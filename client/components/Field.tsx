@@ -81,6 +81,7 @@ import { hash } from "./dirtTexture";
 import { drawBurnt, groundPicture, pictureScale } from "./groundPicture";
 import { lightUp } from "./skyLight";
 import { SURFACE_LIGHT_REACH, surfaceLight } from "./surfaceLight";
+import { changedSpans } from "./changedSpans";
 import { auto, canvasRatio, Quality, QualityChoice, qualityOf, useQuality } from "../quality";
 import { SpeckMemo, speckColumns, specksAt, WetLayer, wetGroundOver } from "./wetGround";
 import { drawSmokes, followSmoke, hasBlownSmoke, smokeColor, SmokeSource } from "./smoke";
@@ -2901,23 +2902,20 @@ export default function Field({
           : drawn.layout.left === layout.left && drawn.layout.top === layout.top) &&
         drawn.lit === lit;
       if (same && (drawn.of !== field.terrain || drawn.burnt !== field.burnt)) {
-        // Only the columns that changed are drawn anew
-        let [first, end] = [field.terrain.length, 0];
-        for (let x = 0; x < field.terrain.length; x++) {
-          if (drawn.of[x] === field.terrain[x] && drawn.burnt?.[x] === field.burnt?.[x]) continue;
-          first = Math.min(first, x);
-          end = x + 1;
-        }
-        if (first < end) {
-          // The light on the land of a column looks at the columns beside it
-          const beside = 2 + (lit ? SURFACE_LIGHT_REACH : 0);
-          const span = [Math.max(0, first - beside), Math.min(field.width, end + beside)] as const;
+        // Only the columns that changed are drawn anew, with those beside them that the light on the land of a
+        // column looks at: a span for each place that changed, and not the land between two of them
+        const spans = changedSpans(
+          field.terrain.length,
+          (x) => drawn.of[x] !== field.terrain[x] || drawn.burnt?.[x] !== field.burnt?.[x],
+          2 + (lit ? SURFACE_LIGHT_REACH : 0)
+        );
+        for (const span of spans) {
           if (drawn.picture)
             drawBackground(field, drawn.width, drawn.height, drawn.layout, lit, true, drawn.picture, span);
           if (drawn.land) drawBackground(field, drawn.width, drawn.height, drawn.layout, lit, false, drawn.land, span);
-          // What is made of the background (the specks of rain, the snow) is made anew, as it was when all of it was
-          wetted.current = null;
         }
+        // What is made of the background (the specks of rain, the snow) is made anew, as it was when all of it was
+        if (spans.length > 0) wetted.current = null;
         background.current = {
           ...drawn,
           of: field.terrain,
