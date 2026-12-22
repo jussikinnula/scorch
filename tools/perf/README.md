@@ -25,8 +25,9 @@ The real Screen (hotseat) or Play (online phone) view of a production build, wit
 
 A screen is written `<screen>-<gpu|soft>[-<slowdown>][:<quality>]`:
 
-- `phone` 844x390 and `upright` 390x844 at 3 pixels to one (an iPhone 14), `hd` 1920x1080, `uhd` 3840x2160, `uhd2` 1920x1080 at 2, and `wide` 3440x1440 (an ultrawide monitor).
+- `phone` 844x390 and `upright` 390x844 at 3 pixels to one (an iPhone 14), `hd` 1920x1080, `uhd` 3840x2160, `uhd2` 1920x1080 at 2, `wide` 3440x1440 (an ultrawide monitor) and `uhd8` 7680x4320.
 - `gpu` draws with the graphics chip (Metal on a Mac, Direct3D 11 on Windows); `soft` draws all on the processor, as a phone whose browser does not use its GPU for the canvas. That is the hard case: everything a frame draws costs the main thread.
+- `alt` draws with another graphics chip of the machine, e.g. the integrated one beside a graphics card: `BENCH_ADAPTER_LUID=high,low` names it by its adapter id, which `chrome://gpu` lists for each chip as `LUID={high,low}` and which changes when the machine restarts.
 - The slowdown (`-4`) slows the main thread that many times, as a phone is slower than a desktop. It slows neither the workers nor the GPU process, so a real slow phone is worse than this in what they do.
 - `:performance`, `:balanced` or `:ultra` chooses the quality of the graphics as the System menu would; without it the page is at Auto.
 
@@ -101,6 +102,25 @@ On 21 December 2026, a Windows PC with an NVIDIA GeForce RTX 4060 Ti (Direct3D 1
 - Every screen draws at full size at Auto, and every scene but one shows every frame, with 0 to 5 frames over 33 ms. The longest of them, 45–155 ms in the heavy scenes, are likely the `AudioContext` of the first sound, as on the Mac above; that was not checked on this machine.
 - `diggers hang` stutters on every screen, with the graphics chip too: about 100 ms frames, 18 to 20 of them in the scene. The profile is that of the phone: `closePath` under `dirtOutline` takes 1154 ms of the scene on `hd-gpu` (issue 505).
 - Without the graphics chip a desktop holds 60 fps in all but `diggers hang`, also in "everything at once".
+
+## Results of 0.155.0 on a TV, 8K and integrated graphics
+
+On 21 December 2026, the same Windows PC, the median of three runs of ten sessions. A TV is played as a 4K screen whose main thread is slowed four times, as the processor of a TV is slow: with the graphics chip (`uhd-gpu-4`) and without it (`uhd-soft-4`). `alt` is the Intel Graphics of the processor (Arrow Lake). fps over the scene (in its worst second) and frames over 33 ms:
+
+| Scene                           | `uhd-gpu-4` Auto | `uhd-gpu-4:performance` | `uhd-soft-4:performance` | `uhd8-gpu` Auto | `uhd-alt` Auto | `hd-alt` Auto |
+| ------------------------------- | ---------------- | ----------------------- | ------------------------ | --------------- | -------------- | ------------- |
+| day quiet                       | 126 (125) · 0    | 126 (122) · 0           | 50 (48) · 0              | 130 (129) · 0   | 110 (107) · 0  | 129 (128) · 0 |
+| blast blow10                    | 85 (10) · 30     | 108 (33) · 23           | 34 (21) · 29             | 122 (99) · 4    | 106 (102) · 2  | 128 (125) · 2 |
+| worst all                       | 42 (9) · 73      | 88 (49) · 28            | 15 (8) · 133             | 111 (87) · 5    | 92 (78) · 7    | 128 (125) · 1 |
+| snow shots                      | 37 (20) · 47     | 76 (43) · 14            | 23 (13) · 83             | 123 (112) · 4   | 99 (92) · 1    | 129 (125) · 1 |
+| beams funky                     | 121 (83) · 5     | 126 (120) · 3           | 34 (23) · 32             | 128 (125) · 2   | 103 (96) · 2   | 129 (125) · 1 |
+| diggers hang                    | 12 (1) · 47      | 49 (2) · 13             | 17 (1) · 27              | 94 (19) · 22    | 62 (14) · 27   | 82 (15) · 15  |
+| start of a round, longest frame | 0.62–1.20 s      | 0.46–0.89 s             | 0.63–1.35 s              | 0.22–0.44 s     | 0.21–0.48 s    | 0.17–0.49 s   |
+| canvas                          | 3840×2013        | 2001×1049               | 2001×1049                | 7680×4031       | 3840×2013      | 1920×1005     |
+
+- 8K and the integrated graphics show every frame, or nearly, in all but `diggers hang` (issue 505). The integrated chip draws 4K at about 105 fps where the graphics card draws 130.
+- A slowed 4K screen stutters in the heavy scenes at Auto and Balanced, which are the same here: Auto did not step down in any run of `uhd-gpu-4`. Performance halves the stutter but does not end it. The time is in the script of the main thread, not in the pixels: in `blast blow10` the pictures of the wrecks are made while the tanks blow up (`prepareWreck` about 1 s of the scene), in `snow shots` `drawFlakes` takes 2.2 s, and in `worst all` `drawImage` of the fires and the aurora about 1.1 s.
+- Without the graphics chip a slowed 4K screen is not playable at Auto or Balanced (0.5 to 16 fps in the scenes where something happens, and a round whose first frame comes after 1.8 to 4.9 s), and Auto steps down late or not at all. At Performance a quiet round holds about 50 fps.
 
 ## On a real device
 

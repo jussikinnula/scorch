@@ -21,7 +21,9 @@ export const SCREENS = {
   uhd: [3840, 2160, 1],
   uhd2: [1920, 1080, 2],
   // An ultrawide desktop monitor (3440x1440, 21:9) at one pixel to one
-  wide: [3440, 1440, 1]
+  wide: [3440, 1440, 1],
+  // 8K at one pixel to one
+  uhd8: [7680, 4320, 1]
 };
 
 /**
@@ -31,7 +33,15 @@ export const SCREENS = {
 const ANGLE = { darwin: "metal", win32: "d3d11" }[process.platform] ?? "default";
 export const MODES = {
   gpu: [`--use-angle=${ANGLE}`, "--enable-gpu", "--ignore-gpu-blocklist"],
-  soft: ["--disable-gpu"]
+  soft: ["--disable-gpu"],
+  // Another graphics chip of the machine, e.g. the integrated one beside a graphics card, chosen by its adapter id
+  // (LUID), which chrome://gpu lists for each chip as LUID={high,low} and which changes when the machine restarts
+  alt: [
+    `--use-angle=${ANGLE}`,
+    "--enable-gpu",
+    "--ignore-gpu-blocklist",
+    `--use-adapter-luid=${process.env.BENCH_ADAPTER_LUID ?? ""}`
+  ]
 };
 
 /** How many cores of the processor have been busy in all, in seconds: to see when others work on the machine. */
@@ -92,6 +102,8 @@ export const closeSites = () => Object.values(sites).forEach((one) => one.close(
 export async function open(dir, config, path = "/bench.html", args = []) {
   const [where, quality] = config.split(":");
   const [screen, mode, cpu = "1"] = where.split("-");
+  // Without an adapter the browser would quietly draw with the default chip, or with none
+  if (mode === "alt" && !process.env.BENCH_ADAPTER_LUID) throw new Error("alt needs BENCH_ADAPTER_LUID=high,low");
   const [width, height, ratio] = SCREENS[screen];
   const phone = ratio === 3;
   const browser = await chromium.launch({
