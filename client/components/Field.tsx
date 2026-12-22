@@ -3356,7 +3356,11 @@ export default function Field({
       frame = window.requestAnimationFrame(draw);
     };
     draw();
-    return () => window.cancelAnimationFrame(frame);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      // The time until a field is drawn again (the shop, another page) is not slowness
+      if (!scene.current.closeUp) auto.pause();
+    };
   }, [boxed]);
 
   return (
