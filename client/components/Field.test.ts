@@ -48,6 +48,7 @@ import {
   shieldShade,
   SINK_MOST,
   sinkTanks,
+  skyDepth,
   SLIDE_SPEED,
   smoothedTop,
   SURFACE_SMOOTHING,
@@ -1044,6 +1045,35 @@ describe("the surface of the dirt", () => {
     calls.length = 0;
     dirtOutline(context, terrain, { scale: 2.5, left: 0.3, top: 0.7 }, 10, 12);
     expect(calls).toHaveLength(2 * 3 * 4);
+  });
+});
+
+describe("how far down the sky shows in a part of the field", () => {
+  // Dirt from 400 down, then a column with a hole under a roof, then one whose dirt hangs in the air
+  const terrain = [
+    [400, 720],
+    [500, 720],
+    [300, 350, 450, 720],
+    [200, 600]
+  ];
+
+  it("is to the top of the dirt in the column where that is lowest", () => {
+    expect(skyDepth(terrain, 0, 2, 720)).toBe(500);
+    expect(skyDepth(terrain, 0, 1, 720)).toBe(400);
+  });
+
+  it("goes under a roof to the dirt that reaches the bottom, for the sky shows in the hole", () => {
+    expect(skyDepth(terrain, 2, 3, 720)).toBe(450);
+  });
+
+  it("is all the way down where the dirt hangs in the air or there is none", () => {
+    expect(skyDepth(terrain, 3, 4, 720)).toBe(720);
+    expect(skyDepth([[]], 0, 1, 720)).toBe(720);
+  });
+
+  it("looks only at columns of the field", () => {
+    expect(skyDepth(terrain, -5, 1, 720)).toBe(400);
+    expect(skyDepth(terrain, 1, 99, 720)).toBe(720);
   });
 });
 

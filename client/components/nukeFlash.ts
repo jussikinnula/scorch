@@ -106,8 +106,13 @@ export function drawFlash(
   if (level <= 0) return;
   // The light is painted once for each flash and only blended in each frame: a gradient clipped to the sky, made
   // again in every frame, costs a 4K screen its frame rate
-  const { canvas, left, top } = picture(field, layout, `${flash.x},${flash.y},${flash.radius}`, (light) =>
-    paintLight(light, flash, field, layout)
+  const { width: wide = Infinity, height: high = Infinity } = context.canvas ?? {};
+  const { canvas, left, top } = picture(
+    field,
+    layout,
+    `${flash.x},${flash.y},${flash.radius}`,
+    (light) => paintLight(light, flash, field, layout),
+    { width: wide, height: high }
   );
   context.save();
   context.setTransform(1, 0, 0, 1, 0, 0);
@@ -152,32 +157,42 @@ function paintLight(
 
 /** A picture of the field and where its top left corner is on the canvas. */
 type Painted = { key: string; left: number; top: number; canvas: HTMLCanvasElement };
-const lights = new WeakMap<Terrain, Painted>();
+/**
+ * The pictures of a terrain: one for the field and one for its close-up, which a phone held upright shows at the same
+ * time. With one picture for both, each put out that of the other in every frame (issue 504).
+ */
+const lights = new WeakMap<Terrain, { field?: Painted; near?: Painted }>();
 
 /**
  * A picture of the field, painted once for its terrain, its place on the canvas and a key, and then only drawn. Its
  * pixels are those of the canvas, so that what is cut along the land stays there, and it is painted in them: a
- * smaller picture scaled up in every frame costs more than this.
+ * smaller picture scaled up in every frame costs more than this. Only as much of the field as the canvas shows: of a
+ * close-up that is a small part of it.
+ *
+ * @param room The size of the canvas it is drawn on.
  */
 function picture(
   field: { width: number; height: number; terrain: Terrain },
   layout: Layout,
   of: string,
-  paint: (context: CanvasRenderingContext2D) => void
+  paint: (context: CanvasRenderingContext2D) => void,
+  room: { width: number; height: number }
 ) {
-  const key = `${of} ${layout.scale} ${layout.left} ${layout.top}`;
-  const old = lights.get(field.terrain);
+  const key = `${of} ${layout.scale} ${layout.left} ${layout.top} ${room.width} ${room.height}`;
+  const kept = lights.get(field.terrain) ?? {};
+  const view = layout.near ? "near" : "field";
+  const old = kept[view];
   if (old?.key === key) return old;
-  const [left, top] = [Math.floor(layout.left), Math.floor(layout.top)];
+  const [left, top] = [Math.max(0, Math.floor(layout.left)), Math.max(0, Math.floor(layout.top))];
   const canvas = old?.canvas ?? document.createElement("canvas");
-  canvas.width = Math.max(1, Math.ceil(layout.left + field.width * layout.scale) - left);
-  canvas.height = Math.max(1, Math.ceil(layout.top + field.height * layout.scale) - top);
+  canvas.width = Math.max(1, Math.min(room.width, Math.ceil(layout.left + field.width * layout.scale)) - left);
+  canvas.height = Math.max(1, Math.min(room.height, Math.ceil(layout.top + field.height * layout.scale)) - top);
   const painting = canvas.getContext("2d");
   if (painting) {
     painting.setTransform(1, 0, 0, 1, -left, -top);
     paint(painting);
   }
   const painted = { key, left, top, canvas };
-  lights.set(field.terrain, painted);
+  lights.set(field.terrain, { ...kept, [view]: painted });
   return painted;
 }

@@ -94,6 +94,7 @@ import { drawCases, drawProjectile, Flights, followFlights, isPictured, noFlight
 import { drawParachute, followParachutes, noParachutes, PARACHUTE_HEIGHT, Parachutes, poseOf } from "./parachute";
 import { drawThinClouds, hasThinClouds } from "./thinClouds";
 import { drawRainCloud, NO_RAIN, rainsIn, rainWeather } from "./rainCloud";
+import { movedPart, partsToDraw, sharedPart, TilePart } from "./nearTile";
 import { drawWreckSnow, followNewSnow, NewSnow } from "./newSnow";
 import { drawSnowClouds, hasSnowClouds, SNOW_CLOUD_DEPTH, SnowClouds } from "./snowCloud";
 import { drawFlakes, snowsIn, snowWeather, WeatherAgo } from "./snowfall";
@@ -739,6 +740,43 @@ const pictureDetail = (layout: Layout) => (layout.near ? Math.min(layout.scale, 
 
 /** How far the tile of the background of a close-up reaches past its canvas on each side, of the longer side of it. */
 const NEAR_MARGIN = 0.35;
+/**
+ * How far ahead of a close-up that moves its background is drawn, in pixels of the canvas: a strip every few frames
+ * and not a sliver in each (nearTile.ts).
+ */
+const NEAR_AHEAD = 48;
+/** How far beside what a close-up shows its background is kept when more of it is drawn, in pixels of the canvas. */
+const NEAR_BESIDE = 96;
+
+/**
+ * Draws a part of the tile of a close-up on a background drawn before (nearTile.ts): the columns of the field that
+ * the part shows, as an explosion draws its columns anew.
+ */
+function drawTilePart(
+  over: HTMLCanvasElement,
+  field: FieldState,
+  tile: { width: number; height: number; layout: Layout },
+  lit: boolean,
+  withSky: boolean,
+  part: TilePart
+) {
+  // All of the part is cleared, also what of it is beside the field, where something may be left from before a leap
+  over.getContext("2d")?.clearRect(part.left, part.top, part.right - part.left, part.bottom - part.top);
+  const column = (at: number) => (at - tile.layout.left) / tile.layout.scale;
+  const span = [Math.max(0, Math.floor(column(part.left))), Math.min(field.width, Math.ceil(column(part.right)))];
+  drawBackground(field, tile.width, tile.height, tile.layout, lit, withSky, over, [span[0], span[1]], part);
+}
+
+/** Moves what is drawn on a canvas `across` and `down` pixels, in place. What moves in from beside it is clear. */
+function moveDrawn(canvas: HTMLCanvasElement, across: number, down: number) {
+  const context = canvas.getContext("2d");
+  if (!context) return;
+  context.save();
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.globalCompositeOperation = "copy";
+  context.drawImage(canvas, across, down);
+  context.restore();
+}
 
 /** Whether a tile at an offset from the canvas covers it: between 0 and the room the tile has past the canvas. */
 const within = (offset: number, room: number) => offset <= 0 && offset >= room;
@@ -757,23 +795,39 @@ function skyLayer(field: FieldState, width: number, height: number, layout: Layo
   picture.width = width;
   picture.height = height;
   const context = picture.getContext("2d");
-  const fieldWidth = field.width * scale;
-  const fieldHeight = field.height * scale;
-  if (context) {
-    context.beginPath();
-    context.rect(left, top, fieldWidth, fieldHeight);
-    context.clip();
-  }
-  const dirt = context
-    ? drawScenery(context, left, top, fieldWidth, fieldHeight, field.scenery)
-    : dirtColor(field.scenery ?? { seed: 0 });
-  // The faint glow that the aurora of a night round gives the sky stands still
-  const aurora = field.scenery?.sky === "stars" ? auroraOf(field.scenery.seed) : null;
-  if (context && aurora) drawAuroraHaze(context, left, top, fieldWidth, fieldHeight, aurora);
+  if (context) paintSky(context, field, layout);
   if (cache.size > (layout.near ? 1 : 3)) cache.delete(cache.keys().next().value!);
-  const layer = { picture, dirt };
+  const layer = { picture, dirt: dirtColor(field.scenery ?? { seed: 0 }) };
   cache.set(key, layer);
   return layer;
+}
+
+/**
+ * How far down the sky can be seen in the columns of a field from `first` up to `end`, in pixels of the field: to the
+ * top of the dirt that reaches the bottom of the field in the column where that is lowest. Above it there can be a
+ * hole in the dirt, through which the sky shows; a column whose dirt does not reach the bottom shows it all the way.
+ */
+export function skyDepth(terrain: Terrain, first: number, end: number, height: number) {
+  let depth = 0;
+  for (let x = Math.max(0, first); x < Math.min(terrain.length, end); x++) {
+    const column = terrain[x];
+    const last = column.length - 2;
+    depth = Math.max(depth, last >= 0 && column[last + 1] >= height ? column[last] : height);
+  }
+  return depth;
+}
+
+/** Paints the sky of a round where the field is on a canvas. */
+function paintSky(context: CanvasRenderingContext2D, field: FieldState, { scale, left, top }: Layout) {
+  const fieldWidth = field.width * scale;
+  const fieldHeight = field.height * scale;
+  context.beginPath();
+  context.rect(left, top, fieldWidth, fieldHeight);
+  context.clip();
+  drawScenery(context, left, top, fieldWidth, fieldHeight, field.scenery);
+  // The faint glow that the aurora of a night round gives the sky stands still
+  const aurora = field.scenery?.sky === "stars" ? auroraOf(field.scenery.seed) : null;
+  if (aurora) drawAuroraHaze(context, left, top, fieldWidth, fieldHeight, aurora);
 }
 
 /**
@@ -794,7 +848,8 @@ function drawBackground(
   lit: boolean,
   withSky = true,
   over: HTMLCanvasElement | null = null,
-  span: readonly [number, number] = [0, field.width]
+  span: readonly [number, number] = [0, field.width],
+  part: TilePart = { left: 0, top: 0, right: width, bottom: height }
 ) {
   if (!over) {
     const canvas = document.createElement("canvas");
@@ -805,18 +860,19 @@ function drawBackground(
   }
   // Only the columns, from whole pixels to whole pixels of the canvas, cleared before any clip that is not on whole
   // pixels, so that nothing of what was there is left at their edges
+  // Of them, only what is in `part`: the tile of a close-up has only a part of it drawn (nearTile.ts)
   const [from, to] = [
-    Math.floor(layout.left + span[0] * layout.scale),
-    Math.ceil(layout.left + span[1] * layout.scale)
+    Math.max(part.left, Math.floor(layout.left + span[0] * layout.scale)),
+    Math.min(part.right, Math.ceil(layout.left + span[1] * layout.scale))
   ];
   const context = over.getContext("2d");
-  if (!context || to <= from) return over;
+  if (!context || to <= from || part.bottom <= part.top) return over;
   context.save();
-  context.clearRect(from, 0, to - from, height);
+  context.clearRect(from, part.top, to - from, part.bottom - part.top);
   context.beginPath();
-  context.rect(from, 0, to - from, height);
+  context.rect(from, part.top, to - from, part.bottom - part.top);
   context.clip();
-  paintBackground(context, field, width, height, layout, lit, withSky, span);
+  paintBackground(context, field, width, height, layout, lit, withSky, span, { ...part, left: from, right: to });
   context.restore();
   return over;
 }
@@ -830,7 +886,8 @@ function paintBackground(
   layout: Layout,
   lit: boolean,
   withSky: boolean,
-  [first, end]: readonly [number, number]
+  [first, end]: readonly [number, number],
+  part?: TilePart
 ) {
   const { scale, left, top } = layout;
   const right = left + field.width * scale;
@@ -839,9 +896,27 @@ function paintBackground(
   context.beginPath();
   context.rect(left, top, right - left, bottom - top);
   context.clip();
-  const sky = skyLayer(field, width, height, layout);
-  if (withSky) context.drawImage(sky.picture, 0, 0);
-  const dirt = sky.dirt;
+  // Of the tile of a close-up the sky is painted where the part is drawn, which the canvas is cut to here: a sky as
+  // large as the tile for each place the tile is moved to cost a phone more than all else that a close-up draws when
+  // it moves (issue 504). Of all else, the sky of the canvas is kept (skyLayer)
+  const direct = !!part && !!layout.near;
+  const dirt = direct ? dirtColor(field.scenery ?? { seed: 0 }) : skyLayer(field, width, height, layout).dirt;
+  if (withSky && direct) {
+    // Not where all of these columns are dirt, which hides it: the smooth sky is what costs most to paint without a
+    // graphics chip. Down to a whole pixel under where the top of the dirt can be drawn, so no pixel changes
+    const column = (at: number) => (at - left) / scale;
+    const columns = [Math.floor(column(part.left)) - 2, Math.ceil(column(part.right)) + 2] as const;
+    const under = skyDepth(field.terrain, columns[0], columns[1], field.height) + SURFACE_SMOOTHING;
+    const rows = Math.min(part.bottom, Math.ceil(top + under * scale) + 1) - part.top;
+    if (rows > 0) {
+      context.save();
+      context.beginPath();
+      context.rect(part.left, part.top, part.right - part.left, rows);
+      context.clip();
+      paintSky(context, field, layout);
+      context.restore();
+    }
+  } else if (withSky) context.drawImage(skyLayer(field, width, height, layout).picture, 0, 0);
 
   // The dirt is the picture of the ground of the round where there is dirt, or its flat colour where there is none
   const detail = pictureDetail(layout);
@@ -1071,8 +1146,11 @@ export function skyLine(terrain: Terrain, layout: Layout, depth: number) {
   return line;
 }
 
-/** The sky over the land as a shape to cut light with, kept for its terrain. */
-const openSkies = new WeakMap<Terrain, { key: string; shape: Path2D }>();
+/**
+ * The sky over the land as a shape to cut light with, kept for its terrain: a few, as a phone held upright shows the
+ * field and a close-up of it at the same time, and one shape for both was made anew for each in every frame.
+ */
+const openSkies = new WeakMap<Terrain, Map<string, Path2D>>();
 
 /**
  * The sky over the land of a field down to a depth (in pixels of the field), as a shape in pixels of the canvas
@@ -1080,8 +1158,10 @@ const openSkies = new WeakMap<Terrain, { key: string; shape: Path2D }>();
  */
 export function openSky(terrain: Terrain, layout: Layout, depth: number) {
   const key = `${layout.scale} ${layout.left} ${layout.top} ${depth}`;
-  const made = openSkies.get(terrain);
-  if (made?.key === key) return made.shape;
+  let kept = openSkies.get(terrain);
+  if (!kept) openSkies.set(terrain, (kept = new Map()));
+  const made = kept.get(key);
+  if (made) return made;
   const shape = new Path2D();
   const line = skyLine(terrain, layout, depth);
   const top = Math.floor(layout.top);
@@ -1089,7 +1169,8 @@ export function openSky(terrain: Terrain, layout: Layout, depth: number) {
   for (const { x, y } of line) shape.lineTo(x, y);
   shape.lineTo(line[line.length - 1]?.x ?? 0, top);
   shape.closePath();
-  openSkies.set(terrain, { key, shape });
+  if (kept.size >= 4) kept.delete(kept.keys().next().value!);
+  kept.set(key, shape);
   return shape;
 }
 
@@ -2655,6 +2736,9 @@ export default function Field({
     /** The terrain alone, without the sky, drawn again over the thin clouds behind it, and the top of its highest hill. */
     land: HTMLCanvasElement | null;
     highest: number;
+    /** Of the tile of a close-up: the parts of `picture` and of `land` that are drawn (nearTile.ts), or null when nothing is. */
+    drawn?: TilePart | null;
+    landDrawn?: TilePart | null;
     /** Whether the dirt was lit by its shape (surfaceLight.ts). */
     lit?: boolean;
     /** How much of the fine picture of a material was painted when this was drawn, and when. */
@@ -2830,16 +2914,18 @@ export default function Field({
   // The pictures of the explosions are made before the first shot, and again when another sky or size needs others
   const sky = field.scenery?.sky;
   const sideways = boxed && !!window.matchMedia?.(PHONE_SIDEWAYS)?.matches;
-  const { scale: pixels } = layoutField(field, width, height, sideways);
-  const blastScale = field.scale ?? "normal";
   const near = !!closeUp;
+  // A close-up draws them at its own scale, which is larger than that of the field: it has pictures of its own, so
+  // that they are not made while an explosion is drawn (issue 504)
+  const pixels = closeUp ? closeUp.scale * ratio : layoutField(field, width, height, sideways).scale;
+  const blastScale = field.scale ?? "normal";
   useEffect(() => {
-    // The pictures are made for the scale of the field: those of a close-up would put them out, and it uses them as
-    // they are
-    if (near) return;
     let stop = () => {};
     // A window that is being made larger or smaller settles first
-    const wait = setTimeout(() => (stop = prepareBlasts(blastScale, smokeColor(sky), pixels)), 300);
+    const wait = setTimeout(
+      () => (stop = prepareBlasts(blastScale, smokeColor(sky), pixels, near ? "close-up" : "field")),
+      300
+    );
     return () => {
       clearTimeout(wait);
       stop();
@@ -2878,7 +2964,7 @@ export default function Field({
       const cloudy = hasThinClouds(field.scenery?.sky);
       const smoky = hasBlownSmoke(field.scenery?.sky);
       // The background is drawn again only when the terrain or the size of the window has changed
-      const drawn = background.current;
+      let drawn = background.current;
       // A material is painted finely piece by piece: the background follows it a few times a second
       const fine = field.scenery
         ? materialPicture(field.scenery, field.width, field.height, pictureDetail(layout))
@@ -2888,7 +2974,11 @@ export default function Field({
       // The background of a close-up is drawn on a tile larger than its canvas, which moves under it as the close-up
       // follows a finger or a shot: it is drawn again only when the close-up leaves the tile (issue 380)
       const margin = layout.near ? Math.round(Math.max(width, height) * NEAR_MARGIN) : 0;
-      const same =
+      // Of the tile of a close-up only what the close-up shows is drawn, and all of it only where something is made
+      // of all of it: the specks of the rain of a storm, the snow (nearTile.ts)
+      const whole = field.scenery?.sky === "storm" || snowsIn(field.scenery);
+      // Whether what was drawn is still the background, but for where it is
+      const kept =
         !!drawn &&
         !finer &&
         drawn.width === width + 2 * margin &&
@@ -2896,24 +2986,64 @@ export default function Field({
         drawn.scenery === field.scenery &&
         drawn.of.length === field.terrain.length &&
         drawn.layout.scale === layout.scale &&
-        (layout.near
-          ? within(layout.left - drawn.layout.left, width - drawn.width) &&
-            within(layout.top - drawn.layout.top, height - drawn.height)
-          : drawn.layout.left === layout.left && drawn.layout.top === layout.top) &&
         drawn.lit === lit;
-      if (same && (drawn.of !== field.terrain || drawn.burnt !== field.burnt)) {
+      if (
+        drawn &&
+        kept &&
+        layout.near &&
+        !(
+          within(layout.left - drawn.layout.left, width - drawn.width) &&
+          within(layout.top - drawn.layout.top, height - drawn.height)
+        )
+      ) {
+        // The close-up left its tile: the tile is put under it again, and takes what was drawn on it along (issue
+        // 504). Only what the close-up then shows that was not drawn is drawn, below
+        const [across, down] = [layout.left + margin - drawn.layout.left, layout.top + margin - drawn.layout.top];
+        const still = movedPart(drawn.drawn ?? null, across, down, drawn);
+        const landStill = movedPart(drawn.landDrawn ?? null, across, down, drawn);
+        if (still && drawn.picture) moveDrawn(drawn.picture, across, down);
+        if (landStill && drawn.land) moveDrawn(drawn.land, across, down);
+        drawn = background.current = {
+          ...drawn,
+          layout: { ...layout, left: layout.left + margin, top: layout.top + margin },
+          drawn: still,
+          landDrawn: landStill
+        };
+        // What is made of the background is made anew: the snow by itself, as this is another tile
+        wetted.current = null;
+      }
+      const same =
+        !!drawn && kept && (layout.near || (drawn.layout.left === layout.left && drawn.layout.top === layout.top));
+      if (drawn && same && (drawn.of !== field.terrain || drawn.burnt !== field.burnt)) {
         // Only the columns that changed are drawn anew, with those beside them that the light on the land of a
         // column looks at: a span for each place that changed, and not the land between two of them
+        const was = drawn;
         const spans = changedSpans(
           field.terrain.length,
-          (x) => drawn.of[x] !== field.terrain[x] || drawn.burnt?.[x] !== field.burnt?.[x],
+          (x) => was.of[x] !== field.terrain[x] || was.burnt?.[x] !== field.burnt?.[x],
           2 + (lit ? SURFACE_LIGHT_REACH : 0)
         );
+        const { width: wide, height: high } = drawn;
+        // Of the tile of a close-up, where it is drawn and the close-up shows it now: what is drawn beside that is
+        // let go, and drawn when the close-up comes to it
+        const shown = whole
+          ? { left: 0, top: 0, right: wide, bottom: high }
+          : {
+              left: drawn.layout.left - layout.left,
+              top: drawn.layout.top - layout.top,
+              right: drawn.layout.left - layout.left + width,
+              bottom: drawn.layout.top - layout.top + height
+            };
+        const [part, landPart] = layout.near
+          ? [sharedPart(drawn.drawn ?? null, shown), sharedPart(drawn.landDrawn ?? null, shown)]
+          : [undefined, undefined];
         for (const span of spans) {
-          if (drawn.picture)
-            drawBackground(field, drawn.width, drawn.height, drawn.layout, lit, true, drawn.picture, span);
-          if (drawn.land) drawBackground(field, drawn.width, drawn.height, drawn.layout, lit, false, drawn.land, span);
+          if (drawn.picture && part !== null)
+            drawBackground(field, wide, high, drawn.layout, lit, true, drawn.picture, span, part);
+          if (drawn.land && landPart !== null)
+            drawBackground(field, wide, high, drawn.layout, lit, false, drawn.land, span, landPart);
         }
+        if (layout.near) drawn = { ...drawn, drawn: part ?? null, landDrawn: landPart ?? null };
         // What is made of the background (the specks of rain, the snow) is made anew, as it was when all of it was
         if (spans.length > 0) wetted.current = null;
         background.current = {
@@ -2932,6 +3062,8 @@ export default function Field({
           height: height + 2 * margin,
           picture: null,
           land: null,
+          drawn: null,
+          landDrawn: null,
           highest: Math.min(...field.terrain.map((column) => column[0] ?? field.height)),
           lit,
           painted: fine?.version,
@@ -2941,7 +3073,36 @@ export default function Field({
       // What the background is drawn on, and where the canvas is on it
       const tile = background.current!;
       const [across, down] = [layout.left - tile.layout.left, layout.top - tile.layout.top];
-      if (cloudy && !tile.land) tile.land = drawBackground(field, tile.width, tile.height, tile.layout, lit, false);
+      /** Draws what is not yet drawn of a part of the land alone on the tile of a close-up. */
+      const landOf = (need: TilePart) => {
+        const land = (tile.land ??= Object.assign(document.createElement("canvas"), {
+          width: tile.width,
+          height: tile.height
+        }));
+        const { drawn: reached, parts } = partsToDraw(tile.landDrawn ?? null, need, tile, NEAR_AHEAD, NEAR_BESIDE);
+        for (const part of parts) drawTilePart(land, field, tile, lit, false, part);
+        tile.landDrawn = reached;
+        return land;
+      };
+      const all = { left: 0, top: 0, right: tile.width, bottom: tile.height };
+      /**
+       * The background of the tile of a close-up, with what the close-up shows of it drawn, or all of it. Asked for
+       * where it is drawn or something is made of it, as that of the field is: while it snows, it is the land alone
+       * that is used.
+       */
+      const nearPicture = () => {
+        const need = whole ? all : { left: -across, top: -down, right: width - across, bottom: height - down };
+        const before = tile.picture ? (tile.drawn ?? null) : null;
+        const { drawn: reached, parts } = partsToDraw(before, need, tile, NEAR_AHEAD, NEAR_BESIDE);
+        tile.picture ??= Object.assign(document.createElement("canvas"), { width: tile.width, height: tile.height });
+        for (const part of parts) drawTilePart(tile.picture, field, tile, lit, true, part);
+        tile.drawn = reached;
+        // The specks of the rain that were drawn on it are drawn anew
+        if (parts.length > 0) wetted.current = null;
+        return tile.picture;
+      };
+      if (!layout.near && cloudy && !tile.land)
+        tile.land = drawBackground(field, tile.width, tile.height, tile.layout, lit, false);
 
       const now = performance.now();
       const soft = !!still?.matches;
@@ -2960,8 +3121,14 @@ export default function Field({
       const snowing = snow?.(0);
       // In the rain of a storm, drops tint the top of the dirt bluish here and there, fading: the background with
       // the specks on it, of which a strip is drawn anew in each tick of their clock
-      const both = () => (tile.picture ??= drawBackground(field, tile.width, tile.height, tile.layout, lit, true));
-      const landAlone = () => (tile.land ??= drawBackground(field, tile.width, tile.height, tile.layout, lit, false));
+      const both = () =>
+        layout.near
+          ? nearPicture()
+          : (tile.picture ??= drawBackground(field, tile.width, tile.height, tile.layout, lit, true));
+      const landAlone = () =>
+        layout.near
+          ? landOf(all)
+          : (tile.land ??= drawBackground(field, tile.width, tile.height, tile.layout, lit, false));
       let ground: HTMLCanvasElement | null = null;
       if (field.scenery?.sky === "storm" && !snow) {
         const { seed } = field.scenery;
@@ -2996,7 +3163,8 @@ export default function Field({
       context.setTransform(1, 0, 0, 1, 0, 0);
       context.clearRect(0, 0, width, height);
       context.drawImage(ground ?? both(), across, down);
-      const land = tile.land;
+      // Of the tile of a close-up, the land alone is drawn where it is laid over the clouds, below
+      const land = layout.near && cloudy ? (tile.land ?? landOf({ left: 0, top: 0, right: 0, bottom: 0 })) : tile.land;
       // The fair weather clouds are gone when those that bring snow are there
       const fair = snowing ? Math.max(0, 1 - snowing.cover * 2.5) : 1;
       // A small rain cloud now and then in some rounds on a day sky, and its rainbow
@@ -3029,6 +3197,8 @@ export default function Field({
         // Between the top of the highest hill and the bottom of the clouds
         const from = Math.max(0, Math.floor(layout.top + background.current!.highest * layout.scale) - 1);
         const to = Math.min(height, Math.ceil(layout.top + reach * layout.scale) + 1);
+        if (to > from && layout.near)
+          landOf({ left: -across, top: from - down, right: width - across, bottom: to - down });
         if (to > from) context.drawImage(land, -across, from - down, width, to - from, 0, from, width, to - from);
       }
       context.save();

@@ -76,18 +76,31 @@ export function picturesFor(balls: { kind: FireKind; radius: number }[], smoke: 
 }
 
 /**
+ * The pictures that each view of the field has asked for, by the view: a phone held upright shows the field twice, the
+ * whole of it and a close-up at a larger scale, and each draws its explosions from pictures of its own size.
+ */
+const asked = new Map<string, Set<string>>();
+
+/**
  * Makes the pictures of the explosions that can come, in a worker, so that the first explosion does not wait for them
- * and the game does not stop while they are made. Those of another sky or size are let go. Returns what stops it.
- * Without a worker each picture is made when it is first drawn.
+ * and the game does not stop while they are made. Those of another sky or size are let go, unless another view asked
+ * for them. Returns what stops it. Without a worker each picture is made when it is first drawn.
  *
  * @param scale Pixels of the screen for a pixel of the field: how fine the pictures have to be.
+ * @param view Which view of the field they are for. Each view keeps what it asked for last, until it stops.
  */
-export function prepareFilms(balls: { kind: FireKind; radius: number }[], smoke: Rgb, scale: number) {
+export function prepareFilms(balls: { kind: FireKind; radius: number }[], smoke: Rgb, scale: number, view = "field") {
   const wanted = picturesFor(balls, smoke, scale);
-  const keys = new Set(wanted.map(keyOf));
-  for (const key of films.keys()) if (!keys.has(key)) films.delete(key);
+  asked.set(view, new Set(wanted.map(keyOf)));
+  for (const key of films.keys()) if (![...asked.values()].some((keys) => keys.has(key))) films.delete(key);
   const missing = wanted.filter((picture) => !films.has(keyOf(picture)));
-  if (missing.length === 0 || typeof Worker === "undefined") return () => {};
+  let stopWorker = () => {};
+  // A view that stops no longer keeps its pictures from being let go
+  const stop = () => {
+    stopWorker();
+    asked.delete(view);
+  };
+  if (missing.length === 0 || typeof Worker === "undefined") return stop;
   let left = missing.length;
   try {
     const worker = new Worker(new URL("./film.worker.ts", import.meta.url), { type: "module" });
@@ -98,10 +111,11 @@ export function prepareFilms(balls: { kind: FireKind; radius: number }[], smoke:
     };
     worker.onerror = () => worker.terminate();
     worker.postMessage(missing);
-    return () => worker.terminate();
+    stopWorker = () => worker.terminate();
   } catch {
-    return () => {};
+    // Without a worker the pictures are made when they are drawn
   }
+  return stop;
 }
 
 // A ball of fire
