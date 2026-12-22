@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.155.4 – 2026-12-22
+
+### Fixed
+
+- Graphics at Auto now change to Performance on a slow TV or phone that draws in jerks when much happens, and on a very slow device that did not change at all before.
+
 ## 0.155.3 – 2026-12-22
 
 ### Changed
