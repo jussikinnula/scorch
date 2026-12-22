@@ -181,6 +181,41 @@ describe("the pictures that are made ahead of time", () => {
     expect(workers[3].asked).toHaveLength(FILMS * FRAMES);
   });
 
+  it("are kept for each view of the field: a close-up has those of its own scale beside those of the field", () => {
+    const workers: FakeWorker[] = [];
+    class FakeWorker {
+      asked: Picture[] = [];
+      onmessage: (event: { data: unknown }) => void = () => {};
+      constructor() {
+        workers.push(this);
+      }
+      postMessage(pictures: Picture[]) {
+        this.asked = pictures;
+      }
+      terminate() {}
+    }
+    vi.stubGlobal("Worker", FakeWorker);
+    const balls = [{ kind: "plain" as const, radius: 40 }];
+    const make = (worker: FakeWorker) =>
+      worker.asked.forEach((picture) => worker.onmessage({ data: { picture, pixels: new Uint8ClampedArray(4) } }));
+    // The field of a phone held upright, and its close-up, which is several times as large (issue 504)
+    prepareFilms(balls, SMOKE, 0.5, "field");
+    const stopNear = prepareFilms(balls, SMOKE, 3, "close-up");
+    expect(workers[0].asked.every((picture) => picture.size === FILM_SIZES[0])).toBe(true);
+    expect(workers[1].asked.every((picture) => picture.size === FILM_SIZES[2])).toBe(true);
+    workers.forEach(make);
+    // Neither put out those of the other: nothing is left to make for either
+    prepareFilms(balls, SMOKE, 0.5, "field");
+    prepareFilms(balls, SMOKE, 3, "close-up");
+    expect(workers).toHaveLength(2);
+    // Those of a view that is gone are let go when the other asks again
+    stopNear();
+    prepareFilms(balls, SMOKE, 0.5, "field");
+    prepareFilms(balls, SMOKE, 3, "close-up");
+    expect(workers).toHaveLength(3);
+    expect(workers[2].asked).toHaveLength(FILMS * FRAMES);
+  });
+
   it("are left to be made when they are drawn where there is no worker", () => {
     vi.stubGlobal("Worker", undefined);
     expect(() => prepareFilms([{ kind: "plain", radius: 20 }], SMOKE, 1)()).not.toThrow();

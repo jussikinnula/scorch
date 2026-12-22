@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { drawFlash, Flash, FLASH_REST, FLASH_TIME, flashLevel, followFlash, SOFT_FLASH } from "./nukeFlash";
 import { skyLine } from "./Field";
@@ -95,6 +95,62 @@ describe("the flash of a nuke", () => {
     expect(drawn).toEqual([
       { alpha: flashLevel(45), operation: "lighter" },
       { alpha: flashLevel(45) * SOFT_FLASH, operation: "lighter" }
+    ]);
+  });
+
+  it("has a picture for the field and one for its close-up, as large as its canvas shows (issue 504)", () => {
+    vi.stubGlobal(
+      "Path2D",
+      class {
+        moveTo() {}
+        lineTo() {}
+        closePath() {}
+      }
+    );
+    // What is painted: each canvas made, and how often a light is painted on one
+    const made: { width: number; height: number }[] = [];
+    let painted = 0;
+    const paint = new Proxy({} as Record<string, unknown>, {
+      get: (kept, name: string) =>
+        kept[name] ??
+        ((...values: unknown[]) => {
+          if (name === "createRadialGradient") painted++;
+          void values;
+          return { addColorStop() {} };
+        })
+    });
+    vi.spyOn(document, "createElement").mockImplementation(() => {
+      const canvas = { width: 0, height: 0, getContext: () => paint };
+      made.push(canvas);
+      return canvas as unknown as HTMLCanvasElement;
+    });
+    onTestFinished(() => void vi.restoreAllMocks());
+    const on = (width: number, height: number) =>
+      ({
+        canvas: { width, height },
+        globalAlpha: 1,
+        globalCompositeOperation: "source-over",
+        setTransform() {},
+        save() {},
+        restore() {},
+        drawImage() {}
+      }) as unknown as CanvasRenderingContext2D;
+    const terrain = Array.from({ length: 1280 }, () => [400, 720]);
+    const field = { width: 1280, height: 720, terrain };
+    const flash: Flash = { at: 0, x: 600, y: 400, radius: 150, strength: 1 };
+    // The field of a phone held upright, and the close-up under it, by turns as the two are drawn in a frame
+    const whole = { scale: 0.6, left: 0, top: 0 };
+    const near = { scale: 2.8, left: -1300, top: -800, near: true };
+    for (let frame = 0; frame < 3; frame++) {
+      drawFlash(on(780, 438), flash, 45 + frame * 16, field, false, whole);
+      drawFlash(on(748, 540), flash, 45 + frame * 16, field, false, near);
+    }
+    // Each is painted once, and neither puts out the other
+    expect(painted).toBe(2);
+    expect(made).toEqual([
+      { width: 768, height: 432, getContext: expect.any(Function) },
+      // Not the 3584 by 2016 pixels of the whole field at the scale of the close-up
+      { width: 748, height: 540, getContext: expect.any(Function) }
     ]);
   });
 

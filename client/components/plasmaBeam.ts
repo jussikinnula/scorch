@@ -300,7 +300,11 @@ export function beamAt(age: number, soft = false) {
 
 /** How far the light of the beam reaches to its sides, in pixels of the field. */
 const SIDE = 56;
-let sideLight: HTMLCanvasElement | null = null;
+/**
+ * Its pictures, by their size: the beams of a few tanks at once, on the field and on the close-up that a phone held
+ * upright shows beside it. With one picture for all, each view made it anew in every frame (issue 504).
+ */
+const sideLights = new Map<string, HTMLCanvasElement>();
 
 /**
  * Draws the light the beam throws on the sky and the land close to it. The picture is as large as it is drawn, laid on
@@ -309,8 +313,11 @@ let sideLight: HTMLCanvasElement | null = null;
 function drawSideLight(context: CanvasRenderingContext2D, x: number, high: number, down: number, level: number) {
   const before = context.getTransform();
   const [wide, tall] = [Math.max(1, Math.round(2 * SIDE * before.a)), Math.max(1, Math.round(high * before.d))];
-  if (!sideLight || sideLight.width !== wide || sideLight.height !== tall) {
+  let sideLight = sideLights.get(`${wide} ${tall}`);
+  if (!sideLight) {
     sideLight = Object.assign(document.createElement("canvas"), { width: wide, height: tall });
+    if (sideLights.size >= 8) sideLights.delete(sideLights.keys().next().value!);
+    sideLights.set(`${wide} ${tall}`, sideLight);
     const paint = sideLight.getContext("2d");
     if (paint) {
       const fade = paint.createLinearGradient(0, 0, wide, 0);

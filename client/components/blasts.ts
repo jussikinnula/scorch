@@ -87,9 +87,10 @@ export function ballsOfFire(scale: ExplosionScale): { kind: FireKind; radius: nu
  *
  * @param smoke The colour of the smoke that explosions leave under this sky.
  * @param pixels Pixels of the screen for a pixel of the field.
+ * @param view Which view of the field they are for: each keeps its own (fire.ts).
  */
-export const prepareBlasts = (scale: ExplosionScale, smoke: Rgb, pixels: number) =>
-  prepareFilms(ballsOfFire(scale), smoke, pixels);
+export const prepareBlasts = (scale: ExplosionScale, smoke: Rgb, pixels: number, view?: string) =>
+  prepareFilms(ballsOfFire(scale), smoke, pixels, view);
 
 /** A number from 0 up to 1 that looks like chance but is always the same for the same numbers. */
 export function hash(...numbers: number[]) {
