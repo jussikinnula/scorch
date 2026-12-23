@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { rgb, STONE_CELL, STONE_KINDS } from "./dirtTexture";
-import { burntPixels, groundPicture, patchPixels, pictureScale, stonesOf } from "./groundPicture";
+import { burntPixels, groundPainted, groundPicture, patchPixels, pictureScale, stonesOf } from "./groundPicture";
+import { pictureOf } from "./picture.worker";
+import { PictureAsked, PictureMade, resetPictureJobs } from "./pictureJobs";
 
 afterEach(() => void vi.restoreAllMocks());
 
@@ -114,5 +116,73 @@ describe("the shadow of burnt dirt", () => {
     const column = (x: number) => Array.from({ length: 10 }, (_, y) => data[(y * 3 + x) * 4 + 3]);
     expect(column(0)).toEqual(new Array(10).fill(0));
     expect(column(1)).toEqual([0, 0, 0, 204, 204, 204, 102, 102, 0, 0]);
+  });
+});
+
+describe("the picture of a mountain (issue 508)", () => {
+  /** A worker that keeps what it is asked for, and makes it when the test says so. */
+  class Beside {
+    static made: Beside[] = [];
+    asked: PictureAsked[] = [];
+    onmessage: ((event: MessageEvent<PictureMade>) => void) | null = null;
+    constructor() {
+      Beside.made.push(this);
+    }
+    postMessage(asked: PictureAsked) {
+      this.asked.push(asked);
+    }
+    answer() {
+      for (const { key, job } of this.asked.splice(0))
+        this.onmessage?.({ data: { key, made: pictureOf(job) } } as MessageEvent<PictureMade>);
+    }
+  }
+  const mountain = { sky: "shaded" as const, ground: "earth" as const, mountain: "snow" as const, seed: 4 };
+
+  it("is in the flat colour of its dirt until its face has been made beside the page, and is then painted once", () => {
+    resetPictureJobs();
+    vi.stubGlobal("Worker", Beside);
+    const calls: string[] = [];
+    const contextOf = () => {
+      const context = {
+        fillStyle: "" as unknown,
+        clearRect: () => calls.push("clear"),
+        createImageData: (width: number, height: number) => ({ data: new Uint8ClampedArray(width * height * 4) }),
+        putImageData: () => undefined,
+        createPattern: () => ({}),
+        createLinearGradient: () => ({ addColorStop: () => undefined }),
+        fillRect: () => calls.push(typeof context.fillStyle === "string" ? `fill ${context.fillStyle}` : "pattern"),
+        drawImage: () => calls.push("draw")
+      };
+      return context;
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(contextOf as never);
+    const before = groundPainted();
+    const picture = groundPicture(mountain, "#c8c8d0", 64, 36, 1);
+    expect(calls[0]).toBe("fill #c8c8d0");
+    expect(calls).not.toContain("draw");
+    // The same picture for the frames that follow, and nothing new to draw until the worker has answered
+    expect(groundPicture(mountain, "#c8c8d0", 64, 36, 1)).toBe(picture);
+    expect(groundPainted()).toBe(before);
+    expect(Beside.made[0].asked).toHaveLength(1);
+
+    calls.length = 0;
+    Beside.made[0].answer();
+    expect(groundPainted()).toBe(before + 1);
+    // Its face spread over it and its relief as a pattern, on a cleared canvas
+    expect(calls.slice(0, 3)).toEqual(["clear", "draw", "pattern"]);
+    expect(groundPainted()).toBe(before + 1);
+    vi.unstubAllGlobals();
+    resetPictureJobs();
+  });
+
+  it("is painted at once where there is no worker", () => {
+    resetPictureJobs();
+    vi.stubGlobal("Worker", undefined);
+    const calls = canvases();
+    const before = groundPainted();
+    groundPicture({ ...mountain, seed: 5 }, "#c8c8d0", 64, 36, 1);
+    expect(calls.slice(0, 2)).toEqual(["draw", "fill"]);
+    expect(groundPainted()).toBe(before);
+    vi.unstubAllGlobals();
   });
 });

@@ -1,8 +1,9 @@
 /**
  * The picture of the ground of a round whose dirt has a material (issue 305, materials.ts), as fine as the screen
  * shows it, in place of that of groundPicture.ts. The light of the sky is laid on it where it is drawn (Field.tsx). A
- * fine picture takes long to paint, so it is painted coarsely at once, which is quick, and then finely piece by
- * piece between the frames, a few milliseconds at a time, so that the start of a round does not stutter.
+ * fine picture takes long to paint, so it is painted coarsely first, which is quick, and then finely piece by piece:
+ * by workers beside the page, or where there are none on the page, the coarse picture at once and the fine one
+ * between the frames, a few milliseconds at a time, so that the start of a round does not stutter.
  */
 import type { Scenery } from "../../shared/protocol";
 import { MATERIALS } from "./materialDirt";
@@ -16,6 +17,8 @@ export interface GroundPicture {
   version: number;
   done: boolean;
   dropped: boolean;
+  /** Whether the whole ground is on it, at least coarsely: until then it is in the flat colour of the dirt. */
+  whole: boolean;
 }
 
 /** How many points of the picture a pixel of the field is painted with at most, each way. */
@@ -141,7 +144,7 @@ export function materialPicture(
   canvas.height = height;
   const context = canvas.getContext("2d");
   if (!context) return null;
-  const picture: GroundPicture = { canvas, version: 0, done: false, dropped: false };
+  const picture: GroundPicture = { canvas, version: 0, done: false, dropped: false, whole: true };
   const paint = (at: number, left: number, top: number, wide: number, high: number) =>
     new ImageData(
       materialPixels(material, base, scenery.seed, fieldWidth, fieldHeight, at, left, top, wide, high) as never,
@@ -158,9 +161,28 @@ export function materialPicture(
     const small = document.createElement("canvas");
     small.width = Math.ceil(width / coarser);
     small.height = Math.ceil(height / coarser);
-    small.getContext("2d")?.putImageData(paint(detail / coarser, 0, 0, small.width, small.height), 0, 0);
-    context.imageSmoothingQuality = "high";
-    context.drawImage(small, 0, 0, small.width * coarser, small.height * coarser);
+    /** The fine pieces that were painted before the coarse picture came, which it must not cover. */
+    const fine: [number, number, number, number][] = [];
+    const coarse = (pixels: ImageData) => {
+      small.getContext("2d")?.putImageData(pixels, 0, 0);
+      context.save();
+      context.beginPath();
+      context.rect(0, 0, width, height);
+      for (const piece of fine) context.rect(...piece);
+      context.clip("evenodd");
+      context.imageSmoothingQuality = "high";
+      context.drawImage(small, 0, 0, small.width * coarser, small.height * coarser);
+      context.restore();
+    };
+    // Where there are workers the coarse picture is made by one too, as the first of what they paint: on a TV it
+    // was a quarter of the first frame of a round (issue 508). The ground is in the flat colour of its dirt until
+    // it comes
+    const beside = !!workersOf();
+    if (beside) {
+      context.fillStyle = found.color;
+      context.fillRect(0, 0, width, height);
+      picture.whole = false;
+    } else coarse(paint(detail / coarser, 0, 0, small.width, small.height));
     // Then finely, piece by piece from the top: by the workers, or where there are none on the page, for a few
     // milliseconds of each frame
     let [left, top] = [0, 0];
@@ -177,8 +199,36 @@ export function materialPicture(
       if (top < height) requestAnimationFrame(onPage);
       else picture.done = true;
     };
-    if (workersOf()) {
+    if (beside) {
       let [pieces, failed] = [0, false];
+      const whole = orders++;
+      painted.set(whole, (pixels) => {
+        if (picture.dropped || picture.done) return;
+        // The workers failed: the page paints the coarse picture, and then the fine one (below)
+        const made =
+          pixels.length === small.width * small.height * 4
+            ? new ImageData(pixels as never, small.width, small.height)
+            : paint(detail / coarser, 0, 0, small.width, small.height);
+        coarse(made);
+        picture.whole = true;
+        picture.version++;
+      });
+      waiting.push({
+        order: {
+          id: whole,
+          color: found.color,
+          base,
+          seed: scenery.seed,
+          fieldWidth,
+          fieldHeight,
+          detail: detail / coarser,
+          left: 0,
+          top: 0,
+          wide: small.width,
+          high: small.height
+        },
+        of: picture
+      });
       for (let y = 0; y < height; y += PIECE_HEIGHT) {
         for (let x = 0; x < width; x += PIECE_WIDTH) {
           const [wide, high] = [Math.min(PIECE_WIDTH, width - x), Math.min(PIECE_HEIGHT, height - y)];
@@ -193,6 +243,7 @@ export function materialPicture(
               return;
             }
             context.putImageData(new ImageData(pixels as never, wide, high), x, y);
+            fine.push([x, y, wide, high]);
             picture.version++;
             if (--pieces === 0) picture.done = true;
           });

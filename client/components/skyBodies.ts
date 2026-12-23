@@ -7,6 +7,7 @@
  */
 import type { FieldState } from "../../shared/protocol";
 import type { Terrain } from "../../shared/sim/terrain";
+import { ordered } from "./pictureJobs";
 
 /** The height of the playing area of the original in 640x480, to which the sizes here are measured. */
 const ORIGINAL_HEIGHT = 440;
@@ -322,7 +323,13 @@ export function drawMoon(
   context.arc(x, y, radius * 1.02, 0, 2 * Math.PI);
   context.fill();
 
-  const { pixels, size } = moonPixels(radius, phase);
+  // The face of the moon takes long to work out: where the sky may wait for it, it is made beside the page, and the
+  // sky has only the glow of the moon until then (issue 508)
+  const made = ordered(`moon ${radius} ${phase.lit} ${phase.waxing}`, { t: "moon", radius, phase }, () =>
+    moonPixels(radius, phase)
+  );
+  if (!made) return;
+  const { pixels, size } = made;
   const picture = document.createElement("canvas");
   picture.width = picture.height = size;
   const drawing = picture.getContext("2d");

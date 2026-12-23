@@ -7,6 +7,7 @@
  * yet only their thickest parts are seen, so they grow out of wisps and do not slide in as a sheet.
  */
 import type { FieldState, Sky } from "../../shared/protocol";
+import { deferred, ordered } from "./pictureJobs";
 import type { SnowWeather } from "./snowfall";
 import { drawWrapped } from "./storm";
 import { wrappedFbm } from "./stormCloud";
@@ -165,7 +166,13 @@ export function drawSnowClouds(
   if (!clouds || clouds.key !== key) {
     const canvas = (width: number, height: number) =>
       Object.assign(document.createElement("canvas"), { width: Math.max(1, width), height: Math.max(1, height) });
-    const shape = snowCloudShape(field.scenery.seed, across);
+    // The shape takes long to work out, so it is made beside the page where it can be: the clouds are in the sky a
+    // few frames after the round begins (issue 508)
+    const seed = field.scenery.seed;
+    const shape = deferred(() =>
+      ordered(`snowCloud ${seed} ${across}`, { t: "snowCloud", seed, across }, () => snowCloudShape(seed, across))
+    );
+    if (!shape) return before;
     const [picture, large] = [canvas(across, SNOW_CLOUD_DEPTH), canvas(wide, high)];
     clouds = { key, shape, picture, large, cover: -1, at: -Infinity, from: 0, coming: true };
   }

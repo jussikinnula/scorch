@@ -260,6 +260,23 @@ On 23 December 2026, the Windows PC of the results of 0.155.0, 0.155.11 against 
 - **The longest frame is as long as it was**, as it is the one painting of the round that is left. On the slowed 4K screen at Balanced it is, in the profile: in `worst` the sky 296 ms (the moon 185, the stars 106), the coarse picture of the ground in its material 257 and the tanks 159; in `snow` the picture of the mountain 581 ms, the shape of the snow clouds 211 and the tanks 149. Each is made once for a round, on the page.
 - `f` of `stats.mjs` was measured from two frames after the field had a canvas, which is before anything is drawn now: it is the end of the last long frame of the start from this on, and the numbers of `f` above this section are by the old way.
 
+## Results of issue 508: the pictures of the start of a round made beside the page
+
+On 24 December 2026, the same PC, the change above against this one, medians of three runs, the numbers as in the table above.
+
+| Screen                  | `plain`                | `aurora`               | `worst`                | `snow`                  |
+| ----------------------- | ---------------------- | ---------------------- | ---------------------- | ----------------------- |
+| `uhd-gpu-4:balanced`    | 667 (551) → 467 (339)  | 1055 (782) → 552 (309) | 1091 (854) → 533 (315) | 1400 (1097) → 618 (327) |
+| `uhd-gpu-4:performance` | 630 (461) → 388 (261)  | 758 (582) → 406 (230)  | 788 (606) → 358 (212)  | 1121 (897) → 467 (255)  |
+| `phone-gpu-4:balanced`  | 667 (539) → 485 (339)  | 861 (618) → 448 (303)  | 903 (630) → 424 (273)  | 1164 (921) → 515 (309)  |
+| `phone-soft-4:balanced` | 1167 (750) → 950 (500) | 867 (750) → 783 (400)  | 767 (767) → 700 (417)  | 1150 (1150) → 600 (467) |
+| `hd-gpu:balanced`       | 400 (261) → 230 (230)  | 564 (394) → 424 (424)  | 576 (418) → 382 (382)  | 661 (455) → 460 (460)   |
+
+- **The moon, the stars, the coarse picture of the ground, the face of a mountain and the shape of the snow clouds are made in a worker** (`client/components/pictureJobs.ts`, `picture.worker.ts`, and the workers of `materialPicture.ts`). The round is drawn at once without them: the sky without the moon and the stars, the ground and the mountain in one colour, no snow clouds. Each is painted when it has come, which is within the first quarter of a second in the pictures taken of the start.
+- **The longest frame is about a third of what it was on the slowed 4K screen**, and it no longer grows with the scene: what is left in it is what every round paints on the page, the tanks among it (75–100 ms for their light). On `hd-gpu`, which is not slowed, the start is one long frame where it was two, and that one is no shorter.
+- A page without workers, and a close-up, make the pictures on the page as before.
+- The build measured is from before a last small change to how the mountain is painted the first time (it is not cleared before it), which takes nothing more.
+
 ## On a real device
 
 The bench does not replace a real phone or TV: play a round there at each quality (System menu, "Graphics") and watch the explosions, the start of a round and a snowstorm.

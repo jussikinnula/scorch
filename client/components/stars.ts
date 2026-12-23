@@ -7,6 +7,7 @@
  * them in less room. They are drawn into the sky layer once for a round and a size of the screen.
  */
 import { createRandom } from "../../shared/sim/random";
+import { ordered } from "./pictureJobs";
 import { hash2 } from "./skyBodies";
 
 /** The height of the playing area of the original in 640x480, to which the density is measured. */
@@ -137,13 +138,26 @@ export function drawStars(
 ) {
   if (typeof document === "undefined" || typeof ImageData === "undefined") return;
   const [wide, high] = [Math.max(1, Math.round(width)), Math.max(1, Math.round(height))];
+  const [columns, size] = [(width / height) * ORIGINAL_HEIGHT, starSize(high, ratio)];
+  // As large as the sky, so it takes long: where the sky may wait for it, it is made beside the page, and the sky is
+  // dark without stars until then (issue 508)
+  const pixels = ordered(
+    `stars ${seed} ${columns} ${wide} ${high} ${size}`,
+    { t: "stars", seed, columns, width: wide, height: high, size },
+    () => starPixels(starsOf(seed, columns), wide, high, size),
+    false
+  );
+  if (!pixels) {
+    context.fillStyle = `rgb(${NIGHT.join(", ")})`;
+    context.fillRect(Math.round(left), Math.round(top), wide, high);
+    return;
+  }
   const canvas = document.createElement("canvas");
   canvas.width = wide;
   canvas.height = high;
   const picture = canvas.getContext("2d");
   if (!picture) return;
-  const stars = starsOf(seed, (width / height) * ORIGINAL_HEIGHT);
-  picture.putImageData(new ImageData(starPixels(stars, wide, high, starSize(high, ratio)), wide, high), 0, 0);
+  picture.putImageData(new ImageData(pixels as never, wide, high), 0, 0);
   // At whole pixels, so that the fine points are not smeared between two
   context.drawImage(canvas, Math.round(left), Math.round(top));
 }
