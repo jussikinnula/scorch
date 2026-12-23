@@ -19,6 +19,7 @@ import {
   stonePixels
 } from "./dirtTexture";
 import { icePicture, mountainFace, mountainRelief } from "./mountainPicture";
+import { deferred, ordered, picturesArrived, picturesMissed } from "./pictureJobs";
 import { lightUp } from "./skyLight";
 
 /** How strong the patches of the grass and the moss are: stronger than those of dirt, as they hide that their tile repeats. */
@@ -100,6 +101,27 @@ export const pictureScale = (fieldWidth: number, fieldHeight: number, scale: num
 
 /** The pictures that were made, by their round and size: a picture is made once for a round and a size of the screen. */
 const pictures = new Map<string, HTMLCanvasElement>();
+/**
+ * The pictures of mountains that are in the flat colour of their dirt until the face of the mountain has been made
+ * beside the page (pictureJobs.ts), each with how to paint it and how many pictures had come when it was tried.
+ */
+const unfinished = new Map<HTMLCanvasElement, { paint: () => boolean; arrived: number }>();
+let painted = 0;
+
+/**
+ * How many times a picture of the ground was painted after it was first given: what has drawn one draws it again
+ * when this grows. It also paints those whose mountain has come since.
+ */
+export function groundPainted() {
+  for (const [canvas, waits] of unfinished) {
+    if (waits.arrived === picturesArrived()) continue;
+    waits.arrived = picturesArrived();
+    if (!waits.paint()) continue;
+    unfinished.delete(canvas);
+    painted++;
+  }
+  return painted;
+}
 
 /**
  * The picture of the ground of a round for a field of a size in its pixels, drawn at `scale` pixels of the screen to
@@ -146,8 +168,41 @@ export function groundPicture(
     if (picture) context.drawImage(picture, 0, 0, picture.width * fine, picture.height * fine);
   } else if (mountain) {
     const [columns, rows] = [Math.ceil(fieldWidth / ORIGINAL_SCALE) + 1, Math.ceil(fieldHeight / ORIGINAL_SCALE) + 1];
-    spread(mountainFace(mountain, seed, columns, rows), ORIGINAL_SCALE);
-    repeat(mountainRelief(seed, fine, wide, high));
+    // The face and the relief of a mountain take long to work out, more than all else of the first frame of a round
+    // on a TV (issue 508): they are made beside the page where they can be, and the ground is in the flat colour of
+    // its dirt until they have come
+    const paint = (again: boolean) => {
+      const before = picturesMissed();
+      const made = deferred(() =>
+        ordered(
+          `mountain ${key}`,
+          { t: "mountain", kind: mountain, seed, columns, rows, fine, wide, high },
+          () => ({ face: mountainFace(mountain, seed, columns, rows), relief: mountainRelief(seed, fine, wide, high) }),
+          false
+        )
+      );
+      if (!made || picturesMissed() !== before) return false;
+      // Over the flat colour it had while it waited
+      if (again) context.clearRect(0, 0, canvas.width, canvas.height);
+      spread(made.face, ORIGINAL_SCALE);
+      repeat(made.relief);
+      lightUp(context, canvas.width, canvas.height, sky);
+      return true;
+    };
+    if (!paint(false)) {
+      context.fillStyle = color;
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      lightUp(context, canvas.width, canvas.height, sky);
+      unfinished.set(canvas, { paint: () => paint(true), arrived: picturesArrived() });
+    }
+    // Only that of the round before is kept beside it, as below
+    if (pictures.size > 1) {
+      const oldest = pictures.keys().next().value!;
+      unfinished.delete(pictures.get(oldest)!);
+      pictures.delete(oldest);
+    }
+    pictures.set(key, canvas);
+    return canvas;
   } else {
     const palette = dirtPalette(color);
     const grains = dirtTextureOf(color) === "grains";

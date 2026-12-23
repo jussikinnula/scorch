@@ -75,10 +75,11 @@ import {
 } from "./fieldText";
 import { drawStruck, followStruck, Struck } from "./electric";
 import { BEAM_LINGER, drawPlasmaBeam } from "./plasmaBeam";
+import { deferred, picturesArrived, picturesIdle, picturesMissed } from "./pictureJobs";
 import { BEAM_TIME, drawLaser, LASER_LINGER } from "./laserBeam";
 import { drawBolt, drawStorm, showers, StormFollow } from "./storm";
 import { hash } from "./dirtTexture";
-import { drawBurnt, groundPicture, pictureScale } from "./groundPicture";
+import { drawBurnt, groundPainted, groundPicture, pictureScale } from "./groundPicture";
 import { lightUp } from "./skyLight";
 import { SURFACE_LIGHT_REACH, surfaceLight } from "./surfaceLight";
 import { changedSpans } from "./changedSpans";
@@ -727,9 +728,35 @@ function drawMark(context: CanvasRenderingContext2D, point: FieldPoint, now: num
 }
 
 /** The skies that were drawn, by their scenery and where they are on a canvas of a size: the latest few are kept. */
-const skies = new Map<string, { picture: HTMLCanvasElement; dirt: string }>();
+const skies = new Map<string, SkyLayer>();
 /** Those of a close-up, which follows a finger and so needs one for each place: they do not push out those of the field. */
-const nearSkies = new Map<string, { picture: HTMLCanvasElement; dirt: string }>();
+const nearSkies = new Map<string, SkyLayer>();
+/**
+ * A sky that was drawn. One whose moon or stars were still being made beside the page (pictureJobs.ts) has `paint` to
+ * draw it again with them, and how many pictures had come when it was last tried.
+ */
+interface SkyLayer {
+  picture: HTMLCanvasElement;
+  dirt: string;
+  paint?: () => boolean;
+  arrived?: number;
+}
+let skiesDrawnAgain = 0;
+
+/**
+ * How many times a sky was drawn again with a picture that had not been made when the sky was first drawn: what has
+ * drawn a sky draws it again when this grows. It also draws those skies again, once all that was asked for has come.
+ */
+function skiesPainted() {
+  if (!picturesIdle()) return skiesDrawnAgain;
+  for (const layer of skies.values()) {
+    if (!layer.paint || layer.arrived === picturesArrived()) continue;
+    layer.arrived = picturesArrived();
+    if (layer.paint()) delete layer.paint;
+    skiesDrawnAgain++;
+  }
+  return skiesDrawnAgain;
+}
 
 /**
  * How fine the picture of the ground is for a layout. A close-up is not made finer than this: the picture of all the
@@ -795,9 +822,23 @@ function skyLayer(field: FieldState, width: number, height: number, layout: Layo
   picture.width = width;
   picture.height = height;
   const context = picture.getContext("2d");
-  if (context) paintSky(context, field, layout);
+  const layer: SkyLayer = { picture, dirt: dirtColor(field.scenery ?? { seed: 0 }) };
+  // The sky of the field does not wait for its moon and stars, which take long to work out: it is drawn without
+  // them, and again when they have been made beside the page (issue 508). That of a close-up waits, as it is drawn
+  // once for each place of the close-up
+  const paint = () => {
+    if (!context) return true;
+    const before = picturesMissed();
+    context.save();
+    context.clearRect(0, 0, width, height);
+    deferred(() => paintSky(context, field, layout));
+    context.restore();
+    return picturesMissed() === before;
+  };
+  if (layout.near) {
+    if (context) paintSky(context, field, layout);
+  } else if (!paint()) [layer.paint, layer.arrived] = [paint, picturesArrived()];
   if (cache.size > (layout.near ? 1 : 3)) cache.delete(cache.keys().next().value!);
-  const layer = { picture, dirt: dirtColor(field.scenery ?? { seed: 0 }) };
   cache.set(key, layer);
   return layer;
 }
@@ -2749,8 +2790,9 @@ export default function Field({
     landDrawn?: TilePart | null;
     /** Whether the dirt was lit by its shape (surfaceLight.ts). */
     lit?: boolean;
-    /** How much of the fine picture of a material was painted when this was drawn, and when. */
-    painted?: number;
+    /** How much of the pictures of the ground and of the sky was painted when this was drawn, and when. */
+    painted?: string;
+    covered?: boolean;
     at?: number;
   } | null>(null);
   // The background with the blue specks of the rain of a storm on it, and the specks that are seen
@@ -2978,8 +3020,15 @@ export default function Field({
       const fine = field.scenery
         ? materialPicture(field.scenery, field.width, field.height, pictureDetail(layout))
         : null;
+      // The picture of a mountain, the moon and the stars are made beside the page, and come a little after the
+      // round has begun (issue 508): the background is drawn again with each
+      const painted = `${fine?.version ?? 0} ${groundPainted()} ${skiesPainted()}`;
+      // At once when the whole ground has come, which was in the flat colour of its dirt
+      const covered = !fine || fine.whole;
       const finer =
-        !!fine && !!drawn && drawn.painted !== fine.version && (fine.done || performance.now() - (drawn.at ?? 0) > 250);
+        !!drawn &&
+        drawn.painted !== painted &&
+        (!fine || fine.done || covered !== drawn.covered || performance.now() - (drawn.at ?? 0) > 250);
       // The background of a close-up is drawn on a tile larger than its canvas, which moves under it as the close-up
       // follows a finger or a shot: it is drawn again only when the close-up leaves the tile (issue 380)
       const margin = layout.near ? Math.round(Math.max(width, height) * NEAR_MARGIN) : 0;
@@ -3075,7 +3124,8 @@ export default function Field({
           landDrawn: null,
           highest: Math.min(...field.terrain.map((column) => column[0] ?? field.height)),
           lit,
-          painted: fine?.version,
+          painted,
+          covered,
           at: performance.now()
         };
       }
