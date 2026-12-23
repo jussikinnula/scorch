@@ -225,6 +225,25 @@ On 23 December 2026, the Windows PC of the results of 0.155.0, 0.155.8 at Balanc
 - A slowed TV and a slowed fast phone overlap on this machine, so no number tells them apart; and these numbers are higher than those of the Mac that the limit of 20 was chosen from (a fast phone had 3 to 6 there).
 - Not measured: a real TV, and a real game, where a blast is one tank and the shots come more slowly than in a session of the bench. Not changed: the frames of the start of a round count as before, and the minute is that of the clock, so the time in the shop ages the jerks out.
 
+## Results of issue 508: the balls of fire, the aurora and the snowflakes
+
+On 23 December 2026, the Windows PC of the results of 0.155.0, `uhd-gpu-4:balanced`, 0.155.10 against the change. The computer was busy with other work on that day, and the frames a second of the same build differed by a half from one run to the next, so what is certain is the time of the script, from `prof.mjs` (ms in the scene, of builds that are not minified):
+
+| Scene and what is drawn            | 0.155.10 | After |
+| ---------------------------------- | -------- | ----- |
+| "everything at once", all of it    | 8534     | 8018  |
+| – the balls of fire (`fire.ts`)    | 1730     | 1106  |
+| – the aurora                       | 1213     | 977   |
+| "snow, and shots in it", all of it | 6301     | 6054  |
+| – the snowflakes                   | 1771     | 1503  |
+| – the balls of fire                | 911      | 506   |
+
+- **The balls of fire: each pair of pictures is melted in a canvas of its own.** The one canvas they shared was drawn from and painted on again many times in a frame, and the browser copied it each time: drawing the melted pictures took 886 ms of the scene and takes 152. The pixels are the same.
+- **The aurora is painted 30 times a second**, and the same small picture is drawn over the sky in the frames between. Laying it over a 4K sky in every frame is what is left of its time (319 ms of 977).
+- **A half of the far flakes on a 4K canvas** (`largeShare`: all of them up to 1300 px of height, a half from 2000 px). The gain is smaller than the share of the flakes left out, a sixth of the time of the flakes, because the far flakes are the cheapest to draw.
+- **The frames a second, in the runs where other work took under two processors:** "everything at once" 65 to 68 before (three runs) and 79 after (one run); "snow, and shots in it" 44 before and 61 after (one run of each). Too few runs for a number to hold: the direction is that of the profile. The slow phone that draws with the processor (`phone-soft-4`) has the same numbers before and after in every scene, within its noise.
+- **The targets are still not met in "everything at once" and in the shots in snow** at Balanced. There Auto steps down to Performance (issue 513).
+
 ## On a real device
 
 The bench does not replace a real phone or TV: play a round there at each quality (System menu, "Graphics") and watch the explosions, the start of a round and a snowstorm.

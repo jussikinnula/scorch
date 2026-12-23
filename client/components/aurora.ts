@@ -211,6 +211,16 @@ export function columnLight(look: Aurora, band: AuroraBand, x: number, t: number
 }
 
 let canvas: HTMLCanvasElement | null = null;
+/** What the small picture shows now: the aurora of which round, at which step of the clock. */
+let painted = "";
+
+/**
+ * How often the small picture of the aurora is painted anew, in milliseconds. An aurora drifts and pulses over
+ * seconds, and its picture is small and spread soft over the sky, so thirty pictures a second of it are not told
+ * from one for every frame; its some 600 strips in every frame were a sixth of the script of a heavy scene on a slow
+ * large screen (issue 508). Between two of them the picture that is there is spread over the sky again.
+ */
+export const AURORA_STEP = 1000 / 30;
 
 /**
  * Draws the aurora of a round, if it has one, at a time (milliseconds of the clock), in pixels of the field. Its bands are drawn into
@@ -236,6 +246,30 @@ export function drawAurora(
   if (canvas.width !== COLUMNS || canvas.height !== ROWS) [canvas.width, canvas.height] = [COLUMNS, ROWS];
   const small = canvas.getContext("2d");
   if (!small) return;
+  const step = Math.floor(time / AURORA_STEP);
+  const now = `${seed} ${soft} ${step}`;
+  if (painted !== now) {
+    painted = now;
+    paintAurora(small, aurora, seed, step * AURORA_STEP, soft);
+  }
+
+  // The land is in front of it: where a hill reaches up into it, the aurora is cut along the land
+  const depth = AURORA_DEPTH * field.height;
+  context.save();
+  if (landTop(field.terrain, field.height) < depth) {
+    const place = context.getTransform();
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.clip(openSky(field.terrain, layout, depth));
+    context.setTransform(place);
+  }
+  context.globalCompositeOperation = "lighter";
+  context.imageSmoothingEnabled = true;
+  context.drawImage(canvas, 0, 0, field.width, depth);
+  context.restore();
+}
+
+/** Paints the bands of an aurora at a time into its small picture. */
+function paintAurora(small: CanvasRenderingContext2D, aurora: Aurora, seed: number, time: number, soft: boolean) {
   small.setTransform(1, 0, 0, 1, 0, 0);
   small.globalCompositeOperation = "source-over";
   small.clearRect(0, 0, COLUMNS, ROWS);
@@ -277,20 +311,6 @@ export function drawAurora(
   small.fillStyle = fade;
   small.fillRect(0, 0, COLUMNS, ROWS);
   small.globalCompositeOperation = "source-over";
-
-  // The land is in front of it: where a hill reaches up into it, the aurora is cut along the land
-  const depth = AURORA_DEPTH * field.height;
-  context.save();
-  if (landTop(field.terrain, field.height) < depth) {
-    const place = context.getTransform();
-    context.setTransform(1, 0, 0, 1, 0, 0);
-    context.clip(openSky(field.terrain, layout, depth));
-    context.setTransform(place);
-  }
-  context.globalCompositeOperation = "lighter";
-  context.imageSmoothingEnabled = true;
-  context.drawImage(canvas, 0, 0, field.width, depth);
-  context.restore();
 }
 
 /**
