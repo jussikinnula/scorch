@@ -8,7 +8,7 @@ import { execFile } from "node:child_process";
 import fs from "node:fs";
 import process from "node:process";
 
-import { busy, calm, closeSites, open, play } from "./common.mjs";
+import { buildDirs, busy, calm, closeSites, open, play } from "./common.mjs";
 import { SESSIONS } from "./scenes.ts";
 
 const [out, builds, configs, wanted, repeats, extra] = process.argv.slice(2);
@@ -72,7 +72,7 @@ async function run(dir, config, session, rep) {
   return lines;
 }
 
-const dirs = builds.split(",");
+const dirs = buildDirs(builds);
 const total = configs.split(",").length * sessions.length * +repeats * dirs.length;
 let done = 0;
 const started = Date.now();

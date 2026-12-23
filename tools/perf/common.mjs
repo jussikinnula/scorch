@@ -95,6 +95,17 @@ export const site = async (dir) => (sites[dir] ??= await serve(path.resolve(dir)
 export const closeSites = () => Object.values(sites).forEach((one) => one.close());
 
 /**
+ * The folders of a list of builds ("dist-old,dist-new"). A shell expands ~ only at the start of the list, so it is
+ * expanded here for each; a folder that is no build of the bench stops the script before anything is measured.
+ */
+export function buildDirs(list) {
+  const dirs = list.split(",").map((dir) => (dir.startsWith("~/") ? path.join(os.homedir(), dir.slice(2)) : dir));
+  for (const dir of dirs)
+    if (!fs.existsSync(path.join(dir, "bench.html"))) throw new Error(`no build of the bench in ${dir}`);
+  return dirs;
+}
+
+/**
  * A page of the bench of a build on a screen, e.g. "phone-soft-4:performance": the phone with all drawing on the
  * processor, its main thread slowed four times (as a phone is slower than this machine), and the quality of the
  * graphics chosen as the System menu would. Without a quality the page is at the default (Auto).
@@ -110,24 +121,30 @@ export async function open(dir, config, path = "/bench.html", args = []) {
     channel: "chromium",
     args: [...MODES[mode], "--autoplay-policy=no-user-gesture-required", "--mute-audio", ...args]
   });
-  const context = await browser.newContext({
-    viewport: { width, height },
-    deviceScaleFactor: ratio,
-    isMobile: phone,
-    hasTouch: phone
-  });
-  const page = await context.newPage();
-  if (quality) await page.addInitScript((wanted) => localStorage.setItem("scorch.quality", wanted), quality);
-  const errors = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  const cdp = await context.newCDPSession(page);
-  const browserCdp = await browser.newBrowserCDPSession();
-  if (path) {
-    await page.goto((await site(dir)) + path);
-    if (path === "/bench.html") await page.waitForFunction(() => window.open_);
+  // A page that does not open must not leave its browser running: a script that tries again would gather them
+  try {
+    const context = await browser.newContext({
+      viewport: { width, height },
+      deviceScaleFactor: ratio,
+      isMobile: phone,
+      hasTouch: phone
+    });
+    const page = await context.newPage();
+    if (quality) await page.addInitScript((wanted) => localStorage.setItem("scorch.quality", wanted), quality);
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const cdp = await context.newCDPSession(page);
+    const browserCdp = await browser.newBrowserCDPSession();
+    if (path) {
+      await page.goto((await site(dir)) + path);
+      if (path === "/bench.html") await page.waitForFunction(() => window.open_);
+    }
+    if (+cpu > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: +cpu });
+    return { browser, page, cdp, browserCdp, errors, view: phone || screen === "upright" ? "play" : "screen" };
+  } catch (error) {
+    await browser.close();
+    throw error;
   }
-  if (+cpu > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: +cpu });
-  return { browser, page, cdp, browserCdp, errors, view: phone || screen === "upright" ? "play" : "screen" };
 }
 
 /** Plays the scenes of a session on a page, calling `note` around each to measure it. */
