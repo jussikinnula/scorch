@@ -207,6 +207,24 @@ On 22 December 2026, a MacBook with an Apple M5 Max, `main` (0.155.7) and the fi
 - From the bounds the ceiling is about 4000 canvases on a phone held sideways and 4300 upright; the slow climb that is left after round ten (some 3 a round) is the smaller caches filling up to theirs.
 - Not measured: the frame times of the rounds in which `main` lets all go (another measurement ran on the machine), a real phone, and a 4K screen over a long game. The start of a round does not change: nothing is let go between rounds.
 
+## Results of issue 513: the numbers of Auto's rule for bursts
+
+On 23 December 2026, the Windows PC of the results of 0.155.0, 0.155.8 at Balanced, three runs. Auto steps down after so many frames over 50 ms within a minute (`AUTO.stutters` in `client/quality.ts`): this is how many of them a session of the bench has, the start of its round with it, which is about 3 of them on every screen:
+
+| Session | `hd-gpu`, `uhd-gpu` | `phone-gpu-4` | `uhd-gpu-4` | `uhd-gpu-4:performance` | `phone-gpu-4:performance` |
+| ------- | ------------------- | ------------- | ----------- | ----------------------- | ------------------------- |
+| day     | 5–7                 | 10–11         | 12–15       | 8–9                     | 9–11                      |
+| blast   | 6–7                 | 7–9           | 10–18       | 6–9                     | 9                         |
+| worst   | 7–8                 | 11–17         | 15–39       | 7–8                     | 11                        |
+| snow    | 5                   | 8–11          | 10–14       | 4–6                     | 6–7                       |
+| beams   | 4                   | 7–8           | 10–12       | 5–6                     | 6–8                       |
+| diggers | 5–6                 | 13–21         | 22–26       | 8–10                    | 9–10                      |
+
+- **The limit was 20, which a TV no longer reached** once its wrecks and projectiles were made beside the page (issue 508): it stayed at Balanced in 14 sessions of 15. It is 12 now. A fast desktop has 8 at the most, so it never steps down; the slowed 4K screen has 7 to 26, and half of that at Performance.
+- **With 12, played at Auto** (a build of the change, three runs): the slowed 4K screen steps down in "everything at once" and in the hanging dirt in every run, and in one run of three of the day of large weapons; not in `blast`, `snow` or `beams`, where it has 8 to 12 by this count (Auto counts one or two fewer, as it does not judge the first frame after a pause). `hd-gpu` and `uhd-gpu` never step down. The fast phone steps down in "everything at once" and in one run of the hanging dirt, where Performance has fewer jerks for it too.
+- A slowed TV and a slowed fast phone overlap on this machine, so no number tells them apart; and these numbers are higher than those of the Mac that the limit of 20 was chosen from (a fast phone had 3 to 6 there).
+- Not measured: a real TV, and a real game, where a blast is one tank and the shots come more slowly than in a session of the bench. Not changed: the frames of the start of a round count as before, and the minute is that of the clock, so the time in the shop ages the jerks out.
+
 ## On a real device
 
 The bench does not replace a real phone or TV: play a round there at each quality (System menu, "Graphics") and watch the explosions, the start of a round and a snowstorm.

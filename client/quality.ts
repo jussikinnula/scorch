@@ -136,8 +136,12 @@ export const AUTO = {
   slowWindows: 3,
   /** A frame longer than this is a stutter, a jerk that is seen: under 20 frames a second. */
   stutter: 50,
-  /** After so many stutters within `stutterTime` Auto steps down, whatever is between them. */
-  stutters: 20,
+  /**
+   * After so many stutters within `stutterTime` Auto steps down, whatever is between them. Measured (issue 513): a
+   * fast desktop has 8 at the most in a session of the bench, three of them the start of its round, and a 4K screen
+   * with a slowed main thread, a TV, has 7 to 26 in a heavy one, and half of that at Performance.
+   */
+  stutters: 12,
   /** How long a stutter is remembered, in milliseconds. */
   stutterTime: 60000
 };
