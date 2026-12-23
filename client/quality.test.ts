@@ -175,13 +175,38 @@ describe("Auto", () => {
 
   it("steps down on slowness that comes in bursts between fast frames, as a blast on a slow TV (issue 509)", () => {
     const auto = new AutoQuality();
-    // A quiet round at 126 frames a second, and a second and a half at nine now and then
+    // A quiet round at 126 frames a second, and most of a second at nine now and then: seven jerks each time
     let at = frames(auto, 0, 1000 / 126, 10000);
-    at = frames(auto, at, 110, 1500);
+    at = frames(auto, at, 110, 770);
     at = frames(auto, at, 1000 / 126, 15000);
     expect(auto.level).toBe("balanced");
-    at = frames(auto, at, 110, 1500);
+    at = frames(auto, at, 110, 770);
     frames(auto, at, 1000 / 126, 5000);
+    expect(auto.level).toBe("performance");
+  });
+
+  it("stays at Balanced on a fast screen: eight jerks in a session, three of them as its round starts (issue 513)", () => {
+    const auto = new AutoQuality();
+    let at = 0;
+    // The most that a fast desktop had in a session of the bench, every minute for ten minutes
+    for (let k = 0; k < 10; k++) {
+      for (const long of [400, 150, 60]) auto.frame((at += long));
+      at = frames(auto, at, 1000 / 165, 5000);
+      at = frames(auto, at, 60, 60 * 5);
+      at = frames(auto, at, 1000 / 165, 54000);
+    }
+    expect(auto.level).toBe("balanced");
+  });
+
+  it("steps down on a TV in one heavy scene: a dozen jerks within half a minute (issue 513)", () => {
+    const auto = new AutoQuality();
+    let at = frames(auto, 0, 1000 / 126, 5000);
+    for (const long of [600, 150, 60]) auto.frame((at += long));
+    // A jerk every other second between fast frames, as when one large weapon after another goes off
+    for (let k = 0; k < 9; k++) {
+      at = frames(auto, at, 1000 / 126, 2000);
+      auto.frame((at += 70));
+    }
     expect(auto.level).toBe("performance");
   });
 
