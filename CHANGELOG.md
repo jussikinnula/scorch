@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.155.12 – 2026-12-23
+
+### Fixed
+
+- A round starts sooner on the big screen and on a phone: its picture is painted once, where it was painted twice.
+
 ## 0.155.11 – 2026-12-23
 
 ### Changed
