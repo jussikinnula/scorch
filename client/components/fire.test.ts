@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ballTime, drawBlast, lingerOf } from "./blasts";
-import { EMBERS_LINGER, FILM_SIZES, filmOf, filmTime, picturesFor, prepareFilms, WISP_LINGER } from "./fire";
+import { EMBERS_LINGER, FILM_SIZES, filmOf, filmTime, meltInto, picturesFor, prepareFilms, WISP_LINGER } from "./fire";
 import { FILMS, FRAMES, Picture, Rgb } from "./fireFilm";
 
 const at = 1000;
@@ -62,6 +62,18 @@ describe("the explosions of fire (issue 301)", () => {
 
 describe("a picture melted into the next one", () => {
   afterEach(() => vi.unstubAllGlobals());
+
+  it("has a canvas of its own for each ball of a frame, so that none is painted on while it waits to be shown (issue 508)", () => {
+    const frame = Array.from({ length: 32 }, () => meltInto(176));
+    expect(new Set(frame).size).toBe(32);
+    expect(frame.every((canvas) => canvas.width === 176 && canvas.height === 176)).toBe(true);
+    // The next frame uses the same ones again, in the same order: no more are made
+    expect(Array.from({ length: 32 }, () => meltInto(176))).toEqual(frame);
+    // Those of another size are others
+    const large = meltInto(288);
+    expect(large.width).toBe(288);
+    expect(frame).not.toContain(large);
+  });
 
   /** A canvas that keeps how opaque its pixels are, from 0 to 255, as a browser does. */
   class Opacity {

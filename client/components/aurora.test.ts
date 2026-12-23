@@ -133,6 +133,58 @@ describe("the aurora", () => {
     }
   });
 
+  it("is painted anew thirty times a second, and the picture that is there is spread again between (issue 508)", async () => {
+    vi.resetModules();
+    const fresh = await import("./aurora");
+    const seed = Array.from({ length: 100 }, (_, each) => each).find((each) => fresh.auroraOf(each))!;
+    /** A context that counts the pictures drawn on it. */
+    const counter = () => {
+      const known: Record<string, unknown> = {
+        drawn: 0,
+        drawImage: () => void (known.drawn = (known.drawn as number) + 1),
+        getTransform: () => [1, 0, 0, 1, 0, 0],
+        createLinearGradient: () => ({ addColorStop() {} }),
+        createImageData: () => ({ data: new Uint8ClampedArray(4 * 66) })
+      };
+      return new Proxy(known, { get: (kept, name: string) => kept[name] ?? (() => {}) });
+    };
+    const [small, sky] = [counter(), counter()];
+    const canvas = { width: 0, height: 0, getContext: () => small };
+    vi.spyOn(document, "createElement").mockReturnValue(canvas as unknown as HTMLCanvasElement);
+    // No land reaches up into it, so nothing is cut
+    const field = { width: 100, height: 100, terrain: [], scenery: { sky: "stars", seed } } as unknown as FieldState;
+    const layout = { scale: 1, left: 0, top: 0 };
+    const strips = [];
+    const from = 1000 * fresh.AURORA_STEP;
+    for (const time of [
+      from,
+      from + 0.3 * fresh.AURORA_STEP,
+      from + 0.9 * fresh.AURORA_STEP,
+      from + fresh.AURORA_STEP
+    ]) {
+      const before = small.drawn as number;
+      fresh.drawAurora(sky as unknown as CanvasRenderingContext2D, field, time, false, layout);
+      strips.push((small.drawn as number) - before);
+    }
+    // Its strips are drawn in the first frame of a step, and in no other
+    expect(strips[0]).toBeGreaterThan(100);
+    expect(strips.slice(1, 3)).toEqual([0, 0]);
+    expect(strips[3]).toBeGreaterThan(100);
+    // It is in the sky in every frame
+    expect(sky.drawn).toBe(4);
+    // A round with another aurora is not shown the picture of this one
+    const other = Array.from({ length: 200 }, (_, each) => each).find((each) => each !== seed && fresh.auroraOf(each))!;
+    const before = small.drawn as number;
+    fresh.drawAurora(
+      sky as unknown as CanvasRenderingContext2D,
+      { ...field, scenery: { sky: "stars", seed: other } } as unknown as FieldState,
+      from + fresh.AURORA_STEP,
+      false,
+      layout
+    );
+    expect((small.drawn as number) - before).toBeGreaterThan(100);
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();

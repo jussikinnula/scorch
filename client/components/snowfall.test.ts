@@ -7,6 +7,7 @@ import {
   drawFlakes,
   FLAKE_KINDS,
   flakesNow,
+  largeShare,
   showerAt,
   showerOf,
   SHOWER_SLOT,
@@ -170,9 +171,10 @@ describe("the flakes", () => {
     const draw = () =>
       drawFlakes(context as unknown as CanvasRenderingContext2D, field as never, 1000, 3, always(3), 1 / 3, 1, false);
     draw();
-    const kinds = flakesNow(field, 1000, 3, always(3));
+    // A canvas 2160 pixels high: half of the far flakes
+    const kinds = flakesNow(field, 1000, 3, always(3), false, largeShare(720 * 3));
     expect(drawn).toHaveLength(count(kinds));
-    expect(drawn.length).toBeGreaterThan(2000);
+    expect(drawn.length).toBeGreaterThan(1000);
     // In the order of the kinds, the far ones first, each where it is, as clear as its kind and itself
     const flakes = kinds.flatMap((of, k) => of.map((one) => ({ ...one, k })));
     drawn.forEach(({ size, x, y, alpha }, i) => {
@@ -188,6 +190,24 @@ describe("the flakes", () => {
     expect(made).toBeLessThan(80);
     draw();
     expect(pictures).toHaveLength(made);
+  });
+});
+
+describe("the far flakes on a large canvas (issue 508)", () => {
+  it("are all there up to 1300 pixels of the canvas, and half of them on a 4K screen, evenly between", () => {
+    expect([390, 1005, 1300].map(largeShare)).toEqual([1, 1, 1]);
+    expect(largeShare(1341)).toBeGreaterThan(0.95);
+    expect(largeShare(1650)).toBeCloseTo(0.75, 12);
+    expect([2000, 2013, 4031].map(largeShare)).toEqual([0.5, 0.5, 0.5]);
+  });
+
+  it("leaves the nearer flakes as they are: only the far ones are fewer", () => {
+    const [far, middle, near] = flakesNow(field, 1000, 3, always(3));
+    const [fewer, sameMiddle, sameNear] = flakesNow(field, 1000, 3, always(3), false, largeShare(2013));
+    expect(fewer.length / far.length).toBeGreaterThan(0.4);
+    expect(fewer.length / far.length).toBeLessThan(0.6);
+    expect(sameMiddle).toEqual(middle);
+    expect(sameNear).toEqual(near);
   });
 });
 

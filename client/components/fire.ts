@@ -123,7 +123,22 @@ export function prepareFilms(balls: { kind: FireKind; radius: number }[], smoke:
 /** How much of a film a ball shows at its age, from 0 to 1. With less motion asked for: less of it, and not its hottest. */
 export const filmTime = (age: number, soft: boolean) => clamp(soft ? 0.25 + 0.75 * age : age);
 
-let melted: HTMLCanvasElement | null = null;
+/**
+ * The canvases that pictures are melted into, by their size, used in turn. A canvas that is drawn from and then
+ * painted on again in the same frame is copied by the browser each time, which was half the time of a ball on a slow
+ * large screen (issue 508): with one for each ball of a frame, none is painted on before the frame is shown. When a
+ * frame has more balls of a size than this, the oldest is used again, as before.
+ */
+const MELTS = 32;
+const melts = new Map<number, { next: number; canvases: HTMLCanvasElement[] }>();
+
+/** The canvas to melt the next pair of pictures of a size into. */
+export function meltInto(size: number) {
+  let ring = melts.get(size);
+  if (!ring) melts.set(size, (ring = { next: 0, canvases: [] }));
+  ring.next = (ring.next + 1) % MELTS;
+  return (ring.canvases[ring.next] ??= Object.assign(document.createElement("canvas"), { width: size, height: size }));
+}
 
 /**
  * A picture of a film melted into the next one: so much of the one less as there is of the other more, added
@@ -133,8 +148,7 @@ let melted: HTMLCanvasElement | null = null;
  * them, turned and enlarged, takes a phone that draws without a GPU twice the time.
  */
 function melt(first: HTMLCanvasElement, next: HTMLCanvasElement, much: number) {
-  melted ??= document.createElement("canvas");
-  if (melted.width !== first.width) melted.width = melted.height = first.width;
+  const melted = meltInto(first.width);
   const context = melted.getContext("2d");
   if (!context) return first;
   // In whole steps of the opacity of a pixel, so that the two shares of what is solid in both add up to solid

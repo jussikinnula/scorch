@@ -310,6 +310,15 @@ function flakePicture(of: Map<number, HTMLCanvasElement>, light: Light, radius: 
 /** How many of the far flakes are seen on a field so many pixels of the page high: on a phone they would be a mist of dots. */
 export const farShare = (height: number) => clamp(height / 900, 0.4, 1);
 
+/**
+ * How many of the far flakes are drawn on a field so many pixels of the canvas high: all of them up to 1300, and
+ * half on a 4K screen. Each flake is a picture drawn in every frame, some 2500 far ones in a snowstorm, and that
+ * number was a third of the script of a frame on a large screen with a slow processor, a TV (issue 508): the time is
+ * in how many they are, not in what one costs. A large canvas is where they are the smallest part of the look, as
+ * the nearer flakes are larger there too.
+ */
+export const largeShare = (pixels: number) => 1 - 0.5 * clamp((pixels - 1300) / 700);
+
 /** The smallest radius of a flake, in pixels of the page: a smaller one would be lost on a phone. */
 const LEAST = 0.75;
 
@@ -333,8 +342,9 @@ export function drawFlakes(
   if (weather(0).cover <= 0) return;
   const light = FLAKE_LIGHT[field.scenery?.sky ?? "plain"];
   const least = LEAST * dense * pixel;
-  // A lower quality has fewer of the far flakes, which are the most of them; the nearer ones stay (issue 413)
-  const far = farShare(field.height / pixel / dense) * particles;
+  // A lower quality has fewer of the far flakes, which are the most of them, and so has a large canvas; the nearer
+  // ones stay (issues 413 and 508)
+  const far = farShare(field.height / pixel / dense) * largeShare(field.height / pixel) * particles;
   const at = context.getTransform();
   context.save();
   // Each is copied to whole pixels of the screen as it is, neither turned nor scaled, which costs the least
