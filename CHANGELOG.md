@@ -12,6 +12,16 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.155.11 – 2026-12-23
+
+### Changed
+
+- A 4K screen has fewer of the smallest, farthest snowflakes, so that a snowstorm is drawn more smoothly.
+
+### Fixed
+
+- Explosions and the northern lights are drawn more smoothly on a TV or another slow screen when much happens at once.
+
 ## 0.155.10 – 2026-12-23
 
 ### Fixed
