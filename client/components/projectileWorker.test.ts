@@ -158,6 +158,55 @@ describe("the pictures of a projectile, where they can be painted beside the pag
     LONG
   );
 
+  it("are stood in for by a coarse one on a large screen until the worker has made them (issue 508)", async () => {
+    vi.stubGlobal("Worker", Beside);
+    const { drawProjectile, paintShape, roughScale, wayAngle } = await import("./projectiles");
+    // A 4K screen: a pixel of the field is three of the picture
+    const large = { ...view, scale: 4 };
+    expect(roughScale(3)).toBe(1);
+    expect(drawProjectile(context(), missile, flight(0), large)).toBe(true);
+    const [worker] = Beside.all;
+    expect(worker.asked).toEqual([{ key: `${plain}|whole`, weapon: plain, kind: "whole", scale: 3 }]);
+    // The page painted a ninth of the pixels, not the picture in full
+    const full = paintShape(shapeOf(plain)!, 0, 0, 3).values;
+    expect(made).toHaveLength(1);
+    expect(made[0]).toEqual(paintShape(shapeOf(plain)!, 0, 0, 1, 2).values);
+    expect(made[0].length).toBeLessThan(full.length / 4);
+    // The same frame again, and another shot the same way: the stand-in is painted once
+    drawProjectile(context(), { ...missile, id: 2 }, flight(0), large);
+    expect(made).toHaveLength(1);
+
+    await worker.answer();
+    // From then on the pictures are those of the worker, in full
+    drawProjectile(context(), missile, flight(0), large);
+    drawProjectile(context(), missile, flight(wayAngle(9)), large);
+    expect(made).toHaveLength(3);
+    expect(made[1]).toEqual(full);
+    expect(made[2]).toEqual(paintShape(shapeOf(plain)!, wayAngle(9), 0, 3).values);
+    expect(worker.asked).toHaveLength(0);
+  });
+
+  it("are painted in full by the page on a large screen too when the worker fails, or there is none", async () => {
+    vi.stubGlobal("Worker", Beside);
+    const { drawProjectile, paintShape, wayAngle } = await import("./projectiles");
+    const large = { ...view, scale: 4 };
+    drawProjectile(context(), missile, flight(0), large);
+    Beside.all[0].onerror?.();
+    drawProjectile(context(), missile, flight(wayAngle(5)), large);
+    expect(made[1]).toEqual(paintShape(shapeOf(plain)!, wayAngle(5), 0, 3).values);
+    // And the one that was stood in for is painted in full now
+    drawProjectile(context(), missile, flight(0), large);
+    expect(made[2]).toEqual(paintShape(shapeOf(plain)!, 0, 0, 3).values);
+  });
+
+  it("are not stood in for where the pictures are small: the page paints the one it needs", async () => {
+    vi.stubGlobal("Worker", Beside);
+    const { drawProjectile, paintShape, roughScale } = await import("./projectiles");
+    expect(roughScale(1.5)).toBe(1.5);
+    drawProjectile(context(), missile, flight(0), view);
+    expect(made[0]).toEqual(paintShape(shapeOf(plain)!, 0, 0, 1.5).values);
+  });
+
   it("are painted by the page where there is no worker", async () => {
     const { drawProjectile } = await import("./projectiles");
     expect(drawProjectile(context(), missile, flight(0), view)).toBe(true);
