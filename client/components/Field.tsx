@@ -2639,6 +2639,11 @@ export function fallTanks(
 /**
  * The size of what the field is drawn on in pixels of the device, kept up to date: the window, or
  * the place of the canvas on the page when the field is a part of the page.
+ *
+ * `known` tells whether it was measured. A field that is a part of the page has no place to measure when it is first
+ * rendered, and the size of the window stands in for it until its effects have run. Nothing is drawn at that size:
+ * the sky, the ground and the tanks of a round were painted for it and then again for the real one, which made the
+ * first frame of a round on a TV twice as long (issue 508).
  */
 function useCanvasSize(canvas: React.RefObject<HTMLCanvasElement | null>, boxed: boolean, quality: Quality) {
   const measure = () => {
@@ -2648,7 +2653,7 @@ function useCanvasSize(canvas: React.RefObject<HTMLCanvasElement | null>, boxed:
     const height = box ? box.clientHeight || 360 : window.innerHeight;
     // As many pixels as the device has, as far as the quality allows (issue 413)
     const ratio = canvasRatio(window.devicePixelRatio || 1, width, height, quality);
-    return { width: Math.round(width * ratio), height: Math.round(height * ratio), ratio };
+    return { width: Math.round(width * ratio), height: Math.round(height * ratio), ratio, known: !boxed || !!box };
   };
   const [size, setSize] = useState(measure);
 
@@ -2656,7 +2661,10 @@ function useCanvasSize(canvas: React.RefObject<HTMLCanvasElement | null>, boxed:
     const onResize = () =>
       setSize((current) => {
         const next = measure();
-        return next.width === current.width && next.height === current.height && next.ratio === current.ratio
+        return next.width === current.width &&
+          next.height === current.height &&
+          next.ratio === current.ratio &&
+          next.known === current.known
           ? current
           : next;
       });
@@ -2808,7 +2816,7 @@ export default function Field({
   const chosen = useQuality();
   const choice = wanted ?? chosen.choice;
   const quality = wanted ? qualityOf(wanted) : chosen.quality;
-  const { width, height, ratio } = useCanvasSize(canvas, boxed, quality);
+  const { width, height, ratio, known } = useCanvasSize(canvas, boxed, quality);
   // What to draw is kept where the drawing of each frame finds the latest of it
   const scene = useRef({
     field,
@@ -2940,7 +2948,8 @@ export default function Field({
 
   useEffect(() => {
     const context = canvas.current?.getContext("2d");
-    if (!context) return;
+    // Not before the size of the canvas is known (useCanvasSize)
+    if (!context || !known) return;
 
     const landscape = window.matchMedia?.(PHONE_SIDEWAYS);
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)");
@@ -3532,7 +3541,7 @@ export default function Field({
       // The time until a field is drawn again (the shop, another page) is not slowness
       if (!scene.current.closeUp) auto.pause();
     };
-  }, [boxed]);
+  }, [boxed, known]);
 
   return (
     <canvas

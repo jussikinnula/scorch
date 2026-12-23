@@ -26,6 +26,21 @@ function display(ratio: number) {
   };
 }
 
+/** A context that draws nothing, for a field that is only to be seen drawing. */
+function blank() {
+  const pixels = (w: number, h: number) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) });
+  const context: Record<string | symbol, unknown> = {
+    font: "10px",
+    measureText: () => ({ width: 10 }),
+    getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+    createLinearGradient: () => ({ addColorStop: () => {} }),
+    createRadialGradient: () => ({ addColorStop: () => {} }),
+    createImageData: pixels,
+    getImageData: (_x: number, _y: number, w: number, h: number) => pixels(w, h)
+  };
+  return new Proxy(context, { get: (of, name) => (name in of ? of[name] : () => {}) });
+}
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -47,6 +62,37 @@ describe("The canvas of the big screen", () => {
 
     screenOf.change(1.5);
     expect([canvas.width, canvas.height]).toEqual([2880, 1620]);
+  });
+
+  it("is not drawn at the size of the window before its box is measured (issue 508)", () => {
+    // The window of the test is 1024×768, and the box of the field 1920×1000: the field is rendered once before it
+    // has a box to measure, and all that a round paints for a size was painted for that of the window first
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1920);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(1000);
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(blank() as never);
+    onTestFinished(() => void vi.restoreAllMocks());
+    display(1);
+    // A frame asks for the next one when it is drawn: the size of the canvas at each
+    const drawn: number[][] = [];
+    vi.stubGlobal("requestAnimationFrame", () => {
+      const canvas = screen.getByRole("img", { name: "The playing field" }) as HTMLCanvasElement;
+      return drawn.push([canvas.width, canvas.height]);
+    });
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    render(<Field boxed field={createField([1, 2], createRandom(1))} players={[]} />);
+    expect(drawn).toEqual([[1920, 1000]]);
+  });
+
+  it("is drawn at once when it covers the window, which needs no measuring", () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(blank() as never);
+    onTestFinished(() => void vi.restoreAllMocks());
+    display(1);
+    let frames = 0;
+    vi.stubGlobal("requestAnimationFrame", () => ++frames);
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    render(<Field field={createField([1, 2], createRandom(1))} players={[]} />);
+    const canvas = screen.getByRole("img", { name: "The playing field" }) as HTMLCanvasElement;
+    expect([canvas.width, canvas.height, frames]).toEqual([window.innerWidth, window.innerHeight, 1]);
   });
 });
 
@@ -164,7 +210,7 @@ describe("The texts on a small field (#338)", () => {
         quality={quality}
       />
     );
-    // The first frame is drawn before the canvas has its size
+    // What the next frame writes
     texts.clear();
     frame();
     cleanup();

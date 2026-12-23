@@ -31,7 +31,7 @@ A screen is written `<screen>-<gpu|soft>[-<slowdown>][:<quality>]`:
 - The slowdown (`-4`) slows the main thread that many times, as a phone is slower than a desktop. It slows neither the workers nor the GPU process, so a real slow phone is worse than this in what they do.
 - `:performance`, `:balanced` or `:ultra` chooses the quality of the graphics as the System menu would; without it the page is at Auto.
 
-The columns of `stats.mjs`: frames a second over the scene and, in brackets, in its worst second; the time that 95 frames of 100 came within and the longest frame, in ms; and how many frames were longer than 33 ms (a stutter that is seen). For the start of a round, `f` is the time from the field being told to the first frame that shows it. A 60 Hz screen cannot show more than 60 frames a second (the browser of the bench follows the refresh rate of the machine's own screen: on a 165 Hz monitor it draws up to 165), so a scene that holds 60 tells only that there is time to spare: `run.mjs ... headroom` lets the frames run free to see how much.
+The columns of `stats.mjs`: frames a second over the scene and, in brackets, in its worst second; the time that 95 frames of 100 came within and the longest frame, in ms; and how many frames were longer than 33 ms (a stutter that is seen). For the start of a round, `f` is the time from the field being told to the frame that shows it: the end of the last frame of the start that took over 100 ms, as those are the frames that paint the round. A 60 Hz screen cannot show more than 60 frames a second (the browser of the bench follows the refresh rate of the machine's own screen: on a 165 Hz monitor it draws up to 165), so a scene that holds 60 tells only that there is time to spare: `run.mjs ... headroom` lets the frames run free to see how much.
 
 ## How to run it
 
@@ -243,6 +243,22 @@ On 23 December 2026, the Windows PC of the results of 0.155.0, `uhd-gpu-4:balanc
 - **A half of the far flakes on a 4K canvas** (`largeShare`: all of them up to 1300 px of height, a half from 2000 px). The gain is smaller than the share of the flakes left out, a sixth of the time of the flakes, because the far flakes are the cheapest to draw.
 - **The frames a second, in the runs where other work took under two processors:** "everything at once" 65 to 68 before (three runs) and 79 after (one run); "snow, and shots in it" 44 before and 61 after (one run of each). Too few runs for a number to hold: the direction is that of the profile. The slow phone that draws with the processor (`phone-soft-4`) has the same numbers before and after in every scene, within its noise.
 - **The targets are still not met in "everything at once" and in the shots in snow** at Balanced. There Auto steps down to Performance (issue 513).
+
+## Results of issue 508: the start of a round
+
+On 23 December 2026, the Windows PC of the results of 0.155.0, 0.155.11 against the change, medians of three runs. How long the start of a round keeps the page from drawing, in ms: its frames over 100 ms together and, in brackets, the longest of them.
+
+| Screen                  | `plain`                 | `aurora`                | `worst`                 | `snow`                    |
+| ----------------------- | ----------------------- | ----------------------- | ----------------------- | ------------------------- |
+| `uhd-gpu-4:balanced`    | 873 (642) → 758 (642)   | 1370 (921) → 1146 (927) | 1400 (915) → 1121 (903) | 2113 (1210) → 1436 (1170) |
+| `uhd-gpu-4:performance` | 679 (533) → 673 (545)   | 818 (630) → 806 (606)   | 843 (636) → 788 (564)   | 1612 (909) → 1061 (806)   |
+| `phone-gpu-4:balanced`  | 715 (539) → 564 (436)   | 855 (588) → 818 (527)   | 909 (661) → 788 (570)   | 1521 (879) → 1140 (873)   |
+| `phone-soft-4:balanced` | 1550 (783) → 1166 (733) | 1100 (767) → 817 (717)  | 1150 (817) → 850 (733)  | 1983 (1150) → 1133 (1133) |
+| `hd-gpu:balanced`       | 497 (218) → 449 (279)   | 624 (443) → 552 (394)   | 612 (448) → 563 (400)   | 636 (309) → 667 (437)     |
+
+- **A field that is a part of the page was drawn twice at the start**: once at the size of the window, before its place on the page was measured, and then at its real size. The sky, the ground and the tanks of the round were painted for both. Now nothing is drawn before the size is known (`useCanvasSize` in `client/components/Field.tsx`). The big screen and a phone have such a field; where the two sizes were the same, or nearly, as on `hd-gpu`, little was painted twice and little changes.
+- **The longest frame is as long as it was**, as it is the one painting of the round that is left. On the slowed 4K screen at Balanced it is, in the profile: in `worst` the sky 296 ms (the moon 185, the stars 106), the coarse picture of the ground in its material 257 and the tanks 159; in `snow` the picture of the mountain 581 ms, the shape of the snow clouds 211 and the tanks 149. Each is made once for a round, on the page.
+- `f` of `stats.mjs` was measured from two frames after the field had a canvas, which is before anything is drawn now: it is the end of the last long frame of the start from this on, and the numbers of `f` above this section are by the old way.
 
 ## On a real device
 

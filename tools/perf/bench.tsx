@@ -196,7 +196,7 @@ bench.open_ = (config) =>
   });
 bench.cmd = (command) => worker.postMessage(command);
 bench.tanks = () => new Promise((done) => ((asked = done), worker.postMessage({ t: "tanks" } satisfies ToStress)));
-/** Starts the round: from the telling of the field to the first frame that shows it, and the frames and tasks after it. */
+/** Starts the round: from the telling of the field to the frame that shows it, and the frames and tasks after it. */
 bench.begin_ = async (ms: number) => {
   start = {};
   const from = performance.now();
@@ -215,8 +215,12 @@ bench.begin_ = async (ms: number) => {
   const big = made.slice(before).filter(({ canvas }) => (canvas.deref()?.width ?? 0) > 700);
   const field = start.field ?? from;
   start = null;
+  // The field has a canvas a frame or two before it is drawn on (it measures its place first), so the first frame
+  // that shows the round is the end of the last long frame of the start: those are the ones that paint it
+  const times = (record as { t: number[] }).t;
+  const long = times.filter((time, i) => i > 0 && time - times[i - 1] > 100);
   return {
-    first: shown - field,
+    first: long.length ? long[long.length - 1] + from - field : shown - field,
     sharp: big.length ? big[big.length - 1].at - field : 0,
     offset: field - from,
     ...record
