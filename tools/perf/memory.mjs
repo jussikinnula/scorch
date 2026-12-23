@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import process from "node:process";
 
-import { calm, closeSites, open } from "./common.mjs";
+import { buildDirs, calm, closeSites, open } from "./common.mjs";
 
 const [out, builds, config, rounds, which] = process.argv.slice(2);
 const LARGE = [
@@ -33,7 +33,7 @@ const footprint = (pid) => {
   }
 };
 
-for (const dir of builds.split(",")) {
+for (const dir of buildDirs(builds)) {
   await calm();
   const x = await open(dir, config);
   await x.cdp.send("Performance.enable");

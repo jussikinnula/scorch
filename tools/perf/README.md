@@ -61,7 +61,7 @@ Other programs on the machine disturb the numbers. Each run is begun when fewer 
 
 - A 60 Hz screen shows every frame (60 fps, p95 16.7 ms) in a quiet round at every quality, on every screen.
 - In the heavy scenes (ten tanks blow up, Funky Bombs, shots into a snowstorm) a phone slowed four times without its graphics chip stays above 50 fps at Balanced, with a handful of frames over 33 ms at most; "everything at once" is allowed to fall lower.
-- In the same heavy scenes a 4K screen whose main thread is slowed four times, with its graphics chip (`uhd-gpu-4`, a TV), stays above 55 fps at Auto and Balanced, above 45 in its worst second, with three frames over 33 ms at most. Met on the Mac of the results of issue 508 below; not measured there on the Windows PC, whose numbers before were much lower.
+- In the same heavy scenes a 4K screen whose main thread is slowed four times, with its graphics chip (`uhd-gpu-4`, a TV), stays above 55 fps at Auto and Balanced, above 45 in its worst second, with three frames over 33 ms at most. Met on the Mac of the results of issue 508 below, and not on the Windows PC (the results after them): there 8 to 52 frames are over 33 ms at Balanced.
 - The megabytes of the canvases do not grow round after round, and neither does the heap beyond a few MB.
 - The number of canvases alive levels off within some ten rounds, and stays under 4500 however long the game and whatever is fired (`memory.mjs … 30 all`). It never falls by a thousand or more from a round to the next: that would be a cache letting go of all its pictures at once, also of those on the screen.
 
@@ -168,6 +168,23 @@ On 22 December 2026, a MacBook with an Apple M5 Max and a 60 Hz screen, the medi
 - The one frame over 33 ms that is left in each scene, 150–230 ms, is the `AudioContext` of the first sound, as in the results above.
 - Left as it was, as it cannot be made cheaper without changing the look or when a picture first appears: the aurora (`drawAurora`, about 700 ms of the 10 s of "everything at once": some 600 strips drawn into its small picture in every frame), the balls of fire that are melted from two pictures of their film in every frame (`drawFire`, about 1.3 s there), and the start of a round, where the picture of a snow mountain (`groundPicture`, about 700 ms slowed four times), the flames and the first picture of the ground are made on the page.
 - The pictures of the explosions for a 4K screen (308 of them) take the worker about 1.4 s on this Mac; an explosion that comes before they are done has its pictures made on the page (`filmPixels`, about 150 ms in the scenes of the bench, which begin at once). A real round seldom has an explosion that early, but a slow TV needs longer.
+
+## Results of issue 508 on the Windows PC
+
+On 23 December 2026, the Windows PC of the results of 0.155.0 (an NVIDIA GeForce RTX 4060 Ti, Direct3D 11, a 165 Hz screen), the median of three runs, 0.155.6 (before the fix) and 0.155.8 played by turns. The machine was in use: 27 runs were disturbed and played again, and one run of `blast` of 0.155.6 at Balanced was kept though disturbed. fps over the scene (in its worst second) and frames over 33 ms:
+
+| `uhd-gpu-4`                     | Balanced, before | Balanced, after | Performance, before | Performance, after |
+| ------------------------------- | ---------------- | --------------- | ------------------- | ------------------ |
+| blast blow10                    | 85 (10) · 33     | 127 (49) · 10   | 110 (41) · 20       | 128 (83) · 5       |
+| worst all                       | 38 (10) · 78     | 55 (19) · 52    | 65 (37) · 33        | 75 (54) · 10       |
+| snow shots                      | 35 (19) · 59     | 48 (29) · 41    | 57 (41) · 19        | 64 (44) · 13       |
+| dirt riot10                     | 96 (51) · 18     | 126 (66) · 8    | 117 (63) · 15       | 143 (110) · 7      |
+| falls nuke3                     | 116 (45) · 22    | 135 (90) · 14   | 127 (68) · 16       | 130 (98) · 8       |
+| start of a round, longest frame | 0.64–1.19 s      | 0.52–1.12 s     | 0.50–0.91 s         | 0.43–0.82 s        |
+
+- **The fix helps here too, and the target is not met.** The frames over 33 ms fell by a third to two thirds: most where the wrecks were made (`blast blow10`, whose worst second went from 10 to 49 fps), least in "everything at once" and in the shots into a snowstorm, which still have 52 and 41 at Balanced and a worst second of 19 and 29 fps. Those are the scenes of what was left as it was: the aurora, the balls of fire and the snowflakes.
+- **Auto no longer steps down on this screen.** In 0.155.6 Auto was at Performance by the end of the first heavy scene of every session (a canvas 2001 wide). In 0.155.8 it stayed at Balanced in 14 sessions of 15, and stepped down in one run of "everything at once": with the fix a heavy scene has 3 to 12 frames over 50 ms (21 in that one run) where it had 13 to 33, and the rule wants 20 in a minute (issue 513). So the column of Auto is that of Balanced now, where before it was near that of Performance.
+- Not measured: a real TV. The bench slows the main thread only, not the workers that now make the pictures, so a TV whose every core is slow gains less than this.
 
 ## Results of issue 511: the canvases alive over a long game
 
