@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.155.9 – 2026-12-23
+
+### Changed
+
+- Work under the hood: how smoothly a TV draws the heavy scenes was measured on a second computer. Nothing new to see.
+
 ## 0.155.8 – 2026-12-22
 
 ### Fixed
