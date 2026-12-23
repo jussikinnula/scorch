@@ -13,9 +13,10 @@ import {
   lingerOf,
   SHOCK_TIME,
   SMOKE_LINGER,
-  smokeLevel
+  smokeLevel,
+  WRECK_BALL
 } from "./blasts";
-import { FUNKY_WISP_LINGER, WISP_LINGER } from "./fire";
+import { FUNKY_WISP_LINGER, picturesFor, WISP_LINGER } from "./fire";
 import { FUNKY_HUES, REACH } from "./fireFilm";
 
 const at = 1000;
@@ -147,6 +148,27 @@ describe("the looks of the explosions", () => {
     const bombs = ballsOfFire("normal").filter(({ kind }) => kind === "funky");
     expect(Math.min(...bombs.map(({ radius }) => radius))).toBeCloseTo(24);
     expect(Math.max(...bombs.map(({ radius }) => radius))).toBeCloseTo(48);
+  });
+
+  it("makes ready the fire of a tank that blows up, which is smaller than that of any weapon (issue 508)", () => {
+    const smoke: [number, number, number] = [76, 55, 49];
+    const keyOf = ({ kind, size }: { kind: string; size: number }) => `${kind} ${size}`;
+    // On a 4K screen a pixel of the field is some 2.8 of the screen: there the ball of a tank is drawn from smaller
+    // pictures than that of the smallest weapon, and they were made while it was drawn
+    for (const pixels of [0.5, 1, 1.9, 2.8, 4])
+      for (const scale of EXPLOSION_SCALES) {
+        const ready = new Set(picturesFor(ballsOfFire(scale), smoke, pixels).map(keyOf));
+        for (const needed of picturesFor([{ kind: "plain", radius: WRECK_BALL }], smoke, pixels))
+          expect(ready).toContain(keyOf(needed));
+      }
+    // The pictures it is drawn from are those of its size on the screen, as drawFire chooses them
+    const small = picturesFor([{ kind: "plain", radius: WRECK_BALL }], smoke, 2.8)[0].size;
+    const weapons = picturesFor(
+      ballsOfFire("normal").filter(({ radius }) => radius !== WRECK_BALL),
+      smoke,
+      2.8
+    );
+    expect(weapons.every(({ size }) => size > small)).toBe(true);
   });
 
   it("throws a few embers from a plain explosion and a Funky Bomb, and none when less motion is asked for", () => {

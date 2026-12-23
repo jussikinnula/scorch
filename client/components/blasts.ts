@@ -70,9 +70,17 @@ const fireOf = (kind: BlastKind): FireKind | null => (kind === "other" || kind =
 /** How large the balls of a Funky Bomb are, of its radius: the first, and the smallest and the largest of its bombs. */
 const FUNKY_SIZES = [1, 0.6, 1.2];
 
-/** The balls of fire that can come at a Scale: which fire, and how large. */
+/** How large the fire of a tank that blows up is: about the tank itself, so that it is not taken for a weapon. */
+export const WRECK_BALL = 17;
+
+/**
+ * The balls of fire that can come at a Scale: which fire, and how large. That of a tank that blows up is among them:
+ * it is smaller than that of any weapon, so on a large screen its pictures are of a size that no weapon has, and they
+ * were made on the page while the tanks blew up (issue 508).
+ */
 export function ballsOfFire(scale: ExplosionScale): { kind: FireKind; radius: number }[] {
-  return WEAPONS.flatMap((weapon): { kind: FireKind; radius: number }[] => {
+  const wreck: { kind: FireKind; radius: number } = { kind: "plain", radius: WRECK_BALL };
+  const weapons = WEAPONS.flatMap((weapon): { kind: FireKind; radius: number }[] => {
     const radius = blastRadius(weapon) * SCALE_FACTORS[scale];
     const fire = fireOf(blastKind({ weapon: weapon.id, radius }, scale));
     if (!fire) return [];
@@ -80,6 +88,7 @@ export function ballsOfFire(scale: ExplosionScale): { kind: FireKind; radius: nu
     const bombs = FUNKY_SIZES.map((size) => ({ kind: fire, radius: radius * size }));
     return [...bombs, { kind: "nuke", radius: radius * FUNKY_LAST }];
   });
+  return [...weapons, wreck];
 }
 
 /**
