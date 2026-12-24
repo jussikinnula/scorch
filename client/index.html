@@ -1,8 +1,15 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" translate="no">
   <head>
     <base href="%BASE_URL%" />
     <meta charset="UTF-8" />
+    <!--
+      The game is not translated by the browser (translate="no" above, and this for Chrome): a translation replaces
+      the texts of the page with elements of its own, and React, which no longer finds its texts there, stops the
+      whole game when it changes one of them. A translated number or name would also stay as it was while the game
+      goes on. The pages of text beside the game (client/pages) have no React, and can be translated.
+    -->
+    <meta name="google" content="notranslate" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <!-- Opened from the home screen of a phone, the game has the whole screen, without the bars of the browser -->
     <meta name="mobile-web-app-capable" content="yes" />
