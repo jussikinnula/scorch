@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.155.15 – 2026-12-24
+
+### Fixed
+
+- Shots fired at once no longer catch on a TV: this came with 0.155.14 and was left out of its list.
+
 ## 0.155.14 – 2026-12-24
 
 ### Fixed
