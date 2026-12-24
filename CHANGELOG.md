@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.156.0 – 2026-12-24
+
+### Added
+
+- Scorch as an application of its own for Windows and Mac, on the new page Download: it updates itself, plays with everyone in a browser, and single player works in it without a network.
+
 ## 0.155.16 – 2026-12-24
 
 ### Fixed

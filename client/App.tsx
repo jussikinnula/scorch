@@ -11,6 +11,8 @@ import LogoArt from "./components/LogoArt";
 import SoundControls from "./components/SoundControls";
 import VersionLabel from "./components/VersionLabel";
 import ThemeButton from "./components/ThemeButton";
+import { isDesktop } from "./desktop";
+import DesktopUpdate from "./components/DesktopUpdate";
 import { useFullScreenChoice } from "./fullScreen";
 import { usePageTop } from "./hooks/usePageTop";
 import { useRoute } from "./hooks/useRoute";
@@ -113,7 +115,10 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
           The server is being updated. The game continues by itself in a moment.
         </p>
       )}
-      {!solo && api.mismatch === "backend-newer" && (
+      {isDesktop() && (
+        <DesktopUpdate needed={!solo && api.mismatch === "backend-newer"} offered={route.view === "home"} />
+      )}
+      {!solo && api.mismatch === "backend-newer" && !isDesktop() && (
         <p className="app__mismatch" role="alert">
           The game has been updated. Reload the page to continue.{" "}
           <button className="button button--small" onClick={() => window.location.reload()}>

@@ -25,7 +25,7 @@ import { useRoundChange } from "../hooks/useRoundChange";
 import { useWakeLock } from "../hooks/useWakeLock";
 import { formatCode } from "../code";
 import { RESTARTED } from "../notice";
-import { toUrl } from "../routes";
+import { siteHost, toUrl } from "../routes";
 import { trackOf } from "../sound/music";
 import { effects, useMusic } from "../sound/sound";
 
@@ -307,7 +307,7 @@ function Spectator({ api, room, token }: { api: Api; room: string; token: string
             <QrCode value={toUrl({ view: "join", token })} label="QR code for joining the game" />
             <p className="screen__hint">Scan with the camera of your phone to join</p>
             <p className="screen__code">
-              or open {new URL(document.baseURI).host} and join with the code <strong>{formatCode(token)}</strong>
+              or open {siteHost()} and join with the code <strong>{formatCode(token)}</strong>
             </p>
           </>
         )}

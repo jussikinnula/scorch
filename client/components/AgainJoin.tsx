@@ -2,7 +2,7 @@ import React from "react";
 
 import { RoomState } from "../../shared/protocol";
 import { formatCode } from "../code";
-import { toUrl } from "../routes";
+import { siteHost, toUrl } from "../routes";
 import QrCode from "./QrCode";
 
 interface Props {
@@ -22,8 +22,8 @@ export default function AgainJoin({ state, token }: Props) {
     <div className="again-join">
       <QrCode value={toUrl({ view: "join", token })} label="QR code for joining the next game" />
       <p className="again-join__code">
-        New players can join the next game: scan the QR code, or open {new URL(document.baseURI).host} and join with the
-        code <strong>{formatCode(token)}</strong>
+        New players can join the next game: scan the QR code, or open {siteHost()} and join with the code{" "}
+        <strong>{formatCode(token)}</strong>
       </p>
     </div>
   );

@@ -9,6 +9,8 @@ lerna-debug.log*
 
 node_modules
 dev-dist
+# The packages of the application (desktop/)
+desktop/out
 dist
 dist-ssr
 coverage

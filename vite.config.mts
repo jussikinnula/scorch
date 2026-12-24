@@ -116,7 +116,8 @@ export default ({ mode }: { mode: string }) => {
         "**/*.{test,spec}.?(c|m)[jt]s?(x)",
         "../server/**/*.test.ts",
         "../shared/**/*.test.ts",
-        "../tools/**/*.test.mjs"
+        "../tools/**/*.test.mjs",
+        "../desktop/*.test.mjs"
       ],
       setupFiles: fileURLToPath(new URL("./test/setup.ts", import.meta.url)),
       css: false

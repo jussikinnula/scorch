@@ -251,7 +251,7 @@ The difference to sirad-web-app is the `shared` folder. The simulation (`shared/
 
 The frontend is a static site in GitHub Pages, which cannot serve the same page for every path. That is why the view is in the hash of the address: `#/screen/<room>` (the big screen), `#/join/<token>` (where the QR code leads), `#/controller/<room>` (a phone), `#/play/<room>` (an online player) and `#/solo` (single player). All the views are listed in README.md, "Structure".
 
-A search engine does not follow the hash of an address, so to it the game alone is one page with nothing to read. Beside the game the site therefore has pages of text at addresses of their own (**done**): How to play, Weapons, History (Scorched Earth, and how SCORCH follows it) and What's new, with a sitemap. The list of the weapons and the releases are written by the build from the data of the game and from CHANGELOG.md, so that they cannot tell something else than the game (`client/pages`, README.md, "Structure").
+A search engine does not follow the hash of an address, so to it the game alone is one page with nothing to read. Beside the game the site therefore has pages of text at addresses of their own (**done**): How to play, Weapons, History (Scorched Earth, and how SCORCH follows it), What's new and Download (the application for Windows and Mac), with a sitemap. The list of the weapons and the releases are written by the build from the data of the game and from CHANGELOG.md, so that they cannot tell something else than the game (`client/pages`, README.md, "Structure").
 
 ### 4.4 Simulation and synchronisation
 
@@ -439,7 +439,7 @@ The versions are counted from 0.1.0, which is everything made before 4 December 
 
 Still open for 1.0.0, an issue of its own: bringing the documentation up to date (#416). The playable tutorial (#414) is done (see 2.5). The list in GitHub is the one that counts.
 
-After 1.0.0, soon: whether to have a freemium model, with credits and a subscription (#176), and mobile apps, Steam and other platforms (#177).
+After 1.0.0, soon: whether to have a freemium model, with credits and a subscription (#176), and mobile apps, Steam and other platforms (#177). The application for Windows and Mac (#527) is done apart from them: the web game in Electron, released from every merge to `main`, which updates itself so that its protocol stays that of the server (see `README.md`).
 
 ### What to do next
 

@@ -19,7 +19,8 @@ export const PAGES: readonly SitePage[] = [
   { path: "how-to-play", name: "How to play" },
   { path: "weapons", name: "Weapons" },
   { path: "history", name: "History" },
-  { path: "whats-new", name: "What's new" }
+  { path: "whats-new", name: "What's new" },
+  { path: "download", name: "Download" }
 ];
 
 /** What else of the site a search engine is told of: the game itself and the privacy policy. */
