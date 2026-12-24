@@ -165,8 +165,12 @@ interface Picture {
   scale: number;
 }
 
-/** The pixels of a shape turned by an angle: red, green, blue and alpha, and where its point is on them. */
-export function paintShape(shape: Shape, angle: number, phase: number, scale: number) {
+/**
+ * The pixels of a shape turned by an angle: red, green, blue and alpha, and where its point is on them.
+ *
+ * @param fine How many points across a pixel its colour is taken from: more where the pixels are few.
+ */
+export function paintShape(shape: Shape, angle: number, phase: number, scale: number, fine = scale < 2.5 ? 3 : 2) {
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
   const { back, ahead, half } = shape;
   // The corners of the box of the shape, turned, with room for the edge
@@ -176,7 +180,6 @@ export function paintShape(shape: Shape, angle: number, phase: number, scale: nu
   const top = Math.floor((Math.min(...corners.map(([, y]) => y)) - edge) * scale);
   const wide = Math.max(1, Math.ceil((Math.max(...corners.map(([x]) => x)) + edge) * scale) - left);
   const high = Math.max(1, Math.ceil((Math.max(...corners.map(([, y]) => y)) + edge) * scale) - top);
-  const fine = scale < 2.5 ? 3 : 2;
   const values = new Uint8ClampedArray(wide * high * 4);
   const cover = new Float32Array(wide * high);
   const color = new Float64Array(3);
@@ -354,17 +357,38 @@ function pictureOf(
   const way = Math.round((angle / FULL) * WAYS);
   const index = ((way % WAYS) + WAYS) % WAYS;
   const name = pictureKey(key, scale, index, phase);
+  const rest = angle - (way * FULL) / WAYS;
+  // Being painted beside the page and not there yet: a coarse one stands in for it until it is
+  const coarse = roughScale(scale);
+  const all = shapeKey(key, scale);
+  if (painter && coarse < scale && asked.has(all) && !done.has(all) && !pictures.has(name) && !beside.has(name)) {
+    const rough = kept(`rough|${name}`, () => pictured(paintShape(shape, wayAngle(index), phase, coarse, 2), coarse));
+    return { picture: rough, rest };
+  }
   const picture = kept(name, () => {
     // Painted beside the page already, or else now
     const made = beside.get(name);
     beside.delete(name);
     // Painted beside the page once and let go since: the next frame asks for the pictures of the shape again
-    if (!made && done.delete(shapeKey(key, scale))) asked.delete(shapeKey(key, scale));
-    const { values, wide, high, left, top } = made ?? paintShape(shape, wayAngle(index), phase, scale);
-    const canvas = toCanvas(values, wide, high);
-    return canvas && { canvas, x: -left, y: -top, scale };
+    if (!made && done.delete(all)) asked.delete(all);
+    return pictured(made ?? paintShape(shape, wayAngle(index), phase, scale), scale);
   });
-  return { picture, rest: angle - (way * FULL) / WAYS };
+  return { picture, rest };
+}
+
+/**
+ * The size a picture is painted in on the page while the worker paints the real one: a third across, and so a ninth
+ * of the pixels, but no coarser than a pixel of the field. Ten shots fired at once on a 4K screen each needed a picture
+ * in the same frame, before the worker had any, and the page painted them in full (issue 508). It is seen for the few
+ * frames that the worker takes, on what flies. Where a pixel of the field is less than two of the picture it is the
+ * size itself, and the page paints the picture as it is: that would save little and show more.
+ */
+export const roughScale = (scale: number) => (scale < 2 ? scale : Math.max(1, scale / 3));
+
+/** What was painted, as a picture to place. */
+function pictured({ values, wide, high, left, top }: ReturnType<typeof paintShape>, scale: number): Picture | null {
+  const canvas = toCanvas(values, wide, high);
+  return canvas && { canvas, x: -left, y: -top, scale };
 }
 
 /** A round light that fades outwards, in a colour. */

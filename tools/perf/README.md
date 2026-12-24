@@ -277,6 +277,39 @@ On 24 December 2026, the same PC, the change above against this one, medians of 
 - A page without workers, and a close-up, make the pictures on the page as before.
 - The build measured is from before a last small change to how the mountain is painted the first time (it is not cleared before it), which takes nothing more.
 
+## Results of issue 508: the ball of fire of a tank that blows up
+
+On 24 December 2026, the same PC, 0.155.13 against the change, medians of three runs: frames a second (in the worst second) and the frames over 33 ms.
+
+| Screen                  | `blast blow10`                | `worst all`                   |
+| ----------------------- | ----------------------------- | ----------------------------- |
+| `uhd-gpu-4:balanced`    | 110 (30) · 19 → 124 (67) · 10 | 66 (22) · 51 → 75 (34) · 32   |
+| `uhd-gpu-4:performance` | 142 (112) · 4 → 129 (92) · 6  | 94 (41) · 12 → 89 (46) · 12   |
+| `phone-soft-4:balanced` | 40 (26) · 17 → 39 (28) · 18   | 14 (7) · 122 → 14 (7) · 116   |
+| `hd-gpu:balanced`       | 160 (146) · 4 → 160 (148) · 4 | 158 (140) · 6 → 158 (140) · 6 |
+
+- **The pictures of the ball of a tank that blows up were made on the page while it blew up**, on a screen as large as a 4K one. The pictures of the fires are made in a worker when the field is shown, for the balls that the weapons can make (`ballsOfFire` in `client/components/blasts.ts`). The ball of a tank is smaller than that of any weapon, and where a pixel of the field is some 2.8 of the screen it is drawn from pictures of a size that no weapon has there: all 44 of them were made in the frames of the explosions, 240 to 290 ms of the scene in the profile. It is among the balls now.
+- On the other screens the ball of a tank had the size of that of a weapon already, and nothing changes: what differs there is within what the runs differ by (one run of `uhd-gpu-4:performance` was disturbed by other programs).
+- **The targets are still not met at Balanced** in these scenes. What is left of the explosions in the profile of "everything at once": the balls of fire of the shots 700 ms, and the pictures of the projectiles that the page paints before their worker has, 380 ms, as all ten fire in the first frames of the scene.
+- The build compared with is that of the section above, which is 0.155.13 but for the small change told there.
+
+## Results of issue 508: the pictures of the projectiles before their worker has them
+
+On 24 December 2026, the same PC, the change above against this one, `uhd-gpu-4:balanced`, "everything at once" (`worst all`), medians of three runs.
+
+|                                 | Before | After |
+| ------------------------------- | ------ | ----- |
+| Frames a second                 | 64     | 71    |
+| In the worst second             | 23     | 30    |
+| The longest frame, ms           | 255    | 146   |
+| Frames over 33 ms               | 38     | 40    |
+| The pictures of projectiles, ms | 381    | 155   |
+
+- **A projectile is drawn in the frame it is fired in, before its worker has painted anything**, and the page painted its picture in full: ten at once in the first frame of the scene, as when all fire together. A field does not know what a tank will fire before it does, so the pictures cannot be asked for earlier. On a large screen the page now paints a coarse picture to stand in, a third across (`roughScale` in `client/components/projectiles.ts`), and the picture of the worker takes its place when it has come.
+- The last row is from the profile of one run, the others from `stats.mjs`. The frame of the shots is shorter; the number of frames over 33 ms is as it was, as they are the explosions that follow.
+- `phone-soft-4`, `phone-gpu-4` and `hd-gpu`, and the scenes of `falls` on all four, differ by what the runs differ by. Where a pixel of the field is less than two of the picture there is no stand-in.
+- The stand-in was not looked at in pictures: it is there for the frames the worker takes, which was not caught.
+
 ## On a real device
 
 The bench does not replace a real phone or TV: play a round there at each quality (System menu, "Graphics") and watch the explosions, the start of a round and a snowstorm.

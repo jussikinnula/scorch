@@ -12,7 +12,7 @@ import { DEATH_DELAY, explosionTime, STEPS_PER_SECOND } from "../../shared/sim/s
 import { placeOf } from "../sound/stereo";
 import { Allowance } from "../tankPaint";
 import { drawScrap, drawTurret, drawWreck, prepareWreck, turretOf, WRECK_LOOKS, WreckLook } from "../wreckPaint";
-import { blastKind, drawBlast, drawGlow } from "./blasts";
+import { blastKind, drawBlast, drawGlow, WRECK_BALL } from "./blasts";
 import type { Action } from "./Field";
 import { chance, clamp, rise, Rgb } from "./fireFilm";
 import { FLAME_FILMS, FLAME_FRAMES, FLAME_TIME, flamePicture } from "./flameFilm";
@@ -88,8 +88,8 @@ const PATIENCE = 160;
  */
 const EARLY = 300;
 const EARLY_SEEN = 150;
-/** How large the fire of a tank that blows up is: about the tank itself, so that it is not taken for a weapon. */
-const BALL = 17;
+/** How large the fire of a tank that blows up is (blasts.ts, which makes its pictures before they are needed). */
+const BALL = WRECK_BALL;
 const BALL_TIME = explosionTime(BALL);
 /** How fast what flies falls, in pixels a second each second, and how much of its speed it keeps when it bounces. */
 const FALLS = 330;

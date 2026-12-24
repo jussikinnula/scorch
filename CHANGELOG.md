@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.155.14 – 2026-12-24
+
+### Fixed
+
+- Tanks blow up without the picture catching on a TV: the pictures of their ball of fire are made before they are needed.
+
 ## 0.155.13 – 2026-12-24
 
 ### Fixed
