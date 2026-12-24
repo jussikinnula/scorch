@@ -95,6 +95,23 @@ describe("the head of the page", () => {
     expect(manifest.icons.map((icon) => icon.sizes)).toEqual(expect.arrayContaining(["192x192", "512x512"]));
   });
 
+  it("keeps the browser from translating the game, which would take the texts of the page from under React", () => {
+    expect(page.documentElement.getAttribute("translate")).toBe("no");
+    // Chrome asks to translate a page in another language all the same, unless it is told this too
+    expect(meta("google")).toBe("notranslate");
+  });
+
+  it("leaves the pages of text beside the game to be translated: they are not changed after they are shown", () => {
+    for (const path of ["how-to-play", "weapons", "history", "whats-new", "privacy"]) {
+      const text = new DOMParser().parseFromString(
+        readFileSync(resolve(CLIENT, path, "index.html"), "utf8"),
+        "text/html"
+      );
+      expect(text.documentElement.getAttribute("translate"), path).toBeNull();
+      expect(text.querySelector('meta[name="google"]'), path).toBeNull();
+    }
+  });
+
   it("tells AdSense whose the site is, as ads.txt does", () => {
     const account = meta("google-adsense-account");
     expect(account).toMatch(/^ca-pub-\d+$/);
