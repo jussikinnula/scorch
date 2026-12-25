@@ -68,6 +68,13 @@ export const MuteIcon = () => (
   </Icon>
 );
 
+/** Two upright bars: the game is paused. */
+export const PauseIcon = () => (
+  <Icon>
+    <path d="M3.5 2h3v12h-3zM9.5 2h3v12h-3z" fill="currentColor" />
+  </Icon>
+);
+
 /** A door with an arrow out of it. */
 export const LeaveIcon = () => (
   <Icon>

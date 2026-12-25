@@ -1615,6 +1615,11 @@ a.button {
   margin: 0;
 }
 
+/* The room of the menu of the target while no target is asked for: only the bar of a wide window keeps it */
+.guidance__room {
+  display: none;
+}
+
 /* Narrower than the weapon: the lamp of the turn beside them keeps some room */
 .bar .guidance .weapon__select {
   max-width: 8.5rem;
@@ -4339,6 +4344,62 @@ select option,
     max-width: 100%;
   }
 
+  /* Choosing a guidance system and its target changes neither the rows of the bar nor their height, so that the field
+     under it keeps its size: the menu of the target has its room before it is there (GuidanceControl), the menus are
+     one line, cut when the row is full, and the fire button is as wide whatever it says */
+  .online .bar .guidance {
+    flex: 100 1 6rem;
+    min-width: 0;
+    max-width: 13rem;
+  }
+
+  .online .bar .guidance--targeted {
+    flex-basis: 17rem;
+    max-width: 23rem;
+  }
+
+  .online .bar .guidance > .weapon,
+  .online .bar .guidance__room {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .online .bar .guidance > .weapon:first-child {
+    flex-grow: 1.3;
+  }
+
+  .online .bar .guidance .weapon__select {
+    display: block;
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+    padding-inline-start: 0.25rem;
+    /* Text that is too long ends before the arrow: a styled menu has no ellipsis, and would run on under it */
+    overflow: clip;
+    overflow-clip-margin: content-box;
+    font-size: 0.85rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .online .bar .fire {
+    width: 6rem;
+    padding-inline: 0.3rem;
+  }
+
+  .online .bar .fire__label--long {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 1.65rem;
+    /* Its two lines (1.65rem) take the height of the one of the short words (1.125rem) */
+    margin-block: calc((1.125rem - 1.65rem) / 2);
+    font-size: 0.75rem;
+    line-height: 1.1;
+    white-space: normal;
+  }
+
   /* A bar that takes a second row all the same has room for them whole there (useBarWraps) */
   .online .bar[data-wraps] > .bar__status,
   .online .bar[data-wraps] .arms {
@@ -4601,6 +4662,12 @@ select option,
   flex: 1 1 14rem;
   width: auto;
   margin-top: 0;
+}
+
+/* The pause of single player, beside Ready */
+.shop__foot > .pause {
+  flex: none;
+  width: 3.25rem;
 }
 
 /* The parachutes: deployed or passive, and the safety threshold, beside how many there are */
@@ -4907,6 +4974,11 @@ select option,
     margin: 0;
   }
 
+  /* Single player has a seventh, the pause */
+  .controller.online .bar__tools:has(> .pause) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
   .controller.online .bar__tools .sound {
     display: contents;
   }
@@ -4924,6 +4996,10 @@ select option,
   @container (min-width: 14.5rem) {
     .controller.online .bar__tools {
       grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    .controller.online .bar__tools:has(> .pause) {
+      grid-template-columns: repeat(7, minmax(0, 1fr));
     }
 
     /* And the name and the turn fit one row */
@@ -5687,6 +5763,14 @@ select option,
   .view.controller:has(.shop) .shop__foot .shop__ready {
     flex: none;
     min-height: 2.75rem;
+  }
+
+  .view.controller:has(.shop) .shop__foot:has(> .pause) {
+    flex-direction: row;
+  }
+
+  .view.controller:has(.shop) .shop__foot:has(> .pause) .shop__ready {
+    flex: 1;
   }
 }
 
