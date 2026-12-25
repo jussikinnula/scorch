@@ -6,6 +6,7 @@
  * How much has fallen on a place is followed from when the dirt there last changed. A page that comes in later does not
  * know when that was, and sees the older craters bare until the dirt there changes again.
  */
+import { onPicturesLost } from "../lostPictures";
 import type { FieldState, Sky } from "../../shared/protocol";
 import type { Terrain } from "../../shared/sim/terrain";
 import type { SnowWeather } from "./snowfall";
@@ -157,6 +158,7 @@ export function drawNewSnow(
 /** How many steps the snow on a wreck grows in, each a picture of its own. */
 const WRECK_STEPS = 12;
 const caps = new Map<string, HTMLCanvasElement>();
+onPicturesLost(() => caps.clear());
 
 /**
  * Draws the snow on a wreck: white on every edge of it that faces up, as thick as has fallen on it. It is made from the

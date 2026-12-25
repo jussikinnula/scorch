@@ -12,6 +12,7 @@
  * clear in front of a dark cloud and nearly gone where the sky is bright. It is painted once for a round and a size of
  * the screen, finely and dithered so that no steps are seen between its colours, and each frame only copies it.
  */
+import { onPicturesLost } from "../lostPictures";
 import type { Sky } from "../../shared/protocol";
 import { hash } from "./stormCloud";
 
@@ -228,6 +229,7 @@ interface BowPicture {
 const PAINT_MOST = 2;
 
 const pictures = new Map<string, BowPicture | null>();
+onPicturesLost(() => pictures.clear());
 
 /**
  * Paints the bows on two pictures as large as the part of the field they are on: the light they add, on black

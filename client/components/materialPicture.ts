@@ -5,6 +5,7 @@
  * by workers beside the page, or where there are none on the page, the coarse picture at once and the fine one
  * between the frames, a few milliseconds at a time, so that the start of a round does not stutter.
  */
+import { onPicturesLost } from "../lostPictures";
 import type { Scenery } from "../../shared/protocol";
 import { MATERIALS } from "./materialDirt";
 import { materialPixels, rgbOf } from "./materials";
@@ -117,6 +118,11 @@ function hand() {
 
 /** The pictures that were made, by their colour, seed and size: only those of the latest rounds are kept. */
 const pictures = new Map<string, GroundPicture>();
+onPicturesLost(() => {
+  // What the workers still paint of them is not wanted
+  pictures.forEach((picture) => (picture.dropped = true));
+  pictures.clear();
+});
 
 /**
  * The picture of the ground of a round in its material, for a field drawn `scale` pixels of the screen to one of the

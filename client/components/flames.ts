@@ -1,3 +1,4 @@
+import { onPicturesLost } from "../lostPictures";
 import { BURN_TIME } from "../../shared/sim/shots";
 import { groundAt, Terrain } from "../../shared/sim/terrain";
 
@@ -116,6 +117,7 @@ const TONGUE_HEIGHT = 160;
  * places them.
  */
 const tongues = new Map<Palette, HTMLCanvasElement[]>();
+onPicturesLost(() => tongues.clear());
 function tonguePictures(palette: Palette) {
   let made = tongues.get(palette);
   if (made) return made;
@@ -175,6 +177,7 @@ function tonguePictures(palette: Palette) {
 
 /** The picture of the glow of a fire: a soft round light, drawn once for a palette. */
 const glows = new Map<Palette, HTMLCanvasElement>();
+onPicturesLost(() => glows.clear());
 function glowPicture(palette: Palette) {
   let made = glows.get(palette);
   if (made) return made;

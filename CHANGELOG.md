@@ -12,6 +12,19 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.158.0 – 2026-12-25
+
+### Added
+
+- A single player game can be paused on the result between the rounds too, and the standings stay in view.
+
+### Fixed
+
+- The land and the sky come back when the graphics driver of the computer starts again during a round.
+- In the application for Windows and Mac, Esc on the whole screen closes the open menu, and leaves the whole screen only when nothing is open.
+- The System menu fits in a low window: it scrolls, and Close stays in sight.
+- In the application the back button of a mouse no longer ends a game.
+
 ## 0.157.0 – 2026-12-25
 
 ### Added

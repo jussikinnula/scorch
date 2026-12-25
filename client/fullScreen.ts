@@ -1,5 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 
+import { isDesktop } from "./desktop";
+
 /**
  * The whole game on the whole screen: the root of the page goes into full screen, so that it stays so when the
  * view changes between the front page, the lobby, the shop and the field. The views are in the hash of the
@@ -92,6 +94,25 @@ export function leaveFullScreen() {
   );
 }
 
+/** The Keyboard API of Chromium, which gives the page a key that is otherwise the browser's own. */
+type LockingNavigator = Navigator & { keyboard?: { lock?: (keys: string[]) => Promise<void> } };
+
+/**
+ * In the application for Windows and Mac the page gets Esc also on the whole screen, where it otherwise only leaves
+ * the whole screen and the page is told nothing: an open menu stayed open. What Esc then does is told in
+ * useFullScreenChoice. In a browser Esc stays the way out, as its players know it.
+ */
+function takeEscape() {
+  if (!isDesktop() || !isFullScreen()) return;
+  // Without it Esc leaves the whole screen, as in a browser
+  void (navigator as LockingNavigator).keyboard?.lock?.(["Escape"]).catch(() => undefined);
+}
+
+/** Whether Esc closes something of its own at this element: a list that is open, or what is written in a search. */
+const takesEscape = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (!!target.closest("select") || (target instanceof HTMLInputElement && target.type === "search" && !!target.value));
+
 function subscribe(changed: () => void) {
   document.addEventListener("fullscreenchange", changed);
   document.addEventListener("webkitfullscreenchange", changed);
@@ -111,6 +132,8 @@ export function useFullScreen() {
  * is on, and forgets it when the user leaves the whole screen in the way of the browser (Esc, or the back
  * gesture of a phone), which is as much a choice as the switch. A page that is being left, or that is not seen
  * (a phone put away), leaves the whole screen too: that does not change the choice.
+ *
+ * In the application Esc comes to the page (takeEscape): it leaves the whole screen when nothing on the page took it.
  */
 export function useFullScreenChoice() {
   useEffect(() => {
@@ -120,6 +143,7 @@ export function useFullScreenChoice() {
       leaving = true;
     };
     const changed = () => {
+      takeEscape();
       if (!isFullScreen() && !leaving && document.visibilityState !== "hidden") remember(false);
     };
     const gesture = (event: Event) => {
@@ -127,8 +151,20 @@ export function useFullScreenChoice() {
       if (event instanceof KeyboardEvent && event.key === "Escape") return;
       if (wanted() && !isFullScreen() && !isInstalled()) request();
     };
+    // What is open takes Esc by stopping the event or by preventing what it does. The Esc that the B of a game
+    // controller presses (client/padKeys.ts) has no code: it never leaves the whole screen
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || !event.code || event.repeat || !isDesktop() || !isFullScreen()) return;
+      if (takesEscape(event.target)) return;
+      // After everyone who listens has had it
+      setTimeout(() => {
+        if (!event.defaultPrevented) leaveFullScreen();
+      });
+    };
+    takeEscape();
     window.addEventListener("pagehide", left);
     window.addEventListener("beforeunload", left);
+    window.addEventListener("keydown", escape);
     // In the capture, so that a switch that stops the event still counts as the gesture
     document.addEventListener("click", gesture, true);
     document.addEventListener("keydown", gesture, true);
@@ -136,6 +172,7 @@ export function useFullScreenChoice() {
     return () => {
       window.removeEventListener("pagehide", left);
       window.removeEventListener("beforeunload", left);
+      window.removeEventListener("keydown", escape);
       document.removeEventListener("click", gesture, true);
       document.removeEventListener("keydown", gesture, true);
       unsubscribe();

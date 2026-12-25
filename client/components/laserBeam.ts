@@ -12,6 +12,7 @@
  * No shadowBlur: a soft light along a long line costs some phones their frame rate. The glow is a picture painted
  * once for each colour, of a round end and a slice of the middle, and stretched along the beam.
  */
+import { onPicturesLost } from "../lostPictures";
 import type { TankState } from "../../shared/protocol";
 import { TANK_HEIGHT, widthOf } from "../../shared/sim/field";
 import type { Terrain } from "../../shared/sim/terrain";
@@ -158,6 +159,7 @@ export function tanksCrossed(beam: LaserBeam, tanks: readonly TankState[], lengt
 const CAP = 32;
 const ACROSS = 64;
 const glows = new Map<string, HTMLCanvasElement>();
+onPicturesLost(() => glows.clear());
 
 /**
  * A soft light of a colour as a picture: a round end, CAP wide, and a column of its middle after it, which is
@@ -209,6 +211,7 @@ const ROCK_ACROSS = 16;
 /** How many steps of heat the hot rock is painted in: each is painted once. */
 const HEATS = 12;
 const rocks = new Map<number, HTMLCanvasElement>();
+onPicturesLost(() => rocks.clear());
 
 /**
  * The glowing edges of the way through the dirt at a step of heat: hottest next to the core, reaching unevenly into

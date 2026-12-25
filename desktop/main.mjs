@@ -15,7 +15,7 @@ const MAC = process.platform === "darwin";
 const WEB = app.isPackaged ? join(import.meta.dirname, "web") : join(import.meta.dirname, "..", "dist");
 
 /** What the page may use of what a browser asks the player about. */
-const PERMISSIONS = ["fullscreen", "screen-wake-lock", "clipboard-sanitized-write"];
+const PERMISSIONS = ["fullscreen", "keyboardLock", "screen-wake-lock", "clipboard-sanitized-write"];
 
 /** @type {BrowserWindow | null} */
 let window = null;

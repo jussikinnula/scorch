@@ -4,6 +4,7 @@
  * whole field, and the light of the sky on it (skyLight.ts). It is drawn where there is dirt (Field.tsx), and is fixed
  * to the field: it does not move when the dirt is carved or falls.
  */
+import { onPicturesLost } from "../lostPictures";
 import type { Scenery } from "../../shared/protocol";
 import { ORIGINAL_SCALE } from "../../shared/sim/shots";
 import {
@@ -106,6 +107,10 @@ const pictures = new Map<string, HTMLCanvasElement>();
  * beside the page (pictureJobs.ts), each with how to paint it and how many pictures had come when it was tried.
  */
 const unfinished = new Map<HTMLCanvasElement, { paint: () => boolean; arrived: number }>();
+onPicturesLost(() => {
+  pictures.clear();
+  unfinished.clear();
+});
 let painted = 0;
 
 /**

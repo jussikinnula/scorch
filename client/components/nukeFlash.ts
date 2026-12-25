@@ -8,6 +8,7 @@
  * the protocol. It is a single short pulse: the nukes that go off together, such as a tank that a nuke destroys
  * and that blows up as one, give one flash, and no other flash comes for a while after it.
  */
+import { onPicturesLost } from "../lostPictures";
 import type { Terrain } from "../../shared/sim/terrain";
 import { Layout, openSky } from "./Field";
 
@@ -161,7 +162,8 @@ type Painted = { key: string; left: number; top: number; canvas: HTMLCanvasEleme
  * The pictures of a terrain: one for the field and one for its close-up, which a phone held upright shows at the same
  * time. With one picture for both, each put out that of the other in every frame (issue 504).
  */
-const lights = new WeakMap<Terrain, { field?: Painted; near?: Painted }>();
+let lights = new WeakMap<Terrain, { field?: Painted; near?: Painted }>();
+onPicturesLost(() => (lights = new WeakMap()));
 
 /**
  * A picture of the field, painted once for its terrain, its place on the canvas and a key, and then only drawn. Its
