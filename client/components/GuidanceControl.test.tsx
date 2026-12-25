@@ -100,6 +100,24 @@ describe("GuidanceControl", () => {
     }
   });
 
+  it("keeps the room of the target in the bar of a round before a target is asked for, so that the field stays", () => {
+    const room = (props: Partial<React.ComponentProps<typeof GuidanceControl>>) => {
+      const { container } = render(control(props));
+      const found = {
+        kept: container.querySelector(".guidance--targeted") !== null,
+        empty: container.querySelector(".guidance__room") !== null
+      };
+      cleanup();
+      return found;
+    };
+    expect(room({ compact: true })).toEqual({ kept: true, empty: true });
+    expect(room({ compact: true, selected: "heat-guidance" })).toEqual({ kept: true, empty: true });
+    expect(room({ compact: true, selected: "lazy-boy" })).toEqual({ kept: true, empty: false });
+    // Heat Guidance never asks for a target, and the phone of a hotseat game has no field to keep in place
+    expect(room({ compact: true, counts: { "heat-guidance": 6 } })).toEqual({ kept: false, empty: false });
+    expect(room({})).toEqual({ kept: false, empty: false });
+  });
+
   it("is not among the accessories that are used from the inventory", () => {
     render(<GearControl counts={counts} energy={80} shield={0} onUse={() => {}} />);
     expect(screen.queryByRole("button", { name: /Guidance|Lazy Boy/ })).toBeNull();

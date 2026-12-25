@@ -951,6 +951,18 @@ describe("the bar of a round on a wide window (#471)", () => {
     expect(ruleIn(WIDE, ".online .bar .arms__button")).toMatch(/max-width: 100%;/);
   });
 
+  it("takes the same room whether a guidance system and its target are chosen or not, so that the field stays", () => {
+    expect(rule(".guidance__room")).toMatch(/display: none;/);
+    // The menu of the target and the room that is kept for it are as wide
+    for (const selector of [".online .bar .guidance > .weapon", ".online .bar .guidance__room"])
+      expect(ruleIn(WIDE, selector), selector).toMatch(/flex: 1 1 0;/);
+    // One line, whatever is chosen
+    expect(ruleIn(WIDE, ".online .bar .guidance .weapon__select")).toMatch(/white-space: nowrap;/);
+    // "Choose a target" is no wider than "Fire"
+    expect(ruleIn(WIDE, ".online .bar .fire")).toMatch(/width: 6rem;/);
+    expect(ruleIn(WIDE, ".online .bar .fire__label--long")).toMatch(/white-space: normal;/);
+  });
+
   it("still wraps rather than putting anything past the edge (#321), and then has the name and the weapon whole", () => {
     expect(ruleIn(WIDE, ".play--playing .bar")).toMatch(/flex-wrap: wrap;/);
     // useBarWraps marks the bar that takes a second row even with the two cut short
