@@ -33,6 +33,8 @@ var over := false
 ## Whether the game is on a server, which waits for nobody, and whether the connection to it is lost.
 var online := false
 var offline := false
+## Whether the game is only watched: there is the menu, and nothing to play with.
+var watches := false
 ## Whether the rules have told the aim of the tank: before it nothing can be changed.
 var aim_told := false
 var angle := 90
@@ -147,9 +149,14 @@ func _make_bar() -> void:
 	add_child(bar)
 
 
-## A new game: nothing of the last one is left.
-func start(told: Dictionary) -> void:
+## A new game, or one to watch: nothing of the last one is left.
+func start(told: Dictionary, only_watches := false) -> void:
 	hello = told
+	watches = only_watches
+	if watches:
+		self_id = -1
+	for each in parts:
+		parts[each].visible = not watches or each in ["turn", "menu"]
 	room = {}
 	weapons = {}
 	aim_told = false
@@ -510,8 +517,12 @@ func _row(text: String, does: Callable, can := true, id := "") -> Button:
 
 func _menu() -> void:
 	_head("System menu")
-	sheet_list.add_child(Look.label("The others play on while this is open." if online else "The game is paused.", 18, Look.SOFT))
+	sheet_list.add_child(Look.label("The others play on while this is open." if online or watches else "The game is paused.", 18, Look.SOFT))
 	_row("Continue", close)
+	if watches:
+		Settings.rows(sheet_list, _open.bind("menu"))
+		_row("Stop watching", func(): close(); left.emit())
+		return
 	if room.phase == "playing":
 		_row("Retreat from the round", _open.bind("retreat"), can_use() and room.defense == null)
 		if not online or room.host != null and int(room.host) == self_id:
@@ -724,7 +735,10 @@ func _process(delta: float) -> void:
 
 
 func _show_bar() -> void:
-	bar.visible = room.phase == "playing"
+	bar.visible = room.phase == "playing" or watches
+	if watches:
+		parts.turn.text = "Reconnecting…" if offline else ""
+		return
 	if not bar.visible or weapons.is_empty():
 		return
 	var able := can_aim()
@@ -781,7 +795,7 @@ func _turn_text() -> String:
 
 
 func _read_pads() -> void:
-	var listens: bool = room.phase == "playing" and not is_open()
+	var listens: bool = room.phase == "playing" and not is_open() and not watches
 	for device in pads:
 		# What is held while a list is open does nothing, and nothing after it before it is let go
 		for each in Controls.read_pad(func(control): return Controls.pushed(device, control), pads[device], Time.get_ticks_msec()):
@@ -792,8 +806,8 @@ func _read_pads() -> void:
 func _input(event: InputEvent) -> void:
 	if (event is InputEventJoypadButton or event is InputEventJoypadMotion) and not pads.has(event.device):
 		pads[event.device] = {}
-	# The lobby is a page of the menu
-	if not visible or room.is_empty() or room.phase == "lobby":
+	# The lobby is a page of the menu for those who play
+	if not visible or room.is_empty() or (room.phase == "lobby" and not watches):
 		return
 	if event is InputEventKey and event.keycode == KEY_PAUSE:
 		get_viewport().set_input_as_handled()
@@ -810,7 +824,7 @@ func _input(event: InputEvent) -> void:
 			_read_pads()
 			close()
 		return
-	if room.phase != "playing":
+	if room.phase != "playing" or watches:
 		if event is InputEventKey and event.pressed and event.keycode in [KEY_F1, KEY_ESCAPE] \
 			or event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_START:
 			get_viewport().set_input_as_handled()

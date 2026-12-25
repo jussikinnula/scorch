@@ -301,7 +301,8 @@ class Other:
 ## Online games on a server of its own: created, joined, lost and found again, played to the end, and left.
 func _online() -> void:
 	var other := Other.new(main.link.server)
-	process_frame.connect(func(): other.act(root.get_process_delta_time()))
+	var acting := func(): other.act(root.get_process_delta_time())
+	process_frame.connect(acting)
 	var menu: Menu = main.menu
 	await _click(_button("Online games"))
 	await _until(func(): return menu.connected and menu.games != null and other.link.connected, "the server answers", 5)
@@ -407,6 +408,65 @@ func _online() -> void:
 	await _picture("online-won")
 	await _click(_button("Leave the game"))
 	_check(menu.page == "online" and main.room.is_empty(), "and is left")
+	process_frame.disconnect(acting)
+	await _watch(other)
+
+
+## A game of two others is watched with its code: from its lobby to the next game of the room, over a lost connection.
+func _watch(host: Other) -> void:
+	var menu: Menu = main.menu
+	var player: Player = main.player
+	var guest := Other.new(main.link.server)
+	process_frame.connect(func(): host.act(root.get_process_delta_time()); guest.act(root.get_process_delta_time()))
+	host.room = {}
+	host.code = ""
+	host.fires = true
+	host.link.send({"type": "create", "mode": "online", "name": "Kim", "public": false, "tank": "tank",
+		"settings": menu.hello.online.merged({"rounds": 1, "cash": 10000, "maxPlayers": 3}, true)})
+	await _until(func(): return host.code != "" and guest.link.connected and menu.connected, "a private game is made", 5)
+	var typed: LineEdit = menu.list.find_child("code", true, false)
+	typed.text = host.code
+	typed.text_changed.emit(host.code)
+	await _click(_button("watch"))
+	await _until(func(): return main.watched == host.code and main.room.get("phase") == "lobby", "its lobby is watched", 3)
+	_check(not menu.visible and main.board.visible and int(main.room.spectators) == 1, "with the code for the players")
+	await _wait(0.2)
+	await _picture("watch-lobby")
+	guest.link.send({"type": "join", "token": host.code, "name": "Lee"})
+	await _until(func(): return main.room.players.size() == 2, "another joins it", 3)
+	host.link.send({"type": "start"})
+	await _until(func(): return main.room.phase == "playing" and main.field.visible, "the round is seen", 8)
+	_check(not player.can_use() and not player.shop.visible and player.parts.menu.is_visible_in_tree(), "there is nothing to play with")
+	for each in [KEY_SPACE, KEY_LEFT, KEY_TAB, KEY_I, KEY_R]:
+		await _key(each)
+	await _pad(JOY_BUTTON_A)
+	_check(not player.is_open(), "the keys of a player do nothing")
+	await _until(func(): return not main.field.shots.is_empty(), "a shot is seen", 8)
+	await _picture("watch-round")
+	main.link.socket.close(-1)
+	await _until(func(): return player.offline, "the connection is lost", 3)
+	await _until(func(): return not player.offline and int(main.room.get("spectators", 0)) == 1, "and the game is watched again", 6)
+	await _pad(JOY_BUTTON_START)
+	_check(player.sheet_kind == "menu" and _button_or_null("Mass kill") == null and not main.paused, "the menu has nothing of the game")
+	await _picture("watch-menu")
+	await _key(KEY_ESCAPE)
+	host.link.send({"type": "massKill"})
+	await _until(func(): return main.room.phase == "finished", "the end is seen", 25)
+	await _wait(0.3)
+	await _picture("watch-finished")
+	host.link.send({"type": "lobby"})
+	await _until(func(): return main.room.phase == "lobby", "the room is followed into its next game", 3)
+	await _click(player.parts.menu)
+	await _click(_button("Stop watching"))
+	_check(menu.visible and menu.page == "online" and main.watched == "" and main.room.is_empty(), "watching ends in the online games")
+	await _until(func(): return int(host.room.get("spectators", 0)) == 0, "and the players are told", 3)
+	await _until(func(): return menu.connected, "the page is there", 3)
+	await _click(_button("watch"))
+	await _until(func(): return main.watched != "", "it is watched again", 3)
+	guest.link.send({"type": "leave"})
+	host.link.send({"type": "leave"})
+	await _until(func(): return main.watched == "" and menu.visible, "a game that ends sends its watchers back", 8)
+	_check(menu.telling.text == "That game has ended.", "and tells why")
 
 
 ## A whole game: the shop, the inventory, the results and what comes after them.

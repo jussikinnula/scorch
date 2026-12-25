@@ -78,6 +78,8 @@ func tell(room: Dictionary, code: String, page: String, watches: bool, result: D
 				_write("The next game starts %s with those who choose Play again on their phones." %
 					("in %d s" % seconds if seconds > 0 else "now"), 18, Color("c8c8dc"))
 				_write("In it: %s." % ", ".join(names) if names.size() > 0 else "Nobody has chosen yet.", 18, Color("c8c8dc"))
+			if online and room.get("host") != null:
+				_write("%s can start another game. This screen follows the room into it." % _name(room, room.host), 18, Color("c8c8dc"))
 			if not watches:
 				_write("Enter goes back to the lobby", 18, Color("a2a2ff"))
 
@@ -129,7 +131,7 @@ func _end(room: Dictionary, winner: String) -> void:
 
 func _lobby(room: Dictionary, code: String, page: String, watches: bool) -> void:
 	var full: bool = room.players.size() >= room.settings.maxPlayers
-	if watches or code == "":
+	if code == "":
 		_write("Waiting for players", 34)
 	elif full:
 		_write("The game is full", 34)
@@ -141,8 +143,14 @@ func _lobby(room: Dictionary, code: String, page: String, watches: bool) -> void
 		_write("or open %s and join with the code" % page.get_slice("//", 1), 18, Color("c8c8dc"))
 		_write("%s %s" % [code.left(3).to_upper(), code.substr(3).to_upper()], 40)
 	_write("%d of %d players" % [room.players.size(), room.settings.maxPlayers], 18, Color("a2a2ff"))
+	# Under the QR code ten players in one column are higher than a low window
+	var names := GridContainer.new()
+	names.columns = 2 if room.players.size() > 4 else 1
+	names.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	names.add_theme_constant_override("h_separation", 40)
+	list.add_child(names)
 	for player in room.players:
-		_write(player.name + ("" if player.connected else " (disconnected)"), 22, Field.COLORS[int(player.id) % Field.COLORS.size()].lightened(0.25))
+		_write(player.name + ("" if player.connected else " (disconnected)"), 22, Field.COLORS[int(player.id) % Field.COLORS.size()].lightened(0.25), names)
 	if not watches and room.players.size() > 1:
 		_write("Enter starts the game", 18, Color("a2a2ff"))
 
@@ -167,13 +175,13 @@ func _qr(text: String) -> TextureRect:
 	return picture
 
 
-func _write(text: String, text_size: int, color := Color.WHITE) -> void:
+func _write(text: String, text_size: int, color := Color.WHITE, to: Container = list) -> void:
 	var label := Label.new()
 	label.text = text
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.add_theme_font_size_override("font_size", text_size)
 	label.add_theme_color_override("font_color", color)
-	list.add_child(label)
+	to.add_child(label)
 
 
 func _standings(room: Dictionary, money: bool, ready: Array = []) -> void:

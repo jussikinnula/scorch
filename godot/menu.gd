@@ -415,7 +415,7 @@ func _online() -> void:
 	list.add_child(Look.stepper("Your tank", tanks[tank][1], take.bind(-1), take.bind(1)))
 	var joining := HBoxContainer.new()
 	joining.add_theme_constant_override("separation", 14)
-	joining.add_child(Look.label("Join with a code"))
+	joining.add_child(Look.label("With a code"))
 	var typed := Look.field(code, "ABC DEF", 80, func(text: String): code = text)
 	typed.name = "code"
 	typed.text_submitted.connect(func(_text): _join(code))
@@ -423,6 +423,10 @@ func _online() -> void:
 	var join := Look.button("Join", func(): _join(code))
 	join.name = "join"
 	joining.add_child(join)
+	# The same code lets one only watch, also in the middle of a game
+	var watch := Look.button("Watch", func(): _join(code, true))
+	watch.name = "watch"
+	joining.add_child(watch)
 	list.add_child(joining)
 	var around := ScrollContainer.new()
 	around.custom_minimum_size.y = 230
@@ -492,13 +496,16 @@ func _fill_games() -> void:
 		games_box.add_child(row)
 
 
-func _join(with: String) -> void:
+func _join(with: String, watches := false) -> void:
 	var token := Online.code_in(with)
 	if token.length() != 6:
 		return _tell("The code of a game has six letters and digits.")
 	if not connected:
 		return _tell("There is no connection to the server.")
 	_tell("")
+	if watches:
+		asked.emit({"type": "watch", "token": token})
+		return
 	asked.emit({"type": "join", "token": token, "name": _named(), "tank": setups["new"].tank})
 
 
