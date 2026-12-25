@@ -5,10 +5,14 @@
  *   node godot/record.mjs record game.jsonl abc123 40 [ws://localhost:4101]   (the code of the game, seconds)
  *   node godot/record.mjs play game.jsonl [port] [from second]                (4198; watch any code, e.g. aaaaaa)
  *
+ * While it plays, the web export of this screen (dist/godot, see README.md) is at the same port, so that a phone or a
+ * TV in the same network can be tried with one address.
+ *
  * Each line of a recording is the milliseconds since the start of the field, and the message.
  */
-import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { basename, extname, join } from "node:path";
 import process from "node:process";
 import { WebSocket, WebSocketServer } from "ws";
 
@@ -34,7 +38,15 @@ if (task === "record") {
     .split("\n")
     .map((line) => JSON.parse(line));
   const skipped = Number(from) * 1000;
-  const server = createServer((_, response) => response.end("ok"));
+  const server = createServer((request, response) => {
+    // Only the files of the export itself, which are all in one folder
+    const name = basename(new URL(request.url, "http://localhost").pathname) || "index.html";
+    const path = join(import.meta.dirname, "../dist/godot", name);
+    if (!existsSync(path)) return response.writeHead(404).end();
+    const types = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".png": "image/png" };
+    response.writeHead(200, { "Content-Type": types[extname(name)] ?? "application/octet-stream" });
+    response.end(readFileSync(path));
+  });
   new WebSocketServer({ server, path: "/ws" }).on("connection", (client) => {
     client.send(JSON.stringify({ type: "hello", protocol: PROTOCOL_VERSION }));
     client.on("message", (data) => {

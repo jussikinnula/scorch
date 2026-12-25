@@ -94,42 +94,37 @@ func wave() -> Vector4:
 	return Vector4(position.x, position.y, radius * (0.4 + 3.4 * t), 0.026 * clampf(radius / 150.0, 0.2, 1.0) * maxf(0.0, 1.0 - t))
 
 
+## The processor moves the particles: a browser takes seconds to make the program that moves them on the graphics chip.
 func _throw(count: int, time: float, speed: float, color: Color, shape: Vector2, sizes: Vector2, pull: float, glows: bool) -> void:
-	var how := ParticleProcessMaterial.new()
-	how.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-	how.emission_sphere_radius = radius * 0.35
-	how.direction = Vector3(0, -1, 0)
-	how.spread = 105.0
-	how.initial_velocity_min = speed * 0.15
-	how.initial_velocity_max = speed
-	how.gravity = Vector3(0, pull, 0)
-	how.damping_min = 20.0
-	how.damping_max = 90.0
-	how.scale_min = sizes.x
-	how.scale_max = sizes.y
-	how.color = color
-	how.particle_flag_disable_z = true
-	how.particle_flag_align_y = glows
+	var particles := CPUParticles2D.new()
+	particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
+	particles.emission_sphere_radius = radius * 0.35
+	particles.direction = Vector2(0, -1)
+	particles.spread = 105.0
+	particles.initial_velocity_min = speed * 0.15
+	particles.initial_velocity_max = speed
+	particles.gravity = Vector2(0, pull)
+	particles.damping_min = 20.0
+	particles.damping_max = 90.0
+	particles.scale_amount_min = sizes.x
+	particles.scale_amount_max = sizes.y
+	particles.color = color
+	particles.particle_flag_align_y = glows
 	if not glows:
-		how.angle_max = 360.0
-		how.angular_velocity_min = -500.0
-		how.angular_velocity_max = 500.0
+		particles.angle_max = 360.0
+		particles.angular_velocity_min = -500.0
+		particles.angular_velocity_max = 500.0
 	var fade := Gradient.new()
 	fade.set_color(0, Color.WHITE)
 	fade.set_color(1, Color(1.0, 0.35, 0.2, 0.0) if glows else Color(1, 1, 1, 0))
 	fade.add_point(0.6, Color(1.0, 0.7, 0.5, 0.9) if glows else Color.WHITE)
-	var ramp := GradientTexture1D.new()
-	ramp.gradient = fade
-	how.color_ramp = ramp
-	var particles := GPUParticles2D.new()
-	particles.process_material = how
+	particles.color_ramp = fade
 	particles.amount = count
 	particles.lifetime = time
 	particles.one_shot = true
 	# They keep to the explosion, also when it is drawn a pixel large to warm up
 	particles.local_coords = true
 	particles.explosiveness = 0.96
-	particles.visibility_rect = Rect2(-2000, -2000, 4000, 4000)
 	var image := Image.create(int(shape.x) + 2, int(shape.y) + 2, false, Image.FORMAT_RGBA8)
 	image.fill_rect(Rect2i(1, 1, int(shape.x), int(shape.y)), Color.WHITE)
 	particles.texture = ImageTexture.create_from_image(image)

@@ -1,15 +1,17 @@
 extends Node
 ## A screen of a hotseat game, or a spectator of any game, on the server of the web game (docs/PROTOCOL.md). It only
-## shows what the server tells. What it is told to do comes after "--" on the command line, see README.md.
+## shows what the server tells. What it is told to do comes after "--" on the command line, or in the
+## address of the page, see README.md.
 
 const PROTOCOL_VERSION := 54
 
 var socket := WebSocketPeer.new()
-var options := {"server": "ws://localhost:4101", "watch": "", "players": "", "picture": "", "after": "5"}
+var options := {"server": "ws://localhost:4101", "watch": "", "players": "", "picture": "", "after": "5", "frames": ""}
 var room := {}
 var code := ""
 var problem := ""
 var settings_sent := false
+var smooth := ""
 
 ## A round has begun: its field was told.
 signal begun
@@ -19,7 +21,12 @@ signal begun
 
 
 func _ready() -> void:
-	for argument in OS.get_cmdline_user_args():
+	var given := OS.get_cmdline_user_args()
+	if OS.has_feature("web"):
+		# In a browser they are in the address: ?server=ws://localhost:4101&watch=abc123
+		given = str(JavaScriptBridge.eval("location.search.slice(1)")).uri_decode().split("&", false)
+		options.server = str(JavaScriptBridge.eval("location.origin.replace(/^http/, 'ws')"))
+	for argument in given:
 		var parts := argument.trim_prefix("--").split("=", true, 1)
 		if parts.size() == 2 and options.has(parts[0]):
 			options[parts[0]] = parts[1]
@@ -29,6 +36,8 @@ func _ready() -> void:
 		problem = "The address of the server is wrong: %s" % options.server
 	if options.picture != "":
 		_take_picture()
+	if options.frames != "":
+		_tell_frames()
 
 
 func _process(_delta: float) -> void:
@@ -39,7 +48,7 @@ func _process(_delta: float) -> void:
 			_receive(message)
 	if socket.get_ready_state() == WebSocketPeer.STATE_CLOSED and problem == "":
 		problem = "No connection to %s" % options.server
-	status.text = _status()
+	status.text = _status() + smooth
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -155,3 +164,27 @@ func _take_picture() -> void:
 			get_tree().quit(1)
 			return
 	get_tree().quit()
+
+
+## With --frames=1 tells how smooth each second of the first round is, also in a browser, where the time of the graphics
+## chip cannot be measured.
+func _tell_frames() -> void:
+	print("Ready in %d ms" % Time.get_ticks_msec())
+	await begun
+	var seconds := PackedStringArray()
+	for second in range(1, 11):
+		var start := Time.get_ticks_usec()
+		var before := start
+		var longest := 0.0
+		var late := 0
+		var frames := 0
+		while Time.get_ticks_usec() - start < 1000000:
+			await get_tree().process_frame
+			var now := Time.get_ticks_usec()
+			longest = maxf(longest, (now - before) / 1000.0)
+			late += 1 if now - before > 33000 else 0
+			before = now
+			frames += 1
+		print("Second %d: %d frames, the longest %.0f ms, %d over 33 ms" % [second, frames, longest, late])
+		seconds.append("%d (%.0f)" % [frames, longest])
+		smooth = "\nFrames in each second (the longest in ms):\n" + "  ".join(seconds)

@@ -36,16 +36,16 @@ The CI does not run it. The examples do not depend on Godot: another engine can 
 The same three moments of one game, about a tenth of a second apart at most. What the engine is used for:
 
 - **Light that comes through the field** (`shaders/dirt.gdshader`, `shaders/air.gdshader`): the sun and the fires light the edges that face them, and hills cast shadows on the dirt and into the haze.
-- **Fire and smoke as a volume** (`shaders/fireball.gdshader`), with sparks and stones as particles of the graphics chip.
+- **Fire and smoke as a volume** (`shaders/fireball.gdshader`), with sparks and stones as particles.
 - **A picture with more than white in it** (HDR): what is hot glows, and the sun shines past the edges of the hills. A wave of pressure bends the picture (`shaders/lens.gdshader`).
 
 ### In the renderer of the browser
 
 ![Forward+ beside Compatibility](pictures/renderers.jpg)
 
-A web export can use only the Compatibility renderer. It was tried on the desktop with `--rendering-method gl_compatibility`: nothing is missing from it, but the colours are lighter and the glow is weaker. The web export itself has not been tried.
+A web export can use only the Compatibility renderer. It was tried on the desktop with `--rendering-method gl_compatibility`: nothing is missing from it, but the colours are lighter and the glow is weaker.
 
-The time of a frame on the graphics chip (RTX 4060 Ti), the game of `example.jsonl` with a Nuke, one run of each:
+The time of a frame on the graphics chip (RTX 4060 Ti, on the desktop, before the particles were moved to the processor), the game of `example.jsonl` with a Nuke, one run of each:
 
 | Renderer      | Window    | Quiet, on average | Nuke, on average | At most |
 | ------------- | --------- | ----------------- | ---------------- | ------- |
@@ -55,6 +55,30 @@ The time of a frame on the graphics chip (RTX 4060 Ti), the game of `example.jso
 | Compatibility | 2526×1421 | 2.6 ms            | 3.7 ms           | 4.6 ms  |
 
 The most is without the first second, when the programs of the graphics chip are made. The longest whole frame after it was 13 to 17 ms. Nothing slower has been measured.
+
+### In a browser
+
+It needs the export templates of Godot 4.8 (only `web_nothreads_*` of them):
+
+```
+mkdir -p dist/godot
+godot --headless --path godot --export-release Web
+node godot/record.mjs play godot/example.jsonl
+```
+
+Then `http://<the computer>:4198/?watch=aaaaaa&frames=1` shows the recorded game on any device in the same network, and tells how many frames it drew in each second. The options are the same as on the command line, and the server is the one the page came from unless `server=` tells another.
+
+Measured in headless Chrome on a PC with an RTX 4060 Ti, one run of each, beside a production build of the web game in the same recorded game:
+
+|                                                    | Godot                                         | The web game               |
+| -------------------------------------------------- | --------------------------------------------- | -------------------------- |
+| To download                                        | 32.4 MB, 9.7 MB with gzip, 6.9 MB with Brotli | 1.1 MB without compression |
+| From opening the page to joining the game          | 2.7 s                                         | 0.1 to 0.4 s               |
+| 1280×720, a Nuke                                   | 161 fps, the longest frame 28 ms              | 158 fps, 86 ms             |
+| 3840×2160, the processor slowed four times, quiet  | 52 fps, 46 ms                                 | 151 fps, 184 ms            |
+| 3840×2160, the processor slowed four times, a Nuke | 58 fps, 53 ms                                 | 148 fps, 70 ms             |
+
+The web game chooses by itself how many pixels it draws, and this screen always draws them all. The graphics chip was not slowed, and that is what this look needs: **no TV and no phone has been measured.**
 
 Most of it is shaders, which WebGL 2 could run in the web game too: the engine gives the glow, the particles and the tools, not the only way to look like this.
 
