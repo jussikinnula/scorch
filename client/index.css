@@ -2685,6 +2685,56 @@ input::placeholder {
   }
 }
 
+/* The front page fits in the height of a computer's window, down to Join with a code and the version: its text is as
+   large as the width lets it be, but no larger than 1.92vh, as the page is about 52rem tall while it connects. In a
+   low window the menu is in two columns, and the page about 40rem tall */
+@media (min-width: 900px) and (min-height: 501px) {
+  :root:has(.home) {
+    font-size: min(20px, 1.92vh);
+  }
+
+  .home {
+    gap: 1rem;
+  }
+
+  .home__code {
+    margin-top: 0.5rem;
+  }
+}
+
+@media (min-width: 1600px) and (min-height: 501px) {
+  :root:has(.home) {
+    font-size: min(24px, 1.92vh);
+  }
+}
+
+@media (min-width: 2400px) and (min-height: 501px) {
+  :root:has(.home) {
+    font-size: min(max(32px, 100vw / 75), 1.92vh);
+  }
+}
+
+@media (min-width: 900px) and (min-height: 501px) and (max-height: 800px) {
+  :root:has(.home) {
+    font-size: max(14px, min(20px, 2.5vh));
+  }
+
+  .home__menu {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+    gap: 0.75rem;
+    width: min(40rem, 100%);
+  }
+}
+
+/* Between a phone and a window with room beside the menu, the emblems would be under all of it, out of sight */
+@media (min-width: 900px) and (max-width: 1359px) and (orientation: landscape) {
+  .home .home__emblems {
+    display: none;
+  }
+}
+
 /* The big screen of a hotseat game is looked at from across the room, on displays up to 8K: its text grows with
    the window without a limit, as the field does, so that it stays in the same proportion to the field. 1.25vw is
    24px on a window of 1920 CSS pixels, and 2vh lets the lobby, about 49rem tall, fit in the height of the window */
