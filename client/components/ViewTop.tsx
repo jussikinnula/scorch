@@ -23,7 +23,7 @@ export default function ViewTop({ title, children, back = true }: Props) {
         {children}
         {back && (
           <a className="button view__back" href={toHash({ view: "home" })}>
-            Back to the front page
+            Main menu
           </a>
         )}
       </span>

@@ -96,7 +96,7 @@ export default function Watch({ api, token }: Props) {
       <section className="view">
         <h2>{problem}</h2>
         <p>
-          <a href="#/">Back to the front page</a>
+          <a href="#/">Back to the main menu</a>
         </p>
       </section>
     );

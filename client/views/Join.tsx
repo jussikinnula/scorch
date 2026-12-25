@@ -114,7 +114,7 @@ export default function Join({ api, token }: Props) {
       {/* A game that cannot be joined now is no use waiting on: the way out is at hand */}
       {closed && (
         <p>
-          <a href="#/">Back to the front page</a>
+          <a href="#/">Back to the main menu</a>
         </p>
       )}
       {!api.connected && (

@@ -168,7 +168,7 @@ describe("a hotseat game", () => {
       expect(parseRoute(window.location.hash)).toEqual({ view: "hotseat" });
       expect(screen.queryByRole("img", { name: "QR code for joining the game" })).toBeNull();
       // Back to the front page from here
-      expect(screen.getByRole("link", { name: "Back to the front page" })).toHaveAttribute("href", "#/");
+      expect(screen.getByRole("link", { name: "Main menu" })).toHaveAttribute("href", "#/");
       fireEvent.click(screen.getByRole("button", { name: "Fewer players" }));
       fireEvent.click(screen.getByRole("button", { name: "Fewer players" }));
       // The game is opened with the settings chosen
@@ -177,7 +177,7 @@ describe("a hotseat game", () => {
       expect(await screen.findByText("0 of 6 players", {}, FIND)).toBeInTheDocument();
       expect(await shownToken()).toHaveLength(6);
       // The lobby has a way back too
-      expect(screen.getByRole("link", { name: "Back to the front page" })).toHaveAttribute("href", "#/");
+      expect(screen.getByRole("link", { name: "Main menu" })).toHaveAttribute("href", "#/");
     });
 
     it("creates a room and shows the QR code of joining it", async () => {
@@ -382,7 +382,7 @@ describe("a hotseat game", () => {
 
         // Nobody can press anything on a TV
         expect(screen.queryByRole("button", { name: "Start the game" })).toBeNull();
-        expect(screen.queryByRole("link", { name: "Back to the front page" })).toBeNull();
+        expect(screen.queryByRole("link", { name: /main menu/i })).toBeNull();
         expect(screen.queryByRole("button", { name: "Cast to a TV" })).toBeNull();
         expect(screen.queryByRole("group", { name: "Sound" })).toBeNull();
         expect(screen.queryByRole("button", { name: /full screen/i })).toBeNull();

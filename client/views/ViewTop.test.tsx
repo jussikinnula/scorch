@@ -14,11 +14,11 @@ describe("the way back to the front page", () => {
     ["what's new", () => <Changelog />]
   ])("is in the top row of %s, beside its name, not at the end of the page", (_, page) => {
     render(page());
-    const back = screen.getByRole("link", { name: "Back to the front page" });
+    const back = screen.getByRole("link", { name: "Main menu" });
     expect(back).toHaveAttribute("href", "#/");
     const top = back.closest(".lobby__top");
     expect(top).not.toBeNull();
     expect(top!.querySelector("h2")).not.toBeNull();
-    expect(screen.getAllByRole("link", { name: "Back to the front page" })).toHaveLength(1);
+    expect(screen.getAllByRole("link", { name: "Main menu" })).toHaveLength(1);
   });
 });
