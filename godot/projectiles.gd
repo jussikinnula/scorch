@@ -1,75 +1,176 @@
 class_name Projectiles
-## What each weapon is in flight: a shape by its kind, in the colours of the web game (client/projectileShapes.ts).
+extends Node2D
+## The weapons in flight. Their shapes are those of the web game, written as pictures by shapes.mjs, and the light of the
+## sun and of the fires falls on them here (shaders/projectile.gdshader). How they turn, and which are the warheads of
+## a weapon that has split, is worked out as in client/components/projectiles.ts.
 
-const STEEL := Color("aab2b8")
-const COAL := Color("34383c")
-const DIRT := Color("8d5c3a")
-const FUNKY := [Color(0.5, 4.0, 1.0), Color(0.4, 1.7, 4.8), Color(4.6, 0.4, 2.6), Color(4.4, 3.0, 0.3)]
-## Of a missile: how long and how wide it is, the colour of its body and of its nose.
-const MISSILES := {"baby-missile": [8.0, 1.7, "e6e6e0", "d0281c"], "missile": [11.0, 2.2, "e6e6e0", "d0281c"],
-	"baby-nuke": [12.0, 3.2, "6d7448", "f2c21a"], "nuke": [15.0, 4.0, "6d7448", "f2c21a"], "mirv": [15.0, 3.2, "aab2b8", "d0281c"],
-	"deaths-head": [16.0, 3.8, "16181a", "e9e0c6"], "riot-bomb": [10.0, 2.8, "a23c3c", "565c62"], "heavy-riot-bomb": [12.0, 3.6, "a23c3c", "565c62"],
-	"napalm": [12.0, 3.0, "aab2b8", "e0791c"], "hot-napalm": [12.0, 3.0, "a23c3c", "ff7a1a"], "earth-disrupter": [12.0, 3.0, "565c62", "f2c21a"]}
+## How many times the size of their shapes they are drawn, and how long the case of a MIRV is seen as it falls away.
+const SIZE := 0.75
+const CASE_TIME := 0.65
+const INTERVAL := 0.05
+
+var field: Field
+var shapes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://shapes.json"))
+var picture: Texture2D
+var glow := GradientTexture2D.new()
+## By the id of the shot: which way it flew and flies, how far it has turned over, and whether it is a warhead.
+var flights := {}
+var cases: Array[Dictionary] = []
 
 
-static func draw(on: Node2D, at: Vector2, way: Vector2, shot: Dictionary, kind: String, icon: String, light: Color, time: float) -> void:
-	if icon == "invisible":
-		return
-	var large := 0.6 if icon == "small" else 1.0
+func _ready() -> void:
+	# They are drawn smaller than they are: without smaller copies they would flicker
+	var image: Image = load("res://shapes.png").get_image()
+	image.generate_mipmaps()
+	picture = ImageTexture.create_from_image(image)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	material = ShaderMaterial.new()
+	material.shader = load("res://shaders/projectile.gdshader")
+	material.set_shader_parameter("colors", picture)
+	material.set_shader_parameter("numbers", picture)
+	var fade := Gradient.new()
+	fade.set_color(0, Color.WHITE)
+	fade.set_color(1, Color(1, 1, 1, 0))
+	fade.add_point(0.25, Color(1, 1, 1, 0.45))
+	fade.add_point(0.6, Color(1, 1, 1, 0.1))
+	glow.gradient = fade
+	glow.fill = GradientTexture2D.FILL_RADIAL
+	glow.fill_from = Vector2(0.5, 0.5)
+	glow.fill_to = Vector2(1.0, 0.5)
+
+
+func clear() -> void:
+	flights.clear()
+	cases.clear()
+
+
+## Follows the shots from one telling to the next.
+func follow(shots: Dictionary, before: Dictionary) -> void:
+	var next := {}
+	var fresh: Array = []
+	for id in shots:
+		var shot: Dictionary = shots[id]
+		var was: Dictionary = flights.get(id, {})
+		var gone: Vector2 = shot.to - shot.from
+		var to: float = gone.angle() if gone.length() > 0.5 else was.get("to", _barrel(shot.owner))
+		next[id] = {"from": was.get("to", to), "to": to, "turned": was.get("turned", 0.0) + was.get("turning", 0.0),
+			"turning": gone.length() * (-1.0 if gone.x < 0.0 else 1.0), "warhead": was.get("warhead", false)}
+		if was.is_empty() and shapes.has(shot.weapon + "|warhead"):
+			fresh.append(shot)
+	# Two or more new ones of the same weapon and player at once are warheads, and so is the one they came from
+	for shot in fresh:
+		if fresh.filter(_same.bind(shot)).size() < 2:
+			continue
+		for id in shots:
+			if not _same(shots[id], shot) or next[id].warhead:
+				continue
+			next[id].warhead = true
+			if before.has(id):
+				cases.append({"at": shots[id].to, "angle": next[id].to, "speed": (shots[id].to - shots[id].from) / INTERVAL, "age": 0.0})
+	flights = next
+
+
+static func _same(a: Dictionary, b: Dictionary) -> bool:
+	return a.weapon == b.weapon and a.owner == b.owner
+
+
+func _barrel(owner_id: int) -> float:
+	for tank in field.tanks:
+		if int(tank.id) == owner_id:
+			return -deg_to_rad(tank.angle)
+	return -PI / 2.0
+
+
+func shape_of(id, shot: Dictionary) -> Dictionary:
 	if shot.part >= 0:
-		on.draw_circle(at, 3.4 * large, FUNKY[shot.part % FUNKY.size()], true, -1.0, true)
-		return
-	if shot.landed and not kind in ["roller", "digger", "sandhog"]:
-		on.draw_circle(at, 2.0 * large, Color(3.0, 1.4, 0.5), true, -1.0, true)
-		return
-	on.draw_set_transform(at, way.angle(), Vector2.ONE * large)
-	match kind:
-		"tracer":
-			on.draw_circle(Vector2.ZERO, 1.7, Color(5.0, 5.0, 5.5), true, -1.0, true)
-		"roller":
-			var r := 3.4 if shot.weapon == "baby-roller" else 5.6 if shot.weapon == "heavy-roller" else 4.5
-			on.draw_set_transform(at, time * 9.0 * signf(way.x), Vector2.ONE * large)
-			on.draw_circle(Vector2.ZERO, r, COAL * light, true, -1.0, true)
-			on.draw_arc(Vector2.ZERO, r - 1.0, 0.0, TAU * 0.4, 8, STEEL * light, 1.2, true)
-			on.draw_circle(Vector2(r * 0.4, 0), 1.0, Color(5.0, 0.8, 0.4), true, -1.0, true)
-		"dirt", "liquid":
-			on.draw_set_transform(at, time * 3.0, Vector2.ONE * large)
-			var lump := PackedVector2Array()
-			var r := 3.4 if shot.weapon == "dirt-clod" else 6.4 if shot.weapon == "ton-of-dirt" else 4.8
-			for i in 9:
-				lump.append(Vector2.from_angle(TAU * i / 9.0) * r * (0.82 + 0.26 * absf(sin(i * 2.4))))
-			on.draw_colored_polygon(lump, DIRT * light)
-			on.draw_circle(Vector2(-r * 0.25, -r * 0.25), r * 0.45, DIRT.lightened(0.2) * light, true, -1.0, true)
-		"digger", "sandhog":
-			# A drill that turns
-			on.draw_colored_polygon(PackedVector2Array([Vector2(2, 0), Vector2(-5, -3.2), Vector2(-5, 3.2)]), STEEL * light)
-			for i in 3:
-				var x := -5.0 + fposmod(i * 2.3 + time * 14.0, 7.0)
-				var half := (2.0 - x) * 0.45
-				on.draw_line(Vector2(x, -half), Vector2(x + 0.8, half), COAL * light, 0.9, true)
-			on.draw_rect(Rect2(-10, -3.2, 5, 6.4), (Color("f2c21a") if kind == "digger" else Color("4c9a34")) * light)
-		"funky", "leapfrog":
-			var body := Color("f08fa8") if kind == "funky" else Color("4c9a34")
-			on.draw_circle(Vector2(-4, 0), 4.6, body * light, true, -1.0, true)
-			on.draw_circle(Vector2(-3, -1.4), 1.8, body.lightened(0.5) * light, true, -1.0, true)
-		_:
-			var look: Array = MISSILES.get(shot.weapon, MISSILES.missile)
-			_missile(on, look[0], look[1], Color(look[2] as String), Color(look[3] as String), light)
-	on.draw_set_transform(Vector2.ZERO)
+		return shapes["part|%d" % (shot.part % 4)]
+	if flights.get(id, {}).get("warhead", false):
+		return shapes[shot.weapon + "|warhead"]
+	return shapes.get(shot.weapon, {})
 
 
-## A missile with its nose at the point it is at, and the flame behind it.
-static func _missile(on: Node2D, long: float, half: float, body: Color, nose: Color, light: Color) -> void:
-	var flame := long * randf_range(0.7, 1.15)
-	on.draw_polygon(PackedVector2Array([Vector2(-long, -half * 0.7), Vector2(-long - flame, 0), Vector2(-long, half * 0.7)]),
-		PackedColorArray([Color(7.0, 3.4, 0.9), Color(4.0, 0.7, 0.1, 0.0), Color(7.0, 3.4, 0.9)]))
-	var dark := body.darkened(0.45) * light
-	on.draw_colored_polygon(PackedVector2Array([Vector2(-long * 0.72, 0), Vector2(-long - 1.5, -half * 2.1), Vector2(-long, 0), Vector2(-long - 1.5, half * 2.1)]), dark)
-	var bright := body.lightened(0.15) * light
-	on.draw_polygon(PackedVector2Array([Vector2(-long * 0.3, -half), Vector2(-long * 0.3, half), Vector2(-long, half * 0.8), Vector2(-long, -half * 0.8)]),
-		PackedColorArray([bright, dark, dark, bright]))
-	var tip := PackedVector2Array()
-	for i in 7:
-		var t := i / 6.0 * 2.0 - 1.0
-		tip.append(Vector2(-long * 0.3 * t * t, half * t))
-	on.draw_colored_polygon(tip, nose * light)
+func heading(id) -> float:
+	var flight: Dictionary = flights.get(id, {"from": 0.0, "to": 0.0})
+	return lerp_angle(flight.from, flight.to, minf(1.0, field.shots_age / INTERVAL))
+
+
+func _process(delta: float) -> void:
+	for each in cases:
+		each.age += delta
+	cases = cases.filter(func(each): return each.age < CASE_TIME)
+	queue_redraw()
+
+
+## The fire of the engines, what shines around a shot, and the dots: drawn by the field, under the shapes.
+func draw_fire(on: Node2D) -> void:
+	if field.bomb_icon == "invisible":
+		return
+	for id in field.shots:
+		var shot: Dictionary = field.shots[id]
+		var shape := shape_of(id, shot)
+		if shot.landed:
+			continue
+		# The tracers, and all of them with the small icon, are dots
+		if shape.is_empty() or field.bomb_icon == "small":
+			on.draw_circle(field.shot_at(shot), 1.6, Color(4.5, 4.5, 5.0), true, -1.0, true)
+			continue
+		var at := field.shot_at(shot)
+		var way := Vector2.from_angle(heading(id))
+		if shape.has("light"):
+			var tint: Color = Color8(int(shape.light.color[0]), int(shape.light.color[1]), int(shape.light.color[2]))
+			_shine(on, at + way * shape.light.x * SIZE, shape.light.reach * SIZE * 1.3, Color(tint.r * 1.6, tint.g * 1.6, tint.b * 1.6, shape.light.strength))
+		if shape.has("flame"):
+			var root: Vector2 = at + way * shape.flame.x * SIZE
+			var long: float = shape.flame.length * SIZE * randf_range(0.85, 1.25)
+			var side: Vector2 = way.orthogonal() * shape.flame.width * SIZE
+			_shine(on, root - way * 2.0, shape.flame.width * 2.8 * SIZE, Color(2.0, 1.1, 0.45, 0.5))
+			for layer in [[1.0, Color(2.6, 0.75, 0.12)], [0.62, Color(5.5, 3.0, 0.9)]]:
+				var points := PackedVector2Array()
+				var colors := PackedColorArray()
+				for step in [0.0, 0.25, 1.0, -0.25, -0.0001]:
+					var t: float = absf(step)
+					points.append(root - way * long * t * layer[0] + side * signf(step + 0.00001) * (1.0 - t) * (0.5 + 0.6 * sqrt(t)) * layer[0])
+					colors.append(Color(layer[1], 1.0 - t))
+				on.draw_polygon(points, colors)
+
+
+func _shine(on: Node2D, at: Vector2, reach: float, color: Color) -> void:
+	on.draw_texture_rect(glow, Rect2(at - Vector2.ONE * reach, Vector2.ONE * reach * 2.0), false, color)
+
+
+func _draw() -> void:
+	material.set_shader_parameter("field_scale", field.scale.x)
+	var past := minf(1.0, field.shots_age / INTERVAL)
+	for id in field.shots:
+		var shot: Dictionary = field.shots[id]
+		var shape := shape_of(id, shot)
+		if field.bomb_icon != "big" or shape.is_empty():
+			continue
+		var kind: String = field.sounds.weapons.get(shot.weapon, {}).get("kind", "")
+		# What has spilled or pours out is seen by itself
+		if shot.landed and kind in ["napalm", "liquid"]:
+			continue
+		var size := SIZE * (0.6 if shot.landed and kind in ["digger", "sandhog"] else 1.0)
+		var at := field.shot_at(shot)
+		var angle := heading(id)
+		if shape.tumbles:
+			angle = (flights[id].turned + flights[id].turning * past) / (shape.half * size if shot.landed else 45.0)
+		if shot.landed and kind == "roller":
+			# A ball that is larger than the server knows rolls on the ground, not in it
+			at.y -= shape.half * size - 3.0
+		_place(shape, at, angle, size, 1.0)
+	for each in cases:
+		for side in [-1.0, 1.0]:
+			var t: float = each.age
+			var out: Vector2 = Vector2.from_angle(each.angle).orthogonal() * -side
+			var at: Vector2 = each.at + each.speed * t * 0.55 + out * (2.0 + 42.0 * t) + Vector2(0, 130.0 * t * t)
+			_place(shapes["case"], at, each.angle + (PI if side > 0.0 else 0.0) + side * t * 7.0, SIZE, minf(1.0, 2.0 - 2.0 * t / CASE_TIME))
+
+
+func _place(shape: Dictionary, at: Vector2, angle: float, size: float, alpha: float) -> void:
+	var places: Array = shape.places
+	var place: Array = places[int(Time.get_ticks_msec() / 35.0) % places.size()]
+	var one: float = size / shapes.scale
+	draw_set_transform(at, angle, Vector2.ONE * one)
+	draw_texture_rect_region(picture, Rect2(-shape.point[0], -shape.point[1], place[2], place[3]), Rect2(place[0], place[1], place[2], place[3]), Color(1, 1, 1, alpha))
+	draw_set_transform(Vector2.ZERO)

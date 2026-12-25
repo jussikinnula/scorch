@@ -11,8 +11,6 @@ const FALL_GRAVITY := 900.0
 const SHOTS_INTERVAL := 0.05
 const BURN_TIME := 0.9
 const TRAIL_TIME := 0.7
-## The kinds of weapons that are thrown, and leave only a little smoke.
-const COLD := ["roller", "dirt", "liquid", "digger", "sandhog", "funky", "leapfrog"]
 ## How fast a tank that drives is shown to go, in pixels a second.
 const SLIDE_SPEED := 160.0
 const MAX_LIGHTS := 8
@@ -72,7 +70,7 @@ var sun := Vector2(600, 520)
 var palette: Dictionary = SKIES.sunset
 var noise := _noise(FastNoiseLite.TYPE_SIMPLEX_SMOOTH, 512, 0.012)
 var cells := _noise(FastNoiseLite.TYPE_CELLULAR, 512, 0.03)
-var volume := NoiseTexture3D.new()
+var volume := ImageTexture3D.new()
 var sky := Polygon2D.new()
 var dirt := Polygon2D.new()
 var blasts := Node2D.new()
@@ -83,18 +81,17 @@ var beams := Beams.new()
 var weather := Weather.new()
 var marks := Marks.new()
 var sounds := Sounds.new()
+var projectiles := Projectiles.new()
 
 
 func _ready() -> void:
-	var rough := FastNoiseLite.new()
-	rough.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	rough.frequency = 0.035
-	rough.fractal_octaves = 4
-	volume.width = 64
-	volume.height = 64
-	volume.depth = 64
-	volume.seamless = true
-	volume.noise = rough
+	# The block of round lumps on lumps that the fire of the web game is made of: its layers are above each other
+	var layers: Array[Image] = []
+	var billows: Image = load("res://billows.png").get_image()
+	billows.convert(Image.FORMAT_L8)
+	for i in billows.get_width():
+		layers.append(billows.get_region(Rect2i(0, i * billows.get_width(), billows.get_width(), billows.get_width())))
+	volume.create(Image.FORMAT_L8, billows.get_width(), billows.get_width(), billows.get_width(), false, layers)
 
 	for each in [[sky, load("res://shaders/sky.gdshader")], [dirt, dirt_shader], [air, load("res://shaders/air.gdshader")]]:
 		each[0].material = _paint(each[1])
@@ -103,7 +100,8 @@ func _ready() -> void:
 		each.show_behind_parent = true
 		add_child(each)
 	marks.field = self
-	for each in [blasts, air, beams, weather, marks, sounds]:
+	projectiles.field = self
+	for each in [projectiles, blasts, air, beams, weather, marks, sounds]:
 		add_child(each)
 
 	var over := CanvasLayer.new()
@@ -143,7 +141,8 @@ func start(field: Dictionary) -> void:
 		each.clear()
 	for each in [trails, beams.beams, marks.bubbles]:
 		each.clear()
-	traces.clear()
+	traces.start(field)
+	projectiles.clear()
 	sounds.start(size)
 	marks.walls = field.get("walls", "none")
 	bomb_icon = field.get("bombIcon", "big")
@@ -170,6 +169,9 @@ func start(field: Dictionary) -> void:
 	blow(field.wind)
 	ground_color = Color(ground[0])
 	falling_for = -1.0
+	projectiles.material.set_shader_parameter("sun", sun)
+	projectiles.material.set_shader_parameter("sun_color", Color(palette.sun))
+	projectiles.material.set_shader_parameter("ambient", Color(palette.ambient))
 	dirt.material.set_shader_parameter("ambient", Color(palette.ambient))
 	dirt.material.set_shader_parameter("light", Color(ground[0]))
 	dirt.material.set_shader_parameter("dark", Color(ground[1]))
@@ -213,12 +215,16 @@ func show_shots(told: Array) -> void:
 	var next := {}
 	for shot in told:
 		var at := Vector2(shot.x, shot.y)
-		var was: Dictionary = shots.get(shot.id, {"to": at, "way": Vector2.UP})
-		next[shot.id] = {"from": was.to, "to": at, "landed": shot.has("landed"), "weapon": shot.weapon, "part": int(shot.get("part", -1)),
-			"way": at - was.to if at.distance_to(was.to) > 0.5 else was.way}
+		var part := int(shot.get("part", -1))
+		# A bomb that was thrown comes from there
+		var start := traces.thrown_from if part >= 0 and traces.thrown_from != Vector2.INF else at
+		var was: Dictionary = shots.get(shot.id, {"to": start})
+		next[shot.id] = {"from": was.to, "to": at, "landed": shot.has("landed"), "weapon": shot.weapon, "part": part,
+			"owner": int(shot.owner)}
 		# What goes through a wall comes in from the other side: it is not drawn across the field
 		if at.distance_to(was.to) > size.x * 0.6:
 			next[shot.id].from = at
+	projectiles.follow(next, shots)
 	shots = next
 	shots_age = 0.0
 	sounds.tell_shots(told, tanks, traces.thrown_from)
@@ -226,15 +232,19 @@ func show_shots(told: Array) -> void:
 
 
 func explode(at: Vector2, radius: float, weapon: String, part: int) -> void:
-	var blast := ExplosionScript.new()
-	blast.setup(at, radius, weapon, part, ground_color, volume, palette, sun)
-	blasts.add_child(blast)
 	shake = maxf(shake, radius / 13.0)
 	# A Funky Bomb goes off, throws its bombs, and goes off once more, larger, at the same place
 	var last := false
 	if part < 0 and sounds.weapons.get(weapon, {}).get("kind") == "funky":
 		last = traces.thrown_from.is_equal_approx(at)
 		traces.thrown_from = Vector2.INF if last else at
+	var blast := ExplosionScript.new()
+	blast.setup(at, radius, weapon, part, last, ground_color, volume, palette, sun)
+	blasts.add_child(blast)
+	if part >= 0:
+		traces.finish(at)
+	elif last:
+		traces.drop_thrown()
 	traces.erase(at, radius, part >= 0)
 	sounds.explode(at, radius, weapon, last, tanks)
 
@@ -270,11 +280,13 @@ func _process(delta: float) -> void:
 	for id in burns.keys():
 		if burns[id].age >= BURN_TIME:
 			burns.erase(id)
-	for each in shots.values():
-		if not each.landed and bomb_icon != "invisible":
-			# From behind it, so that its shape is seen. Only what has an engine leaves fire
-			var engine: bool = each.part >= 0 or not sounds.weapons.get(each.weapon, {}).get("kind", "") in COLD
-			trails.append({"at": shot_at(each) - each.way.normalized() * 11.0, "age": 0.0 if engine else TRAIL_TIME * 0.45})
+	for id in shots:
+		var each: Dictionary = shots[id]
+		var shape := projectiles.shape_of(id, each)
+		if not each.landed and bomb_icon == "big" and shape.has("flame"):
+			# The smoke of the engine, from where its flame ends
+			var behind: float = (shape.flame.x - shape.flame.length * 0.8) * Projectiles.SIZE
+			trails.append({"at": shot_at(each) + Vector2.from_angle(projectiles.heading(id)) * behind, "age": TRAIL_TIME * 0.25})
 	for tank in tanks:
 		_let_fall(tank, delta)
 	_let_dirt_fall(delta)
@@ -320,7 +332,7 @@ func _let_dirt_fall(delta: float) -> void:
 func _warm_up() -> void:
 	for weapon in ["missile", "riot-bomb"]:
 		var blast := ExplosionScript.new()
-		blast.setup(Vector2.ONE, 40.0, weapon, -1, ground_color, volume, palette, sun)
+		blast.setup(Vector2.ONE, 40.0, weapon, -1, false, ground_color, volume, palette, sun)
 		blast.scale = Vector2.ONE * 0.004
 		add_child(blast)
 
@@ -341,11 +353,14 @@ func _light() -> void:
 		var x := clampi(each.x + deepest, 0, terrain.columns.size() - 1)
 		var strong: float = 2.6 * (1.0 - each.age / BURN_TIME) * randf_range(0.85, 1.0)
 		lights.append({"at": Vector4(x, terrain._ground_at(x) - 14, 360, strong), "color": FIRE_LIGHT})
-	for each in shots.values():
-		if each.landed:
+	for id in shots:
+		var each: Dictionary = shots[id]
+		var shape := projectiles.shape_of(id, each)
+		if each.landed or not (shape.has("flame") or shape.has("light")):
 			continue
 		var at := shot_at(each)
-		lights.append({"at": Vector4(at.x, at.y, 150, 0.7), "color": FIRE_LIGHT})
+		var hue: Color = Color8(int(shape.light.color[0]), int(shape.light.color[1]), int(shape.light.color[2])) if shape.has("light") else FIRE_LIGHT
+		lights.append({"at": Vector4(at.x, at.y, 130, 0.45), "color": hue})
 	lights.append_array(beams.lights())
 	lights.sort_custom(func(a, b): return a.at.w * a.at.z > b.at.w * b.at.z)
 	var count := mini(lights.size(), MAX_LIGHTS)
@@ -357,7 +372,7 @@ func _light() -> void:
 		colors.append(Vector3(color.r, color.g, color.b))
 	places.resize(MAX_LIGHTS)
 	colors.resize(MAX_LIGHTS)
-	for each in [dirt, air]:
+	for each in [dirt, air, projectiles]:
 		each.material.set_shader_parameter("lights", places)
 		each.material.set_shader_parameter("light_colors", colors)
 		each.material.set_shader_parameter("light_count", count)
@@ -379,19 +394,14 @@ func _fire_at(at: Vector2) -> float:
 func _draw() -> void:
 	if terrain == null:
 		return
-	for i in range(1, trails.size()):
-		var each := trails[i]
+	for each in trails:
 		var old: float = each.age / TRAIL_TIME
-		draw_circle(each.at + Vector2(0, -6.0 * old), 1.5 + 4.0 * old, Color(0.75, 0.68, 0.66, 0.16 * (1.0 - old)), true, -1.0, true)
-		if old < 0.22:
-			draw_circle(each.at, 2.4 * (1.0 - old * 3.0), Color(5.0, 1.8, 0.4, 1.0 - old * 4.5), true, -1.0, true)
+		draw_circle(each.at + Vector2(0, -5.0 * old), 0.8 + 3.0 * old, Color(0.75, 0.68, 0.66, 0.13 * (1.0 - old)), true, -1.0, true)
 	for tank in tanks:
 		_draw_tank(tank)
 	for each in burns.values():
 		_draw_burn(each)
-	for each in shots.values():
-		Projectiles.draw(self, shot_at(each), each.way, each, sounds.weapons.get(each.weapon, {}).get("kind", "blast"), bomb_icon,
-			_lit().lightened(0.15), Time.get_ticks_msec() / 1000.0)
+	projectiles.draw_fire(self)
 
 
 ## The light on what stands on the field, never so dark that the players are not told apart.

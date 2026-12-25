@@ -3,37 +3,40 @@ extends Node2D
 ## the bombs of a Funky Bomb glow in colours of their own, and what only moves dirt is a cloud of dust without light.
 
 ## How much larger than the explosion the square of the fire is, as REACH in fireball.gdshader.
-const REACH := 2.2
+const REACH := 1.7
 const WAVE_TIME := 0.55
 const DUSTY := ["dirt-clod", "dirt-ball", "ton-of-dirt", "riot-bomb", "heavy-riot-bomb", "riot-charge", "riot-blast",
 	"baby-digger", "digger", "heavy-digger", "dirt-charge", "liquid-dirt", "earth-disrupter"]
-const FIRE := [Vector3(4.6, 1.35, 0.26), Vector3(1.7, 2.7, 4.2), Color(1.0, 0.45, 0.14)]
-const PLASMA := [Vector3(2.0, 0.55, 4.8), Vector3(2.4, 3.6, 1.5), Color(0.62, 0.25, 1.0)]
-## The four colours of the bombs of a Funky Bomb.
-const FUNKY := [
-	[Vector3(0.5, 4.0, 1.0), Vector3(3.6, 1.6, 3.0), Color(0.25, 1.0, 0.4)],
-	[Vector3(0.4, 1.7, 4.8), Vector3(3.8, 2.4, 1.5), Color(0.2, 0.55, 1.0)],
-	[Vector3(4.6, 0.4, 2.6), Vector3(1.6, 3.8, 2.3), Color(1.0, 0.2, 0.65)],
-	[Vector3(4.4, 3.0, 0.3), Vector3(1.6, 1.9, 4.0), Color(1.0, 0.8, 0.2)]
-]
+## The light of each fire on what is around it. The bombs of a Funky Bomb have the four hues of the web game.
+const FIRE := Color(1.0, 0.45, 0.14)
+const PLASMA := Color(0.55, 0.22, 1.0)
+const FUNKY := [Color8(255, 168, 36), Color8(150, 60, 255), Color8(255, 36, 24), Color8(255, 70, 175)]
+## The ways to burn that are not that of a shell (BURNS in client/components/fireFilm.ts).
+const NUKE := {"hot": 0.84, "soot": 0.08, "soot_end": 0.66, "fine": 1.5, "parts": 0.76, "darkness": 0.85}
+const BOMB := {"soot": 0.31, "soot_end": 0.91, "dyed": 1.0}
 
 var radius := 40.0
 var age := 0.0
 var life := 2.0
 var fire := ColorRect.new()
 var dusty := false
-var look: Array = FIRE
+var light := FIRE
 
 
-func setup(at: Vector2, how_large: float, weapon: String, part: int, ground: Color, volume: Texture3D, palette: Dictionary, sun: Vector2) -> void:
+func setup(at: Vector2, how_large: float, weapon: String, part: int, last: bool, ground: Color, volume: Texture3D, palette: Dictionary, sun: Vector2) -> void:
 	position = at
 	radius = how_large
 	dusty = weapon in DUSTY
-	life = clampf(radius / 150.0 * 4.4, 1.3, 5.0) * (0.75 if dusty else 1.0)
+	life = clampf(radius / 150.0 * 3.4, 1.2, 4.0) * (0.75 if dusty else 1.0)
+	var burns := {}
 	if weapon == "plasma-blast":
-		look = PLASMA
+		light = PLASMA
+		burns = {"dyed": 1.0, "dyed_fire": 0.85}
 	elif part >= 0:
-		look = FUNKY[part % FUNKY.size()]
+		light = FUNKY[part % FUNKY.size()]
+		burns = BOMB
+	elif weapon in ["nuke", "baby-nuke"] or last:
+		burns = NUKE
 	fire.size = Vector2.ONE * radius * REACH * 2.0
 	fire.position = -fire.size / 2.0
 	fire.material = ShaderMaterial.new()
@@ -43,8 +46,9 @@ func setup(at: Vector2, how_large: float, weapon: String, part: int, ground: Col
 	fire.material.set_shader_parameter("seed", randf() * 10.0)
 	fire.material.set_shader_parameter("sky_light", Color(palette.ambient))
 	fire.material.set_shader_parameter("sun_color", Color(palette.sun))
-	fire.material.set_shader_parameter("glow", look[0])
-	fire.material.set_shader_parameter("cooling", look[1])
+	fire.material.set_shader_parameter("hue", light)
+	for each in burns:
+		fire.material.set_shader_parameter(each, burns[each])
 	fire.material.set_shader_parameter("dust", 1.0 if dusty else 0.0)
 	fire.material.set_shader_parameter("dust_color", ground)
 	fire.material.set_shader_parameter("sun_side", signf(sun.x - at.x))
@@ -52,9 +56,9 @@ func setup(at: Vector2, how_large: float, weapon: String, part: int, ground: Col
 
 func _ready() -> void:
 	var size := radius / 150.0
-	var hot: Color = look[2]
+	var hot := light
 	if not dusty:
-		_throw(int(50 + 210 * size), 1.7, 260 + 620 * size, Color(hot.r * 8.0, hot.g * 8.0, hot.b * 8.0), Vector2(1.6, 9), Vector2(0.4, 1.3), 520, true)
+		_throw(int(36 + 130 * size), 1.7, 260 + 620 * size, Color(hot.r * 4.5, hot.g * 4.5, hot.b * 4.5), Vector2(1.6, 9), Vector2(0.4, 1.3), 520, true)
 	_throw(int(24 + 90 * size), 2.4, 180 + 440 * size, Color(0.10, 0.075, 0.06), Vector2(5, 4), Vector2(0.4, 1.7), 760, false)
 	add_child(fire)
 
@@ -75,7 +79,7 @@ func brightness() -> float:
 
 
 func color() -> Color:
-	return look[2]
+	return light
 
 
 func reach() -> float:

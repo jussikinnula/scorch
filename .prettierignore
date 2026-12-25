@@ -4,6 +4,8 @@ coverage
 .claude
 # Written by a test (shared/sim/terrainFixtures.test.ts)
 shared/sim/fixtures
-# Written by tests for the screen in Godot (client/components/qrFixtures.test.ts, client/sound/godotWeapons.test.ts)
+# Written by tests for the screen in Godot (client/components/qrFixtures.test.ts and funkyArcFixtures.test.ts, client/sound/godotWeapons.test.ts)
 client/components/fixtures
 godot/weapons.json
+# Written by godot/shapes.mjs
+godot/shapes.json
