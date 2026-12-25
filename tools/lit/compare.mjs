@@ -9,7 +9,8 @@
  *
  * A screen is its width, height and how many times the processor is slowed. With --chip it tells also how long the
  * graphics chip draws a frame of WebGL. An adapter is another graphics chip of the machine, by its id (LUID,
- * tools/perf/common.mjs). CHROME tells where Chrome is, when it is not where Windows has it.
+ * tools/perf/common.mjs). CHROME tells where Chrome is, when it is not where Windows has it. With --electron the web game
+ * is played in the application of desktop/ instead, where `npm ci` has been run: its window is seen meanwhile.
  */
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -60,9 +61,12 @@ new WebSocketServer({ server, path: "/ws" }).on("connection", (client) => {
 });
 await new Promise((done) => server.listen(PORT, done));
 
+const electron = options.includes("--electron");
+const HOME = electron ? "scorch://app" : `http://localhost:${PORT}`;
 const PAGES = {
-  canvas: `http://localhost:${PORT}/#/watch/aaaaaa`,
-  light: `http://localhost:${PORT}/?light=1#/watch/aaaaaa`,
+  // Without the 0 it would be the page that the application has open already, and not be loaded again
+  canvas: `${HOME}/?light=0#/watch/aaaaaa`,
+  light: `${HOME}/?light=1#/watch/aaaaaa`,
   ...(godot ? { godot: `http://localhost:${PORT}/godot/index.html?watch=aaaaaa&sound=0` } : {})
 };
 const only = options
@@ -106,11 +110,22 @@ function timeChip() {
   };
 }
 
+/** The program of the browser, and what it is started with before the options that all of them take. */
+const [PROGRAM, ...FIRST] = electron
+  ? [
+      join("desktop/node_modules/electron/dist", process.platform === "win32" ? "electron.exe" : "electron"),
+      "desktop",
+      // A window that another one covers is drawn all the same
+      "--disable-backgrounding-occluded-windows",
+      "--disable-renderer-backgrounding"
+    ]
+  : [CHROME, "--headless=new"];
+
 /** Opens a page in a Chrome of its own, and calls `use` with what talks to it. */
 async function visit(url, [width, height, slow], use) {
   const profile = mkdtempSync(join(tmpdir(), "lit-"));
-  const chrome = spawn(CHROME, [
-    "--headless=new",
+  const chrome = spawn(PROGRAM, [
+    ...FIRST,
     `--remote-debugging-port=${DEBUG_PORT}`,
     `--user-data-dir=${profile}`,
     `--window-size=${width},${height}`,
@@ -122,7 +137,7 @@ async function visit(url, [width, height, slow], use) {
     ...options
       .filter((option) => option.startsWith("--adapter="))
       .map((option) => option.replace("adapter", "use-adapter-luid")),
-    "about:blank"
+    ...(electron ? [] : ["about:blank"])
   ]);
   try {
     let target;

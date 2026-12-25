@@ -28,6 +28,8 @@ The sizes of the libraries come on top of the shaders and the code that uses the
 
 ## Measured
 
+### In a browser
+
 The game of `godot/example.jsonl`, in headless Chrome on one PC (Core Ultra 9 285K). "4K, slowed" is 3840×2160 with the processor slowed four times. The display holds the frames to 165 a second. Quiet is from 1 to 3.5 seconds into the round, and the nuke from 4 to 7.4.
 
 On an **RTX 4060 Ti**, the lowest and the highest of three runs:
@@ -70,9 +72,43 @@ What to keep in mind:
 - **The start stutters.** Chrome takes 0.5 to 0.9 seconds to open its first WebGL, during which the page stands still. The canvas is seen until the light comes, and the change from one to the other is seen. The longest frame of the quiet time (73 to 145 ms, once 23 ms) is from this.
 - Every run was in a browser that was new, with nothing kept from before.
 
+### In the application for Windows, beside Godot without a browser
+
+The same game at the full speed of the processor, on the RTX 4060 Ti. The web game was in the application of `desktop/` (Electron 45, Chromium 156), and Godot was the desktop program with its best renderer (Forward+), started from its project. The display holds both to 165 frames a second. The canvas: one run. The trial: two runs. Godot: one run at 1280×720 and 2560×1440, two at 3840×2160.
+
+|                     | The canvas | The trial   | Godot     |
+| ------------------- | ---------- | ----------- | --------- |
+| 1280×720, quiet     | 165 fps    | 162–165 fps | 165 fps   |
+| 1280×720, a nuke    | 159 fps    | 165 fps     | 164 fps   |
+| – its longest frame | 88 ms      | 9–12 ms     | 12 ms     |
+| 2560×1440, quiet    | 158 fps    | 151–163 fps | 164 fps   |
+| 2560×1440, a nuke   | 155 fps    | 165 fps     | 164 fps   |
+| – its longest frame | 112 ms     | 10 ms       | 9 ms      |
+| 3840×2160, quiet    | 161 fps    | 154–163 fps | 80 fps    |
+| 3840×2160, a nuke   | 155 fps    | 165 fps     | 69–71 fps |
+| – its longest frame | 104 ms     | 7–8 ms      | 15–20 ms  |
+
+The graphics chip, for a frame:
+
+|                   | The trial  | Godot        |
+| ----------------- | ---------- | ------------ |
+| 1280×720, quiet   | 0.1 ms     | 0.6 ms       |
+| 1280×720, a nuke  | 0.3–0.5 ms | 0.8 ms       |
+| 2560×1440, quiet  | 0.4–0.5 ms | 3.4 ms       |
+| 2560×1440, a nuke | 0.7 ms     | 4.3 ms       |
+| 3840×2160, quiet  | 1.0 ms     | 9.6–10.0 ms  |
+| 3840×2160, a nuke | 1.3–1.6 ms | 12.2–12.4 ms |
+
+- The times of the trial are medians and only of what WebGL draws, those of Godot are averages and of the whole picture. The trial also works out the light on a smaller picture, which Godot could do too.
+- The first runs of Godot at 2560×1440 and 3840×2160 are left out. A nuke took longer at 2560×1440 than at 3840×2160 in them, so something else was using the graphics chip. What that was is not known, and other programs were open in the other runs too.
+- The display is 3440×1440. The page was made 3840×2160 and shown smaller in the window. The window of Godot was that large.
+- On the Intel graphics, one run: a nuke took the trial 2.7 ms at 1280×720 and 5.3 ms at 2560×1440 (165 and 152 fps), and Godot 5.4 and 22.6 ms (141 and 36 fps). At 3840×2160 the web game went down to 2001×1049 by itself, so that run tells nothing of 4K.
+- WebGPU works in the application too, with compute shaders and a canvas that is set to HDR. That was only tried for being there: the trial does not use it, and the display was not in HDR.
+- **No Mac has been tried.**
+
 ## To measure it again
 
-`compare.mjs` tells how. The recording and the web export of Godot are on the branch of pull request 531.
+`compare.mjs` tells how. With `--electron` it uses the application, after `npm ci` in `desktop/`. The recording and the web export of Godot are on the branch of pull request 531.
 
 ## What is missing
 
