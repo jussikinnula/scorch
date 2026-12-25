@@ -5,11 +5,14 @@ extends Node
 const PROTOCOL_VERSION := 54
 
 var socket := WebSocketPeer.new()
-var options := {"server": "ws://localhost:4101", "watch": "", "players": "", "picture": "", "after": "10"}
+var options := {"server": "ws://localhost:4101", "watch": "", "players": "", "picture": "", "after": "5"}
 var room := {}
 var code := ""
 var problem := ""
 var settings_sent := false
+
+## A round has begun: its field was told.
+signal begun
 
 @onready var field := $Field
 @onready var status: Label = $Status
@@ -66,11 +69,14 @@ func _receive(message: Dictionary) -> void:
 			print("The code of the game: ", code)
 		"room":
 			room = message.state
+			for player in room.players:
+				field.names[int(player.id)] = player.name
 			_limit_players()
 		"error":
 			problem = "Refused: %s" % message.code
 		"field":
 			field.start(message.field)
+			begun.emit()
 		"terrain":
 			field.change(message.changes, message.tanks)
 		"aim":
@@ -116,15 +122,30 @@ func _status() -> String:
 	return "The game is over. Enter goes back to the lobby"
 
 
-## Saves a picture of the window at each of the seconds of --after and quits, to compare them with the web game.
+## Saves a picture of the window at each of the seconds of --after, counted from the start of the first round, tells how
+## long the graphics chip took for a frame, and quits.
 func _take_picture() -> void:
-	var waited := 0.0
+	var view := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(view, true)
+	await begun
+	var start := Time.get_ticks_msec()
+	# Saving takes longer than a frame, so it waits until the last picture is taken
+	var pictures := {}
 	for second in options.after.split(","):
-		await get_tree().create_timer(maxf(0.01, float(second) - waited)).timeout
-		waited = float(second)
+		var longest := 0.0
+		var total := 0.0
+		var frames := 0
+		while Time.get_ticks_msec() - start < float(second) * 1000.0:
+			await get_tree().process_frame
+			var time := RenderingServer.viewport_get_measured_render_time_gpu(view)
+			longest = maxf(longest, time)
+			total += time
+			frames += 1
 		await RenderingServer.frame_post_draw
-		var path := "%s-%s.png" % [options.picture.trim_suffix(".png"), second]
-		if get_viewport().get_texture().get_image().save_png(path) != OK:
+		print("Until %s s: %d frames, %.2f ms each on the graphics chip, %.2f ms at most" % [second, frames, total / maxi(1, frames), longest])
+		pictures[second] = get_viewport().get_texture().get_image()
+	for second in pictures:
+		if pictures[second].save_png("%s-%s.png" % [options.picture.trim_suffix(".png"), second]) != OK:
 			get_tree().quit(1)
 			return
 	get_tree().quit()
