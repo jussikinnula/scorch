@@ -1,0 +1,307 @@
+extends SceneTree
+## Plays a short single player game from the menu to the results and back, with the keyboard, the mouse and a controller
+## as the engine gets them. The rules run beside it, so node godot/rules.mjs comes first. Run with:
+## godot --headless --path godot --script slice_test.gd -- --part=round
+## godot --headless --path godot --script slice_test.gd -- --part=game
+## The two parts are games of their own and can run at the same time, in about half a minute. With a window, and
+## --pictures=<folder> after the part, a picture of each screen is saved too, or with --measure=1 the times of the frames
+## are told at the end (not both, for saving a picture takes longer than a frame).
+
+var main: Node
+var pictures := ""
+var part := "round"
+## The times of each frame while a game is on, in milliseconds: on the graphics chip, and from the one before.
+var measured: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array()]
+var measures := false
+var frame_before := 0
+var checked := 0
+var failed := 0
+
+
+func _initialize() -> void:
+	for argument in OS.get_cmdline_user_args():
+		part = argument.trim_prefix("--part=") if argument.begins_with("--part=") else part
+		pictures = argument.trim_prefix("--pictures=") if argument.begins_with("--pictures=") else pictures
+		measures = measures or argument == "--measure=1"
+	Settings.keep = false
+	main = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	if measures:
+		RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
+		process_frame.connect(_measure)
+	_play.call_deferred()
+
+
+func _measure() -> void:
+	var now := Time.get_ticks_usec()
+	if main.room.get("phase") == "playing" and frame_before > 0:
+		measured[0].append(RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid()))
+		measured[1].append((now - frame_before) / 1000.0)
+	frame_before = now
+
+
+func _tell_measured() -> void:
+	for i in 2:
+		var times := measured[i]
+		times.sort()
+		var last := times.size() - 1
+		if last >= 0:
+			print("%s at %s: %d frames, median %.2f ms, 99 of 100 within %.2f ms, longest %.2f ms" %
+				[["On the graphics chip", "A whole frame"][i], root.size, last + 1, times[last / 2], times[last * 99 / 100], times[last]])
+
+
+func _play() -> void:
+	AudioServer.set_bus_mute(0, true)
+	await _until(func(): return not main.menu.hello.is_empty(), "the rules have started", 10)
+	await _picture("menu")
+	if part == "round":
+		await _round()
+	else:
+		await _game()
+	_finish()
+
+
+func _finish() -> void:
+	if measures:
+		_tell_measured()
+	print("%s: %d things checked, %d failed" % [part, checked, failed])
+	quit(1 if failed > 0 else 0)
+
+
+## The menus and a round with the keyboard, the mouse and a controller.
+func _round() -> void:
+	_check(_focus() == "Single player", "the first entry has the focus")
+	await _key(KEY_DOWN)
+	_check(_focus() == "Settings", "an arrow goes to the next entry")
+	await _key(KEY_ENTER)
+	await _picture("settings")
+	_check(main.menu.page == "settings", "Enter opens the settings")
+	await _click(_button("effects"))
+	_check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Effects")), "a click turns the effects off")
+	await _click(_button("effects"))
+	await _click(_button("volume quiet"))
+	_check(is_equal_approx(AudioServer.get_bus_volume_db(0), -6.0), "the volume is chosen")
+	await _key(KEY_ESCAPE)
+	await _key(KEY_ENTER)
+	_check(main.menu.page == "solo" and _focus() == "start", "a new game can be started at once")
+	await _picture("setup")
+	for i in 2:
+		await _click(_button("less Computer opponents"))
+	_check(main.menu.setup.settings.maxPlayers == 2, "a click takes an opponent away")
+	_button("less Rounds").grab_focus()
+	await _pad(JOY_BUTTON_A)
+	_check(main.menu.setup.settings.rounds == 2, "A of a controller takes a round away")
+	main.menu.setup.more = {"seed": 11}
+	_button("start").grab_focus()
+	await _key(KEY_ENTER)
+	await _until(func(): return main.room.get("phase") == "playing", "the round begins", 5)
+
+	await _my_turn()
+	var before: int = main.player.angle
+	await _key(KEY_LEFT)
+	_check(main.player.angle == mini(180, before + 1), "an arrow turns the turret: %d to %d" % [before, main.player.angle])
+	before = main.player.power
+	await _key(KEY_DOWN)
+	_check(main.player.power == before - 5, "an arrow sets the power")
+	await _picture("round")
+	await _key(KEY_SPACE)
+	await _until(func(): return not main.field.shots.is_empty(), "the space bar fires", 3)
+	await _wait(0.4)
+	await _picture("shot")
+	await _my_turn()
+	var tank: Dictionary = main.field.tanks.filter(func(each): return int(each.id) == main.player.self_id)[0]
+	await _mouse(main.field.get_global_transform_with_canvas() * Vector2(tank.x + 80, tank.y - Field.TANK_HEIGHT - 80))
+	_check(main.player.angle == 45, "the turret turns to where the mouse points: %d" % main.player.angle)
+	before = main.player.power
+	await _mouse(Vector2(640, 300), MOUSE_BUTTON_WHEEL_DOWN)
+	_check(main.player.power == before - 5, "the wheel sets the power")
+	await _click(main.player.parts.fire)
+	await _until(func(): return not main.field.shots.is_empty(), "the fire button fires", 3)
+	await _my_turn()
+	before = main.player.angle
+	await _axis(JOY_AXIS_RIGHT_X, -1.0, 0.6)
+	_check(main.player.angle > before + 3, "the right stick turns the turret for as long as it is held")
+	await _pad(JOY_BUTTON_START)
+	_check(main.player.sheet_kind == "menu", "Menu opens the System menu")
+	await _pad(JOY_BUTTON_B)
+	_check(not main.player.is_open(), "B closes it")
+	await _axis(JOY_AXIS_TRIGGER_RIGHT, 1.0, 0.1)
+	await _until(func(): return not main.field.shots.is_empty(), "RT fires", 3)
+
+
+## A whole game: the shop, the inventory, the results and what comes after them.
+func _game() -> void:
+	main.menu.setup.more = {"seed": 11}
+	main.menu.setup.settings.merge({"cash": 25000, "rounds": 2, "maxPlayers": 4}, true)
+	main.menu.open("solo")
+	await process_frame
+	await _key(KEY_ENTER)
+	# With cash the shop is open before the first round
+	await _until(func(): return main.player.shop.visible, "the shop is open", 5)
+	await _wait(0.2)
+	await _click(_button("buy missile"))
+	await _until(func(): return main.player.count("missile") == 5, "a click buys Missiles", 2)
+	await _picture("shop")
+	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+	_check(main.player.shop.page == 1, "RB turns the page of the shop")
+	_button("buy contact-trigger").grab_focus()
+	await _pad(JOY_BUTTON_A)
+	await _until(func(): return main.player.count("contact-trigger") == 25, "A buys Contact Triggers", 2)
+	_check(_focus() == "buy contact-trigger", "the focus stays where it was")
+	_button("buy horz-guidance").grab_focus()
+	await _key(KEY_ENTER)
+	await _until(func(): return main.player.count("horz-guidance") == 5, "a guidance system is bought", 2)
+	await _click(main.player.shop.done)
+	await _until(func(): return main.room.phase == "playing", "the round begins", 5)
+	await _wait(0.3)
+	await _key(KEY_TAB)
+	_check(main.player.weapons.selected == "missile", "Tab chooses the next weapon")
+	await _click(main.player.parts.weapon)
+	await _picture("weapons")
+	await _click(_button("baby-missile"))
+	_check(main.player.weapons.selected == "baby-missile" and not main.player.is_open(), "a click chooses a weapon")
+	await _pad(JOY_BUTTON_A)
+	_check(main.player.sheet_kind == "inventory", "A opens the inventory")
+	await _click(_button("contact-trigger"))
+	_check(main.player.contact, "the Contact Trigger is armed")
+	await _picture("inventory")
+	await _pad(JOY_BUTTON_B)
+	await _key(KEY_G)
+	_check(main.player.guidance == "horz-guidance" and main.player.target == null, "G chooses the guidance")
+	await _mouse(Vector2(900, 400))
+	_check(main.player.target != null, "a click chooses its target")
+	await _my_turn()
+	await _key(KEY_ENTER)
+	await _until(func(): return main.player.count("horz-guidance") == 4, "the shot uses it", 3)
+	_check(main.player.count("contact-trigger") == 24 and main.player.guidance == "", "and the Contact Trigger")
+	await _until(func(): return main.field.shots.is_empty() and main.field.is_quiet(), "the shot is over", 15)
+	await _kill_all()
+	await _until(func(): return main.board.visible, "the result of the round is shown", 15)
+	await _picture("result")
+	await _until(func(): return main.player.shop.visible, "the shop is open again", 20)
+	_check(_focus_is(main.player.shop.done), "Ready has the focus")
+	await _key(KEY_ENTER)
+	await _until(func(): return main.room.phase == "playing", "the last round begins", 5)
+	await _kill_all()
+	await _until(func(): return main.room.phase == "finished", "the game is over", 20)
+	await _wait(0.3)
+	await _picture("finished")
+	_check(_focus() != "" and main.board.visible, "Play again has the focus")
+	await _pad(JOY_BUTTON_A)
+	await _until(func(): return main.room.phase in ["shop", "playing"] and main.room.round <= 1, "Play again starts a new game", 5)
+	await _key(KEY_ESCAPE)
+	await _click(_button("Leave the game"))
+	_check(_focus() == "Stay", "leaving is asked first")
+	await _click(_button("Leave"))
+	_check(main.menu.visible and main.room.is_empty(), "the game is left for the menu")
+
+
+func _kill_all() -> void:
+	await _wait(0.3)
+	await _key(KEY_F1)
+	await _picture("system")
+	await _click(_button("Mass kill"))
+	await _click(_button("Kill them all"))
+
+
+func _check(right: bool, what: String) -> void:
+	checked += 1
+	if not right:
+		failed += 1
+		printerr("Not so: ", what)
+
+
+func _until(done: Callable, what: String, seconds: float) -> void:
+	var end := Time.get_ticks_msec() + seconds * 1000.0
+	while not done.call() and Time.get_ticks_msec() < end:
+		await process_frame
+	_check(done.call(), what)
+	# What comes after it would only wait too
+	if not done.call():
+		_finish()
+		await create_timer(5.0).timeout
+
+
+func _wait(seconds: float) -> void:
+	await create_timer(seconds).timeout
+
+
+func _my_turn() -> void:
+	await _until(func(): return main.player.can_use() or main.player.energy <= 0 or not main.result.is_empty(), "the turn comes", 25)
+
+
+func _button(id: String) -> Button:
+	for each in main.find_children("*", "Button", true, false):
+		if each.name == id.validate_node_name() and each.is_visible_in_tree():
+			return each
+	printerr("There is no button ", id)
+	failed += 1
+	return Button.new()
+
+
+func _focus() -> String:
+	var focused := root.gui_get_focus_owner()
+	return "" if focused == null else String(focused.name)
+
+
+func _focus_is(control: Control) -> bool:
+	return root.gui_get_focus_owner() == control
+
+
+func _send(event: InputEvent) -> void:
+	Input.parse_input_event(event)
+	await process_frame
+	await process_frame
+
+
+func _key(code: Key) -> void:
+	for down in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.pressed = down
+		await _send(event)
+
+
+func _pad(button: JoyButton) -> void:
+	for down in [true, false]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = button
+		event.pressed = down
+		event.pressure = 1.0 if down else 0.0
+		await _send(event)
+
+
+func _axis(axis: JoyAxis, far: float, seconds: float) -> void:
+	for value in [far, 0.0]:
+		var event := InputEventJoypadMotion.new()
+		event.axis = axis
+		event.axis_value = value
+		await _send(event)
+		if value != 0.0:
+			await _wait(seconds)
+
+
+func _click(control: Control) -> void:
+	await _mouse(control.get_global_transform_with_canvas() * (control.size / 2.0))
+
+
+## A press of a button of the mouse at a place of the picture of 1280 by 720.
+func _mouse(at: Vector2, button := MOUSE_BUTTON_LEFT) -> void:
+	var place := root.get_final_transform() * at
+	var move := InputEventMouseMotion.new()
+	move.position = place
+	await _send(move)
+	for down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = button
+		event.pressed = down
+		event.position = place
+		await _send(event)
+
+
+func _picture(name: String) -> void:
+	if pictures == "":
+		return
+	await _wait(0.15)
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(pictures.path_join(name + ".png"))

@@ -1,0 +1,113 @@
+class_name Look
+## How the menus, the bar of a round and the shop look, and the parts they are made of. They are used with the mouse, the
+## keyboard and a controller alike: what has the focus is plain to see.
+
+const TEXT := Color("e8e8f4")
+const SOFT := Color("b4b4cc")
+const BLUE := Color("a2a2ff")
+const GOLD := Color("ffd35a")
+
+
+static func theme() -> Theme:
+	var made := Theme.new()
+	made.default_font_size = 19
+	made.set_stylebox("panel", "PanelContainer", box(Color(0.03, 0.04, 0.09, 0.88), Color(0.64, 0.64, 1.0, 0.45), 26, 12))
+	for type in ["Button", "OptionButton"]:
+		made.set_stylebox("normal", type, box(Color(0.13, 0.15, 0.26, 0.95), Color(0.4, 0.42, 0.66), 9, 6))
+		made.set_stylebox("hover", type, box(Color(0.2, 0.22, 0.38, 0.98), BLUE, 9, 6))
+		made.set_stylebox("pressed", type, box(Color(0.28, 0.24, 0.12), GOLD, 9, 6))
+		made.set_stylebox("disabled", type, box(Color(0.08, 0.09, 0.15, 0.8), Color(0.2, 0.21, 0.32), 9, 6))
+		var focus := box(Color.TRANSPARENT, GOLD, 9, 8)
+		focus.set_border_width_all(3)
+		focus.set_expand_margin_all(3)
+		made.set_stylebox("focus", type, focus)
+		made.set_color("font_color", type, TEXT)
+		made.set_color("font_focus_color", type, Color.WHITE)
+		made.set_color("font_disabled_color", type, Color(0.42, 0.43, 0.55))
+	made.set_color("font_color", "Label", TEXT)
+	return made
+
+
+static func box(color: Color, border: Color, margin: float, corner: int) -> StyleBoxFlat:
+	var made := StyleBoxFlat.new()
+	made.bg_color = color
+	made.border_color = border
+	made.set_border_width_all(1)
+	made.set_corner_radius_all(corner)
+	made.set_content_margin_all(margin)
+	return made
+
+
+static func title_font() -> Font:
+	var font := FontFile.new()
+	return font if font.load_dynamic_font(Beside.path("fonts/black-ops-one.woff2")) == OK else ThemeDB.fallback_font
+
+
+static func label(text: String, size := 19, color := TEXT) -> Label:
+	var made := Label.new()
+	made.text = text
+	made.add_theme_font_size_override("font_size", size)
+	made.add_theme_color_override("font_color", color)
+	return made
+
+
+static func button(text: String, does: Callable, focus := true) -> Button:
+	var made := Button.new()
+	made.text = text
+	made.focus_mode = Control.FOCUS_ALL if focus else Control.FOCUS_NONE
+	if does.is_valid():
+		made.pressed.connect(does)
+	return made
+
+
+## A row with a name, and a value between two buttons that change it, as the settings of a game are in the web game.
+static func stepper(text: String, value: String, less: Callable, more: Callable, can_less := true, can_more := true) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var name_label := label(text)
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(name_label)
+	for each in [["−", less, can_less], ["", Callable(), false], ["+", more, can_more]]:
+		if each[0] == "":
+			var shown := label(value, 19, GOLD)
+			shown.custom_minimum_size.x = 190
+			shown.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			row.add_child(shown)
+			continue
+		var step := button(each[0], each[1])
+		step.custom_minimum_size.x = 46
+		step.name = "%s %s" % ["less" if each[0] == "−" else "more", text]
+		step.disabled = not each[2]
+		row.add_child(step)
+	return row
+
+
+## Empties a list that is made again, and gives the focus back to the button of the same name.
+static func remake(list: Container, fill: Callable) -> void:
+	var viewport := list.get_viewport()
+	var focused := viewport.gui_get_focus_owner() if viewport != null else null
+	var was := String(focused.name) if focused != null and list.is_ancestor_of(focused) else ""
+	for each in list.get_children():
+		list.remove_child(each)
+		each.queue_free()
+	fill.call()
+	var next: Control = list.find_child(was, true, false) if was != "" else null
+	if next is Button and next.disabled:
+		# What has just become impossible: the button beside it
+		next = next.get_parent().get_children().filter(func(each): return each is Button and not each.disabled).pop_front()
+	focus(next if next != null else list)
+
+
+## Gives the focus to a button, or to the first one that can be pressed in a list.
+static func focus(to: Control) -> void:
+	if to is Button:
+		to.grab_focus()
+		return
+	for each in to.find_children("*", "Button", true, false):
+		if not each.disabled and each.focus_mode == Control.FOCUS_ALL and each.is_visible_in_tree():
+			each.grab_focus()
+			return
+
+
+static func dollars(sum: int) -> String:
+	return Board._dollars(sum)

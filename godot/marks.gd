@@ -15,6 +15,8 @@ const WALLS := {"none": Color("cbcbcb"), "concrete": Color("ffffff"), "padded": 
 var walls := "none"
 var bubbles := {}
 var field: Field
+## The point of the field that a guidance system steers to, or null.
+var target = null
 var box := StyleBoxFlat.new()
 
 
@@ -44,6 +46,10 @@ func _draw() -> void:
 	for tank in field.tanks:
 		if bubbles.has(int(tank.id)):
 			_draw_bubble(tank, bubbles[int(tank.id)].text)
+	if target != null:
+		draw_arc(target, 11.0, 0.0, TAU, 32, Color(1.6, 1.3, 0.5), 2.0, true)
+		for way in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+			draw_line(target + way * 6.0, target + way * 17.0, Color(1.6, 1.3, 0.5), 2.0, true)
 
 
 ## An arrow at the edge, towards a shot that is outside.

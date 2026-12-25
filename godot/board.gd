@@ -5,6 +5,11 @@ extends Control
 
 const TEAMS := ["Vanguard", "Aegis"]
 
+## In single player: that the player at the computer has chosen what comes after the game.
+signal chosen(what: String)
+
+## The player at this computer, or -1 on a screen that everyone watches. Its words are those of client/views/Controller.tsx.
+var me := -1
 var shown := ""
 var panel := PanelContainer.new()
 var list := VBoxContainer.new()
@@ -32,7 +37,8 @@ func _ready() -> void:
 ## Shows what the room is at now. It is made again only when something in it has changed.
 func tell(room: Dictionary, code: String, page: String, watches: bool, result: Dictionary, seconds: int) -> void:
 	var phase: String = room.get("phase", "")
-	visible = phase in ["lobby", "shop", "finished"] or (phase == "playing" and not result.is_empty())
+	# The player at the computer has a shop of its own
+	visible = phase in (["finished"] if me >= 0 else ["lobby", "shop", "finished"]) or (phase == "playing" and not result.is_empty())
 	if not visible:
 		shown = ""
 		return
@@ -48,8 +54,10 @@ func tell(room: Dictionary, code: String, page: String, watches: bool, result: D
 			_lobby(room, code, page, watches)
 		"playing":
 			_write("Round %d of %d" % [result.round, room.settings.rounds], 20, Color("a2a2ff"))
-			_write(_winner_of(room, result), 34)
+			_write(_winner_of(room, result) if me < 0 else _told_to_me(room, result), 34)
 			_standings(room, false)
+			if me >= 0:
+				_write("The next round starts in a moment." if result.round < room.settings.rounds else "That was the last round.", 18, Color("c8c8dc"))
 		"shop":
 			var ready: Array = room.shop.ready if room.shop != null else []
 			_write("The shop is open", 34)
@@ -58,6 +66,9 @@ func tell(room: Dictionary, code: String, page: String, watches: bool, result: D
 			_standings(room, true, ready)
 		"finished":
 			var winner := champion(room)
+			if me >= 0:
+				_end(room, winner)
+				return
 			_write("%s wins the game" % winner if winner != "" else "It's a draw!", 38)
 			_standings(room, false)
 			if room.again != null:
@@ -67,6 +78,37 @@ func tell(room: Dictionary, code: String, page: String, watches: bool, result: D
 				_write("In it: %s." % ", ".join(names) if names.size() > 0 else "Nobody has chosen yet.", 18, Color("c8c8dc"))
 			if not watches:
 				_write("Enter goes back to the lobby", 18, Color("a2a2ff"))
+
+
+func _told_to_me(room: Dictionary, result: Dictionary) -> String:
+	if result.winner != null and int(result.winner) == me:
+		return "You won the round!"
+	return "Nobody is left." if result.winner == null else "%s won the round." % _name(room, result.winner)
+
+
+## How the game went for the player at the computer: won, lost, or a draw when nobody was better and it was among the best.
+static func ending(room: Dictionary, id: int) -> String:
+	var players := ranked(room)
+	var by := _by(room)
+	var mine: Array = players.filter(func(player): return int(player.id) == id)
+	if champion(room) != "":
+		return "won" if int(players[0].id) == id else "lost"
+	return "draw" if not mine.is_empty() and mine[0][by] == players[0][by] else "lost"
+
+
+func _end(room: Dictionary, winner: String) -> void:
+	var how := ending(room, me)
+	_write({"won": "Victory!", "lost": "Defeat", "draw": "It's a draw!"}[how], 44)
+	_write("You won the game!" if how == "won" else "%s wins the game!" % winner if winner != "" else "Nobody won more rounds than the others.", 20, Color("c8c8dc"))
+	_standings(room, false)
+	var row := HBoxContainer.new()
+	row.theme = Look.theme()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	for each in [["Play again", "again"], ["Change settings", "settings"], ["Leave the game", "leave"]]:
+		row.add_child(Look.button(each[0], func(): chosen.emit(each[1])))
+	list.add_child(row)
+	Look.focus(row)
 
 
 func _lobby(room: Dictionary, code: String, page: String, watches: bool) -> void:

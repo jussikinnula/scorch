@@ -108,6 +108,8 @@ func _ready() -> void:
 	lens.material = ShaderMaterial.new()
 	lens.material.shader = load("res://shaders/lens.gdshader")
 	lens.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# The mouse goes through it, to the field
+	lens.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	over.add_child(lens)
 	add_child(over)
 
@@ -209,6 +211,11 @@ func aim(id: int, angle: float) -> void:
 	for tank in tanks:
 		if int(tank.id) == id:
 			tank.angle = angle
+
+
+## Which point of the field is at a place of the window.
+func point_at(place: Vector2) -> Vector2:
+	return get_global_transform_with_canvas().affine_inverse() * place
 
 
 func show_shots(told: Array) -> void:

@@ -9,3 +9,5 @@ client/components/fixtures
 godot/weapons.json
 # Written by godot/shapes.mjs
 godot/shapes.json
+# Written by a test for the game in Godot (client/godotControls.test.ts)
+client/fixtures

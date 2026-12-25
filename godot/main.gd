@@ -1,14 +1,15 @@
 extends Node
-## A screen of a hotseat game, or a spectator of any game, on the server of the web game (docs/PROTOCOL.md). It only
-## shows what the server tells. What it is told to do comes after "--" on the command line, or in the
-## address of the page, see README.md.
+## The game: a menu, and single player by the rules that run beside it (rules.gd). Or, when it is told so, a screen of a
+## hotseat game, or a spectator of any game, on the server of the web game. It shows what the rules or the server tell
+## (docs/PROTOCOL.md). What it is told to do comes after "--" on the command line, or in the address of the page, see
+## README.md.
 
 const PROTOCOL_VERSION := 54
 ## How long the server is waited for before it is tried again, in seconds.
 const PATIENCE := 4.0
 
 var socket := WebSocketPeer.new()
-var options := {"server": "ws://localhost:4101", "watch": "", "players": "", "picture": "", "after": "5", "frames": "", "page": "", "sound": "1"}
+var options := {"server": "ws://localhost:4101", "watch": "", "players": "", "picture": "", "after": "5", "frames": "", "page": "", "sound": "1", "hotseat": "", "solo": ""}
 var room := {}
 var code := ""
 var problem := ""
@@ -21,6 +22,14 @@ var smooth := ""
 ## The result of the round that is over, and when the state of the room was told, for the clocks in it.
 var result := {}
 var told_at := 0
+
+## Whether this is the game with its menu, and not a screen of a server.
+var native := true
+var rules := Rules.new()
+var menu := Menu.new()
+var player := Player.new()
+## The setup of the single player game that is played, or nothing in the menu.
+var setup := {}
 
 ## A round has begun: its field was told.
 signal begun
@@ -40,15 +49,79 @@ func _ready() -> void:
 		var parts := argument.trim_prefix("--").split("=", true, 1)
 		if parts.size() == 2 and options.has(parts[0]):
 			options[parts[0]] = parts[1]
+	# A screen is asked for by any of the options that only it has. A browser has no program beside it
+	var given_names := Array(given).map(func(argument): return argument.trim_prefix("--").get_slice("=", 0))
+	native = not OS.has_feature("web") and not ["hotseat", "watch", "server", "players", "page"].any(func(each): return each in given_names)
 	if options.page == "":
 		options.page = _page()
+	Settings.keep = Settings.keep and options.picture == "" and options.solo == "" and options.frames == ""
+	Settings.restore()
+	# The engine has Enter and the space bar for this, but no button of a controller
+	for each in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:
+		var press := InputEventJoypadButton.new()
+		press.button_index = each[1]
+		InputMap.action_add_event(each[0], press)
 	# Pictures are taken in silence
 	field.sounds.mute(options.sound == "0" or options.picture != "")
-	_connect()
+	if native:
+		_open_menu()
+	else:
+		_connect()
 	if options.picture != "":
 		_take_picture()
 	if options.frames != "":
 		_tell_frames()
+
+
+func _open_menu() -> void:
+	field.visible = false
+	player.field = field
+	player.visible = false
+	player.wanted.connect(_send)
+	player.left.connect(_leave)
+	board.chosen.connect(_after_game)
+	menu.started.connect(_start_solo)
+	# The lists of the player open over the results of a round
+	$Over.add_child(player)
+	$Over.add_child(menu)
+	menu.open("home")
+	rules.start()
+
+
+func _start_solo(chosen: Dictionary) -> void:
+	setup = chosen.duplicate(true)
+	room = {}
+	result = {}
+	menu.visible = false
+	player.start(menu.hello)
+	rules.send({"type": "rules:start", "settings": setup.settings, "kinds": setup.kinds, "tank": setup.tank}.merged(setup.get("more", {})))
+
+
+func _leave(page := "home") -> void:
+	rules.send({"type": "rules:end"})
+	setup = {}
+	room = {}
+	result = {}
+	field.visible = false
+	field.sounds.quiet()
+	player.visible = false
+	board.tell({}, "", "", false, {}, 0)
+	menu.open(page)
+
+
+func _after_game(what: String) -> void:
+	match what:
+		"again":
+			# The room is full, so the next game starts by itself
+			_send({"type": "lobby"})
+		"settings":
+			_leave("solo")
+		"leave":
+			_leave()
+
+
+func _exit_tree() -> void:
+	rules.stop()
 
 
 func _connect() -> void:
@@ -62,6 +135,9 @@ func _connect() -> void:
 
 
 func _process(delta: float) -> void:
+	if native:
+		_play()
+		return
 	socket.poll()
 	while socket.get_available_packet_count() > 0:
 		var message = JSON.parse_string(socket.get_packet().get_string_from_utf8())
@@ -77,6 +153,52 @@ func _process(delta: float) -> void:
 	board.tell(room, code, options.page, options.watch != "", result if field.is_quiet() else {}, _seconds())
 	if not room.is_empty():
 		field.sounds.play_music(_track())
+
+
+func _play() -> void:
+	for message in rules.poll():
+		match message.type:
+			"rules:hello":
+				print("Ready in %d ms" % Time.get_ticks_msec())
+				menu.know(message)
+				if int(message.protocol) != PROTOCOL_VERSION:
+					rules.problem = "The rules speak version %d of the protocol, this game %d" % [message.protocol, PROTOCOL_VERSION]
+				elif options.solo != "":
+					_start_by_option()
+			"rules:problem":
+				printerr("The rules: ", message.text)
+			_:
+				# What was on its way when the game was left is of no game
+				if not setup.is_empty():
+					_receive(message)
+					player.receive(message)
+	if rules.problem != "" and menu.problem == "":
+		_leave()
+		menu.problem = rules.problem
+		menu.hello = {}
+		menu.open("home")
+	field.sounds.play_music(_track() if not room.is_empty() else "title")
+	if room.is_empty():
+		status.text = ""
+		return
+	player.seconds = _seconds()
+	player.over = not result.is_empty()
+	board.me = player.self_id
+	# As in the web game the round and the wind are told on the field, here under the bar
+	status.offset_top = 66.0
+	status.text = "" if room.phase != "playing" else "Round %d of %d · %s" % [room.round, room.settings.rounds, _wind()] + smooth
+	board.tell(room, "", "", false, result if field.is_quiet() else {}, 0)
+
+
+## With --solo=<settings as JSON> a game starts without the menu: for pictures and measuring.
+func _start_by_option() -> void:
+	var wanted = JSON.parse_string(options.solo)
+	var chosen := menu.setup.duplicate(true)
+	if wanted is Dictionary:
+		chosen.settings.merge(wanted.get("settings", {}), true)
+		chosen.merge({"kinds": wanted.get("kinds", chosen.kinds), "tank": wanted.get("tank", chosen.tank)}, true)
+		chosen.more = {"seed": wanted.get("seed", 1)}
+	_start_solo(chosen)
 
 
 ## The address of the web game, where the phones join: with `npm run dev` it is on this machine, at port 4100.
@@ -109,6 +231,8 @@ func _track() -> String:
 		"shop":
 			return "market"
 		"finished":
+			if native:
+				return {"won": "victory", "lost": "defeat", "draw": "draw"}[Board.ending(room, player.self_id)]
 			return "victory" if Board.champion(room) != "" else "draw"
 	return "title"
 
@@ -116,7 +240,7 @@ func _track() -> String:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M:
 		field.sounds.mute(not field.sounds.muted)
-	if event.is_action_pressed("ui_accept") and options.watch == "":
+	if not native and event.is_action_pressed("ui_accept") and options.watch == "":
 		match room.get("phase", ""):
 			"lobby":
 				_send({"type": "start"})
@@ -125,6 +249,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _send(message: Dictionary) -> void:
+	if native:
+		rules.send(message)
+		return
 	socket.send_text(JSON.stringify(message))
 
 
@@ -149,14 +276,15 @@ func _receive(message: Dictionary) -> void:
 			field.traces.all = room.settings.traces
 			field.blow(room.wind)
 			field.marks.walls = room.walls
-			for player in room.players:
-				field.names[int(player.id)] = player.name
-				field.types[int(player.id)] = player.tank
+			for each in room.players:
+				field.names[int(each.id)] = each.name
+				field.types[int(each.id)] = each.tank
 			_limit_players()
 		"error":
 			problem = "Refused: %s" % message.code
 		"field":
 			result = {}
+			field.visible = true
 			field.start(message.field)
 			begun.emit()
 		"terrain":
@@ -180,7 +308,7 @@ func _receive(message: Dictionary) -> void:
 
 ## With --players the game starts by itself when that many have joined.
 func _limit_players() -> void:
-	if options.players == "" or settings_sent or options.watch != "" or room.phase != "lobby":
+	if native or options.players == "" or settings_sent or options.watch != "" or room.phase != "lobby":
 		return
 	settings_sent = true
 	var settings: Dictionary = room.settings.duplicate()

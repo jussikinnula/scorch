@@ -23,7 +23,7 @@ const MUSIC_VOLUME := 0.25
 const FADE := 1.5
 const VERSIONS := {"funky": 2, "destroyed": 2, "tank-blows": 3, "shield-hit": 2}
 const TRACKS := {"title": ["title"], "game": ["game01", "game02", "game03", "game04", "game05", "game06", "game07", "game08"],
-	"thunder": ["thunder01", "thunder02"], "market": ["market"], "victory": ["victory"], "draw": ["draw"]}
+	"thunder": ["thunder01", "thunder02"], "market": ["market"], "victory": ["victory"], "defeat": ["defeat"], "draw": ["draw"]}
 
 ## Of each weapon: its kind, its damage, what it is fired with and what it sounds like as it goes off.
 var weapons: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://weapons.json"))
@@ -101,6 +101,7 @@ func _player(file: String, x: float) -> AudioStreamPlayer2D:
 	player.attenuation = 0.0
 	player.max_distance = 100000.0
 	player.panning_strength = 0.7
+	player.bus = "Effects"
 	add_child(player)
 	return player
 
@@ -328,7 +329,7 @@ func play_music(next: String) -> void:
 	print_verbose("music ", track)
 	var file: String = "%s.mp3" % TRACKS[track].pick_random()
 	# The end of a game is told once, and then the title comes on: the others go on with another piece
-	var once := track in ["victory", "draw"]
+	var once := track in ["victory", "defeat", "draw"]
 	if OS.has_feature("web"):
 		# The browser plays a long piece better than the engine, which would unpack all of it into the memory. It lets
 		# nothing be heard before the page is touched, so it is tried again then
@@ -349,10 +350,11 @@ func play_music(next: String) -> void:
 		fading.tween_callback(old.queue_free)
 		music = null
 	# The pieces are those of the web game: 44 MB that are not copied here
-	var path := ProjectSettings.globalize_path("res://").path_join("../client/assets/music").path_join(file)
+	var path := Beside.path("music/" + file)
 	if not FileAccess.file_exists(path):
 		return
 	music = AudioStreamPlayer.new()
+	music.bus = "Music"
 	music.stream = AudioStreamMP3.load_from_file(path)
 	music.stream.loop = not once
 	music.volume_linear = MUSIC_VOLUME
