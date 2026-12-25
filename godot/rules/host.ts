@@ -13,7 +13,7 @@ import {
 } from "../../shared/protocol";
 import { WEAPONS } from "../../shared/weapons";
 import { AimRequest, chooseAim, COMPUTER_KINDS, ComputerChoice, KIND_NAMES } from "../../client/solo/aim";
-import { ComputerOptions, createSoloMatch } from "../../client/solo/match";
+import { Assignment, ComputerOptions, Control, createSoloMatch } from "../../client/solo/match";
 import { restoreSoloSetup, soloDefaults } from "../../client/solo/setup";
 import { TANK_NAMES } from "../../client/tanks";
 
@@ -60,6 +60,8 @@ export type HostMessage =
       accessories: { id: string; name: string; kind: string; targeted: boolean }[];
     }
   | { type: "rules:shop"; pages: { heading: string; rows: ShopRow[] }[] }
+  /** What plays each tank, for Reassign Players: at the start of a game, and after each change. */
+  | { type: "rules:tanks"; tanks: Assignment[] }
   /** How many times the usual pace the round goes at from now on (Fast Computers). */
   | { type: "rules:pace"; pace: number }
   | { type: "rules:problem"; text: string };
@@ -173,7 +175,15 @@ export function createHost(send: (message: HostMessage) => void) {
       send(message);
       follow(message);
     });
+    send({ type: "rules:tanks", tanks: match.assignments() });
     match.api.send({ type: "resume", room: match.room, playerKey: match.playerKey });
+  };
+
+  /** Reassign Players: a tank is turned over to a computer of a kind, or that of the player back to the player. */
+  const assign = ({ id, control }: Record<string, unknown>) => {
+    const known = control === "human" || control === "unknown" || COMPUTER_KINDS.some((kind) => kind === control);
+    if (!match || !known || !Number.isInteger(id) || !match.assign(id as number, control as Control)) return;
+    send({ type: "rules:tanks", tanks: match.assignments() });
   };
 
   const { kinds, computers, teams } = restoreSoloSetup(null);
@@ -206,6 +216,7 @@ export function createHost(send: (message: HostMessage) => void) {
       }
       if (message.type === "rules:start") start(message);
       else if (message.type === "rules:end") close();
+      else if (message.type === "rules:assign") assign(message);
       // An online game is played on a server, whose messages the game passes on for the rows of the shop
       else if (message.type === "rules:follow") follow(message.message as ServerMessage);
       // The clock of the rules stands still, as with the pause of the web game

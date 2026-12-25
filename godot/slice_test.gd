@@ -130,6 +130,39 @@ func _round() -> void:
 	_check(not main.player.is_open(), "B closes it")
 	await _axis(JOY_AXIS_TRIGGER_RIGHT, 1.0, 0.1)
 	await _until(func(): return not main.field.shots.is_empty(), "RT fires", 3)
+	await _reassign()
+
+
+## The tank of the player is turned over to a computer and taken back, and a computer becomes another kind.
+func _reassign() -> void:
+	var player: Player = main.player
+	await _my_turn()
+	await _key(KEY_ESCAPE)
+	await _click(_button("Reassign players"))
+	var opponent: String = player.tanks[1].name
+	_check(main.paused and _button("Reassign").disabled, "nothing is chosen yet")
+	await _click(_button("more You"))
+	await _click(_button("more You"))
+	await _click(_button("more " + opponent))
+	await _picture("reassign")
+	await _key(KEY_ESCAPE)
+	_check(not player._given() and not main.paused, "Escape leaves everyone as they were")
+	await _key(KEY_ESCAPE)
+	await _click(_button("Reassign players"))
+	_check(_button("less You").disabled, "and what was chosen is forgotten")
+	await _click(_button("more You"))
+	await _click(_button("Reassign"))
+	await _until(func(): return player._given() and main.field.names[0] == "Moron 2", "a computer has the tank", 2)
+	_check(not player.can_use() and not player.is_open() and not main.paused, "the player does nothing with it")
+	await _until(func(): return main.field.shots.values().any(func(shot): return int(shot.owner) == 0), "the computer fires with it", 8)
+	await _picture("given")
+	await _key(KEY_ESCAPE)
+	await _click(_button("Reassign players"))
+	await _click(_button("less Moron 2"))
+	await _click(_button("Reassign"))
+	await _until(func(): return not player._given() and main.field.names[0] == "You", "the player has it back", 2)
+	await _my_turn()
+	_check(player.can_use(), "and plays it again")
 
 
 ## The field is shown flat and with depth in the middle of a round: it is the same field, and is played in the same way.
@@ -268,7 +301,8 @@ class Other:
 ## Online games on a server of its own: created, joined, lost and found again, played to the end, and left.
 func _online() -> void:
 	var other := Other.new(main.link.server)
-	process_frame.connect(func(): other.act(root.get_process_delta_time()))
+	var acting := func(): other.act(root.get_process_delta_time())
+	process_frame.connect(acting)
 	var menu: Menu = main.menu
 	await _click(_button("Online games"))
 	await _until(func(): return menu.connected and menu.games != null and other.link.connected, "the server answers", 5)
@@ -340,6 +374,12 @@ func _online() -> void:
 	await _click(_button("Play again"))
 	await _until(func(): return main.room.phase == "shop" and main.room.round == 0 and player.shop.visible, "the next game begins in the same room", 5)
 	await _key(KEY_ESCAPE)
+	_check(_button_or_null("Reassign players") == null, "nobody turns over the tanks of others")
+	await _click(_button("Mute players"))
+	await _wait(0.2)
+	_check(player.sheet_kind == "mute", "the players can be muted in the shop too")
+	await _key(KEY_ESCAPE)
+	await _key(KEY_ESCAPE)
 	await _click(_button("Leave the game"))
 	await _click(_button("Leave"))
 	_check(menu.visible and menu.page == "online" and not main.online and menu.seat.is_empty(), "the game is left for the online games")
@@ -368,6 +408,65 @@ func _online() -> void:
 	await _picture("online-won")
 	await _click(_button("Leave the game"))
 	_check(menu.page == "online" and main.room.is_empty(), "and is left")
+	process_frame.disconnect(acting)
+	await _watch(other)
+
+
+## A game of two others is watched with its code: from its lobby to the next game of the room, over a lost connection.
+func _watch(host: Other) -> void:
+	var menu: Menu = main.menu
+	var player: Player = main.player
+	var guest := Other.new(main.link.server)
+	process_frame.connect(func(): host.act(root.get_process_delta_time()); guest.act(root.get_process_delta_time()))
+	host.room = {}
+	host.code = ""
+	host.fires = true
+	host.link.send({"type": "create", "mode": "online", "name": "Kim", "public": false, "tank": "tank",
+		"settings": menu.hello.online.merged({"rounds": 1, "cash": 10000, "maxPlayers": 3}, true)})
+	await _until(func(): return host.code != "" and guest.link.connected and menu.connected, "a private game is made", 5)
+	var typed: LineEdit = menu.list.find_child("code", true, false)
+	typed.text = host.code
+	typed.text_changed.emit(host.code)
+	await _click(_button("watch"))
+	await _until(func(): return main.watched == host.code and main.room.get("phase") == "lobby", "its lobby is watched", 3)
+	_check(not menu.visible and main.board.visible and int(main.room.spectators) == 1, "with the code for the players")
+	await _wait(0.2)
+	await _picture("watch-lobby")
+	guest.link.send({"type": "join", "token": host.code, "name": "Lee"})
+	await _until(func(): return main.room.players.size() == 2, "another joins it", 3)
+	host.link.send({"type": "start"})
+	await _until(func(): return main.room.phase == "playing" and main.field.visible, "the round is seen", 8)
+	_check(not player.can_use() and not player.shop.visible and player.parts.menu.is_visible_in_tree(), "there is nothing to play with")
+	for each in [KEY_SPACE, KEY_LEFT, KEY_TAB, KEY_I, KEY_R]:
+		await _key(each)
+	await _pad(JOY_BUTTON_A)
+	_check(not player.is_open(), "the keys of a player do nothing")
+	await _until(func(): return not main.field.shots.is_empty(), "a shot is seen", 8)
+	await _picture("watch-round")
+	main.link.socket.close(-1)
+	await _until(func(): return player.offline, "the connection is lost", 3)
+	await _until(func(): return not player.offline and int(main.room.get("spectators", 0)) == 1, "and the game is watched again", 6)
+	await _pad(JOY_BUTTON_START)
+	_check(player.sheet_kind == "menu" and _button_or_null("Mass kill") == null and not main.paused, "the menu has nothing of the game")
+	await _picture("watch-menu")
+	await _key(KEY_ESCAPE)
+	host.link.send({"type": "massKill"})
+	await _until(func(): return main.room.phase == "finished", "the end is seen", 25)
+	await _wait(0.3)
+	await _picture("watch-finished")
+	host.link.send({"type": "lobby"})
+	await _until(func(): return main.room.phase == "lobby", "the room is followed into its next game", 3)
+	await _click(player.parts.menu)
+	await _click(_button("Stop watching"))
+	_check(menu.visible and menu.page == "online" and main.watched == "" and main.room.is_empty(), "watching ends in the online games")
+	await _until(func(): return int(host.room.get("spectators", 0)) == 0, "and the players are told", 3)
+	await _until(func(): return menu.connected, "the page is there", 3)
+	await _click(_button("watch"))
+	await _until(func(): return main.watched != "", "it is watched again", 3)
+	guest.link.send({"type": "leave"})
+	host.link.send({"type": "leave"})
+	await _until(func(): return main.watched == "" and menu.visible, "a game that ends sends its watchers back", 8)
+	_check(menu.telling.text == "That game has ended.", "and tells why")
 
 
 ## A whole game: the shop, the inventory, the results and what comes after them.

@@ -7,6 +7,8 @@ extends Node
 const PROTOCOL_VERSION := 54
 ## How long the server is waited for before it is tried again, in seconds.
 const PATIENCE := 4.0
+## Where the players of a watched game join.
+const SITE := "https://scorch.mobile"
 
 var socket := WebSocketPeer.new()
 var options := {"server": "ws://localhost:4101", "watch": "", "players": "", "picture": "", "after": "5", "frames": "", "page": "", "sound": "1", "hotseat": "", "solo": "", "field": "", "api": ""}
@@ -37,6 +39,9 @@ var seat := {}
 var muted := {}
 var told_room := {}
 var again := false
+## The code of the game that is watched from the menu, or nothing, and the one that was asked for last.
+var watched := ""
+var watching := ""
 var since_list := 0.0
 ## How the connection is on the page that is open.
 var link_shown := [false, ""]
@@ -110,7 +115,7 @@ func _open_menu() -> void:
 	player.pausing.connect(_pause)
 	board.chosen.connect(_after_game)
 	menu.started.connect(_start_solo)
-	menu.asked.connect(func(message): link.send(message))
+	menu.asked.connect(_ask)
 	menu.seated.connect(_sit)
 	menu.muting.connect(_mute)
 	player.muting.connect(_mute)
@@ -226,7 +231,10 @@ func _after_game(what: String) -> void:
 		"settings":
 			_leave("solo")
 		"leave":
-			if online:
+			if watched != "":
+				link.send({"type": "leave"})
+				_stop_watching("")
+			elif online:
 				_sit("leave")
 			else:
 				_leave()
@@ -318,7 +326,7 @@ func _play(delta: float) -> void:
 		menu.hello = {}
 		menu.open("home")
 	field.sounds.play_music(_track() if not room.is_empty() else "title")
-	if room.is_empty() or room.phase == "lobby":
+	if room.is_empty() or (room.phase == "lobby" and watched == ""):
 		status.text = ""
 		board.visible = false
 		return
@@ -328,6 +336,10 @@ func _play(delta: float) -> void:
 	# As in the web game the round and the wind are told on the field, here under the bar
 	status.offset_top = 66.0
 	status.text = "" if room.phase != "playing" else "Round %d of %d · %s" % [room.round, room.settings.rounds, _wind()] + smooth
+	if watched != "":
+		status.text = _status() + smooth
+		board.tell(room, watched, SITE, true, result if field.is_quiet() else {}, _seconds())
+		return
 	board.tell(room, "", "", false, result if field.is_quiet() else {}, 0)
 
 
@@ -339,7 +351,7 @@ func _tell_kind() -> void:
 
 ## The connection is there while the pages of the online games are open or one of them is played.
 func _play_online(delta: float) -> void:
-	link.keep(online or (menu.visible and menu.page in ["online", "new"]))
+	link.keep(online or watched != "" or (menu.visible and menu.page in ["online", "new"]))
 	for message in link.poll(delta):
 		_hear(message)
 	if link_shown != [link.connected, link.problem]:
@@ -368,14 +380,18 @@ func _hear(message: Dictionary) -> void:
 			player.offline = false
 			if online:
 				link.send({"type": "resume", "room": seat.room, "playerKey": seat.playerKey})
+			elif watched != "":
+				link.send({"type": "watch", "token": watched})
 		"online:lost":
-			player.offline = online
+			player.offline = online or watched != ""
 		"rooms":
 			menu.show_games(message.rooms)
 		"error":
 			_refused(message)
 		"joined":
 			_take_seat(message)
+		"watching":
+			_watch()
 		"token":
 			seat.token = message.token
 			Settings.keep_this("seat", seat)
@@ -384,9 +400,14 @@ func _hear(message: Dictionary) -> void:
 			if menu.visible and menu.page == "lobby":
 				menu.make()
 		"say":
-			if online and not muted.has(int(message.id)):
+			if watched != "" or online and not muted.has(int(message.id)):
 				_receive(message)
 		_:
+			if watched != "":
+				_receive(message)
+				if message.type == "room":
+					player.receive(message)
+				return
 			if not online:
 				return
 			if message.type == "room":
@@ -398,6 +419,36 @@ func _hear(message: Dictionary) -> void:
 				rules.send({"type": "rules:follow", "message": message})
 			if message.type == "room":
 				_look_at_lobby()
+
+
+func _ask(message: Dictionary) -> void:
+	if message.type == "watch":
+		watching = message.token
+	link.send(message)
+
+
+## A game is watched, as on the big screen of a hotseat game (client/views/Watch.tsx).
+func _watch() -> void:
+	# After a lost connection it is the same game
+	if watched != "":
+		return
+	watched = watching
+	room = {}
+	result = {}
+	_tell_kind()
+	board.online = true
+	menu.visible = false
+	get_viewport().gui_release_focus()
+	player.start(menu.hello, true)
+
+
+func _stop_watching(why: String) -> void:
+	watched = ""
+	menu.told = why
+	menu.games = null
+	since_list = INF
+	_leave("online")
+	_tell_kind()
 
 
 func _take_seat(message: Dictionary) -> void:
@@ -466,6 +517,9 @@ func _stand_up(why: String, forget := true) -> void:
 
 func _refused(message: Dictionary) -> void:
 	var about: String = message.get("re", "")
+	# A code that worked before is of a game that has ended since
+	if watched != "" and (about == "watch" or message.code == "no-room"):
+		return _stop_watching("The server was updated, and this game could not be kept." if link.restarted else "That game has ended.")
 	match message.code:
 		"no-room", "no-session", "left-out":
 			if online or about == "resume":
@@ -475,9 +529,10 @@ func _refused(message: Dictionary) -> void:
 			return _stand_up("You are playing in another window or on another device.", false)
 		"rate-limited":
 			return
-	if about in ["join", "create"]:
+	if about in ["join", "create", "watch"]:
 		menu._tell({"bad-token": "There is no game with this code.", "too-many-codes": "Too many codes that were not of a game. Try again in a few minutes.",
-			"room-full": "The game is full.", "wrong-phase": "The game has already started.",
+			"room-full": "The game is full." if about != "watch" else "As many are watching this game as can. Try again later.",
+			"wrong-phase": "The game has already started. You can watch it, and join when it is over.",
 			"bad-name": "That name is not allowed in a public game. Try another one.",
 			"busy": "The server has as many games as it takes right now. Try again in a while."}.get(message.code, "That did not work. Try again."))
 	elif about == "say":
@@ -564,7 +619,7 @@ func _track() -> String:
 		"shop":
 			return "market"
 		"finished":
-			if native:
+			if native and watched == "":
 				return {"won": "victory", "lost": "defeat", "draw": "draw"}[Board.ending(room, player.self_id)]
 			return "victory" if Board.champion(room) != "" else "draw"
 	return "title"
