@@ -58,13 +58,16 @@ jobs:
           # the code of anybody would be run on it
           - system: win
             runner: ${{ fromJSON(vars.WINDOWS_RUNNER || '["self-hosted", "Windows", "X64"]') }}
+            # What every Windows has: our own computer has no bash
+            shell: cmd
           - system: mac
             runner: macos-latest
+            shell: bash
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     defaults:
       run:
-        shell: bash
+        shell: ${{ matrix.shell }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

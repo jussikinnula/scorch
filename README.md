@@ -169,7 +169,7 @@ npm --prefix desktop start
 - `APPLE_API_KEY`: a team key of the App Store Connect API (Users and Access -> Integrations, with the Developer role), the text of its `.p8` file
 - `APPLE_API_KEY_ID` and `APPLE_API_ISSUER`: the id of the key and the issuer id, from the same page
 
-The Windows package is made on a computer of our own, a self-hosted runner of GitHub Actions with the labels `self-hosted`, `Windows` and `X64`, which needs Git for Windows. While it is off, set the variable `WINDOWS_RUNNER` of the repository to `["windows-latest"]` to use a computer of GitHub; otherwise the release waits for it. Only a workflow that is started by hand or from `main` may use the runner, never one of a pull request, as the repository is public.
+The Windows package is made on a computer of our own, a self-hosted runner of GitHub Actions with the labels `self-hosted`, `Windows` and `X64`. While it is off, set the variable `WINDOWS_RUNNER` of the repository to `["windows-latest"]` to use a computer of GitHub; otherwise the release waits for it. Only a workflow that is started by hand or from `main` may use the runner, never one of a pull request, as the repository is public.
 
 The Windows installer is not signed yet (#528), so Windows warns of it.
 
