@@ -9,7 +9,7 @@ const PROTOCOL_VERSION := 54
 const PATIENCE := 4.0
 
 var socket := WebSocketPeer.new()
-var options := {"server": "ws://localhost:4101", "watch": "", "players": "", "picture": "", "after": "5", "frames": "", "page": "", "sound": "1", "hotseat": "", "solo": ""}
+var options := {"server": "ws://localhost:4101", "watch": "", "players": "", "picture": "", "after": "5", "frames": "", "page": "", "sound": "1", "hotseat": "", "solo": "", "field": ""}
 var room := {}
 var code := ""
 var problem := ""
@@ -30,6 +30,10 @@ var menu := Menu.new()
 var player := Player.new()
 ## The setup of the single player game that is played, or nothing in the menu.
 var setup := {}
+
+## How the round began and what has changed in its dirt since, for the field to be shown in the other way.
+var beginning := {}
+var changed: Array = []
 
 ## A round has begun: its field was told.
 signal begun
@@ -56,6 +60,11 @@ func _ready() -> void:
 		options.page = _page()
 	Settings.keep = Settings.keep and options.picture == "" and options.solo == "" and options.frames == ""
 	Settings.restore()
+	# The field with depth needs the renderer of the desktop
+	Settings.can_depth = RenderingServer.get_current_rendering_method() != "gl_compatibility"
+	if options.field != "" or not native:
+		Settings.values.depth = options.field == "depth"
+	_look_at_field()
 	# The engine has Enter and the space bar for this, but no button of a controller
 	for each in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:
 		var press := InputEventJoypadButton.new()
@@ -86,6 +95,42 @@ func _open_menu() -> void:
 	$Over.add_child(menu)
 	menu.open("home")
 	rules.start()
+
+
+## Shows the field with depth or flat, as the settings tell. In the middle of a round it waits until nothing moves.
+func _look_at_field() -> void:
+	var deep: bool = Settings.values.depth and Settings.can_depth
+	if deep == field is DepthField or not field.is_quiet():
+		return
+	var old: Field = field
+	var next: Field = DepthField.new() if deep else Field.new()
+	next.dirt_shader = old.dirt_shader
+	next.names = old.names
+	next.types = old.types
+	next.visible = old.visible
+	# What is heard goes on
+	var sounds := old.sounds
+	var heard := sounds.music.get_playback_position() if sounds.music != null else 0.0
+	old.remove_child(sounds)
+	next.sounds.free()
+	next.sounds = sounds
+	var at := old.get_index()
+	remove_child(old)
+	add_child(next)
+	move_child(next, at)
+	if sounds.music != null:
+		sounds.music.play(heard)
+	field = next
+	player.field = next
+	if not beginning.is_empty():
+		next.restore(beginning, changed, old.tanks)
+		next.traces.all = old.traces.all
+		next.traces.traces = old.traces.traces
+		next.marks.bubbles = old.marks.bubbles
+		next.marks.walls = old.marks.walls
+		if not room.is_empty():
+			next.blow(room.wind)
+	old.queue_free()
 
 
 func _start_solo(chosen: Dictionary) -> void:
@@ -135,6 +180,7 @@ func _connect() -> void:
 
 
 func _process(delta: float) -> void:
+	_look_at_field()
 	if native:
 		_play()
 		return
@@ -240,6 +286,8 @@ func _track() -> String:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M:
 		field.sounds.mute(not field.sounds.muted)
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F2:
+		Settings.change("depth", not Settings.values.depth)
 	if not native and event.is_action_pressed("ui_accept") and options.watch == "":
 		match room.get("phase", ""):
 			"lobby":
@@ -284,10 +332,13 @@ func _receive(message: Dictionary) -> void:
 			problem = "Refused: %s" % message.code
 		"field":
 			result = {}
+			beginning = message.field
+			changed = []
 			field.visible = true
 			field.start(message.field)
 			begun.emit()
 		"terrain":
+			changed.append_array(message.changes)
 			field.change(message.changes, message.tanks, message.get("parachutes", []))
 		"aim":
 			field.aim(int(message.id), message.angle)

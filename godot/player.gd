@@ -654,8 +654,8 @@ func _input(event: InputEvent) -> void:
 			_open("menu")
 		return
 	if event is InputEventKey:
-		# M is for the sound in all of the game
-		if event.pressed and event.keycode != KEY_M and not (event.ctrl_pressed or event.alt_pressed or event.meta_pressed):
+		# M is for the sound in all of the game, and F2 for the look of the field
+		if event.pressed and event.keycode not in [KEY_M, KEY_F2] and not (event.ctrl_pressed or event.alt_pressed or event.meta_pressed):
 			get_viewport().set_input_as_handled()
 			press(Controls.key_name(event), event.shift_pressed, event.echo)
 	elif event is InputEventJoypadButton or event is InputEventJoypadMotion:

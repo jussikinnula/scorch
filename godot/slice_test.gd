@@ -109,6 +109,7 @@ func _round() -> void:
 	await _wait(0.4)
 	await _picture("shot")
 	await _my_turn()
+	await _change_look()
 	var tank: Dictionary = main.field.tanks.filter(func(each): return int(each.id) == main.player.self_id)[0]
 	await _mouse(main.field.get_global_transform_with_canvas() * Vector2(tank.x + 80, tank.y - Field.TANK_HEIGHT - 80))
 	_check(main.player.angle == 45, "the turret turns to where the mouse points: %d" % main.player.angle)
@@ -127,6 +128,22 @@ func _round() -> void:
 	_check(not main.player.is_open(), "B closes it")
 	await _axis(JOY_AXIS_TRIGGER_RIGHT, 1.0, 0.1)
 	await _until(func(): return not main.field.shots.is_empty(), "RT fires", 3)
+
+
+## The field is shown flat and with depth in the middle of a round: it is the same field, and is played in the same way.
+func _change_look() -> void:
+	await _until(func(): return main.field.is_quiet(), "nothing moves", 10)
+	var deep: bool = main.field is DepthField
+	for i in 2:
+		var dug: Array = main.field.terrain.columns.duplicate(true)
+		var tanks: Array = main.field.tanks.duplicate(true)
+		var sounds: Node = main.field.sounds
+		await _key(KEY_F2)
+		await _until(func(): return main.field is DepthField != deep, "F2 changes the look", 3)
+		deep = not deep
+		_check(main.field.terrain.columns == dug, "the dirt is the same")
+		_check(main.field.tanks == tanks and main.player.field == main.field, "the tanks are the same")
+		_check(main.field.sounds == sounds and sounds.is_inside_tree(), "the sounds go on")
 
 
 ## A whole game: the shop, the inventory, the results and what comes after them.

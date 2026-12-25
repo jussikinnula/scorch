@@ -1,7 +1,9 @@
 // The haze that the land goes into behind the plane of play: the same for the dirt and for the hills behind it.
 
+// The ground right behind the plane of play is clear, and it is soon lost in the haze: so a pit in that plane is seen as
+// open, and not as more of the same ground.
 float mist_at(float behind, float seen_y, float high) {
-	float mist = 1.0 - exp(-max(0.0, behind - 10.0) / 750.0);
+	float mist = 1.0 - exp(-max(0.0, behind - 20.0) / 200.0);
 	return clamp(mist + 0.25 * smoothstep(0.80, 1.02, seen_y / high) * smoothstep(300.0, 1200.0, behind), 0.0, 0.96);
 }
 

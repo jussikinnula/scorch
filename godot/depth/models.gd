@@ -1,10 +1,8 @@
 class_name Models
-## The shapes that stand or fly in the field, made of code: a tank and the shots. Their sizes are those of the flat field,
+## The shapes that stand or fly in the field, made of code: the shots, and what the tanks (tanks.gd) are made with. Their sizes are those of the flat field,
 ## in pixels of it (Field.TYPES), and a pixel is 0.01 in the world.
 
 const PIXEL := 0.01
-## How deep a tank is, from its front to its back.
-const TANK_DEPTH := 17.0
 
 
 static func paint(color: Color, metal := 0.25, rough := 0.5, edge := true) -> StandardMaterial3D:
@@ -14,6 +12,8 @@ static func paint(color: Color, metal := 0.25, rough := 0.5, edge := true) -> St
 	made.roughness = rough
 	made.rim_enabled = true
 	made.rim = 0.35
+	# The colour tells whose it is: the haze must not wash it out
+	made.disable_fog = true
 	if edge:
 		# A thin dark edge, so that it is told from the ground and the sky in every light
 		var dark := StandardMaterial3D.new()
@@ -21,9 +21,24 @@ static func paint(color: Color, metal := 0.25, rough := 0.5, edge := true) -> St
 		dark.albedo_color = Color(0.015, 0.012, 0.02)
 		dark.cull_mode = BaseMaterial3D.CULL_FRONT
 		dark.grow = true
-		dark.grow_amount = 0.6 * PIXEL
+		dark.grow_amount = 0.32 * PIXEL
 		made.next_pass = dark
 	return made
+
+
+## A tank in the shadow of smoke or of a shot is darker: from 0 to 1, how much light is left to it.
+static func shade(model: Node3D, left: float) -> void:
+	if absf(model.get_meta("lit", 1.0) - left) < 0.01:
+		return
+	model.set_meta("lit", left)
+	for each in model.find_children("*", "MeshInstance3D", true, false):
+		var own: StandardMaterial3D = each.material_override
+		if not own.has_meta("color"):
+			own.set_meta("color", own.albedo_color)
+		var color: Color = own.get_meta("color")
+		own.albedo_color = Color(color.r * left, color.g * left, color.b * left)
+		if own.emission_enabled:
+			own.emission = own.albedo_color
 
 
 static func _add(to: Node3D, mesh: Mesh, material: Material, at: Vector3, turn := Vector3.ZERO) -> MeshInstance3D:
@@ -84,73 +99,6 @@ static func turned(points: PackedVector2Array, sides := 24) -> ArrayMesh:
 				tool.add_vertex(p)
 	tool.generate_normals()
 	return tool.commit()
-
-
-## A tank that stands at 0: the gun is a child called Gun, which turns in the plane of play.
-static func tank(type: String, wide: float, color: Color) -> Node3D:
-	var made := Node3D.new()
-	var body: Array = Field.TYPES.get(type, Field.TYPES.tank)
-	var half := wide / 2.0
-	var hull := paint(color, 0.3, 0.42)
-	var bright := paint(color.lightened(0.18), 0.3, 0.38)
-	var steel := paint(Color(0.16, 0.16, 0.17), 0.3, 0.6)
-	var hub := paint(Color(0.5, 0.5, 0.53), 0.3, 0.45, false)
-
-	# What it stands on: a track or a row of wheels on each side
-	var r := 3.3 if type == "car" else 2.7
-	var track_deep := 4.6
-	for side in [-1.0, 1.0]:
-		var z: float = side * (TANK_DEPTH - track_deep) / 2.0
-		if type == "bunker":
-			continue
-		if type != "car":
-			var outline := PackedVector2Array()
-			for i in 9:
-				outline.append(Vector2(half - r, r) + Vector2.from_angle(-PI / 2 + PI * i / 8.0) * r)
-			for i in 9:
-				outline.append(Vector2(r - half, r) + Vector2.from_angle(PI / 2 + PI * i / 8.0) * r)
-			_add(made, slab(outline, track_deep, 0.4), steel, Vector3(0, 0, z))
-		var wheel := CylinderMesh.new()
-		wheel.top_radius = (3.3 if type == "car" else 1.75) * PIXEL
-		wheel.bottom_radius = wheel.top_radius
-		wheel.height = (track_deep + 0.7) * PIXEL
-		wheel.radial_segments = 20
-		var count := 4 if type == "car" else 7 if type == "heavy" else 5
-		for i in count:
-			_add(made, wheel, steel if type == "car" else hub, Vector3(lerpf(-half + r + 0.4, half - r - 0.4, i / (count - 1.0)), r, z), Vector3(PI / 2, 0, 0))
-	if type == "bunker":
-		_add(made, slab(PackedVector2Array([Vector2(-half - 1.5, 0), Vector2(half + 1.5, 0), Vector2(half, 3.2), Vector2(-half, 3.2)]), TANK_DEPTH + 2),
-			paint(Color(0.5, 0.48, 0.45), 0.0, 0.9), Vector3.ZERO)
-
-	# The hull with a sloping bow and stern, and the skirt over the tracks
-	_add(made, slab(PackedVector2Array([Vector2(-half * 0.86, 2.4), Vector2(half * 0.86, 2.4), Vector2(half, body[0]), Vector2(half * body[2], body[1]),
-		Vector2(-half * body[2], body[1]), Vector2(-half, body[0])]), TANK_DEPTH - 2 * track_deep + 1.0), hull, Vector3.ZERO)
-	_add(made, slab(PackedVector2Array([Vector2(-half, body[0]), Vector2(half, body[0]), Vector2(half * body[2], body[1]), Vector2(-half * body[2], body[1])]),
-		TANK_DEPTH), hull, Vector3.ZERO)
-
-	# The turret, its hatch, and the gun from where the flat one turns
-	var dome := SphereMesh.new()
-	dome.radius = half * body[3] * PIXEL
-	dome.height = body[4] * PIXEL
-	dome.is_hemisphere = true
-	dome.radial_segments = 32
-	dome.rings = 12
-	_add(made, dome, bright, Vector3(0, body[1] - 0.2, 0))
-	var hatch := CylinderMesh.new()
-	hatch.top_radius = 1.5 * PIXEL
-	hatch.bottom_radius = 1.8 * PIXEL
-	hatch.height = 0.9 * PIXEL
-	_add(made, hatch, hull, Vector3(-half * body[3] * 0.3, body[1] + body[4] * 0.93, -1.5))
-	var gun := Node3D.new()
-	gun.name = "Gun"
-	gun.position = Vector3(0, body[1] + body[4] * 0.35, 0) * PIXEL
-	var thick := 2.3 if type == "heavy" else 1.7
-	var barrel := turned(PackedVector2Array([Vector2(0, thick * 1.5), Vector2(3.5, thick * 1.35), Vector2(4.2, thick), Vector2(Field.TURRET_LENGTH - 4.0, thick * 0.72),
-		Vector2(Field.TURRET_LENGTH - 3.6, thick * 1.15), Vector2(Field.TURRET_LENGTH, thick * 1.15), Vector2(Field.TURRET_LENGTH, thick * 0.55), Vector2(Field.TURRET_LENGTH - 2, 0)]))
-	for turn in ([-9.0, 0.0, 9.0] if type == "triple" else [0.0]):
-		_add(gun, barrel, bright, Vector3.ZERO, Vector3(0, 0, deg_to_rad(turn)))
-	made.add_child(gun)
-	return made
 
 
 ## A shot whose nose is at 0 and that flies to the right. The fat bomb of the web game for the nukes, and for the rest a

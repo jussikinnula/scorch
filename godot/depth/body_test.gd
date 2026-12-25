@@ -25,6 +25,9 @@ func _init() -> void:
 	_check(absf(body.beyond.get_pixel(100, 0).r - body.slices[-1].columns[roundi(100 * (1280 + 2 * aside - 1) / (Body.COLUMNS - 1.0))][0]) <= 1.0,
 		"the land goes on from the last slice")
 
+	var far_off: int = body.slices[-1].columns[aside + 1000][0]
+	_check(far_off > 400, "the ground curves down behind")
+
 	# A ball: each slice is dug as wide as the ball is there, and not at all past its end. In front it is open.
 	var dig := {"op": "carve", "x": 640, "y": 600, "r": 75}
 	front.apply(dig)
@@ -65,7 +68,7 @@ func _init() -> void:
 	for i in range(behind, Body.DEEP.size()):
 		low = low and body.slices[i].columns[aside + 300][0] >= int(front.columns[300][0] - Body.STEP + Body.STEEP * Body.DEEP[i])
 	_check(low, "nothing stands high behind a crater")
-	_check(body.slices[-1].columns[aside + 1000][0] < 500, "the ground far from it stays")
+	_check(body.slices[-1].columns[aside + 1000][0] == far_off, "the ground far from it stays")
 	print("%d of the checks of the body failed" % failed if failed > 0 else "The body is dug as it should")
 	quit(1 if failed > 0 else 0)
 

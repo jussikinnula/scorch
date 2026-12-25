@@ -13,6 +13,17 @@ const BlastScript := preload("res://depth/blast.gd")
 ## Where the eye is: to the side of the middle of the field, under its top, and in front of it.
 const EYE := Vector3(0, 40, 1500)
 const CLOTH_STEP := 2
+## How many shadows of shots and smoke there are at most, as in dirt.gdshader, and how dark those are.
+const SHADES := 32
+const SHOT_SHADE := 0.75
+const SMOKE_SHADE := 0.72
+const TANK_SHADE := 0.6
+
+## Of each sky: how strong the sun, the light of the sky in front, the light from everywhere and the haze in the air are.
+const LIGHTS := {
+	"sunset": [2.0, 0.8, 0.45, 0.006], "plain": [2.0, 0.85, 0.5, 0.004], "shaded": [1.7, 0.85, 0.5, 0.005], "stars": [1.6, 0.95, 0.6, 0.004],
+	"storm": [1.1, 0.8, 0.55, 0.008], "cavern": [0.0, 1.9, 1.1, 0.002], "black": [1.8, 1.3, 0.9, 0.0]
+}
 
 var eye := EYE
 ## What of the engine is left out, to see what it costs: fog, ssao, smooth, shadows, glow.
@@ -32,6 +43,10 @@ var body: Body
 var models := {}
 var bodies := {}
 var crater := Vector4.ZERO
+## What casts a shadow now: its place and size, how dark it is, and to which side the light comes from.
+var shades := PackedVector4Array()
+var shade_dark := PackedFloat32Array()
+var slant := 0.3
 var time := 0.0
 ## For how many frames more there are lamps too weak to be seen, so that their shadows are ready before the first fire.
 var warming := 0
@@ -51,16 +66,8 @@ func _ready() -> void:
 			get_window().borderless = true
 			get_window().size = Vector2i(int(told[0]), int(told[-1]))
 			get_window().position = DisplayServer.screen_get_position()
-	var layers: Array[Image] = []
-	var billows: Image = load("res://billows.png").get_image()
-	billows.convert(Image.FORMAT_L8)
-	for i in billows.get_width():
-		layers.append(billows.get_region(Rect2i(0, i * billows.get_width(), billows.get_width(), billows.get_width())))
-	volume.create(Image.FORMAT_L8, billows.get_width(), billows.get_width(), billows.get_width(), false, layers)
-
 	# The flat sky, dirt and air are told what they always are, and are never drawn
-	for each in [[sky, load("res://shaders/sky.gdshader")], [dirt, dirt_shader], [air, load("res://shaders/air.gdshader")]]:
-		each[0].material = _paint(each[1])
+	_mix()
 	blasts.visible = false
 	marks.field = self
 	projectiles.field = self
@@ -68,19 +75,27 @@ func _ready() -> void:
 	traces.show_behind_parent = true
 	for each in [traces, projectiles, blasts, beams, weather, marks, sounds]:
 		add_child(each)
-	var over := CanvasLayer.new()
-	lens.material = ShaderMaterial.new()
-	lens.material.shader = load("res://shaders/lens.gdshader")
-	lens.set_anchors_preset(Control.PRESET_FULL_RECT)
-	over.add_child(lens)
-	add_child(over)
+	# The tanks are painted in dull colours, so the names tell whose they are
+	name_light = 0.35
+	_add_lens()
 	_build()
+	# What is in 3D does not hear that the field is not shown, and would be drawn behind the menu
+	visibility_changed.connect(_show_space)
+	_show_space()
+
+
+func _show_space() -> void:
+	space.visible = visible
+	get_viewport().disable_3d = not visible
 
 
 func _exit_tree() -> void:
 	if body != null:
 		body.stop()
 	BlastScript.kept.clear()
+	get_viewport().disable_3d = false
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 	for each in [sky, dirt, air]:
 		each.free()
 
@@ -206,6 +221,7 @@ func start(field: Dictionary) -> void:
 	var ground: Array = GROUNDS.get(field.get("scenery", {}).get("mountain", field.get("scenery", {}).get("ground", "earth")), GROUNDS.earth)
 	pane.mesh.size = (size + Vector2.ONE * MARGIN * 2) * PIXEL
 	pane.position = place(size / 2)
+	var lights: Array = LIGHTS.get(field.get("scenery", {}).get("sky", "plain"), LIGHTS.plain)
 	var far := 34.0 / PIXEL
 	var larger := (eye.z + far) / eye.z
 	backdrop.mesh.size = size * 1.5 * larger * PIXEL
@@ -238,14 +254,18 @@ func start(field: Dictionary) -> void:
 	if absf(side) < 0.45:
 		side = 0.45 if side >= 0.0 else -0.45
 	sunlight.look_at_from_position(Vector3(side, 0.62, -0.62) * 10.0, Vector3.ZERO)
+	slant = side * 0.6
+	pane.material_override.set_shader_parameter("slant", slant)
 	sunlight.light_color = Color(palette.sun)
-	sunlight.light_energy = 2.6
+	sunlight.light_energy = lights[0]
+	sunlight.visible = lights[0] > 0.0
 	# The sky in front of the field lights what faces the viewer
 	filling.look_at_from_position(Vector3(-side * 0.8, 0.7, 1.0) * 10.0, Vector3.ZERO)
 	filling.light_color = Color(palette.ambient).lightened(0.25)
-	filling.light_energy = 1.25
+	filling.light_energy = lights[1]
 	environment.ambient_light_color = Color(palette.ambient)
-	environment.ambient_light_energy = 0.55
+	environment.ambient_light_energy = lights[2]
+	environment.volumetric_fog_density = lights[3]
 	var above: ProceduralSkyMaterial = environment.sky.sky_material
 	above.sky_top_color = Color(palette.top)
 	above.sky_horizon_color = Color(palette.low)
@@ -302,6 +322,12 @@ func _warm() -> void:
 	warming = 20
 
 
+## The land beside the plane of play is made from how the round began, and dug as it was.
+func restore(field: Dictionary, changes: Array, now: Array) -> void:
+	super.restore(field, changes, now)
+	body.change(changes, terrain)
+
+
 func change(changes: Array, now: Array, parachutes: Array) -> void:
 	super.change(changes, now, parachutes)
 	if body != null and not changes.is_empty():
@@ -329,7 +355,9 @@ func _process(delta: float) -> void:
 	crater.w = maxf(0.0, crater.w - delta / 4.5)
 	pane.material_override.set_shader_parameter("heat", crater)
 	_frame()
+	_shade()
 	_show_tanks()
+	_tell_shades()
 	_show_flying()
 
 
@@ -384,6 +412,62 @@ func _light() -> void:
 		each.material_override.set_shader_parameter("wind", sky.material.get_shader_parameter("wind"))
 
 
+## The smoke of the explosions and the shots cast shadows. The engine cannot work them out, for the smoke is a pane whose
+## shader makes the ball, and a shot is a few pixels large.
+func _shade() -> void:
+	shades.clear()
+	shade_dark.clear()
+	for blast in blasts.get_children():
+		var t: float = clampf(blast.age / blast.life, 0.0, 1.0)
+		# It grows and goes as in fireball.gdshader, and as long as it burns it lights the ground instead
+		var large: float = blast.radius * (1.0 - exp(-blast.age * 9.0 / maxf(1.0, blast.life * 0.5)))
+		var dark: float = SMOKE_SHADE * clampf(1.0 - blast.brightness() / 3.0, 0.0, 1.0) * (1.0 - smoothstep(0.6, 1.0, t))
+		if dark > 0.01:
+			_add_shade(blast.position, large, dark)
+	for id in shots:
+		var shot: Dictionary = shots[id]
+		if bomb_icon != "invisible" and not shot.landed:
+			_add_shade(shot_at(shot), maxf(3.5, projectiles.shape_of(id, shot).get("half", 2.0) * Projectiles.SIZE * 1.3), SHOT_SHADE)
+
+
+func _tell_shades() -> void:
+	# Under a tank it is dark: only the ground is told of it, and not the tank itself
+	for tank in tanks:
+		_add_shade(shown_at(tank) - Vector2(0, 7), tank.get("width", TANK_WIDTH) * 0.42, TANK_SHADE)
+	var count := shades.size()
+	var paint: ShaderMaterial = pane.material_override
+	paint.set_shader_parameter("shade_count", count)
+	if count > 0:
+		var places := shades.duplicate()
+		var darks := shade_dark.duplicate()
+		places.resize(SHADES)
+		darks.resize(SHADES)
+		paint.set_shader_parameter("shades", places)
+		paint.set_shader_parameter("shade_dark", darks)
+
+
+func _add_shade(at: Vector2, large: float, dark: float) -> void:
+	if shades.size() < SHADES:
+		shades.append(Vector4(at.x, at.y, 0.0, large))
+		shade_dark.append(dark)
+
+
+## How much light is left at a place, as light_left in dirt.gdshader: for the tanks.
+func light_left(at: Vector2) -> float:
+	var up := Vector2(slant, -1.0).normalized()
+	var left := 1.0
+	for i in shades.size():
+		var there := Vector2(shades[i].x, shades[i].y) - at
+		var along := there.dot(up)
+		var r := shades[i].w
+		if along < -r:
+			continue
+		var wide := 1.5 + r * 0.45 + maxf(along, 0.0) * 0.022
+		var cover := 1.0 - smoothstep(maxf(0.0, r - wide), r + wide, (there - up * along).length())
+		left *= 1.0 - shade_dark[i] * cover * clampf(r * 1.6 / (r + wide), 0.0, 1.0) * smoothstep(-r, 0.0, along)
+	return left
+
+
 func _show_tanks() -> void:
 	for tank in tanks:
 		var id := int(tank.id)
@@ -393,13 +477,15 @@ func _show_tanks() -> void:
 		if not models.has(id) or models[id].get_meta("look") != look:
 			if models.has(id):
 				models[id].queue_free()
-			var color := COLORS[id % COLORS.size()] if alive else Color(0.09, 0.08, 0.075)
-			models[id] = Models.tank(type, tank.get("width", TANK_WIDTH), color)
+			var color := COLORS[id % COLORS.size()] if alive else Color(0.2, 0.15, 0.12)
+			# The front is towards the middle of the field
+			models[id] = Tanks.make(type, tank.get("width", TANK_WIDTH), color, alive, 1.0 if tank.x < size.x / 2.0 else -1.0)
 			models[id].set_meta("look", look)
 			space.add_child(models[id])
 		# It stands in the middle of the plane of play
 		models[id].position = place(shown_at(tank))
-		models[id].get_node("Gun").rotation.z = deg_to_rad(tank.angle)
+		Models.shade(models[id], light_left(shown_at(tank) - Vector2(0, TANK_HEIGHT / 2.0)))
+		Tanks.aim(models[id], tank.angle)
 		_show_bubble(id, tank)
 
 

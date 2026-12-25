@@ -5,7 +5,9 @@ class_name Settings
 const FILE := "user://settings.cfg"
 const VOLUMES := {"quiet": ["Quiet", -6.0], "desktop": ["Desktop", 0.0], "tv": ["TV", 10.0], "loud": ["Loud", 15.0]}
 
-static var values := {"volume": "desktop", "music": true, "effects": true, "full_screen": false}
+static var values := {"volume": "desktop", "music": true, "effects": true, "full_screen": false, "depth": true}
+## Whether this computer can show the field with depth.
+static var can_depth := true
 
 
 ## Without keep the settings are as they are at first, and nothing is written: for pictures and tests.
@@ -57,7 +59,9 @@ static func rows(list: Container, again: Callable) -> void:
 	var set_to := func(setting: String, value: Variant) -> void:
 		change(setting, value)
 		again.call()
-	for each in [["full_screen", "Full screen"], ["music", "Music"], ["effects", "Effects"]]:
+	for each in [["full_screen", "Full screen"], ["depth", "Field with depth"], ["music", "Music"], ["effects", "Effects"]]:
+		if each[0] == "depth" and not can_depth:
+			continue
 		var on: bool = values[each[0]]
 		var switch := Look.button("%s %s" % [each[1], "on" if on else "off"], set_to.bind(each[0], not on))
 		switch.name = each[0]

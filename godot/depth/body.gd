@@ -20,8 +20,12 @@ const COLUMNS := 200
 const FROM := 40.0
 ## Behind a crater the ground slides until it is no steeper than this, and no higher over the plane of play. So nothing is
 ## left standing there that could be taken for the ground that is played on.
-const STEP := 14.0
-const STEEP := 0.45
+const STEP := 10.0
+const STEEP := 0.18
+## The ground curves down behind the plane of play, as on the back of a hill: by this for each pixel behind, squared. So it
+## goes out of sight by itself, and is not a wall that is cut off. In front it curves down to the viewer.
+const CURVE := 0.0019
+const CURVE_IN_FRONT := 0.004
 const SLIVER := 12
 
 var slices: Array[Terrain] = []
@@ -93,17 +97,16 @@ func _land(behind: float, width: int, height: int) -> PackedFloat32Array:
 		for x in width:
 			for dx in range(-reach, reach + 1, 3):
 				lower[x] = maxf(lower[x], land[clampi(x + dx, 0, width - 1)])
-			lower[x] = minf(lower[x] - behind * (0.10 + 0.10 * noise.get_noise_2d(x * 2.5, behind)), height)
+			lower[x] = minf(lower[x] + behind * behind * CURVE_IN_FRONT - behind * (0.10 + 0.10 * noise.get_noise_2d(x * 2.5, behind)), height)
 		return lower
 	for i in 3:
 		land = _worn(land, int(behind * 0.22))
-	var high := 0.36 * clampf(behind - 18.0, 0.0, 300.0)
-	var own := smoothstep(40.0, 900.0, behind)
+	var high := 0.2 * clampf(behind - 18.0, 0.0, 400.0)
 	# The eye is high, and would see level ground rise to the horizon: so the land goes down, and the sky stays open
 	var lowest := FROM + (height * 0.98 - FROM) * (1500.0 + behind) / 1500.0
 	for x in width:
 		var ridge := noise.get_noise_2d(x, behind * 1.25)
-		land[x] = maxf(lerpf(land[x], lowest, own) - ridge * high, 40.0)
+		land[x] = maxf(minf(land[x] + CURVE * behind * behind, lowest) - ridge * high, 40.0)
 		if behind <= -DEEP[-1]:
 			land[x] = minf(land[x], height - 4.0)
 	return land

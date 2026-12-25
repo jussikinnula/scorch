@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, shadows_disabled;
+render_mode cull_disabled;
 // The dirt as a body: a pane in the plane of play, through which the eye goes in, from slice to slice, until it meets dirt.
 // The plane of play decides what is seen of what is in front of it, by the same rule as in the flat field. Where it has
 // dirt, that is seen: the cut of the land at the front, or the ground between the cut and the plane. Where it has none, the
@@ -24,6 +24,14 @@ uniform vec4 heat = vec4(0.0);
 // Shows only what is dirt in the plane of play, for plane_test.gd
 uniform bool mask = false;
 
+// What flies and smokes over the ground: where it is and how large, and how dark its shadow is (depth_field.gd)
+const int SHADES = 32;
+uniform vec4 shades[SHADES];
+uniform float shade_dark[SHADES];
+uniform int shade_count = 0;
+// How far to the side the light comes from, for each step up
+uniform float slant = 0.3;
+
 const float FAR = 60.0;
 
 varying vec3 pane;
@@ -42,6 +50,23 @@ float depth_in(vec2 p) {
 		if (p.y >= run.x && p.y < run.y) return p.y - run.x;
 	}
 	return -1.0;
+}
+
+// How much light is left at a place under the shots and the clouds of smoke. The light is taken to fall within the plane of
+// play, so that the shadow lies on the ground under what casts it. The higher that is, the wider and fainter is its shadow.
+float light_left(vec3 p) {
+	vec3 up = normalize(vec3(slant, -1.0, 0.0));
+	float left = 1.0;
+	for (int i = 0; i < shade_count; i++) {
+		vec3 there = shades[i].xyz - p;
+		float along = dot(there, up);
+		float r = shades[i].w;
+		if (along < -r) continue;
+		float wide = 1.5 + r * 0.45 + max(along, 0.0) * 0.022;
+		float cover = 1.0 - smoothstep(max(0.0, r - wide), r + wide, length(there - up * along));
+		left *= 1.0 - shade_dark[i] * cover * clamp(r * 1.6 / (r + wide), 0.0, 1.0) * smoothstep(-r, 0.0, along);
+	}
+	return left;
 }
 
 bool burnt(vec2 p) {
@@ -198,7 +223,7 @@ void fragment() {
 	if (abs(at.z) < 26.0 + 12.0 * patchy && burnt(vec2(at.x, at.y - over))) rock *= 0.12;
 	// What was dug behind the plane of play is much darker than the cut in it, so that a crater is seen as open as it is
 	float dug = cut ? 0.0 : smoothstep(5.0, 16.0, under) * smoothstep(20.0, -10.0, at.z);
-	rock *= mix(1.0, 0.36, dug);
+	rock *= mix(1.0, 0.5, dug);
 	if (!cut) rock *= mix(0.75, 1.0, upward);
 
 	vec3 bumpy = normal;
@@ -227,6 +252,9 @@ void fragment() {
 	float mist = mist_at(-at.z, at.y - (at.y - eye.y) * -at.z / (eye.z - at.z), size.y);
 	ALBEDO = faded(rock, mist, top, low);
 	EMISSION += haze_at(eye.xy + (at.xy - eye.xy) * eye.z / (eye.z - at.z), sun, low, middle, sun_color, flash) * mist;
+	// Into the cut it fades
+	float shadow = mix(1.0, light_left(at), cut ? exp(-depth / 30.0) : 1.0);
+	ALBEDO *= shadow;
 	if (mask) {
 		ALBEDO = vec3(0.0);
 		EMISSION = vec3(1.0);

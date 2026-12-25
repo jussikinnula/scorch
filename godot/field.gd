@@ -66,6 +66,8 @@ var trails: Array[Dictionary] = []
 var bomb_icon := "big"
 var burns := {}
 var shake := 0.0
+## How near white the names of the players are.
+var name_light := 0.7
 var sun := Vector2(600, 520)
 var palette: Dictionary = SKIES.sunset
 var noise := _noise(FastNoiseLite.TYPE_SIMPLEX_SMOOTH, 512, 0.012)
@@ -85,16 +87,7 @@ var projectiles := Projectiles.new()
 
 
 func _ready() -> void:
-	# The block of round lumps on lumps that the fire of the web game is made of: its layers are above each other
-	var layers: Array[Image] = []
-	var billows: Image = load("res://billows.png").get_image()
-	billows.convert(Image.FORMAT_L8)
-	for i in billows.get_width():
-		layers.append(billows.get_region(Rect2i(0, i * billows.get_width(), billows.get_width(), billows.get_width())))
-	volume.create(Image.FORMAT_L8, billows.get_width(), billows.get_width(), billows.get_width(), false, layers)
-
-	for each in [[sky, load("res://shaders/sky.gdshader")], [dirt, dirt_shader], [air, load("res://shaders/air.gdshader")]]:
-		each[0].material = _paint(each[1])
+	_mix()
 	dirt.material.set_shader_parameter("cells", cells)
 	for each in [sky, dirt, traces]:
 		each.show_behind_parent = true
@@ -103,15 +96,7 @@ func _ready() -> void:
 	projectiles.field = self
 	for each in [projectiles, blasts, air, beams, weather, marks, sounds]:
 		add_child(each)
-
-	var over := CanvasLayer.new()
-	lens.material = ShaderMaterial.new()
-	lens.material.shader = load("res://shaders/lens.gdshader")
-	lens.set_anchors_preset(Control.PRESET_FULL_RECT)
-	# The mouse goes through it, to the field
-	lens.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	over.add_child(lens)
-	add_child(over)
+	_add_lens()
 
 	# What is brighter than white glows
 	var world := WorldEnvironment.new()
@@ -130,6 +115,41 @@ func _ready() -> void:
 	world.environment = environment
 	add_child(world)
 	_warm_up()
+
+
+## What both this and the field with depth are painted with.
+func _mix() -> void:
+	# The block of round lumps on lumps that the fire of the web game is made of: its layers are above each other
+	var layers: Array[Image] = []
+	var billows: Image = load("res://billows.png").get_image()
+	billows.convert(Image.FORMAT_L8)
+	for i in billows.get_width():
+		layers.append(billows.get_region(Rect2i(0, i * billows.get_width(), billows.get_width(), billows.get_width())))
+	volume.create(Image.FORMAT_L8, billows.get_width(), billows.get_width(), billows.get_width(), false, layers)
+
+	for each in [[sky, load("res://shaders/sky.gdshader")], [dirt, dirt_shader], [air, load("res://shaders/air.gdshader")]]:
+		each[0].material = _paint(each[1])
+
+
+func _add_lens() -> void:
+	var over := CanvasLayer.new()
+	lens.material = ShaderMaterial.new()
+	lens.material.shader = load("res://shaders/lens.gdshader")
+	lens.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# The mouse goes through it, to the field
+	lens.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	over.add_child(lens)
+	add_child(over)
+
+
+## Goes on with a round that is on its way: from how it began, and what has changed in its dirt since. It is quiet.
+func restore(field: Dictionary, changes: Array, now: Array) -> void:
+	start(field)
+	for each in changes:
+		terrain.apply(each)
+	terrain.falling.clear()
+	tanks = now
+	_upload()
 
 
 func start(field: Dictionary) -> void:
@@ -548,7 +568,7 @@ func _draw_label(at: Vector2, text: String, energy: float, color: Color) -> void
 	var font := ThemeDB.fallback_font
 	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 	draw_string_outline(font, at + Vector2(-wide / 2, -5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 5, Color(0, 0, 0, 0.9))
-	draw_string(font, at + Vector2(-wide / 2, -5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, color.lightened(0.7) * 1.4)
+	draw_string(font, at + Vector2(-wide / 2, -5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, color.lightened(name_light) * 1.4)
 	draw_rect(Rect2(at + Vector2(-17, 0), Vector2(34, 4)), Color(0, 0, 0, 0.55))
 	draw_rect(Rect2(at + Vector2(-16, 1), Vector2(32 * energy / 100.0, 2)), Color(0.9, 0.2, 0.15).lerp(Color(0.35, 1.0, 0.5), energy / 100.0))
 

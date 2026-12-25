@@ -32,6 +32,8 @@ func _run() -> void:
 			continue
 		# Only the dirt in the plane of play, in white on black
 		field.visible = false
+		field.space.visible = true
+		root.disable_3d = false
 		field.lens.visible = false
 		field.environment.glow_enabled = false
 		field.environment.volumetric_fog_enabled = false

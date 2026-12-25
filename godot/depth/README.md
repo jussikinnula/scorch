@@ -1,8 +1,14 @@
-# The field with depth: a trial
+# The field with depth
 
-One recorded moment of SCORCH, a sunset and a Nuke, as a 3D scene in Godot 4.8 with Forward+. It is here to compare a field with depth with the flat one in [`godot/`](../README.md) ([issue 529](https://github.com/jussikinnula/scorch/issues/529)). It is not part of the game: nothing builds or deploys it, and it may be thrown away.
+The field of the small native game in [`godot/`](../README.md) as a 3D scene, in Godot 4.8 with Forward+ ([issue 529](https://github.com/jussikinnula/scorch/issues/529)). Nothing builds or deploys it. F2 shows the same round flat.
+
+![A round by day, by night, at sunset and in a cavern, and the tanks](pictures/game.jpg)
 
 **The game stays flat.** It is played in a plane, and the server tells what happens in it as always. The depth is only seen.
+
+## The first trial
+
+It began as one recorded moment, a sunset and a Nuke. These pictures are from then: the land behind, the light and the tanks have been made anew since.
 
 ![The same moments in the web game, in the flat Godot field and with depth](pictures/comparison.jpg)
 
@@ -14,15 +20,15 @@ The crater of the Nuke, drawn at 2560×1440.
 
 ## To run it
 
-With the Godot binary as `godot`, from the root of the repository:
+The small game has it by itself. A screen of a server is asked for it, here with the recorded game:
 
 ```
 godot --headless --path godot --import           # once, after a fresh checkout
 node godot/record.mjs play godot/example.jsonl
-godot --path godot res://depth/depth.tscn -- --server=ws://localhost:4198 --watch=aaaaaa
+godot --path godot -- --field=depth --server=ws://localhost:4198 --watch=aaaaaa
 ```
 
-All the options of the flat screen work, and so does a real game. These are its own:
+All the options of the flat screen work. These are its own:
 
 ```
 --eye=0,40,1500      # where the eye is, in pixels of the field: to the side of the middle, below the top, in front
@@ -38,7 +44,7 @@ The camera looks straight at the plane of play, and its picture is cut from besi
 
 - **The land reaches 60 pixels in front of the plane of play**, where it is cut open, and the tanks stand in the middle of the plane. Where the plane has no dirt, what is in front of it is left out of the picture, and an explosion digs through to the cut. So nothing hides what is played on.
 - `plane_test.gd` compares every pixel of the plane of play with the dirt of the game, before, during and after the Nuke, from three places of the eye. In 18 pictures no pixel differs.
-- **The ground at the plane of play has no edge of its own any more.** The land goes on to both sides of it, so how high the ground is there is seen by the tanks and the craters, not by a line.
+- **What is behind the plane of play curves down and goes into haze**, as on the back of a hill. In the first trial it went on level in the same colours, and in a real game a pit that a shot flies through then looked like solid ground.
 - A ball seen from the side is drawn out long, so the fire and the shield are drawn as seen straight ahead. They cover what they reach in the plane of play.
 
 ## How it is made
@@ -49,7 +55,9 @@ The camera looks straight at the plane of play, and its picture is cut from besi
 - **Behind a crater the ground slides down**, and what has been dug there is dark. Without that a hill that was left standing behind a crater looked like ground that can be hit.
 - **Light**: the sun casts shadows, and the lights of the flat field are lamps, the strongest with shadows. There is haze in the air, and the edges of a new crater glow for a while.
 - **The fire** is that of the flat field, cut by the dirt it is in. Sparks and stones are particles.
-- **The tanks and the Nuke** are made by code (`models.gd`), and so is everything else: nothing was downloaded.
+- **Shadows**: the sun casts those of the land and the tanks. Those of the shots and of the smoke are worked out in `dirt.gdshader`, for the smoke is a pane whose shader makes the ball: they lie on the ground under what casts them, wider and fainter the higher it is, and they darken the tanks too.
+- **The tanks** (`tanks.gd`) are made by code after real ones: a T-34/85, a Tiger I (heavy), a Puma (car), an Sd.Kfz. 251 (half-track), the turret of a Panther on concrete (bunker) and an anti-aircraft tank on the hull of a Panzer IV (triple). The hovercraft is of our own. They are in dull paint with darker patches, and a band on the turret and the name have the colour of the player. They are as wide as in the game, and the gun turns around the same point and is as long.
+- **The shots** (`models.gd`) are made by code too: nothing was downloaded.
 
 The tests, from the root of the repository. The CI does not run them:
 
@@ -58,7 +66,20 @@ godot --headless --path godot --script depth/body_test.gd
 godot --path godot --script depth/plane_test.gd --resolution 1280x720     # needs a graphics card
 ```
 
+`skies.gd` plays a few shots under each sky and saves pictures of the same moments with depth and flat.
+
 ## What it costs
+
+A round of the small game with shots, played by `slice_test.gd` with `--measure=1` on an RTX 4060 Ti, one run of each. The look is changed twice in the middle of it:
+
+| On the graphics chip | 1280×720, flat | with depth | 2560×1440, flat | with depth |
+| -------------------- | -------------- | ---------- | --------------- | ---------- |
+| Median               | 1.2 ms         | 2.1 ms     | 2.0 ms          | 6.2 ms     |
+| 99 of 100 frames     | 2.8 ms         | 2.6 ms     | 3.6 ms          | 7.3 ms     |
+
+**The longest whole frame was about 0.3 s**: the land and the tanks are made then, as a round begins or the look is changed.
+
+The first trial, measured in parts:
 
 RTX 4060 Ti, Core Ultra 9 285K, Windows 11, without waiting for the screen. Two runs of each with other programs open: the means of the two, and the longest frame of both. The time is that of the graphics chip. With depth 1280×720 was on a second screen of 60 Hz, and the rest on the main one of 165 Hz.
 
@@ -80,8 +101,7 @@ RTX 4060 Ti, Core Ultra 9 285K, Windows 11, without waiting for the screen. Two 
 
 ![Other rounds of the same recording](pictures/rounds.jpg)
 
-- **The rest of the recording runs too**, but only the first round was looked after.
-- **Ground behind a tank can be taken for ground beside it.** Haze and the wearing down of the land help, but this has not been tried in a real game.
+- **How it is to aim in it** has been looked at in pictures of played rounds, but only people who play it can tell.
 - **The land beside a tall and narrow peak** is a thin wall in front of it, as in the third picture.
 - **Only the Nukes have a shape of their own.** Other shots are a plain rocket or a ball. Napalm, beams, parachutes, traces and the weather are the flat ones, drawn over the picture.
-- **Caves and tunnels, a ceiling, dirt that is poured and the other skies** have not been looked at.
+- **Dirt that is poured, and tunnels** have not been looked at. Under the Cavern sky the ceiling is there, but the light is simple.

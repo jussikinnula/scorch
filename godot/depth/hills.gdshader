@@ -67,7 +67,8 @@ void vertex() {
 }
 
 void fragment() {
-	float mist = mist_at(at.z, seen.y, size.y);
+	// The land sinks out of sight behind the last slice: what is seen of it again is far away
+	float mist = max(mist_at(at.z, seen.y, size.y), 0.93 * smoothstep(nearest, nearest + 60.0, at.z));
 	float patchy = texture(noise, vec2(at.x, -at.z) / 210.0).r;
 	float layer = texture(noise, vec2(at.x / 3000.0, at.y / 420.0)).r;
 	vec3 ground = mix(mix(dark, light, layer) * 0.8, light * (0.62 + 0.6 * patchy), 0.75);

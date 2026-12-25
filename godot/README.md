@@ -20,6 +20,8 @@ godot --path godot
 - **On another screen**: `--screen 1`, with `--fullscreen` or `--resolution 1280x720`, before the `--` of the other options. The exported program takes the same.
 - **Controller**: the buttons of the web game (`client/fixtures/controls.json`). It has been tried only with events made by a test, **not with a real controller**.
 
+- **The field with depth or flat**: F2 changes between them in the middle of a round, as does the switch in the settings. It is the same game, and the same shot hits the same place. How the depth is made is in [`depth/`](depth/README.md). `--field=flat` or `--field=depth`, after the `--`, starts with one of them; a screen of a server is flat when it is not told.
+
 What is left out of it: turns other than one at a time, teams, the other settings of a game, the icons of the weapons and what the shop tells of them, reassigning the players and faster computers. The game goes on while its menu is open.
 
 ### The rules
@@ -70,6 +72,8 @@ They need the folders `dist/windows` and `dist/macos`, the export templates of G
 | **As a ZIP**                                  | **86 MB**  | **106 MB**                    |
 
 ### How fast it is
+
+These were measured with the flat field; those with depth are in [`depth/`](depth/README.md).
 
 A game of two rounds with shots and all tanks blown up at once, played by `slice_test.gd` with `--measure=1` on an RTX 4060 Ti and a screen of 165 Hz, which a frame waits for (6.06 ms). One run of each:
 
