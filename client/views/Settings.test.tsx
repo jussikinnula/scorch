@@ -45,6 +45,6 @@ describe("the settings of the front page", () => {
 
   it("have the way back to the front page", () => {
     render(<Settings />);
-    expect(screen.getByRole("link", { name: "Main menu" })).toHaveAttribute("href", "#/");
+    expect(screen.getByRole("link", { name: "Close" })).toHaveAttribute("href", "#/");
   });
 });

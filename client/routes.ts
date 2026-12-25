@@ -77,6 +77,10 @@ export function parseRoute(hash: string): Route {
   return { view: "home" };
 }
 
+/** Whether a view is a page of the main menu, which opens over it where the window has room (client/components/PageOver.tsx). */
+export const isMenuPage = (view: Route["view"]) =>
+  view === "settings" || view === "changelog" || view === "reference" || isTextView(view);
+
 /** The hash of a route, the opposite of parseRoute. */
 export function toHash(route: Route): string {
   if (route.view === "home") return "#/";

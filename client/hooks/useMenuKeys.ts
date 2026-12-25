@@ -28,7 +28,8 @@ export function useMenuKeys(menu: RefObject<HTMLElement | null>) {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const step = STEPS[event.key];
       const root = menu.current;
-      if (step === undefined || !root) return;
+      // Under a dialog the menu has no keys
+      if (step === undefined || !root || root.closest("[inert]")) return;
       const active = document.activeElement;
       const idle = !active || active === document.body || active === document.documentElement;
       const onEntry = active instanceof HTMLElement && root.contains(active) && active.hasAttribute("data-menu-entry");

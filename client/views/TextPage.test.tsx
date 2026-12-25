@@ -45,7 +45,7 @@ describe("the pages of text in the application", () => {
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
     expect(screen.getAllByRole("heading", { level: 3 }).length).toBeGreaterThan(2);
     expect(container.textContent!.length).toBeGreaterThan(1500);
-    expect(screen.getByRole("link", { name: "Main menu" })).toHaveAttribute("href", "#/");
+    expect(screen.getByRole("link", { name: "Close" })).toHaveAttribute("href", "#/");
   });
 
   it.each(TEXT_VIEWS)("%s leads to views of the game, and only to other sites in the browser", (view) => {

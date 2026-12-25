@@ -16,7 +16,9 @@ import DesktopUpdate from "./components/DesktopUpdate";
 import { useFullScreenChoice } from "./fullScreen";
 import { usePageTop } from "./hooks/usePageTop";
 import { useRoute } from "./hooks/useRoute";
-import { isTextView, pageUrl } from "./routes";
+import { isMenuPage, isTextView, pageUrl } from "./routes";
+import PageOver from "./components/PageOver";
+import { useWideWindow } from "./hooks/useWideWindow";
 import { useThemeOnPage } from "./theme";
 import { useMusic } from "./sound/sound";
 import Controller from "./views/Controller";
@@ -83,12 +85,26 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
     route.view === "reference" ||
     route.view === "settings" ||
     isTextView(route.view);
+  // Settings, What's new and the like open over the front page in the window of a computer. On a phone each is a page
+  const over = useWideWindow() && isMenuPage(route.view) && (!isTextView(route.view) || isDesktop());
+  const menuPage = (
+    <>
+      {route.view === "changelog" && <Changelog />}
+      {isTextView(route.view) && isDesktop() && (
+        <Suspense fallback={<p role="status">Loading the page…</p>}>
+          <TextPage view={route.view} />
+        </Suspense>
+      )}
+      {route.view === "reference" && <Reference item={route.item} />}
+      {route.view === "settings" && <Settings />}
+    </>
+  );
   useMusic(outside ? "title" : null, outside || route.view === "join");
 
   return (
     <div
       ref={root}
-      className={`app app--${route.view}${isDesktop() ? " app--desktop" : ""}${outside ? " app--menu" : ""}`}
+      className={`app app--${over ? "home" : route.view}${isDesktop() ? " app--desktop" : ""}${outside ? " app--menu" : ""}`}
     >
       <header className="app__header">
         <h1 className="app__title">
@@ -143,15 +159,12 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
             <Tutorial />
           </Suspense>
         )}
-        {route.view === "home" && <Home api={api} />}
-        {route.view === "changelog" && <Changelog />}
-        {isTextView(route.view) && isDesktop() && (
-          <Suspense fallback={<p role="status">Loading the page…</p>}>
-            <TextPage view={route.view} />
-          </Suspense>
+        {(route.view === "home" || over) && (
+          <div className="under" inert={over} aria-hidden={over || undefined}>
+            <Home api={api} />
+          </div>
         )}
-        {route.view === "reference" && <Reference item={route.item} />}
-        {route.view === "settings" && <Settings />}
+        {over ? <PageOver>{menuPage}</PageOver> : menuPage}
         {route.view === "symbols" && <Symbols />}
         {route.view === "online" && <Online api={api} />}
         {route.view === "new" && <NewGame api={api} />}

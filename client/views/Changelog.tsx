@@ -9,7 +9,7 @@ export default function Changelog() {
   return (
     <section className="view changelog">
       <TornCorner />
-      <ViewTop title="What's new" />
+      <ViewTop title="What's new" close />
       <div className="changelog__list">
         {RELEASES.map((release) => (
           <article key={release.version} className="changelog__release" aria-label={`Version ${release.version}`}>

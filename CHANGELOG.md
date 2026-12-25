@@ -12,11 +12,13 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
-## 0.155.21 – 2026-12-25
+## 0.156.0 – 2026-12-25
 
 ### Changed
 
-- The way back from every page is called Main menu, as in other games, instead of Back to the front page.
+- On a computer Settings, Weapons and What's new open over the main menu, as large as the window lets them be. The X, Escape or a click beside them closes them.
+- The page of a weapon has all of its scene in sight, and in a large window its numbers and its text beside the scene.
+- The way back from the other pages is called Main menu, as in other games, instead of Back to the front page.
 
 ## 0.155.20 – 2026-12-25
 
