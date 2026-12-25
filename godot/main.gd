@@ -31,6 +31,11 @@ var player := Player.new()
 ## The setup of the single player game that is played, or nothing in the menu.
 var setup := {}
 
+## Whether the game is paused, since when, and how many times the usual pace it goes at when it is not.
+var paused := false
+var paused_at := 0
+var pace := 1.0
+
 ## How the round began and what has changed in its dirt since, for the field to be shown in the other way.
 var beginning := {}
 var changed: Array = []
@@ -90,6 +95,7 @@ func _open_menu() -> void:
 	player.visible = false
 	player.wanted.connect(_send)
 	player.left.connect(_leave)
+	player.pausing.connect(_pause)
 	board.chosen.connect(_after_game)
 	menu.started.connect(_start_solo)
 	# The lists of the player open over the results of a round
@@ -152,9 +158,32 @@ func _start_solo(chosen: Dictionary) -> void:
 		"computers": setup.computers, "teams": setup.teams.map(func(team): return int(team))}.merged(setup.get("more", {})))
 
 
+## The game stands still while its menu is open: the rules stop their clock, and what is seen and heard stops with it.
+func _pause(on: bool) -> void:
+	if on == paused or setup.is_empty():
+		return
+	paused = on
+	rules.send({"type": "rules:pause", "paused": on})
+	if on:
+		paused_at = Time.get_ticks_msec()
+	else:
+		# The times that count down have as much left as they had
+		var gone := Time.get_ticks_msec() - paused_at
+		told_at += gone
+		player.reloaded_at += gone
+	field.sounds.hold_still(on)
+	_keep_pace()
+
+
+func _keep_pace() -> void:
+	Engine.time_scale = 0.0 if paused else pace
+
+
 func _leave(page := "home") -> void:
+	_pause(false)
 	rules.send({"type": "rules:end"})
-	Engine.time_scale = 1.0
+	pace = 1.0
+	_keep_pace()
 	setup = {}
 	room = {}
 	result = {}
@@ -244,7 +273,8 @@ func _play() -> void:
 				printerr("The rules: ", message.text)
 			"rules:pace":
 				# With Fast Computers what is seen goes as fast as what is told
-				Engine.time_scale = message.pace
+				pace = message.pace
+				_keep_pace()
 			_:
 				# What was on its way when the game was left is of no game
 				if not setup.is_empty():
@@ -299,7 +329,8 @@ func _page() -> String:
 func _seconds() -> int:
 	for each in ["defense", "turn", "volley", "shop", "again"]:
 		if room.get(each) != null:
-			return maxi(0, ceili((room[each].time - (Time.get_ticks_msec() - told_at)) / 1000.0))
+			var now := paused_at if paused else Time.get_ticks_msec()
+			return maxi(0, ceili((room[each].time - (now - told_at)) / 1000.0))
 	return 0
 
 

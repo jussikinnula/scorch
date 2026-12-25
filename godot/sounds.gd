@@ -71,6 +71,13 @@ func quiet() -> void:
 	held.clear()
 
 
+## The effects stop in the middle while the game is paused, and go on after it. The music plays all the time.
+func hold_still(still: bool) -> void:
+	for each in get_children():
+		if each is AudioStreamPlayer2D:
+			each.stream_paused = still
+
+
 func mute(silent: bool) -> void:
 	muted = silent
 	AudioServer.set_bus_mute(0, muted)
@@ -345,7 +352,7 @@ func play_music(next: String) -> void:
 		return
 	if music != null:
 		var old := music
-		var fading := create_tween()
+		var fading := create_tween().set_ignore_time_scale()
 		fading.tween_property(old, "volume_linear", 0.0, FADE)
 		fading.tween_callback(old.queue_free)
 		music = null

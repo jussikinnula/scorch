@@ -106,6 +106,7 @@ func _round() -> void:
 	await _until(func(): return not main.field.shots.is_empty(), "the space bar fires", 3)
 	await _wait(0.4)
 	await _picture("shot")
+	await _paused("the shot", func(): return main.field.shots)
 	await _my_turn()
 	await _change_look()
 	var tank: Dictionary = main.field.tanks.filter(func(each): return int(each.id) == main.player.self_id)[0]
@@ -216,6 +217,7 @@ func _turns() -> void:
 	await _until(func(): return main.player.can_use(), "the live round begins", 5)
 	await _key(KEY_SPACE)
 	await _until(func(): return main.player.waiting() == "Reloading…", "the tank reloads after a shot", 3)
+	await _paused("the reload", func(): return main.player.waiting())
 	await _picture("live")
 	await _until(func(): return main.player.waiting() == "" or main.player.energy <= 0, "and can fire again", 15)
 	if main.player.energy > 0:
@@ -240,6 +242,7 @@ func _game() -> void:
 	await _click(_button("buy missile"))
 	await _until(func(): return main.player.count("missile") == 5, "a click buys Missiles", 2)
 	await _picture("shop")
+	await _paused("the clock of the shop", func(): return main._seconds())
 	var shop: Shop = main.player.shop
 	_check(shop.pages.all(func(each): return each.rows.all(func(item): return Arsenal.items.has(item.id) and Arsenal.icon(item.id) != null)),
 		"everything that is sold has an icon and a text")
@@ -306,6 +309,23 @@ func _game() -> void:
 	_check(main.menu.visible and main.room.is_empty(), "the game is left for the menu")
 
 
+## The game stands still while its menu is open, and goes on after it.
+func _paused(what: String, seen: Callable) -> void:
+	await _key(KEY_PAUSE)
+	_check(main.paused and main.player.sheet_kind == "menu" and _focus() == "Continue", "the Pause key opens the menu")
+	# What was on its way when the game was paused
+	await _wait(0.2)
+	var before = seen.call()
+	before = before.duplicate(true) if before is Array else before
+	await _picture("paused-1")
+	await _wait(1.5)
+	await _picture("paused-2")
+	_check(seen.call() == before, "%s stands still" % what)
+	await _key(KEY_ESCAPE)
+	_check(not main.paused and Engine.time_scale > 0.0 and not main.player.is_open(), "Escape lets the game go on")
+	await _until(func(): return seen.call() != before, "%s goes on" % what, 12)
+
+
 func _kill_all() -> void:
 	await _wait(0.3)
 	await _key(KEY_F1)
@@ -329,11 +349,12 @@ func _until(done: Callable, what: String, seconds: float) -> void:
 	# What comes after it would only wait too
 	if not done.call():
 		_finish()
-		await create_timer(5.0).timeout
+		await _wait(5.0)
 
 
 func _wait(seconds: float) -> void:
-	await create_timer(seconds).timeout
+	# Also while the game is paused
+	await create_timer(seconds, true, false, true).timeout
 
 
 func _my_turn() -> void:

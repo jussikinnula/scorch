@@ -24,9 +24,10 @@ godot --path godot
 
 - **The settings of a game** are all those of the web game, on the same six pages: Tab, or LB and RB, turn them. They are a table, [`game_settings.json`](game_settings.json), and a test of the web game (`client/solo/nativeRules.test.ts`) fails when a setting is missing from it or has a value that the rules do not take. The last game is remembered.
 - **Teams, live and synchronous turns, and Fast Computers** are played as in the web game.
+- **The game is paused while its System menu is open**, in a round, in the shop and between the rounds: the shots, the clocks and the computers stand still, by the same clock as the pause of the web game (`shared/clock.ts`), and the music goes on. The Pause key opens and closes the menu too. The lists of the weapons and the accessories do not pause the game.
 - **The icons of the weapons and the accessories** are those of the web game, in the shop, in the lists of a round and on its bar. In the shop the name of an item tells what it does: the text and the numbers of the reference, and how large the explosion is beside a tank. Tab, or LB and RB, go on to the next one.
 
-What is left out of it: the scenes of the reference where a tank uses the item, reassigning the players, presets of the settings, and games over the network. The game goes on while its menu is open.
+What is left out of it: the scenes of the reference where a tank uses the item, reassigning the players, presets of the settings, and games over the network.
 
 ### The rules
 

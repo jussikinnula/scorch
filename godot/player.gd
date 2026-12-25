@@ -6,6 +6,11 @@ extends Control
 
 signal wanted(message: Dictionary)
 signal left
+## The menu of the game is open or closed: the game stands still meanwhile.
+signal pausing(on: bool)
+
+## The lists that the game waits for: the menu and what it asks, but not the weapons and the accessories of a round.
+const PAUSE := ["menu", "retreat", "massKill", "leave"]
 
 const AIM_INTERVAL := 0.05
 const AFTER_DONE := 0.5
@@ -436,6 +441,7 @@ func _look_at_defense() -> void:
 
 func close() -> void:
 	sheet_kind = ""
+	pausing.emit(false)
 	sheet.visible = false
 	veil.visible = false
 	var focused := get_viewport().gui_get_focus_owner()
@@ -452,6 +458,7 @@ func _open(kind: String) -> void:
 		return
 	var opens := kind != sheet_kind
 	sheet_kind = kind
+	pausing.emit(kind in PAUSE)
 	listed = _listed()
 	sheet.visible = true
 	veil.visible = true
@@ -480,12 +487,13 @@ func _row(text: String, does: Callable, can := true, id := "") -> Button:
 
 func _menu() -> void:
 	_head("System menu")
+	sheet_list.add_child(Look.label("The game is paused.", 18, Look.SOFT))
+	_row("Continue", close)
 	if room.phase == "playing":
 		_row("Retreat from the round", _open.bind("retreat"), can_use() and room.defense == null)
 		_row("Mass kill", _open.bind("massKill"), not over)
 	Settings.rows(sheet_list, _open.bind("menu"))
 	_row("Leave the game", _open.bind("leave"))
-	_row("Close", close)
 
 
 func _ask(title: String, text: String, yes: String, no: String, does: Callable) -> void:
@@ -685,6 +693,14 @@ func _input(event: InputEvent) -> void:
 	if (event is InputEventJoypadButton or event is InputEventJoypadMotion) and not pads.has(event.device):
 		pads[event.device] = {}
 	if not visible or room.is_empty():
+		return
+	if event is InputEventKey and event.keycode == KEY_PAUSE:
+		get_viewport().set_input_as_handled()
+		if event.pressed and not event.echo:
+			if sheet_kind in PAUSE:
+				close()
+			else:
+				_open("menu")
 		return
 	if is_open():
 		if event.is_action_pressed("ui_cancel") or (event is InputEventKey and event.pressed and event.keycode == KEY_F1):

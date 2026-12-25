@@ -197,6 +197,8 @@ export function createHost(send: (message: HostMessage) => void) {
       }
       if (message.type === "rules:start") start(message);
       else if (message.type === "rules:end") close();
+      // The clock of the rules stands still, as with the pause of the web game
+      else if (message.type === "rules:pause") match?.pause(message.paused === true);
       // As the server does: nothing that is not a message of the protocol goes to the rules
       else if (isClientMessage(message)) match?.api.send(message);
       else send({ type: "rules:problem", text: `Not a message of the protocol: ${String(message.type)}` });

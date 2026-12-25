@@ -101,6 +101,22 @@ describe("the rules beside the native game", () => {
     expect(last("rules:pace")).toMatchObject({ pace: 4 });
   });
 
+  it("stands still while the game is paused, and tells what is left of the time after it", async () => {
+    tell({ type: "rules:start", settings: { ...soloDefaults(), maxPlayers: 3, turns: "synchronous" }, seed: 1 });
+    await vi.advanceTimersByTimeAsync(1000);
+    tell({ type: "rules:pause", paused: true });
+    await vi.advanceTimersByTimeAsync(100);
+    const { volley } = last("room")!.state;
+    const count = told.length;
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(told).toHaveLength(count);
+    tell({ type: "rules:pause", paused: false });
+    await vi.advanceTimersByTimeAsync(0);
+    const after = last("room")!.state.volley!;
+    expect(after.time).toBeGreaterThan(0);
+    expect(after.time).toBeLessThanOrEqual(volley!.time);
+  });
+
   it("offers every setting of a game, and only what the rules take", () => {
     interface Row {
       setting?: keyof RoomSettings;
