@@ -25,6 +25,10 @@ static func theme() -> Theme:
 		made.set_color("font_focus_color", type, Color.WHITE)
 		made.set_color("font_disabled_color", type, Color(0.42, 0.43, 0.55))
 	made.set_color("font_color", "Label", TEXT)
+	made.set_stylebox("normal", "LineEdit", box(Color(0.02, 0.03, 0.07, 0.95), Color(0.4, 0.42, 0.66), 9, 6))
+	made.set_stylebox("focus", "LineEdit", box(Color.TRANSPARENT, GOLD, 9, 6))
+	made.set_color("font_color", "LineEdit", TEXT)
+	made.set_color("font_placeholder_color", "LineEdit", Color(0.42, 0.43, 0.55))
 	return made
 
 
@@ -80,6 +84,17 @@ static func stepper(text: String, value: String, less: Callable, more: Callable,
 		step.disabled = not each[2]
 		row.add_child(step)
 	return row
+
+
+## A field to write in, which tells each change.
+static func field(text: String, hint: String, most: int, changed: Callable) -> LineEdit:
+	var made := LineEdit.new()
+	made.text = text
+	made.placeholder_text = hint
+	made.max_length = most
+	made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	made.text_changed.connect(changed)
+	return made
 
 
 ## Empties a list that is made again, and gives the focus back to the button of the same name.

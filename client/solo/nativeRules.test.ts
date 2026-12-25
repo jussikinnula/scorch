@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createHost, HostMessage, shopRows } from "../../godot/rules/host";
 import { ACCESSORIES } from "../../shared/accessories";
-import { isRoomSettings, RoomSettings, RoomState } from "../../shared/protocol";
+import { defaultSettings, isRoomSettings, RoomSettings, RoomState } from "../../shared/protocol";
 import { TEAM_LIST } from "../../shared/teams";
 import { WEAPONS } from "../../shared/weapons";
 import { defaultSoloSetup, soloDefaults } from "./setup";
@@ -30,7 +30,11 @@ describe("the rules beside the native game", () => {
 
   it("tells at first what the menu shows", () => {
     expect(told).toHaveLength(1);
-    expect(last("rules:hello")).toMatchObject({ settings: soloDefaults(), kindNames: expect.any(Array) });
+    expect(last("rules:hello")).toMatchObject({
+      settings: soloDefaults(),
+      online: defaultSettings(),
+      kindNames: expect.any(Array)
+    });
     expect(last("rules:hello")!.weapons).toHaveLength(WEAPONS.length);
   });
 
@@ -99,6 +103,17 @@ describe("the rules beside the native game", () => {
     tell({ type: "retreat" });
     await vi.advanceTimersByTimeAsync(1000);
     expect(last("rules:pace")).toMatchObject({ pace: 4 });
+  });
+
+  it("tells the shop of an online game from what its server told", async () => {
+    tell({ type: "rules:start", settings: { ...soloDefaults(), cash: 10000, maxPlayers: 2 }, seed: 1 });
+    await vi.advanceTimersByTimeAsync(100);
+    const messages = [last("joined")!, last("room")!, last("weapons")!];
+    const { pages } = last("rules:shop")!;
+    tell({ type: "rules:end" });
+    told.length = 0;
+    for (const message of messages) tell({ type: "rules:follow", message });
+    expect(last("rules:shop")!.pages).toEqual(pages);
   });
 
   it("stands still while the game is paused, and tells what is left of the time after it", async () => {

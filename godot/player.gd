@@ -1,6 +1,6 @@
 class_name Player
 extends Control
-## The controls of the player in single player: the bar over the field, the keys, the mouse and a controller, the lists
+## The controls of the player at this computer: the bar over the field, the keys, the mouse and a controller, the lists
 ## that open over the field, and the shop. What can be done and when, and the words, are those of
 ## client/views/Controller.tsx; what the keys do is in controls.gd.
 
@@ -8,6 +8,8 @@ signal wanted(message: Dictionary)
 signal left
 ## The menu of the game is open or closed: the game stands still meanwhile.
 signal pausing(on: bool)
+## In an online game: the player mutes another, or no longer does.
+signal muting(id: int)
 
 ## The lists that the game waits for: the menu and what it asks, but not the weapons and the accessories of a round.
 const PAUSE := ["menu", "retreat", "massKill", "leave"]
@@ -28,6 +30,9 @@ var self_id := 0
 var seconds := 0
 ## Whether the result of the round is told: nothing is done any more in it.
 var over := false
+## Whether the game is on a server, which waits for nobody, and whether the connection to it is lost.
+var online := false
+var offline := false
 ## Whether the rules have told the aim of the tank: before it nothing can be changed.
 var aim_told := false
 var angle := 90
@@ -120,12 +125,13 @@ func _make_bar() -> void:
 			step.button_up.connect(func(): holding = {})
 			parts[each[0]] = step
 		row.add_child(parts[each[0]])
-	for each in [["weapon", _open.bind("weapon")], ["guidance", _choose_guidance], ["inventory", _open.bind("inventory")], ["fire", _press_fire]]:
+	for each in [["weapon", _open.bind("weapon")], ["guidance", _choose_guidance], ["inventory", _open.bind("inventory")], ["say", _open.bind("say")], ["fire", _press_fire]]:
 		parts[each[0]] = Look.button("", each[1], false)
 		row.add_child(parts[each[0]])
 	parts.weapon.custom_minimum_size.x = 210
 	parts.fire.custom_minimum_size.x = 150
 	parts.inventory.text = "Inventory"
+	parts.say.text = "Say"
 	parts.turn = Look.label("", 18)
 	parts.turn.size_flags_horizontal = SIZE_EXPAND_FILL
 	parts.turn.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -177,13 +183,13 @@ func receive(message: Dictionary) -> void:
 		"rules:shop":
 			shop.tell(message.pages)
 	# A list is made again only when it has changed: a button that is made again under a click is not pressed
-	if sheet_kind in ["inventory", "weapon"] and _listed() != listed:
+	if sheet_kind in ["inventory", "weapon", "mute"] and _listed() != listed:
 		_open(sheet_kind)
 
 
 ## All that the open list tells.
 func _listed() -> String:
-	return str([sheet_kind, weapons.get("counts"), weapons.get("selected"), weapons.get("parachutes"), energy, shield, can_use(), _defending()])
+	return str([sheet_kind, room.get("players", []).map(func(each): return [each.name, each.get("muted")]) if sheet_kind == "mute" else null, weapons.get("counts"), weapons.get("selected"), weapons.get("parachutes"), energy, shield, can_use(), _defending()])
 
 
 func _forget_shot() -> void:
@@ -205,7 +211,7 @@ func _defending() -> bool:
 
 
 func can_aim() -> bool:
-	return room.get("phase") == "playing" and aim_told and energy > 0 and not over
+	return room.get("phase") == "playing" and aim_told and energy > 0 and not over and not offline
 
 
 ## In the synchronous mode: whether the shot of the player is set, and waits for those of the others.
@@ -454,7 +460,7 @@ func is_open() -> bool:
 
 
 func _open(kind: String) -> void:
-	if room.is_empty() or (kind != "menu" and kind != "leave" and room.phase != "playing"):
+	if room.is_empty() or (not kind in ["menu", "leave", "mute"] and room.phase != "playing"):
 		return
 	var opens := kind != sheet_kind
 	sheet_kind = kind
@@ -467,7 +473,7 @@ func _open(kind: String) -> void:
 		if focused != null:
 			focused.release_focus()
 	Look.remake(sheet_list, {"menu": _menu, "weapon": _weapon_list, "inventory": _inventory, "retreat": _retreat, "massKill": _mass_kill,
-		"leave": _leave}[kind])
+		"leave": _leave, "mute": _mute, "say": _say}[kind])
 
 
 func _head(text: String) -> void:
@@ -487,11 +493,14 @@ func _row(text: String, does: Callable, can := true, id := "") -> Button:
 
 func _menu() -> void:
 	_head("System menu")
-	sheet_list.add_child(Look.label("The game is paused.", 18, Look.SOFT))
+	sheet_list.add_child(Look.label("The others play on while this is open." if online else "The game is paused.", 18, Look.SOFT))
 	_row("Continue", close)
 	if room.phase == "playing":
 		_row("Retreat from the round", _open.bind("retreat"), can_use() and room.defense == null)
-		_row("Mass kill", _open.bind("massKill"), not over)
+		if not online or room.host != null and int(room.host) == self_id:
+			_row("Mass kill", _open.bind("massKill"), not over)
+	if online:
+		_row("Mute players", _open.bind("mute"))
 	Settings.rows(sheet_list, _open.bind("menu"))
 	_row("Leave the game", _open.bind("leave"))
 
@@ -518,6 +527,35 @@ func _mass_kill() -> void:
 
 func _leave() -> void:
 	_ask("Leave the game?", "Your tank is taken off the field, and you cannot come back to this game.", "Leave", "Stay", func(): close(); left.emit())
+
+
+func _mute() -> void:
+	_head("Mute players")
+	for player in room.players:
+		if int(player.id) != self_id:
+			_row("%s %s" % ["Unmute" if player.get("muted", false) else "Mute", player.name], func(): muting.emit(int(player.id)), true, "mute %d" % player.id)
+	_row("Close", close)
+
+
+## A short text for a bubble over the tank.
+func _say() -> void:
+	_head("Say something")
+	if _me().get("muted", false):
+		sheet_list.add_child(Look.label("The host has muted you.", 18, Look.SOFT))
+		_row("Close", close)
+		return
+	var written := Look.field("", "Say something…", 60, func(_text): pass)
+	written.name = "saying"
+	var send := func(_text := "") -> void:
+		var text := written.text.strip_edges()
+		close()
+		if text != "":
+			wanted.emit({"type": "say", "text": text})
+	written.text_submitted.connect(send)
+	sheet_list.add_child(written)
+	_row("Say it", func(): send.call())
+	_row("Close", close)
+	written.grab_focus.call_deferred()
 
 
 func _weapon_list() -> void:
@@ -649,6 +687,7 @@ func _show_bar() -> void:
 	parts.guidance.visible = hello.accessories.any(func(item): return item.kind == "guidance" and count(item.id) > 0)
 	parts.guidance.text = guided.get("name", "Guidance")
 	parts.inventory.visible = hello.accessories.any(func(item): return count(item.id) > 0) or shield > 0
+	parts.say.visible = online
 	var why := waiting()
 	parts.fire.text = "Done" if _defending() else why if why != "" else "Fire"
 	parts.fire.disabled = why != ""
@@ -657,6 +696,8 @@ func _show_bar() -> void:
 
 
 func _turn_text() -> String:
+	if offline:
+		return "Reconnecting…"
 	if over:
 		return ""
 	if energy <= 0:
@@ -692,7 +733,8 @@ func _read_pads() -> void:
 func _input(event: InputEvent) -> void:
 	if (event is InputEventJoypadButton or event is InputEventJoypadMotion) and not pads.has(event.device):
 		pads[event.device] = {}
-	if not visible or room.is_empty():
+	# The lobby is a page of the menu
+	if not visible or room.is_empty() or room.phase == "lobby":
 		return
 	if event is InputEventKey and event.keycode == KEY_PAUSE:
 		get_viewport().set_input_as_handled()

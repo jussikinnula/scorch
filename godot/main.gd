@@ -9,7 +9,7 @@ const PROTOCOL_VERSION := 54
 const PATIENCE := 4.0
 
 var socket := WebSocketPeer.new()
-var options := {"server": "ws://localhost:4101", "watch": "", "players": "", "picture": "", "after": "5", "frames": "", "page": "", "sound": "1", "hotseat": "", "solo": "", "field": ""}
+var options := {"server": "ws://localhost:4101", "watch": "", "players": "", "picture": "", "after": "5", "frames": "", "page": "", "sound": "1", "hotseat": "", "solo": "", "field": "", "api": ""}
 var room := {}
 var code := ""
 var problem := ""
@@ -28,6 +28,18 @@ var native := true
 var rules := Rules.new()
 var menu := Menu.new()
 var player := Player.new()
+## The connection of the online games, and whether one of them is on. The seat is the place in it: the room, the key of
+## the player and the code, with which it is returned to after a lost connection or another start of the program.
+var link := Online.new()
+var online := false
+var seat := {}
+## Those the player has muted on this computer alone: by the id the name they had, for another can get the same id.
+var muted := {}
+var told_room := {}
+var again := false
+var since_list := 0.0
+## How the connection is on the page that is open.
+var link_shown := [false, ""]
 ## The setup of the single player game that is played, or nothing in the menu.
 var setup := {}
 
@@ -94,10 +106,18 @@ func _open_menu() -> void:
 	player.field = field
 	player.visible = false
 	player.wanted.connect(_send)
-	player.left.connect(_leave)
+	player.left.connect(_after_game.bind("leave"))
 	player.pausing.connect(_pause)
 	board.chosen.connect(_after_game)
 	menu.started.connect(_start_solo)
+	menu.asked.connect(func(message): link.send(message))
+	menu.seated.connect(_sit)
+	menu.muting.connect(_mute)
+	player.muting.connect(_mute)
+	if options.api != "":
+		link.server = options.api
+	seat = Settings.kept("seat", {})
+	menu.seat = seat
 	# The lists of the player open over the results of a round
 	$Over.add_child(player)
 	$Over.add_child(menu)
@@ -150,6 +170,8 @@ func _look_at_field() -> void:
 
 func _start_solo(chosen: Dictionary) -> void:
 	setup = chosen.duplicate(true)
+	online = false
+	_tell_kind()
 	room = {}
 	result = {}
 	menu.visible = false
@@ -160,7 +182,8 @@ func _start_solo(chosen: Dictionary) -> void:
 
 ## The game stands still while its menu is open: the rules stop their clock, and what is seen and heard stops with it.
 func _pause(on: bool) -> void:
-	if on == paused or setup.is_empty():
+	# A server waits for nobody
+	if on == paused or setup.is_empty() or online:
 		return
 	paused = on
 	rules.send({"type": "rules:pause", "paused": on})
@@ -197,12 +220,16 @@ func _leave(page := "home") -> void:
 func _after_game(what: String) -> void:
 	match what:
 		"again":
-			# The room is full, so the next game starts by itself
+			# The room of single player is full, so the next game starts by itself. That of an online game may not be
+			again = online
 			_send({"type": "lobby"})
 		"settings":
 			_leave("solo")
 		"leave":
-			_leave()
+			if online:
+				_sit("leave")
+			else:
+				_leave()
 
 
 func _exit_tree() -> void:
@@ -240,7 +267,7 @@ func _connect() -> void:
 func _process(delta: float) -> void:
 	_look_at_field()
 	if native:
-		_play()
+		_play(delta)
 		return
 	socket.poll()
 	while socket.get_available_packet_count() > 0:
@@ -259,7 +286,8 @@ func _process(delta: float) -> void:
 		field.sounds.play_music(_track())
 
 
-func _play() -> void:
+func _play(delta: float) -> void:
+	_play_online(delta)
 	for message in rules.poll():
 		match message.type:
 			"rules:hello":
@@ -277,7 +305,11 @@ func _play() -> void:
 				_keep_pace()
 			_:
 				# What was on its way when the game was left is of no game
-				if not setup.is_empty():
+				if online:
+					# The rules tell only the rows of its shop
+					if message.type == "rules:shop":
+						player.receive(message)
+				elif not setup.is_empty():
 					_receive(message)
 					player.receive(message)
 	if rules.problem != "" and menu.problem == "":
@@ -286,8 +318,9 @@ func _play() -> void:
 		menu.hello = {}
 		menu.open("home")
 	field.sounds.play_music(_track() if not room.is_empty() else "title")
-	if room.is_empty():
+	if room.is_empty() or room.phase == "lobby":
 		status.text = ""
+		board.visible = false
 		return
 	player.seconds = _seconds()
 	player.over = not result.is_empty()
@@ -296,6 +329,196 @@ func _play() -> void:
 	status.offset_top = 66.0
 	status.text = "" if room.phase != "playing" else "Round %d of %d · %s" % [room.round, room.settings.rounds, _wind()] + smooth
 	board.tell(room, "", "", false, result if field.is_quiet() else {}, 0)
+
+
+func _tell_kind() -> void:
+	player.online = online
+	player.offline = false
+	board.online = online
+
+
+## The connection is there while the pages of the online games are open or one of them is played.
+func _play_online(delta: float) -> void:
+	link.keep(online or (menu.visible and menu.page in ["online", "new"]))
+	for message in link.poll(delta):
+		_hear(message)
+	if link_shown != [link.connected, link.problem]:
+		link_shown = [link.connected, link.problem]
+		menu.connected = link.connected
+		if not link.connected:
+			menu.games = null
+		menu.told = link.problem
+		if menu.visible and menu.page in ["online", "new", "lobby"]:
+			menu.make()
+	if online and menu.page == "lobby" and room.get("startsIn") != null:
+		var left := maxi(0, ceili((room.startsIn - (Time.get_ticks_msec() - told_at)) / 1000.0))
+		if left != menu.starts_in:
+			menu.show_clock(left)
+	since_list += delta
+	if link.connected and menu.visible and menu.page == "online" and (since_list > 5.0 or menu.games == null and since_list > 1.0):
+		since_list = 0.0
+		link.send({"type": "list"})
+
+
+## What the server tells of the online games.
+func _hear(message: Dictionary) -> void:
+	match message.type:
+		"online:open":
+			since_list = INF
+			player.offline = false
+			if online:
+				link.send({"type": "resume", "room": seat.room, "playerKey": seat.playerKey})
+		"online:lost":
+			player.offline = online
+		"rooms":
+			menu.show_games(message.rooms)
+		"error":
+			_refused(message)
+		"joined":
+			_take_seat(message)
+		"token":
+			seat.token = message.token
+			Settings.keep_this("seat", seat)
+			code = message.token
+			menu.room_code = code
+			if menu.visible and menu.page == "lobby":
+				menu.make()
+		"say":
+			if online and not muted.has(int(message.id)):
+				_receive(message)
+		_:
+			if not online:
+				return
+			if message.type == "room":
+				told_room = message
+				message = _without_muted(message)
+			_receive(message)
+			player.receive(message)
+			if message.type in ["room", "weapons"]:
+				rules.send({"type": "rules:follow", "message": message})
+			if message.type == "room":
+				_look_at_lobby()
+
+
+func _take_seat(message: Dictionary) -> void:
+	# After a lost connection it is the same game
+	if not online or seat.get("room") != message.room:
+		muted = {}
+	if not online:
+		online = true
+		setup = {"online": true}
+		room = {}
+		result = {}
+		_tell_kind()
+		player.start(menu.hello)
+	seat = {"room": message.room, "playerKey": message.playerKey, "token": seat.get("token", "") if seat.get("room") == message.room else ""}
+	Settings.keep_this("seat", seat)
+	menu.self_id = int(message.id)
+	player.receive(message)
+	rules.send({"type": "rules:follow", "message": message})
+
+
+## The lobby is a page of the menu, over the field. A new game in the same room begins as the first one did.
+func _look_at_lobby() -> void:
+	if room.phase != "lobby":
+		if menu.page == "lobby" or menu.visible:
+			menu.page = "home"
+			menu.visible = false
+			get_viewport().gui_release_focus()
+		return
+	menu.room = room
+	menu.room_code = code
+	if again and room.host != null and int(room.host) == player.self_id and room.players.size() > 1 and room.players.size() < room.settings.maxPlayers:
+		link.send({"type": "start"})
+	again = false
+	if menu.page == "lobby" and menu.visible:
+		menu.make()
+		return
+	field.visible = false
+	field.sounds.quiet()
+	player.close()
+	get_viewport().gui_release_focus()
+	menu.open("lobby")
+
+
+func _sit(does: String) -> void:
+	if does == "return":
+		link.send({"type": "resume", "room": seat.room, "playerKey": seat.playerKey})
+		return
+	link.send({"type": "leave"})
+	_stand_up("")
+
+
+## The game is over for the player: left, ended or gone.
+func _stand_up(why: String, forget := true) -> void:
+	if forget:
+		seat = {}
+		Settings.keep_this("seat", seat)
+	menu.seat = seat
+	menu.told = why
+	menu.games = null
+	since_list = INF
+	again = false
+	_leave("online")
+	online = false
+	_tell_kind()
+
+
+func _refused(message: Dictionary) -> void:
+	var about: String = message.get("re", "")
+	match message.code:
+		"no-room", "no-session", "left-out":
+			if online or about == "resume":
+				_stand_up("The server was updated, and this game could not be kept." if link.restarted else "That game has ended." if message.code == "no-room" else "You are not in this game.")
+			return
+		"replaced":
+			return _stand_up("You are playing in another window or on another device.", false)
+		"rate-limited":
+			return
+	if about in ["join", "create"]:
+		menu._tell({"bad-token": "There is no game with this code.", "too-many-codes": "Too many codes that were not of a game. Try again in a few minutes.",
+			"room-full": "The game is full.", "wrong-phase": "The game has already started.",
+			"bad-name": "That name is not allowed in a public game. Try another one.",
+			"busy": "The server has as many games as it takes right now. Try again in a while."}.get(message.code, "That did not work. Try again."))
+	elif about == "say":
+		player.tell({"bad-text": "That is not allowed in a public game.", "muted": "The host has muted you."}.get(message.code, "That was not said."))
+	elif about == "team":
+		menu._tell("The teams would not be even.")
+	elif about == "lobby":
+		again = false
+
+
+## The host mutes for everyone in the game, the others on their own computer only (client/hooks/useLocalMutes.ts).
+func _mute(id: int) -> void:
+	for each in told_room.state.players:
+		if int(each.id) != id:
+			continue
+		if room.host != null and int(room.host) == player.self_id and not muted.has(id):
+			link.send({"type": "mute", "id": id, "muted": not each.get("muted", false)})
+			return
+		if muted.has(id):
+			muted.erase(id)
+		else:
+			muted[id] = each.name
+	# The clocks go on from when the state was told
+	var at := told_at
+	var shown := _without_muted(told_room)
+	_receive(shown)
+	player.receive(shown)
+	told_at = at
+	_look_at_lobby()
+
+
+func _without_muted(message: Dictionary) -> Dictionary:
+	var shown: Dictionary = message.duplicate(true)
+	for each in shown.state.players:
+		var id := int(each.id)
+		if muted.has(id) and muted[id] == each.name:
+			each.name = "Player %d" % (id + 1)
+			each.muted = true
+		elif muted.has(id):
+			muted.erase(id)
+	return shown
 
 
 ## With --solo=<settings as JSON> a game starts without the menu: for pictures and measuring.
@@ -361,6 +584,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _send(message: Dictionary) -> void:
+	if native and online:
+		link.send(message)
+		return
 	if native:
 		rules.send(message)
 		return

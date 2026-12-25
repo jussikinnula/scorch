@@ -219,7 +219,7 @@ To set them up:
 4. In `jussikinnula/scorch-previews`, publish Pages from the branch `main` with the custom domain `previews.scorch.mobile`. The root of its `main` has `CNAME`, `.nojekyll`, an `index.html` and a `robots.txt` that keeps the previews out of search engines.
 5. Run the Deploy frontend workflow from the Actions tab (or push to `main`).
 
-The frontend is deployed with the domain `scorch.mobile`, and the previews with `previews.scorch.mobile`. Both addresses are in `ALLOWED_ORIGINS` in `render.yaml`, with that of the application (`scorch://app`).
+The frontend is deployed with the domain `scorch.mobile`, and the previews with `previews.scorch.mobile`. Both addresses are in `ALLOWED_ORIGINS` in `render.yaml`, with that of the application (`scorch://app`) and the name of the native game (`scorch://game`).
 
 ### Ads
 

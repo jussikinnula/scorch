@@ -4,6 +4,8 @@ extends SceneTree
 ## godot --headless --path godot --script slice_test.gd -- --part=round
 ## godot --headless --path godot --script slice_test.gd -- --part=game
 ## godot --headless --path godot --script slice_test.gd -- --part=turns
+## The online games need a server, which is not to be the one of others: see README.md. Then
+## godot --headless --path godot --script slice_test.gd -- --part=online --api=ws://localhost:4197
 ## The parts are games of their own and can run at the same time, in about half a minute. With a window, and
 ## --pictures=<folder> after the part, a picture of each screen is saved too, or with --measure=1 the times of the frames
 ## are told at the end (not both, for saving a picture takes longer than a frame).
@@ -55,7 +57,7 @@ func _play() -> void:
 	AudioServer.set_bus_mute(0, true)
 	await _until(func(): return not main.menu.hello.is_empty(), "the rules have started", 10)
 	await _picture("menu")
-	await {"round": _round, "game": _game, "turns": _turns}[part].call()
+	await {"round": _round, "game": _game, "turns": _turns, "online": _online}[part].call()
 	_finish()
 
 
@@ -70,7 +72,8 @@ func _finish() -> void:
 func _round() -> void:
 	_check(_focus() == "Single player", "the first entry has the focus")
 	await _key(KEY_DOWN)
-	_check(_focus() == "Settings", "an arrow goes to the next entry")
+	_check(_focus() == "Online games", "an arrow goes to the next entry")
+	await _key(KEY_DOWN)
 	await _key(KEY_ENTER)
 	await _picture("settings")
 	_check(main.menu.page == "settings", "Enter opens the settings")
@@ -227,6 +230,144 @@ func _turns() -> void:
 	await _click(_button("Leave the game"))
 	await _click(_button("Leave"))
 	_check(menu.visible and Engine.time_scale == 1.0, "the game is left at the usual pace")
+
+
+## Another player of an online game, by the messages alone. It fires when it can.
+class Other:
+	var link := Online.new()
+	var room := {}
+	var id := -1
+	var code := ""
+	var rooms = null
+	var said := ""
+	var fires := true
+
+	func _init(server: String) -> void:
+		link.server = server
+		link.keep(true)
+
+	func act(delta: float) -> void:
+		for message in link.poll(delta):
+			match message.type:
+				"joined":
+					id = int(message.id)
+				"token":
+					code = message.token
+				"rooms":
+					rooms = message.rooms
+				"say":
+					said = message.text
+				"room":
+					room = message.state
+					if room.phase == "shop" and not room.shop.ready.has(float(id)):
+						link.send({"type": "ready"})
+					if room.phase == "playing" and room.turn != null and int(room.turn.player) == id and room.turn.time > 0 and fires:
+						link.send({"type": "fire"})
+
+
+## Online games on a server of its own: created, joined, lost and found again, played to the end, and left.
+func _online() -> void:
+	var other := Other.new(main.link.server)
+	process_frame.connect(func(): other.act(root.get_process_delta_time()))
+	var menu: Menu = main.menu
+	await _click(_button("Online games"))
+	await _until(func(): return menu.connected and menu.games != null and other.link.connected, "the server answers", 5)
+	await _picture("online-empty")
+	var written: LineEdit = menu.list.find_child("name", true, false)
+	written.text = "Jo"
+	written.text_changed.emit("Jo")
+	var typed: LineEdit = menu.list.find_child("code", true, false)
+	typed.grab_focus()
+	typed.text = "zzz zzz"
+	typed.text_changed.emit("zzz zzz")
+	await _key(KEY_ENTER)
+	await _until(func(): return menu.telling.text.begins_with("There is no game"), "a wrong code is told", 3)
+	menu.show_games([])
+	_check(typed.text == "zzz zzz" and typed.has_focus(), "what is written stays when the list comes")
+
+	await _click(_button("create"))
+	await _wait(0.1)
+	await _click(_button("more Who can join"))
+	_check(menu.setup.public, "anyone can join")
+	menu.setup.settings.merge({"rounds": 1, "cash": 10000, "maxPlayers": 4, "teams": "standard", "maxWind": 0}, true)
+	menu.make()
+	await _wait(0.1)
+	await _picture("online-new")
+	await _click(_button("start"))
+	await _until(func(): return menu.page == "lobby" and menu.room_code.length() == 6, "the lobby is open", 5)
+	_check(_button("start").disabled, "a game of one does not start")
+	other.link.send({"type": "list"})
+	await _until(func(): return other.rooms != null and other.rooms.size() == 1 and other.rooms[0].host == "Jo", "the others see the game", 3)
+	other.link.send({"type": "join", "token": menu.room_code, "name": "Kim", "tank": "car"})
+	await _until(func(): return menu.room.players.size() == 2 and not _button("start").disabled, "another joins", 3)
+	await _picture("lobby")
+	await _click(_button("mute 1"))
+	await _until(func(): return menu.room.players[1].name == "Player 2", "the host mutes", 3)
+	await _click(_button("mute 1"))
+	await _until(func(): return menu.room.players[1].name == "Kim", "and unmutes", 3)
+	await _click(_button("start"))
+
+	var player: Player = main.player
+	await _until(func(): return player.shop.visible and not menu.visible, "the shop is open", 5)
+	await _click(_button("buy missile"))
+	await _until(func(): return player.count("missile") == 5, "the server sells Missiles", 3)
+	await _click(player.shop.done)
+	await _until(func(): return main.room.phase == "playing", "the round begins", 5)
+	await _my_turn()
+	await _click(player.parts.say)
+	var saying: LineEdit = player.sheet_list.find_child("saying", true, false)
+	_check(saying != null and saying.has_focus(), "there is a field to say something in")
+	saying.text = "Hello"
+	await _key(KEY_ENTER)
+	await _until(func(): return other.said == "Hello" and not player.is_open(), "the others see it", 3)
+	await _key(KEY_ESCAPE)
+	_check(not main.paused and Engine.time_scale == 1.0, "nobody pauses the game of the others")
+	await _picture("online-menu")
+	await _key(KEY_ESCAPE)
+	await _picture("online-round")
+	main.link.socket.close(-1)
+	await _until(func(): return player.offline and not player.can_use(), "the connection is lost", 3)
+	await _picture("online-lost")
+	await _until(func(): return not player.offline and main.link.connected, "it is found again", 5)
+	await _my_turn()
+	_check(player.count("missile") == 5, "with everything the player had")
+	await _key(KEY_SPACE)
+	await _until(func(): return not main.field.shots.is_empty(), "the shot is fired", 4)
+	await _kill_all()
+	await _until(func(): return main.room.phase == "finished", "the game is over", 25)
+	await _wait(0.3)
+	await _picture("online-finished")
+	await _click(_button("Play again"))
+	await _until(func(): return main.room.phase == "shop" and main.room.round == 0 and player.shop.visible, "the next game begins in the same room", 5)
+	await _key(KEY_ESCAPE)
+	await _click(_button("Leave the game"))
+	await _click(_button("Leave"))
+	_check(menu.visible and menu.page == "online" and not main.online and menu.seat.is_empty(), "the game is left for the online games")
+
+	# As one who joins the game of another
+	other.link.send({"type": "leave"})
+	other.room = {}
+	other.fires = false
+	await _wait(0.2)
+	other.link.send({"type": "create", "mode": "online", "name": "Kim", "public": true, "tank": "tank",
+		"settings": menu.hello.online.merged({"rounds": 1, "turns": "live", "maxPlayers": 3}, true)})
+	await _until(func(): return menu.games != null and menu.games.size() == 1, "the list tells of a new game", 8)
+	await _picture("online-list")
+	await _click(_button("join " + menu.games[0].token))
+	await _until(func(): return menu.page == "lobby" and menu.room.players.size() == 2, "a click joins it", 4)
+	_check(_button("start").disabled, "only the host starts it")
+	await _picture("lobby-guest")
+	await _click(_button("mute 0"))
+	_check(menu.room.players[0].name == "Player 1" and other.room.players[0].name == "Kim", "a guest mutes on this computer alone")
+	other.link.send({"type": "start"})
+	await _until(func(): return main.room.phase == "playing" and player.can_use(), "the live round begins", 5)
+	_check(main.field.names[0] == "Player 1", "the name is hidden on the field too")
+	other.link.send({"type": "leave"})
+	await _until(func(): return main.room.phase == "finished", "it ends when nobody else is left", 25)
+	await _wait(0.3)
+	await _picture("online-won")
+	await _click(_button("Leave the game"))
+	_check(menu.page == "online" and main.room.is_empty(), "and is left")
 
 
 ## A whole game: the shop, the inventory, the results and what comes after them.

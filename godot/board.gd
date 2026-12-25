@@ -10,6 +10,8 @@ signal chosen(what: String)
 
 ## The player at this computer, or -1 on a screen that everyone watches. Its words are those of client/views/Controller.tsx.
 var me := -1
+## In an online game: only its host can start another, in the same room.
+var online := false
 var shown := ""
 var panel := PanelContainer.new()
 var list := VBoxContainer.new()
@@ -42,7 +44,7 @@ func tell(room: Dictionary, code: String, page: String, watches: bool, result: D
 	if not visible:
 		shown = ""
 		return
-	var now := str([phase, room.players, room.round, code, page, result, seconds, room.get("shop"), room.get("again")])
+	var now := str([phase, room.players, room.round, code, page, result, seconds, room.get("shop"), room.get("again"), room.get("host")])
 	if now == shown:
 		return
 	shown = now
@@ -108,11 +110,16 @@ func _end(room: Dictionary, winner: String) -> void:
 		told = "Your team won the game!" if how == "won" else "Team %s wins the game!" % winner if winner != "" else "No team won more rounds than the others."
 	_write(told, 20, Color("c8c8dc"))
 	_standings(room, false)
+	var host: bool = room.get("host") != null and int(room.host) == me
+	if online and not host and room.get("host") != null:
+		_write("%s can start the next game." % _name(room, room.host), 18, Color("c8c8dc"))
 	var row := HBoxContainer.new()
 	row.theme = Look.theme()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 14)
 	for each in [["Play again", "again"], ["Change settings", "settings"], ["Leave the game", "leave"]]:
+		if online and (each[1] == "settings" or (each[1] == "again" and not host)):
+			continue
 		var choice := Look.button(each[0], func(): chosen.emit(each[1]))
 		choice.name = each[0]
 		row.add_child(choice)

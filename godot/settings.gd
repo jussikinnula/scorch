@@ -48,6 +48,7 @@ static func change(setting: String, value: Variant) -> void:
 
 ## The same when nothing is kept: only until the program ends.
 static var last := {}
+static var others := {}
 
 
 ## How the last game was set up, or nothing.
@@ -66,6 +67,26 @@ static func keep_game(setup: Dictionary) -> void:
 	var file := ConfigFile.new()
 	file.load(FILE)
 	file.set_value("game", "last", setup)
+	file.save(FILE)
+
+
+## What the online games keep: the name of the player, how the last game was set up, and the seat in the last one with the
+## key it is returned to with.
+static func kept(what: String, otherwise: Variant) -> Variant:
+	var file := ConfigFile.new()
+	var found = others.get(what, otherwise)
+	if keep and file.load(FILE) == OK:
+		found = file.get_value("online", what, otherwise)
+	return found if typeof(found) == typeof(otherwise) else otherwise
+
+
+static func keep_this(what: String, value: Variant) -> void:
+	others[what] = value
+	if not keep:
+		return
+	var file := ConfigFile.new()
+	file.load(FILE)
+	file.set_value("online", what, value)
 	file.save(FILE)
 
 

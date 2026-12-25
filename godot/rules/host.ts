@@ -2,6 +2,7 @@ import { ACCESSORIES } from "../../shared/accessories";
 import { buyOffer, isForSale, isUseless, Item, priceNow, sellCount, sellPrice } from "../../shared/economy";
 import {
   canMove,
+  defaultSettings,
   isClientMessage,
   isRoomSettings,
   PLAYER_TANK_TYPES,
@@ -46,6 +47,8 @@ export type HostMessage =
       protocol: number;
       /** The settings of a new single player game, and what each opponent is in it. */
       settings: RoomSettings;
+      /** The settings of a new online game. */
+      online: RoomSettings;
       kinds: ComputerChoice[];
       /** The options of the computers, and the team of each tank, the player first. */
       computers: ComputerOptions;
@@ -145,6 +148,14 @@ export function createHost(send: (message: HostMessage) => void) {
     pace = 1;
   };
 
+  /** What the shop needs of a message of the game, played here or on a server. */
+  const follow = (message: ServerMessage) => {
+    if (message.type === "joined") self = message.id;
+    if (message.type === "room") state = message.state;
+    if (message.type === "weapons") counts = message.counts;
+    if (message.type === "room" || message.type === "weapons") tellShop();
+  };
+
   const start = (wanted: Record<string, unknown>) => {
     close();
     const { settings, tank, seed } = wanted;
@@ -160,10 +171,7 @@ export function createHost(send: (message: HostMessage) => void) {
       const now = match?.api.pace?.() ?? 1;
       if (now !== pace) send({ type: "rules:pace", pace: (pace = now) });
       send(message);
-      if (message.type === "joined") self = message.id;
-      if (message.type === "room") state = message.state;
-      if (message.type === "weapons") counts = message.counts;
-      if (message.type === "room" || message.type === "weapons") tellShop();
+      follow(message);
     });
     match.api.send({ type: "resume", room: match.room, playerKey: match.playerKey });
   };
@@ -173,6 +181,7 @@ export function createHost(send: (message: HostMessage) => void) {
     type: "rules:hello",
     protocol: PROTOCOL_VERSION,
     settings: soloDefaults(),
+    online: defaultSettings(),
     kinds,
     computers,
     teams,
@@ -197,6 +206,8 @@ export function createHost(send: (message: HostMessage) => void) {
       }
       if (message.type === "rules:start") start(message);
       else if (message.type === "rules:end") close();
+      // An online game is played on a server, whose messages the game passes on for the rows of the shop
+      else if (message.type === "rules:follow") follow(message.message as ServerMessage);
       // The clock of the rules stands still, as with the pause of the web game
       else if (message.type === "rules:pause") match?.pause(message.paused === true);
       // As the server does: nothing that is not a message of the protocol goes to the rules
