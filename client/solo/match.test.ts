@@ -735,3 +735,68 @@ describe("Fast Computers", () => {
     expect(hurries(true, true, field(80, 0))).toBe(false);
   });
 });
+
+describe("the pause of a single player match", () => {
+  /** A round of two without a shop, on its first turn. */
+  const start = async (turns: RoomSettings["turns"], seed = 1) => {
+    vi.useFakeTimers();
+    const settings = { ...defaultSettings(), maxPlayers: 2, rounds: 1, maxWind: 0, turns };
+    const match = createSoloMatch(settings, "tosser", { seed, shopTime: 0 });
+    const messages: ServerMessage[] = [];
+    match.api.subscribe((message) => messages.push(message));
+    match.api.send({ type: "resume", room: match.room, playerKey: match.playerKey });
+    await vi.advanceTimersByTimeAsync(0);
+    const state = () => messages.findLast((message) => message.type === "room")?.state;
+    return { match, messages, state };
+  };
+
+  it("stops the clock of the turn, and tells what is left of it afterwards", async () => {
+    const { match, messages, state } = await start("classic");
+    try {
+      // The turn of the player, after that of the computer if it is the first
+      while (state()?.turn?.player !== 0) await vi.advanceTimersByTimeAsync(50);
+      await vi.advanceTimersByTimeAsync(10000);
+      const left = state()!.turn!.time - 10000;
+      match.pause(true);
+      messages.length = 0;
+      await vi.advanceTimersByTimeAsync(TURN_TIME * 3);
+      expect(messages).toEqual([]);
+      expect(match.api.send({ type: "fire" })).toBe(false);
+
+      match.pause(false);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(state()?.turn).toEqual({ player: 0, time: left });
+      await vi.advanceTimersByTimeAsync(left - 100);
+      expect(state()?.turn?.player).toBe(0);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(state()?.turn?.player).toBe(1);
+    } finally {
+      match.close();
+      vi.useRealTimers();
+    }
+  });
+
+  it("stops the shots in the air, the reload and the computers", async () => {
+    const { match, messages } = await start("live");
+    try {
+      match.api.send({ type: "aim", angle: 90, power: 600 });
+      match.api.send({ type: "fire" });
+      await vi.advanceTimersByTimeAsync(300);
+      expect(messages.some((message) => message.type === "shots" && message.shots.length > 0)).toBe(true);
+      const reload = messages.findLast((message) => message.type === "reload")!.time;
+      match.pause(true);
+      messages.length = 0;
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(messages).toEqual([]);
+
+      match.pause(false);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(messages.find((message) => message.type === "reload")).toEqual({ type: "reload", time: reload - 300 });
+      await vi.advanceTimersByTimeAsync(100);
+      expect(messages.some((message) => message.type === "shots" && message.shots.length > 0)).toBe(true);
+    } finally {
+      match.close();
+      vi.useRealTimers();
+    }
+  });
+});

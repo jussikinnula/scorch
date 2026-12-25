@@ -7,7 +7,7 @@ import TankPicker from "../components/TankPicker";
 import { TeamPicker } from "../components/TeamMark";
 import { loadTank, saveTank } from "../session";
 import AdBanner from "../components/AdBanner";
-import { useMusic } from "../sound/sound";
+import { effects, useMusic } from "../sound/sound";
 import { COMPUTER_KINDS, ComputerChoice, KIND_NAMES } from "../solo/aim";
 import { Assignment, ComputerOptions, Control, createSoloMatch } from "../solo/match";
 import { restoreSoloSetup, soloDefaults, SoloSetup } from "../solo/setup";
@@ -88,6 +88,7 @@ export default function Solo() {
   const current = useRef(match);
   // What plays each tank of the game, as Reassign Players of the System Menu shows it
   const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [paused, setPaused] = useState(false);
   useEffect(() => () => current.current?.close(), []);
   useMusic("title", !match);
 
@@ -105,6 +106,15 @@ export default function Solo() {
         localPlayerKey={match.playerKey}
         fastForward={match.fastComputers}
         onSettings={backToSettings}
+        pause={{
+          paused,
+          onPause: (wanted) => {
+            match.pause(wanted);
+            // A roll, a dig and the tone of a flight would go on without what makes them
+            if (wanted) effects.silence();
+            setPaused(wanted);
+          }
+        }}
         reassign={{
           tanks: assignments.map(({ id, name, own, control }) => ({
             id,

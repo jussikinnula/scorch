@@ -252,6 +252,14 @@ describe("the result of a round on a phone (#341)", () => {
   });
 });
 
+describe("the small buttons of single player on a phone held upright", () => {
+  it("are one row with the pause among them, and none is left alone on a second", () => {
+    const tools = /\.controller\.online \.bar__tools:has\(> \.pause\) \{\s*grid-template-columns: repeat\((\d)/g;
+    // Four and three in a narrow panel, and the seven in one row in a wider one
+    expect([...css.matchAll(tools)].map((match) => Number(match[1]))).toEqual([4, 7]);
+  });
+});
+
 describe("a phone held sideways (#325)", () => {
   const LOW = "@media (orientation: landscape) and (max-height: 500px)";
   const SIDEWAYS = `${LOW} and (min-width: 520px)`;

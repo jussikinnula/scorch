@@ -1,4 +1,5 @@
 import Rooms, { HURRIED_PACE, RoomsOptions } from "../../server/rooms";
+import { createPausableClock, Timer } from "../../shared/clock";
 import {
   ClientMessage,
   DEFAULT_TANK,
@@ -162,6 +163,8 @@ export function createSoloMatch(
   // The rules run the flights faster and the computers think for a shorter time, but in the same order
   // and so does a round that the player has turned over to a computer
   const hurried = (current: FieldState) => hurries(Boolean(fastComputers), controls.has(0), current);
+  // The rules, the computers and every time of the game run on it, so that stopping it pauses the whole game
+  const clock = createPausableClock();
   const listeners = new Set<(message: ServerMessage) => void>();
   const random = createRandom(options?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0]);
   const chosen = Array.from({ length: settings.maxPlayers - 1 }, (_, index) =>
@@ -189,6 +192,8 @@ export function createSoloMatch(
   const active = new Map<number, Attempt>();
   let roundOver = false;
   let state: RoomState | undefined;
+  /** When the rules told the state, on the clock of the game: the times left in it are from then. */
+  let stateAt = 0;
   let field: FieldState | undefined;
   let identity: Extract<ServerMessage, { type: "joined" }> | undefined;
   let token = "";
@@ -198,7 +203,7 @@ export function createSoloMatch(
   let shopProcessed = false;
   const botWeapons = new Map<string, Record<string, number>>();
   const reloadUntil = new Map<string, number>();
-  const pending = new Map<number, { timer: ReturnType<typeof setTimeout>; worker?: Worker }>();
+  const pending = new Map<number, { timer: Timer; worker?: Worker }>();
 
   /** What the rules told the page during the task that runs now: it is told all of it at once when the task is over. */
   let told: ServerMessage[] = [];
@@ -212,6 +217,16 @@ export function createSoloMatch(
       told = [];
       if (!closed) for (const message of messages) listeners.forEach((listener) => listener(message));
     });
+  };
+
+  /** Tells the page the state of the room again, with the times that are left now. */
+  const retellState = () => {
+    if (!state) return;
+    const gone = clock.now() - stateAt;
+    const told = structuredClone(state);
+    for (const timed of [told.turn, told.defense, told.volley, told.shop])
+      if (timed) timed.time = Math.max(0, timed.time - gone);
+    deliver({ type: "room", state: told });
   };
 
   const rules = new Rooms<string>(
@@ -230,7 +245,7 @@ export function createSoloMatch(
         energies.set(id, message.energy);
       }
       if (message.type === "reload") {
-        reloadUntil.set(member, Date.now() + message.time);
+        reloadUntil.set(member, clock.now() + message.time);
         if (controls.has(members.indexOf(member))) {
           cancelBot(members.indexOf(member));
           queueMicrotask(advanceBots);
@@ -250,6 +265,7 @@ export function createSoloMatch(
           roundOver = false;
         }
         state = message.state;
+        stateAt = clock.now();
         if (state.phase !== "shop") shopProcessed = false;
         queueMicrotask(advanceBots);
       }
@@ -280,13 +296,13 @@ export function createSoloMatch(
     },
     () => {},
     // The rules are told who the computers are, for Talking Tanks set to Computers
-    { ...roomOptions, fastForward: hurried, isComputer: (member) => member !== HUMAN }
+    { ...roomOptions, clock, fastForward: hurried, isComputer: (member) => member !== HUMAN }
   );
 
   function cancelBot(id: number) {
     const job = pending.get(id);
     if (!job) return;
-    clearTimeout(job.timer);
+    job.timer.cancel();
     job.worker?.terminate();
     pending.delete(id);
   }
@@ -367,8 +383,8 @@ export function createSoloMatch(
   function scheduleBot(id: number, current: FieldState) {
     const member = members[id];
     const delay = hurried(current) ? FAST_BOT_DELAY : BOT_DELAY;
-    const wait = settings.turns === "live" ? Math.max(delay, (reloadUntil.get(member) ?? 0) - Date.now()) : delay;
-    const timer = setTimeout(() => {
+    const wait = settings.turns === "live" ? Math.max(delay, (reloadUntil.get(member) ?? 0) - clock.now()) : delay;
+    const timer = clock.after(() => {
       if (!field || closed) return;
       const counts = botWeapons.get(member) ?? {};
       const kind = kindOf(id);
@@ -405,8 +421,15 @@ export function createSoloMatch(
         try {
           const worker = new Worker(new URL("./aim.worker.ts", import.meta.url), { type: "module" });
           job.worker = worker;
-          worker.onmessage = ({ data }: MessageEvent<ReturnType<typeof chooseAim>>) => fire(data);
-          worker.onerror = fallback;
+          // What it thought out during a pause waits for the end of the pause
+          worker.onmessage = ({ data }: MessageEvent<ReturnType<typeof chooseAim>>) => {
+            if (clock.paused) job.timer = clock.after(() => fire(data), 0);
+            else fire(data);
+          };
+          worker.onerror = () => {
+            if (clock.paused) job.timer = clock.after(fallback, 0);
+            else fallback();
+          };
           worker.postMessage(request);
           return;
         } catch {
@@ -416,7 +439,7 @@ export function createSoloMatch(
       }
       fallback();
     }, wait);
-    const job: { timer: ReturnType<typeof setTimeout>; worker?: Worker } = { timer };
+    const job: { timer: Timer; worker?: Worker } = { timer };
     pending.set(id, job);
   }
 
@@ -447,6 +470,8 @@ export function createSoloMatch(
       if (closed) return false;
       // While a computer plays the tank of the player, the controls of the player do nothing
       if (controls.has(0) && DRIVES.includes(message.type)) return false;
+      // Nor do they during a pause, but for the aim: what was changed just before it is told a moment later
+      if (clock.paused && message.type !== "aim" && DRIVES.includes(message.type)) return false;
       const handled = rules.handle(HUMAN, message);
       if (openingLightning && message.type === "resume" && message.room === room && message.playerKey === playerKey) {
         deliver(openingLightning);
@@ -499,7 +524,7 @@ export function createSoloMatch(
         // The shop of a tank that is given away there is done by its computer; the others have done theirs
         if (taken && state?.phase === "shop") shopFor(id);
       }
-      if (state) deliver({ type: "room", state });
+      retellState();
       advanceBots();
       return true;
     },
@@ -510,6 +535,16 @@ export function createSoloMatch(
     act(id: number, message: ClientMessage) {
       if (closed || id === 0 || !controls.has(id)) return false;
       return rules.handle(members[id], message);
+    },
+    /** Stops the game or lets it go on: the shots, the clocks, the reloads and the computers all stand still. */
+    pause(paused: boolean) {
+      if (closed || paused === clock.paused) return;
+      if (paused) return clock.pause();
+      clock.resume();
+      // The page counts the times down by itself: it is told what is left of them
+      retellState();
+      const reload = (reloadUntil.get(HUMAN) ?? 0) - clock.now();
+      if (reload > 0) deliver({ type: "reload", time: reload });
     },
     close() {
       closed = true;
