@@ -58,7 +58,7 @@ This starts the backend and the Vite development server of the frontend: open [h
 
 ## Testing
 
-A change is ready when these four pass. The pre-commit hook (`.husky/pre-commit`) and the CI (`.github/workflows/ci.yml`) run the same ones, and the CI of a pull request also checks that its version is newer than that of `main` (`npm run check:version`):
+A change is ready when these four pass. The pre-commit hook (`.husky/pre-commit`) and the CI (`.github/workflows/ci.yml`) run the same ones, and the CI of a pull request to `main` also checks that its version is newer than that of `main` (`npm run check:version`):
 
 ```
 npm run lint
@@ -197,7 +197,7 @@ The frontend and the backend are deployed separately: the frontend is a static s
 
 ### Deploys
 
-- `.github/workflows/ci.yml` runs lint, format, typecheck and the tests, and for a pull request `check:version`.
+- `.github/workflows/ci.yml` runs lint, format, typecheck and the tests, and for a pull request to `main` `check:version`.
 - `.github/workflows/deploy-frontend.yml` builds the frontend of production from `main` and publishes it by GitHub Pages of this repository straight from the build (the environment `github-pages`).
 - `.github/workflows/deploy-preview.yml` builds the preview of each pull request and pushes it to `pr-N/` of the repository `jussikinnula/scorch-previews`, whose own Pages publishes it at `https://previews.scorch.mobile/pr-N/`; it is removed when the pull request closes. A preview always has the test phones (`PLAYER_TESTING_MODE`). The workflow tells GitHub of each preview (the environment `preview`) and writes its link in a comment of the pull request.
 - `.github/workflows/deploy-api.yml` deploys the backend to Render.com from `main`, when what the server runs has changed since the commit that is live there (`server` and `shared` without their tests, the dependencies, `tsconfig.server.json`, `.node-version` or `render.yaml`; see `tools/server-changed.mjs`). The version in `package.json` alone is not a change: every pull request raises it, and a deploy ends the games in progress. Starting the workflow by hand always deploys. It runs the type check and the tests first, waits until Render.com tells that the deploy is live, and then checks that `/health` of `API_URL` answers.
