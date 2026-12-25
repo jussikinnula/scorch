@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { canCast } from "./cast";
 import DesktopUpdate from "./components/DesktopUpdate";
 import { DesktopBridge, UpdateState, URGENT_CHECK_INTERVAL } from "./desktop";
+import Home from "./views/Home";
 import { pageUrl, privacyUrl, siteHost, toUrl } from "./routes";
 
 /** The bridge of the application, as desktop/preload.cjs makes it. */
@@ -17,7 +18,8 @@ function bridge(state: UpdateState = { status: "idle" }) {
       return () => {};
     }),
     checkForUpdate: vi.fn(),
-    restart: vi.fn()
+    restart: vi.fn(),
+    exit: vi.fn()
   } satisfies DesktopBridge;
   window.scorchDesktop = desktop;
   return { desktop, tell: (next: UpdateState) => act(async () => listener(next)) };
@@ -54,6 +56,20 @@ describe("the game as an application", () => {
     expect(canCast()).toBe(true);
     bridge();
     expect(canCast()).toBe(false);
+  });
+
+  it("is closed from the last entry of the main menu, which a browser does not have", () => {
+    const home = <Home api={{ connected: true, mismatch: null, send: () => true, subscribe: () => () => {} }} />;
+    const { unmount } = render(home);
+    expect(screen.queryByRole("button", { name: "Exit game" })).toBeNull();
+    unmount();
+    const { desktop } = bridge();
+    const { container } = render(home);
+    const exit = screen.getByRole("button", { name: "Exit game" });
+    expect([...container.querySelectorAll("[data-menu-entry]")].at(-1)).toBe(exit);
+    expect(desktop.exit).not.toHaveBeenCalled();
+    fireEvent.click(exit);
+    expect(desktop.exit).toHaveBeenCalledOnce();
   });
 
   it("tells that an update is needed, how it goes, and restarts when asked", async () => {

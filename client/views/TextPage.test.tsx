@@ -17,7 +17,8 @@ describe("the pages of text in the application", () => {
       updateState: vi.fn(async () => ({ status: "idle" as const })),
       onUpdate: vi.fn(() => () => {}),
       checkForUpdate: vi.fn(),
-      restart: vi.fn()
+      restart: vi.fn(),
+      exit: vi.fn()
     } satisfies DesktopBridge;
   });
   afterEach(() => {

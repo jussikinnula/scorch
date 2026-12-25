@@ -93,6 +93,8 @@ function start() {
   ipcMain.handle("update-state", () => updates.state());
   ipcMain.on("update-check", check);
   ipcMain.on("update-restart", () => updates.restart());
+  // On a Mac too, where closing the window alone leaves the application running
+  ipcMain.on("exit", () => app.quit());
 
   openWindow();
   check();

@@ -27,6 +27,8 @@ export interface DesktopBridge {
   checkForUpdate: () => void;
   /** Starts the application again in the version that is ready. */
   restart: () => void;
+  /** Closes the application. */
+  exit: () => void;
 }
 
 declare global {
@@ -82,3 +84,6 @@ export function useUrgentUpdate(on: boolean) {
 }
 
 export const restartToUpdate = () => bridge()?.restart();
+
+/** Closes the application. A page in a browser cannot close itself, so there it does nothing. */
+export const exitGame = () => bridge()?.exit();
