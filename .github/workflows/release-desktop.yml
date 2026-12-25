@@ -8,26 +8,22 @@ name: Release desktop
 #   https://github.com/jussikinnula/scorch/releases/latest/download/SCORCH-Apple-silicon.dmg
 #   https://github.com/jussikinnula/scorch/releases/latest/download/SCORCH-Intel.dmg
 #
-# A pull request that changes the application gets packages to try, in the artifacts of its run: they are not signed,
-# and nothing is released.
+# A pull request does not start it, as the packages take long to make and few of them would be tried. Packages of a
+# branch are made by hand, and are in the artifacts of the run: they are not signed, and nothing is released.
 on:
   push:
     branches:
       - main
 
-  pull_request:
-    paths:
-      - "desktop/**"
-      - ".github/workflows/release-desktop.yml"
-
-  # By hand from the Actions tab, e.g. after a run that failed. A version that is already released is not released again
+  # By hand from the Actions tab: a branch to try, or main after a run that failed. A version that is already released
+  # is not released again
   workflow_dispatch:
 
 # One release at a time. When several merges wait, GitHub keeps only the newest of them: the ones between are left
 # out, and the newest has all that they had.
 concurrency:
   group: release-desktop-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -140,7 +136,7 @@ jobs:
 
   release:
     needs: package
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -63,6 +63,10 @@ Every merge to `main` builds and releases the application for Windows and Mac, s
 - **A fix of the bundle** has a branch and a pull request of its own, with `release/<version>` as the base. It leaves the version and the changelog alone, and its description has the line for the changelog. The CI checks the version only in a pull request to `main`.
 - **The pull request of the bundle** has the `Closes #…` lines of all its fixes: GitHub closes an issue only from what is merged to `main`. The version and the one release in the changelog are set last, when the owner says that the bundle is full: until then its CI check of the version fails, and that is expected.
 
+### The packages for Windows and Mac
+
+A pull request does not build them by itself. When it, or a bundle, changes `desktop/` or `.github/workflows/release-desktop.yml`, start the build once by hand before the merge, when the branch is otherwise ready: `gh workflow run release-desktop.yml --ref <branch>`. It must pass, as after the merge the same build makes the release.
+
 ## Versions and the changelog
 
 Every pull request that is merged to `main` raises the version and adds a release to `CHANGELOG.md`, so that two builds of `main` never have the same version. The version of the game is the one in `package.json` of `main`: nothing else, such as a tag, stores it. It is also in two places at the top of `package-lock.json`; `client/changelog.test.ts` fails when they and the newest release of the changelog differ, and `npm run check:version` (run by the CI for a pull request to `main`) fails when the version is not newer than that of `main`.
