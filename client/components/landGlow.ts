@@ -9,6 +9,7 @@
  * from the slopes of the surface, and laid over the land additively, enlarged and smoothed. It is only how the dirt
  * is drawn: what is lit and where nothing changes in the game.
  */
+import { onPicturesLost } from "../lostPictures";
 import type { ExplosionScale, Sky, TankState } from "../../shared/protocol";
 import { TANK_HEIGHT } from "../../shared/sim/field";
 import type { Terrain } from "../../shared/sim/terrain";
@@ -282,6 +283,7 @@ interface Painted {
  * pixels of a picture in every frame cost a slow phone its frame rate.
  */
 const painted = new Map<string, Painted | null>();
+onPicturesLost(() => painted.clear());
 let paintedFor: { terrain: Terrain; look: GlowLook } | null = null;
 /** How many pictures are kept: as many as there are lights at the most, and as many again of those just gone. */
 const KEPT = 2 * MOST_LIGHTS;

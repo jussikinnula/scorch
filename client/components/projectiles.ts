@@ -4,6 +4,7 @@
  * only placed. Which way a projectile flies is worked out from the places it was told at; the flight, the hit and the
  * damage know nothing of this.
  */
+import { onPicturesLost } from "../lostPictures";
 import { BombIcon, SHOTS_INTERVAL, ShotState } from "../../shared/protocol";
 import { findWeapon } from "../../shared/weapons";
 import { funkyIndex } from "./fireFilm";
@@ -252,6 +253,7 @@ export const wayAngle = (index: number) => (index * FULL) / WAYS;
  */
 const KEPT = 2500;
 const pictures = keptOf<string, Picture | null>(KEPT);
+onPicturesLost(() => pictures.clear());
 
 function toCanvas(values: Uint8ClampedArray, wide: number, high: number) {
   const canvas = document.createElement("canvas");

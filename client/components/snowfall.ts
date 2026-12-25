@@ -7,6 +7,7 @@
  * screen sees the same, nothing is kept from a frame to the next, and the flakes follow a change of the wind without a
  * jump.
  */
+import { onPicturesLost } from "../lostPictures";
 import type { FieldState, Mountain, Scenery, Sky } from "../../shared/protocol";
 import { hash } from "./stormCloud";
 
@@ -271,6 +272,10 @@ function chances(seed: number, most: readonly number[]) {
 /** The pictures of the flakes in a light, near or not, by four times their radius: looked up for every flake of every frame. */
 const pictures = new Map<string, Map<number, HTMLCanvasElement>>();
 let kept = 0;
+onPicturesLost(() => {
+  pictures.forEach((each) => each.clear());
+  kept = 0;
+});
 
 /** The pictures of the flakes in a light, near (out of focus) or not. */
 function flakePictures(light: Light, near: boolean) {

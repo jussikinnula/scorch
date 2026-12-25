@@ -1,3 +1,4 @@
+import { onPicturesLost } from "./lostPictures";
 import { TankType } from "../shared/protocol";
 import { TANK_HEIGHT, TANK_WIDTHS } from "../shared/sim/field";
 import {
@@ -199,6 +200,7 @@ function wreckPicture(
 
 const WRECKS_KEPT = 120;
 const wrecks = keptOf<string, HTMLCanvasElement>(WRECKS_KEPT);
+onPicturesLost(() => wrecks.clear());
 /** How far the barrel of a wreck reaches out of the box of its tank to the front, in pixels of the field. */
 const OUT = 12;
 
@@ -318,6 +320,7 @@ export function prepareWreck(
 
 const TURRETS_KEPT = 60;
 const turrets = keptOf<string, HTMLCanvasElement>(TURRETS_KEPT);
+onPicturesLost(() => turrets.clear());
 /** How far a turret with its barrel reaches from its middle, along and across it, in pixels of the field. */
 const REACH = 24;
 const THICK = 8;
@@ -382,6 +385,7 @@ export function drawTurret(
 
 const SCRAPS_KEPT = 200;
 const scraps = keptOf<string, HTMLCanvasElement>(SCRAPS_KEPT);
+onPicturesLost(() => scraps.clear());
 
 /** Draws a plate torn off a tank, cut from its burnt picture, with its middle at (x, y). */
 export function drawScrap(

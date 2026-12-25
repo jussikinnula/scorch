@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 
 import picture from "../assets/front.jpg";
+import { usePicturesLost } from "../hooks/usePicturesLost";
 
 /**
  * The longest side of the canvas, in its own pixels: that of the picture, which has no more to show however
@@ -47,6 +48,8 @@ export default function FrontPicture() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [still, setStill] = useState(staysStill);
   const visible = useVisible();
+  // The pictures of the flames and the smoke are made anew when the browser has lost them
+  const lost = usePicturesLost();
   // The time of the scene, which stands still while nothing is drawn
   const now = useRef(0);
 
@@ -115,7 +118,7 @@ export default function FrontPicture() {
       stopped = true;
       cancelAnimationFrame(frame);
     };
-  }, [still, visible]);
+  }, [still, visible, lost]);
 
   return (
     <div className="front-picture" aria-hidden="true">

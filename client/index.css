@@ -1366,7 +1366,7 @@ a.button {
 }
 
 /* The text over the list is over the light of the first row too */
-:is(.online__result, .controller) > p {
+:is(.online__told, .controller > p) {
   position: relative;
   z-index: 1;
 }
@@ -3021,6 +3021,27 @@ input::placeholder {
   }
 }
 
+/* What the round gave, and in single player the key that pauses the game, at the end of the same row */
+.online__told {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.online__pause {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  width: auto;
+  min-height: 2.5rem;
+  margin: 0;
+  padding: 0.25rem 0.9rem;
+  font-size: 1rem;
+}
+
 .online__result .standings {
   max-width: none;
   margin: 0;
@@ -3037,6 +3058,22 @@ input::placeholder {
 
   .online__result p {
     margin: 0 0 0.25rem;
+  }
+
+  /* Only its picture: the text beside it needs the width, and the key is no higher than the two lines of the text */
+  .online__pause {
+    width: 2.75rem;
+    min-height: 2.75rem;
+    margin-bottom: 0.25rem;
+    padding: 0;
+  }
+
+  .online__pause > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   .online__result .standings {
@@ -3264,6 +3301,10 @@ input::placeholder {
   --text: var(--ink);
   --dim: var(--ink-dim);
   width: min(30rem, 100%);
+  /* Never higher than the window: then it scrolls inside itself, so that its top and its answers are in reach */
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 1.5rem;
   border: 2px solid;
   border-color: var(--metal-light) var(--metal-dark) var(--metal-dark) var(--metal-light);
@@ -4748,8 +4789,9 @@ select option,
   }
 }
 
-/* Where a plate scrolls inside itself, the way out of a list stays at its lower edge, in sight (#367) */
-@media (max-width: 600px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) {
+/* Where a plate scrolls inside itself, the way out of a list stays at its lower edge, in sight (#367). The System menu does in
+   any window lower than it */
+@media (max-width: 600px) and (orientation: portrait), (max-height: 730px) {
   .ask__plate:has(> .gear__list) {
     padding-bottom: 0;
     scroll-padding-bottom: 4.5rem;

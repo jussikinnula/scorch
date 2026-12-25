@@ -4,6 +4,7 @@
  * end: the noise it is made of repeats, and rises by a whole turn of it in the time of the film. It has no chance in
  * it, so every screen makes the same pictures.
  */
+import { onPicturesLost } from "../lostPictures";
 import { billow, billows, clamp, fireColor, rise } from "./fireFilm";
 
 /** How many pictures the film has, how long it takes, in milliseconds, and how many films there are. */
@@ -52,6 +53,7 @@ export function flamePixels(film: number, frame: number): Uint8ClampedArray<Arra
 }
 
 const films = new Map<number, HTMLCanvasElement>();
+onPicturesLost(() => films.clear());
 
 /** A picture of the film, made the first time it is needed. */
 export function flamePicture(film: number, frame: number) {

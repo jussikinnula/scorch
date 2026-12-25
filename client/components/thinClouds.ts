@@ -8,6 +8,7 @@
  * round across the field; it is drawn where the wind has drifted it (SkyWindFollow), at the speed of the cloud of a
  * storm (driftSpeed in storm.ts), so every screen sees the same.
  */
+import { onPicturesLost } from "../lostPictures";
 import type { Sky } from "../../shared/protocol";
 import { createRandom } from "../../shared/sim/random";
 import { drawWrapped } from "./storm";
@@ -299,6 +300,7 @@ export interface CloudsPicture {
 
 /** The pictures of the clouds that were painted, by their sky, seed and size. */
 const pictures = new Map<string, CloudsPicture | null>();
+onPicturesLost(() => pictures.clear());
 
 /**
  * Paints the clouds of a round on a picture as wide as the field on the screen (width pixels), wrapping round: a

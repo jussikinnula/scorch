@@ -70,5 +70,5 @@ it("changes the dirt as the examples that other screens are tested with", async 
     .join(",\n");
   const file = `{"width":${WIDTH},"height":${HEIGHT},"cases":[\n${text}\n]}\n`;
   expect(JSON.parse(file)).toEqual({ width: WIDTH, height: HEIGHT, cases });
-  await expect(file).toMatchFileSnapshot("fixtures/terrain.json");
+  await expect(file).toMatchFileSnapshot("../../client/fixtures/terrain.json");
 });

@@ -2,6 +2,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { DesktopBridge } from "./desktop";
 import { enterFullScreen, FULL_SCREEN_KEY, leaveFullScreen, useFullScreenChoice } from "./fullScreen";
 
 /** A browser with the Fullscreen API, in which the page is on the whole screen or not as the test says. */
@@ -90,6 +91,80 @@ describe("the whole game on the whole screen", () => {
     await act(async () => set(true));
     await act(async () => set(false));
     expect(window.localStorage.getItem(FULL_SCREEN_KEY)).toBeNull();
+  });
+
+  describe("in the application for Windows and Mac", () => {
+    const lock = vi.fn(() => Promise.resolve());
+    const esc = (target: EventTarget = document.body, code = "Escape") =>
+      target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code, bubbles: true, cancelable: true }));
+    beforeEach(() => {
+      vi.useFakeTimers();
+      lock.mockClear();
+      Object.defineProperty(navigator, "keyboard", { configurable: true, value: { lock } });
+      window.scorchDesktop = {} as DesktopBridge;
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      Reflect.deleteProperty(navigator, "keyboard");
+      delete window.scorchDesktop;
+    });
+
+    it("has Esc come to the page on the whole screen, which a browser does not", () => {
+      const { set } = browser();
+      render(<Choice />);
+      expect(lock).not.toHaveBeenCalled();
+      act(() => set(true));
+      expect(lock).toHaveBeenCalledExactlyOnceWith(["Escape"]);
+      act(() => set(false));
+      delete window.scorchDesktop;
+      act(() => set(true));
+      expect(lock).toHaveBeenCalledOnce();
+    });
+
+    it("leaves the whole screen with Esc when nothing on the page took it", () => {
+      const { set, exit } = browser();
+      render(<Choice />);
+      act(() => set(true));
+      esc();
+      vi.runAllTimers();
+      expect(exit).toHaveBeenCalledOnce();
+    });
+
+    it("stays on the whole screen when Esc closed something", () => {
+      const { set, exit } = browser();
+      render(<Choice />);
+      act(() => set(true));
+      // One that listens after the switch does, as a page opened later
+      const prevent = (event: Event) => event.preventDefault();
+      window.addEventListener("keydown", prevent);
+      esc();
+      vi.runAllTimers();
+      window.removeEventListener("keydown", prevent);
+      // And one that stops the event, as the menus of a round do
+      const stop = (event: Event) => event.stopPropagation();
+      window.addEventListener("keydown", stop, true);
+      esc();
+      vi.runAllTimers();
+      window.removeEventListener("keydown", stop, true);
+      expect(exit).not.toHaveBeenCalled();
+    });
+
+    it("leaves Esc to a list, to what is written in a search, and to the B of a game controller", () => {
+      const { set, exit } = browser();
+      render(
+        <>
+          <Choice />
+          <select />
+          <input type="search" defaultValue="dirt" />
+        </>
+      );
+      act(() => set(true));
+      esc(document.querySelector("select")!);
+      esc(document.querySelector("input")!);
+      esc(document.body, "");
+      vi.runAllTimers();
+      expect(exit).not.toHaveBeenCalled();
+    });
   });
 
   it("keeps the choice when the page is left, as on a reload", async () => {

@@ -6,6 +6,7 @@
  * comes from the seed of the round, the place of the strike and the clock, so it is the same on every screen whose
  * clock is right.
  */
+import { onPicturesLost } from "../lostPictures";
 import type { FieldState } from "../../shared/protocol";
 import { createRandom } from "../../shared/sim/random";
 import { cloudPicture } from "./Scenery";
@@ -466,6 +467,7 @@ export function drawBolt(
 
 /** The picture of the light that a strike adds to the sky, a pixel wide: stretched over the field. */
 let skyLight: HTMLCanvasElement | null = null;
+onPicturesLost(() => (skyLight = null));
 
 /**
  * The light a strike adds to the sky, as the original's lightning adds it, by the share of the height of the field:

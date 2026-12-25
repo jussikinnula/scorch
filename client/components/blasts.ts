@@ -14,6 +14,7 @@
  * ball after it is drawn from what the field already knows and keeps no turn waiting. Everything comes from the
  * explosion as the server tells it and the time since the screen learned of it, so every screen draws the same.
  */
+import { onPicturesLost } from "../lostPictures";
 import type { ExplosionScale, TankState } from "../../shared/protocol";
 import {
   blastRadius,
@@ -145,6 +146,7 @@ function clouds(x: number, y: number, seed: number) {
 }
 
 const glows = new Map<string, HTMLCanvasElement>();
+onPicturesLost(() => glows.clear());
 /** A soft round light of a colour: the most in the middle, nothing at its edge. */
 function glowPicture(color: Rgb) {
   const key = color.join();
@@ -190,6 +192,7 @@ const SMOKE: Rgb = [52, 40, 38];
 const SMOKE_PUFFS = 4;
 const PUFF_SIZE = 96;
 let puff: HTMLCanvasElement | null = null;
+onPicturesLost(() => (puff = null));
 
 /** A soft, uneven puff of dark smoke. */
 function puffPicture() {

@@ -94,6 +94,7 @@ To try a hotseat game with phones, see "Trying it with phones" below. The screen
 | `docs`         | The plan, the protocol, the notes about the original game, the logo and the screenshots                                             |
 | `CHANGELOG.md` | What changed in each version. The game shows it on the page "What's new" (`#/changelog`); how the version is chosen is at its top   |
 | `desktop`      | The application for Windows and Mac: the build of the frontend in Electron, a package of its own with its own dependencies          |
+| `godot`        | A trial of a native game in Godot, which is run by hand and is not released ([godot/README.md](godot/README.md))                    |
 | `tools`        | Scripts that are not part of the game: measuring the original game, making the icon and the preview picture, the screenshots        |
 
 The frontend is a static site in GitHub Pages, which cannot serve the same page for every path. That is why the view is in the hash of the address (`client/routes.ts`): `#/hotseat` (setting up a hotseat game), `#/screen/<room>` (its big screen), `#/join/<token>` (where its QR code leads), `#/controller/<room>` (a phone), `#/online` (the list of online games), `#/online/new` (setting up an online game), `#/play/<room>` (an online game), `#/watch/<code>` (watching a game), `#/solo`, `#/tutorial`, `#/settings` (the settings of the device), `#/changelog`, `#/reference` and `#/reference/<item>` (the weapons and the accessories, and what each does) and `#/symbols` (the icons of the weapons, not linked from anywhere). The privacy policy is a page of its own, `/privacy/` (`client/privacy/index.html`, a second entry of the Vite build), as the consent message of the ads needs an address of its own for it; `#/privacy` leads there.
@@ -148,6 +149,7 @@ How it differs from the website:
 - How to play, History and Privacy are views of the application itself, over the front page as What's new is (`client/views/TextPage.tsx`). Their text is read from the pages of the site (`client/pages/inApp.ts`), so it is written once.
 - On the pages outside a game the switches of the sound are only in Settings, and Full screen is in the bottom right corner.
 - The menu of the front page ends with Exit game, which closes the application.
+- On the whole screen Esc first closes what is open, and leaves the whole screen only when nothing is (`client/fullScreen.ts`). In a browser it always leaves it. The back button of a mouse does nothing during a game (`client/hooks/useStayInGame.ts`).
 - It has no ads, counts nothing and reports no errors, as its build is given none of their variables, and it cannot cast.
 - It looks for a new version in GitHub Releases when it starts and every hour (`desktop/updates.mjs`), downloads it, and installs it when the player restarts or closes the game. When the server has a newer protocol, the page says that an update is needed and looks for it every minute.
 
@@ -219,7 +221,7 @@ To set them up:
 4. In `jussikinnula/scorch-previews`, publish Pages from the branch `main` with the custom domain `previews.scorch.mobile`. The root of its `main` has `CNAME`, `.nojekyll`, an `index.html` and a `robots.txt` that keeps the previews out of search engines.
 5. Run the Deploy frontend workflow from the Actions tab (or push to `main`).
 
-The frontend is deployed with the domain `scorch.mobile`, and the previews with `previews.scorch.mobile`. Both addresses are in `ALLOWED_ORIGINS` in `render.yaml`, with that of the application (`scorch://app`) and the name of the native game (`scorch://game`).
+The frontend is deployed with the domain `scorch.mobile`, and the previews with `previews.scorch.mobile`. Both addresses are in `ALLOWED_ORIGINS` in `render.yaml`, with that of the application (`scorch://app`) and the name that the native game being made in Godot gives (`scorch://game`).
 
 ### Ads
 

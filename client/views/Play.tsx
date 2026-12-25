@@ -9,6 +9,7 @@ import SettingsSummary from "../components/SettingsSummary";
 import { Api, useApiMessages } from "../hooks/useApiConnection";
 import { useCountdown } from "../hooks/useCountdown";
 import { useFieldView } from "../hooks/useFieldView";
+import { useStayInGame } from "../hooks/useStayInGame";
 import { useLocalMutes } from "../hooks/useLocalMutes";
 import { useGameAnalytics } from "../hooks/useGameAnalytics";
 import { formatCode } from "../code";
@@ -60,6 +61,7 @@ export default function Play({
   marker,
   endActions
 }: Props) {
+  useStayInGame();
   // What this device has muted is taken out of what the server sends, for the field and the controls alike
   const { api: shownApi, mutes } = useLocalMutes(api, room);
   const { state, field, bubbles, action, flying, clearTraces } = useFieldView(shownApi, room);

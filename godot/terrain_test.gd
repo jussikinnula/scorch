@@ -1,12 +1,12 @@
 extends SceneTree
-## Makes the changes of shared/sim/fixtures/terrain.json and compares the dirt with what shared/sim/terrain.ts made of
+## Makes the changes of client/fixtures/terrain.json and compares the dirt with what shared/sim/terrain.ts made of
 ## it. Run with: godot --headless --path godot --script terrain_test.gd
 
 const TerrainScript := preload("res://terrain.gd")
 
 
 func _init() -> void:
-	var path := ProjectSettings.globalize_path("res://").path_join("../shared/sim/fixtures/terrain.json")
+	var path := ProjectSettings.globalize_path("res://").path_join("../client/fixtures/terrain.json")
 	var fixtures = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if fixtures == null:
 		printerr("The fixtures were not read from ", path)
