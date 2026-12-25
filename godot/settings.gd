@@ -19,6 +19,9 @@ static func restore() -> void:
 			var kept = file.get_value("settings", each, values[each])
 			if typeof(kept) == typeof(values[each]) and (each != "volume" or VOLUMES.has(kept)):
 				values[each] = kept
+	# Asked for on the command line, with --fullscreen
+	if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN:
+		values.full_screen = true
 	for bus in ["Music", "Effects"]:
 		if AudioServer.get_bus_index(bus) < 0:
 			AudioServer.add_bus()
