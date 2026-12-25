@@ -82,7 +82,7 @@ Edit them by hand, and replace only the first two matches at the top of the lock
 
 ## 5. Check
 
-`npm run check:version` fails when the version is not newer than that of `origin/main` (the CI runs it for every pull request; locally it needs `git fetch origin main` first, which is Jussi's to run). `client/changelog.test.ts` fails when the newest release of the changelog, `package.json` and `package-lock.json` differ, when the releases are not from the newest to the oldest, or when a group is empty or has an unknown name. Run the four checks (`npm run lint`, `npm run format`, `npm run typecheck`, `npm test`), then deliver with the `scorch-workspace` skill.
+`npm run check:version` fails when the version is not newer than that of `origin/main` (the CI runs it for every pull request to `main`; locally it needs `git fetch origin main` first, which is Jussi's to run). `client/changelog.test.ts` fails when the newest release of the changelog, `package.json` and `package-lock.json` differ, when the releases are not from the newest to the oldest, or when a group is empty or has an unknown name. Run the four checks (`npm run lint`, `npm run format`, `npm run typecheck`, `npm test`), then deliver with the `scorch-workspace` skill.
 
 ## 6. Report
 
