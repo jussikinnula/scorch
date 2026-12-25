@@ -1,0 +1,69 @@
+class_name Weather
+extends Polygon2D
+## The weather, which is only seen: rain under the Stormy sky, with flashes in its clouds, and in some rounds snow on
+## the mountains of snow and ice. In which rounds it snows is the same as in the web game (client/components/snowfall.ts).
+
+const SNOW_CHANCE := 1.0 / 3.0
+
+var kind := ""
+var age := 0.0
+var glow := 0.0
+var next_flash := 3.0
+
+
+func _ready() -> void:
+	material = ShaderMaterial.new()
+	material.shader = load("res://shaders/weather.gdshader")
+
+
+func start(scenery: Dictionary, corners: PackedVector2Array) -> void:
+	polygon = corners
+	age = 0.0
+	glow = 0.0
+	kind = ""
+	if scenery.get("mountain", "") in ["snow", "ice"] and scenery.sky in ["plain", "shaded", "stars", "storm"] \
+			and _hash(int(scenery.seed), 0, 3869) < SNOW_CHANCE:
+		kind = "snow"
+	elif scenery.get("sky") == "storm":
+		kind = "rain"
+	storm = scenery.get("sky") == "storm"
+	visible = kind != ""
+
+var storm := false
+
+
+func blow(wind: float) -> void:
+	material.set_shader_parameter("wind", wind)
+
+
+func _process(delta: float) -> void:
+	age += delta
+	glow = maxf(0.0, glow - delta * 4.0)
+	if storm:
+		next_flash -= delta
+		if next_flash <= 0.0:
+			glow = randf_range(0.25, 0.6)
+			next_flash = randf_range(0.15, 0.3) if randf() < 0.4 else randf_range(3.0, 8.0)
+	if kind == "":
+		return
+	# Showers that come and go, and the first of them soon
+	var fall := clampf(age / 6.0, 0.0, 1.0) * (0.65 + 0.35 * sin(age * 0.11))
+	material.set_shader_parameter("rain", fall if kind == "rain" else 0.0)
+	material.set_shader_parameter("snow", fall if kind == "snow" else 0.0)
+	material.set_shader_parameter("flash", glow)
+
+
+## The hash of client/components/stormCloud.ts, in 32 bits.
+static func _hash(a: int, b: int, c: int) -> float:
+	var h := _times(a, 0x27d4eb2d) ^ _times(b, 0x165667b1) ^ _times(c, 0x9e3779b1)
+	h = _times(h ^ (h >> 15), 0x85ebca6b)
+	h = _times(h ^ (h >> 13), 0xc2b2ae35)
+	h ^= h >> 16
+	return h / 4294967296.0
+
+
+## The low 32 bits of a product: the factors are cut first, and the product in halves, as an int has 64 bits with a sign.
+static func _times(a: int, b: int) -> int:
+	a &= 0xffffffff
+	b &= 0xffffffff
+	return ((a * (b & 0xffff)) + (((a * (b >> 16)) & 0xffff) << 16)) & 0xffffffff

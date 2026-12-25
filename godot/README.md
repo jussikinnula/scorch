@@ -14,7 +14,11 @@ godot --path godot -- --watch=abc123             # watches the game with this co
 godot --path godot -- --server=ws://host:4101    # another server
 godot --path godot -- --players=2                # the game starts by itself when two have joined
 godot --path godot -- --picture=out.png --after=5,10   # saves out-5.png and out-10.png, seconds into the round, and quits
+godot --path godot -- --page=http://host:4100    # where the phones join, when the QR code tells a wrong address
+godot --path godot -- --sound=0                  # without sound; M turns it off and on
 ```
+
+The QR code leads to the web game: at port 4100 of this computer when the server is on it.
 
 The public server accepts only the addresses in its `ALLOWED_ORIGINS`, so this works with a server of your own.
 
@@ -29,6 +33,18 @@ godot --headless --path godot --script terrain_test.gd
 
 The CI does not run it. The examples do not depend on Godot: another engine can be tested against them too.
 
+The QR code has a test of the same kind, against the codes of the web game: `qr_test.gd`.
+
+## The sounds
+
+They are the sounds of the web game: `sounds.mjs` runs its `client/sound/effects.ts` in Chrome and writes what comes out as files in `sounds/`. It needs Chrome and ffmpeg, and is run again when the sounds of the game change:
+
+```
+node godot/sounds.mjs
+```
+
+`weapons.json` tells what each weapon sounds and flies like, and is written by a test of the web game (`client/sound/godotWeapons.test.ts`). The music is not copied, for it is 44 MB: on the desktop it is played from `client/assets/music`, and in a browser from `music/` beside the page. `record.mjs` serves it there, and a page of another kind has to do the same.
+
 ## The looks
 
 ![The same moments of a game in the web game and in Godot](pictures/comparison.jpg)
@@ -38,6 +54,12 @@ The same three moments of one game, about a tenth of a second apart at most. Wha
 - **Light that comes through the field** (`shaders/dirt.gdshader`, `shaders/air.gdshader`): the sun and the fires light the edges that face them, and hills cast shadows on the dirt and into the haze.
 - **Fire and smoke as a volume** (`shaders/fireball.gdshader`), with sparks and stones as particles.
 - **A picture with more than white in it** (HDR): what is hot glows, and the sun shines past the edges of the hills. A wave of pressure bends the picture (`shaders/lens.gdshader`).
+
+### The rest of the game
+
+![Lightning in the rain, a death beam in the snow, the shop and the lobby](pictures/parts.jpg)
+
+The shots, the beams, the shields, the traces, the parachutes, the speech bubbles and the edges of the field follow the rules and the colours of the web game, and it rains and snows in the same rounds. The snow, the shields and the death beam are from a recording made by hand, to have them all in one picture. The lobby, the results and the shop are shown as on the big screen of the web game, but simpler.
 
 ### In the renderer of the browser
 
@@ -68,15 +90,15 @@ node godot/record.mjs play godot/example.jsonl
 
 Then `http://<the computer>:4198/?watch=aaaaaa&frames=1` shows the recorded game on any device in the same network, and tells how many frames it drew in each second. The options are the same as on the command line, and the server is the one the page came from unless `server=` tells another.
 
-Measured in headless Chrome on a PC with an RTX 4060 Ti, one run of each, beside a production build of the web game in the same recorded game:
+Measured in headless Chrome on a PC with an RTX 4060 Ti, one run of each (the start: three), beside a production build of the web game in the same recorded game:
 
-|                                                    | Godot                                         | The web game               |
-| -------------------------------------------------- | --------------------------------------------- | -------------------------- |
-| To download                                        | 32.4 MB, 9.7 MB with gzip, 6.9 MB with Brotli | 1.1 MB without compression |
-| From opening the page to joining the game          | 2.7 s                                         | 0.1 to 0.4 s               |
-| 1280×720, a Nuke                                   | 161 fps, the longest frame 28 ms              | 158 fps, 86 ms             |
-| 3840×2160, the processor slowed four times, quiet  | 52 fps, 46 ms                                 | 151 fps, 184 ms            |
-| 3840×2160, the processor slowed four times, a Nuke | 58 fps, 53 ms                                 | 148 fps, 70 ms             |
+|                                                    | Godot                                          | The web game               |
+| -------------------------------------------------- | ---------------------------------------------- | -------------------------- |
+| To download                                        | 33.3 MB, 10.4 MB with gzip, 7.5 MB with Brotli | 1.1 MB without compression |
+| From opening the page to joining the game          | 2.7 to 4.3 s                                   | 0.1 to 0.4 s               |
+| 1280×720, a Nuke                                   | 160 fps, the longest frame 32 ms               | 158 fps, 86 ms             |
+| 3840×2160, the processor slowed four times, quiet  | 60 fps, 79 ms                                  | 151 fps, 184 ms            |
+| 3840×2160, the processor slowed four times, a Nuke | 76 fps, 116 ms                                 | 148 fps, 70 ms             |
 
 The web game chooses by itself how many pixels it draws, and this screen always draws them all. The graphics chip was not slowed, and that is what this look needs: **no TV and no phone has been measured.**
 
@@ -93,6 +115,6 @@ godot --path godot -- --server=ws://localhost:4198 --watch=aaaaaa
 
 ## What is missing
 
-The shots all look the same, and so do the beams of a Laser and of lightning. The explosions differ by kind (fire, plasma, the colours of a Funky Bomb, dust), not by each weapon. There are no sounds, speech bubbles, traces, walls, weather, parachutes or shop, and no QR code.
+The explosions differ by kind (fire, plasma, the colours of a Funky Bomb, dust), not by each weapon. The rain clouds and the rainbow of the day skies are not there, nor is the sound of a shot in flight, which is off by default in the web game. The settings of a game can not be changed on this screen: a hotseat game has the usual ones.
 
 `PROTOCOL_VERSION` in `main.gd` is a copy. When the protocol of the game goes on, this screen says that the versions differ until it is brought up to date.

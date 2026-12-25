@@ -1,2 +1,4 @@
 # The cache of the editor
 .godot/
+# Written by the editor again when it is opened: all are as by default
+*.import

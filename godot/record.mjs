@@ -6,7 +6,7 @@
  *   node godot/record.mjs play game.jsonl [port] [from second]                (4198; watch any code, e.g. aaaaaa)
  *
  * While it plays, the web export of this screen (dist/godot, see README.md) is at the same port, so that a phone or a
- * TV in the same network can be tried with one address.
+ * TV in the same network can be tried with one address. The music of the web game is there too.
  *
  * Each line of a recording is the milliseconds since the start of the field, and the message.
  */
@@ -39,11 +39,17 @@ if (task === "record") {
     .map((line) => JSON.parse(line));
   const skipped = Number(from) * 1000;
   const server = createServer((request, response) => {
-    // Only the files of the export itself, which are all in one folder
+    // Only the files of the export itself, and the pieces of music: each is in one folder
     const name = basename(new URL(request.url, "http://localhost").pathname) || "index.html";
-    const path = join(import.meta.dirname, "../dist/godot", name);
+    const path = join(import.meta.dirname, name.endsWith(".mp3") ? "../client/assets/music" : "../dist/godot", name);
     if (!existsSync(path)) return response.writeHead(404).end();
-    const types = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".png": "image/png" };
+    const types = {
+      ".html": "text/html",
+      ".js": "text/javascript",
+      ".wasm": "application/wasm",
+      ".png": "image/png",
+      ".mp3": "audio/mpeg"
+    };
     response.writeHead(200, { "Content-Type": types[extname(name)] ?? "application/octet-stream" });
     response.end(readFileSync(path));
   });

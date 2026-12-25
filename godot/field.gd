@@ -1,3 +1,4 @@
+class_name Field
 extends Node2D
 ## Draws the playing field. The sizes are those of shared/sim/field.ts, in pixels of the field.
 
@@ -8,9 +9,12 @@ const SHIELD_RADIUS := 30.0
 const FALL_GRAVITY := 900.0
 ## How often the server tells where the shots are (SHOTS_INTERVAL): they are drawn on their way between two tellings.
 const SHOTS_INTERVAL := 0.05
-const BEAM_TIME := 0.45
 const BURN_TIME := 0.9
 const TRAIL_TIME := 0.7
+## The kinds of weapons that are thrown, and leave only a little smoke.
+const COLD := ["roller", "dirt", "liquid", "digger", "sandhog", "funky", "leapfrog"]
+## How fast a tank that drives is shown to go, in pixels a second.
+const SLIDE_SPEED := 160.0
 const MAX_LIGHTS := 8
 const FIRE_LIGHT := Color(1.0, 0.45, 0.14)
 ## How far past the field the sky and the dirt are drawn, as the picture shakes.
@@ -33,7 +37,7 @@ const SKIES := {
 }
 const GROUNDS := {
 	"earth": ["a8744c", "6a4430"], "sand": ["e6b47c", "8a5434"], "grass": ["d8c8a0", "80684c"],
-	"snow": ["eef2f8", "8296b4"], "rock": ["9a9690", "46444a"]
+	"snow": ["eef2f8", "8296b4"], "rock": ["9a9690", "46444a"], "ice": ["cfe6f4", "5f86ac"]
 }
 
 ## The body of each type of tank: how high it starts and ends, how wide its top is against its bottom, how wide its turret
@@ -61,7 +65,7 @@ var shields := {}
 var shots := {}
 var shots_age := 0.0
 var trails: Array[Dictionary] = []
-var beams: Array[Dictionary] = []
+var bomb_icon := "big"
 var burns := {}
 var shake := 0.0
 var sun := Vector2(600, 520)
@@ -74,6 +78,11 @@ var dirt := Polygon2D.new()
 var blasts := Node2D.new()
 var air := Polygon2D.new()
 var lens := ColorRect.new()
+var traces := Traces.new()
+var beams := Beams.new()
+var weather := Weather.new()
+var marks := Marks.new()
+var sounds := Sounds.new()
 
 
 func _ready() -> void:
@@ -90,11 +99,12 @@ func _ready() -> void:
 	for each in [[sky, load("res://shaders/sky.gdshader")], [dirt, dirt_shader], [air, load("res://shaders/air.gdshader")]]:
 		each[0].material = _paint(each[1])
 	dirt.material.set_shader_parameter("cells", cells)
-	for each in [sky, dirt]:
+	for each in [sky, dirt, traces]:
 		each.show_behind_parent = true
 		add_child(each)
-	add_child(blasts)
-	add_child(air)
+	marks.field = self
+	for each in [blasts, air, beams, weather, marks, sounds]:
+		add_child(each)
 
 	var over := CanvasLayer.new()
 	lens.material = ShaderMaterial.new()
@@ -131,14 +141,19 @@ func start(field: Dictionary) -> void:
 	tanks = field.tanks
 	for each in [falls, shots, burns]:
 		each.clear()
-	for each in [trails, beams]:
+	for each in [trails, beams.beams, marks.bubbles]:
 		each.clear()
+	traces.clear()
+	sounds.start(size)
+	marks.walls = field.get("walls", "none")
+	bomb_icon = field.get("bombIcon", "big")
 	for each in blasts.get_children():
 		each.queue_free()
 	palette = SKIES.get(kind, SKIES.plain)
 	# The sun is somewhere between the sides, the same on every screen
 	sun = size * Vector2(0.2 + 0.6 * fposmod(scenery.get("seed", 0) * 0.618034, 1.0), palette.height)
-	var ground: Array = GROUNDS.get(scenery.get("ground", "earth"), GROUNDS.earth)
+	# A scanned mountain is of its own kind of ground
+	var ground: Array = GROUNDS.get(scenery.get("mountain", scenery.get("ground", "earth")), GROUNDS.earth)
 	var box := Rect2(Vector2.ZERO, size).grow(MARGIN)
 	var corners := PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)])
 	for each in [sky, dirt, air]:
@@ -151,7 +166,8 @@ func start(field: Dictionary) -> void:
 	for each in ["clouds", "stars"]:
 		sky.material.set_shader_parameter(each, palette[each])
 	sky.material.set_shader_parameter("sun_size", 0.0 if kind in ["storm", "cavern", "black"] else 26.0)
-	sky.material.set_shader_parameter("wind", field.wind)
+	weather.start(scenery, corners)
+	blow(field.wind)
 	ground_color = Color(ground[0])
 	falling_for = -1.0
 	dirt.material.set_shader_parameter("ambient", Color(palette.ambient))
@@ -162,13 +178,27 @@ func start(field: Dictionary) -> void:
 	_upload()
 
 
-func change(changes: Array, now: Array) -> void:
+func blow(wind: float) -> void:
+	sky.material.set_shader_parameter("wind", wind)
+	weather.blow(wind)
+
+
+## A parachute that opened takes its tank down at a steady speed, in twice the time of a fall (fallSeconds).
+func change(changes: Array, now: Array, parachutes: Array) -> void:
+	var before := tanks
 	tanks = now
-	if terrain == null or changes.is_empty():
+	if terrain == null:
 		return
+	for tank in tanks:
+		var fall: Dictionary = falls.get(int(tank.id), {})
+		if parachutes.has(tank.id) and not fall.is_empty() and tank.y > fall.y:
+			fall.parachute = (tank.y - fall.y) / (2.0 * sqrt(2.0 * (tank.y - fall.y) / FALL_GRAVITY))
 	terrain.falling.clear()
 	for each in changes:
 		terrain.apply(each)
+	sounds.change(before, tanks, terrain.falling.size(), parachutes, types)
+	if changes.is_empty():
+		return
 	falling_for = -1.0 if terrain.falling.is_empty() else 0.0
 	_upload()
 
@@ -183,10 +213,16 @@ func show_shots(told: Array) -> void:
 	var next := {}
 	for shot in told:
 		var at := Vector2(shot.x, shot.y)
-		var from: Vector2 = shots[shot.id].to if shots.has(shot.id) else at
-		next[shot.id] = {"from": from, "to": at, "landed": shot.has("landed")}
+		var was: Dictionary = shots.get(shot.id, {"to": at, "way": Vector2.UP})
+		next[shot.id] = {"from": was.to, "to": at, "landed": shot.has("landed"), "weapon": shot.weapon, "part": int(shot.get("part", -1)),
+			"way": at - was.to if at.distance_to(was.to) > 0.5 else was.way}
+		# What goes through a wall comes in from the other side: it is not drawn across the field
+		if at.distance_to(was.to) > size.x * 0.6:
+			next[shot.id].from = at
 	shots = next
 	shots_age = 0.0
+	sounds.tell_shots(told, tanks, traces.thrown_from)
+	traces.follow(told, sounds.weapons)
 
 
 func explode(at: Vector2, radius: float, weapon: String, part: int) -> void:
@@ -194,28 +230,51 @@ func explode(at: Vector2, radius: float, weapon: String, part: int) -> void:
 	blast.setup(at, radius, weapon, part, ground_color, volume, palette, sun)
 	blasts.add_child(blast)
 	shake = maxf(shake, radius / 13.0)
+	# A Funky Bomb goes off, throws its bombs, and goes off once more, larger, at the same place
+	var last := false
+	if part < 0 and sounds.weapons.get(weapon, {}).get("kind") == "funky":
+		last = traces.thrown_from.is_equal_approx(at)
+		traces.thrown_from = Vector2.INF if last else at
+	traces.erase(at, radius, part >= 0)
+	sounds.explode(at, radius, weapon, last, tanks)
 
 
-func beam(from: Vector2, to: Vector2) -> void:
-	beams.append({"from": from, "to": to, "age": 0.0})
+func beam(from: Vector2, to: Vector2, weapon: String) -> void:
+	beams.add(from, to, weapon)
+	sounds.beam(from, to, weapon, tanks)
 
 
-func burn(id: int, x: int, depths: Array) -> void:
+func say(id: int, text: String) -> void:
+	marks.say(id, text)
+	for tank in tanks:
+		if int(tank.id) == id:
+			sounds.say(tank.x)
+
+
+## Whether nothing is seen to happen any more.
+func is_quiet() -> bool:
+	return shots.is_empty() and burns.is_empty() and beams.beams.is_empty() and falling_for < 0.0 \
+		and blasts.get_children().all(func(blast): return blast.age > blast.life * 0.5)
+
+
+func burn(id: int, x: int, depths: Array, weapon: String) -> void:
+	sounds.burn(id, x, weapon)
 	burns[id] = {"x": x, "depths": depths, "age": 0.0}
 
 
 func _process(delta: float) -> void:
 	shots_age += delta
-	for each in beams + trails + burns.values():
+	for each in trails + burns.values():
 		each.age += delta
-	beams = beams.filter(func(each): return each.age < BEAM_TIME)
 	trails = trails.filter(func(each): return each.age < TRAIL_TIME)
 	for id in burns.keys():
 		if burns[id].age >= BURN_TIME:
 			burns.erase(id)
 	for each in shots.values():
-		if not each.landed:
-			trails.append({"at": _shot_at(each), "age": 0.0})
+		if not each.landed and bomb_icon != "invisible":
+			# From behind it, so that its shape is seen. Only what has an engine leaves fire
+			var engine: bool = each.part >= 0 or not sounds.weapons.get(each.weapon, {}).get("kind", "") in COLD
+			trails.append({"at": shot_at(each) - each.way.normalized() * 11.0, "age": 0.0 if engine else TRAIL_TIME * 0.45})
 	for tank in tanks:
 		_let_fall(tank, delta)
 	_let_dirt_fall(delta)
@@ -225,17 +284,18 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-func _shot_at(shot: Dictionary) -> Vector2:
+func shot_at(shot: Dictionary) -> Vector2:
 	return shot.from.lerp(shot.to, minf(1.0, shots_age / SHOTS_INTERVAL))
 
 
 ## The server tells where a tank ends up: it is shown falling there.
 func _let_fall(tank: Dictionary, delta: float) -> void:
-	var fall: Dictionary = falls.get_or_add(int(tank.id), {"y": tank.y, "speed": 0.0})
+	var fall: Dictionary = falls.get_or_add(int(tank.id), {"x": tank.x, "y": tank.y, "speed": 0.0})
+	fall.x = move_toward(fall.x, tank.x, SLIDE_SPEED * delta)
 	if fall.y >= tank.y:
-		falls[int(tank.id)] = {"y": tank.y, "speed": 0.0}
+		falls[int(tank.id)] = {"x": fall.x, "y": tank.y, "speed": 0.0}
 		return
-	fall.speed += FALL_GRAVITY * delta
+	fall.speed = fall.get("parachute", fall.speed + FALL_GRAVITY * delta)
 	fall.y = minf(tank.y, fall.y + fall.speed * delta)
 
 
@@ -282,8 +342,11 @@ func _light() -> void:
 		var strong: float = 2.6 * (1.0 - each.age / BURN_TIME) * randf_range(0.85, 1.0)
 		lights.append({"at": Vector4(x, terrain._ground_at(x) - 14, 360, strong), "color": FIRE_LIGHT})
 	for each in shots.values():
-		var at := _shot_at(each)
+		if each.landed:
+			continue
+		var at := shot_at(each)
 		lights.append({"at": Vector4(at.x, at.y, 150, 0.7), "color": FIRE_LIGHT})
+	lights.append_array(beams.lights())
 	lights.sort_custom(func(a, b): return a.at.w * a.at.z > b.at.w * b.at.z)
 	var count := mini(lights.size(), MAX_LIGHTS)
 	var places := PackedVector4Array()
@@ -298,7 +361,7 @@ func _light() -> void:
 		each.material.set_shader_parameter("lights", places)
 		each.material.set_shader_parameter("light_colors", colors)
 		each.material.set_shader_parameter("light_count", count)
-	sky.material.set_shader_parameter("flash", flash)
+	sky.material.set_shader_parameter("flash", maxf(flash, maxf(beams.flash(), weather.glow)))
 	var wave_count := waves.size()
 	waves.resize(4)
 	lens.material.set_shader_parameter("waves", waves)
@@ -327,21 +390,28 @@ func _draw() -> void:
 	for each in burns.values():
 		_draw_burn(each)
 	for each in shots.values():
-		draw_circle(_shot_at(each), 2.6, Color(7.0, 5.0, 3.0), true, -1.0, true)
-	for each in beams:
-		var left: float = 1.0 - each.age / BEAM_TIME
-		draw_line(each.from, each.to, Color(6.0, 0.6, 0.4, left * 0.35), 9.0, true)
-		draw_line(each.from, each.to, Color(9.0, 3.0, 2.5, left), 2.4, true)
+		Projectiles.draw(self, shot_at(each), each.way, each, sounds.weapons.get(each.weapon, {}).get("kind", "blast"), bomb_icon,
+			_lit().lightened(0.15), Time.get_ticks_msec() / 1000.0)
+
+
+## The light on what stands on the field, never so dark that the players are not told apart.
+func _lit() -> Color:
+	return Color(palette.ambient).lerp(Color(palette.sun), 0.35).lightened(0.6)
+
+
+## Where a tank is shown: it may be on its way to where the server says it is.
+func shown_at(tank: Dictionary) -> Vector2:
+	var fall: Dictionary = falls.get(int(tank.id), tank)
+	return Vector2(fall.x, fall.y)
 
 
 func _draw_tank(tank: Dictionary) -> void:
 	var id := int(tank.id)
 	var type: String = types.get(id, "tank")
-	var foot := Vector2(tank.x, falls[id].y if falls.has(id) else tank.y)
+	var foot := shown_at(tank)
 	var alive: bool = tank.energy > 0
 	var fire := _fire_at(foot)
-	# Never so dark that the players are not told apart
-	var lit := Color(palette.ambient).lerp(Color(palette.sun), 0.35).lightened(0.6)
+	var lit := _lit()
 	var light := Color(lit.r * 1.25 + fire, lit.g * 1.25 + fire * 0.45, lit.b * 1.25 + fire * 0.15)
 	var color := COLORS[id % COLORS.size()] if alive else Color(0.13, 0.12, 0.11)
 	var half: float = tank.get("width", TANK_WIDTH) / 2.0
@@ -377,8 +447,29 @@ func _draw_tank(tank: Dictionary) -> void:
 	draw_line(foot + Vector2(half * body[2] * side, -body[1]), foot + Vector2(half * side, -body[0]), rim, 0.9, true)
 
 	_show_shield(id, foot, tank)
+	if falls.has(id) and falls[id].has("parachute"):
+		_draw_parachute(foot + Vector2(0, -TANK_HEIGHT), COLORS[id % COLORS.size()], light)
 	if alive:
-		_draw_label(foot + Vector2(0, -34), names.get(id, ""), tank.energy, COLORS[id % COLORS.size()])
+		# Over the parachute, when there is one
+		_draw_label(foot + Vector2(0, -44 if falls.get(id, {}).has("parachute") else -34), names.get(id, ""), tank.energy, COLORS[id % COLORS.size()])
+
+
+## A canopy of six gores, every other in the colour of the player, 34 by 20 pixels as in the web game.
+func _draw_parachute(at: Vector2, color: Color, light: Color) -> void:
+	var sway := sin(Time.get_ticks_msec() / 260.0) * 1.6
+	var hem := func(t: float) -> Vector2: return at + Vector2(lerpf(-17, 17, t) + sway, -12.0 + 1.4 * sin(t * PI))
+	for i in 7:
+		draw_line(at + Vector2(signf(i - 3) * 5.0, 0), hem.call(i / 6.0), Color(0.9, 0.9, 0.92, 0.7) * light, 0.6, true)
+	for i in 6:
+		var gore := PackedVector2Array()
+		for step in 5:
+			var t := (i + step / 4.0) / 6.0
+			gore.append(at + Vector2(-cos(t * PI) * 17.0 + sway, -12.0 - sin(t * PI) * 9.0))
+		for step in range(4, -1, -1):
+			var t := (i + step / 4.0) / 6.0
+			gore.append(at + Vector2(-cos(t * PI) * 17.0 + sway, -11.6 + 1.6 * sin(t * PI) - 1.2 * sin(step / 4.0 * PI)))
+		var cloth := (color if i % 2 == 0 else Color(0.95, 0.95, 0.93)).darkened(0.05 * absf(i - 2.0))
+		draw_colored_polygon(gore, cloth * light)
 
 
 func _draw_gun(from: Vector2, angle: float, thick: float, color: Color, light: Color) -> void:
@@ -454,6 +545,11 @@ func _show_shield(id: int, foot: Vector2, tank: Dictionary) -> void:
 		shields[id] = bubble
 	shields[id].position = foot - shields[id].size / 2
 	shields[id].visible = tank.energy > 0 and tank.shield > 0
+	# As in the original: white, purple when it throws back, yellow when it pushes away and orange for a Super Mag
+	var color := Color("ffd786") if tank.get("laserproof", false) else Color("ffff5d") if tank.get("repels", 0) > 0 \
+		else Color("ff5dff") if tank.get("deflects", false) else Color("bfe4ff")
+	shields[id].material.set_shader_parameter("color", color)
+	shields[id].material.set_shader_parameter("thick", tank.get("laserproof", false) or tank.shieldMax >= 200)
 	shields[id].material.set_shader_parameter("strength", tank.shield / maxf(1.0, tank.shieldMax))
 
 
