@@ -38,6 +38,8 @@ var shield_choice := ""
 var unsent := {}
 var since_sent := 0.0
 var since_done := INF
+## In the live mode: when the tank has reloaded.
+var reloaded_at := 0
 var was_defending := false
 var pads := {}
 var holding := {}
@@ -135,6 +137,7 @@ func start(told: Dictionary) -> void:
 	room = {}
 	weapons = {}
 	aim_told = false
+	reloaded_at = 0
 	shop.forget()
 	_forget_shot()
 	close()
@@ -161,6 +164,8 @@ func receive(message: Dictionary) -> void:
 			energy = int(message.energy)
 			shield = int(message.shield)
 			power = mini(power, energy * 10)
+		"reload":
+			reloaded_at = Time.get_ticks_msec() + int(message.time)
 		"weapons":
 			weapons = message
 			_look_at_defense()
@@ -198,9 +203,28 @@ func can_aim() -> bool:
 	return room.get("phase") == "playing" and aim_told and energy > 0 and not over
 
 
-## In the classic mode everything is done on the player's own turn before the shot; shields also in the Auto Defense turn.
+## In the synchronous mode: whether the shot of the player is set, and waits for those of the others.
+func _is_set() -> bool:
+	return room.get("volley") != null and room.volley.ready.has(float(self_id))
+
+
+## In the classic mode everything is done on the player's own turn before the shot, in the synchronous one while the shot is
+## set, and in the live one at any time. Shields also in the Auto Defense turn.
 func can_use() -> bool:
-	return can_aim() and (_defending() if room.defense != null else _my_turn())
+	if not can_aim():
+		return false
+	if room.defense != null:
+		return _defending()
+	match room.settings.turns:
+		"live":
+			return true
+		"synchronous":
+			return room.volley != null and not _is_set()
+	return _my_turn()
+
+
+func _reloading() -> bool:
+	return room.settings.turns == "live" and Time.get_ticks_msec() < reloaded_at
 
 
 func _can_move() -> bool:
@@ -227,15 +251,18 @@ func waiting() -> String:
 		return "Wait"
 	if room.defense != null:
 		return "" if _defending() else "Wait"
-	if not _my_turn():
-		return "Wait"
+	if not can_use():
+		return "Ready" if _is_set() else "Wait"
+	if _reloading():
+		return "Reloading…"
 	if _armed().get("targeted", false) and target == null:
 		return "Choose a target"
 	return ""
 
 
 func _change_aim(change: Dictionary) -> void:
-	if not can_aim():
+	# A shot that is set stays as it is
+	if not can_aim() or _is_set():
 		return
 	if change.has("angle"):
 		angle = clampi(change.angle, 0, 180)
@@ -284,7 +311,7 @@ func owned_weapons() -> Array:
 
 
 func _choose_weapon(id: String) -> void:
-	if room.get("phase") != "playing" or weapons.is_empty():
+	if room.get("phase") != "playing" or weapons.is_empty() or _is_set():
 		return
 	weapons.selected = id
 	wanted.emit({"type": "weapon", "weapon": id})
@@ -606,21 +633,28 @@ func _show_bar() -> void:
 	parts.fire.text = "Done" if _defending() else why if why != "" else "Fire"
 	parts.fire.disabled = why != ""
 	parts.turn.text = _turn_text()
-	parts.turn.add_theme_color_override("font_color", Look.GOLD if _my_turn() or _defending() else Look.TEXT)
+	parts.turn.add_theme_color_override("font_color", Look.GOLD if can_use() and not _reloading() else Look.TEXT)
 
 
 func _turn_text() -> String:
 	if over:
 		return ""
 	if energy <= 0:
-		return "Your tank was destroyed."
+		return "Your tank was destroyed." + (" Fast-forwarding the rest of the round." if Engine.time_scale > 1.0 else "")
 	var clock := " · %d" % seconds if seconds > 0 else ""
 	if room.defense != null:
 		return "Auto Defense" + clock
+	if moving:
+		return "Moving · %d fuel" % count("fuel") + clock
+	if room.settings.turns == "synchronous":
+		if room.volley == null:
+			return "The shots are on their way"
+		var left: int = room.alive.filter(func(id): return not room.volley.ready.has(id)).size()
+		return ("Ready: waiting for %d" % left if _is_set() else "Set your shot and fire") + clock
 	if room.turn == null:
-		return ""
+		return "Reloading" if _reloading() else "Fire when you like" if room.settings.turns == "live" else ""
 	if _my_turn():
-		return ("Moving · %d fuel" % count("fuel") if moving else "Your turn") + clock
+		return "Your turn" + clock
 	if int(room.turn.player) == self_id:
 		return "Your shot is on its way"
 	return "%s is aiming" % Board._name(room, room.turn.player)

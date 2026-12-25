@@ -17,6 +17,8 @@ const MAX_LIGHTS := 8
 const FIRE_LIGHT := Color(1.0, 0.45, 0.14)
 ## How far past the field the sky and the dirt are drawn, as the picture shakes.
 const MARGIN := 30.0
+## The emblem of each team, in the order of Board.TEAMS.
+const EMBLEMS: Array[Texture2D] = [preload("res://teams/vanguard.svg"), preload("res://teams/aegis.svg")]
 const ExplosionScript := preload("res://explosion.gd")
 ## The colours of the players, as in client/colors.ts.
 const COLORS: Array[Color] = [
@@ -53,6 +55,8 @@ var terrain: Terrain
 var tanks: Array = []
 var names := {}
 var types := {}
+## The team of each player, or -1 in a game without teams.
+var teams := {}
 var ground_color := Color.WHITE
 ## How long the dirt has been falling, in seconds, or less than nothing when none is.
 var falling_for := -1.0
@@ -488,7 +492,7 @@ func _draw_tank(tank: Dictionary) -> void:
 		_draw_parachute(foot + Vector2(0, -TANK_HEIGHT), COLORS[id % COLORS.size()], light)
 	if alive:
 		# Over the parachute, when there is one
-		_draw_label(foot + Vector2(0, -44 if falls.get(id, {}).has("parachute") else -34), names.get(id, ""), tank.energy, COLORS[id % COLORS.size()])
+		_draw_label(foot + Vector2(0, -44 if falls.get(id, {}).has("parachute") else -34), names.get(id, ""), tank.energy, COLORS[id % COLORS.size()], teams.get(id, -1))
 
 
 ## A canopy of six gores, every other in the colour of the player, 34 by 20 pixels as in the web game.
@@ -564,13 +568,19 @@ func _shape(corners: Array[Vector2], colors: Array[Color], light: Color) -> void
 	draw_polygon(PackedVector2Array(corners), shades)
 
 
-func _draw_label(at: Vector2, text: String, energy: float, color: Color) -> void:
+func _draw_label(at: Vector2, text: String, energy: float, color: Color, team := -1) -> void:
 	var font := ThemeDB.fallback_font
 	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+	# On a huge field it is as large on the screen as on a large one
+	draw_set_transform(at, 0.0, Vector2.ONE * maxf(1.0, 1.0 / scale.x))
+	at = Vector2.ZERO
 	draw_string_outline(font, at + Vector2(-wide / 2, -5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 5, Color(0, 0, 0, 0.9))
 	draw_string(font, at + Vector2(-wide / 2, -5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, color.lightened(name_light) * 1.4)
+	if team >= 0:
+		draw_texture_rect(EMBLEMS[team], Rect2(at + Vector2(-wide / 2 - 17, -17), Vector2(14, 14)), false)
 	draw_rect(Rect2(at + Vector2(-17, 0), Vector2(34, 4)), Color(0, 0, 0, 0.55))
 	draw_rect(Rect2(at + Vector2(-16, 1), Vector2(32 * energy / 100.0, 2)), Color(0.9, 0.2, 0.15).lerp(Color(0.35, 1.0, 0.5), energy / 100.0))
+	draw_set_transform(Vector2.ZERO)
 
 
 func _show_shield(id: int, foot: Vector2, tank: Dictionary) -> void:

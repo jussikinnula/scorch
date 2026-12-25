@@ -82,6 +82,22 @@ func _ready() -> void:
 	# What is in 3D does not hear that the field is not shown, and would be drawn behind the menu
 	visibility_changed.connect(_show_space)
 	_show_space()
+	_smooth()
+
+
+## What it asks of the window: it is asked again each time the field comes back into it.
+func _enter_tree() -> void:
+	if is_node_ready():
+		_show_space()
+		_smooth()
+
+
+func _smooth() -> void:
+	if "smooth" in without:
+		return
+	get_viewport().msaa_3d = Viewport.MSAA_4X
+	# The edges of the dirt are found by its shader, where only this smooths them
+	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA
 
 
 func _show_space() -> void:
@@ -96,8 +112,12 @@ func _exit_tree() -> void:
 	get_viewport().disable_3d = false
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
-	for each in [sky, dirt, air]:
-		each.free()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for each in [sky, dirt, air]:
+			each.free()
 
 
 func _build() -> void:
@@ -166,18 +186,12 @@ func _build() -> void:
 	var world := WorldEnvironment.new()
 	world.environment = environment
 	space.add_child(world)
-	get_viewport().msaa_3d = Viewport.MSAA_4X
-	# The edges of the dirt are found by its shader, where only this smooths them
-	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA
 	if "fog" in without:
 		environment.volumetric_fog_enabled = false
 	if "ssao" in without:
 		environment.ssao_enabled = false
 	if "glow" in without:
 		environment.glow_enabled = false
-	if "smooth" in without:
-		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
-		get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 	if "shadows" in without:
 		sunlight.shadow_enabled = false
 		fires[0].shadow_enabled = false
@@ -227,8 +241,11 @@ func start(field: Dictionary) -> void:
 	backdrop.mesh.size = size * 1.5 * larger * PIXEL
 	var here := Vector2(size.x / 2 + eye.x, eye.y)
 	backdrop.position = place(here + (size / 2 - here) * larger, -far)
-	cloth.mesh = _cloth(int(size.x))
-	hills.mesh = _grid(420, 170)
+	if cloth.get_meta("width", 0) != size.x:
+		cloth.mesh = _cloth(int(size.x))
+		cloth.set_meta("width", size.x)
+	if hills.mesh == null:
+		hills.mesh = _grid(420, 170)
 	hills.material_override.set_shader_parameter("beyond", ImageTexture.create_from_image(body.beyond))
 	hills.material_override.set_shader_parameter("nearest", float(-Body.DEEP[-1]))
 	hills.material_override.set_shader_parameter("furthest", Body.BEYOND)
@@ -545,7 +562,7 @@ func _draw() -> void:
 		if parachute:
 			_draw_parachute(shown_at(tank) + Vector2(0, -TANK_HEIGHT), COLORS[id % COLORS.size()], _lit())
 		if tank.energy > 0 and not _in_fire(shown_at(tank)):
-			_draw_label(shown_at(tank) + Vector2(0, -44 if parachute else -34), names.get(id, ""), tank.energy, COLORS[id % COLORS.size()])
+			_draw_label(shown_at(tank) + Vector2(0, -44 if parachute else -34), names.get(id, ""), tank.energy, COLORS[id % COLORS.size()], teams.get(id, -1))
 
 
 ## Whether a ball of fire is in front of a place: what is written there would be seen through it.

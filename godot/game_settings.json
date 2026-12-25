@@ -1,0 +1,360 @@
+[
+  {
+    "name": "Game",
+    "rows": [
+      {
+        "setting": "rounds",
+        "name": "Rounds",
+        "from": 1,
+        "to": 1000,
+        "step": 1
+      }
+    ]
+  },
+  {
+    "name": "Economics",
+    "rows": [
+      {
+        "setting": "interest",
+        "name": "Interest",
+        "from": 0,
+        "to": 30,
+        "step": 1,
+        "unit": " %"
+      },
+      {
+        "setting": "cash",
+        "name": "Cash at start",
+        "choices": [
+          [0, "$0"],
+          [5000, "$5,000"],
+          [10000, "$10,000"],
+          [25000, "$25,000"],
+          [50000, "$50,000"],
+          [100000, "$100,000"],
+          [250000, "$250,000"],
+          [500000, "$500,000"],
+          [1000000, "$1,000,000"]
+        ]
+      },
+      {
+        "computers": "computersBuy",
+        "name": "Computers buy",
+        "choices": [
+          [false, "Off"],
+          [true, "On"]
+        ]
+      },
+      {
+        "setting": "freeMarket",
+        "name": "Free market",
+        "choices": [
+          [false, "Off"],
+          [true, "On"]
+        ]
+      },
+      {
+        "setting": "scoring",
+        "name": "Scoring",
+        "choices": [
+          ["basic", "Basic"],
+          ["standard", "Standard"],
+          ["greedy", "Greedy"]
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Physics",
+    "rows": [
+      {
+        "setting": "viscosity",
+        "name": "Air viscosity",
+        "from": 0,
+        "to": 20,
+        "step": 1
+      },
+      {
+        "setting": "gravity",
+        "name": "Gravity",
+        "choices": [
+          [0.05, "0.05"],
+          [0.1, "0.1"],
+          [0.2, "0.2"],
+          [0.3, "0.3"],
+          [0.5, "0.5"],
+          [1, "1"],
+          [2, "2"],
+          [5, "5"],
+          [10, "10"]
+        ]
+      },
+      {
+        "setting": "suspendDirt",
+        "name": "Suspend dirt",
+        "from": 0,
+        "to": 100,
+        "step": 10,
+        "unit": " %"
+      },
+      {
+        "setting": "borders",
+        "name": "Borders extend",
+        "choices": [
+          [0, "0"],
+          [25, "25"],
+          [75, "75"],
+          [150, "150"],
+          [300, "300"],
+          [1000, "1000"],
+          [10000, "10000"]
+        ]
+      },
+      {
+        "setting": "walls",
+        "name": "Walls",
+        "choices": [
+          ["none", "None"],
+          ["concrete", "Concrete"],
+          ["padded", "Padded"],
+          ["rubber", "Rubber"],
+          ["spring", "Spring"],
+          ["wraparound", "Wraparound"],
+          ["random", "Random"],
+          ["erratic", "Erratic"]
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Landscape",
+    "rows": [
+      {
+        "setting": "fieldSize",
+        "name": "Field",
+        "choices": [
+          ["small", "Small"],
+          ["medium", "Medium"],
+          ["large", "Large"],
+          ["huge", "Huge"]
+        ]
+      },
+      {
+        "setting": "sky",
+        "name": "Sky",
+        "choices": [
+          ["random", "Random"],
+          ["plain", "Plain"],
+          ["storm", "Stormy"],
+          ["stars", "Stars"],
+          ["shaded", "Shaded"],
+          ["sunset", "Sunset"],
+          ["cavern", "Cavern"],
+          ["black", "Black"]
+        ]
+      },
+      {
+        "setting": "maxWind",
+        "name": "Wind at most",
+        "from": 0,
+        "to": 500,
+        "step": 50,
+        "none": "None"
+      },
+      {
+        "setting": "changingWind",
+        "name": "Changing wind",
+        "choices": [
+          [false, "Off"],
+          [true, "On"]
+        ]
+      },
+      {
+        "setting": "hostile",
+        "name": "Hostile environment",
+        "choices": [
+          [false, "Off"],
+          [true, "On"]
+        ]
+      },
+      {
+        "setting": "bumpiness",
+        "name": "Bumpiness",
+        "from": 0,
+        "to": 100,
+        "step": 10,
+        "unless": "randomLand"
+      },
+      {
+        "setting": "slope",
+        "name": "Slope",
+        "from": 0,
+        "to": 100,
+        "step": 10,
+        "unless": "randomLand"
+      },
+      {
+        "setting": "flattenPeaks",
+        "name": "Flatten peaks",
+        "choices": [
+          [false, "Off"],
+          [true, "On"]
+        ],
+        "unless": "randomLand"
+      },
+      {
+        "setting": "randomLand",
+        "name": "Random land",
+        "choices": [
+          [false, "Off"],
+          [true, "On"]
+        ]
+      },
+      {
+        "setting": "scannedMountains",
+        "name": "Scanned mountains",
+        "from": 0,
+        "to": 100,
+        "step": 10,
+        "unit": " %"
+      }
+    ]
+  },
+  {
+    "name": "Play options",
+    "rows": [
+      {
+        "setting": "turns",
+        "name": "Turns",
+        "choices": [
+          ["classic", "Classic"],
+          ["live", "Live"],
+          ["synchronous", "Synchronous"]
+        ],
+        "notes": {
+          "classic": "Classic: one player at a time aims and fires.",
+          "live": "Live: everyone fires whenever their tank has reloaded.",
+          "synchronous": "Synchronous: everyone sets a shot, and the shots go off at the same time when all are ready."
+        }
+      },
+      {
+        "setting": "teams",
+        "name": "Teams",
+        "choices": [
+          ["none", "None"],
+          ["standard", "Standard"],
+          ["corporate", "Corporate"],
+          ["vicious", "Vicious"]
+        ],
+        "notes": {
+          "standard": "Standard: teams against each other. Hitting a teammate costs points.",
+          "corporate": "Corporate: as Standard, and a team has one bank account.",
+          "vicious": "Vicious: as Standard until one team is left, then everyone against everyone."
+        }
+      },
+      {
+        "setting": "playOrder",
+        "name": "Play order",
+        "choices": [
+          ["random", "Random"],
+          ["losers-first", "Losers first"],
+          ["winners-first", "Winners first"],
+          ["round-robin", "Round robin"]
+        ],
+        "only": {
+          "turns": ["classic"]
+        }
+      },
+      {
+        "computers": "fastComputers",
+        "name": "Fast computers",
+        "choices": [
+          [false, "Off"],
+          [true, "On"]
+        ]
+      },
+      {
+        "setting": "talkingTanks",
+        "name": "Talking tanks",
+        "choices": [
+          ["off", "Off"],
+          ["computers", "Computers"],
+          ["all", "All"]
+        ]
+      },
+      {
+        "setting": "talkProbability",
+        "name": "Talk probability",
+        "from": 0,
+        "to": 100,
+        "step": 10,
+        "unit": " %",
+        "only": {
+          "talkingTanks": ["computers", "all"]
+        }
+      }
+    ]
+  },
+  {
+    "name": "Weapons",
+    "rows": [
+      {
+        "setting": "armsLevel",
+        "name": "Arms level",
+        "from": 0,
+        "to": 4,
+        "step": 1
+      },
+      {
+        "setting": "bombIcon",
+        "name": "Bomb icon",
+        "choices": [
+          ["invisible", "Invisible"],
+          ["small", "Small"],
+          ["big", "Big"]
+        ]
+      },
+      {
+        "setting": "tunnelling",
+        "name": "Tunneling",
+        "choices": [
+          [false, "Off"],
+          [true, "On"]
+        ]
+      },
+      {
+        "setting": "scale",
+        "name": "Explosions",
+        "choices": [
+          ["normal", "Normal"],
+          ["medium", "Medium"],
+          ["large", "Large"]
+        ]
+      },
+      {
+        "setting": "traces",
+        "name": "Trace paths",
+        "choices": [
+          [false, "Tracers only"],
+          [true, "Every shot"]
+        ]
+      },
+      {
+        "setting": "extraDirt",
+        "name": "Extra dirt",
+        "choices": [
+          [false, "Off"],
+          [true, "On"]
+        ]
+      },
+      {
+        "setting": "uselessItems",
+        "name": "Useless items",
+        "choices": [
+          [false, "Hidden"],
+          [true, "Sold"]
+        ]
+      }
+    ]
+  }
+]

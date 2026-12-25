@@ -77,7 +77,7 @@ A round of the small game with shots, played by `slice_test.gd` with `--measure=
 | Median               | 1.2 ms         | 2.1 ms     | 2.0 ms          | 6.2 ms     |
 | 99 of 100 frames     | 2.8 ms         | 2.6 ms     | 3.6 ms          | 7.3 ms     |
 
-**The longest whole frame was about 0.3 s**: the land and the tanks are made then, as a round begins or the look is changed.
+**The longest whole frame was 69 ms**, when the look was changed for the first time; the beginning of the round took 45 ms. It was about 0.3 s before the shapes of the tanks were made while the menu is open, both fields were kept, and the land was made by 4 threads and not by 24, which held each other up.
 
 The first trial, measured in parts:
 

@@ -22,7 +22,10 @@ godot --path godot
 
 - **The field with depth or flat**: F2 changes between them in the middle of a round, as does the switch in the settings. It is the same game, and the same shot hits the same place. How the depth is made is in [`depth/`](depth/README.md). `--field=flat` or `--field=depth`, after the `--`, starts with one of them; a screen of a server is flat when it is not told.
 
-What is left out of it: turns other than one at a time, teams, the other settings of a game, the icons of the weapons and what the shop tells of them, reassigning the players and faster computers. The game goes on while its menu is open.
+- **The settings of a game** are all those of the web game, on the same six pages: Tab, or LB and RB, turn them. They are a table, [`game_settings.json`](game_settings.json), and a test of the web game (`client/solo/nativeRules.test.ts`) fails when a setting is missing from it or has a value that the rules do not take. The last game is remembered.
+- **Teams, live and synchronous turns, and Fast Computers** are played as in the web game.
+
+What is left out of it: the icons of the weapons and what the shop tells of them, reassigning the players, presets of the settings, and games over the network. The game goes on while its menu is open.
 
 ### The rules
 
@@ -94,6 +97,7 @@ The exported program has its menu and its rules ready 1.0 to 1.3 s after the eng
 godot --headless --path godot --import                                             # once, after a fresh checkout
 godot --headless --path godot --script slice_test.gd -- --part=round
 godot --headless --path godot --script slice_test.gd -- --part=game
+godot --headless --path godot --script slice_test.gd -- --part=turns
 godot --headless --path godot --script controls_test.gd
 ```
 

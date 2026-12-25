@@ -34,6 +34,8 @@ var setup := {}
 ## How the round began and what has changed in its dirt since, for the field to be shown in the other way.
 var beginning := {}
 var changed: Array = []
+## The field with depth and the flat one, by whether they have depth: the one that is not shown is out of the tree.
+var fields := {}
 
 ## A round has begun: its field was told.
 signal begun
@@ -95,6 +97,7 @@ func _open_menu() -> void:
 	$Over.add_child(menu)
 	menu.open("home")
 	rules.start()
+	_warm_up()
 
 
 ## Shows the field with depth or flat, as the settings tell. In the middle of a round it waits until nothing moves.
@@ -103,21 +106,28 @@ func _look_at_field() -> void:
 	if deep == field is DepthField or not field.is_quiet():
 		return
 	var old: Field = field
-	var next: Field = DepthField.new() if deep else Field.new()
-	next.dirt_shader = old.dirt_shader
+	fields[not deep] = old
+	if not fields.has(deep):
+		fields[deep] = DepthField.new() if deep else Field.new()
+		fields[deep].dirt_shader = old.dirt_shader
+	var next: Field = fields[deep]
 	next.names = old.names
 	next.types = old.types
+	next.teams = old.teams
 	next.visible = old.visible
 	# What is heard goes on
 	var sounds := old.sounds
 	var heard := sounds.music.get_playback_position() if sounds.music != null else 0.0
 	old.remove_child(sounds)
-	next.sounds.free()
-	next.sounds = sounds
+	if next.sounds != sounds:
+		next.sounds.free()
+		next.sounds = sounds
 	var at := old.get_index()
 	remove_child(old)
 	add_child(next)
 	move_child(next, at)
+	if sounds.get_parent() == null:
+		next.add_child(sounds)
 	if sounds.music != null:
 		sounds.music.play(heard)
 	field = next
@@ -130,7 +140,6 @@ func _look_at_field() -> void:
 		next.marks.walls = old.marks.walls
 		if not room.is_empty():
 			next.blow(room.wind)
-	old.queue_free()
 
 
 func _start_solo(chosen: Dictionary) -> void:
@@ -139,11 +148,13 @@ func _start_solo(chosen: Dictionary) -> void:
 	result = {}
 	menu.visible = false
 	player.start(menu.hello)
-	rules.send({"type": "rules:start", "settings": setup.settings, "kinds": setup.kinds, "tank": setup.tank}.merged(setup.get("more", {})))
+	rules.send({"type": "rules:start", "settings": setup.settings, "kinds": setup.kinds, "tank": setup.tank,
+		"computers": setup.computers, "teams": setup.teams.map(func(team): return int(team))}.merged(setup.get("more", {})))
 
 
 func _leave(page := "home") -> void:
 	rules.send({"type": "rules:end"})
+	Engine.time_scale = 1.0
 	setup = {}
 	room = {}
 	result = {}
@@ -167,6 +178,24 @@ func _after_game(what: String) -> void:
 
 func _exit_tree() -> void:
 	rules.stop()
+	for each in fields.values():
+		if not each.is_inside_tree():
+			each.free()
+
+
+## Draws a field behind the menu for a moment, so that what a round is drawn with is ready before the first one begins.
+func _warm_up() -> void:
+	if not field is DepthField:
+		return
+	Tanks.prepare()
+	field.visible = true
+	field.start({"width": 1280, "height": 720, "wind": 0, "terrain": range(1280).map(func(_x): return [500, 720]),
+		"tanks": [{"id": 0, "x": 640, "y": 500, "angle": 60, "energy": 100, "shield": 100, "shieldMax": 100}]})
+	for i in 4:
+		await get_tree().process_frame
+	# A game may have been started meanwhile
+	if room.is_empty():
+		field.visible = false
 
 
 func _connect() -> void:
@@ -213,6 +242,9 @@ func _play() -> void:
 					_start_by_option()
 			"rules:problem":
 				printerr("The rules: ", message.text)
+			"rules:pace":
+				# With Fast Computers what is seen goes as fast as what is told
+				Engine.time_scale = message.pace
 			_:
 				# What was on its way when the game was left is of no game
 				if not setup.is_empty():
@@ -242,7 +274,8 @@ func _start_by_option() -> void:
 	var chosen := menu.setup.duplicate(true)
 	if wanted is Dictionary:
 		chosen.settings.merge(wanted.get("settings", {}), true)
-		chosen.merge({"kinds": wanted.get("kinds", chosen.kinds), "tank": wanted.get("tank", chosen.tank)}, true)
+		chosen.computers.merge(wanted.get("computers", {}), true)
+		chosen.merge({"teams": wanted.get("teams", chosen.teams), "kinds": wanted.get("kinds", chosen.kinds), "tank": wanted.get("tank", chosen.tank)}, true)
 		chosen.more = {"seed": wanted.get("seed", 1)}
 	_start_solo(chosen)
 
@@ -327,6 +360,7 @@ func _receive(message: Dictionary) -> void:
 			for each in room.players:
 				field.names[int(each.id)] = each.name
 				field.types[int(each.id)] = each.tank
+				field.teams[int(each.id)] = int(each.team) if Board.in_teams(room) else -1
 			_limit_players()
 		"error":
 			problem = "Refused: %s" % message.code

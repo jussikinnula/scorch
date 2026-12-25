@@ -53,6 +53,15 @@ static func _add(to: Node3D, mesh: Mesh, material: Material, at: Vector3, turn :
 
 ## An outline (x to the right, y up, against the clock) with a depth, and its front and back edges cut off.
 static func slab(outline: PackedVector2Array, depth: float, cut := 0.7) -> ArrayMesh:
+	return _slab(outline, depth, cut).commit()
+
+
+## The same as arrays, which another thread can make: a mesh is made by the thread that draws.
+static func slab_arrays(outline: PackedVector2Array, depth: float, cut := 0.7) -> Array:
+	return _slab(outline, depth, cut).commit_to_arrays()
+
+
+static func _slab(outline: PackedVector2Array, depth: float, cut: float) -> SurfaceTool:
 	var middle := Vector2.ZERO
 	for each in outline:
 		middle += each / outline.size()
@@ -76,7 +85,7 @@ static func slab(outline: PackedVector2Array, depth: float, cut := 0.7) -> Array
 		for p in [rings[0][0], rings[0][i + 1], rings[0][i], rings[3][0], rings[3][i], rings[3][i + 1]]:
 			tool.add_vertex(p)
 	tool.generate_normals()
-	return tool.commit()
+	return tool
 
 
 ## A shape turned around the x axis: its points are how far along and how thick.

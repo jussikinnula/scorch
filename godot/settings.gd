@@ -40,8 +40,32 @@ static func change(setting: String, value: Variant) -> void:
 	if not keep:
 		return
 	var file := ConfigFile.new()
+	file.load(FILE)
 	for each in values:
 		file.set_value("settings", each, values[each])
+	file.save(FILE)
+
+
+## The same when nothing is kept: only until the program ends.
+static var last := {}
+
+
+## How the last game was set up, or nothing.
+static func last_game() -> Dictionary:
+	if not keep:
+		return last
+	var file := ConfigFile.new()
+	var kept = file.get_value("game", "last", {}) if file.load(FILE) == OK else {}
+	return kept if kept is Dictionary else {}
+
+
+static func keep_game(setup: Dictionary) -> void:
+	last = setup.duplicate(true)
+	if not keep:
+		return
+	var file := ConfigFile.new()
+	file.load(FILE)
+	file.set_value("game", "last", setup)
 	file.save(FILE)
 
 

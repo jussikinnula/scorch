@@ -81,6 +81,8 @@ func tell(room: Dictionary, code: String, page: String, watches: bool, result: D
 
 
 func _told_to_me(room: Dictionary, result: Dictionary) -> String:
+	if result.get("team") != null:
+		return "Your team won the round!" if int(result.team) == _team_of(room, me) else "Team %s won the round." % TEAMS[int(result.team)]
 	if result.winner != null and int(result.winner) == me:
 		return "You won the round!"
 	return "Nobody is left." if result.winner == null else "%s won the round." % _name(room, result.winner)
@@ -91,6 +93,8 @@ static func ending(room: Dictionary, id: int) -> String:
 	var players := ranked(room)
 	var by := _by(room)
 	var mine: Array = players.filter(func(player): return int(player.id) == id)
+	if by_team(room):
+		return "draw" if champion(room) == "" else "won" if champion(room) == TEAMS[_team_of(room, id)] else "lost"
 	if champion(room) != "":
 		return "won" if int(players[0].id) == id else "lost"
 	return "draw" if not mine.is_empty() and mine[0][by] == players[0][by] else "lost"
@@ -99,14 +103,19 @@ static func ending(room: Dictionary, id: int) -> String:
 func _end(room: Dictionary, winner: String) -> void:
 	var how := ending(room, me)
 	_write({"won": "Victory!", "lost": "Defeat", "draw": "It's a draw!"}[how], 44)
-	_write("You won the game!" if how == "won" else "%s wins the game!" % winner if winner != "" else "Nobody won more rounds than the others.", 20, Color("c8c8dc"))
+	var told := "You won the game!" if how == "won" else "%s wins the game!" % winner if winner != "" else "Nobody won more rounds than the others."
+	if by_team(room):
+		told = "Your team won the game!" if how == "won" else "Team %s wins the game!" % winner if winner != "" else "No team won more rounds than the others."
+	_write(told, 20, Color("c8c8dc"))
 	_standings(room, false)
 	var row := HBoxContainer.new()
 	row.theme = Look.theme()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 14)
 	for each in [["Play again", "again"], ["Change settings", "settings"], ["Leave the game", "leave"]]:
-		row.add_child(Look.button(each[0], func(): chosen.emit(each[1])))
+		var choice := Look.button(each[0], func(): chosen.emit(each[1]))
+		choice.name = each[0]
+		row.add_child(choice)
 	list.add_child(row)
 	Look.focus(row)
 
@@ -210,6 +219,18 @@ static func in_teams(room: Dictionary) -> bool:
 	return room.settings.teams != "none" and room.players.any(func(player): return player.team != room.players[0].team)
 
 
+## Whether a team wins the game, and not a player: in a Vicious game they are against each other at the end.
+static func by_team(room: Dictionary) -> bool:
+	return in_teams(room) and room.settings.teams != "vicious"
+
+
+static func _team_of(room: Dictionary, id: int) -> int:
+	for player in room.players:
+		if int(player.id) == id:
+			return int(player.team)
+	return -1
+
+
 ## Those who joined only the next game have no result in this one.
 static func ranked(room: Dictionary) -> Array:
 	var joined: Array = room.again.joined if room.get("again") != null else []
@@ -226,7 +247,7 @@ static func _by(room: Dictionary) -> String:
 ## Who has won the game, or nothing when nobody is better than the others.
 static func champion(room: Dictionary) -> String:
 	var players := ranked(room)
-	if in_teams(room) and room.settings.teams != "vicious":
+	if by_team(room):
 		var wins := [0, 0]
 		for player in players:
 			wins[int(player.team)] = maxi(wins[int(player.team)], int(player.wins))

@@ -1,10 +1,13 @@
+import { readFileSync } from "node:fs";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createHost, HostMessage, shopRows } from "../../godot/rules/host";
 import { ACCESSORIES } from "../../shared/accessories";
-import { RoomState } from "../../shared/protocol";
+import { isRoomSettings, RoomSettings, RoomState } from "../../shared/protocol";
+import { TEAM_LIST } from "../../shared/teams";
 import { WEAPONS } from "../../shared/weapons";
-import { soloDefaults } from "./setup";
+import { defaultSoloSetup, soloDefaults } from "./setup";
 
 /** The program that runs the rules beside the native game (issue 529), without the program: its messages alone. */
 describe("the rules beside the native game", () => {
@@ -78,6 +81,57 @@ describe("the rules beside the native game", () => {
       tell({ type: "massKill" });
       await vi.advanceTimersByTimeAsync(15000);
       expect(last("room")!.state.phase).toBe(round === 1 ? "shop" : "finished");
+    }
+  });
+
+  it("puts the tanks in the teams that were chosen", async () => {
+    const settings = { ...soloDefaults(), maxPlayers: 4, teams: "standard" };
+    tell({ type: "rules:start", settings, teams: [1, 1, 0, 0], seed: 1 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(last("room")!.state.players.map(({ team }) => team)).toEqual([1, 1, 0, 0]);
+  });
+
+  it("tells that the round goes faster when only computers are left, with Fast Computers", async () => {
+    const settings = { ...soloDefaults(), maxPlayers: 3, turns: "live" };
+    tell({ type: "rules:start", settings, computers: { fastComputers: true }, seed: 1 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(last("rules:pace")).toBeUndefined();
+    tell({ type: "retreat" });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(last("rules:pace")).toMatchObject({ pace: 4 });
+  });
+
+  it("offers every setting of a game, and only what the rules take", () => {
+    interface Row {
+      setting?: keyof RoomSettings;
+      computers?: string;
+      choices?: [unknown, string][];
+      from?: number;
+      to?: number;
+      step?: number;
+    }
+    const pages = JSON.parse(readFileSync("godot/game_settings.json", "utf8")) as { name: string; rows: Row[] }[];
+    const rows = pages.flatMap((page) => page.rows);
+    // How many play is told by the number of the computers
+    const offered = [...rows.flatMap(({ setting }) => setting ?? []), "maxPlayers"];
+    expect(offered.sort()).toEqual(Object.keys(soloDefaults()).sort());
+    expect(rows.flatMap(({ computers }) => computers ?? []).sort()).toEqual(
+      Object.keys(defaultSoloSetup().computers).sort()
+    );
+    for (const { setting, choices, from = 0, to = 0, step = 1 } of rows) {
+      if (!setting) continue;
+      const values = choices ? choices.map(([value]) => value) : [from, from + step, to];
+      expect(values.includes(soloDefaults()[setting]) || !choices).toBe(true);
+      for (const value of values)
+        expect(isRoomSettings({ ...soloDefaults(), [setting]: value }), `${setting}: ${String(value)}`).toBe(true);
+      if (!choices) expect(isRoomSettings({ ...soloDefaults(), [setting]: to + step })).toBe(false);
+    }
+  });
+
+  it("shows the emblems of the teams as they are in the web game", () => {
+    for (const { name, emblem } of TEAM_LIST) {
+      const picture = readFileSync(`godot/teams/${name.toLowerCase()}.svg`, "utf8");
+      for (const { d } of emblem) expect(picture).toContain(d);
     }
   });
 

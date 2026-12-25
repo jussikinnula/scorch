@@ -12,7 +12,7 @@ import {
 } from "../../shared/protocol";
 import { WEAPONS } from "../../shared/weapons";
 import { AimRequest, chooseAim, COMPUTER_KINDS, ComputerChoice, KIND_NAMES } from "../../client/solo/aim";
-import { createSoloMatch } from "../../client/solo/match";
+import { ComputerOptions, createSoloMatch } from "../../client/solo/match";
 import { restoreSoloSetup, soloDefaults } from "../../client/solo/setup";
 import { TANK_NAMES } from "../../client/tanks";
 
@@ -47,6 +47,9 @@ export type HostMessage =
       /** The settings of a new single player game, and what each opponent is in it. */
       settings: RoomSettings;
       kinds: ComputerChoice[];
+      /** The options of the computers, and the team of each tank, the player first. */
+      computers: ComputerOptions;
+      teams: number[];
       kindNames: [ComputerChoice, string][];
       tankNames: [string, string][];
       /** The weapons and the accessories, in the order of the lists. endless: everyone always has it. */
@@ -54,6 +57,8 @@ export type HostMessage =
       accessories: { id: string; name: string; kind: string; targeted: boolean }[];
     }
   | { type: "rules:shop"; pages: { heading: string; rows: ShopRow[] }[] }
+  /** How many times the usual pace the round goes at from now on (Fast Computers). */
+  | { type: "rules:pace"; pace: number }
   | { type: "rules:problem"; text: string };
 
 /** The rows of a page of the shop: what is sold in this game and is of use in it, and what the player has all the same. */
@@ -118,6 +123,7 @@ export function createHost(send: (message: HostMessage) => void) {
   let state: RoomState | null = null;
   let self = 0;
   let counts: Record<string, number> = {};
+  let pace = 1;
 
   const tellShop = () => {
     if (state?.phase !== "shop") return;
@@ -136,19 +142,23 @@ export function createHost(send: (message: HostMessage) => void) {
     match = null;
     state = null;
     counts = {};
+    pace = 1;
   };
 
   const start = (wanted: Record<string, unknown>) => {
     close();
     const { settings, tank, seed } = wanted;
     if (!isRoomSettings(settings)) return send({ type: "rules:problem", text: "The settings of the game are wrong" });
-    const { kinds, computers } = restoreSoloSetup(wanted);
+    const { kinds, computers, teams } = restoreSoloSetup(wanted);
     match = createSoloMatch(settings, kinds, {
       ...computers,
+      ...(settings.teams === "none" ? {} : { teams }),
       tank: PLAYER_TANK_TYPES.find((type) => type === tank),
       ...(Number.isInteger(seed) ? { seed: seed as number } : {})
     });
     match.api.subscribe((message) => {
+      const now = match?.api.pace?.() ?? 1;
+      if (now !== pace) send({ type: "rules:pace", pace: (pace = now) });
       send(message);
       if (message.type === "joined") self = message.id;
       if (message.type === "room") state = message.state;
@@ -158,11 +168,14 @@ export function createHost(send: (message: HostMessage) => void) {
     match.api.send({ type: "resume", room: match.room, playerKey: match.playerKey });
   };
 
+  const { kinds, computers, teams } = restoreSoloSetup(null);
   send({
     type: "rules:hello",
     protocol: PROTOCOL_VERSION,
     settings: soloDefaults(),
-    kinds: restoreSoloSetup(null).kinds,
+    kinds,
+    computers,
+    teams,
     kindNames: ([...COMPUTER_KINDS, "unknown"] as ComputerChoice[]).map((kind) => [kind, KIND_NAMES[kind]]),
     tankNames: PLAYER_TANK_TYPES.map((type) => [type, TANK_NAMES[type]]),
     weapons: WEAPONS.map(({ id, name, bundle }) => ({ id, name, endless: !Number.isFinite(bundle) })),

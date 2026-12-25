@@ -11,6 +11,8 @@ const PIXEL := 0.01
 const DEPTH := 13.0
 const ASKEW := 0.4
 const TRACK := 3.3
+## How wide each type is in the game (TANK_WIDTHS in shared/sim/field.ts), to have its shape ready.
+const WIDTHS := {"tank": 28.0, "heavy": 34.0, "car": 34.0, "halftrack": 28.0, "hover": 28.0, "bunker": 22.0, "triple": 28.0}
 ## The height of the deck that the turret stands on.
 const DECK := 7.6
 ## What the paint of the lower parts is darkened to by dust and shade.
@@ -25,8 +27,7 @@ static var camouflage: ImageTexture
 class Parts:
 	var groups := {}
 
-	func add(paint: String, mesh: Mesh, at := Vector3.ZERO, turn := Basis.IDENTITY) -> void:
-		var arrays := mesh.surface_get_arrays(0)
+	func add(paint: String, arrays: Array, at := Vector3.ZERO, turn := Basis.IDENTITY) -> void:
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 		var group: Array = groups.get_or_add(paint, [PackedVector3Array(), PackedVector3Array(), PackedInt32Array()])
@@ -42,7 +43,7 @@ class Parts:
 				group[2].append(from + i)
 
 	## With grounded the lower parts are dusty, and what faces down is darker.
-	func meshes(grounded: bool) -> Dictionary:
+	func arrays(grounded: bool) -> Dictionary:
 		var all := {}
 		for paint in groups:
 			var colors := PackedColorArray()
@@ -55,38 +56,22 @@ class Parts:
 			arrays[Mesh.ARRAY_NORMAL] = groups[paint][1]
 			arrays[Mesh.ARRAY_COLOR] = colors
 			arrays[Mesh.ARRAY_INDEX] = groups[paint][2]
-			var mesh := ArrayMesh.new()
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-			all[paint] = mesh
+			all[paint] = arrays
 		return all
 
 	func box(paint: String, size: Vector3, at: Vector3, turn := Basis.IDENTITY) -> void:
-		var mesh := BoxMesh.new()
-		mesh.size = size * PIXEL
-		add(paint, mesh, at, turn)
+		add(paint, Tanks._box(size * PIXEL), at, turn)
 
 	## A round bar, along z when it is not turned: the radius at both ends.
 	func bar(paint: String, r: float, long: float, at: Vector3, way := Vector3.BACK, r_end := -1.0, sides := 18) -> void:
-		var mesh := CylinderMesh.new()
-		mesh.bottom_radius = r * PIXEL
-		mesh.top_radius = (r if r_end < 0.0 else r_end) * PIXEL
-		mesh.height = long * PIXEL
-		mesh.radial_segments = sides
-		mesh.rings = 1
-		add(paint, mesh, at, Basis(Quaternion(Vector3.UP, way)))
+		add(paint, Tanks._bar(r * PIXEL, (r if r_end < 0.0 else r_end) * PIXEL, long * PIXEL, sides), at, Basis(Quaternion(Vector3.UP, way)))
 
 	func ball(paint: String, size: Vector3, at: Vector3, half := false) -> void:
-		var mesh := SphereMesh.new()
-		mesh.radius = PIXEL
-		mesh.height = PIXEL * (1.0 if half else 2.0)
-		mesh.is_hemisphere = half
-		mesh.radial_segments = 24
-		mesh.rings = 8
-		add(paint, mesh, at, Basis.from_scale(size))
+		add(paint, Tanks._ball(PIXEL, half), at, Basis.from_scale(size))
 
 	## A side view with a depth.
 	func plate(paint: String, outline: Array, deep: float, at := Vector3.ZERO, cut := 0.3) -> void:
-		add(paint, Models.slab(PackedVector2Array(outline), deep, cut), at)
+		add(paint, Models.slab_arrays(PackedVector2Array(outline), deep, cut), at)
 
 	## Rings above each other, from the lowest, with flat plates between them: each is its height and its outline from above,
 	## one half of it (x forwards, z to the side), which is mirrored.
@@ -118,11 +103,32 @@ class Parts:
 			face.call(whole[-1][0], whole[-1][i], whole[-1][i + 1], Vector3.UP)
 			face.call(whole[0][0], whole[0][i], whole[0][i + 1], Vector3.DOWN)
 		tool.generate_normals()
-		add(paint, tool.commit(), at)
+		add(paint, tool.commit_to_arrays(), at)
+
+
+## The shapes take up to a tenth of a second to make, so another thread makes them while the menu is open.
+static var making := -1
+## The camouflage as the thread has made it.
+static var painted: Image
+
+
+static func prepare() -> void:
+	if making < 0 and made.is_empty():
+		making = WorkerThreadPool.add_task(func():
+			painted = _camouflage()
+			for type in Field.TYPES:
+				made["%s %s" % [type, WIDTHS[type]]] = _shapes(type, WIDTHS[type]))
+
+
+static func _wait() -> void:
+	if making >= 0:
+		WorkerThreadPool.wait_for_task_completion(making)
+		making = -1
 
 
 static func make(type: String, wide: float, color: Color, alive: bool, faces: float) -> Node3D:
-	var key := "%s %s" % [type, wide]
+	_wait()
+	var key := "%s %s" % [type, float(wide)]
 	if not made.has(key):
 		made[key] = _shapes(type, wide)
 	var paints := _paints(color, alive)
@@ -133,6 +139,11 @@ static func make(type: String, wide: float, color: Color, alive: bool, faces: fl
 		tank.add_child(node)
 		for paint in made[key][part]:
 			var shape := MeshInstance3D.new()
+			# The thread that draws makes the mesh, the first time a tank of its kind is seen
+			if made[key][part][paint] is Array:
+				var mesh := ArrayMesh.new()
+				mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made[key][part][paint])
+				made[key][part][paint] = mesh
 			shape.mesh = made[key][part][paint]
 			shape.material_override = paints[paint]
 			node.add_child(shape)
@@ -169,7 +180,7 @@ static func aim(tank: Node3D, angle: float) -> void:
 ## colour is only on the bands that tell whose the tank is.
 static func _paints(color: Color, alive: bool) -> Dictionary:
 	if camouflage == null:
-		camouflage = _camouflage()
+		camouflage = ImageTexture.create_from_image(painted if painted != null else _camouflage())
 	var olive := Color(0.45, 0.45, 0.34)
 	var coat := Color.from_hsv(color.h, color.s * 0.58, minf(color.v, 0.9) * 0.8).lerp(olive, 0.3) if alive else color
 	var grey := Color(0.34, 0.34, 0.31) if alive else Color(0.13, 0.11, 0.1)
@@ -190,7 +201,7 @@ static func _paints(color: Color, alive: bool) -> Dictionary:
 
 
 ## Patches with an edge, and worn spots in both.
-static func _camouflage() -> ImageTexture:
+static func _camouflage() -> Image:
 	var patches := FastNoiseLite.new()
 	patches.seed = 5
 	patches.frequency = 0.017
@@ -206,7 +217,7 @@ static func _camouflage() -> ImageTexture:
 			var worn := lerpf(0.82, 1.08, b.get_pixel(x, y).r)
 			image.set_pixel(x, y, Color(dark * worn, dark * worn * 0.99, dark * worn * 0.96))
 	image.generate_mipmaps()
-	return ImageTexture.create_from_image(image)
+	return image
 
 
 static func _paint(color: Color, metal: float, rough: float, patches := false) -> StandardMaterial3D:
@@ -218,6 +229,70 @@ static func _paint(color: Color, metal: float, rough: float, patches := false) -
 		paint.uv1_triplanar = true
 		paint.uv1_scale = Vector3.ONE * 3.0
 	return paint
+
+
+static func _arrays(points: PackedVector3Array, normals: PackedVector3Array, corners: PackedInt32Array) -> Array:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = corners
+	return arrays
+
+
+static func _box(size: Vector3) -> Array:
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var corners := PackedInt32Array()
+	for out: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]:
+		var a := Vector3(out.y, out.z, out.x)
+		var b := out.cross(a)
+		var from := points.size()
+		for each: Vector3 in [out - a - b, out - a + b, out + a + b, out + a - b]:
+			points.append(each * size / 2.0)
+			normals.append(out)
+		corners.append_array([from, from + 1, from + 2, from, from + 2, from + 3])
+	return _arrays(points, normals, corners)
+
+
+## A round bar along y, with its two ends.
+static func _bar(r: float, r_end: float, long: float, sides: int) -> Array:
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var corners := PackedInt32Array()
+	for i in sides + 1:
+		var way := Vector2.from_angle(TAU * i / sides)
+		var out := Vector3(way.x, (r - r_end) / long, way.y).normalized()
+		points.append_array([Vector3(way.x * r, -long / 2.0, way.y * r), Vector3(way.x * r_end, long / 2.0, way.y * r_end)])
+		normals.append_array([out, out])
+		if i > 0:
+			var at := i * 2
+			corners.append_array([at - 2, at, at + 1, at - 2, at + 1, at - 1])
+	for end in [[-long / 2.0, r, Vector3.DOWN], [long / 2.0, r_end, Vector3.UP]]:
+		var from := points.size()
+		for i in sides:
+			var way: Vector2 = Vector2.from_angle(TAU * i / sides) * end[1]
+			points.append(Vector3(way.x, end[0], way.y))
+			normals.append(end[2])
+			if i > 1:
+				corners.append_array([from, from + i, from + i - 1] if end[0] < 0.0 else [from, from + i - 1, from + i])
+	return _arrays(points, normals, corners)
+
+
+static func _ball(r: float, half: bool) -> Array:
+	var points := PackedVector3Array()
+	var corners := PackedInt32Array()
+	var normals := PackedVector3Array()
+	for ring in 9:
+		var down := (PI / 2.0 if half else PI) * ring / 8.0
+		for i in 25:
+			var out := Vector3(sin(down) * cos(TAU * i / 24.0), cos(down), sin(down) * sin(TAU * i / 24.0))
+			points.append(out * r)
+			normals.append(out)
+			if ring > 0 and i > 0:
+				var at := ring * 25 + i
+				corners.append_array([at - 26, at - 25, at, at - 26, at, at - 1])
+	return _arrays(points, normals, corners)
 
 
 static func _shapes(type: String, wide: float) -> Dictionary:
@@ -245,7 +320,7 @@ static func _shapes(type: String, wide: float) -> Dictionary:
 	var gun := Parts.new()
 	for side in ([-1.0, 0.0, 1.0] if type == "triple" else [0.0]):
 		_gun(gun, type, side)
-	return {"Hull": hull.meshes(true), "Turret": turret.meshes(false), "Gun": gun.meshes(false)}
+	return {"Hull": hull.arrays(true), "Turret": turret.arrays(false), "Gun": gun.arrays(false)}
 
 
 ## A track from x to x: links around a wheel that drives it behind, one that leads it in front, and those it rolls on.
@@ -387,7 +462,7 @@ static func _car(to: Parts, half: float) -> void:
 	var edge := DEPTH / 2.0
 	for z in [-edge + 1.2, edge - 1.2]:
 		for i in 4:
-			_wheel(to, Vector3([-half + 2.4, -half + 7.2, half - 8.0, half - 3.2][i], 2.25, z), 2.25, 2.3)
+			_wheel(to, Vector3(lerpf(-half + 2.6, half - 3.0, i / 3.0), 2.45, z), 2.45, 2.3)
 	# A hull like a boat, whose sides lean in from a line half way up
 	to.armour("coat", [
 		[2.4, [Vector2(half - 4.2, 2.6), Vector2(half - 5.0, 3.2), Vector2(-half + 1.8, 3.2)]],

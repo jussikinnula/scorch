@@ -27,6 +27,8 @@ const STEEP := 0.18
 const CURVE := 0.0019
 const CURVE_IN_FRONT := 0.004
 const SLIVER := 12
+## How many threads work on it. They hold each other up: with 24 the land took 98 ms to make, with 4 of them 24 ms.
+const THREADS := 4
 
 var slices: Array[Terrain] = []
 ## How high each column was at the start of the round, in the plane of play and in each slice.
@@ -55,13 +57,28 @@ func _init(front: Terrain, seed: int) -> void:
 	first.resize(DEEP.size())
 	pictures.resize(DEEP.size())
 	var width := front.columns.size() + 2 * BESIDE
-	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(_shape.bind(front, width), DEEP.size(), -1, true))
+	var rows: Array[PackedFloat32Array] = []
+	rows.resize(ROWS)
+	# The slices are the longer work, so they go first
+	var make := func(i: int) -> void:
+		if i < DEEP.size():
+			_shape(i, front, width)
+		else:
+			rows[i - DEEP.size()] = _row(i - DEEP.size(), width, front.height)
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(make, DEEP.size() + ROWS, THREADS, true))
 	var heights := PackedFloat32Array()
-	for row in ROWS:
-		var land := _land(lerpf(-DEEP[-1], BEYOND, pow(row / (ROWS - 1.0), 1.6)), width, front.height)
-		for i in COLUMNS:
-			heights.append(land[roundi(i * (width - 1) / (COLUMNS - 1.0))])
+	for row in rows:
+		heights.append_array(row)
 	beyond = Image.create_from_data(COLUMNS, ROWS, false, Image.FORMAT_RF, heights.to_byte_array())
+
+
+## How high the land is in a row behind the last slice.
+func _row(row: int, width: int, height: int) -> PackedFloat32Array:
+	var land := _land(lerpf(-DEEP[-1], BEYOND, pow(row / (ROWS - 1.0), 1.6)), width, height)
+	var heights := PackedFloat32Array()
+	for i in COLUMNS:
+		heights.append(land[roundi(i * (width - 1) / (COLUMNS - 1.0))])
+	return heights
 
 
 func _shape(i: int, front: Terrain, width: int) -> void:
@@ -182,7 +199,7 @@ func _begin() -> void:
 	working = waiting
 	waiting = []
 	now = ahead
-	task = WorkerThreadPool.add_group_task(_dig, DEEP.size(), -1, true)
+	task = WorkerThreadPool.add_group_task(_dig, DEEP.size(), THREADS, true)
 
 
 func _dig(i: int) -> void:
