@@ -11,7 +11,10 @@ script = ExtResource("1")
 script = ExtResource("2")
 dirt_shader = ExtResource("3")
 
-[node name="Status" type="Label" parent="."]
+[node name="Over" type="CanvasLayer" parent="."]
+layer = 2
+
+[node name="Status" type="Label" parent="Over"]
 offset_left = 24.0
 offset_top = 16.0
 theme_override_font_sizes/font_size = 24

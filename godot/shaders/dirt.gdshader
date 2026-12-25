@@ -55,7 +55,7 @@ void fragment() {
 		float fade = pow(1.0 - far / lights[i].z, 2.0);
 		float through = exp(-dirt_between(at, lights[i].xy, 16, jitter) / 42.0);
 		vec3 to_light = normalize(vec3(way, 60.0));
-		lit += fire_color * lights[i].w * fade * through * (0.25 + max(0.0, dot(normal, to_light)));
+		lit += light_colors[i] * lights[i].w * fade * through * (0.25 + max(0.0, dot(normal, to_light)));
 	}
 	COLOR = vec4(rock * lit, 1.0);
 }

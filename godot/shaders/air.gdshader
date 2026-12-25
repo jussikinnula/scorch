@@ -21,7 +21,7 @@ void fragment() {
 		if (far > lights[i].z) continue;
 		float fade = pow(1.0 - far / lights[i].z, 3.0);
 		float through = exp(-dirt_between(at, lights[i].xy, 18, dither(FRAGCOORD.xy)) / 22.0);
-		glow += fire_color * lights[i].w * fade * through;
+		glow += light_colors[i] * lights[i].w * fade * through;
 	}
 	COLOR = vec4(glow * haze * mist * (dirt ? 0.12 : 0.4), 1.0);
 }

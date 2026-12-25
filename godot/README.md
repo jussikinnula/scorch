@@ -31,7 +31,7 @@ The CI does not run it. The examples do not depend on Godot: another engine can 
 
 ## The looks
 
-![The same moments of a game in the web game and in Godot](comparison.jpg)
+![The same moments of a game in the web game and in Godot](pictures/comparison.jpg)
 
 The same three moments of one game, about a tenth of a second apart at most. What the engine is used for:
 
@@ -39,7 +39,22 @@ The same three moments of one game, about a tenth of a second apart at most. Wha
 - **Fire and smoke as a volume** (`shaders/fireball.gdshader`), with sparks and stones as particles of the graphics chip.
 - **A picture with more than white in it** (HDR): what is hot glows, and the sun shines past the edges of the hills. A wave of pressure bends the picture (`shaders/lens.gdshader`).
 
-On an RTX 4060 Ti a frame of this game took the graphics chip 0.6 ms when quiet and about 3 ms at most while a Nuke went off, in a window of 1280×720, and at most 5.4 ms in 2526×1421. It has not been measured on anything slower.
+### In the renderer of the browser
+
+![Forward+ beside Compatibility](pictures/renderers.jpg)
+
+A web export can use only the Compatibility renderer. It was tried on the desktop with `--rendering-method gl_compatibility`: nothing is missing from it, but the colours are lighter and the glow is weaker. The web export itself has not been tried.
+
+The time of a frame on the graphics chip (RTX 4060 Ti), the game of `example.jsonl` with a Nuke, one run of each:
+
+| Renderer      | Window    | Quiet, on average | Nuke, on average | At most |
+| ------------- | --------- | ----------------- | ---------------- | ------- |
+| Forward+      | 1280×720  | 0.6 ms            | 1.9 ms           | 2.8 ms  |
+| Compatibility | 1280×720  | 0.6 ms            | 1.7 ms           | 2.9 ms  |
+| Forward+      | 2526×1421 | 3.4 ms            | 4.6 ms           | 5.5 ms  |
+| Compatibility | 2526×1421 | 2.6 ms            | 3.7 ms           | 4.6 ms  |
+
+The most is without the first second, when the programs of the graphics chip are made. The longest whole frame after it was 13 to 17 ms. Nothing slower has been measured.
 
 Most of it is shaders, which WebGL 2 could run in the web game too: the engine gives the glow, the particles and the tools, not the only way to look like this.
 
@@ -54,6 +69,6 @@ godot --path godot -- --server=ws://localhost:4198 --watch=aaaaaa
 
 ## What is missing
 
-Every weapon has the same explosion, and every type of tank looks the same. The tanks are harder to tell from the land than in the web game. Dirt falls at once instead of being seen to fall. There are no sounds, speech bubbles, traces, walls, weather or shop, and no QR code.
+The shots all look the same, and so do the beams of a Laser and of lightning. The explosions differ by kind (fire, plasma, the colours of a Funky Bomb, dust), not by each weapon. There are no sounds, speech bubbles, traces, walls, weather, parachutes or shop, and no QR code.
 
 `PROTOCOL_VERSION` in `main.gd` is a copy. When the protocol of the game goes on, this screen says that the versions differ until it is brought up to date.

@@ -8,7 +8,7 @@ uniform vec2 size = vec2(1280.0, 720.0);
 // Each light: where it is, how far it reaches (in pixels of the field) and how strong it is
 uniform vec4 lights[8];
 uniform int light_count = 0;
-uniform vec3 fire_color : source_color = vec3(1.0, 0.45, 0.14);
+uniform vec3 light_colors[8];
 
 // How deep under the top of its run a point is, or -1 when it is in none
 float depth_in(sampler2D pairs, vec2 p) {

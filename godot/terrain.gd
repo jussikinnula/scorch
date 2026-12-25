@@ -12,6 +12,9 @@ var height := 0
 var ceiling := false
 var columns: Array[PackedInt32Array] = []
 var burnt: Array[PackedInt32Array] = []
+## The dirt that the last changes let fall, for showing it: by the column, its runs from the top down as they were,
+## each with how far it falls and the burnt dirt in it.
+var falling := {}
 
 
 ## The terrain of a field as the server tells it: JSON has only floats, so its numbers are made whole.
@@ -37,6 +40,7 @@ func apply(change: Dictionary) -> void:
 		"scorch":
 			_scorch(int(change.x), PackedInt32Array(change.depths))
 		"settle":
+			_remember_falling()
 			_settle_burnt()
 			_settle()
 
@@ -174,6 +178,34 @@ func _scorch(x: int, depths: PackedInt32Array) -> void:
 			for i in range(0, inside.size(), 2):
 				marked = _joined(marked, inside[i], inside[i + 1])
 		burnt[column] = marked
+
+
+## Of each column whose dirt is about to fall: its runs, how far each falls and the marks in it.
+func _remember_falling() -> void:
+	for x in columns.size():
+		var column := columns[x]
+		var hangs := _ceiling_of(column)
+		var runs: Array[Dictionary] = []
+		var lands := height
+		for i in range(column.size() - 2, hangs - 1, -2):
+			lands -= column[i + 1] - column[i]
+			runs.push_front({"top": column[i], "bottom": column[i + 1], "falls": lands - column[i],
+				"marks": _in_dirt(burnt[x], column[i], column[i + 1])})
+		if not runs.is_empty() and runs[0].falls > 0:
+			falling[x] = {"hung": column.slice(0, hangs), "runs": runs}
+
+
+## A column while its dirt has come down so far: its dirt, and the burnt dirt.
+func fallen(x: int, down: int) -> Array[PackedInt32Array]:
+	var dirt: PackedInt32Array = falling[x].hung.duplicate()
+	var marks := _in_dirt(burnt[x], 0, dirt[1]) if dirt.size() == 2 else PackedInt32Array()
+	for run in falling[x].runs:
+		var moved := mini(run.falls, down)
+		dirt.append(run.top + moved)
+		dirt.append(run.bottom + moved)
+		for y in run.marks:
+			marks.append(y + moved)
+	return [dirt, marks]
 
 
 ## Moves the marks down with the dirt they are in: called before the dirt is settled.

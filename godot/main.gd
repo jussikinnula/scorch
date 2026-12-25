@@ -15,7 +15,7 @@ var settings_sent := false
 signal begun
 
 @onready var field := $Field
-@onready var status: Label = $Status
+@onready var status: Label = $Over/Status
 
 
 func _ready() -> void:
@@ -71,6 +71,7 @@ func _receive(message: Dictionary) -> void:
 			room = message.state
 			for player in room.players:
 				field.names[int(player.id)] = player.name
+				field.types[int(player.id)] = player.tank
 			_limit_players()
 		"error":
 			problem = "Refused: %s" % message.code
@@ -84,7 +85,7 @@ func _receive(message: Dictionary) -> void:
 		"shots":
 			field.show_shots(message.shots)
 		"explode":
-			field.explode(Vector2(message.x, message.y), message.radius)
+			field.explode(Vector2(message.x, message.y), message.radius, message.weapon, int(message.get("part", -1)))
 		"beam":
 			field.beam(Vector2(message.x1, message.y1), Vector2(message.x2, message.y2))
 		"burn":
@@ -133,16 +134,21 @@ func _take_picture() -> void:
 	var pictures := {}
 	for second in options.after.split(","):
 		var longest := 0.0
+		var slowest := 0.0
+		var before := Time.get_ticks_usec()
 		var total := 0.0
 		var frames := 0
 		while Time.get_ticks_msec() - start < float(second) * 1000.0:
 			await get_tree().process_frame
 			var time := RenderingServer.viewport_get_measured_render_time_gpu(view)
 			longest = maxf(longest, time)
+			slowest = maxf(slowest, (Time.get_ticks_usec() - before) / 1000.0)
+			before = Time.get_ticks_usec()
 			total += time
 			frames += 1
 		await RenderingServer.frame_post_draw
-		print("Until %s s: %d frames, %.2f ms each on the graphics chip, %.2f ms at most" % [second, frames, total / maxi(1, frames), longest])
+		print("Until %s s: %d frames, %.2f ms each on the graphics chip, %.2f ms at most; the longest frame %.1f ms" %
+			[second, frames, total / maxi(1, frames), longest, slowest])
 		pictures[second] = get_viewport().get_texture().get_image()
 	for second in pictures:
 		if pictures[second].save_png("%s-%s.png" % [options.picture.trim_suffix(".png"), second]) != OK:
