@@ -188,6 +188,12 @@ describe("the pages of text beside the game", () => {
     ]);
   });
 
+  it("tells the version beside each download", () => {
+    const downloads = [...page("download").querySelectorAll('main li:has(a[href*="/releases/latest/download/"])')];
+    expect(downloads).toHaveLength(3);
+    for (const download of downloads) expect(download.textContent?.replace(/\s+/g, " ")).toContain("version 1.1.0");
+  });
+
   it("does not tell of a hidden page, which search engines are asked to leave out", () => {
     const hidden = { path: "history", name: "History", hidden: true };
     const robots = (each: typeof hidden) =>

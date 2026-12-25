@@ -2722,9 +2722,19 @@ input::placeholder {
   .home__menu {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    align-items: start;
+    align-items: stretch;
     gap: 0.75rem;
     width: min(40rem, 100%);
+  }
+
+  /* The two columns are equally high, and so are the entries of each: three ways to play beside four others */
+  .home__group {
+    display: grid;
+    grid-auto-rows: 1fr;
+  }
+
+  .home .home__entry {
+    justify-content: center;
   }
 }
 
@@ -2835,6 +2845,30 @@ input::placeholder {
   gap: 0.4rem;
   margin-left: auto;
   margin-right: 1rem;
+}
+
+/* The application for Windows and Mac: on the pages outside a game the switches of the sound are only in Settings, and
+   the switch of the whole screen is in the bottom right corner. In a game nothing changes, as Settings is not there */
+.app--desktop:is(.app--menu, :has(.setup__start), :has(.view.tutorial)) .app__sound {
+  display: none;
+}
+
+@media (min-width: 900px) and (min-height: 501px) {
+  .app--desktop:is(.app--menu, :has(.setup__start), :has(.view.tutorial)) .app__full {
+    position: fixed;
+    z-index: 5;
+    right: 1.5rem;
+    bottom: 0.75rem;
+  }
+
+  /* The other pages leave it a strip under them, so that it covers nothing of them. The front page has room beside it */
+  .app--desktop:is(.app--menu, :has(.setup__start), :has(.view.tutorial)):not(.app--home) {
+    padding-bottom: 3.5rem;
+  }
+
+  .app--desktop .changelog {
+    max-height: calc(100dvh - 11rem);
+  }
 }
 
 /* A round on the big screen: the field and under it a bar of its own, so that the bar covers nothing of the field
@@ -3756,6 +3790,65 @@ input::placeholder {
 
 .changelog__release li {
   max-width: 70ch;
+}
+
+/* A page of text of the site in the application (client/views/TextPage.tsx), in the place of the list of What's new */
+.text-page {
+  line-height: 1.5;
+}
+
+.text-page > div > * {
+  max-width: 75ch;
+}
+
+.changelog .text-page :is(p, ul, ol, table, figure) {
+  margin: 0 0 0.75rem;
+}
+
+.text-page h3 {
+  margin: 1.5rem 0 0.25rem;
+  color: var(--ui-well-head);
+  font-size: 1.25rem;
+}
+
+.text-page h4 {
+  margin: 1rem 0 0.15rem;
+  font-size: 1rem;
+}
+
+.text-page :is(ul, ol) {
+  padding-left: 1.25rem;
+}
+
+.view .text-page a {
+  color: inherit;
+}
+
+.text-page img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.text-page img.upright {
+  max-height: 32rem;
+  width: auto;
+}
+
+.text-page :is(figcaption, .updated) {
+  color: var(--ui-well-dim);
+  font-size: 0.875rem;
+}
+
+.text-page table {
+  border-collapse: collapse;
+}
+
+.text-page :is(th, td) {
+  padding: 0.3rem 1rem 0.3rem 0;
+  border-bottom: 1px solid var(--ui-well-dim);
+  text-align: left;
+  vertical-align: top;
 }
 
 /* The way back from a page is in its top right corner, beside its name, in each way to play: smaller than the
