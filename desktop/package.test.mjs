@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
@@ -24,6 +24,17 @@ describe("the packages of the application", () => {
     const zip = builder.mac.target.find((each) => each.target === "zip");
     expect(zip.arch).toEqual(["arm64", "x64"]);
     expect(builder.mac.artifactName).toContain("${arch}");
+  });
+
+  it("are made on our own computer, which no workflow of a pull request may use", () => {
+    const own = readdirSync(".github/workflows").filter((name) =>
+      readFileSync(`.github/workflows/${name}`, "utf8").includes("self-hosted")
+    );
+    expect(own).toEqual(["release-desktop.yml"]);
+    // The repository is public: a pull request could run the code of anybody on it
+    for (const name of own) {
+      expect(readFileSync(`.github/workflows/${name}`, "utf8")).not.toMatch(/^\s*pull_request(_target)?:/m);
+    }
   });
 
   it("are told of with the newest release of the changelog", () => {
