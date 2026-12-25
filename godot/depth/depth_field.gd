@@ -12,13 +12,9 @@ const PIXEL := 0.01
 const BlastScript := preload("res://depth/blast.gd")
 ## Where the eye is: to the side of the middle of the field, under its top, and in front of it.
 const EYE := Vector3(0, 40, 1500)
-## How far behind the plane of play the middle of a tank is: its front is in the plane.
-const TANK_BEHIND := 9.0
 const CLOTH_STEP := 2
 
 var eye := EYE
-## How far the eye goes from side to side, in pixels, to show the depth. The plane of play does not move.
-var sway := 0.0
 ## What of the engine is left out, to see what it costs: fog, ssao, smooth, shadows, glow.
 var without := PackedStringArray()
 var space := Node3D.new()
@@ -47,8 +43,6 @@ func _ready() -> void:
 			var told := argument.trim_prefix("--eye=").split_floats(",")
 			if told.size() == 3:
 				eye = Vector3(told[0], told[1], told[2])
-		elif argument.begins_with("--sway="):
-			sway = float(argument.trim_prefix("--sway="))
 		elif argument.begins_with("--without="):
 			without = argument.trim_prefix("--without=").split(",")
 		elif argument.begins_with("--window="):
@@ -183,19 +177,7 @@ func place(at: Vector2, z := 0.0) -> Vector3:
 
 
 func _eye() -> Vector3:
-	return Vector3(size.x / 2 + eye.x + sway * sin(time * 0.6), eye.y, eye.z)
-
-
-## Where behind the plane of play a thing has to be to be seen at a place of the plane, and as large as it would be there.
-func _seen_at(at: Vector2, behind: float) -> Vector3:
-	var from := _eye()
-	var here := Vector2(from.x, from.y)
-	return place(here + (at - here) * _larger(behind), -behind)
-
-
-func _larger(behind: float) -> float:
-	var far := _eye().z
-	return (far + behind) / far
+	return Vector3(size.x / 2 + eye.x, eye.y, eye.z)
 
 
 ## The camera sees exactly the field in the plane of play, wherever the eye is. When the picture shakes, so does this.
@@ -230,12 +212,18 @@ func start(field: Dictionary) -> void:
 	var here := Vector2(size.x / 2 + eye.x, eye.y)
 	backdrop.position = place(here + (size / 2 - here) * larger, -far)
 	cloth.mesh = _cloth(int(size.x))
-	hills.mesh = _grid(420, 90)
+	hills.mesh = _grid(420, 170)
+	hills.material_override.set_shader_parameter("beyond", ImageTexture.create_from_image(body.beyond))
+	hills.material_override.set_shader_parameter("nearest", float(-Body.DEEP[-1]))
+	hills.material_override.set_shader_parameter("furthest", Body.BEYOND)
+	var deep := PackedFloat32Array(Body.DEEP)
+	deep.insert(Body.IN_FRONT, 0.0)
 	for each in [pane, cloth, backdrop, hills]:
 		var paint: ShaderMaterial = each.material_override
 		paint.set_shader_parameter("size", size)
-		paint.set_shader_parameter("apart", float(Body.APART))
-		paint.set_shader_parameter("slices", Body.SLICES)
+		paint.set_shader_parameter("deep", deep)
+		paint.set_shader_parameter("plane", Body.IN_FRONT)
+		paint.set_shader_parameter("beside", float(Body.BESIDE))
 		paint.set_shader_parameter("sun", sun)
 		paint.set_shader_parameter("sun_color", Color(palette.sun))
 		paint.set_shader_parameter("light", Color(ground[0]))
@@ -271,8 +259,8 @@ func start(field: Dictionary) -> void:
 
 ## A cloth over the slices, see caster.gdshader: its corners are told only by which column and which slice they are.
 static func _cloth(width: int) -> ArrayMesh:
-	var columns := width / CLOTH_STEP + 1
-	return _sheet(columns, Body.SLICES + 3, func(x: int, y: int) -> Vector2: return Vector2(minf(x * CLOTH_STEP + 0.5, width - 0.5), y))
+	var columns := (width + 2 * Body.BESIDE) / CLOTH_STEP + 1
+	return _sheet(columns, Body.DEEP.size() + 3, func(x: int, y: int) -> Vector2: return Vector2(x * CLOTH_STEP - Body.BESIDE + 0.5, y))
 
 
 static func _grid(wide: int, deep: int) -> ArrayMesh:
@@ -360,7 +348,7 @@ func _upload() -> void:
 		each.material_override.set_shader_parameter("down", floorf(down))
 	if falling_for > 0.0:
 		return
-	var told := ImageTexture.create_from_image(Body.picture(terrain, body.first[0]))
+	var told := ImageTexture.create_from_image(Body.picture(terrain, body.level))
 	for each in [pane, cloth]:
 		each.material_override.set_shader_parameter("front", told)
 	pane.material_override.set_shader_parameter("marks", _texture_of(terrain.burnt))
@@ -386,12 +374,12 @@ func _light() -> void:
 		light.visible = i < count and places[i].w > 0.01
 		if not light.visible:
 			continue
-		light.position = place(Vector2(places[i].x, places[i].y), clampf(places[i].z * 0.11, 12.0, 90.0))
+		light.position = place(Vector2(places[i].x, places[i].y), clampf(places[i].z * 0.11, 30.0, 110.0))
 		light.omni_range = places[i].z * 1.25 * PIXEL
 		light.light_color = Color(colors[i].x, colors[i].y, colors[i].z).linear_to_srgb()
 		light.light_energy = places[i].w * 1.5
 	warming = maxi(0, warming - 1)
-	for each in [backdrop, hills]:
+	for each in [backdrop, hills, pane]:
 		each.material_override.set_shader_parameter("flash", sky.material.get_shader_parameter("flash"))
 		each.material_override.set_shader_parameter("wind", sky.material.get_shader_parameter("wind"))
 
@@ -409,15 +397,9 @@ func _show_tanks() -> void:
 			models[id] = Models.tank(type, tank.get("width", TANK_WIDTH), color)
 			models[id].set_meta("look", look)
 			space.add_child(models[id])
-		# It stands on the ground behind the plane of play, and its gun is seen to turn at the very place of the flat one
-		var foot := shown_at(tank)
-		models[id].scale = Vector3.ONE * _larger(TANK_BEHIND)
-		models[id].position = _seen_at(foot, TANK_BEHIND)
-		models[id].position.y = place(foot).y
-		var parts: Array = TYPES.get(type, TYPES.tank)
-		var gun: Node3D = models[id].get_node("Gun")
-		gun.global_position = _seen_at(foot + Vector2(0, -parts[1] - parts[4] * 0.35), TANK_BEHIND)
-		gun.rotation.z = deg_to_rad(tank.angle)
+		# It stands in the middle of the plane of play
+		models[id].position = place(shown_at(tank))
+		models[id].get_node("Gun").rotation.z = deg_to_rad(tank.angle)
 		_show_bubble(id, tank)
 
 

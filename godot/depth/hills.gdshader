@@ -1,7 +1,10 @@
 shader_type spatial;
 render_mode fog_disabled;
-// The land behind the field: ranges of hills that go down into the haze. Each place is told by where it is seen, so
-// that they stand under the same sky as the hills of the flat field, though the eye is higher.
+// The land behind the dirt that can be dug. It goes on from the last slice of it, as body.gd tells, and becomes ranges of
+// hills that go down into the haze. Those are told by where they are seen, so that they stand under the same sky as the
+// hills of the flat field, though the eye is higher.
+
+#include "haze.gdshaderinc"
 
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 uniform vec2 size = vec2(1280.0, 720.0);
@@ -12,8 +15,15 @@ uniform vec3 middle : source_color;
 uniform vec3 low : source_color;
 uniform vec3 sun_color : source_color;
 uniform float flash = 0.0;
+uniform vec3 light : source_color;
+uniform vec3 dark : source_color;
+// How high the land is, from the last slice to so far behind
+uniform sampler2D beyond : filter_linear, repeat_disable;
+uniform float nearest = 250.0;
+uniform float furthest = 1500.0;
+uniform float beside = 200.0;
 
-varying float away;
+varying vec3 at;
 varying vec2 seen;
 
 float ridge(vec2 p) {
@@ -22,35 +32,52 @@ float ridge(vec2 p) {
 	return smoothstep(0.25, 0.8, n) * 0.75 + m * 0.2 + textureLod(noise, p * 7.0, 1.0).r * 0.1;
 }
 
+// Pixels of the field: y goes down here, and z away from the viewer
 vec3 place(vec2 uv) {
-	float v = uv.y;
-	float behind = mix(330.0, 2700.0, v * v);
+	// The first row is the foot of the second: where the slices have been dug away there is a wall and no gap
+	float v = max(0.0, uv.y - 0.012) / 0.988;
+	float behind = nearest + (2900.0 - nearest) * v * v;
 	float larger = (eye.z + behind) / eye.z;
-	vec2 on = vec2((uv.x - 0.5) * 1.35 * size.x + size.x * 0.5, 0.0);
-	float high = ridge(vec2(on.x * larger / 6000.0, behind / 5200.0 + 0.13));
-	on.y = size.y * mix(1.08, 0.88, sqrt(v)) - high * size.y * mix(0.14, 0.24, v);
-	vec2 at = eye.xy + (on - eye.xy) * larger;
-	return vec3(at.x, size.y - at.y, -behind) / 100.0;
+	float x = eye.x + ((uv.x - 0.5) * 1.35 * size.x + size.x * 0.5 - eye.x) * larger;
+	float high = ridge(vec2(x / 6000.0, behind / 5200.0 + 0.13));
+	float far_v = sqrt(clamp((behind - 330.0) / 2400.0, 0.0, 1.0));
+	float y = size.y * mix(1.08, 0.88, sqrt(far_v)) - high * size.y * mix(0.14, 0.24, far_v);
+	y = eye.y + (y - eye.y) * larger;
+	float row = pow(clamp((behind - nearest) / (furthest - nearest), 0.0, 1.0), 1.0 / 1.6);
+	vec2 told = vec2(textureSize(beyond, 0));
+	vec2 there = vec2((x + beside) / (size.x + 2.0 * beside), row);
+	float near_y = textureLod(beyond, (there * (told - 1.0) + 0.5) / told, 0.0).r;
+	y = mix(near_y, y, smoothstep(nearest + 250.0, furthest, behind));
+	return vec3(x, uv.y < 0.006 ? size.y + 200.0 : y, behind);
+}
+
+vec3 to_world(vec3 p) {
+	return vec3(p.x, size.y - p.y, -p.z) / 100.0;
 }
 
 void vertex() {
-	VERTEX = place(UV);
-	vec3 along = place(UV + vec2(0.003, 0.0)) - place(UV - vec2(0.003, 0.0));
-	vec3 back = place(UV + vec2(0.0, 0.012)) - place(UV - vec2(0.0, 0.012));
-	NORMAL = normalize(cross(along, -back)) * -1.0;
+	at = place(UV);
+	VERTEX = to_world(at);
+	vec2 here = vec2(UV.x, max(UV.y, 0.026));
+	vec3 along = to_world(place(here + vec2(0.003, 0.0))) - to_world(place(here - vec2(0.003, 0.0)));
+	vec3 back = to_world(place(here + vec2(0.0, 0.012))) - to_world(place(here - vec2(0.0, 0.012)));
+	NORMAL = normalize(cross(along, back));
 	if (NORMAL.y < 0.0) NORMAL = -NORMAL;
-	away = UV.y;
-	float larger = (eye.z - VERTEX.z * 100.0) / eye.z;
-	seen = eye.xy + (vec2(VERTEX.x * 100.0, size.y - VERTEX.y * 100.0) - eye.xy) / larger;
+	seen = eye.xy + (at.xy - eye.xy) * eye.z / (eye.z + at.z);
 }
 
 void fragment() {
-	float far = length((seen - sun) * vec2(1.0, 1.25));
-	float mist = clamp(mix(0.25, 0.93, sqrt(away)) + 0.35 * smoothstep(0.80, 1.02, seen.y / size.y), 0.0, 0.97);
-	vec3 haze = low * 0.62 + middle * 0.12 + sun_color * 0.5 * exp(-far / 240.0);
-	haze += vec3(1.0, 0.75, 0.5) * flash * 0.3;
-	ALBEDO = (top * 0.5 + low * 0.25) * (1.0 - mist);
-	ROUGHNESS = 1.0;
+	float mist = mist_at(at.z, seen.y, size.y);
+	float patchy = texture(noise, vec2(at.x, -at.z) / 210.0).r;
+	float layer = texture(noise, vec2(at.x / 3000.0, at.y / 420.0)).r;
+	vec3 ground = mix(mix(dark, light, layer) * 0.8, light * (0.62 + 0.6 * patchy), 0.75);
+	// Gullies and stones, which the corners of the mesh are too few for
+	vec2 on = vec2(at.x, -at.z) / 420.0;
+	vec2 slope = vec2(texture(noise, on + vec2(0.012, 0.0)).r - texture(noise, on - vec2(0.012, 0.0)).r,
+		texture(noise, on + vec2(0.0, 0.012)).r - texture(noise, on - vec2(0.0, 0.012)).r);
+	NORMAL = normalize(NORMAL - (VIEW_MATRIX * vec4(slope.x, 0.0, slope.y, 0.0)).xyz * 2.4);
+	ALBEDO = faded(ground, mist, top, low);
+	ROUGHNESS = 0.94;
 	SPECULAR = 0.0;
-	EMISSION = haze * mist * 0.8;
+	EMISSION = haze_at(seen, sun, low, middle, sun_color, flash) * mist;
 }

@@ -10,12 +10,10 @@ const float INSIDE = 3.0;
 void vertex() {
 	// UV: the column, and the row: the foot in front, the top of each slice, the foot behind
 	int row = int(UV.y);
-	int slice = clamp(row - 1, 0, slices);
+	int layer = clamp(row - 1, 0, LAYERS - 1);
 	float x = UV.x;
-	vec4 run = run_at(slice, column_at(x), 0);
+	vec4 run = run_at(layer, column_at(layer, x), 0);
 	float top = run.y > run.x ? run.x + INSIDE : size.y;
-	if (row == 0 || row > slices + 1) top = size.y + 60.0;
-	if (x < 1.0) x = -400.0;
-	if (x > size.x - 1.0) x = size.x + 400.0;
-	VERTEX = to_world(vec3(x, top, -float(slice) * apart - (slice == 0 ? INSIDE : 0.0)));
+	if (row == 0 || row > LAYERS) top = size.y + 60.0;
+	VERTEX = to_world(vec3(x, top, deep[layer] - (layer == 0 ? INSIDE : 0.0)));
 }

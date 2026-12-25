@@ -80,7 +80,8 @@ void fragment() {
 	// Where the eye is stopped by what is solid
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, texture(deep, SCREEN_UV).r, 1.0);
 	vec3 solid = (INV_VIEW_MATRIX * vec4(behind.xyz / behind.w, 1.0)).xyz;
-	float stops = inside(solid).z / wider + 0.05;
+	// but not by the land in front of the plane of play: the fire is told to be in that plane, and has to be seen
+	float stops = max(inside(solid).z, 0.0) / wider + 0.05;
 
 	float reach = ball * 1.22;
 	float across = reach * reach - dot(from, from);

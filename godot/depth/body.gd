@@ -1,17 +1,23 @@
 class_name Body
 extends RefCounted
-## The dirt behind the plane of play: slices that stand behind each other, each a Terrain of its own. The server tells of
-## the plane of play only, so what happens behind it is worked out here from the same changes: an explosion is a ball,
-## and digs a smaller circle the further behind a slice is. The rest is the same in every slice. It is only seen, and
-## nothing in the game is decided by it.
+## The dirt around the plane of play: slices that stand in front of it and behind it, each a Terrain of its own. The server
+## tells of the plane of play only, so what the land is like beside it is worked out here, and dug by the same changes: an
+## explosion is a ball, and digs a smaller circle the further behind a slice is. In front everything is dug through to the
+## viewer, so that nothing there hides what is played on. It is only seen, and nothing in the game is decided by it.
 ##
 ## The slices are dug by other threads, so that a large crater does not hold up a frame.
 
-const SLICES := 16
-const APART := 10
-## How much higher or lower the ground may be at the back, and how far it goes down at the edge there.
-const WAVES := 26.0
-const DROPS := 46.0
+## Where the slices are, from the viewer inwards. The plane of play, 0, is between them, and is the Terrain of the game.
+const DEEP: Array[int] = [60, 45, 30, 15, -12, -24, -36, -48, -60, -72, -84, -96, -110, -125, -145, -170, -205, -250]
+const IN_FRONT := 4
+## How many columns more there are at each side of the field, which are seen behind it.
+const BESIDE := 200
+## The land behind the last slice is only seen: how far it is told, and in how many rows and columns.
+const BEYOND := 1500.0
+const ROWS := 40
+const COLUMNS := 200
+## How far under the top of the field the eye is taken to be, see depth_field.gd.
+const FROM := 40.0
 ## Behind a crater the ground slides until it is no steeper than this, and no higher over the plane of play. So nothing is
 ## left standing there that could be taken for the ground that is played on.
 const STEP := 14.0
@@ -19,42 +25,104 @@ const STEEP := 0.45
 const SLIVER := 12
 
 var slices: Array[Terrain] = []
-## How high each column was at the start of the round, in the plane of play and then in each slice.
+## How high each column was at the start of the round, in the plane of play and in each slice.
+var level := PackedFloat32Array()
 var first: Array[PackedFloat32Array] = []
 var pictures: Array[Image] = []
+## How high the land behind the slices is.
+var beyond: Image
 var waiting: Array = []
 ## How high the plane of play is where it has been dug, for what slides behind it, and 0 far from there.
 var now := PackedFloat32Array()
 var ahead := PackedFloat32Array()
 var working: Array = []
 var task := -1
+var noise := FastNoiseLite.new()
 
 
 func _init(front: Terrain, seed: int) -> void:
-	first.append(tops(front))
-	var noise := FastNoiseLite.new()
+	level = tops(front)
 	noise.seed = seed & 0xffff
-	noise.frequency = 0.007
-	for i in SLICES:
-		var far := (i + 1.0) / SLICES
-		var slice := Terrain.new()
-		slice.height = front.height
-		slice.ceiling = front.ceiling
-		slice.burnt.resize(front.columns.size())
-		for x in front.columns.size():
-			var column := front.columns[x].duplicate()
-			var hangs := front._ceiling_of(column)
-			if column.size() > hangs:
-				# Flat behind a tank, where it stands, and then waves of its own
-				var wave := noise.get_noise_2d(x, i * 9.0) * WAVES * smoothstep(0.15, 0.7, far)
-				var drop := DROPS * pow(maxf(0.0, far - 0.55) / 0.45, 2.0)
-				column[hangs] = clampi(column[hangs] + roundi(wave + drop), column[hangs - 1] + 1 if hangs > 0 else 0, column[hangs + 1] - 1)
-			slice.columns.append(column)
-		slices.append(slice)
-		first.append(tops(slice))
-	pictures.resize(SLICES)
-	for i in SLICES:
-		_paint(i)
+	noise.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	noise.fractal_octaves = 4
+	noise.fractal_gain = 0.38
+	noise.frequency = 0.0021
+	slices.resize(DEEP.size())
+	first.resize(DEEP.size())
+	pictures.resize(DEEP.size())
+	var width := front.columns.size() + 2 * BESIDE
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(_shape.bind(front, width), DEEP.size(), -1, true))
+	var heights := PackedFloat32Array()
+	for row in ROWS:
+		var land := _land(lerpf(-DEEP[-1], BEYOND, pow(row / (ROWS - 1.0), 1.6)), width, front.height)
+		for i in COLUMNS:
+			heights.append(land[roundi(i * (width - 1) / (COLUMNS - 1.0))])
+	beyond = Image.create_from_data(COLUMNS, ROWS, false, Image.FORMAT_RF, heights.to_byte_array())
+
+
+func _shape(i: int, front: Terrain, width: int) -> void:
+	var land := _land(-DEEP[i], width, front.height)
+	var slice := Terrain.new()
+	slice.height = front.height
+	slice.ceiling = front.ceiling
+	slice.burnt.resize(width)
+	for x in width:
+		var column := front.columns[clampi(x - BESIDE, 0, front.columns.size() - 1)].duplicate()
+		var hangs := front._ceiling_of(column)
+		if column.size() > hangs:
+			column[hangs] = clampi(roundi(land[x]), column[hangs - 1] + 1 if hangs > 0 else 0, column[hangs + 1] - 1)
+		elif DEEP[i] < 0 and land[x] < front.height - 2:
+			column.append_array([roundi(land[x]), front.height])
+		slice.columns.append(column)
+	slices[i] = slice
+	first[i] = tops(slice)
+	_paint(i)
+
+
+## How high the land is so far behind the plane of play. It goes on from the ground there, but the further it is the more it
+## is a land of its own: what is steep in the plane of play wears down to slopes, and ridges and valleys rise from it.
+func _land(behind: float, width: int, height: int) -> PackedFloat32Array:
+	var land := PackedFloat32Array()
+	land.resize(width)
+	for x in width:
+		land[x] = level[clampi(x - BESIDE, 0, level.size() - 1)]
+	if behind < 0.0:
+		# In front it slopes down to the viewer and is narrower than in the plane of play, which it must not hide
+		var reach := ceili(-behind * 0.45)
+		var lower := land.duplicate()
+		for x in width:
+			for dx in range(-reach, reach + 1, 3):
+				lower[x] = maxf(lower[x], land[clampi(x + dx, 0, width - 1)])
+			lower[x] = minf(lower[x] - behind * (0.10 + 0.10 * noise.get_noise_2d(x * 2.5, behind)), height)
+		return lower
+	for i in 3:
+		land = _worn(land, int(behind * 0.22))
+	var high := 0.36 * clampf(behind - 18.0, 0.0, 300.0)
+	var own := smoothstep(40.0, 900.0, behind)
+	# The eye is high, and would see level ground rise to the horizon: so the land goes down, and the sky stays open
+	var lowest := FROM + (height * 0.98 - FROM) * (1500.0 + behind) / 1500.0
+	for x in width:
+		var ridge := noise.get_noise_2d(x, behind * 1.25)
+		land[x] = maxf(lerpf(land[x], lowest, own) - ridge * high, 40.0)
+		if behind <= -DEEP[-1]:
+			land[x] = minf(land[x], height - 4.0)
+	return land
+
+
+## The mean of each place and those beside it.
+static func _worn(land: PackedFloat32Array, reach: int) -> PackedFloat32Array:
+	if reach < 1:
+		return land
+	var last := land.size() - 1
+	var made := PackedFloat32Array()
+	made.resize(land.size())
+	var sum := 0.0
+	for x in range(-reach, reach + 1):
+		sum += land[clampi(x, 0, last)]
+	for x in land.size():
+		made[x] = sum / (2 * reach + 1)
+		sum += land[mini(x + reach + 1, last)] - land[maxi(x - reach, 0)]
+	return made
 
 
 static func tops(terrain: Terrain) -> PackedFloat32Array:
@@ -64,14 +132,19 @@ static func tops(terrain: Terrain) -> PackedFloat32Array:
 	return found
 
 
-## A change as it is in a slice that is so far behind, or nothing when it does not come that far.
-static func behind(change: Dictionary, far: int) -> Dictionary:
+## A change as it is in a slice at such a depth, or nothing when it does not come that far.
+static func at_depth(change: Dictionary, z: int) -> Dictionary:
 	match change.op:
 		"carve", "fill":
 			var r := int(change.r)
-			if r <= far:
+			if z > 0 and change.op == "carve":
+				# A little more than in the plane of play, whose edge is to be seen
+				return {"op": "carve", "x": change.x + BESIDE, "y": change.y, "r": r + z / 15}
+			if r <= absi(z):
 				return {}
-			return {"op": change.op, "x": change.x, "y": change.y, "r": floori(sqrt(r * r - far * far))}
+			return {"op": change.op, "x": change.x + BESIDE, "y": change.y, "r": floori(sqrt(r * r - z * z))}
+		"pour":
+			return {"op": "pour", "x": change.x + BESIDE, "amount": change.amount}
 		"scorch":
 			# What is burnt is told by the plane of play for all of them
 			return {}
@@ -91,7 +164,7 @@ func change(changes: Array, front: Terrain) -> void:
 		ahead.append(top)
 	# The sides of a crater slide as well, no steeper than a pixel for a pixel
 	for x in ahead.size():
-		if ahead[x] <= first[0][x]:
+		if ahead[x] <= level[x]:
 			ahead[x] = 0.0
 	for x in range(1, ahead.size()):
 		ahead[x] = maxf(ahead[x], ahead[x - 1] - 1.0)
@@ -106,31 +179,32 @@ func _begin() -> void:
 	working = waiting
 	waiting = []
 	now = ahead
-	task = WorkerThreadPool.add_group_task(_dig, SLICES, -1, true)
+	task = WorkerThreadPool.add_group_task(_dig, DEEP.size(), -1, true)
 
 
 func _dig(i: int) -> void:
 	slices[i].falling.clear()
 	for each in working:
-		var here := behind(each, (i + 1) * APART)
+		var here := at_depth(each, DEEP[i])
 		if not here.is_empty():
 			slices[i].apply(here)
-	_slide(i)
+	if DEEP[i] < 0:
+		_slide(i)
 	_paint(i)
 
 
 func _slide(i: int) -> void:
 	var slice := slices[i]
-	var high := STEP + STEEP * (i + 1) * APART
-	for x in slice.columns.size():
-		var limit := int(now[x] - high)
+	var high := STEP - STEEP * DEEP[i]
+	for x in range(BESIDE, BESIDE + now.size()):
+		var limit := int(now[x - BESIDE] - high)
 		var from := slice._ceiling_of(slice.columns[x])
 		if slice.columns[x].size() > from and slice.columns[x][from] < limit and not slice.falling.has(x):
 			slice.columns[x] = slice.columns[x].slice(0, from) + Terrain._cut(slice.columns[x].slice(from), 0, limit)
 
 
 func _paint(i: int) -> void:
-	pictures[i] = picture(slices[i], first[i + 1])
+	pictures[i] = picture(slices[i], first[i])
 
 
 ## Whether the slices have changed since the last time.
