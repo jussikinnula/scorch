@@ -26,7 +26,7 @@ import ContactControl from "../components/ContactControl";
 import GuidanceControl from "../components/GuidanceControl";
 import FullScreenButton from "../components/FullScreenButton";
 import LeaveButton from "../components/LeaveButton";
-import PauseButton, { Pause } from "../components/PauseButton";
+import PauseButton, { Pause, ResultPause } from "../components/PauseButton";
 import MoveControl from "../components/MoveControl";
 import PlayerList from "../components/PlayerList";
 import SayControl, { SayButton } from "../components/SayControl";
@@ -1012,7 +1012,7 @@ export default function Controller({
               players={muting && state ? { list: state.players, ...muting } : undefined}
               opener={openMenu}
             />
-            {pause && <PauseButton {...pause} />}
+            {pause && <PauseButton {...pause} onResult={result !== null && plate !== null} />}
             <LeaveButton compact onLeave={leave} />
             <FullScreenButton />
             <SoundControls compact />
@@ -1057,12 +1057,17 @@ export default function Controller({
           )}
           {result && plate !== null && (
             <div className="online__result" role="alert">
-              <p>
-                {roundResult(result)}{" "}
-                {state.round < state.settings.rounds
-                  ? "The next round starts in a moment."
-                  : "That was the last round."}
-              </p>
+              <div className="online__told">
+                <p>
+                  {roundResult(result)}{" "}
+                  {pause?.paused
+                    ? "The game is paused."
+                    : state.round < state.settings.rounds
+                      ? "The next round starts in a moment."
+                      : "That was the last round."}
+                </p>
+                {pause && <ResultPause {...pause} />}
+              </div>
               <Standings
                 players={state.players}
                 scoring={scoring}
