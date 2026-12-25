@@ -3,11 +3,13 @@ import React, { FormEvent, useRef, useState } from "react";
 import { JOIN_CODE_LENGTH, parseJoinCode } from "../../shared/protocol";
 import { Api } from "../hooks/useApiConnection";
 import { navigate, pageUrl, privacyUrl, toHash } from "../routes";
+import { LINKED_PAGES } from "../pages/site";
 import AdBanner from "../components/AdBanner";
 import LogoArt from "../components/LogoArt";
 import { hasPrivacyChoices, showPrivacyChoices } from "../ads/ads";
 import { loadLastHost, loadLastPlayer } from "../session";
 import { VERSION } from "../changelog";
+import { isDesktop } from "../desktop";
 import { FineEmblem } from "../components/TeamMark";
 import FrontPicture from "../components/FrontPicture";
 import CodeInput, { emptyCode } from "../components/CodeInput";
@@ -166,6 +168,12 @@ export default function Home({ api }: Props) {
           {" · "}
           <a href={pageUrl("history")}>History</a>
           {" · "}
+          {!isDesktop() && LINKED_PAGES.some((page) => page.path === "download") && (
+            <>
+              <a href={pageUrl("download")}>For Windows and Mac</a>
+              {" · "}
+            </>
+          )}
           <a href={privacyUrl()}>Privacy</a>
           {hasPrivacyChoices() && (
             <>

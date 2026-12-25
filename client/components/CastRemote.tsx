@@ -4,7 +4,7 @@ import { MIN_PLAYERS, RoomState } from "../../shared/protocol";
 import { teamsInPlay } from "../../shared/teams";
 import type { CastCommand } from "../cast";
 import { formatCode } from "../code";
-import { toUrl } from "../routes";
+import { siteHost, toUrl } from "../routes";
 import AgainJoin from "./AgainJoin";
 import AgainStatus from "./AgainStatus";
 import { CastIcon } from "./Icons";
@@ -121,7 +121,7 @@ export default function CastRemote({ state, token, connected, problem, onCommand
           <div className="screen__join">
             <QrCode value={joinUrl} label="QR code for joining the game" />
             <p className="screen__code">
-              Join at {new URL(document.baseURI).host} with the code <strong>{formatCode(token)}</strong>
+              Join at {siteHost()} with the code <strong>{formatCode(token)}</strong>
             </p>
           </div>
         )}

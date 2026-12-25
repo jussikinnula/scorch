@@ -1,3 +1,6 @@
+import { isDesktop } from "./desktop";
+import { SITE } from "./pages/site";
+
 /**
  * The views of the app. The frontend is a static site in GitHub Pages, which cannot serve the same
  * page for every path, so the view is in the hash of the address, e.g. https://.../#/join/abc123.
@@ -83,9 +86,21 @@ export function toHash(route: Route): string {
   return `#/${route.view}/${route.view === "join" || route.view === "watch" ? route.token : route.room}`;
 }
 
+/**
+ * The address of the site, for what leads to it from outside the page: a QR code, the link of a game. In the
+ * application (client/desktop.ts) the page has an address that nobody else can open, so it is that of production.
+ */
+const siteBase = () => (isDesktop() ? SITE : document.baseURI);
+
+/** The whole address of a path of the site, e.g. "privacy/". */
+export const siteUrl = (path: string) => new URL(path, siteBase()).toString();
+
+/** The name of the site, as a player types it to join with a code, e.g. scorch.mobile. */
+export const siteHost = () => new URL(siteBase()).host;
+
 /** The whole address of a route of this site, e.g. for a QR code. */
 export function toUrl(route: Route): string {
-  const url = new URL(document.baseURI);
+  const url = new URL(siteBase());
   url.search = "";
   url.hash = toHash(route);
   return url.toString();
@@ -93,7 +108,7 @@ export function toUrl(route: Route): string {
 
 /** The address of the privacy policy, a page of its own beside the game (client/privacy/index.html). */
 export function privacyUrl(): string {
-  return new URL("privacy/", document.baseURI).toString();
+  return siteUrl("privacy/");
 }
 
 /**
@@ -101,7 +116,7 @@ export function privacyUrl(): string {
  * as the privacy policy is.
  */
 export function pageUrl(path: string): string {
-  return new URL(`${path}/`, document.baseURI).toString();
+  return siteUrl(`${path}/`);
 }
 
 /** Goes to a route. With replace, the new address takes the place of the current one in the history of the browser. */

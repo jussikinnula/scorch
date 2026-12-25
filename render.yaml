@@ -16,9 +16,10 @@ services:
     startCommand: npm start
     healthCheckPath: /health
     envVars:
-      # The addresses that are allowed to use the API, separated with commas
+      # The addresses that are allowed to use the API, separated with commas. The last one is that of the page in the
+      # application for Windows and Mac (desktop/files.mjs).
       - key: ALLOWED_ORIGINS
-        value: https://scorch.mobile,https://previews.scorch.mobile
+        value: https://scorch.mobile,https://previews.scorch.mobile,scorch://app
       # Render is a proxy in front of the server: the address of a client is in the header it writes.
       # The limits of rooms and connections per address go by it.
       - key: TRUST_PROXY

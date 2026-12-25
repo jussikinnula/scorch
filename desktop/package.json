@@ -1,0 +1,22 @@
+{
+  "name": "scorch-desktop",
+  "productName": "SCORCH",
+  "description": "An artillery game between friends, after Scorched Earth.",
+  "author": "Jussi Kinnula",
+  "license": "MIT",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "start": "electron .",
+    "package": "electron-builder --config builder.mjs --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}

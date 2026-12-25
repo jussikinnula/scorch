@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import type { RoomState } from "../shared/protocol";
+import { isDesktop } from "./desktop";
 import type { SoundSettings } from "./sound/sound";
 import type { Theme } from "./theme";
 
@@ -90,11 +91,13 @@ const parse = <T extends { type: string }>(event: Event): Partial<T> | null => {
 /**
  * Whether this browser can cast the page. Only a secure page can (HTTPS or localhost). Chrome on Android has the
  * Presentation API too, but casts only apps registered with Google there, never a page (see issue 248): it would
- * only say that no Cast device was found, so it has no Cast button.
+ * only say that no Cast device was found, so it has no Cast button. The application (client/desktop.ts) has the API
+ * of Chromium without the part of Chrome that casts.
  */
 export function canCast() {
   return (
     typeof window !== "undefined" &&
+    !isDesktop() &&
     window.isSecureContext &&
     "PresentationRequest" in window &&
     !/Android/i.test(navigator.userAgent)

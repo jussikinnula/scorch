@@ -9,7 +9,7 @@ import { formatMoney } from "../money";
 import { parseChangelog } from "../releases";
 import { pageUrl } from "../routes";
 import { arsenalOf, PageOptions, releasesOf, renderPage } from "./render";
-import { addressOf, OTHER_PATHS, PAGES, SITE, sitemap } from "./site";
+import { addressOf, LINKED_PAGES, OTHER_PATHS, PAGES, SITE, sitemap } from "./site";
 
 // The tests are run from the root of the repository
 const CLIENT = resolve(process.cwd(), "client");
@@ -64,9 +64,9 @@ describe("the pages of text beside the game", () => {
     expect(html).not.toContain("<!--page:");
     const built = parse(html);
     const links = [...built.querySelectorAll(".site nav a")];
-    expect(links.map((link) => link.getAttribute("href"))).toEqual(PAGES.map((each) => `../${each.path}/`));
-    expect(links.filter((link) => link.getAttribute("aria-current") === "page")).toHaveLength(1);
-    expect(built.querySelector(".site nav a[aria-current]")?.getAttribute("href")).toBe(`../${path}/`);
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(LINKED_PAGES.map((each) => `../${each.path}/`));
+    const current = links.filter((link) => link.hasAttribute("aria-current")).map((link) => link.getAttribute("href"));
+    expect(current).toEqual(LINKED_PAGES.some((each) => each.path === path) ? [`../${path}/`] : []);
     expect(built.querySelector(".site__play")?.getAttribute("href")).toBe("../");
     expect(built.querySelector('.site-foot a[href="../privacy/"]')).not.toBeNull();
   });
@@ -158,10 +158,10 @@ describe("the pages of text beside the game", () => {
   it("is listed in the sitemap, which robots.txt points to", () => {
     const map = sitemap("2026-12-04");
     const addresses = [...map.matchAll(/<loc>(.*)<\/loc>/g)].map((match) => match[1]);
-    expect(addresses).toEqual([SITE, ...PAGES.map((each) => `${SITE}${each.path}/`), `${SITE}privacy/`]);
+    expect(addresses).toEqual([SITE, ...LINKED_PAGES.map((each) => `${SITE}${each.path}/`), `${SITE}privacy/`]);
     expect(map.match(/<lastmod>2026-12-04<\/lastmod>/g)).toHaveLength(addresses.length);
     // What the sitemap lists is there
-    for (const path of [...OTHER_PATHS, ...PAGES.map((each) => each.path)]) {
+    for (const path of [...OTHER_PATHS, ...LINKED_PAGES.map((each) => each.path)]) {
       expect(existsSync(resolve(CLIENT, path, "index.html")), path).toBe(true);
       expect(addresses).toContain(addressOf(path));
     }
@@ -183,8 +183,21 @@ describe("the pages of text beside the game", () => {
     expect(front.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe(SITE);
     const without = parse(front.querySelector("noscript")!.innerHTML);
     expect([...without.querySelectorAll("a")].map((link) => link.getAttribute("href"))).toEqual([
-      ...PAGES.map((each) => `./${each.path}/`),
+      ...LINKED_PAGES.map((each) => `./${each.path}/`),
       "./privacy/"
     ]);
+  });
+
+  it("does not tell of a hidden page, which search engines are asked to leave out", () => {
+    const hidden = { path: "history", name: "History", hidden: true };
+    const robots = (each: typeof hidden) =>
+      parse(renderPage(source("history"), each, PLAIN))
+        .querySelector('meta[name="robots"]')
+        ?.getAttribute("content");
+    expect(robots(hidden)).toBe("noindex");
+    expect(robots({ ...hidden, hidden: false })).toBeUndefined();
+    // The application for Windows and Mac is being tried: its page is only for those who are given its address
+    expect(LINKED_PAGES.map((each) => each.path)).not.toContain("download");
+    expect(sitemap("2026-12-04")).not.toContain("download");
   });
 });
