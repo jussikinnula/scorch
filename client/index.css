@@ -4663,6 +4663,12 @@ select option,
   margin-top: 0;
 }
 
+/* The pause of single player, beside Ready */
+.shop__foot > .pause {
+  flex: none;
+  width: 3.25rem;
+}
+
 /* The parachutes: deployed or passive, and the safety threshold, beside how many there are */
 .gear__chutes,
 .gear__threshold {
@@ -4967,6 +4973,11 @@ select option,
     margin: 0;
   }
 
+  /* Single player has a seventh, the pause */
+  .controller.online .bar__tools:has(> .pause) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
   .controller.online .bar__tools .sound {
     display: contents;
   }
@@ -4984,6 +4995,10 @@ select option,
   @container (min-width: 14.5rem) {
     .controller.online .bar__tools {
       grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    .controller.online .bar__tools:has(> .pause) {
+      grid-template-columns: repeat(7, minmax(0, 1fr));
     }
 
     /* And the name and the turn fit one row */
@@ -5747,6 +5762,14 @@ select option,
   .view.controller:has(.shop) .shop__foot .shop__ready {
     flex: none;
     min-height: 2.75rem;
+  }
+
+  .view.controller:has(.shop) .shop__foot:has(> .pause) {
+    flex-direction: row;
+  }
+
+  .view.controller:has(.shop) .shop__foot:has(> .pause) .shop__ready {
+    flex: 1;
   }
 }
 
