@@ -892,6 +892,27 @@ describe("the layout of the pages", () => {
   });
 });
 
+describe("the front page on a computer", () => {
+  // Measured in a browser: the page is about 52rem tall, and about 40rem with the menu in two columns
+  const LOW = "(min-width: 900px) and (min-height: 501px) and (max-height: 800px)";
+
+  it("is sized by the height of the window too, so that Join with a code is in sight without scrolling", () => {
+    for (const width of [900, 1600, 2400]) {
+      const size = ruleIn(`@media (min-width: ${width}px) and (min-height: 501px)`, ":root:has(.home)");
+      const [, vh] = /font-size: min\(.*, ([\d.]+)vh\);/.exec(size)!;
+      expect(52 * Number(vh), `${width}`).toBeLessThanOrEqual(100);
+    }
+    const [, vh] = /font-size: max\(14px, min\(20px, ([\d.]+)vh\)\);/.exec(
+      ruleIn(`@media ${LOW}`, ":root:has(.home)")
+    )!;
+    expect(40 * Number(vh)).toBeLessThanOrEqual(100);
+  });
+
+  it("has its menu in two columns in a low window, as on a phone held sideways", () => {
+    expect(ruleIn(`@media ${LOW}`, ".home__menu")).toMatch(/grid-template-columns: 1fr 1fr;/);
+  });
+});
+
 describe("the bar of a round on a wide window (#471)", () => {
   const WIDE = "@media (min-width: 900px) and (min-height: 501px)";
 

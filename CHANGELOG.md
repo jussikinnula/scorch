@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.155.18 – 2026-12-25
+
+### Fixed
+
+- The whole front page fits on the screen of a computer, so Join with a code is in sight without scrolling. In a low window the menu is in two columns.
+
 ## 0.155.17 – 2026-12-25
 
 ### Changed
