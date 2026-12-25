@@ -75,6 +75,13 @@ export const PauseIcon = () => (
   </Icon>
 );
 
+/** A triangle to the right: the paused game goes on. */
+export const ContinueIcon = () => (
+  <Icon>
+    <path d="M4 1.5l10 6.5-10 6.5z" fill="currentColor" />
+  </Icon>
+);
+
 /** A door with an arrow out of it. */
 export const LeaveIcon = () => (
   <Icon>

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   defaultSettings,
   FieldState,
+  ROUND_PAUSE,
   RoomSettings,
   RoomState,
   ServerMessage,
@@ -770,6 +771,29 @@ describe("the pause of a single player match", () => {
       expect(state()?.turn?.player).toBe(0);
       await vi.advanceTimersByTimeAsync(200);
       expect(state()?.turn?.player).toBe(1);
+    } finally {
+      match.close();
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the result of a round for as long as it lasts, and then what was left of its time", async () => {
+    const { match, state, messages } = await start("live");
+    try {
+      match.api.send({ type: "massKill" });
+      for (let i = 0; i < 200 && !messages.some(({ type }) => type === "roundOver"); i++)
+        await vi.advanceTimersByTimeAsync(100);
+      expect(messages.some(({ type }) => type === "roundOver")).toBe(true);
+      await vi.advanceTimersByTimeAsync(1000);
+      match.pause(true);
+      await vi.advanceTimersByTimeAsync(ROUND_PAUSE * 10);
+      expect(state()?.phase).toBe("playing");
+
+      match.pause(false);
+      await vi.advanceTimersByTimeAsync(ROUND_PAUSE - 1200);
+      expect(state()?.phase).toBe("playing");
+      await vi.advanceTimersByTimeAsync(300);
+      expect(state()?.phase).toBe("finished");
     } finally {
       match.close();
       vi.useRealTimers();
