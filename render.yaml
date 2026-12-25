@@ -16,10 +16,10 @@ services:
     startCommand: npm start
     healthCheckPath: /health
     envVars:
-      # The addresses that are allowed to use the API, separated with commas. The last one is that of the page in the
-      # application for Windows and Mac (desktop/files.mjs).
+      # The addresses that are allowed to use the API, separated with commas. The last two are that of the page in the
+      # application for Windows and Mac (desktop/files.mjs), and the name that the native game being made in Godot gives.
       - key: ALLOWED_ORIGINS
-        value: https://scorch.mobile,https://previews.scorch.mobile,scorch://app
+        value: https://scorch.mobile,https://previews.scorch.mobile,scorch://app,scorch://game
       # Render is a proxy in front of the server: the address of a client is in the header it writes.
       # The limits of rooms and connections per address go by it.
       - key: TRUST_PROXY
