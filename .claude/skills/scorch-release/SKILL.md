@@ -16,6 +16,17 @@ Last, when the turn of the branch to be merged has come. When several pull reque
 1. Bring the branch up to date with `main` first (Jussi does the git part; ask him if it is not).
 2. Read the version of `main`: `git show origin/main:package.json | grep '"version"'`. The new version is counted from that, not from what the branch has.
 
+### A small fix: ask about a bundle first
+
+Every merge to `main` releases the application for Windows and Mac, so a small fix (a patch) does not get a version right away. See "Small fixes are bundled" in `AGENTS.md`.
+
+1. Look for an open bundle: `gh pr list --base main --json number,title,headRefName`, a branch named `release/<version>`.
+2. **There is one:** the fix goes into it. Make `release/<version>` the base of its pull request (`gh pr edit <number> --base release/<version>`), leave the version and the changelog alone, put the line for the changelog in the description, and stop here.
+3. **There is none:** ask Jussi, in Finnish, whether to make a target branch and a pull request for the next version, where the fixes are collected, or to release this fix alone. The choice is Jussi's.
+4. **Jussi wants a bundle:** make `release/<next version>` from `origin/main`, open its pull request to `main`, and point the fix at it.
+
+The rest of this skill is for a change that is released alone, and for the bundle itself when Jussi says that it is full. Then the bundle gets one release with the lines of all its fixes, and its description the `Closes #…` lines of them.
+
 ## 1. Find out what changed
 
 - On the device (read-only git): `git log --oneline origin/main..HEAD` and `git diff --stat origin/main`, plus the uncommitted changes of the batch in hand.
