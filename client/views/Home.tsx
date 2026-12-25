@@ -2,7 +2,7 @@ import React, { FormEvent, useRef, useState } from "react";
 
 import { JOIN_CODE_LENGTH, parseJoinCode } from "../../shared/protocol";
 import { Api } from "../hooks/useApiConnection";
-import { navigate, pageUrl, privacyUrl, toHash } from "../routes";
+import { navigate, pageUrl, textHref, toHash } from "../routes";
 import { LINKED_PAGES } from "../pages/site";
 import AdBanner from "../components/AdBanner";
 import LogoArt from "../components/LogoArt";
@@ -163,10 +163,11 @@ export default function Home({ api }: Props) {
         <p className="home__version">
           <a href={toHash({ view: "changelog" })}>Version {VERSION}</a>
           {" · "}
-          {/* The pages of text beside the game: real links, so that a search engine finds them from here */}
-          <a href={pageUrl("how-to-play")}>How to play</a>
+          {/* The pages of text beside the game: real links, so that a search engine finds them from here. In the
+              application they are views of its own */}
+          <a href={textHref("how-to-play")}>How to play</a>
           {" · "}
-          <a href={pageUrl("history")}>History</a>
+          <a href={textHref("history")}>History</a>
           {" · "}
           {!isDesktop() && LINKED_PAGES.some((page) => page.path === "download") && (
             <>
@@ -174,7 +175,7 @@ export default function Home({ api }: Props) {
               {" · "}
             </>
           )}
-          <a href={privacyUrl()}>Privacy</a>
+          <a href={textHref("privacy")}>Privacy</a>
           {hasPrivacyChoices() && (
             <>
               {" · "}

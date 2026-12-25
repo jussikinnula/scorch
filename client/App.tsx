@@ -16,7 +16,7 @@ import DesktopUpdate from "./components/DesktopUpdate";
 import { useFullScreenChoice } from "./fullScreen";
 import { usePageTop } from "./hooks/usePageTop";
 import { useRoute } from "./hooks/useRoute";
-import { privacyUrl } from "./routes";
+import { isTextView, pageUrl } from "./routes";
 import { useThemeOnPage } from "./theme";
 import { useMusic } from "./sound/sound";
 import Controller from "./views/Controller";
@@ -35,6 +35,7 @@ import Watch from "./views/Watch";
 
 const Solo = lazy(() => import("./views/Solo"));
 const Tutorial = lazy(() => import("./views/Tutorial"));
+const TextPage = lazy(() => import("./views/TextPage"));
 
 interface Props {
   /** The address of the backend. The default is the one given in the build. */
@@ -61,9 +62,10 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
   const route = useRoute();
   const main = useRef<HTMLElement>(null);
   usePageTop(route, main);
-  // The privacy policy is a page of its own (client/privacy): an old link to it in the hash leads there
+  // The pages of text are pages of their own on the site: a link to one in the hash leads there. The application has
+  // no other pages, so there they are views
   useEffect(() => {
-    if (route.view === "privacy") window.location.replace(privacyUrl());
+    if (isTextView(route.view) && !isDesktop()) window.location.replace(pageUrl(route.view));
   }, [route.view]);
   // A page view for each view, without the code of a room (client/analytics.ts)
   useEffect(() => trackPage(route), [route.view]);
@@ -79,11 +81,15 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
     route.view === "hotseat" ||
     route.view === "changelog" ||
     route.view === "reference" ||
-    route.view === "settings";
+    route.view === "settings" ||
+    isTextView(route.view);
   useMusic(outside ? "title" : null, outside || route.view === "join");
 
   return (
-    <div ref={root} className={`app app--${route.view}`}>
+    <div
+      ref={root}
+      className={`app app--${route.view}${isDesktop() ? " app--desktop" : ""}${outside ? " app--menu" : ""}`}
+    >
       <header className="app__header">
         <h1 className="app__title">
           {/* The name is a drawing: its text is the name of the drawing, which is also the name of the link */}
@@ -139,6 +145,11 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         )}
         {route.view === "home" && <Home api={api} />}
         {route.view === "changelog" && <Changelog />}
+        {isTextView(route.view) && isDesktop() && (
+          <Suspense fallback={<p role="status">Loading the page…</p>}>
+            <TextPage view={route.view} />
+          </Suspense>
+        )}
         {route.view === "reference" && <Reference item={route.item} />}
         {route.view === "settings" && <Settings />}
         {route.view === "symbols" && <Symbols />}

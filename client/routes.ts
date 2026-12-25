@@ -1,6 +1,13 @@
 import { isDesktop } from "./desktop";
 import { SITE } from "./pages/site";
 
+/** The pages of text that the application for Windows and Mac shows as views of its own (client/pages/inApp.ts). */
+export const TEXT_VIEWS = ["how-to-play", "history", "privacy"] as const;
+export type TextView = (typeof TEXT_VIEWS)[number];
+
+/** Whether a view is a page of text. */
+export const isTextView = (view: string): view is TextView => (TEXT_VIEWS as readonly string[]).includes(view);
+
 /**
  * The views of the app. The frontend is a static site in GitHub Pages, which cannot serve the same
  * page for every path, so the view is in the hash of the address, e.g. https://.../#/join/abc123.
@@ -18,8 +25,8 @@ export type Route =
   | { view: "reference"; item?: string }
   /** The settings of this device, from the front page: the same as in the System menu of a game (issue 427). */
   | { view: "settings" }
-  /** Leads to the privacy policy, which is a page of its own (privacyUrl). */
-  | { view: "privacy" }
+  /** The pages of text of the site: views of the application only. In a browser they lead to the pages themselves. */
+  | { view: TextView }
   /** A trial of the icons of the weapons without pixels, beside the pixels (issue 145). Not linked from anywhere. */
   | { view: "symbols" }
   /** The lobby of the online games: the public games that wait for players, and the way to a new one. */
@@ -51,7 +58,7 @@ export function parseRoute(hash: string): Route {
   if (view === "tutorial" && !id && rest.length === 0) return { view: "tutorial" };
   if (view === "changelog" && !id && rest.length === 0) return { view: "changelog" };
   if (view === "settings" && !id && rest.length === 0) return { view: "settings" };
-  if (view === "privacy" && !id && rest.length === 0) return { view: "privacy" };
+  if (isTextView(view) && !id && rest.length === 0) return { view };
   if (view === "reference" && rest.length === 0) {
     if (!id) return { view: "reference" };
     if (ID.test(id)) return { view: "reference", item: id };
@@ -77,12 +84,12 @@ export function toHash(route: Route): string {
   if (route.view === "tutorial") return "#/tutorial";
   if (route.view === "changelog") return "#/changelog";
   if (route.view === "settings") return "#/settings";
-  if (route.view === "privacy") return "#/privacy";
   if (route.view === "reference") return route.item ? `#/reference/${route.item}` : "#/reference";
   if (route.view === "symbols") return "#/symbols";
   if (route.view === "online") return "#/online";
   if (route.view === "new") return "#/online/new";
   if (route.view === "hotseat") return "#/hotseat";
+  if (!("room" in route || "token" in route)) return `#/${route.view}`;
   return `#/${route.view}/${route.view === "join" || route.view === "watch" ? route.token : route.room}`;
 }
 
@@ -118,6 +125,9 @@ export function privacyUrl(): string {
 export function pageUrl(path: string): string {
   return siteUrl(`${path}/`);
 }
+
+/** Where a link to a page of text leads: to the page of the site, or in the application to its own view of it. */
+export const textHref = (view: TextView) => (isDesktop() ? toHash({ view }) : pageUrl(view));
 
 /** Goes to a route. With replace, the new address takes the place of the current one in the history of the browser. */
 export function navigate(route: Route, replace = false) {

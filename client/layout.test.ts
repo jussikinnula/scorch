@@ -911,6 +911,22 @@ describe("the front page on a computer", () => {
   it("has its menu in two columns in a low window, as on a phone held sideways", () => {
     expect(ruleIn(`@media ${LOW}`, ".home__menu")).toMatch(/grid-template-columns: 1fr 1fr;/);
   });
+
+  it("has the two columns equally high, with entries of one height in each", () => {
+    expect(ruleIn(`@media ${LOW}`, ".home__menu")).toMatch(/align-items: stretch;/);
+    expect(ruleIn(`@media ${LOW}`, ".home__group")).toMatch(/grid-auto-rows: 1fr;/);
+  });
+});
+
+describe("the top of the pages in the application for Windows and Mac", () => {
+  const MENU = ".app--desktop:is(.app--menu, :has(.setup__start), :has(.view.tutorial))";
+
+  it("leaves the switches of the sound to Settings, and has Full screen in the bottom right corner", () => {
+    expect(rule(`${MENU} .app__sound`)).toMatch(/display: none;/);
+    const full = ruleIn("@media (min-width: 900px) and (min-height: 501px)", `${MENU} .app__full`);
+    expect(full).toMatch(/position: fixed;/);
+    expect(full).toMatch(/right: [\d.]+rem;\s*bottom: [\d.]+rem;/);
+  });
 });
 
 describe("the bar of a round on a wide window (#471)", () => {
