@@ -79,7 +79,10 @@ export default function SetupPresets({ setup, defaults, chosen, onChoose, apply 
     if (event.key === "Enter") {
       event.preventDefault();
       confirm();
-    } else if (event.key === "Escape") setAsking(null);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      setAsking(null);
+    }
   };
 
   const names = presets.map(label);

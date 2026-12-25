@@ -25,6 +25,8 @@ export function keptOf<Key, Value>(most: number) {
       of.set(key, value);
       while (of.size > most) of.delete(of.keys().next().value as Key);
     },
+    /** Lets go of everything. */
+    clear: () => of.clear(),
     get size() {
       return of.size;
     }

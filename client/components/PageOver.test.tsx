@@ -61,7 +61,8 @@ describe("a page of the main menu", () => {
     fireEvent.click(screen.getByRole("dialog"));
     expect(window.location.hash).toBe("#/");
     await go("#/settings");
-    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    // It took the key, which then does not leave the whole screen too (client/fullScreen.ts)
+    expect(fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })).toBe(false);
     expect(window.location.hash).toBe("#/");
     await go("#/");
     expect(screen.queryByRole("dialog")).toBeNull();

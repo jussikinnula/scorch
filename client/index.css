@@ -3264,6 +3264,10 @@ input::placeholder {
   --text: var(--ink);
   --dim: var(--ink-dim);
   width: min(30rem, 100%);
+  /* Never higher than the window: then it scrolls inside itself, so that its top and its answers are in reach */
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 1.5rem;
   border: 2px solid;
   border-color: var(--metal-light) var(--metal-dark) var(--metal-dark) var(--metal-light);
@@ -4748,8 +4752,9 @@ select option,
   }
 }
 
-/* Where a plate scrolls inside itself, the way out of a list stays at its lower edge, in sight (#367) */
-@media (max-width: 600px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) {
+/* Where a plate scrolls inside itself, the way out of a list stays at its lower edge, in sight (#367). The System menu does in
+   any window lower than it */
+@media (max-width: 600px) and (orientation: portrait), (max-height: 730px) {
   .ask__plate:has(> .gear__list) {
     padding-bottom: 0;
     scroll-padding-bottom: 4.5rem;

@@ -1,3 +1,4 @@
+import { onPicturesLost } from "./lostPictures";
 import { TankType } from "../shared/protocol";
 import { TANK_HEIGHT, TANK_WIDTHS, TURRET_LENGTH } from "../shared/sim/field";
 import { barrelAngle, MIDDLE_BARREL, SIDE_BARRELS } from "../shared/sim/shots";
@@ -1057,6 +1058,7 @@ export const linear = (color: string) => [1, 3, 5].map((at) => toLinear(parseInt
 const KEPT = 160;
 const litTanks = keptOf<string, Lit>(KEPT);
 const painted = keptOf<string, HTMLCanvasElement>(KEPT);
+onPicturesLost(() => painted.clear());
 
 /**
  * How many tanks may still be shaped and lit in a frame. The field gives one to each of its frames, so that the first

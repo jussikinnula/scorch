@@ -4,6 +4,7 @@
  * same. It is only drawn: nothing in the game changes. Some Stars rounds have one, of one of two looks chosen among
  * eight tried on a page of their own (PR 291).
  */
+import { onPicturesLost } from "../lostPictures";
 import type { FieldState } from "../../shared/protocol";
 import type { Terrain } from "../../shared/sim/terrain";
 import { Layout, openSky } from "./Field";
@@ -160,6 +161,7 @@ export function bandColor(colors: AuroraColor[], up: number, down = 0): [number,
 
 /** A column of a band, drawn once for each set of colours: from its faint top to its bright base, and soft under it. */
 const strips = new Map<AuroraColor[], HTMLCanvasElement>();
+onPicturesLost(() => strips.clear());
 function strip(colors: AuroraColor[]) {
   let made = strips.get(colors);
   if (!made) {
@@ -213,6 +215,7 @@ export function columnLight(look: Aurora, band: AuroraBand, x: number, t: number
 let canvas: HTMLCanvasElement | null = null;
 /** What the small picture shows now: the aurora of which round, at which step of the clock. */
 let painted = "";
+onPicturesLost(() => (painted = ""));
 
 /**
  * How often the small picture of the aurora is painted anew, in milliseconds. An aurora drifts and pulses over

@@ -6,6 +6,7 @@
  * how far the wind has blown since (SkyWindFollow) put it, so a screen that sees the same explosions in the same wind
  * sees the same smoke.
  */
+import { onPicturesLost } from "../lostPictures";
 import type { ExplosionScale, FieldState, Sky } from "../../shared/protocol";
 import { ballTime, blastKind, Explosion, hash } from "./blasts";
 import type { SkyWindFollow } from "./skyWind";
@@ -160,6 +161,7 @@ export function smokePuffs(
 const PUFF_PICTURES = 3;
 const PUFF_SIZE = 96;
 const pictures = new Map<string, HTMLCanvasElement[]>();
+onPicturesLost(() => pictures.clear());
 
 /** Soft, uneven puffs of smoke in a colour: lumpy at their edges, a little lighter at the top. */
 export function puffPictures(color: [number, number, number]) {

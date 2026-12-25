@@ -1,3 +1,4 @@
+import { onPicturesLost } from "../lostPictures";
 import { LandForm, Scenery } from "../../shared/protocol";
 import { createRandom } from "../../shared/sim/random";
 import { drawMoon, drawSun, hasMoon, moonPhase } from "./skyBodies";
@@ -261,6 +262,7 @@ export function drawScenery(
 
 /** The clouds that were painted, by their seed and size: a cloud is painted once for a round. */
 const clouds = new Map<string, CloudPicture>();
+onPicturesLost(() => clouds.clear());
 
 /**
  * The picture of the cloud of a storm for a field of a size in pixels of the screen, and of the light of a flash

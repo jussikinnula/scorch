@@ -1,3 +1,5 @@
+import { onPicturesLost, picturesLost } from "../lostPictures";
+import { usePicturesLost } from "../hooks/usePicturesLost";
 import React, { useEffect, useRef, useState } from "react";
 
 import {
@@ -731,6 +733,10 @@ function drawMark(context: CanvasRenderingContext2D, point: FieldPoint, now: num
 const skies = new Map<string, SkyLayer>();
 /** Those of a close-up, which follows a finger and so needs one for each place: they do not push out those of the field. */
 const nearSkies = new Map<string, SkyLayer>();
+onPicturesLost(() => {
+  skies.clear();
+  nearSkies.clear();
+});
 /**
  * A sky that was drawn. One whose moon or stars were still being made beside the page (pictureJobs.ts) has `paint` to
  * draw it again with them, and how many pictures had come when it was last tried.
@@ -2823,6 +2829,9 @@ export default function Field({
     sources: [],
     seen: new WeakSet()
   });
+  // How many times the browser had lost the pictures that are kept when the last frame was drawn (lostPictures.ts)
+  const lostBefore = useRef(picturesLost());
+  const lost = usePicturesLost();
   // Where the drifting cloud of a storm and the lean of its rain were in the last frame
   const followed = useRef<StormFollow | null>(null);
   // Which way the projectiles fly, for their pictures
@@ -2980,13 +2989,13 @@ export default function Field({
       clearTimeout(wait);
       stop();
     };
-  }, [blastScale, sky, pixels, near]);
+  }, [blastScale, sky, pixels, near, lost]);
   // And the pictures of the dust, in the colour of the ground of the round
   const { seed: scenerySeed = 0, mountain } = field.scenery ?? {};
   useEffect(() => {
     const wait = setTimeout(() => prepareDust({ seed: scenerySeed, mountain, sky: sky ?? "plain" }), 400);
     return () => clearTimeout(wait);
-  }, [scenerySeed, mountain, sky]);
+  }, [scenerySeed, mountain, sky, lost]);
 
   useEffect(() => {
     const context = canvas.current?.getContext("2d");
@@ -3007,6 +3016,11 @@ export default function Field({
         chutes.current.of.clear();
         flashed.current = null;
         lastAction = action;
+      }
+      if (lostBefore.current !== picturesLost()) {
+        // The pictures of this field are empty: they are drawn anew, as those that the modules keep
+        lostBefore.current = picturesLost();
+        background.current = wetted.current = snowLayer.current = snowClouds.current = null;
       }
 
       // Whether the dirt is lit by its shape, at this quality

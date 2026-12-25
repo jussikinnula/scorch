@@ -5,6 +5,7 @@
  * second and is then another, and they come in bursts that die away. All of it is only drawn, from the place of the
  * strike and how long ago it was, so that every screen shows the same.
  */
+import { onPicturesLost } from "../lostPictures";
 import type { TankState, TankType } from "../../shared/protocol";
 import { TANK_HEIGHT, TANK_WIDTHS, TURRET_LENGTH, widthOf } from "../../shared/sim/field";
 import { createRandom } from "../../shared/sim/random";
@@ -75,6 +76,7 @@ export function drawArcs(context: CanvasRenderingContext2D, arcs: readonly Arc[]
 }
 
 const lights = new Map<string, HTMLCanvasElement>();
+onPicturesLost(() => lights.clear());
 
 /** Lays a round light over a place, from its middle fading out to its radius. */
 export function drawLight(

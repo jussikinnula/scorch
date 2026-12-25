@@ -10,6 +10,7 @@
  * that joins later reads what it can from the dirt: a tree on dirt that Napalm blackened has burnt, and one under dirt
  * is buried; one that an explosion took before it came is still standing there.
  */
+import { onPicturesLost } from "../lostPictures";
 import type { FieldState, Scenery, Sky, TankState } from "../../shared/protocol";
 import { FIELD_WIDTH, widthOf } from "../../shared/sim/field";
 import { createRandom, Random } from "../../shared/sim/random";
@@ -804,6 +805,7 @@ const PAINTERS: Record<TreeKind, Painter> = {
 };
 
 const sprites = new Map<string, HTMLCanvasElement | null>();
+onPicturesLost(() => sprites.clear());
 /** How many pictures of trees are kept at most: a round has a few kinds, each in a few looks. */
 const SPRITES_KEPT = 64;
 /** The room around a tree in its picture, in pixels of the field. */
