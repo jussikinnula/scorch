@@ -159,7 +159,7 @@ func _play() -> void:
 	for message in rules.poll():
 		match message.type:
 			"rules:hello":
-				print("Ready in %d ms" % Time.get_ticks_msec())
+				print("Ready in %d ms, the rules in %s" % [Time.get_ticks_msec(), Rules.command()[0].get_file()])
 				menu.know(message)
 				if int(message.protocol) != PROTOCOL_VERSION:
 					rules.problem = "The rules speak version %d of the protocol, this game %d" % [message.protocol, PROTOCOL_VERSION]

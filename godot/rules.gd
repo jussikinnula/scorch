@@ -11,12 +11,12 @@ var unread := PackedByteArray()
 var problem := ""
 
 
-## A package has a Node of its own beside the rules. The repository uses the one that everyone who develops the game has.
+## QuickJS where it is there, as in a package, and otherwise Node, which everyone who develops the game has.
 static func command() -> PackedStringArray:
-	for name in ["node.exe", "node"]:
-		var own := Beside.path("rules/" + name)
-		if FileAccess.file_exists(own):
-			return [own, Beside.path("rules/node.mjs")]
+	var system := "windows-x86_64.exe" if OS.has_feature("windows") else "darwin-" + Engine.get_architecture_name()
+	var small := Beside.path("quickjs/qjs-" + system)
+	if FileAccess.file_exists(small):
+		return [small, "--module", Beside.path("rules/qjs.mjs")]
 	return ["node", Beside.path("rules/node.mjs")]
 
 

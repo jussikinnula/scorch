@@ -14,13 +14,17 @@ func _export_begin(features: PackedStringArray, _debug: bool, _path: String, _fl
 	var root := ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
 	var mac := features.has("macos")
 	var place := "Contents/Resources" if mac else ""
-	for file in ["music", "fonts", "front.jpg"]:
-		# A folder keeps its name, and is put into the target
-		add_shared_object(root.path_join("client/assets").path_join(file), [], place)
-	add_shared_object(root.path_join("dist/rules/node.mjs"), [], place.path_join("rules"))
-	# The runtime: package.mjs puts it here. Without it the game looks for the Node of the computer
-	var node := root.path_join("dist/runtime/" + ("macos/node" if mac else "windows/node.exe"))
-	if FileAccess.file_exists(node):
-		add_shared_object(node, [], "Contents/Helpers/rules" if mac else "rules")
-	else:
-		push_warning("The package has no runtime for the rules: %s is missing" % node)
+	var assets := root.path_join("client/assets")
+	add_shared_object(assets.path_join("front.jpg"), [], place)
+	# One by one, for on a Mac a whole folder would be made a framework
+	for folder in ["music", "fonts"]:
+		for file in DirAccess.get_files_at(assets.path_join(folder)):
+			add_shared_object(assets.path_join(folder).path_join(file), [], place.path_join(folder))
+	for file in ["qjs.mjs", "qjsRead.mjs"]:
+		add_shared_object(root.path_join("dist/rules").path_join(file), [], place.path_join("rules"))
+	for file in ["qjs-darwin-arm64", "qjs-darwin-x86_64"] if mac else ["qjs-windows-x86_64.exe"]:
+		var runtime := root.path_join("dist/quickjs").path_join(file)
+		if FileAccess.file_exists(runtime):
+			add_shared_object(runtime, [], "Contents/Helpers/quickjs" if mac else "quickjs")
+		else:
+			push_error("The package has no program for the rules: %s is missing" % runtime)

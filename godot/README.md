@@ -1,15 +1,114 @@
 # SCORCH in Godot: an experiment
 
-A screen of SCORCH made with Godot 4.8, to find out what a game engine would bring ([issue 529](https://github.com/jussikinnula/scorch/issues/529)). It is not part of the game: nothing builds or deploys it, and it may be thrown away.
+A trial of SCORCH in Godot 4.8, to find out what a game engine would bring and whether a native game for Windows and Mac could be made with it ([issue 529](https://github.com/jussikinnula/scorch/issues/529)). It is not part of the game: nothing builds or deploys it, and it may be thrown away. It has two sides:
 
-It is a client of the usual server, and only shows what the server tells ([the protocol](../docs/PROTOCOL.md)). The players join with their phones or browsers as always.
+- **A small game of its own**, without a server: the menu, a single player game against computers, the shop, the results, and the settings of the sound and the screen.
+- **A screen of the usual server**, which only shows what the server tells ([the protocol](../docs/PROTOCOL.md)). The players join with their phones or browsers as always.
 
-## To run it
+## The small game
+
+![The menu, a new game, the settings, the shop, a round, a shot, the weapons, the System menu and the results](pictures/slice.jpg)
+
+```
+npm ci                       # once
+node godot/rules.mjs         # packs the rules, again when they change
+godot --path godot
+```
+
+- **Keyboard**: the keys of the web game. The arrows aim (with Shift the power goes in the smallest steps), the space bar or Enter fires, Tab changes the weapon, F1 opens the System menu.
+- **Mouse**: the buttons of the bar, and the turret turns to where the field is clicked. The wheel sets the power. These two are of our own, as is Escape for the System menu.
+- **Controller**: the buttons of the web game (`client/fixtures/controls.json`). It has been tried only with events made by a test, **not with a real controller**.
+
+What is left out of it: turns other than one at a time, teams, the other settings of a game, the icons of the weapons and what the shop tells of them, reassigning the players and faster computers. The game goes on while its menu is open.
+
+### The rules
+
+Godot has no rules of its own here. `rules.mjs` packs `client/solo/match.ts`, and so `server/rooms.ts`, the simulation and the computers, unchanged into one file of 273 kB. A small program beside the game runs it (`rules/host.ts`), and the two send each other JSON, a message on a line, over pipes: no port is opened and nothing asks for the network. When the game ends, also by a crash, its end of the pipe closes and the program ends.
+
+| Way                                                    | For                                                                               | Against                                                                                                                 |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| **The TypeScript in QuickJS beside the game** (chosen) | One set of rules, a runtime of 2 MB, an interpreter without a JIT                 | A second program to sign on a Mac. The computers think four times slower than in Node                                   |
+| The same in Node (works too)                           | The fastest, and there already when the game is developed                         | 100 MB more, and on a Mac the entitlements for a JIT                                                                    |
+| A JavaScript engine in Godot, as an extension          | One set of rules, one program, fit also for where a second program is not allowed | An extension to build and keep for each platform                                                                        |
+| A port to GDScript or C#                               | Nothing beside the game, and the easiest to pack                                  | About 8500 lines to port (`server/rooms.ts`, `shared/`, `client/solo`), and two sets of rules to keep the same for good |
+
+For a real release the same would do. The messages would stay as they are, and QuickJS could be moved into the game later. While a computer thinks the rules stand still, which does not matter when the tanks fire in turns; with all firing at once the thinking would have to go to a thread of its own.
+
+Measured in the same game, at the same time: how long the computers that try their shots out thought (nine turns), and how even the picture of a shot is told.
+
+|                                           | QuickJS-ng 0.19.0 | Node 26 |
+| ----------------------------------------- | ----------------- | ------- |
+| From the start to the first message       | 68 ms             | 42 ms   |
+| A computer thinks, median                 | 406 ms            | 100 ms  |
+| A computer thinks, at most                | 1172 ms           | 148 ms  |
+| Between two messages of a shot, 99 of 100 | 64 ms             | 64 ms   |
+
+In the repository the game uses QuickJS if it is in `dist/quickjs`, and otherwise the Node of the computer.
+
+### Packages
+
+```
+node godot/rules.mjs
+godot --headless --path godot --export-release Windows     # dist/windows
+godot --headless --path godot --export-release macOS       # dist/macos/SCORCH.zip
+```
+
+They need the folders `dist/windows` and `dist/macos`, the export templates of Godot 4.8 (`windows_release_x86_64.exe` and `macos.zip`), and in `dist/quickjs` the programs `qjs-windows-x86_64.exe`, `qjs-darwin-arm64` and `qjs-darwin-x86_64` of [QuickJS-ng 0.19.0](https://github.com/quickjs-ng/quickjs/releases/tag/v0.19.0). `addons/beside` puts them, the rules, the music, the fonts and the picture of the menu into the package.
+
+- **Windows**: the exported program was copied to another folder and started with no Node on its path. It played with the rules and the QuickJS of the package.
+- **macOS**: exported on Windows as a ZIP with an app for both kinds of processors, with the programs marked as such and in the places Apple tells. **It has not been run on a Mac**, and it is not signed: Apple silicon asks for at least an ad hoc signature, which Godot can make on Windows too (`codesign/codesign` in the preset).
+
+|                                               | Windows    | macOS                         |
+| --------------------------------------------- | ---------- | ----------------------------- |
+| The engine                                    | 104.4 MB   | 148.6 MB, for both processors |
+| The music                                     | 45.3 MB    | 45.3 MB                       |
+| QuickJS                                       | 2.0 MB     | 2.7 MB                        |
+| The game: scenes, shaders, sounds             | 1.3 MB     | 1.3 MB                        |
+| The rules, the fonts, the picture of the menu | 0.6 MB     | 0.6 MB                        |
+| **Together**                                  | **154 MB** | **199 MB**                    |
+| **As a ZIP**                                  | **86 MB**  | **106 MB**                    |
+
+### How fast it is
+
+A game of two rounds with shots and all tanks blown up at once, played by `slice_test.gd` with `--measure=1` on an RTX 4060 Ti and a screen of 165 Hz, which a frame waits for (6.06 ms). One run of each:
+
+|                                        | 1280×720 | 2560×1421 |
+| -------------------------------------- | -------- | --------- |
+| On the graphics chip, median           | 0.5 ms   | 2.1 ms    |
+| On the graphics chip, 99 of 100 frames | 1.8 ms   | 4.9 ms    |
+| On the graphics chip, longest          | 3.0 ms   | 5.4 ms    |
+| A whole frame, median                  | 6.05 ms  | 6.06 ms   |
+| A whole frame, 99 of 100 frames        | 8.0 ms   | 6.6 ms    |
+| A whole frame, longest                 | 20.3 ms  | 21.0 ms   |
+
+The exported program has its menu and its rules ready 1.0 to 1.3 s after the engine starts (five starts). No slower computer has been measured.
+
+### Its tests
+
+```
+godot --headless --path godot --import                                             # once, after a fresh checkout
+godot --headless --path godot --script slice_test.gd -- --part=round
+godot --headless --path godot --script slice_test.gd -- --part=game
+godot --headless --path godot --script controls_test.gd
+```
+
+`slice_test.gd` plays with the keyboard, the mouse and a controller as the engine gets them, from the menu to the results and back. `controls_test.gd` checks the keys and the buttons against those of the web game, and `client/solo/nativeRules.test.ts` the program of the rules.
+
+### Signing and the stores
+
+From the official pages, read on 2026-12-25. Nothing has been signed, bought or registered.
+
+- **Mac, outside the stores too**: [Godot exports a universal app from Windows](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_macos.html) as a ZIP, and signs and notarises it there with `rcodesign`. It needs the Apple Developer Program ([99 USD a year](https://developer.apple.com/programs/whats-included/)), a Developer ID certificate, the hardened runtime and [notarisation](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution). The program of the rules [is signed first, with entitlements of its own](https://developer.apple.com/documentation/xcode/creating-distribution-signed-code-for-the-mac), and Node would need [the one for a JIT](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.cs.allow-jit). Without notarisation the player has to [allow the game in the settings of the system](https://support.apple.com/en-us/102445).
+- **Windows**: a program that is not signed works, but [SmartScreen warns of it](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation), and of a new signed one too until it is known.
+- **Steam**: [100 USD for a game](https://partner.steamgames.com/doc/gettingstarted/appfee), returned after 1000 USD of revenue, and [at least 21 days from paying it and two weeks of a public page](https://partner.steamgames.com/steamdirect) before the release. The game does not have to use [the SDK](https://partner.steamgames.com/doc/sdk). [The overlay](https://partner.steamgames.com/doc/features/overlay) works with Vulkan, Metal and Direct3D 12 when the game is started from Steam, and [the saves](https://partner.steamgames.com/doc/features/cloud) can go to the cloud without code. [Achievements](https://partner.steamgames.com/doc/features/achievements) need the SDK: [GodotSteam](https://codeberg.org/godotsteam/godotsteam) is an extension with the MIT licence for Godot 4.4 and newer. [A Mac game has to be notarised](https://partner.steamgames.com/doc/store/application/platforms), and the overlay needs two entitlements. The picture of the menu, made with ChatGPT, probably has to be [told in the content survey](https://partner.steamgames.com/doc/gettingstarted/contentsurvey).
+- **Epic Games Store**: [100 USD for a game](https://dev.epicgames.com/docs/epic-games-store/get-started/get-started-steps/onboarding). An online game [has to be playable between all the PC stores](https://dev.epicgames.com/docs/epic-games-store/requirements-guidelines/distribution-requirements/multiplayer-reqs), which a server of our own would do. [Achievements are needed](https://dev.epicgames.com/docs/epic-games-store/services/epic-achievements/overview) if the game has five or more in another PC store, and they go through Epic Online Services, for which there are only [unofficial extensions](https://github.com/3ddelano/epic-online-services-godot/releases).
+
+## The screen of a server
 
 Start the game with `npm run dev`, in a terminal of its own that is left open, and then, with the Godot binary as `godot`:
 
 ```
-godot --path godot                               # a hotseat screen: join with the code it shows, Enter starts
+godot --path godot -- --hotseat=1                # a hotseat screen: join with the code it shows, Enter starts
 godot --path godot -- --watch=abc123             # watches the game with this code, beside the web game
 godot --path godot -- --server=ws://host:4101    # another server
 godot --path godot -- --players=2                # the game starts by itself when two have joined

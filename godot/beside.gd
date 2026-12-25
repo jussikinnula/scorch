@@ -3,7 +3,7 @@ class_name Beside
 ## the picture of the menu. In the editor they are where the repository has them, and addons/beside puts them into an export.
 
 const IN_REPOSITORY := {"music": "../client/assets/music", "front.jpg": "../client/assets/front.jpg", "fonts": "../client/assets/fonts",
-	"rules": "../dist/rules"}
+	"rules": "../dist/rules", "quickjs": "../dist/quickjs"}
 
 
 ## The whole path of a file, e.g. "music/title.mp3".
@@ -15,5 +15,5 @@ static func path(file: String) -> String:
 	var program := OS.get_executable_path().get_base_dir()
 	# A Mac has programs and the rest of the files in different places of the bundle, and signs them differently
 	if OS.has_feature("macos"):
-		return program.path_join("../Resources" if file.get_file() != "node" else "../Helpers").path_join(file).simplify_path()
+		return program.path_join("../Helpers" if file.begins_with("quickjs/") else "../Resources").path_join(file).simplify_path()
 	return program.path_join(file)
