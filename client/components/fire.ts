@@ -6,6 +6,7 @@
  * The body of a ball is solid out to the edge of its crater; only its billows and its soft edge are outside that. Which
  * film an explosion gets and which way round comes from its seed, so every screen shows the same.
  */
+import { onPicturesLost } from "../lostPictures";
 import type { FilmMessage } from "./film.worker";
 import {
   chance,
@@ -36,6 +37,7 @@ const filmSize = (pixels: number) =>
   FILM_SIZES.find((each) => each * 1.6 >= pixels) ?? FILM_SIZES[FILM_SIZES.length - 1];
 
 const films = new Map<string, HTMLCanvasElement>();
+onPicturesLost(() => films.clear());
 const keyOf = ({ kind, hue, film, frame, size, smoke }: Picture) => [kind, hue, film, frame, size, ...smoke].join("|");
 
 /** Keeps a picture, from its pixels or from what makes them. */

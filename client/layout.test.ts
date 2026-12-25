@@ -776,14 +776,17 @@ describe("the layout of the pages", () => {
     expect(rule(".button[data-tip]:is(:hover, :focus-visible)")).toContain("z-index: 31;");
   });
 
+  it("never lets a dialog be higher than the window, whatever its size: it scrolls inside itself", () => {
+    expect(rule(".ask__plate")).toMatch(/max-height: 100%;\s*overflow-y: auto;/);
+  });
+
   it("opens a dialog over the key that opened it, which is still lifted for its tip (#342)", () => {
     const layer = (selector: string) => Number(/z-index: (\d+);/.exec(rule(selector))![1]);
     expect(layer(".ask")).toBeGreaterThan(layer(".button[data-tip]:is(:hover, :focus-visible)"));
   });
 
   it("keeps Close of the Inventory and of the System menu in sight where they scroll (#367)", () => {
-    const SCROLLS =
-      "@media (max-width: 600px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px)";
+    const SCROLLS = "@media (max-width: 600px) and (orientation: portrait), (max-height: 730px)";
     const answers = ruleIn(SCROLLS, ".gear__list + .ask__answers");
     expect(answers).toMatch(/position: sticky;/);
     expect(answers).toMatch(/bottom: 0;/);

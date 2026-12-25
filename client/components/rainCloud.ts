@@ -8,6 +8,7 @@
  * (followSkyWind), so every screen sees the same. It is only drawn: nothing in the game changes, and the dirt does not
  * get wet.
  */
+import { onPicturesLost } from "../lostPictures";
 import type { FieldState, Scenery, Sky } from "../../shared/protocol";
 import { createRandom } from "../../shared/sim/random";
 import { drawRainbow } from "./rainbow";
@@ -156,6 +157,7 @@ interface Painted {
 }
 
 const painted = new Map<string, Painted | null>();
+onPicturesLost(() => painted.clear());
 const keep = <T>(memo: Map<string, T>, key: string, make: () => T) => {
   if (memo.has(key)) return memo.get(key)!;
   const made = make();

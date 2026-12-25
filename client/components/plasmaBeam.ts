@@ -5,6 +5,7 @@
  * looks: how wide its shaft is, how long it burns and what it does are decided in shared/sim/shots.ts. It is worked out
  * from its place and its age, so that every screen shows the same.
  */
+import { onPicturesLost } from "../lostPictures";
 import { DEATH_BEAM, DEATH_BEAM_TIME } from "../../shared/sim/shots";
 import type { Terrain } from "../../shared/sim/terrain";
 import { drawLight } from "./electric";
@@ -159,6 +160,7 @@ function dirtBeside(terrain: Terrain, x: number) {
 
 const GLOW_WIDE = 12;
 const embers = new Map<string, HTMLCanvasElement>();
+onPicturesLost(() => embers.clear());
 
 /** The glow of burnt dirt beside the shaft: the hottest at its edge, reaching unevenly into the dirt. Repeats down it. */
 function emberTile(color: string) {
@@ -305,6 +307,7 @@ const SIDE = 56;
  * upright shows beside it. With one picture for all, each view made it anew in every frame (issue 504).
  */
 const sideLights = new Map<string, HTMLCanvasElement>();
+onPicturesLost(() => sideLights.clear());
 
 /**
  * Draws the light the beam throws on the sky and the land close to it. The picture is as large as it is drawn, laid on

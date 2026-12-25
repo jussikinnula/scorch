@@ -6,6 +6,7 @@
  * Which of the three ways a tank blows up and which of the three wrecks is left is drawn for each tank from the seed of
  * the round and its id, and so is what flies, so every screen shows the same, and so does a page that is loaded again.
  */
+import { onPicturesLost } from "../lostPictures";
 import { FieldState, Sky, TankState, TankType } from "../../shared/protocol";
 import { TANK_HEIGHT, TANK_WIDTHS } from "../../shared/sim/field";
 import { DEATH_DELAY, explosionTime, STEPS_PER_SECOND } from "../../shared/sim/shots";
@@ -465,6 +466,7 @@ export function drawFire(
 }
 
 const glows = new Map<number, HTMLCanvasElement>();
+onPicturesLost(() => glows.clear());
 
 /**
  * Draws the light of a fire around it. The picture is as large as it is drawn, and laid on whole pixels: to scale one for

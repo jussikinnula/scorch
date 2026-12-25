@@ -23,6 +23,7 @@ export default function PageOver({ children }: { children: React.ReactNode }) {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       // In a search, Escape first clears it
       if (event.target instanceof HTMLInputElement && event.target.type === "search" && event.target.value) return;
+      event.preventDefault();
       close();
     };
     window.addEventListener("keydown", onKey);

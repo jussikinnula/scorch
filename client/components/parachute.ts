@@ -6,6 +6,7 @@
  * copied, and only moved from frame to frame: it opens, breathes, sways, leans with the wind, and after the landing
  * the tank pulls it in. Only how it looks: when a parachute opens and how fast the tank comes down are not changed.
  */
+import { onPicturesLost } from "../lostPictures";
 import type { Sky } from "../../shared/protocol";
 import { SKY_LIGHT } from "./skyLight";
 
@@ -198,6 +199,7 @@ export function clothColor(base: readonly number[], light: number, sky?: Sky): n
 /** The canopy lit at each size, and its pictures by size, colour and sky. */
 const litCanopies = new Map<number, LitCanopy>();
 const pictures = new Map<string, { canvas: HTMLCanvasElement; lit: LitCanopy } | null>();
+onPicturesLost(() => pictures.clear());
 const KEPT = 120;
 
 function picture(color: string, scale: number, sky?: Sky) {

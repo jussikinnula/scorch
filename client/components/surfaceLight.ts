@@ -8,6 +8,7 @@
  * ground enlarged and smoothed, so that it is soft at every size and costs no more than another picture of the dirt.
  * It is only how the dirt is drawn: the shape of the land, where a shot hits it and the game are as they were.
  */
+import { onPicturesLost } from "../lostPictures";
 import type { Sky } from "../../shared/protocol";
 import type { Terrain } from "../../shared/sim/terrain";
 
@@ -222,6 +223,7 @@ interface Lit {
 
 /** The light of the land of the fields drawn lately, by their size and sky: a page draws one field at a time. */
 const lights = new Map<string, Lit>();
+onPicturesLost(() => lights.clear());
 
 /**
  * The light of the land of a field as a picture of its pixels, to be laid over the ground with "soft-light". Only
