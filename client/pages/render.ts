@@ -2,7 +2,7 @@ import { AdsConfig } from "../ads/config";
 import { REFERENCE_ITEMS, ENTRIES, GROUPS } from "../arsenal/entries";
 import { factsOf } from "../arsenal/facts";
 import { Release } from "../releases";
-import { addressOf, PAGES, SitePage } from "./site";
+import { addressOf, LINKED_PAGES, SitePage } from "./site";
 
 /**
  * What the build puts into a page of the site (client/pages/site.ts) in the place of its marks: what is the same
@@ -33,6 +33,7 @@ export const escapeHtml = (text: string) =>
  */
 export function headOf(page: SitePage, options: PageOptions): string {
   const lines = [`<link rel="canonical" href="${addressOf(page.path)}" />`];
+  if (page.hidden) lines.push('<meta name="robots" content="noindex" />');
   if (options.ads.client) {
     lines.push(
       `<script async src="${ADS_SCRIPT}?client=${encodeURIComponent(options.ads.client)}" crossorigin="anonymous"></script>`
@@ -49,7 +50,7 @@ export function headOf(page: SitePage, options: PageOptions): string {
 
 /** The links between the pages, at the top of each: the game first. The paths are relative, as the previews are at /pr-N/. */
 export function navOf(page: SitePage): string {
-  const links = PAGES.map(
+  const links = LINKED_PAGES.map(
     (each) =>
       `<a href="../${each.path}/"${each.path === page.path ? ' aria-current="page"' : ""}>${escapeHtml(each.name)}</a>`
   );
