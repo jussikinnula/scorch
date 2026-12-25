@@ -1,0 +1,24 @@
+; An experiment, see README.md
+config_version=5
+
+[application]
+
+config/name="SCORCH (Godot experiment)"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.8", "Forward Plus")
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/beside/plugin.cfg")
+
+[rendering]
+
+textures/vram_compression/import_etc2_astc=true
+viewport/hdr_2d=true

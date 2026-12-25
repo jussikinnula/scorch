@@ -10,6 +10,7 @@ SCORCH is a browser game after the original Scorched Earth 1.5: hotseat (a big s
 - `server/` – the backend: Express and one WebSocket (`ws`). The server is authoritative, the rooms are in memory.
 - `shared/` – the protocol, the weapons, the accessories, the economy and the simulation (`shared/sim`).
 - `desktop/` – the application for Windows and Mac: the build of the frontend in Electron, with its own `package.json`. What the page asks of it goes through `client/desktop.ts`.
+- `godot/` – a trial of a native game in Godot, which nothing builds or releases. It uses the rules of `server/rooms.ts` and has tests of its own, which the CI does not run: see `godot/README.md`.
 - `docs/` – `PLAN.md` (what the game is and how it is built), `PROTOCOL.md`, `ORIGINAL.md`, `ONLINE.md`, and the screenshots of the README (`docs/screenshots`, taken by `tools/screenshots/take.mjs`).
 - `CHANGELOG.md` – what changed in each version. The game shows it on the page "What's new".
 

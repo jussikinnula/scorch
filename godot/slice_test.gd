@@ -1,0 +1,586 @@
+extends SceneTree
+## Plays a short single player game from the menu to the results and back, with the keyboard, the mouse and a controller
+## as the engine gets them. The rules run beside it, so node godot/rules.mjs comes first. Run with:
+## godot --headless --path godot --script slice_test.gd -- --part=round
+## godot --headless --path godot --script slice_test.gd -- --part=game
+## godot --headless --path godot --script slice_test.gd -- --part=turns
+## The online games need a server, which is not to be the one of others: see README.md. Then
+## godot --headless --path godot --script slice_test.gd -- --part=online --api=ws://localhost:4197
+## The parts are games of their own and can run at the same time, in about half a minute. With a window, and
+## --pictures=<folder> after the part, a picture of each screen is saved too, or with --measure=1 the times of the frames
+## are told at the end (not both, for saving a picture takes longer than a frame).
+
+var main: Node
+var pictures := ""
+var part := "round"
+## The times of each frame while a game is on, in milliseconds: on the graphics chip, and from the one before.
+var measured: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array()]
+var measures := false
+var frame_before := 0
+var checked := 0
+var failed := 0
+
+
+func _initialize() -> void:
+	for argument in OS.get_cmdline_user_args():
+		part = argument.trim_prefix("--part=") if argument.begins_with("--part=") else part
+		pictures = argument.trim_prefix("--pictures=") if argument.begins_with("--pictures=") else pictures
+		measures = measures or argument == "--measure=1"
+	Settings.keep = false
+	main = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	if measures:
+		RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
+		process_frame.connect(_measure)
+	_play.call_deferred()
+
+
+func _measure() -> void:
+	var now := Time.get_ticks_usec()
+	if main.room.get("phase") == "playing" and frame_before > 0:
+		measured[0].append(RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid()))
+		measured[1].append((now - frame_before) / 1000.0)
+	frame_before = now
+
+
+func _tell_measured() -> void:
+	for i in 2:
+		var times := measured[i]
+		times.sort()
+		var last := times.size() - 1
+		if last >= 0:
+			print("%s at %s: %d frames, median %.2f ms, 99 of 100 within %.2f ms, longest %.2f ms" %
+				[["On the graphics chip", "A whole frame"][i], root.size, last + 1, times[last / 2], times[last * 99 / 100], times[last]])
+
+
+func _play() -> void:
+	AudioServer.set_bus_mute(0, true)
+	await _until(func(): return not main.menu.hello.is_empty(), "the rules have started", 10)
+	await _picture("menu")
+	await {"round": _round, "game": _game, "turns": _turns, "online": _online}[part].call()
+	_finish()
+
+
+func _finish() -> void:
+	if measures:
+		_tell_measured()
+	print("%s: %d things checked, %d failed" % [part, checked, failed])
+	quit(1 if failed > 0 else 0)
+
+
+## The menus and a round with the keyboard, the mouse and a controller.
+func _round() -> void:
+	_check(_focus() == "Single player", "the first entry has the focus")
+	await _key(KEY_DOWN)
+	_check(_focus() == "Online games", "an arrow goes to the next entry")
+	await _key(KEY_DOWN)
+	await _key(KEY_ENTER)
+	await _picture("settings")
+	_check(main.menu.page == "settings", "Enter opens the settings")
+	await _click(_button("effects"))
+	_check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Effects")), "a click turns the effects off")
+	await _click(_button("effects"))
+	await _click(_button("volume quiet"))
+	_check(is_equal_approx(AudioServer.get_bus_volume_db(0), -6.0), "the volume is chosen")
+	await _key(KEY_ESCAPE)
+	await _key(KEY_ENTER)
+	_check(main.menu.page == "solo" and _focus() == "start", "a new game can be started at once")
+	await _picture("setup")
+	for i in 2:
+		await _click(_button("less Computer opponents"))
+	_check(main.menu.setup.settings.maxPlayers == 2, "a click takes an opponent away")
+	_button("less Rounds").grab_focus()
+	await _pad(JOY_BUTTON_A)
+	_check(main.menu.setup.settings.rounds == 2, "A of a controller takes a round away")
+	main.menu.setup.more = {"seed": 11}
+	_button("start").grab_focus()
+	await _key(KEY_ENTER)
+	await _until(func(): return main.room.get("phase") == "playing", "the round begins", 5)
+
+	await _my_turn()
+	var before: int = main.player.angle
+	await _key(KEY_LEFT)
+	_check(main.player.angle == mini(180, before + 1), "an arrow turns the turret: %d to %d" % [before, main.player.angle])
+	before = main.player.power
+	await _key(KEY_DOWN)
+	_check(main.player.power == before - 5, "an arrow sets the power")
+	await _picture("round")
+	await _key(KEY_SPACE)
+	await _until(func(): return not main.field.shots.is_empty(), "the space bar fires", 3)
+	await _wait(0.4)
+	await _picture("shot")
+	await _paused("the shot", func(): return main.field.shots)
+	await _my_turn()
+	await _change_look()
+	var tank: Dictionary = main.field.tanks.filter(func(each): return int(each.id) == main.player.self_id)[0]
+	await _mouse(main.field.get_global_transform_with_canvas() * Vector2(tank.x + 80, tank.y - Field.TANK_HEIGHT - 80))
+	_check(main.player.angle == 45, "the turret turns to where the mouse points: %d" % main.player.angle)
+	before = main.player.power
+	await _mouse(Vector2(640, 300), MOUSE_BUTTON_WHEEL_DOWN)
+	_check(main.player.power == before - 5, "the wheel sets the power")
+	await _click(main.player.parts.fire)
+	await _until(func(): return not main.field.shots.is_empty(), "the fire button fires", 3)
+	await _my_turn()
+	before = main.player.angle
+	await _axis(JOY_AXIS_RIGHT_X, -1.0, 0.6)
+	_check(main.player.angle > before + 3, "the right stick turns the turret for as long as it is held")
+	await _pad(JOY_BUTTON_START)
+	_check(main.player.sheet_kind == "menu", "Menu opens the System menu")
+	await _pad(JOY_BUTTON_B)
+	_check(not main.player.is_open(), "B closes it")
+	await _axis(JOY_AXIS_TRIGGER_RIGHT, 1.0, 0.1)
+	await _until(func(): return not main.field.shots.is_empty(), "RT fires", 3)
+
+
+## The field is shown flat and with depth in the middle of a round: it is the same field, and is played in the same way.
+func _change_look() -> void:
+	await _until(func(): return main.field.is_quiet(), "nothing moves", 10)
+	var deep: bool = main.field is DepthField
+	for i in 2:
+		var dug: Array = main.field.terrain.columns.duplicate(true)
+		var tanks: Array = main.field.tanks.duplicate(true)
+		var sounds: Node = main.field.sounds
+		await _key(KEY_F2)
+		await _until(func(): return main.field is DepthField != deep, "F2 changes the look", 3)
+		deep = not deep
+		_check(main.field.terrain.columns == dug, "the dirt is the same")
+		_check(main.field.tanks == tanks and main.player.field == main.field, "the tanks are the same")
+		_check(main.field.sounds == sounds and sounds.is_inside_tree(), "the sounds go on")
+
+
+## The pages of the settings, and a round of teams in each of the other ways to take turns.
+func _turns() -> void:
+	main.menu.open("solo")
+	await _wait(0.1)
+	var menu: Menu = main.menu
+	for at in menu.pages.size():
+		var changed_all := true
+		for row in menu.pages[at].rows:
+			var of: Dictionary = menu.setup.settings if row.has("setting") else menu.setup.computers
+			var key: String = row.get("setting", row.get("computers", ""))
+			var before = of[key]
+			var step := _button_or_null("more " + row.name)
+			if step == null or step.disabled:
+				step = _button_or_null("less " + row.name)
+			# What the others make useless is not shown
+			if step == null:
+				_check(row.has("only"), "%s can be changed" % row.name)
+				continue
+			step.pressed.emit()
+			await _wait(0.03)
+			changed_all = changed_all and of[key] != before
+			_check(_button_or_null("more " + row.name) != null, "%s is still there" % row.name)
+			of[key] = before
+			menu.make()
+			await _wait(0.03)
+		_check(changed_all, "the settings of %s change" % menu.pages[at].name)
+		await _picture("settings-%d" % at)
+		if at % 2 == 0:
+			await _key(KEY_TAB)
+		else:
+			await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+		await _wait(0.05)
+	_check(menu.shown == 0, "the pages go around")
+	menu.setup.settings.merge({"teams": "standard", "turns": "synchronous", "rounds": 1, "maxPlayers": 4}, true)
+	menu.setup.computers.fastComputers = true
+	menu.setup.more = {"seed": 11}
+	menu.make()
+	await _wait(0.1)
+	await _picture("teams")
+	await _click(_button("team 1"))
+	_check(menu.uneven() != "" and _button("start").disabled, "uneven teams cannot start")
+	await _click(_button("team 1"))
+	_button("start").grab_focus()
+	await _key(KEY_ENTER)
+
+	await _until(func(): return main.player.can_use(), "everyone sets a shot", 5)
+	await _picture("synchronous")
+	_check(main.field.teams == {0: 0, 1: 1, 2: 0, 3: 1}, "the field knows the teams")
+	await _key(KEY_SPACE)
+	await _until(func(): return main.player.waiting() == "Ready" or main.room.volley == null, "the shot is set", 2)
+	await _until(func(): return main.field.shots.size() > 1, "the shots go off together", 10)
+	await _picture("volley")
+	await _kill_all()
+	await _until(func(): return main.room.phase == "finished", "the game is over", 20)
+	await _wait(0.3)
+	await _picture("team-won")
+	await _click(_button("Change settings"))
+	_check(menu.visible and menu.setup.settings.teams == "standard", "the settings are as they were")
+	menu.know(menu.hello)
+	_check(menu.setup.settings.teams == "standard" and menu.setup.computers.fastComputers, "the last game is remembered")
+	Settings.last.settings.walls = "glass"
+	menu.know(menu.hello)
+	_check(menu.setup.settings.walls == "none" and menu.setup.settings.turns == "synchronous", "but not what is no choice")
+
+	menu.setup.settings.turns = "live"
+	menu.make()
+	await _wait(0.1)
+	_button("start").grab_focus()
+	await _key(KEY_ENTER)
+	await _until(func(): return main.player.can_use(), "the live round begins", 5)
+	await _key(KEY_SPACE)
+	await _until(func(): return main.player.waiting() == "Reloading…", "the tank reloads after a shot", 3)
+	await _paused("the reload", func(): return main.player.waiting())
+	await _picture("live")
+	await _until(func(): return main.player.waiting() == "" or main.player.energy <= 0, "and can fire again", 15)
+	if main.player.energy > 0:
+		main.player.wanted.emit({"type": "retreat"})
+	await _until(func(): return Engine.time_scale == 4.0 or not main.result.is_empty(), "the computers go on faster", 5)
+	await _key(KEY_ESCAPE)
+	await _click(_button("Leave the game"))
+	await _click(_button("Leave"))
+	_check(menu.visible and Engine.time_scale == 1.0, "the game is left at the usual pace")
+
+
+## Another player of an online game, by the messages alone. It fires when it can.
+class Other:
+	var link := Online.new()
+	var room := {}
+	var id := -1
+	var code := ""
+	var rooms = null
+	var said := ""
+	var fires := true
+
+	func _init(server: String) -> void:
+		link.server = server
+		link.keep(true)
+
+	func act(delta: float) -> void:
+		for message in link.poll(delta):
+			match message.type:
+				"joined":
+					id = int(message.id)
+				"token":
+					code = message.token
+				"rooms":
+					rooms = message.rooms
+				"say":
+					said = message.text
+				"room":
+					room = message.state
+					if room.phase == "shop" and not room.shop.ready.has(float(id)):
+						link.send({"type": "ready"})
+					if room.phase == "playing" and room.turn != null and int(room.turn.player) == id and room.turn.time > 0 and fires:
+						link.send({"type": "fire"})
+
+
+## Online games on a server of its own: created, joined, lost and found again, played to the end, and left.
+func _online() -> void:
+	var other := Other.new(main.link.server)
+	process_frame.connect(func(): other.act(root.get_process_delta_time()))
+	var menu: Menu = main.menu
+	await _click(_button("Online games"))
+	await _until(func(): return menu.connected and menu.games != null and other.link.connected, "the server answers", 5)
+	await _picture("online-empty")
+	var written: LineEdit = menu.list.find_child("name", true, false)
+	written.text = "Jo"
+	written.text_changed.emit("Jo")
+	var typed: LineEdit = menu.list.find_child("code", true, false)
+	typed.grab_focus()
+	typed.text = "zzz zzz"
+	typed.text_changed.emit("zzz zzz")
+	await _key(KEY_ENTER)
+	await _until(func(): return menu.telling.text.begins_with("There is no game"), "a wrong code is told", 3)
+	menu.show_games([])
+	_check(typed.text == "zzz zzz" and typed.has_focus(), "what is written stays when the list comes")
+
+	await _click(_button("create"))
+	await _wait(0.1)
+	await _click(_button("more Who can join"))
+	_check(menu.setup.public, "anyone can join")
+	menu.setup.settings.merge({"rounds": 1, "cash": 10000, "maxPlayers": 4, "teams": "standard", "maxWind": 0}, true)
+	menu.make()
+	await _wait(0.1)
+	await _picture("online-new")
+	await _click(_button("start"))
+	await _until(func(): return menu.page == "lobby" and menu.room_code.length() == 6, "the lobby is open", 5)
+	_check(_button("start").disabled, "a game of one does not start")
+	other.link.send({"type": "list"})
+	await _until(func(): return other.rooms != null and other.rooms.size() == 1 and other.rooms[0].host == "Jo", "the others see the game", 3)
+	other.link.send({"type": "join", "token": menu.room_code, "name": "Kim", "tank": "car"})
+	await _until(func(): return menu.room.players.size() == 2 and not _button("start").disabled, "another joins", 3)
+	await _picture("lobby")
+	await _click(_button("mute 1"))
+	await _until(func(): return menu.room.players[1].name == "Player 2", "the host mutes", 3)
+	await _click(_button("mute 1"))
+	await _until(func(): return menu.room.players[1].name == "Kim", "and unmutes", 3)
+	await _click(_button("start"))
+
+	var player: Player = main.player
+	await _until(func(): return player.shop.visible and not menu.visible, "the shop is open", 5)
+	await _click(_button("buy missile"))
+	await _until(func(): return player.count("missile") == 5, "the server sells Missiles", 3)
+	await _click(player.shop.done)
+	await _until(func(): return main.room.phase == "playing", "the round begins", 5)
+	await _my_turn()
+	await _click(player.parts.say)
+	var saying: LineEdit = player.sheet_list.find_child("saying", true, false)
+	_check(saying != null and saying.has_focus(), "there is a field to say something in")
+	saying.text = "Hello"
+	await _key(KEY_ENTER)
+	await _until(func(): return other.said == "Hello" and not player.is_open(), "the others see it", 3)
+	await _key(KEY_ESCAPE)
+	_check(not main.paused and Engine.time_scale == 1.0, "nobody pauses the game of the others")
+	await _picture("online-menu")
+	await _key(KEY_ESCAPE)
+	await _picture("online-round")
+	main.link.socket.close(-1)
+	await _until(func(): return player.offline and not player.can_use(), "the connection is lost", 3)
+	await _picture("online-lost")
+	await _until(func(): return not player.offline and main.link.connected, "it is found again", 5)
+	await _my_turn()
+	_check(player.count("missile") == 5, "with everything the player had")
+	await _key(KEY_SPACE)
+	await _until(func(): return not main.field.shots.is_empty(), "the shot is fired", 4)
+	await _kill_all()
+	await _until(func(): return main.room.phase == "finished", "the game is over", 25)
+	await _wait(0.3)
+	await _picture("online-finished")
+	await _click(_button("Play again"))
+	await _until(func(): return main.room.phase == "shop" and main.room.round == 0 and player.shop.visible, "the next game begins in the same room", 5)
+	await _key(KEY_ESCAPE)
+	await _click(_button("Leave the game"))
+	await _click(_button("Leave"))
+	_check(menu.visible and menu.page == "online" and not main.online and menu.seat.is_empty(), "the game is left for the online games")
+
+	# As one who joins the game of another
+	other.link.send({"type": "leave"})
+	other.room = {}
+	other.fires = false
+	await _wait(0.2)
+	other.link.send({"type": "create", "mode": "online", "name": "Kim", "public": true, "tank": "tank",
+		"settings": menu.hello.online.merged({"rounds": 1, "turns": "live", "maxPlayers": 3}, true)})
+	await _until(func(): return menu.games != null and menu.games.size() == 1, "the list tells of a new game", 8)
+	await _picture("online-list")
+	await _click(_button("join " + menu.games[0].token))
+	await _until(func(): return menu.page == "lobby" and menu.room.players.size() == 2, "a click joins it", 4)
+	_check(_button("start").disabled, "only the host starts it")
+	await _picture("lobby-guest")
+	await _click(_button("mute 0"))
+	_check(menu.room.players[0].name == "Player 1" and other.room.players[0].name == "Kim", "a guest mutes on this computer alone")
+	other.link.send({"type": "start"})
+	await _until(func(): return main.room.phase == "playing" and player.can_use(), "the live round begins", 5)
+	_check(main.field.names[0] == "Player 1", "the name is hidden on the field too")
+	other.link.send({"type": "leave"})
+	await _until(func(): return main.room.phase == "finished", "it ends when nobody else is left", 25)
+	await _wait(0.3)
+	await _picture("online-won")
+	await _click(_button("Leave the game"))
+	_check(menu.page == "online" and main.room.is_empty(), "and is left")
+
+
+## A whole game: the shop, the inventory, the results and what comes after them.
+func _game() -> void:
+	main.menu.setup.more = {"seed": 11}
+	main.menu.setup.settings.merge({"cash": 25000, "rounds": 2, "maxPlayers": 4}, true)
+	main.menu.open("solo")
+	await process_frame
+	await _key(KEY_ENTER)
+	# With cash the shop is open before the first round
+	await _until(func(): return main.player.shop.visible, "the shop is open", 5)
+	await _wait(0.2)
+	await _click(_button("buy missile"))
+	await _until(func(): return main.player.count("missile") == 5, "a click buys Missiles", 2)
+	await _picture("shop")
+	await _paused("the clock of the shop", func(): return main._seconds())
+	var shop: Shop = main.player.shop
+	_check(shop.pages.all(func(each): return each.rows.all(func(item): return Arsenal.items.has(item.id) and Arsenal.icon(item.id) != null)),
+		"everything that is sold has an icon and a text")
+	await _click(_button("about missile"))
+	_check(shop.told_of == "missile" and shop.about.is_visible_in_tree() and not shop.done.is_visible_in_tree(), "the name tells what a weapon does")
+	await _picture("about")
+	await _key(KEY_DOWN)
+	_check(_focus() == "back to the shop", "the text is scrolled, and the button keeps the focus")
+	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+	_check(shop.told_of == "baby-nuke" and shop.page == 0, "RB tells of the next one")
+	await _pad(JOY_BUTTON_B)
+	_check(shop.told_of == "" and _focus() == "about baby-nuke" and not main.player.is_open(), "B goes back to the shop")
+	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+	_check(main.player.shop.page == 1, "RB turns the page of the shop")
+	_button("buy contact-trigger").grab_focus()
+	await _pad(JOY_BUTTON_A)
+	await _until(func(): return main.player.count("contact-trigger") == 25, "A buys Contact Triggers", 2)
+	_check(_focus() == "buy contact-trigger", "the focus stays where it was")
+	_button("buy horz-guidance").grab_focus()
+	await _key(KEY_ENTER)
+	await _until(func(): return main.player.count("horz-guidance") == 5, "a guidance system is bought", 2)
+	await _click(main.player.shop.done)
+	await _until(func(): return main.room.phase == "playing", "the round begins", 5)
+	await _wait(0.3)
+	await _key(KEY_TAB)
+	_check(main.player.weapons.selected == "missile", "Tab chooses the next weapon")
+	await _click(main.player.parts.weapon)
+	await _picture("weapons")
+	await _click(_button("baby-missile"))
+	_check(main.player.weapons.selected == "baby-missile" and not main.player.is_open(), "a click chooses a weapon")
+	await _pad(JOY_BUTTON_A)
+	_check(main.player.sheet_kind == "inventory", "A opens the inventory")
+	await _click(_button("contact-trigger"))
+	_check(main.player.contact, "the Contact Trigger is armed")
+	await _picture("inventory")
+	await _pad(JOY_BUTTON_B)
+	await _key(KEY_G)
+	_check(main.player.guidance == "horz-guidance" and main.player.target == null, "G chooses the guidance")
+	await _mouse(Vector2(900, 400))
+	_check(main.player.target != null, "a click chooses its target")
+	await _my_turn()
+	await _key(KEY_ENTER)
+	await _until(func(): return main.player.count("horz-guidance") == 4, "the shot uses it", 3)
+	_check(main.player.count("contact-trigger") == 24 and main.player.guidance == "", "and the Contact Trigger")
+	await _until(func(): return main.field.shots.is_empty() and main.field.is_quiet(), "the shot is over", 15)
+	await _kill_all()
+	await _until(func(): return main.board.visible, "the result of the round is shown", 15)
+	await _picture("result")
+	await _until(func(): return main.player.shop.visible, "the shop is open again", 20)
+	_check(_focus_is(main.player.shop.done), "Ready has the focus")
+	await _key(KEY_ENTER)
+	await _until(func(): return main.room.phase == "playing", "the last round begins", 5)
+	await _kill_all()
+	await _until(func(): return main.room.phase == "finished", "the game is over", 20)
+	await _wait(0.3)
+	await _picture("finished")
+	_check(_focus() != "" and main.board.visible, "Play again has the focus")
+	await _pad(JOY_BUTTON_A)
+	await _until(func(): return main.room.phase in ["shop", "playing"] and main.room.round <= 1, "Play again starts a new game", 5)
+	await _key(KEY_ESCAPE)
+	await _click(_button("Leave the game"))
+	_check(_focus() == "Stay", "leaving is asked first")
+	await _click(_button("Leave"))
+	_check(main.menu.visible and main.room.is_empty(), "the game is left for the menu")
+
+
+## The game stands still while its menu is open, and goes on after it.
+func _paused(what: String, seen: Callable) -> void:
+	await _key(KEY_PAUSE)
+	_check(main.paused and main.player.sheet_kind == "menu" and _focus() == "Continue", "the Pause key opens the menu")
+	# What was on its way when the game was paused
+	await _wait(0.2)
+	var before = seen.call()
+	before = before.duplicate(true) if before is Array else before
+	await _picture("paused-1")
+	await _wait(1.5)
+	await _picture("paused-2")
+	_check(seen.call() == before, "%s stands still" % what)
+	await _key(KEY_ESCAPE)
+	_check(not main.paused and Engine.time_scale > 0.0 and not main.player.is_open(), "Escape lets the game go on")
+	await _until(func(): return seen.call() != before, "%s goes on" % what, 12)
+
+
+func _kill_all() -> void:
+	await _wait(0.3)
+	await _key(KEY_F1)
+	await _picture("system")
+	await _click(_button("Mass kill"))
+	await _click(_button("Kill them all"))
+
+
+func _check(right: bool, what: String) -> void:
+	checked += 1
+	if not right:
+		failed += 1
+		printerr("Not so: ", what)
+
+
+func _until(done: Callable, what: String, seconds: float) -> void:
+	var end := Time.get_ticks_msec() + seconds * 1000.0
+	while not done.call() and Time.get_ticks_msec() < end:
+		await process_frame
+	_check(done.call(), what)
+	# What comes after it would only wait too
+	if not done.call():
+		_finish()
+		await _wait(5.0)
+
+
+func _wait(seconds: float) -> void:
+	# Also while the game is paused
+	await create_timer(seconds, true, false, true).timeout
+
+
+func _my_turn() -> void:
+	await _until(func(): return main.player.can_use() or main.player.energy <= 0 or not main.result.is_empty(), "the turn comes", 25)
+
+
+func _button_or_null(id: String) -> Button:
+	for each in main.find_children("*", "Button", true, false):
+		if each.name == id.validate_node_name() and each.is_visible_in_tree():
+			return each
+	return null
+
+
+func _button(id: String) -> Button:
+	var found := _button_or_null(id)
+	if found != null:
+		return found
+	printerr("There is no button ", id)
+	failed += 1
+	return Button.new()
+
+
+func _focus() -> String:
+	var focused := root.gui_get_focus_owner()
+	return "" if focused == null else String(focused.name)
+
+
+func _focus_is(control: Control) -> bool:
+	return root.gui_get_focus_owner() == control
+
+
+func _send(event: InputEvent) -> void:
+	Input.parse_input_event(event)
+	await process_frame
+	await process_frame
+
+
+func _key(code: Key) -> void:
+	for down in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.pressed = down
+		await _send(event)
+
+
+func _pad(button: JoyButton) -> void:
+	for down in [true, false]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = button
+		event.pressed = down
+		event.pressure = 1.0 if down else 0.0
+		await _send(event)
+
+
+func _axis(axis: JoyAxis, far: float, seconds: float) -> void:
+	for value in [far, 0.0]:
+		var event := InputEventJoypadMotion.new()
+		event.axis = axis
+		event.axis_value = value
+		await _send(event)
+		if value != 0.0:
+			await _wait(seconds)
+
+
+func _click(control: Control) -> void:
+	await _mouse(control.get_global_transform_with_canvas() * (control.size / 2.0))
+
+
+## A press of a button of the mouse at a place of the picture of 1280 by 720.
+func _mouse(at: Vector2, button := MOUSE_BUTTON_LEFT) -> void:
+	var place := root.get_final_transform() * at
+	var move := InputEventMouseMotion.new()
+	move.position = place
+	await _send(move)
+	for down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = button
+		event.pressed = down
+		event.position = place
+		await _send(event)
+
+
+func _picture(name: String) -> void:
+	if pictures == "":
+		return
+	await _wait(0.15)
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(pictures.path_join(name + ".png"))

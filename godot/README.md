@@ -1,0 +1,246 @@
+# SCORCH in Godot: the native game, a trial
+
+The trial of a native game for Windows and Mac in Godot 4.8. Godot was chosen for it over Unreal ([issue 529](https://github.com/jussikinnula/scorch/issues/529)), but the game is not ready: nothing builds or deploys it, and it is run from the repository. The game that is released is the web game and its application (`desktop`). It has two sides:
+
+- **A small game of its own**, against computers without a server, or online: the menu, a single player game against computers, the shop, the results, and the settings of the sound and the screen.
+- **A screen of the usual server**, which only shows what the server tells ([the protocol](../docs/PROTOCOL.md)). The players join with their phones or browsers as always.
+
+## The small game
+
+![The menu, a new game, the settings, the shop, a round, a shot, the weapons, the System menu and the results](pictures/slice.jpg)
+
+```
+npm ci                       # once
+node godot/rules.mjs         # packs the rules, again when they change
+godot --path godot
+```
+
+- **Keyboard**: the keys of the web game. The arrows aim (with Shift the power goes in the smallest steps), the space bar or Enter fires, Tab changes the weapon, F1 opens the System menu.
+- **Mouse**: the buttons of the bar, and the turret turns to where the field is clicked. The wheel sets the power. These two are of our own, as is Escape for the System menu.
+- **On another screen**: `--screen 1`, with `--fullscreen` or `--resolution 1280x720`, before the `--` of the other options. The exported program takes the same.
+- **Controller**: the buttons of the web game (`client/fixtures/controls.json`). It has been tried only with events made by a test, **not with a real controller**.
+
+- **The field with depth or flat**: F2 changes between them in the middle of a round, as does the switch in the settings. It is the same game, and the same shot hits the same place. How the depth is made is in [`depth/`](depth/README.md). `--field=flat` or `--field=depth`, after the `--`, starts with one of them; a screen of a server is flat when it is not told.
+
+- **The settings of a game** are all those of the web game, on the same six pages: Tab, or LB and RB, turn them. They are a table, [`game_settings.json`](game_settings.json), and a test of the web game (`client/solo/nativeRules.test.ts`) fails when a setting is missing from it or has a value that the rules do not take. The last game is remembered.
+- **Teams, live and synchronous turns, and Fast Computers** are played as in the web game.
+- **The game is paused while its System menu is open**, in a round, in the shop and between the rounds: the shots, the clocks and the computers stand still, by the same clock as the pause of the web game (`shared/clock.ts`), and the music goes on. The Pause key opens and closes the menu too. The lists of the weapons and the accessories do not pause the game.
+- **The icons of the weapons and the accessories** are those of the web game, in the shop, in the lists of a round and on its bar. In the shop the name of an item tells what it does: the text and the numbers of the reference, and how large the explosion is beside a tank. Tab, or LB and RB, go on to the next one.
+
+- **The online games** are those of the web game, on the same server and with its players: the public ones in a list, others with their code, and new ones with all the settings. The lobby has the code, the teams, and Mute and Remove. In a round there is Say, and the menu does not pause the game. A lost connection is opened again and the game goes on; after another start of the program "Return to your game" does the same. The connection is in `online.gd`. The exported program plays on `wss://api.scorch.mobile`, and from the repository on `ws://localhost:4101`, that of `npm run dev`; `--api=ws://host:4101`, after the `--`, tells another. The server lets the game in by its name `scorch://game`, in `ALLOWED_ORIGINS` of `render.yaml`: the server in production lets it in since 2026-12-25. The owner of the project has played it against the web game in a browser.
+
+What is left out of it: the scenes of the reference where a tank uses the item, reassigning the players, presets of the settings, and watching an online game from the menu.
+
+### The rules
+
+Godot has no rules of its own here. `rules.mjs` packs `client/solo/match.ts`, and so `server/rooms.ts`, the simulation and the computers, unchanged into one file of 273 kB. A small program beside the game runs it (`rules/host.ts`), and the two send each other JSON, a message on a line, over pipes: no port is opened and nothing asks for the network. When the game ends, also by a crash, its end of the pipe closes and the program ends.
+
+| Way                                                    | For                                                                               | Against                                                                                                                 |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| **The TypeScript in QuickJS beside the game** (chosen) | One set of rules, a runtime of 2 MB, an interpreter without a JIT                 | A second program to sign on a Mac. The computers think four times slower than in Node                                   |
+| The same in Node (works too)                           | The fastest, and there already when the game is developed                         | 100 MB more, and on a Mac the entitlements for a JIT                                                                    |
+| A JavaScript engine in Godot, as an extension          | One set of rules, one program, fit also for where a second program is not allowed | An extension to build and keep for each platform                                                                        |
+| A port to GDScript or C#                               | Nothing beside the game, and the easiest to pack                                  | About 8500 lines to port (`server/rooms.ts`, `shared/`, `client/solo`), and two sets of rules to keep the same for good |
+
+For a real release the same would do. The messages would stay as they are, and QuickJS could be moved into the game later. While a computer thinks the rules stand still, which does not matter when the tanks fire in turns; with all firing at once the thinking would have to go to a thread of its own.
+
+Measured in the same game, at the same time: how long the computers that try their shots out thought (nine turns), and how even the picture of a shot is told.
+
+|                                           | QuickJS-ng 0.19.0 | Node 26 |
+| ----------------------------------------- | ----------------- | ------- |
+| From the start to the first message       | 68 ms             | 42 ms   |
+| A computer thinks, median                 | 406 ms            | 100 ms  |
+| A computer thinks, at most                | 1172 ms           | 148 ms  |
+| Between two messages of a shot, 99 of 100 | 64 ms             | 64 ms   |
+
+In the repository the game uses QuickJS if it is in `dist/quickjs`, and otherwise the Node of the computer.
+
+### Packages
+
+```
+node godot/rules.mjs
+godot --headless --path godot --export-release Windows     # dist/windows
+godot --headless --path godot --export-release macOS       # dist/macos/SCORCH.zip
+```
+
+They need the folders `dist/windows` and `dist/macos`, the export templates of Godot 4.8 (`windows_release_x86_64.exe` and `macos.zip`), and in `dist/quickjs` the programs `qjs-windows-x86_64.exe`, `qjs-darwin-arm64` and `qjs-darwin-x86_64` of [QuickJS-ng 0.19.0](https://github.com/quickjs-ng/quickjs/releases/tag/v0.19.0). `addons/beside` puts them, the rules, the music, the fonts and the picture of the menu into the package.
+
+- **Windows**: the exported program was copied to another folder and started with no Node on its path. It played with the rules and the QuickJS of the package.
+- **macOS**: exported on Windows as a ZIP with an app for both kinds of processors, with the programs marked as such and in the places Apple tells. **It has not been run on a Mac**, and it is not signed: Apple silicon asks for at least an ad hoc signature, which Godot can make on Windows too (`codesign/codesign` in the preset).
+
+|                                               | Windows    | macOS                         |
+| --------------------------------------------- | ---------- | ----------------------------- |
+| The engine                                    | 104.4 MB   | 148.6 MB, for both processors |
+| The music                                     | 45.3 MB    | 45.3 MB                       |
+| QuickJS                                       | 2.0 MB     | 2.7 MB                        |
+| The game: scenes, shaders, sounds             | 1.3 MB     | 1.3 MB                        |
+| The rules, the fonts, the picture of the menu | 0.6 MB     | 0.6 MB                        |
+| **Together**                                  | **154 MB** | **199 MB**                    |
+| **As a ZIP**                                  | **86 MB**  | **106 MB**                    |
+
+### How fast it is
+
+These were measured with the flat field; those with depth are in [`depth/`](depth/README.md).
+
+A game of two rounds with shots and all tanks blown up at once, played by `slice_test.gd` with `--measure=1` on an RTX 4060 Ti and a screen of 165 Hz, which a frame waits for (6.06 ms). One run of each:
+
+|                                        | 1280×720 | 2560×1421 |
+| -------------------------------------- | -------- | --------- |
+| On the graphics chip, median           | 0.5 ms   | 2.1 ms    |
+| On the graphics chip, 99 of 100 frames | 1.8 ms   | 4.9 ms    |
+| On the graphics chip, longest          | 3.0 ms   | 5.4 ms    |
+| A whole frame, median                  | 6.05 ms  | 6.06 ms   |
+| A whole frame, 99 of 100 frames        | 8.0 ms   | 6.6 ms    |
+| A whole frame, longest                 | 20.3 ms  | 21.0 ms   |
+
+The exported program has its menu and its rules ready 1.0 to 1.3 s after the engine starts (five starts). No slower computer has been measured.
+
+### Its tests
+
+```
+godot --headless --path godot --import                                             # once, after a fresh checkout
+godot --headless --path godot --script slice_test.gd -- --part=round
+godot --headless --path godot --script slice_test.gd -- --part=game
+godot --headless --path godot --script slice_test.gd -- --part=turns
+node godot/online_test.mjs <the Godot binary>                                      # starts a server of its own
+godot --headless --path godot --script controls_test.gd
+```
+
+`slice_test.gd` plays with the keyboard, the mouse and a controller as the engine gets them, from the menu to the results and back. `controls_test.gd` checks the keys and the buttons against those of the web game, and `client/solo/nativeRules.test.ts` the program of the rules.
+
+### Signing and the stores
+
+From the official pages, read on 2026-12-25. Nothing has been signed, bought or registered.
+
+- **Mac, outside the stores too**: [Godot exports a universal app from Windows](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_macos.html) as a ZIP, and signs and notarises it there with `rcodesign`. It needs the Apple Developer Program ([99 USD a year](https://developer.apple.com/programs/whats-included/)), a Developer ID certificate, the hardened runtime and [notarisation](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution). The program of the rules [is signed first, with entitlements of its own](https://developer.apple.com/documentation/xcode/creating-distribution-signed-code-for-the-mac), and Node would need [the one for a JIT](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.cs.allow-jit). Without notarisation the player has to [allow the game in the settings of the system](https://support.apple.com/en-us/102445).
+- **Windows**: a program that is not signed works, but [SmartScreen warns of it](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation), and of a new signed one too until it is known.
+- **Steam**: [100 USD for a game](https://partner.steamgames.com/doc/gettingstarted/appfee), returned after 1000 USD of revenue, and [at least 21 days from paying it and two weeks of a public page](https://partner.steamgames.com/steamdirect) before the release. The game does not have to use [the SDK](https://partner.steamgames.com/doc/sdk). [The overlay](https://partner.steamgames.com/doc/features/overlay) works with Vulkan, Metal and Direct3D 12 when the game is started from Steam, and [the saves](https://partner.steamgames.com/doc/features/cloud) can go to the cloud without code. [Achievements](https://partner.steamgames.com/doc/features/achievements) need the SDK: [GodotSteam](https://codeberg.org/godotsteam/godotsteam) is an extension with the MIT licence for Godot 4.4 and newer. [A Mac game has to be notarised](https://partner.steamgames.com/doc/store/application/platforms), and the overlay needs two entitlements. The picture of the menu, made with ChatGPT, probably has to be [told in the content survey](https://partner.steamgames.com/doc/gettingstarted/contentsurvey).
+- **Epic Games Store**: [100 USD for a game](https://dev.epicgames.com/docs/epic-games-store/get-started/get-started-steps/onboarding). An online game [has to be playable between all the PC stores](https://dev.epicgames.com/docs/epic-games-store/requirements-guidelines/distribution-requirements/multiplayer-reqs), which a server of our own would do. [Achievements are needed](https://dev.epicgames.com/docs/epic-games-store/services/epic-achievements/overview) if the game has five or more in another PC store, and they go through Epic Online Services, for which there are only [unofficial extensions](https://github.com/3ddelano/epic-online-services-godot/releases).
+
+## The screen of a server
+
+Start the game with `npm run dev`, in a terminal of its own that is left open, and then, with the Godot binary as `godot`:
+
+```
+godot --path godot -- --hotseat=1                # a hotseat screen: join with the code it shows, Enter starts
+godot --path godot -- --watch=abc123             # watches the game with this code, beside the web game
+godot --path godot -- --server=ws://host:4101    # another server
+godot --path godot -- --players=2                # the game starts by itself when two have joined
+godot --path godot -- --picture=out.png --after=5,10   # saves out-5.png and out-10.png, seconds into the round, and quits
+godot --path godot -- --page=http://host:4100    # where the phones join, when the QR code tells a wrong address
+godot --path godot -- --sound=0                  # without sound; M turns it off and on
+```
+
+The QR code leads to the web game: at port 4100 of this computer when the server is on it.
+
+The public server accepts only the addresses in its `ALLOWED_ORIGINS`, so this works with a server of your own.
+
+## The dirt
+
+`terrain.gd` makes the same changes to the dirt as `shared/sim/terrain.ts`. The examples in `client/fixtures/terrain.json` are written by a test of the web game, and this checks that Godot comes to exactly the same dirt:
+
+```
+godot --headless --path godot --import           # once, after a fresh checkout
+godot --headless --path godot --script terrain_test.gd
+```
+
+The CI does not run it. The examples do not depend on Godot: another engine can be tested against them too.
+
+The QR code has a test of the same kind, against the codes of the web game: `qr_test.gd`. So have the arcs of the bombs of a Funky Bomb: `funky_test.gd`.
+
+## The sounds
+
+They are the sounds of the web game: `sounds.mjs` runs its `client/sound/effects.ts` in Chrome and writes what comes out as files in `sounds/`. It needs Chrome and ffmpeg, and is run again when the sounds of the game change:
+
+```
+node godot/sounds.mjs
+```
+
+`weapons.json` tells what each weapon sounds and flies like, and is written by a test of the web game (`client/sound/godotWeapons.test.ts`). `arsenal.json` has the icons and the texts of the reference, and is written by another one (`client/arsenal/godotArsenal.test.ts`). The music is not copied, for it is 44 MB: on the desktop it is played from `client/assets/music`, and in a browser from `music/` beside the page. `record.mjs` serves it there, and a page of another kind has to do the same.
+
+## The looks
+
+![The same moments of a game in the web game and in Godot](pictures/comparison.jpg)
+
+The same moments of two games, about a tenth of a second apart at most. What the engine is used for:
+
+- **Light that comes through the field** (`shaders/dirt.gdshader`, `shaders/air.gdshader`): the sun and the fires light the edges that face them, and hills cast shadows on the dirt and into the haze.
+- **Fire as a solid in space** (`shaders/fireball.gdshader`): billows from the same block of noise as in the web game, which burn and soot over by its rules, and which the light falls on. Sparks and stones are particles.
+- **Light on the shots** (`shaders/projectile.gdshader`), see below.
+- **A picture with more than white in it** (HDR): what is hot glows, and the sun shines past the edges of the hills. A wave of pressure bends the picture (`shaders/lens.gdshader`).
+
+### The shots
+
+![The shots in the web game, above, and in Godot](pictures/shots.jpg)
+
+The shapes are those of the web game: `shapes.mjs` runs its `client/projectileShapes.ts` and writes their colours, and which way their surfaces face, to `shapes.png`. It also writes the noise of the fire, `billows.png`. It is run again when they change:
+
+```
+node godot/shapes.mjs
+```
+
+The bombs that a Funky Bomb throws are told at one or two places each, so `funky.gd` works out their arcs from how they fly, as the web game does.
+
+### The rest of the game
+
+![Lightning in the rain, a death beam in the snow, the shop and the lobby](pictures/parts.jpg)
+
+The shots, the beams, the shields, the traces, the parachutes, the speech bubbles and the edges of the field follow the rules and the colours of the web game, and it rains and snows in the same rounds. The snow, the shields and the death beam are from a recording made by hand, to have them all in one picture. The lobby, the results and the shop are shown as on the big screen of the web game, but simpler.
+
+### In the renderer of the browser
+
+![Forward+ beside Compatibility](pictures/renderers.jpg)
+
+A web export can use only the Compatibility renderer. It was tried on the desktop with `--rendering-method gl_compatibility`: nothing is missing from it, but the colours are lighter and the glow is weaker.
+
+The time of a frame on the graphics chip (RTX 4060 Ti, on the desktop, before the particles were moved to the processor and with the first look of the fire), the game of `example.jsonl` with a Nuke, one run of each:
+
+| Renderer      | Window    | Quiet, on average | Nuke, on average | At most |
+| ------------- | --------- | ----------------- | ---------------- | ------- |
+| Forward+      | 1280×720  | 0.6 ms            | 1.9 ms           | 2.8 ms  |
+| Compatibility | 1280×720  | 0.6 ms            | 1.7 ms           | 2.9 ms  |
+| Forward+      | 2526×1421 | 3.4 ms            | 4.6 ms           | 5.5 ms  |
+| Compatibility | 2526×1421 | 2.6 ms            | 3.7 ms           | 4.6 ms  |
+
+The most is without the first second, when the programs of the graphics chip are made. The longest whole frame after it was 13 to 17 ms. Nothing slower has been measured.
+
+### In a browser
+
+It needs the export templates of Godot 4.8 (only `web_nothreads_*` of them):
+
+```
+mkdir -p dist/godot
+godot --headless --path godot --export-release Web
+node godot/record.mjs play godot/example.jsonl
+```
+
+Then `http://<the computer>:4198/?watch=aaaaaa&frames=1` shows the recorded game on any device in the same network, and tells how many frames it drew in each second. The options are the same as on the command line, and the server is the one the page came from unless `server=` tells another.
+
+Measured in headless Chrome on a PC with an RTX 4060 Ti, one run of each (the start: eight), beside a production build of the web game in the same recorded game:
+
+|                                                    | Godot                                          | The web game               |
+| -------------------------------------------------- | ---------------------------------------------- | -------------------------- |
+| To download                                        | 33.6 MB, 10.7 MB with gzip, 7.8 MB with Brotli | 1.1 MB without compression |
+| From opening the page to joining the game          | 2.7 to 4.3 s                                   | 0.1 to 0.4 s               |
+| 1280×720, a Nuke                                   | 164 fps, the longest frame 24 ms               | 158 fps, 86 ms             |
+| 3840×2160, the processor slowed four times, quiet  | 123 fps, 31 ms                                 | 151 fps, 184 ms            |
+| 3840×2160, the processor slowed four times, a Nuke | 95 fps, 76 ms                                  | 148 fps, 70 ms             |
+
+The web game chooses by itself how many pixels it draws, and this screen always draws them all. The graphics chip was not slowed, and that is what this look needs: **no TV and no phone has been measured.**
+
+Most of it is shaders, which WebGL 2 could run in the web game too: the engine gives the glow, the particles and the tools, not the only way to look like this.
+
+### To compare it again
+
+`record.mjs` records what a spectator is told, and plays it to any screen that watches: the web game too, with `API_URL` set to its address. `example.jsonl` is the game of the picture:
+
+```
+node godot/record.mjs play godot/example.jsonl
+godot --path godot -- --server=ws://localhost:4198 --watch=aaaaaa
+```
+
+## What is missing
+
+The explosions differ by kind (fire, nukes, plasma, the colours of a Funky Bomb, dust), not by each weapon. The rain clouds and the rainbow of the day skies are not there, nor is the sound of a shot in flight, which is off by default in the web game. The settings of a game can not be changed on this screen: a hotseat game has the usual ones.
+
+`PROTOCOL_VERSION` in `main.gd` is a copy. When the protocol of the game goes on, this screen says that the versions differ until it is brought up to date.
