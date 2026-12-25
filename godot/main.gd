@@ -4,12 +4,18 @@ extends Node
 ## address of the page, see README.md.
 
 const PROTOCOL_VERSION := 54
+## How long the server is waited for before it is tried again, in seconds.
+const PATIENCE := 4.0
 
 var socket := WebSocketPeer.new()
 var options := {"server": "ws://localhost:4101", "watch": "", "players": "", "picture": "", "after": "5", "frames": "", "page": "", "sound": "1"}
 var room := {}
 var code := ""
 var problem := ""
+## Whether the server has answered, how long it has been waited for, and how many times it has been tried.
+var answered := false
+var waited := 0.0
+var tries := 0
 var settings_sent := false
 var smooth := ""
 ## The result of the round that is over, and when the state of the room was told, for the clocks in it.
@@ -38,24 +44,35 @@ func _ready() -> void:
 		options.page = _page()
 	# Pictures are taken in silence
 	field.sounds.mute(options.sound == "0" or options.picture != "")
-	# The field of a round is larger than the 64 kB that a message can be by default when its dirt is full of holes
-	socket.inbound_buffer_size = 1 << 20
-	if socket.connect_to_url("%s/ws?protocol=%d" % [options.server, PROTOCOL_VERSION]) != OK:
-		problem = "The address of the server is wrong: %s" % options.server
+	_connect()
 	if options.picture != "":
 		_take_picture()
 	if options.frames != "":
 		_tell_frames()
 
 
-func _process(_delta: float) -> void:
+func _connect() -> void:
+	waited = 0.0
+	tries += 1
+	socket = WebSocketPeer.new()
+	# The field of a round is larger than the 64 kB that a message can be by default when its dirt is full of holes
+	socket.inbound_buffer_size = 1 << 20
+	if socket.connect_to_url("%s/ws?protocol=%d" % [options.server, PROTOCOL_VERSION]) != OK:
+		problem = "The address of the server is wrong: %s" % options.server
+
+
+func _process(delta: float) -> void:
 	socket.poll()
 	while socket.get_available_packet_count() > 0:
 		var message = JSON.parse_string(socket.get_packet().get_string_from_utf8())
 		if message is Dictionary:
 			_receive(message)
-	if socket.get_ready_state() == WebSocketPeer.STATE_CLOSED and problem == "":
-		problem = "No connection to %s" % options.server
+	if answered and socket.get_ready_state() == WebSocketPeer.STATE_CLOSED and problem == "":
+		problem = "The connection to %s was lost" % options.server
+	# The server may be started after this screen
+	waited += delta
+	if not answered and problem == "" and waited > PATIENCE:
+		_connect()
 	status.text = _status() + smooth
 	board.tell(room, code, options.page, options.watch != "", result if field.is_quiet() else {}, _seconds())
 	if not room.is_empty():
@@ -114,6 +131,7 @@ func _send(message: Dictionary) -> void:
 func _receive(message: Dictionary) -> void:
 	match message.type:
 		"hello":
+			answered = true
 			if int(message.protocol) != PROTOCOL_VERSION:
 				problem = "The server speaks version %d of the protocol, this screen %d" % [message.protocol, PROTOCOL_VERSION]
 			elif options.watch != "":
@@ -174,7 +192,7 @@ func _status() -> String:
 	if problem != "":
 		return problem
 	if room.is_empty():
-		return "Connecting…"
+		return "Connecting…" if tries < 2 else "No server at %s. Is it started, with npm run dev? Trying again…" % options.server
 	if room.phase != "playing":
 		return ""
 	var line := "Round %d of %d · %s" % [room.round, room.settings.rounds, _wind()]

@@ -6,7 +6,7 @@ It is a client of the usual server, and only shows what the server tells ([the p
 
 ## To run it
 
-Start the game with `npm run dev`, and then, with the Godot binary as `godot`:
+Start the game with `npm run dev`, in a terminal of its own that is left open, and then, with the Godot binary as `godot`:
 
 ```
 godot --path godot                               # a hotseat screen: join with the code it shows, Enter starts
