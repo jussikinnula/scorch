@@ -15,7 +15,7 @@ export default function Placeholder({ title, id }: Props) {
         This view has not been made yet. Id: <code>{id}</code>
       </p>
       <p>
-        <a href="#/">To the front page</a>
+        <a href="#/">To the main menu</a>
       </p>
     </section>
   );

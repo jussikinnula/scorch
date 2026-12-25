@@ -821,7 +821,7 @@ export default function Controller({
         {problem !== "replaced" && <p>To join a game, scan the QR code on its screen.</p>}
         {problem === "left-out" && (
           <p>
-            <a href="#/">Back to the front page</a>
+            <a href="#/">Back to the main menu</a>
           </p>
         )}
       </section>

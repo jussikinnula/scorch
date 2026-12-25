@@ -13,12 +13,14 @@ export default function Settings() {
   return (
     <section className="view settings-page" aria-label="Settings">
       <TornCorner />
-      <ViewTop title="Settings" />
-      <p>Kept on this device. They are also in the System menu of a game, and can be changed there during a round.</p>
-      <div className="gear__list system__list settings-page__list">
-        <DeviceSettings />
+      <ViewTop title="Settings" close />
+      <div className="settings-page__body">
+        <p>Kept on this device. They are also in the System menu of a game, and can be changed there during a round.</p>
+        <div className="gear__list system__list settings-page__list">
+          <DeviceSettings />
+        </div>
+        <PadHelp />
       </div>
-      <PadHelp />
     </section>
   );
 }

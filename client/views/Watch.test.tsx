@@ -150,7 +150,7 @@ describe("watching a game", () => {
     const { sent, tell, reconnect } = page();
     tell({ type: "error", code: "bad-token", re: "watch" });
     expect(screen.getByRole("heading")).toHaveTextContent("There is no game with this code.");
-    expect(screen.getByRole("link", { name: "Back to the front page" })).toHaveAttribute("href", "#/");
+    expect(screen.getByRole("link", { name: "Back to the main menu" })).toHaveAttribute("href", "#/");
     reconnect();
     expect(sent).toHaveLength(1);
   });

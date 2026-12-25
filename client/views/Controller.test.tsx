@@ -598,7 +598,7 @@ describe("the choice to play again on the phone of a hotseat game", () => {
     const { tell } = finished();
     tell({ type: "error", code: "left-out" });
     expect(screen.getByRole("heading", { name: "The next game started without you." })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Back to the front page" })).toHaveAttribute("href", "#/");
+    expect(screen.getByRole("link", { name: "Back to the main menu" })).toHaveAttribute("href", "#/");
     expect(screen.queryByRole("button", { name: "Play again" })).toBeNull();
   });
 });

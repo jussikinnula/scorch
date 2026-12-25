@@ -11,6 +11,13 @@ const Icon = ({ children }: { children: React.ReactNode }) => (
   </svg>
 );
 
+/** An X: closes what is open over the page. */
+export const CloseIcon = () => (
+  <Icon>
+    <path d="M3.8 2.2 8 6.4l4.2-4.2 1.6 1.6L9.6 8l4.2 4.2-1.6 1.6L8 9.6l-4.2 4.2-1.6-1.6L6.4 8 2.2 3.8z" />
+  </Icon>
+);
+
 /** Three bars, one under another: a menu. */
 export const MenuIcon = () => (
   <Icon>

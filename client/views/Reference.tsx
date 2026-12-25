@@ -46,7 +46,7 @@ export default function Reference({ item }: Props) {
   return (
     <section className={`view reference${open ? " reference--open" : ""}`}>
       <TornCorner />
-      <ViewTop title="Weapons and accessories" />
+      <ViewTop title="Weapons and accessories" close />
       <div className="reference__body">
         <nav className="reference__index" aria-label="All weapons and accessories">
           <input

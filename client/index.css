@@ -2865,10 +2865,6 @@ input::placeholder {
   .app--desktop:is(.app--menu, :has(.setup__start), :has(.view.tutorial)):not(.app--home) {
     padding-bottom: 3.5rem;
   }
-
-  .app--desktop .changelog {
-    max-height: calc(100dvh - 11rem);
-  }
 }
 
 /* A round on the big screen: the field and under it a bar of its own, so that the bar covers nothing of the field
@@ -8333,6 +8329,69 @@ body {
   }
 }
 
+/* ───── A page over the front page ─────
+   Settings, What's new, Weapons and, in the application, the pages of text: in the window of a computer they are dialogs
+   over the front page, as high as the window lets them be, with a low top and an X (client/components/PageOver.tsx) */
+.under {
+  display: contents;
+}
+
+.view .view__close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0.35rem;
+}
+
+.lobby__top--close {
+  flex-wrap: nowrap;
+}
+
+.page-over {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  outline: none;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.page-over > .view:not(.home) {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  max-height: 100%;
+  padding: 0.75rem 1rem 1rem;
+}
+
+.page-over > .view.settings-page {
+  max-width: 44rem;
+}
+
+.page-over .lobby__top {
+  flex: none;
+  margin: 0;
+}
+
+.page-over .lobby__top h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.page-over .settings-page__body {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.page-over .settings-page__body > p:first-child {
+  margin-top: 0;
+}
+
 /* The reference of the weapons and the accessories (issue 415): the list beside the item that is open, each in a
    screen of its own that scrolls inside the page, as the list of What's new */
 .reference {
@@ -8481,6 +8540,43 @@ body {
 
   .view.reference .reference__item a.reference__back {
     display: inline-block;
+  }
+}
+
+/* Over the front page it has the whole window: the list, and the item with all of its scene in sight. Where there is
+   room for it, the numbers and the text of the item are beside the scene */
+.page-over > .view.reference {
+  max-width: 92rem;
+  height: 100%;
+}
+
+.page-over .reference__body {
+  grid-template-columns: minmax(15rem, 19rem) minmax(0, 1fr);
+}
+
+.page-over .reference__item {
+  container-type: inline-size;
+}
+
+.page-over .entry .demo {
+  max-width: calc((100dvh - 19rem) * 16 / 9);
+}
+
+@container (min-width: 54rem) {
+  .page-over .entry {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    column-gap: 1.5rem;
+    align-items: start;
+    max-width: none;
+  }
+
+  .page-over .entry > :is(.entry__head, .entry__summary) {
+    grid-column: 1 / -1;
+  }
+
+  .page-over .entry__facts {
+    margin-top: 0.75rem;
   }
 }
 
