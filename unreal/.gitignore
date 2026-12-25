@@ -1,0 +1,10 @@
+# Made by the build, the editor and tools/make_assets.py
+Binaries/
+Build/
+Content/
+DerivedDataCache/
+Intermediate/
+Saved/
+*.sln
+*.slnx
+.vs/

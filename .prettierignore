@@ -9,3 +9,10 @@ client/components/fixtures
 godot/weapons.json
 # Written by godot/shapes.mjs
 godot/shapes.json
+# Written by Unreal when the trial in unreal/ is built (they are not in git)
+unreal/Binaries
+unreal/Build
+unreal/Content
+unreal/DerivedDataCache
+unreal/Intermediate
+unreal/Saved
