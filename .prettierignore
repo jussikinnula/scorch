@@ -2,3 +2,5 @@ dev-dist
 dist
 coverage
 .claude
+# Written by a test (shared/sim/terrainFixtures.test.ts)
+shared/sim/fixtures
