@@ -326,3 +326,34 @@ describe("The weapons in flight by the Bomb Icon (#374)", () => {
     expect(drawn("invisible")).toEqual({ dots: [], pictures: 0, trail: 0 });
   });
 });
+
+describe("The trial that draws the field with light (issue 529)", () => {
+  const drawnBy = () => {
+    const context = blank() as Record<string, unknown>;
+    const drawImage = vi.fn();
+    context.drawImage = drawImage;
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(((kind: string) =>
+      kind === "2d" ? context : null) as never);
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+      window.history.replaceState(null, "", "/");
+    });
+    const { container } = render(<Field boxed field={createField([1, 2], createRandom(1))} players={[]} />);
+    return { container, drawImage };
+  };
+
+  it("is not there unless the address asks for it", () => {
+    expect(drawnBy().container.querySelectorAll("canvas")).toHaveLength(1);
+  });
+
+  it("leaves the canvas to draw all of the field where there is no WebGL 2", async () => {
+    window.history.replaceState(null, "", "/?light=1");
+    const { container, drawImage } = drawnBy();
+    // What draws it comes a little later, and finds that it can not
+    await act(() => import("../lit/LitField").then(() => {}));
+    const [canvas, light] = container.querySelectorAll("canvas");
+    expect(canvas).toBe(screen.getByRole("img", { name: "The playing field" }));
+    expect(light.hidden).toBe(true);
+    expect(drawImage).toHaveBeenCalled();
+  });
+});

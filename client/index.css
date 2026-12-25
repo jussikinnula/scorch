@@ -813,6 +813,22 @@ a.button {
   height: 100vh;
 }
 
+/* The trial that draws the field with light (issue 529): on the canvas, whose picture it has on it. What is pressed is the
+   canvas */
+.field__light {
+  position: absolute;
+  pointer-events: none;
+}
+
+.field__light--window {
+  position: fixed;
+  z-index: 10;
+}
+
+.field__light[hidden] {
+  display: none;
+}
+
 .game__notice {
   position: fixed;
   z-index: 11;
