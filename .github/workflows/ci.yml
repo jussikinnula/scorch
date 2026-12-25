@@ -15,9 +15,10 @@ jobs:
         with:
           node-version-file: .node-version
       - run: npm ci
-      # Every pull request raises the version, so that two builds of main never have the same one
-      - name: The version is newer than in the base branch
-        if: github.event_name == 'pull_request'
+      # Every pull request to main raises the version, so that two builds of main never have the same one. One to
+      # another branch, such as a bundle of small fixes (release/<version>), leaves it to the pull request of that branch
+      - name: The version is newer than in main
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
         run: |
           git fetch --depth=1 origin ${{ github.base_ref }}
           npm run check:version -- origin/${{ github.base_ref }}

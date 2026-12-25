@@ -1615,6 +1615,11 @@ a.button {
   margin: 0;
 }
 
+/* The room of the menu of the target while no target is asked for: only the bar of a wide window keeps it */
+.guidance__room {
+  display: none;
+}
+
 /* Narrower than the weapon: the lamp of the turn beside them keeps some room */
 .bar .guidance .weapon__select {
   max-width: 8.5rem;
@@ -2685,6 +2690,67 @@ input::placeholder {
   }
 }
 
+/* The front page fits in the height of a computer's window, down to Join with a code and the version: its text is as
+   large as the width lets it be, but no larger than 1.92vh, as the page is about 52rem tall while it connects. In a
+   low window the menu is in two columns, and the page about 40rem tall */
+@media (min-width: 900px) and (min-height: 501px) {
+  :root:has(.home) {
+    font-size: min(20px, 1.92vh);
+  }
+
+  .home {
+    gap: 1rem;
+  }
+
+  .home__code {
+    margin-top: 0.5rem;
+  }
+}
+
+@media (min-width: 1600px) and (min-height: 501px) {
+  :root:has(.home) {
+    font-size: min(24px, 1.92vh);
+  }
+}
+
+@media (min-width: 2400px) and (min-height: 501px) {
+  :root:has(.home) {
+    font-size: min(max(32px, 100vw / 75), 1.92vh);
+  }
+}
+
+@media (min-width: 900px) and (min-height: 501px) and (max-height: 800px) {
+  :root:has(.home) {
+    font-size: max(14px, min(20px, 2.5vh));
+  }
+
+  .home__menu {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: stretch;
+    gap: 0.75rem;
+    width: min(40rem, 100%);
+  }
+
+  /* The two columns are equally high, and so are the entries of each: three ways to play beside four others,
+     or five in the application */
+  .home__group {
+    display: grid;
+    grid-auto-rows: 1fr;
+  }
+
+  .home .home__entry {
+    justify-content: center;
+  }
+}
+
+/* Between a phone and a window with room beside the menu, the emblems would be under all of it, out of sight */
+@media (min-width: 900px) and (max-width: 1359px) and (orientation: landscape) {
+  .home .home__emblems {
+    display: none;
+  }
+}
+
 /* The big screen of a hotseat game is looked at from across the room, on displays up to 8K: its text grows with
    the window without a limit, as the field does, so that it stays in the same proportion to the field. 1.25vw is
    24px on a window of 1920 CSS pixels, and 2vh lets the lobby, about 49rem tall, fit in the height of the window */
@@ -2785,6 +2851,26 @@ input::placeholder {
   gap: 0.4rem;
   margin-left: auto;
   margin-right: 1rem;
+}
+
+/* The application for Windows and Mac: on the pages outside a game the switches of the sound are only in Settings, and
+   the switch of the whole screen is in the bottom right corner. In a game nothing changes, as Settings is not there */
+.app--desktop:is(.app--menu, :has(.setup__start), :has(.view.tutorial)) .app__sound {
+  display: none;
+}
+
+@media (min-width: 900px) and (min-height: 501px) {
+  .app--desktop:is(.app--menu, :has(.setup__start), :has(.view.tutorial)) .app__full {
+    position: fixed;
+    z-index: 5;
+    right: 1.5rem;
+    bottom: 0.75rem;
+  }
+
+  /* The other pages leave it a strip under them, so that it covers nothing of them. The front page has room beside it */
+  .app--desktop:is(.app--menu, :has(.setup__start), :has(.view.tutorial)):not(.app--home) {
+    padding-bottom: 3.5rem;
+  }
 }
 
 /* A round on the big screen: the field and under it a bar of its own, so that the bar covers nothing of the field
@@ -3708,6 +3794,65 @@ input::placeholder {
   max-width: 70ch;
 }
 
+/* A page of text of the site in the application (client/views/TextPage.tsx), in the place of the list of What's new */
+.text-page {
+  line-height: 1.5;
+}
+
+.text-page > div > * {
+  max-width: 75ch;
+}
+
+.changelog .text-page :is(p, ul, ol, table, figure) {
+  margin: 0 0 0.75rem;
+}
+
+.text-page h3 {
+  margin: 1.5rem 0 0.25rem;
+  color: var(--ui-well-head);
+  font-size: 1.25rem;
+}
+
+.text-page h4 {
+  margin: 1rem 0 0.15rem;
+  font-size: 1rem;
+}
+
+.text-page :is(ul, ol) {
+  padding-left: 1.25rem;
+}
+
+.view .text-page a {
+  color: inherit;
+}
+
+.text-page img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.text-page img.upright {
+  max-height: 32rem;
+  width: auto;
+}
+
+.text-page :is(figcaption, .updated) {
+  color: var(--ui-well-dim);
+  font-size: 0.875rem;
+}
+
+.text-page table {
+  border-collapse: collapse;
+}
+
+.text-page :is(th, td) {
+  padding: 0.3rem 1rem 0.3rem 0;
+  border-bottom: 1px solid var(--ui-well-dim);
+  text-align: left;
+  vertical-align: top;
+}
+
 /* The way back from a page is in its top right corner, beside its name, in each way to play: smaller than the
    buttons of the page, which are what it is for. On a narrow screen it goes under the name when they do not fit */
 .lobby__top {
@@ -4199,6 +4344,62 @@ select option,
     max-width: 100%;
   }
 
+  /* Choosing a guidance system and its target changes neither the rows of the bar nor their height, so that the field
+     under it keeps its size: the menu of the target has its room before it is there (GuidanceControl), the menus are
+     one line, cut when the row is full, and the fire button is as wide whatever it says */
+  .online .bar .guidance {
+    flex: 100 1 6rem;
+    min-width: 0;
+    max-width: 13rem;
+  }
+
+  .online .bar .guidance--targeted {
+    flex-basis: 17rem;
+    max-width: 23rem;
+  }
+
+  .online .bar .guidance > .weapon,
+  .online .bar .guidance__room {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .online .bar .guidance > .weapon:first-child {
+    flex-grow: 1.3;
+  }
+
+  .online .bar .guidance .weapon__select {
+    display: block;
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+    padding-inline-start: 0.25rem;
+    /* Text that is too long ends before the arrow: a styled menu has no ellipsis, and would run on under it */
+    overflow: clip;
+    overflow-clip-margin: content-box;
+    font-size: 0.85rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .online .bar .fire {
+    width: 6rem;
+    padding-inline: 0.3rem;
+  }
+
+  .online .bar .fire__label--long {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 1.65rem;
+    /* Its two lines (1.65rem) take the height of the one of the short words (1.125rem) */
+    margin-block: calc((1.125rem - 1.65rem) / 2);
+    font-size: 0.75rem;
+    line-height: 1.1;
+    white-space: normal;
+  }
+
   /* A bar that takes a second row all the same has room for them whole there (useBarWraps) */
   .online .bar[data-wraps] > .bar__status,
   .online .bar[data-wraps] .arms {
@@ -4461,6 +4662,12 @@ select option,
   flex: 1 1 14rem;
   width: auto;
   margin-top: 0;
+}
+
+/* The pause of single player, beside Ready */
+.shop__foot > .pause {
+  flex: none;
+  width: 3.25rem;
 }
 
 /* The parachutes: deployed or passive, and the safety threshold, beside how many there are */
@@ -4767,6 +4974,11 @@ select option,
     margin: 0;
   }
 
+  /* Single player has a seventh, the pause */
+  .controller.online .bar__tools:has(> .pause) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
   .controller.online .bar__tools .sound {
     display: contents;
   }
@@ -4784,6 +4996,10 @@ select option,
   @container (min-width: 14.5rem) {
     .controller.online .bar__tools {
       grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    .controller.online .bar__tools:has(> .pause) {
+      grid-template-columns: repeat(7, minmax(0, 1fr));
     }
 
     /* And the name and the turn fit one row */
@@ -5547,6 +5763,14 @@ select option,
   .view.controller:has(.shop) .shop__foot .shop__ready {
     flex: none;
     min-height: 2.75rem;
+  }
+
+  .view.controller:has(.shop) .shop__foot:has(> .pause) {
+    flex-direction: row;
+  }
+
+  .view.controller:has(.shop) .shop__foot:has(> .pause) .shop__ready {
+    flex: 1;
   }
 }
 
@@ -8190,6 +8414,69 @@ body {
   }
 }
 
+/* ───── A page over the front page ─────
+   Settings, What's new, Weapons and, in the application, the pages of text: in the window of a computer they are dialogs
+   over the front page, as high as the window lets them be, with a low top and an X (client/components/PageOver.tsx) */
+.under {
+  display: contents;
+}
+
+.view .view__close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0.35rem;
+}
+
+.lobby__top--close {
+  flex-wrap: nowrap;
+}
+
+.page-over {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  outline: none;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.page-over > .view:not(.home) {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  max-height: 100%;
+  padding: 0.75rem 1rem 1rem;
+}
+
+.page-over > .view.settings-page {
+  max-width: 44rem;
+}
+
+.page-over .lobby__top {
+  flex: none;
+  margin: 0;
+}
+
+.page-over .lobby__top h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.page-over .settings-page__body {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.page-over .settings-page__body > p:first-child {
+  margin-top: 0;
+}
+
 /* The reference of the weapons and the accessories (issue 415): the list beside the item that is open, each in a
    screen of its own that scrolls inside the page, as the list of What's new */
 .reference {
@@ -8338,6 +8625,43 @@ body {
 
   .view.reference .reference__item a.reference__back {
     display: inline-block;
+  }
+}
+
+/* Over the front page it has the whole window: the list, and the item with all of its scene in sight. Where there is
+   room for it, the numbers and the text of the item are beside the scene */
+.page-over > .view.reference {
+  max-width: 92rem;
+  height: 100%;
+}
+
+.page-over .reference__body {
+  grid-template-columns: minmax(15rem, 19rem) minmax(0, 1fr);
+}
+
+.page-over .reference__item {
+  container-type: inline-size;
+}
+
+.page-over .entry .demo {
+  max-width: calc((100dvh - 19rem) * 16 / 9);
+}
+
+@container (min-width: 54rem) {
+  .page-over .entry {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    column-gap: 1.5rem;
+    align-items: start;
+    max-width: none;
+  }
+
+  .page-over .entry > :is(.entry__head, .entry__summary) {
+    grid-column: 1 / -1;
+  }
+
+  .page-over .entry__facts {
+    margin-top: 0.75rem;
   }
 }
 

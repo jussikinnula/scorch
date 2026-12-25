@@ -36,14 +36,14 @@ describe("joining a hotseat game", () => {
     expect(sent).toContainEqual(expect.objectContaining({ type: "join", token: "abcdef", name: "Dee" }));
     tell({ type: "error", code: "room-full", re: "join" });
     expect(screen.getByRole("alert")).toHaveTextContent("The game is full.");
-    expect(screen.getByRole("link", { name: "Back to the front page" })).toHaveAttribute("href", "#/");
+    expect(screen.getByRole("link", { name: "Back to the main menu" })).toHaveAttribute("href", "#/");
   });
 
   it("tells the same once the next game has started after the time to play again", () => {
     const { tell } = page();
     tell({ type: "error", code: "wrong-phase", re: "join" });
     expect(screen.getByRole("alert")).toHaveTextContent("The game has already started.");
-    expect(screen.getByRole("link", { name: "Back to the front page" })).toHaveAttribute("href", "#/");
+    expect(screen.getByRole("link", { name: "Back to the main menu" })).toHaveAttribute("href", "#/");
   });
 
   it("offers to watch the game with the same code, also once it has started", () => {
@@ -58,6 +58,6 @@ describe("joining a hotseat game", () => {
     const { tell } = page();
     tell({ type: "error", code: "bad-name", re: "join" });
     expect(screen.getByRole("alert")).toHaveTextContent("That name cannot be used.");
-    expect(screen.queryByRole("link", { name: "Back to the front page" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Back to the main menu" })).toBeNull();
   });
 });

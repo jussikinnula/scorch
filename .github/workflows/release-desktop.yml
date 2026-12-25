@@ -1,0 +1,167 @@
+name: Release desktop
+
+# The application for Windows and Mac (desktop/). Every merge to main makes a release of it in GitHub Releases, with
+# the version of package.json, and the installed applications update themselves from the newest one. The addresses
+# of the newest files never change:
+#
+#   https://github.com/jussikinnula/scorch/releases/latest/download/SCORCH-Setup.exe
+#   https://github.com/jussikinnula/scorch/releases/latest/download/SCORCH-Apple-silicon.dmg
+#   https://github.com/jussikinnula/scorch/releases/latest/download/SCORCH-Intel.dmg
+#
+# A pull request does not start it, as the packages take long to make and few of them would be tried. Packages of a
+# branch are made by hand, and are in the artifacts of the run: they are not signed, and nothing is released.
+on:
+  push:
+    branches:
+      - main
+
+  # By hand from the Actions tab: a branch to try, or main after a run that failed. A version that is already released
+  # is not released again
+  workflow_dispatch:
+
+# One release at a time. When several merges wait, GitHub keeps only the newest of them: the ones between are left
+# out, and the newest has all that they had.
+concurrency:
+  group: release-desktop-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # The build of the frontend is the same for every system. It is given no ads, no counting and no reports of errors:
+  # those are of the website.
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - run: npm ci
+      - run: npm run build
+        env:
+          API_URL: ${{ vars.API_URL || 'https://api.scorch.mobile' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: dist
+          retention-days: 1
+
+  package:
+    needs: web
+    strategy:
+      matrix:
+        include:
+          - system: win
+            runner: windows-latest
+          - system: mac
+            runner: macos-latest
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: dist
+      - run: npm ci
+        working-directory: desktop
+
+      # Only the build of main is given the certificate. Without it the Mac could neither open the application without
+      # a warning nor update it, so nothing is released then.
+      - name: Prepare the signing of the Mac application
+        if: matrix.system == 'mac' && github.ref == 'refs/heads/main'
+        env:
+          CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+          API_KEY: ${{ secrets.APPLE_API_KEY }}
+          API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          for name in CERTIFICATE CERTIFICATE_PASSWORD API_KEY API_KEY_ID API_ISSUER; do
+            if [ -z "${!name}" ]; then
+              echo "::error::A secret of the signing is not set ($name): see \"The application for Windows and Mac\" in README.md"
+              exit 1
+            fi
+          done
+          # electron-builder wants files, and reads where they are from the environment
+          printf '%s' "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          printf '%s\n' "$API_KEY" > "$RUNNER_TEMP/api-key.p8"
+          {
+            echo "CSC_LINK=$RUNNER_TEMP/certificate.p12"
+            echo "CSC_KEY_PASSWORD=$CERTIFICATE_PASSWORD"
+            echo "APPLE_API_KEY=$RUNNER_TEMP/api-key.p8"
+            echo "APPLE_API_KEY_ID=$API_KEY_ID"
+            echo "APPLE_API_ISSUER=$API_ISSUER"
+          } >> "$GITHUB_ENV"
+
+      - run: npm run package -- --${{ matrix.system }}
+        working-directory: desktop
+
+      # The names a player understands. The updater reads only the zips, so the disk images can be renamed.
+      - name: Name the disk images
+        if: matrix.system == 'mac'
+        working-directory: desktop/out
+        run: |
+          mv SCORCH-arm64.dmg SCORCH-Apple-silicon.dmg
+          mv SCORCH-x64.dmg SCORCH-Intel.dmg
+
+      - name: Check the signature and the notarization
+        if: matrix.system == 'mac' && github.ref == 'refs/heads/main'
+        working-directory: desktop/out
+        run: |
+          for application in mac*/SCORCH.app; do
+            codesign --verify --deep --strict "$application"
+            spctl --assess --type execute --verbose "$application"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SCORCH-${{ matrix.system }}
+          path: |
+            desktop/out/*.exe
+            desktop/out/*.dmg
+            desktop/out/*.zip
+            desktop/out/*.blockmap
+            desktop/out/latest*.yml
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: package
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: SCORCH-*
+          path: packages
+          merge-multiple: true
+
+      # A draft until every file is there: the newest release is what the applications update from, and the links of
+      # the site lead to. A draft left by a run that failed is made again; what players already have is never changed.
+      - name: Release the packages
+        run: |
+          tag="v$(node --print 'require("./package.json").version')"
+          draft=$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || true)
+          if [ "$draft" = "false" ]; then echo "$tag is already released"; exit 0; fi
+          if [ "$draft" = "true" ]; then gh release delete "$tag" --yes; fi
+          node desktop/notes.mjs > notes.md
+          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "SCORCH ${tag#v}" --notes-file notes.md packages/*
+          gh release edit "$tag" --draft=false --latest

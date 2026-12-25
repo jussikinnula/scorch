@@ -11,10 +11,14 @@ import LogoArt from "./components/LogoArt";
 import SoundControls from "./components/SoundControls";
 import VersionLabel from "./components/VersionLabel";
 import ThemeButton from "./components/ThemeButton";
+import { isDesktop } from "./desktop";
+import DesktopUpdate from "./components/DesktopUpdate";
 import { useFullScreenChoice } from "./fullScreen";
 import { usePageTop } from "./hooks/usePageTop";
 import { useRoute } from "./hooks/useRoute";
-import { privacyUrl } from "./routes";
+import { isMenuPage, isTextView, pageUrl } from "./routes";
+import PageOver from "./components/PageOver";
+import { useWideWindow } from "./hooks/useWideWindow";
 import { useThemeOnPage } from "./theme";
 import { useMusic } from "./sound/sound";
 import Controller from "./views/Controller";
@@ -33,6 +37,7 @@ import Watch from "./views/Watch";
 
 const Solo = lazy(() => import("./views/Solo"));
 const Tutorial = lazy(() => import("./views/Tutorial"));
+const TextPage = lazy(() => import("./views/TextPage"));
 
 interface Props {
   /** The address of the backend. The default is the one given in the build. */
@@ -59,9 +64,10 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
   const route = useRoute();
   const main = useRef<HTMLElement>(null);
   usePageTop(route, main);
-  // The privacy policy is a page of its own (client/privacy): an old link to it in the hash leads there
+  // The pages of text are pages of their own on the site: a link to one in the hash leads there. The application has
+  // no other pages, so there they are views
   useEffect(() => {
-    if (route.view === "privacy") window.location.replace(privacyUrl());
+    if (isTextView(route.view) && !isDesktop()) window.location.replace(pageUrl(route.view));
   }, [route.view]);
   // A page view for each view, without the code of a room (client/analytics.ts)
   useEffect(() => trackPage(route), [route.view]);
@@ -77,11 +83,29 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
     route.view === "hotseat" ||
     route.view === "changelog" ||
     route.view === "reference" ||
-    route.view === "settings";
+    route.view === "settings" ||
+    isTextView(route.view);
+  // Settings, What's new and the like open over the front page in the window of a computer. On a phone each is a page
+  const over = useWideWindow() && isMenuPage(route.view) && (!isTextView(route.view) || isDesktop());
+  const menuPage = (
+    <>
+      {route.view === "changelog" && <Changelog />}
+      {isTextView(route.view) && isDesktop() && (
+        <Suspense fallback={<p role="status">Loading the page…</p>}>
+          <TextPage view={route.view} />
+        </Suspense>
+      )}
+      {route.view === "reference" && <Reference item={route.item} />}
+      {route.view === "settings" && <Settings />}
+    </>
+  );
   useMusic(outside ? "title" : null, outside || route.view === "join");
 
   return (
-    <div ref={root} className={`app app--${route.view}`}>
+    <div
+      ref={root}
+      className={`app app--${over ? "home" : route.view}${isDesktop() ? " app--desktop" : ""}${outside ? " app--menu" : ""}`}
+    >
       <header className="app__header">
         <h1 className="app__title">
           {/* The name is a drawing: its text is the name of the drawing, which is also the name of the link */}
@@ -113,7 +137,10 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
           The server is being updated. The game continues by itself in a moment.
         </p>
       )}
-      {!solo && api.mismatch === "backend-newer" && (
+      {isDesktop() && (
+        <DesktopUpdate needed={!solo && api.mismatch === "backend-newer"} offered={route.view === "home"} />
+      )}
+      {!solo && api.mismatch === "backend-newer" && !isDesktop() && (
         <p className="app__mismatch" role="alert">
           The game has been updated. Reload the page to continue.{" "}
           <button className="button button--small" onClick={() => window.location.reload()}>
@@ -132,10 +159,12 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
             <Tutorial />
           </Suspense>
         )}
-        {route.view === "home" && <Home api={api} />}
-        {route.view === "changelog" && <Changelog />}
-        {route.view === "reference" && <Reference item={route.item} />}
-        {route.view === "settings" && <Settings />}
+        {(route.view === "home" || over) && (
+          <div className="under" inert={over} aria-hidden={over || undefined}>
+            <Home api={api} />
+          </div>
+        )}
+        {over ? <PageOver>{menuPage}</PageOver> : menuPage}
         {route.view === "symbols" && <Symbols />}
         {route.view === "online" && <Online api={api} />}
         {route.view === "new" && <NewGame api={api} />}

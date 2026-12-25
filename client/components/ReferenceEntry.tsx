@@ -41,26 +41,28 @@ export default function ReferenceEntry({ id, autoPlay = true, headingId }: Props
       <Suspense fallback={<div className="demo demo--loading" />}>
         <ItemDemo key={id} id={id} autoPlay={autoPlay} />
       </Suspense>
-      <dl className="entry__facts">
-        {factsOf(item).map((fact) => (
-          <div key={fact.label}>
-            <dt>{fact.label}</dt>
-            <dd>
-              {fact.value}
-              {fact.note && <small>{fact.note}</small>}
-            </dd>
-          </div>
+      <div className="entry__text">
+        <dl className="entry__facts">
+          {factsOf(item).map((fact) => (
+            <div key={fact.label}>
+              <dt>{fact.label}</dt>
+              <dd>
+                {fact.value}
+                {fact.note && <small>{fact.note}</small>}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        {reach !== null && <BlastSize radius={reach} />}
+        {entry.use.map((paragraph) => (
+          <p key={paragraph}>{paragraph}</p>
         ))}
-      </dl>
-      {reach !== null && <BlastSize radius={reach} />}
-      {entry.use.map((paragraph) => (
-        <p key={paragraph}>{paragraph}</p>
-      ))}
-      {entry.compare && (
-        <p className="entry__compare">
-          <strong>Compared:</strong> {entry.compare}
-        </p>
-      )}
+        {entry.compare && (
+          <p className="entry__compare">
+            <strong>Compared:</strong> {entry.compare}
+          </p>
+        )}
+      </div>
     </article>
   );
 }

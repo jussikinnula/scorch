@@ -12,3 +12,4 @@ godot/arsenal.json
 godot/shapes.json
 # Written by a test for the game in Godot (client/godotControls.test.ts)
 client/fixtures
+desktop/out

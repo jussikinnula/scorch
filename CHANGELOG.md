@@ -12,6 +12,49 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.157.0 – 2026-12-25
+
+### Added
+
+- A single player game can be paused, in a round and in the shop, with a button or the Pause key.
+- The main menu of the application for Windows and Mac ends with Exit game, which closes it.
+
+### Fixed
+
+- The field keeps its size while you choose a guidance system and its target.
+
+## 0.156.0 – 2026-12-25
+
+### Changed
+
+- On a computer Settings, Weapons and What's new open over the main menu, as large as the window lets them be. The X, Escape or a click beside them closes them.
+- The page of a weapon has all of its scene in sight, and in a large window its numbers and its text beside the scene.
+- The way back from the other pages is called Main menu, as in other games, instead of Back to the front page.
+
+## 0.155.20 – 2026-12-25
+
+### Changed
+
+- In a low window the two columns of the menu on the front page are equally high.
+
+## 0.155.19 – 2026-12-25
+
+### Changed
+
+- Work under the hood: nothing new to see.
+
+## 0.155.18 – 2026-12-25
+
+### Fixed
+
+- The whole front page fits on the screen of a computer, so Join with a code is in sight without scrolling. In a low window the menu is in two columns.
+
+## 0.155.17 – 2026-12-25
+
+### Changed
+
+- Work under the hood: nothing new to see.
+
 ## 0.155.16 – 2026-12-24
 
 ### Fixed

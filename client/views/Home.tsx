@@ -2,12 +2,14 @@ import React, { FormEvent, useRef, useState } from "react";
 
 import { JOIN_CODE_LENGTH, parseJoinCode } from "../../shared/protocol";
 import { Api } from "../hooks/useApiConnection";
-import { navigate, pageUrl, privacyUrl, toHash } from "../routes";
+import { navigate, pageUrl, textHref, toHash } from "../routes";
+import { LINKED_PAGES } from "../pages/site";
 import AdBanner from "../components/AdBanner";
 import LogoArt from "../components/LogoArt";
 import { hasPrivacyChoices, showPrivacyChoices } from "../ads/ads";
 import { loadLastHost, loadLastPlayer } from "../session";
 import { VERSION } from "../changelog";
+import { exitGame, isDesktop } from "../desktop";
 import { FineEmblem } from "../components/TeamMark";
 import FrontPicture from "../components/FrontPicture";
 import CodeInput, { emptyCode } from "../components/CodeInput";
@@ -61,8 +63,8 @@ function Entry({ entry }: { entry: MenuEntry }) {
 
 /**
  * The front page: the name of the game, and under it its menu, one entry under another (issue 427): the ways to play,
- * Learn to play, the weapons, the settings of this device and what is new. A keyboard or the remote of a TV goes
- * through it with the arrows.
+ * Learn to play, the weapons, the settings of this device and what is new, and in the application the way
+ * out of it. A keyboard or the remote of a TV goes through it with the arrows.
  */
 export default function Home({ api }: Props) {
   // The games this device can return to, e.g. after its page was closed by accident
@@ -75,6 +77,7 @@ export default function Home({ api }: Props) {
   const { play, more } = homeMenu({
     connected: api.connected,
     create,
+    exit: isDesktop() ? exitGame : undefined,
     tutorial: { done: tutorialDone, of: MISSIONS.length }
   });
   const menu = useRef<HTMLElement>(null);
@@ -161,12 +164,19 @@ export default function Home({ api }: Props) {
         <p className="home__version">
           <a href={toHash({ view: "changelog" })}>Version {VERSION}</a>
           {" · "}
-          {/* The pages of text beside the game: real links, so that a search engine finds them from here */}
-          <a href={pageUrl("how-to-play")}>How to play</a>
+          {/* The pages of text beside the game: real links, so that a search engine finds them from here. In the
+              application they are views of its own */}
+          <a href={textHref("how-to-play")}>How to play</a>
           {" · "}
-          <a href={pageUrl("history")}>History</a>
+          <a href={textHref("history")}>History</a>
           {" · "}
-          <a href={privacyUrl()}>Privacy</a>
+          {!isDesktop() && LINKED_PAGES.some((page) => page.path === "download") && (
+            <>
+              <a href={pageUrl("download")}>For Windows and Mac</a>
+              {" · "}
+            </>
+          )}
+          <a href={textHref("privacy")}>Privacy</a>
           {hasPrivacyChoices() && (
             <>
               {" · "}

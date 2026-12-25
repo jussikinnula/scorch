@@ -58,7 +58,7 @@ This starts the backend and the Vite development server of the frontend: open [h
 
 ## Testing
 
-A change is ready when these four pass. The pre-commit hook (`.husky/pre-commit`) and the CI (`.github/workflows/ci.yml`) run the same ones, and the CI of a pull request also checks that its version is newer than that of `main` (`npm run check:version`):
+A change is ready when these four pass. The pre-commit hook (`.husky/pre-commit`) and the CI (`.github/workflows/ci.yml`) run the same ones, and the CI of a pull request to `main` also checks that its version is newer than that of `main` (`npm run check:version`):
 
 ```
 npm run lint
@@ -93,13 +93,14 @@ To try a hotseat game with phones, see "Trying it with phones" below. The screen
 | `test`         | Helpers of the tests, e.g. `startBackend`, which runs the real backend for a test                                                   |
 | `docs`         | The plan, the protocol, the notes about the original game, the logo and the screenshots                                             |
 | `CHANGELOG.md` | What changed in each version. The game shows it on the page "What's new" (`#/changelog`); how the version is chosen is at its top   |
+| `desktop`      | The application for Windows and Mac: the build of the frontend in Electron, a package of its own with its own dependencies          |
 | `tools`        | Scripts that are not part of the game: measuring the original game, making the icon and the preview picture, the screenshots        |
 
 The frontend is a static site in GitHub Pages, which cannot serve the same page for every path. That is why the view is in the hash of the address (`client/routes.ts`): `#/hotseat` (setting up a hotseat game), `#/screen/<room>` (its big screen), `#/join/<token>` (where its QR code leads), `#/controller/<room>` (a phone), `#/online` (the list of online games), `#/online/new` (setting up an online game), `#/play/<room>` (an online game), `#/watch/<code>` (watching a game), `#/solo`, `#/tutorial`, `#/settings` (the settings of the device), `#/changelog`, `#/reference` and `#/reference/<item>` (the weapons and the accessories, and what each does) and `#/symbols` (the icons of the weapons, not linked from anywhere). The privacy policy is a page of its own, `/privacy/` (`client/privacy/index.html`, a second entry of the Vite build), as the consent message of the ads needs an address of its own for it; `#/privacy` leads there.
 
-Beside the game the site has pages of text, each at an address of its own, so that a search engine, which does not follow the hash of an address, has something to read: `/how-to-play/`, `/weapons/` (every weapon and accessory), `/history/` (Scorched Earth, and how SCORCH follows it) and `/whats-new/` (the changelog). They are listed in `client/pages/site.ts`, and each is `client/<path>/index.html`, an entry of the Vite build as the privacy policy is, with the look of `client/pages/pages.css`. The build fills the marks of a page (`<!--page:…-->`, `client/pages/render.ts`): the links between the pages and its foot, and what comes from the data of the game, which is the list of the weapons (the words and the numbers of the reference of the game, `client/arsenal`) and the releases of `CHANGELOG.md`. It also writes `sitemap.xml`, which `client/public/robots.txt` points to. The front page links to the pages under its menu, and in a `noscript` for one who reads it without scripts. What How to play and History tell is written by hand: when the game changes in something they tell, they change with it.
+Beside the game the site has pages of text, each at an address of its own, so that a search engine, which does not follow the hash of an address, has something to read: `/how-to-play/`, `/weapons/` (every weapon and accessory), `/history/` (Scorched Earth, and how SCORCH follows it) `/whats-new/` (the changelog) and `/download/` (the application for Windows and Mac). They are listed in `client/pages/site.ts`. A page with `hidden` there opens at its address but is not linked to, is not in the sitemap and asks search engines to leave it out: `/download/` is hidden while the application is being tried. To show it, take `hidden` away and add its link to the `noscript` of `client/index.html`. Each page is `client/<path>/index.html`, an entry of the Vite build as the privacy policy is, with the look of `client/pages/pages.css`. The build fills the marks of a page (`<!--page:…-->`, `client/pages/render.ts`): the links between the pages and its foot, and what comes from the data of the game, which is the list of the weapons (the words and the numbers of the reference of the game, `client/arsenal`) and the releases of `CHANGELOG.md`. It also writes `sitemap.xml`, which `client/public/robots.txt` points to. The front page links to the pages under its menu, and in a `noscript` for one who reads it without scripts. What How to play and History tell is written by hand: when the game changes in something they tell, they change with it.
 
-The single player game (`#/solo`) needs no backend: it runs the rules of the backend (`server/rooms.ts`) in the browser, against computer players (`client/solo`). Its view has the settings of a game and some of its own: the kind of each computer opponent, with the names of the original from Moron to Cyborg, and Unknown (a menu sets all of them at once), Computers Buy (off: the computer players keep their money) and Fast Computers (on: the round goes faster once only computers are left in it, two or more), and in a game of teams the team of the human and of each computer player. During a round, Reassign Players of the System Menu (F1) turns the tank of the player over to a computer and back, and changes the kind of a computer tank. With the setting Free Market, where the prices of the shop follow the demand, the computer players pay the prices of the day as everyone does. It tells the rules which of its players are computers (`isComputer`), so Talking Tanks can be set to Computers there. That is why `server/rooms.ts` and what it imports must not use anything that only Node has.
+The single player game (`#/solo`) needs no backend: it runs the rules of the backend (`server/rooms.ts`) in the browser, against computer players (`client/solo`). Its view has the settings of a game and some of its own: the kind of each computer opponent, with the names of the original from Moron to Cyborg, and Unknown (a menu sets all of them at once), Computers Buy (off: the computer players keep their money) and Fast Computers (on: the round goes faster once only computers are left in it, two or more), and in a game of teams the team of the human and of each computer player. During a round, Reassign Players of the System Menu (F1) turns the tank of the player over to a computer and back, and changes the kind of a computer tank. The Pause button (or the Pause key) stops the game until the player continues. With the setting Free Market, where the prices of the shop follow the demand, the computer players pay the prices of the day as everyone does. It tells the rules which of its players are computers (`isComputer`), so Talking Tanks can be set to Computers there. That is why `server/rooms.ts` and what it imports must not use anything that only Node has.
 
 The tutorial (`#/tutorial`, `client/tutorial`) is single player too: each mission is a game of the same rules against a computer tank that never fires (in the last mission a Moron that does), on a field the mission sets up through the `scene` option of the rules. Its missions, how each is judged from what the page is told, and which missions this device has done (kept in the storage of the browser) are in `client/tutorial`.
 
@@ -133,6 +134,42 @@ The big screen of a hotseat game can be shown on a TV with Chromecast or Google 
 - It works only from Chrome on a computer, and from an HTTPS page or `localhost`. Chrome on Android cannot cast a page and has no Cast button, and iPhones cannot cast a page at all.
 - Chrome sends the page to the TV as a video, so a flight is not quite as smooth there as on the computer. Keep the computer on and the tab open while the game is cast; a reload of the tab finds the cast again.
 
+## The application for Windows and Mac
+
+The game is also an application of its own, with an installer for Windows and a disk image for Mac, for those who would rather not play in a browser ([scorch.mobile/download](https://scorch.mobile/download/)). It is the build of the frontend in a window of Electron (`desktop`), and plays with the same backend. The newest files are always at the same addresses:
+
+- Windows: https://github.com/jussikinnula/scorch/releases/latest/download/SCORCH-Setup.exe
+- Mac with Apple silicon: https://github.com/jussikinnula/scorch/releases/latest/download/SCORCH-Apple-silicon.dmg
+- Mac with an Intel processor: https://github.com/jussikinnula/scorch/releases/latest/download/SCORCH-Intel.dmg
+
+How it differs from the website:
+
+- Its page is at `scorch://app/`, which the backend allows (`ALLOWED_ORIGINS`). The QR codes and the links of games have the address of the site, and every link out of the game opens in the browser (`client/desktop.ts`, `client/routes.ts`).
+- How to play, History and Privacy are views of the application itself, over the front page as What's new is (`client/views/TextPage.tsx`). Their text is read from the pages of the site (`client/pages/inApp.ts`), so it is written once.
+- On the pages outside a game the switches of the sound are only in Settings, and Full screen is in the bottom right corner.
+- The menu of the front page ends with Exit game, which closes the application.
+- It has no ads, counts nothing and reports no errors, as its build is given none of their variables, and it cannot cast.
+- It looks for a new version in GitHub Releases when it starts and every hour (`desktop/updates.mjs`), downloads it, and installs it when the player restarts or closes the game. When the server has a newer protocol, the page says that an update is needed and looks for it every minute.
+
+To try it, build the frontend and start it. An application that is not packaged does not look for updates.
+
+```
+API_URL=https://api.scorch.mobile npm run build
+npm --prefix desktop ci
+npm --prefix desktop start
+```
+
+`npm --prefix desktop run package -- --win` (or `-- --mac`, on a Mac) makes the packages into `desktop/out`.
+
+`.github/workflows/release-desktop.yml` makes a release from every merge to `main`. When several merges wait for their turn, only the newest is released. A pull request does not make packages: start the workflow by hand for its branch (`gh workflow run release-desktop.yml --ref <branch>`), and they are in the artifacts of the run, not signed. The Mac application is signed and notarized with these secrets of the repository, and nothing is released without them:
+
+- `MAC_CERTIFICATE`: a Developer ID Application certificate with its key, exported from Keychain Access as a `.p12` file, in base64 (`base64 -i certificate.p12 | pbcopy`)
+- `MAC_CERTIFICATE_PASSWORD`: the password that was given to the file
+- `APPLE_API_KEY`: a team key of the App Store Connect API (Users and Access -> Integrations, with the Developer role), the text of its `.p8` file
+- `APPLE_API_KEY_ID` and `APPLE_API_ISSUER`: the id of the key and the issuer id, from the same page
+
+The Windows installer is not signed yet (#528), so Windows warns of it.
+
 ## Frontend and backend
 
 The frontend and the backend are deployed separately: the frontend is a static site in GitHub Pages ([scorch.mobile](https://scorch.mobile)) and the backend is a web service in [Render.com](https://render.com). The frontend keeps a connection to the WebSocket API open, and the light in the top right corner tells whether there is one.
@@ -160,7 +197,7 @@ The frontend and the backend are deployed separately: the frontend is a static s
 
 ### Deploys
 
-- `.github/workflows/ci.yml` runs lint, format, typecheck and the tests, and for a pull request `check:version`.
+- `.github/workflows/ci.yml` runs lint, format, typecheck and the tests, and for a pull request to `main` `check:version`.
 - `.github/workflows/deploy-frontend.yml` builds the frontend of production from `main` and publishes it by GitHub Pages of this repository straight from the build (the environment `github-pages`).
 - `.github/workflows/deploy-preview.yml` builds the preview of each pull request and pushes it to `pr-N/` of the repository `jussikinnula/scorch-previews`, whose own Pages publishes it at `https://previews.scorch.mobile/pr-N/`; it is removed when the pull request closes. A preview always has the test phones (`PLAYER_TESTING_MODE`). The workflow tells GitHub of each preview (the environment `preview`) and writes its link in a comment of the pull request.
 - `.github/workflows/deploy-api.yml` deploys the backend to Render.com from `main`, when what the server runs has changed since the commit that is live there (`server` and `shared` without their tests, the dependencies, `tsconfig.server.json`, `.node-version` or `render.yaml`; see `tools/server-changed.mjs`). The version in `package.json` alone is not a change: every pull request raises it, and a deploy ends the games in progress. Starting the workflow by hand always deploys. It runs the type check and the tests first, waits until Render.com tells that the deploy is live, and then checks that `/health` of `API_URL` answers.
@@ -182,7 +219,7 @@ To set them up:
 4. In `jussikinnula/scorch-previews`, publish Pages from the branch `main` with the custom domain `previews.scorch.mobile`. The root of its `main` has `CNAME`, `.nojekyll`, an `index.html` and a `robots.txt` that keeps the previews out of search engines.
 5. Run the Deploy frontend workflow from the Actions tab (or push to `main`).
 
-The frontend is deployed with the domain `scorch.mobile`, and the previews with `previews.scorch.mobile`. Both addresses are in `ALLOWED_ORIGINS` in `render.yaml`.
+The frontend is deployed with the domain `scorch.mobile`, and the previews with `previews.scorch.mobile`. Both addresses are in `ALLOWED_ORIGINS` in `render.yaml`, with that of the application (`scorch://app`).
 
 ### Ads
 

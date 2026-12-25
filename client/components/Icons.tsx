@@ -11,6 +11,13 @@ const Icon = ({ children }: { children: React.ReactNode }) => (
   </svg>
 );
 
+/** An X: closes what is open over the page. */
+export const CloseIcon = () => (
+  <Icon>
+    <path d="M3.8 2.2 8 6.4l4.2-4.2 1.6 1.6L9.6 8l4.2 4.2-1.6 1.6L8 9.6l-4.2 4.2-1.6-1.6L6.4 8 2.2 3.8z" />
+  </Icon>
+);
+
 /** Three bars, one under another: a menu. */
 export const MenuIcon = () => (
   <Icon>
@@ -58,6 +65,13 @@ export const MuteIcon = () => (
   <Icon>
     <path d="M2 2.5h12v8H7l-3 3v-3H2z" stroke="currentColor" strokeWidth="1.3" fill="none" strokeLinejoin="round" />
     <path d="M1.5 14.5l13-13" stroke="currentColor" strokeWidth="1.5" />
+  </Icon>
+);
+
+/** Two upright bars: the game is paused. */
+export const PauseIcon = () => (
+  <Icon>
+    <path d="M3.5 2h3v12h-3zM9.5 2h3v12h-3z" fill="currentColor" />
   </Icon>
 );
 

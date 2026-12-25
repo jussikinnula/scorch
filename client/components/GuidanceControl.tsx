@@ -43,10 +43,13 @@ export default function GuidanceControl({
   if (owned.length === 0) return null;
   const chosen = selected === null ? undefined : findAccessory(selected);
   const needsTarget = chosen !== undefined && isTargeted(chosen);
+  // In the bar of a round the menu of the target has its room as soon as the player has a system that asks for one, so
+  // that choosing the system adds nothing to the bar, and the field beside it keeps its size (index.css)
+  const roomForTarget = compact && owned.some(isTargeted);
   const point = typeof target === "object" && target !== null ? target : null;
 
   return (
-    <div className="guidance" role="group" aria-label="Guidance">
+    <div className={`guidance${roomForTarget ? " guidance--targeted" : ""}`} role="group" aria-label="Guidance">
       <label className="weapon">
         <span className="weapon__label">Guidance</span>
         <select
@@ -119,6 +122,7 @@ export default function GuidanceControl({
             ))}
           </div>
         ))}
+      {roomForTarget && !needsTarget && <span className="guidance__room" aria-hidden="true" />}
     </div>
   );
 }

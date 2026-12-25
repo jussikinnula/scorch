@@ -9,6 +9,7 @@ SCORCH is a browser game after the original Scorched Earth 1.5: hotseat (a big s
 - `client/` – the frontend: React, built with Vite into a static site. The field is drawn on a canvas.
 - `server/` – the backend: Express and one WebSocket (`ws`). The server is authoritative, the rooms are in memory.
 - `shared/` – the protocol, the weapons, the accessories, the economy and the simulation (`shared/sim`).
+- `desktop/` – the application for Windows and Mac: the build of the frontend in Electron, with its own `package.json`. What the page asks of it goes through `client/desktop.ts`.
 - `docs/` – `PLAN.md` (what the game is and how it is built), `PROTOCOL.md`, `ORIGINAL.md`, `ONLINE.md`, and the screenshots of the README (`docs/screenshots`, taken by `tools/screenshots/take.mjs`).
 - `CHANGELOG.md` – what changed in each version. The game shows it on the page "What's new".
 
@@ -53,9 +54,22 @@ Pull requests are merged one at a time, by the owner of the project. When severa
 - **Update it earlier only when there is a reason**: it conflicts with `main` so that its preview is not deployed and somebody needs the preview, or it needs something that has just come to `main`.
 - **A session that coordinates others** decides the order, tells only the next session that its turn has come and which number to take, and tells the others nothing. It also says of each pull request whether it is a trial page to choose from, which is not to be merged, or finished work.
 
+### Small fixes are bundled
+
+Every merge to `main` builds and releases the application for Windows and Mac, so small fixes do not go there one by one.
+
+- **Before a small fix gets a version or a pull request of its own**, look for an open bundle: a pull request from a branch `release/<version>` to `main` (`gh pr list --base main`). When there is one, the fix goes into it. When there is none, ask the owner whether to make one, or to release the fix alone.
+- **A bundle** is the branch `release/<version>`, made from `main` and named after the next version, with a pull request to `main`. If what is collected needs a bigger number in the end, the version changes and the branch keeps its name.
+- **A fix of the bundle** has a branch and a pull request of its own, with `release/<version>` as the base. It leaves the version and the changelog alone, and its description has the line for the changelog. The CI checks the version only in a pull request to `main`.
+- **The pull request of the bundle** has the `Closes #…` lines of all its fixes: GitHub closes an issue only from what is merged to `main`. The version and the one release in the changelog are set last, when the owner says that the bundle is full: until then its CI check of the version fails, and that is expected.
+
+### The packages for Windows and Mac
+
+A pull request does not build them by itself. When it, or a bundle, changes `desktop/` or `.github/workflows/release-desktop.yml`, start the build once by hand before the merge, when the branch is otherwise ready: `gh workflow run release-desktop.yml --ref <branch>`. It must pass, as after the merge the same build makes the release.
+
 ## Versions and the changelog
 
-Every pull request that is merged to `main` raises the version and adds a release to `CHANGELOG.md`, so that two builds of `main` never have the same version. The version of the game is the one in `package.json` of `main`: nothing else, such as a tag, stores it. It is also in two places at the top of `package-lock.json`; `client/changelog.test.ts` fails when they and the newest release of the changelog differ, and `npm run check:version` (run by the CI for a pull request) fails when the version is not newer than that of `main`.
+Every pull request that is merged to `main` raises the version and adds a release to `CHANGELOG.md`, so that two builds of `main` never have the same version. The version of the game is the one in `package.json` of `main`: nothing else, such as a tag, stores it. It is also in two places at the top of `package-lock.json`; `client/changelog.test.ts` fails when they and the newest release of the changelog differ, and `npm run check:version` (run by the CI for a pull request to `main`) fails when the version is not newer than that of `main`.
 
 **Set the version last.** While a branch is worked on, leave the version and the changelog alone. When the turn of the branch to be merged has come, bring it up to date with `main` first, then choose the number from what the whole branch changes, and add the release with the date of that day. Another branch may have taken the next number in between: then the check fails, and the number is chosen again.
 

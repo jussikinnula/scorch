@@ -27,7 +27,7 @@ import TornCorner from "../components/TornCorner";
 import SystemMenu, { MenuStep } from "../components/SystemMenu";
 import ThemeButton from "../components/ThemeButton";
 import { formatCode } from "../code";
-import { toUrl } from "../routes";
+import { siteHost, toUrl } from "../routes";
 import {
   canCast,
   CastCommand,
@@ -459,7 +459,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
             <p className="screen__hint">Scan with the camera of your phone to join</p>
             {token && (
               <p className="screen__code">
-                or open {new URL(document.baseURI).host} and join with the code <strong>{formatCode(token)}</strong>
+                or open {siteHost()} and join with the code <strong>{formatCode(token)}</strong>
               </p>
             )}
             {playerTesting && !receiver && <TestPhoneButton joinUrl={joinUrl} />}

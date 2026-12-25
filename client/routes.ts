@@ -1,3 +1,13 @@
+import { isDesktop } from "./desktop";
+import { SITE } from "./pages/site";
+
+/** The pages of text that the application for Windows and Mac shows as views of its own (client/pages/inApp.ts). */
+export const TEXT_VIEWS = ["how-to-play", "history", "privacy"] as const;
+export type TextView = (typeof TEXT_VIEWS)[number];
+
+/** Whether a view is a page of text. */
+export const isTextView = (view: string): view is TextView => (TEXT_VIEWS as readonly string[]).includes(view);
+
 /**
  * The views of the app. The frontend is a static site in GitHub Pages, which cannot serve the same
  * page for every path, so the view is in the hash of the address, e.g. https://.../#/join/abc123.
@@ -15,8 +25,8 @@ export type Route =
   | { view: "reference"; item?: string }
   /** The settings of this device, from the front page: the same as in the System menu of a game (issue 427). */
   | { view: "settings" }
-  /** Leads to the privacy policy, which is a page of its own (privacyUrl). */
-  | { view: "privacy" }
+  /** The pages of text of the site: views of the application only. In a browser they lead to the pages themselves. */
+  | { view: TextView }
   /** A trial of the icons of the weapons without pixels, beside the pixels (issue 145). Not linked from anywhere. */
   | { view: "symbols" }
   /** The lobby of the online games: the public games that wait for players, and the way to a new one. */
@@ -48,7 +58,7 @@ export function parseRoute(hash: string): Route {
   if (view === "tutorial" && !id && rest.length === 0) return { view: "tutorial" };
   if (view === "changelog" && !id && rest.length === 0) return { view: "changelog" };
   if (view === "settings" && !id && rest.length === 0) return { view: "settings" };
-  if (view === "privacy" && !id && rest.length === 0) return { view: "privacy" };
+  if (isTextView(view) && !id && rest.length === 0) return { view };
   if (view === "reference" && rest.length === 0) {
     if (!id) return { view: "reference" };
     if (ID.test(id)) return { view: "reference", item: id };
@@ -67,6 +77,10 @@ export function parseRoute(hash: string): Route {
   return { view: "home" };
 }
 
+/** Whether a view is a page of the main menu, which opens over it where the window has room (client/components/PageOver.tsx). */
+export const isMenuPage = (view: Route["view"]) =>
+  view === "settings" || view === "changelog" || view === "reference" || isTextView(view);
+
 /** The hash of a route, the opposite of parseRoute. */
 export function toHash(route: Route): string {
   if (route.view === "home") return "#/";
@@ -74,18 +88,30 @@ export function toHash(route: Route): string {
   if (route.view === "tutorial") return "#/tutorial";
   if (route.view === "changelog") return "#/changelog";
   if (route.view === "settings") return "#/settings";
-  if (route.view === "privacy") return "#/privacy";
   if (route.view === "reference") return route.item ? `#/reference/${route.item}` : "#/reference";
   if (route.view === "symbols") return "#/symbols";
   if (route.view === "online") return "#/online";
   if (route.view === "new") return "#/online/new";
   if (route.view === "hotseat") return "#/hotseat";
+  if (!("room" in route || "token" in route)) return `#/${route.view}`;
   return `#/${route.view}/${route.view === "join" || route.view === "watch" ? route.token : route.room}`;
 }
 
+/**
+ * The address of the site, for what leads to it from outside the page: a QR code, the link of a game. In the
+ * application (client/desktop.ts) the page has an address that nobody else can open, so it is that of production.
+ */
+const siteBase = () => (isDesktop() ? SITE : document.baseURI);
+
+/** The whole address of a path of the site, e.g. "privacy/". */
+export const siteUrl = (path: string) => new URL(path, siteBase()).toString();
+
+/** The name of the site, as a player types it to join with a code, e.g. scorch.mobile. */
+export const siteHost = () => new URL(siteBase()).host;
+
 /** The whole address of a route of this site, e.g. for a QR code. */
 export function toUrl(route: Route): string {
-  const url = new URL(document.baseURI);
+  const url = new URL(siteBase());
   url.search = "";
   url.hash = toHash(route);
   return url.toString();
@@ -93,7 +119,7 @@ export function toUrl(route: Route): string {
 
 /** The address of the privacy policy, a page of its own beside the game (client/privacy/index.html). */
 export function privacyUrl(): string {
-  return new URL("privacy/", document.baseURI).toString();
+  return siteUrl("privacy/");
 }
 
 /**
@@ -101,8 +127,11 @@ export function privacyUrl(): string {
  * as the privacy policy is.
  */
 export function pageUrl(path: string): string {
-  return new URL(`${path}/`, document.baseURI).toString();
+  return siteUrl(`${path}/`);
 }
+
+/** Where a link to a page of text leads: to the page of the site, or in the application to its own view of it. */
+export const textHref = (view: TextView) => (isDesktop() ? toHash({ view }) : pageUrl(view));
 
 /** Goes to a route. With replace, the new address takes the place of the current one in the history of the browser. */
 export function navigate(route: Route, replace = false) {

@@ -252,6 +252,14 @@ describe("the result of a round on a phone (#341)", () => {
   });
 });
 
+describe("the small buttons of single player on a phone held upright", () => {
+  it("are one row with the pause among them, and none is left alone on a second", () => {
+    const tools = /\.controller\.online \.bar__tools:has\(> \.pause\) \{\s*grid-template-columns: repeat\((\d)/g;
+    // Four and three in a narrow panel, and the seven in one row in a wider one
+    expect([...css.matchAll(tools)].map((match) => Number(match[1]))).toEqual([4, 7]);
+  });
+});
+
 describe("a phone held sideways (#325)", () => {
   const LOW = "@media (orientation: landscape) and (max-height: 500px)";
   const SIDEWAYS = `${LOW} and (min-width: 520px)`;
@@ -892,6 +900,43 @@ describe("the layout of the pages", () => {
   });
 });
 
+describe("the front page on a computer", () => {
+  // Measured in a browser: the page is about 52rem tall, and about 40rem with the menu in two columns
+  const LOW = "(min-width: 900px) and (min-height: 501px) and (max-height: 800px)";
+
+  it("is sized by the height of the window too, so that Join with a code is in sight without scrolling", () => {
+    for (const width of [900, 1600, 2400]) {
+      const size = ruleIn(`@media (min-width: ${width}px) and (min-height: 501px)`, ":root:has(.home)");
+      const [, vh] = /font-size: min\(.*, ([\d.]+)vh\);/.exec(size)!;
+      expect(52 * Number(vh), `${width}`).toBeLessThanOrEqual(100);
+    }
+    const [, vh] = /font-size: max\(14px, min\(20px, ([\d.]+)vh\)\);/.exec(
+      ruleIn(`@media ${LOW}`, ":root:has(.home)")
+    )!;
+    expect(40 * Number(vh)).toBeLessThanOrEqual(100);
+  });
+
+  it("has its menu in two columns in a low window, as on a phone held sideways", () => {
+    expect(ruleIn(`@media ${LOW}`, ".home__menu")).toMatch(/grid-template-columns: 1fr 1fr;/);
+  });
+
+  it("has the two columns equally high, with entries of one height in each", () => {
+    expect(ruleIn(`@media ${LOW}`, ".home__menu")).toMatch(/align-items: stretch;/);
+    expect(ruleIn(`@media ${LOW}`, ".home__group")).toMatch(/grid-auto-rows: 1fr;/);
+  });
+});
+
+describe("the top of the pages in the application for Windows and Mac", () => {
+  const MENU = ".app--desktop:is(.app--menu, :has(.setup__start), :has(.view.tutorial))";
+
+  it("leaves the switches of the sound to Settings, and has Full screen in the bottom right corner", () => {
+    expect(rule(`${MENU} .app__sound`)).toMatch(/display: none;/);
+    const full = ruleIn("@media (min-width: 900px) and (min-height: 501px)", `${MENU} .app__full`);
+    expect(full).toMatch(/position: fixed;/);
+    expect(full).toMatch(/right: [\d.]+rem;\s*bottom: [\d.]+rem;/);
+  });
+});
+
 describe("the bar of a round on a wide window (#471)", () => {
   const WIDE = "@media (min-width: 900px) and (min-height: 501px)";
 
@@ -912,6 +957,18 @@ describe("the bar of a round on a wide window (#471)", () => {
     expect(ruleIn(WIDE, ".online .bar .arms")).toMatch(/min-width: 0;/);
     // The name of the weapon is cut with an ellipsis inside its button, which may now be narrower than it
     expect(ruleIn(WIDE, ".online .bar .arms__button")).toMatch(/max-width: 100%;/);
+  });
+
+  it("takes the same room whether a guidance system and its target are chosen or not, so that the field stays", () => {
+    expect(rule(".guidance__room")).toMatch(/display: none;/);
+    // The menu of the target and the room that is kept for it are as wide
+    for (const selector of [".online .bar .guidance > .weapon", ".online .bar .guidance__room"])
+      expect(ruleIn(WIDE, selector), selector).toMatch(/flex: 1 1 0;/);
+    // One line, whatever is chosen
+    expect(ruleIn(WIDE, ".online .bar .guidance .weapon__select")).toMatch(/white-space: nowrap;/);
+    // "Choose a target" is no wider than "Fire"
+    expect(ruleIn(WIDE, ".online .bar .fire")).toMatch(/width: 6rem;/);
+    expect(ruleIn(WIDE, ".online .bar .fire__label--long")).toMatch(/white-space: normal;/);
   });
 
   it("still wraps rather than putting anything past the edge (#321), and then has the name and the weapon whole", () => {

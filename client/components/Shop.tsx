@@ -38,6 +38,8 @@ interface Props {
   onBuy: (weapon: string) => void;
   onSell: (weapon: string) => void;
   onReady: () => void;
+  /** In single player: the button that pauses the game, beside Ready. */
+  pause?: React.ReactNode;
 }
 
 /** The two pages of the shop of the original, under their headings there: one is shown at a time, as there. */
@@ -64,7 +66,8 @@ export default function Shop({
   prices,
   onBuy,
   onSell,
-  onReady
+  onReady,
+  pause
 }: Props) {
   const [page, setPage] = useState(0);
   // The item whose entry of the reference is open over the shop, if any
@@ -216,6 +219,7 @@ export default function Shop({
         <button className="button button--primary shop__ready" onClick={onReady} disabled={ready}>
           {ready ? "Waiting for the others…" : "Ready"}
         </button>
+        {pause}
       </div>
     </div>
   );

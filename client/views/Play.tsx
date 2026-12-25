@@ -17,6 +17,7 @@ import { canShare, copyField, shareLink } from "../shareLink";
 import { effects } from "../sound/sound";
 import AdBanner from "../components/AdBanner";
 import { Reassign } from "../components/SystemMenu";
+import { Pause } from "../components/PauseButton";
 import Controller from "./Controller";
 
 /** A tall phone held upright: as `.online__close` in index.css. */
@@ -29,6 +30,8 @@ interface Props {
   onSettings?: () => void;
   /** In single player: Reassign Players of the System Menu. */
   reassign?: Reassign;
+  /** In single player: the pause of the game. */
+  pause?: Pause;
   /** In single player with Fast Computers: the rest of a round goes faster once the tank of the player is destroyed. */
   fastForward?: boolean;
   /** Shown over the field during a round: the mission of the tutorial. */
@@ -51,6 +54,7 @@ export default function Play({
   localPlayerKey,
   onSettings,
   reassign,
+  pause,
   fastForward,
   overlay,
   marker,
@@ -137,6 +141,7 @@ export default function Play({
           onAim={setAim}
           onClear={clearTraces}
           reassign={reassign}
+          pause={pause}
           fastForward={fastForward}
           seenUntil={() => explosionsUntil(action, field?.scale)}
           storm={field?.scenery?.sky === "storm"}
