@@ -24,13 +24,16 @@ export default function FireControl({ reloadedAt, reloadTime, waiting, label = "
     return () => window.clearTimeout(timer);
   }, [reloadedAt]);
 
+  const text = reloading ? "Reloading…" : (waiting ?? label);
+
   return (
     <button className="button fire" onClick={onFire} disabled={reloading || waiting !== undefined}>
       {reloading && (
         // A new bar for each reload, so that its animation starts from the beginning
         <span key={reloadedAt} className="fire__reload" style={{ animationDuration: `${reloadTime}ms` }} />
       )}
-      <span className="fire__label">{reloading ? "Reloading…" : (waiting ?? label)}</span>
+      {/* Longer words are smaller in the bar of a wide window, where the button is as wide whatever it says (index.css) */}
+      <span className={`fire__label${text.length > 5 ? " fire__label--long" : ""}`}>{text}</span>
     </button>
   );
 }

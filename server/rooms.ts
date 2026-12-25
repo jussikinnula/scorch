@@ -57,6 +57,7 @@ import { createRandom, Random } from "../shared/sim/random";
 import { drawLand } from "../shared/sim/terrain";
 import { drawScenery, strikeLightning } from "../shared/sim/weather";
 import { Accessory, findAccessory, isTargeted, PARACHUTE_THRESHOLD } from "../shared/accessories";
+import { Clock, realClock, Timer } from "../shared/clock";
 import {
   damageReward,
   Item,
@@ -140,6 +141,8 @@ export interface RoomsOptions<Member = unknown> {
    * the tutorial (client/tutorial) gives it, for scenes that are the same every time; the rooms of the server do not.
    */
   scene?: (field: FieldState, round: number) => void;
+  /** The time the rules run on. Only single player gives one, which it can stop; the server has the usual time. */
+  clock?: Clock;
 }
 
 /** Money in the bank: that of a player, or with Corporate teams that of a whole team. */
@@ -219,9 +222,9 @@ interface Room<Member> {
   public: boolean;
   /** In the lobby of an online room: when the game starts by itself or the room is closed, and the timer that does it. */
   lobbyEndsAt: number;
-  lobbyTimer: ReturnType<typeof setTimeout> | null;
+  lobbyTimer: Timer | null;
   /** In an online room: passes the host on, when the host has been disconnected for too long. */
-  hostTimer: ReturnType<typeof setTimeout> | null;
+  hostTimer: Timer | null;
   /** The connection of the screen, null while there is none. */
   screen: Member | null;
   /**
@@ -245,13 +248,13 @@ interface Room<Member> {
   /** The number of the round that is being played, from 1. 0 before the game. */
   round: number;
   /** Starts the next round, when a round has ended and its result is being shown. */
-  nextRoundTimer: ReturnType<typeof setTimeout> | null;
+  nextRoundTimer: Timer | null;
   /** While the shop is open: the ids of the players who are ready, when it closes at the latest, and the timer that closes it. */
   ready: Set<number>;
   shopEndsAt: number;
   /** With Free Market: the market of the game that is being played, which is new for each game. Otherwise null. */
   market: Market | null;
-  shopTimer: ReturnType<typeof setTimeout> | null;
+  shopTimer: Timer | null;
   /** In the classic mode: the ids of the players in the order of their turns in this round. */
   order: number[];
   /** In the classic mode: the id of the player whose turn it is, null when it is nobody's. */
@@ -260,7 +263,7 @@ interface Room<Member> {
   turnFired: boolean;
   /** When the turn is skipped if the player has not fired by then, and the timer that skips it. */
   turnEndsAt: number;
-  turnTimer: ReturnType<typeof setTimeout> | null;
+  turnTimer: Timer | null;
   /**
    * In the synchronous mode, while the players set their shots: the shot of each player who is ready, by the id
    * of the player, in the order they got ready. Null while the shots of a volley are in the air and between the
@@ -272,17 +275,17 @@ interface Room<Member> {
    * players who own Auto Defense and act in it, those of them who are done, when it ends at the latest, and the
    * timer that ends it.
    */
-  defense: { owners: number[]; done: Set<number>; endsAt: number; timer: ReturnType<typeof setTimeout> } | null;
+  defense: { owners: number[]; done: Set<number>; endsAt: number; timer: Timer } | null;
   /** The code to join the room with. It does not change, so that it can be read aloud and typed. */
   token: string;
   /** Removes the room, when the screen has been away for too long. */
-  removeTimer: ReturnType<typeof setTimeout> | null;
+  removeTimer: Timer | null;
   /**
    * After a hotseat game has finished: the ids of the players who chose to play again, when the next game starts
    * at the latest, and the timer that starts it. Those who joined during the time (issue 264) are among those who
    * chose, and also in joined: they have no result in the game that finished. Null otherwise.
    */
-  again: { chosen: Set<number>; joined: Set<number>; endsAt: number; timer: ReturnType<typeof setTimeout> } | null;
+  again: { chosen: Set<number>; joined: Set<number>; endsAt: number; timer: Timer } | null;
 }
 
 /** What a player who is ready in the synchronous mode fires with, as its "fire" told. */
@@ -443,13 +446,14 @@ class Rooms<Member> {
   private readonly addressOf: (member: Member) => string | undefined;
   private readonly isComputer: (member: Member) => boolean;
   private readonly scene: RoomsOptions<Member>["scene"];
+  private readonly clock: Clock;
   /**
    * Whether the rooms can have computer players: only those of single player, which tells who is one. Elsewhere
    * every tank is played by a person, who talks for itself, and the tanks do not talk by themselves (Talking Tanks).
    */
   private readonly computers: boolean;
   /** Moves the projectiles of all the rooms, while there are any in the air. */
-  private ticker: ReturnType<typeof setInterval> | null = null;
+  private ticker: Timer | null = null;
 
   /**
    * @param send Sends a message to a member.
@@ -477,6 +481,7 @@ class Rooms<Member> {
     this.addressOf = options.addressOf ?? (() => undefined);
     this.isComputer = options.isComputer ?? (() => false);
     this.scene = options.scene;
+    this.clock = options.clock ?? realClock;
     this.computers = options.isComputer !== undefined;
   }
 
@@ -599,19 +604,19 @@ class Rooms<Member> {
       if (room.mode === "online") {
         // The host is waited for a moment, in case it comes back; then another player becomes the host
         if (player.id === room.hostId && !room.hostTimer) {
-          room.hostTimer = setTimeout(() => {
+          room.hostTimer = this.clock.after(() => {
             room.hostTimer = null;
             this.passHost(room);
           }, this.hostGrace);
         }
         // An online room that nobody is connected to is kept for a while, as a hotseat room without its screen
         if (!room.removeTimer && room.players.every((candidate) => !candidate.member)) {
-          room.removeTimer = setTimeout(() => this.remove(room), this.roomTimeout);
+          room.removeTimer = this.clock.after(() => this.remove(room), this.roomTimeout);
         }
       }
     } else {
       room.screen = null;
-      room.removeTimer = setTimeout(() => this.remove(room), this.roomTimeout);
+      room.removeTimer = this.clock.after(() => this.remove(room), this.roomTimeout);
     }
     this.announce(room);
     // The shop does not wait for a player who is away, nor does the Auto Defense turn
@@ -678,9 +683,9 @@ class Rooms<Member> {
    * few to play, the room is closed.
    */
   private openLobby(room: Room<Member>) {
-    if (room.lobbyTimer) clearTimeout(room.lobbyTimer);
-    room.lobbyEndsAt = Date.now() + this.lobbyTime;
-    room.lobbyTimer = setTimeout(() => {
+    room.lobbyTimer?.cancel();
+    room.lobbyEndsAt = this.clock.now() + this.lobbyTime;
+    room.lobbyTimer = this.clock.after(() => {
       room.lobbyTimer = null;
       if (room.phase !== "lobby") return;
       if (room.players.length >= MIN_PLAYERS) this.newGame(room);
@@ -700,7 +705,7 @@ class Rooms<Member> {
         host: shownName(room.players.find((player) => player.id === room.hostId)),
         players: room.players.length,
         settings: room.settings,
-        startsIn: Math.max(0, room.lobbyEndsAt - Date.now())
+        startsIn: Math.max(0, room.lobbyEndsAt - this.clock.now())
       }));
     this.send(member, { type: "rooms", rooms });
   }
@@ -763,7 +768,7 @@ class Rooms<Member> {
     if (room.screen !== member) {
       this.disconnect(member);
       if (room.screen) this.replace(room.screen);
-      if (room.removeTimer) clearTimeout(room.removeTimer);
+      room.removeTimer?.cancel();
       room.removeTimer = null;
       room.screen = member;
       this.sessions.set(member, { room, player: null });
@@ -778,7 +783,7 @@ class Rooms<Member> {
   private roomOfCode(member: Member, code: string, re: "join" | "rejoin" | "watch") {
     const address = this.addressOf(member);
     // Without an address (a game in the browser alone) nothing is counted
-    const since = Date.now() - WRONG_CODES_PERIOD;
+    const since = this.clock.now() - WRONG_CODES_PERIOD;
     const wrong = address === undefined ? [] : (this.wrongCodes.get(address) ?? []).filter((at) => at > since);
     if (wrong.length >= MAX_WRONG_CODES) {
       this.refuse(member, "too-many-codes", re);
@@ -789,7 +794,7 @@ class Rooms<Member> {
     if (address !== undefined) {
       // The old tries of other addresses are forgotten here too, so that the map does not grow
       for (const [other, times] of this.wrongCodes) if (!times.some((at) => at > since)) this.wrongCodes.delete(other);
-      this.wrongCodes.set(address, [...wrong, Date.now()]);
+      this.wrongCodes.set(address, [...wrong, this.clock.now()]);
     }
     this.refuse(member, "bad-token", re);
     return undefined;
@@ -912,10 +917,10 @@ class Rooms<Member> {
       this.sessions.set(member, { room, player });
       // Someone is in the room again, and a host that came back in time stays the host
       if (room.mode === "online") {
-        if (room.removeTimer) clearTimeout(room.removeTimer);
+        room.removeTimer?.cancel();
         room.removeTimer = null;
         if (player.id === room.hostId && room.hostTimer) {
-          clearTimeout(room.hostTimer);
+          room.hostTimer.cancel();
           room.hostTimer = null;
         }
       }
@@ -1097,17 +1102,17 @@ class Rooms<Member> {
    */
   private startAgain(room: Room<Member>) {
     this.stopAgain(room);
-    const endsAt = Date.now() + this.againTime;
+    const endsAt = this.clock.now() + this.againTime;
     room.again = {
       chosen: new Set(),
       joined: new Set(),
       endsAt,
-      timer: setTimeout(() => this.playAgain(room), this.againTime)
+      timer: this.clock.after(() => this.playAgain(room), this.againTime)
     };
   }
 
   private stopAgain(room: Room<Member>) {
-    if (room.again) clearTimeout(room.again.timer);
+    room.again?.timer.cancel();
     room.again = null;
   }
 
@@ -1309,8 +1314,8 @@ class Rooms<Member> {
       // One shot on one's own turn. The turn passes when the shot is over, not by the clock any more.
       if (room.turn !== player.id || room.turnFired) return this.refuse(member, "not-your-turn", "fire");
       room.turnFired = true;
-      room.turnEndsAt = Date.now();
-      if (room.turnTimer) clearTimeout(room.turnTimer);
+      room.turnEndsAt = this.clock.now();
+      room.turnTimer?.cancel();
       room.turnTimer = null;
       this.launch(room, player, tank, guidance, target, contact);
       this.talk(room, player, FIRE_LINES);
@@ -1327,11 +1332,11 @@ class Rooms<Member> {
       this.fireVolleyIfReady(room);
       return;
     } else {
-      if (Date.now() < player.reloadedAt) return this.refuse(member, "reloading", "fire");
+      if (this.clock.now() < player.reloadedAt) return this.refuse(member, "reloading", "fire");
       // The bigger the weapon, the longer the tank reloads after it
       const weapon = this.launch(room, player, tank, guidance, target, contact);
       const time = (weapon.reload * 1000) / this.speed(room.field);
-      player.reloadedAt = Date.now() + time;
+      player.reloadedAt = this.clock.now() + time;
       this.send(member, { type: "reload", time });
       this.talk(room, player, FIRE_LINES);
     }
@@ -1377,7 +1382,7 @@ class Rooms<Member> {
       return this.refuse(member, "not-your-turn", "move");
     }
     // A held button sends steps as fast as the tank takes them: those that come sooner are dropped
-    const now = Date.now();
+    const now = this.clock.now();
     if (now - player.movedAt < MOVE_INTERVAL) return;
     const step = planMove(room.field!, tank, direction);
     if (!step) return;
@@ -1516,7 +1521,7 @@ class Rooms<Member> {
     // The wins and the money of the players are in the state of the room
     this.announce(room);
 
-    room.nextRoundTimer = setTimeout(() => {
+    room.nextRoundTimer = this.clock.after(() => {
       room.nextRoundTimer = null;
       // After the last round the game is finished: the final results stay on the screen
       if (room.round >= room.settings.rounds) {
@@ -1548,7 +1553,7 @@ class Rooms<Member> {
 
   /** A new game starts: everyone gets the money of the start, and no weapons but the one everyone always has. */
   private newGame(room: Room<Member>) {
-    if (room.lobbyTimer) clearTimeout(room.lobbyTimer);
+    room.lobbyTimer?.cancel();
     room.lobbyTimer = null;
     // Players may have left the lobby, or chosen their teams before the room was full: the teams are made even
     for (const player of movedToEven(room.players)) player.team = 1 - player.team;
@@ -1586,8 +1591,8 @@ class Rooms<Member> {
     if (this.shopTime > 0 && room.players.some((player) => player.money >= cheapest)) {
       room.phase = "shop";
       room.ready = new Set();
-      room.shopEndsAt = Date.now() + this.shopTime;
-      room.shopTimer = setTimeout(() => this.closeShop(room), this.shopTime);
+      room.shopEndsAt = this.clock.now() + this.shopTime;
+      room.shopTimer = this.clock.after(() => this.closeShop(room), this.shopTime);
       for (const player of room.players) this.sendWeapons(player);
       this.announce(room);
     } else {
@@ -1597,7 +1602,7 @@ class Rooms<Member> {
 
   /** The shop closes and the next round starts. */
   private closeShop(room: Room<Member>) {
-    if (room.shopTimer) clearTimeout(room.shopTimer);
+    room.shopTimer?.cancel();
     room.shopTimer = null;
     this.begin(room);
     this.announce(room);
@@ -1788,8 +1793,8 @@ class Rooms<Member> {
     room.defense = {
       owners,
       done: new Set(),
-      endsAt: Date.now() + DEFENSE_TIME,
-      timer: setTimeout(() => this.endDefense(room), DEFENSE_TIME)
+      endsAt: this.clock.now() + DEFENSE_TIME,
+      timer: this.clock.after(() => this.endDefense(room), DEFENSE_TIME)
     };
   }
 
@@ -1820,7 +1825,7 @@ class Rooms<Member> {
   }
 
   private stopDefense(room: Room<Member>) {
-    if (room.defense) clearTimeout(room.defense.timer);
+    room.defense?.timer.cancel();
     room.defense = null;
   }
 
@@ -1834,11 +1839,11 @@ class Rooms<Member> {
 
   /** Gives the turn to a player, who has a limited time to fire. Null takes the turn from everyone. */
   private setTurn(room: Room<Member>, id: number | null) {
-    if (room.turnTimer) clearTimeout(room.turnTimer);
+    room.turnTimer?.cancel();
     room.turn = id;
     room.turnFired = false;
-    room.turnEndsAt = Date.now() + TURN_TIME;
-    room.turnTimer = id === null ? null : setTimeout(() => this.passTurn(room), TURN_TIME);
+    room.turnEndsAt = this.clock.now() + TURN_TIME;
+    room.turnTimer = id === null ? null : this.clock.after(() => this.passTurn(room), TURN_TIME);
   }
 
   /** Passes the turn to the next player in the order of the round whose tank is still there, and tells everyone. */
@@ -1867,10 +1872,10 @@ class Rooms<Member> {
 
   /** Nobody is ready any more, and the time to get ready starts. */
   private startVolley(room: Room<Member>) {
-    if (room.turnTimer) clearTimeout(room.turnTimer);
+    room.turnTimer?.cancel();
     room.volley = new Map();
-    room.turnEndsAt = Date.now() + TURN_TIME;
-    room.turnTimer = setTimeout(() => this.fireVolley(room), TURN_TIME);
+    room.turnEndsAt = this.clock.now() + TURN_TIME;
+    room.turnTimer = this.clock.after(() => this.fireVolley(room), TURN_TIME);
   }
 
   /** The shots of a volley go off when every player whose tank is left is ready. */
@@ -1896,9 +1901,9 @@ class Rooms<Member> {
       left.map((tank) => tank.id)
     );
     if (over && room.shots.length > 0) return;
-    if (room.turnTimer) clearTimeout(room.turnTimer);
+    room.turnTimer?.cancel();
     room.turnTimer = null;
-    room.turnEndsAt = Date.now();
+    room.turnEndsAt = this.clock.now();
     room.volley = null;
     let fired = false;
     for (const tank of left) {
@@ -1941,11 +1946,11 @@ class Rooms<Member> {
 
   /** Starts moving the projectiles, if they are not moving already. */
   private startTicker() {
-    this.ticker ??= setInterval(() => this.tick(), SHOTS_INTERVAL);
+    this.ticker ??= this.clock.every(() => this.tick(), SHOTS_INTERVAL);
   }
 
   private stopTicker() {
-    if (this.ticker) clearInterval(this.ticker);
+    this.ticker?.cancel();
     this.ticker = null;
   }
 
@@ -1975,7 +1980,7 @@ class Rooms<Member> {
       // When fast-forward starts, shorten live reloads that were already running.
       const nextSpeed = this.speed(room.field);
       if (nextSpeed !== speed && room.settings.turns === "live") {
-        const now = Date.now();
+        const now = this.clock.now();
         for (const player of room.players) {
           const left = player.reloadedAt - now;
           if (left <= 0) continue;
@@ -2137,8 +2142,8 @@ class Rooms<Member> {
     if (player.muted) return this.refuse(member, "muted", "say");
     // Refused, not covered with stars, and before the limit of time: the player can write something else at once
     if (room.public && hasRefusedWord(text)) return this.refuse(member, "bad-text", "say");
-    if (Date.now() - player.saidAt < SAY_INTERVAL) return this.refuse(member, "rate-limited", "say");
-    player.saidAt = Date.now();
+    if (this.clock.now() - player.saidAt < SAY_INTERVAL) return this.refuse(member, "rate-limited", "say");
+    player.saidAt = this.clock.now();
 
     // The spaces at the ends are dropped, and those inside are single ones
     const message: ServerMessage = { type: "say", id: player.id, text: text.trim().replace(/\s+/g, " ") };
@@ -2157,7 +2162,7 @@ class Rooms<Member> {
    */
   private talk(room: Room<Member>, player: Player<Member>, lines: readonly string[]) {
     if (!this.computers || room.settings.talkingTanks === "off") return;
-    const now = Date.now();
+    const now = this.clock.now();
     if (now - player.saidAt < TALK_INTERVAL) return;
     const firing = lines === FIRE_LINES && room.settings.turns === "live";
     if (firing && now - player.talkedAt < TALK_INTERVAL) return;
@@ -2242,7 +2247,7 @@ class Rooms<Member> {
       if (room.mode === "online") {
         if (room.players.every((candidate) => candidate.gone)) return this.remove(room);
         if (player.id === room.hostId) {
-          if (room.hostTimer) clearTimeout(room.hostTimer);
+          room.hostTimer?.cancel();
           room.hostTimer = null;
           this.passHost(room);
         }
@@ -2256,7 +2261,7 @@ class Rooms<Member> {
       // An online game goes on to its end with those who are left; when the last one has gone, so has the room
       if (room.players.length === 0) return this.remove(room);
       if (player.id === room.hostId) {
-        if (room.hostTimer) clearTimeout(room.hostTimer);
+        room.hostTimer?.cancel();
         room.hostTimer = null;
         this.passHost(room);
       }
@@ -2377,7 +2382,7 @@ class Rooms<Member> {
     const tank = room.field?.tanks.find((candidate) => candidate.id === player.id);
     if (tank && player.member) {
       this.send(player.member, { type: "aim", id: tank.id, angle: tank.angle, power: tank.power });
-      this.send(player.member, { type: "reload", time: Math.max(0, player.reloadedAt - Date.now()) });
+      this.send(player.member, { type: "reload", time: Math.max(0, player.reloadedAt - this.clock.now()) });
       this.send(player.member, { type: "energy", energy: tank.energy, shield: tank.shield });
     }
   }
@@ -2437,22 +2442,22 @@ class Rooms<Member> {
       screen: room.screen !== null,
       host: room.hostId,
       public: room.public,
-      startsIn: room.lobbyTimer && room.phase === "lobby" ? Math.max(0, room.lobbyEndsAt - Date.now()) : null,
+      startsIn: room.lobbyTimer && room.phase === "lobby" ? Math.max(0, room.lobbyEndsAt - this.clock.now()) : null,
       round: room.round,
-      turn: room.turn === null ? null : { player: room.turn, time: Math.max(0, room.turnEndsAt - Date.now()) },
+      turn: room.turn === null ? null : { player: room.turn, time: Math.max(0, room.turnEndsAt - this.clock.now()) },
       wind: room.phase === "playing" && room.field ? room.field.wind : 0,
       walls: room.phase === "playing" && room.field ? room.field.walls : "none",
       defense:
         room.phase === "playing" && room.defense
           ? {
-              time: Math.max(0, room.defense.endsAt - Date.now()),
+              time: Math.max(0, room.defense.endsAt - this.clock.now()),
               owners: room.defense.owners,
               done: [...room.defense.done]
             }
           : null,
       volley:
         room.phase === "playing" && room.volley
-          ? { time: Math.max(0, room.turnEndsAt - Date.now()), ready: [...room.volley.keys()] }
+          ? { time: Math.max(0, room.turnEndsAt - this.clock.now()), ready: [...room.volley.keys()] }
           : null,
       alive:
         room.phase === "playing" && room.field
@@ -2461,7 +2466,7 @@ class Rooms<Member> {
       shop:
         room.phase === "shop"
           ? {
-              time: Math.max(0, room.shopEndsAt - Date.now()),
+              time: Math.max(0, room.shopEndsAt - this.clock.now()),
               ready: [...room.ready],
               ...(room.market ? { prices: marketPrices(room.market, ITEMS) } : {})
             }
@@ -2469,7 +2474,7 @@ class Rooms<Member> {
       again:
         room.phase === "finished" && room.again
           ? {
-              time: Math.max(0, room.again.endsAt - Date.now()),
+              time: Math.max(0, room.again.endsAt - this.clock.now()),
               chosen: [...room.again.chosen],
               joined: [...room.again.joined],
               full: this.places(room) >= room.settings.maxPlayers
@@ -2486,12 +2491,12 @@ class Rooms<Member> {
   }
 
   private remove(room: Room<Member>) {
-    if (room.hostTimer) clearTimeout(room.hostTimer);
-    if (room.lobbyTimer) clearTimeout(room.lobbyTimer);
-    if (room.removeTimer) clearTimeout(room.removeTimer);
-    if (room.nextRoundTimer) clearTimeout(room.nextRoundTimer);
-    if (room.turnTimer) clearTimeout(room.turnTimer);
-    if (room.shopTimer) clearTimeout(room.shopTimer);
+    room.hostTimer?.cancel();
+    room.lobbyTimer?.cancel();
+    room.removeTimer?.cancel();
+    room.nextRoundTimer?.cancel();
+    room.turnTimer?.cancel();
+    room.shopTimer?.cancel();
     this.stopDefense(room);
     this.stopAgain(room);
     this.tokens.delete(room.token);

@@ -26,6 +26,7 @@ import ContactControl from "../components/ContactControl";
 import GuidanceControl from "../components/GuidanceControl";
 import FullScreenButton from "../components/FullScreenButton";
 import LeaveButton from "../components/LeaveButton";
+import PauseButton, { Pause } from "../components/PauseButton";
 import MoveControl from "../components/MoveControl";
 import PlayerList from "../components/PlayerList";
 import SayControl, { SayButton } from "../components/SayControl";
@@ -100,6 +101,8 @@ interface Props {
   onClear?: () => void;
   /** In single player: Reassign Players of the System Menu, which turns a tank over to a computer or back. */
   reassign?: Reassign;
+  /** In single player: the pause of the game. Without it there is no such button. */
+  pause?: Pause;
   /** In single player with Fast Computers: the rest of a round goes faster once the tank of the player is destroyed. */
   fastForward?: boolean;
   /** In an online game: until when an explosion is seen on the field, which the result of a round waits for. */
@@ -151,6 +154,7 @@ export default function Controller({
   onAim,
   onClear,
   reassign,
+  pause,
   storm,
   localPlayerKey,
   fastForward = false,
@@ -224,8 +228,12 @@ export default function Controller({
   // Without a connection nothing can be sent: what would send something is out of use, and the player is told of it in
   // the place of the turn (issue 337). The guidance and the Contact Trigger are only chosen here, and go with the shot
   const offline = !api.connected;
-  const turnTime = useCountdown(defense ? defense.time : turn ? turn.time : volley ? volley.time : null, state);
-  const shopTime = useCountdown(state?.shop ? state.shop.time : null, state);
+  const turnTime = useCountdown(
+    defense ? defense.time : turn ? turn.time : volley ? volley.time : null,
+    state,
+    pause?.paused
+  );
+  const shopTime = useCountdown(state?.shop ? state.shop.time : null, state, pause?.paused);
   // At the end of a hotseat game: the time to choose to play again, which the big screen counts down too
   const again = state?.phase === "finished" ? state.again : null;
   const againTime = useCountdown(again ? again.time : null, state);
@@ -1004,6 +1012,7 @@ export default function Controller({
               players={muting && state ? { list: state.players, ...muting } : undefined}
               opener={openMenu}
             />
+            {pause && <PauseButton {...pause} />}
             <LeaveButton compact onLeave={leave} />
             <FullScreenButton />
             <SoundControls compact />
@@ -1240,6 +1249,7 @@ export default function Controller({
             }}
             // A player with a device of their own may see an ad when done in the shop; a hotseat phone never
             onReady={online ? ready : sendReady}
+            pause={pause && <PauseButton {...pause} />}
           />
         </>
       )}

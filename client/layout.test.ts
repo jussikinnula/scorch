@@ -252,6 +252,14 @@ describe("the result of a round on a phone (#341)", () => {
   });
 });
 
+describe("the small buttons of single player on a phone held upright", () => {
+  it("are one row with the pause among them, and none is left alone on a second", () => {
+    const tools = /\.controller\.online \.bar__tools:has\(> \.pause\) \{\s*grid-template-columns: repeat\((\d)/g;
+    // Four and three in a narrow panel, and the seven in one row in a wider one
+    expect([...css.matchAll(tools)].map((match) => Number(match[1]))).toEqual([4, 7]);
+  });
+});
+
 describe("a phone held sideways (#325)", () => {
   const LOW = "@media (orientation: landscape) and (max-height: 500px)";
   const SIDEWAYS = `${LOW} and (min-width: 520px)`;
@@ -949,6 +957,18 @@ describe("the bar of a round on a wide window (#471)", () => {
     expect(ruleIn(WIDE, ".online .bar .arms")).toMatch(/min-width: 0;/);
     // The name of the weapon is cut with an ellipsis inside its button, which may now be narrower than it
     expect(ruleIn(WIDE, ".online .bar .arms__button")).toMatch(/max-width: 100%;/);
+  });
+
+  it("takes the same room whether a guidance system and its target are chosen or not, so that the field stays", () => {
+    expect(rule(".guidance__room")).toMatch(/display: none;/);
+    // The menu of the target and the room that is kept for it are as wide
+    for (const selector of [".online .bar .guidance > .weapon", ".online .bar .guidance__room"])
+      expect(ruleIn(WIDE, selector), selector).toMatch(/flex: 1 1 0;/);
+    // One line, whatever is chosen
+    expect(ruleIn(WIDE, ".online .bar .guidance .weapon__select")).toMatch(/white-space: nowrap;/);
+    // "Choose a target" is no wider than "Fire"
+    expect(ruleIn(WIDE, ".online .bar .fire")).toMatch(/width: 6rem;/);
+    expect(ruleIn(WIDE, ".online .bar .fire__label--long")).toMatch(/white-space: normal;/);
   });
 
   it("still wraps rather than putting anything past the edge (#321), and then has the name and the weapon whole", () => {
