@@ -12,7 +12,7 @@ signal pausing(on: bool)
 signal muting(id: int)
 
 ## The lists that the game waits for: the menu and what it asks, but not the weapons and the accessories of a round.
-const PAUSE := ["menu", "retreat", "massKill", "leave"]
+const PAUSE := ["menu", "retreat", "massKill", "leave", "reassign"]
 
 const AIM_INTERVAL := 0.05
 const AFTER_DONE := 0.5
@@ -53,6 +53,9 @@ var reloaded_at := 0
 var was_defending := false
 var pads := {}
 var holding := {}
+## In single player: what plays each tank, as the rules tell it, and what the player has chosen in the list but not taken yet.
+var tanks := []
+var wishes := {}
 var notice_left := 0.0
 
 var bar := PanelContainer.new()
@@ -96,6 +99,8 @@ func _ready() -> void:
 	center.mouse_filter = MOUSE_FILTER_IGNORE
 	sheet_list.add_theme_constant_override("separation", 9)
 	sheet_list.custom_minimum_size.x = 480
+	# The shop behind it is not read through it
+	sheet.add_theme_stylebox_override("panel", Look.box(Color(0.03, 0.04, 0.08, 0.98), Color(0.3, 0.32, 0.58), 24, 12))
 	sheet.add_child(sheet_list)
 	sheet.visible = false
 	center.add_child(sheet)
@@ -148,6 +153,7 @@ func start(told: Dictionary) -> void:
 	room = {}
 	weapons = {}
 	aim_told = false
+	tanks = []
 	reloaded_at = 0
 	shop.forget()
 	_forget_shot()
@@ -182,6 +188,12 @@ func receive(message: Dictionary) -> void:
 			_look_at_defense()
 		"rules:shop":
 			shop.tell(message.pages)
+		"rules:tanks":
+			tanks = message.tanks
+			if _given():
+				unsent = {}
+				holding = {}
+				_forget_shot()
 	# A list is made again only when it has changed: a button that is made again under a click is not pressed
 	if sheet_kind in ["inventory", "weapon", "mute"] and _listed() != listed:
 		_open(sheet_kind)
@@ -206,12 +218,17 @@ func _my_turn() -> bool:
 	return room.get("turn") != null and int(room.turn.player) == self_id and room.turn.time > 0
 
 
+## Whether a computer plays the tank of the player: the controls do nothing then.
+func _given() -> bool:
+	return tanks.any(func(tank): return tank.own and tank.control != "human")
+
+
 func _defending() -> bool:
-	return room.get("defense") != null and room.defense.owners.has(float(self_id)) and not room.defense.done.has(float(self_id))
+	return not _given() and room.get("defense") != null and room.defense.owners.has(float(self_id)) and not room.defense.done.has(float(self_id))
 
 
 func can_aim() -> bool:
-	return room.get("phase") == "playing" and aim_told and energy > 0 and not over and not offline
+	return room.get("phase") == "playing" and aim_told and energy > 0 and not over and not offline and not _given()
 
 
 ## In the synchronous mode: whether the shot of the player is set, and waits for those of the others.
@@ -460,7 +477,7 @@ func is_open() -> bool:
 
 
 func _open(kind: String) -> void:
-	if room.is_empty() or (not kind in ["menu", "leave", "mute"] and room.phase != "playing"):
+	if room.is_empty() or (not kind in ["menu", "leave", "mute", "reassign"] and room.phase != "playing"):
 		return
 	var opens := kind != sheet_kind
 	sheet_kind = kind
@@ -473,7 +490,7 @@ func _open(kind: String) -> void:
 		if focused != null:
 			focused.release_focus()
 	Look.remake(sheet_list, {"menu": _menu, "weapon": _weapon_list, "inventory": _inventory, "retreat": _retreat, "massKill": _mass_kill,
-		"leave": _leave, "mute": _mute, "say": _say}[kind])
+		"leave": _leave, "mute": _mute, "reassign": _reassign, "say": _say}[kind])
 
 
 func _head(text: String) -> void:
@@ -501,6 +518,8 @@ func _menu() -> void:
 			_row("Mass kill", _open.bind("massKill"), not over)
 	if online:
 		_row("Mute players", _open.bind("mute"))
+	else:
+		_row("Reassign players", func(): wishes = {}; _open("reassign"))
 	Settings.rows(sheet_list, _open.bind("menu"))
 	_row("Leave the game", _open.bind("leave"))
 
@@ -527,6 +546,44 @@ func _mass_kill() -> void:
 
 func _leave() -> void:
 	_ask("Leave the game?", "Your tank is taken off the field, and you cannot come back to this game.", "Leave", "Stay", func(): close(); left.emit())
+
+
+## Who plays each tank from now on. Unlike in the web game nothing changes before the list is taken: on the way from one
+## kind to another the buttons go through those between them, and in the shop each would buy for the tank.
+func _reassign() -> void:
+	_head("Reassign players")
+	var words := Look.label("Who plays each tank from now on. A tank keeps its weapons, its money and its score.", 18, Look.SOFT)
+	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sheet_list.add_child(words)
+	# Ten tanks in one column are higher than a low window
+	var rows := GridContainer.new()
+	rows.columns = 2 if tanks.size() > 5 else 1
+	rows.add_theme_constant_override("h_separation", 36)
+	rows.add_theme_constant_override("v_separation", 9)
+	sheet_list.add_child(rows)
+	for tank in tanks:
+		var id := int(tank.id)
+		var choices: Array = ([["human", "You"]] if tank.own else []) + hello.kindNames
+		var now := choices.find_custom(func(choice): return choice[0] == wishes.get(id, tank.control))
+		var row := Look.stepper(tank.name, choices[now][1], _wish.bind(id, choices[now - 1][0]),
+			_wish.bind(id, choices[mini(now + 1, choices.size() - 1)][0]), now > 0, now < choices.size() - 1)
+		row.get_child(0).add_theme_color_override("font_color", Field.COLORS[id % Field.COLORS.size()].lightened(0.25))
+		row.size_flags_horizontal = SIZE_EXPAND_FILL
+		row.custom_minimum_size.x = 440
+		rows.add_child(row)
+	_row("Reassign", _take_wishes, tanks.any(func(tank): return wishes.get(int(tank.id), tank.control) != tank.control))
+	_row("Cancel", close)
+
+
+func _wish(id: int, control: String) -> void:
+	wishes[id] = control
+	_open("reassign")
+
+
+func _take_wishes() -> void:
+	for id in wishes:
+		wanted.emit({"type": "rules:assign", "id": id, "control": wishes[id]})
+	close()
 
 
 func _mute() -> void:
@@ -660,7 +717,7 @@ func _process(delta: float) -> void:
 		shop.show_player(_me(), room, seconds)
 	elif room.phase != "shop":
 		shop.forget()
-	if room.phase != "playing" and sheet_kind not in ["", "menu", "leave"]:
+	if room.phase != "playing" and sheet_kind not in ["", "menu", "leave", "mute", "reassign"]:
 		close()
 	field.marks.target = target if can_aim() else null
 	_show_bar()
@@ -702,6 +759,8 @@ func _turn_text() -> String:
 		return ""
 	if energy <= 0:
 		return "Your tank was destroyed." + (" Fast-forwarding the rest of the round." if Engine.time_scale > 1.0 else "")
+	if _given():
+		return "A computer plays your tank"
 	var clock := " · %d" % seconds if seconds > 0 else ""
 	if room.defense != null:
 		return "Auto Defense" + clock

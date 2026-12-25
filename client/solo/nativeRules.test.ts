@@ -88,6 +88,49 @@ describe("the rules beside the native game", () => {
     }
   });
 
+  it("turns the tank of the player over to a computer and back, also while the game is paused", async () => {
+    tell({ type: "rules:start", settings: { ...soloDefaults(), maxPlayers: 2 }, kinds: ["moron"], seed: 1 });
+    await vi.advanceTimersByTimeAsync(0);
+    const controls = () => last("rules:tanks")!.tanks.map(({ name, own, control }) => [name, own, control]);
+    expect(controls()).toEqual([
+      ["You", true, "human"],
+      ["Moron 1", false, "moron"]
+    ]);
+    tell({ type: "rules:pause", paused: true });
+    tell({ type: "rules:assign", id: 0, control: "cyborg" });
+    tell({ type: "rules:assign", id: 1, control: "tosser" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(controls()).toEqual([
+      ["Cyborg 2", true, "cyborg"],
+      ["Tosser 1", false, "tosser"]
+    ]);
+    expect(last("room")!.state.players.map(({ name }) => name)).toEqual(["Cyborg 2", "Tosser 1"]);
+    told.length = 0;
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(last("shots")).toBeUndefined();
+    tell({ type: "rules:pause", paused: false });
+    await vi.advanceTimersByTimeAsync(20000);
+    // The computer has fired with the tank of the player too, and its aim is told
+    expect(last("aim")).toMatchObject({ id: 0 });
+    tell({ type: "rules:assign", id: 0, control: "human" });
+    expect(controls()[0]).toEqual(["You", true, "human"]);
+  });
+
+  it("does not turn a tank over to what is no player", async () => {
+    tell({ type: "rules:start", settings: { ...soloDefaults(), maxPlayers: 2 }, kinds: ["moron"], seed: 1 });
+    await vi.advanceTimersByTimeAsync(0);
+    told.length = 0;
+    // The tank of a computer never goes to the player
+    for (const [id, control] of [
+      [1, "human"],
+      [0, "wizard"],
+      [2, "moron"],
+      ["0", "moron"]
+    ])
+      tell({ type: "rules:assign", id, control });
+    expect(last("rules:tanks")).toBeUndefined();
+  });
+
   it("puts the tanks in the teams that were chosen", async () => {
     const settings = { ...soloDefaults(), maxPlayers: 4, teams: "standard" };
     tell({ type: "rules:start", settings, teams: [1, 1, 0, 0], seed: 1 });

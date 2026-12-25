@@ -27,9 +27,10 @@ godot --path godot
 - **The game is paused while its System menu is open**, in a round, in the shop and between the rounds: the shots, the clocks and the computers stand still, by the same clock as the pause of the web game (`shared/clock.ts`), and the music goes on. The Pause key opens and closes the menu too. The lists of the weapons and the accessories do not pause the game.
 - **The icons of the weapons and the accessories** are those of the web game, in the shop, in the lists of a round and on its bar. In the shop the name of an item tells what it does: the text and the numbers of the reference, and how large the explosion is beside a tank. Tab, or LB and RB, go on to the next one.
 
+- **Reassign players** in the System menu, against computers: the tank of the player goes to a computer and comes back, and a computer becomes another kind, in the middle of a round or in the shop (`docs/ORIGINAL.md`). Unlike in the web game the changes are taken all at once, with the button Reassign.
 - **The online games** are those of the web game, on the same server and with its players: the public ones in a list, others with their code, and new ones with all the settings. The lobby has the code, the teams, and Mute and Remove. In a round there is Say, and the menu does not pause the game. A lost connection is opened again and the game goes on; after another start of the program "Return to your game" does the same. The connection is in `online.gd`. The exported program plays on `wss://api.scorch.mobile`, and from the repository on `ws://localhost:4101`, that of `npm run dev`; `--api=ws://host:4101`, after the `--`, tells another. The server lets the game in by its name `scorch://game`, in `ALLOWED_ORIGINS` of `render.yaml`: the server in production lets it in since 2026-12-25. The owner of the project has played it against the web game in a browser.
 
-What is left out of it: the scenes of the reference where a tank uses the item, reassigning the players, presets of the settings, and watching an online game from the menu.
+What is left out of it: the scenes of the reference where a tank uses the item, presets of the settings, and watching an online game from the menu.
 
 ### The rules
 

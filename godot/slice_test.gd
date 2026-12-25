@@ -130,6 +130,39 @@ func _round() -> void:
 	_check(not main.player.is_open(), "B closes it")
 	await _axis(JOY_AXIS_TRIGGER_RIGHT, 1.0, 0.1)
 	await _until(func(): return not main.field.shots.is_empty(), "RT fires", 3)
+	await _reassign()
+
+
+## The tank of the player is turned over to a computer and taken back, and a computer becomes another kind.
+func _reassign() -> void:
+	var player: Player = main.player
+	await _my_turn()
+	await _key(KEY_ESCAPE)
+	await _click(_button("Reassign players"))
+	var opponent: String = player.tanks[1].name
+	_check(main.paused and _button("Reassign").disabled, "nothing is chosen yet")
+	await _click(_button("more You"))
+	await _click(_button("more You"))
+	await _click(_button("more " + opponent))
+	await _picture("reassign")
+	await _key(KEY_ESCAPE)
+	_check(not player._given() and not main.paused, "Escape leaves everyone as they were")
+	await _key(KEY_ESCAPE)
+	await _click(_button("Reassign players"))
+	_check(_button("less You").disabled, "and what was chosen is forgotten")
+	await _click(_button("more You"))
+	await _click(_button("Reassign"))
+	await _until(func(): return player._given() and main.field.names[0] == "Moron 2", "a computer has the tank", 2)
+	_check(not player.can_use() and not player.is_open() and not main.paused, "the player does nothing with it")
+	await _until(func(): return main.field.shots.values().any(func(shot): return int(shot.owner) == 0), "the computer fires with it", 8)
+	await _picture("given")
+	await _key(KEY_ESCAPE)
+	await _click(_button("Reassign players"))
+	await _click(_button("less Moron 2"))
+	await _click(_button("Reassign"))
+	await _until(func(): return not player._given() and main.field.names[0] == "You", "the player has it back", 2)
+	await _my_turn()
+	_check(player.can_use(), "and plays it again")
 
 
 ## The field is shown flat and with depth in the middle of a round: it is the same field, and is played in the same way.
@@ -339,6 +372,12 @@ func _online() -> void:
 	await _picture("online-finished")
 	await _click(_button("Play again"))
 	await _until(func(): return main.room.phase == "shop" and main.room.round == 0 and player.shop.visible, "the next game begins in the same room", 5)
+	await _key(KEY_ESCAPE)
+	_check(_button_or_null("Reassign players") == null, "nobody turns over the tanks of others")
+	await _click(_button("Mute players"))
+	await _wait(0.2)
+	_check(player.sheet_kind == "mute", "the players can be muted in the shop too")
+	await _key(KEY_ESCAPE)
 	await _key(KEY_ESCAPE)
 	await _click(_button("Leave the game"))
 	await _click(_button("Leave"))
