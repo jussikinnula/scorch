@@ -22,15 +22,18 @@ export interface MenuEntry {
  *
  * @param connected Whether the server is there: a hotseat game cannot be set up without it.
  * @param create Sets up a hotseat game.
+ * @param exit Closes the application. A browser has none, and there the menu has no such entry.
  * @param tutorial How many missions of the tutorial this device has done, of how many: it goes on where it was left.
  */
 export function homeMenu({
   connected,
   create,
+  exit,
   tutorial = { done: 0, of: 0 }
 }: {
   connected: boolean;
   create: () => void;
+  exit?: () => void;
   tutorial?: { done: number; of: number };
 }) {
   const play: MenuEntry[] = [
@@ -84,5 +87,7 @@ export function homeMenu({
     },
     { key: "changelog", label: "What's new", text: "The changes of each version.", href: toHash({ view: "changelog" }) }
   ];
+  // The last one, as in other games
+  if (exit) more.push({ key: "exit", label: "Exit game", text: "Close the application.", onClick: exit });
   return { play, more };
 }

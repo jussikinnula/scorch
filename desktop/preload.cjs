@@ -12,5 +12,6 @@ contextBridge.exposeInMainWorld("scorchDesktop", {
     return () => ipcRenderer.removeListener("update", handler);
   },
   checkForUpdate: () => ipcRenderer.send("update-check"),
-  restart: () => ipcRenderer.send("update-restart")
+  restart: () => ipcRenderer.send("update-restart"),
+  exit: () => ipcRenderer.send("exit")
 });

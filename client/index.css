@@ -2732,7 +2732,8 @@ input::placeholder {
     width: min(40rem, 100%);
   }
 
-  /* The two columns are equally high, and so are the entries of each: three ways to play beside four others */
+  /* The two columns are equally high, and so are the entries of each: three ways to play beside four others,
+     or five in the application */
   .home__group {
     display: grid;
     grid-auto-rows: 1fr;

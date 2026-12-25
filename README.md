@@ -147,6 +147,7 @@ How it differs from the website:
 - Its page is at `scorch://app/`, which the backend allows (`ALLOWED_ORIGINS`). The QR codes and the links of games have the address of the site, and every link out of the game opens in the browser (`client/desktop.ts`, `client/routes.ts`).
 - How to play, History and Privacy are views of the application itself, over the front page as What's new is (`client/views/TextPage.tsx`). Their text is read from the pages of the site (`client/pages/inApp.ts`), so it is written once.
 - On the pages outside a game the switches of the sound are only in Settings, and Full screen is in the bottom right corner.
+- The menu of the front page ends with Exit game, which closes the application.
 - It has no ads, counts nothing and reports no errors, as its build is given none of their variables, and it cannot cast.
 - It looks for a new version in GitHub Releases when it starts and every hour (`desktop/updates.mjs`), downloads it, and installs it when the player restarts or closes the game. When the server has a newer protocol, the page says that an update is needed and looks for it every minute.
 
