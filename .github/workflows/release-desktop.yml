@@ -53,15 +53,21 @@ jobs:
     strategy:
       matrix:
         include:
+          # A computer of our own. When it is off, the variable WINDOWS_RUNNER of the repository, '["windows-latest"]',
+          # takes one of GitHub instead. A job of a pull request must never be given to it: the repository is public, and
+          # the code of anybody would be run on it
           - system: win
-            runner: windows-latest
+            runner: ${{ fromJSON(vars.WINDOWS_RUNNER || '["self-hosted", "Windows", "X64"]') }}
+            # What every Windows has: our own computer has no bash
+            shell: cmd
           - system: mac
             runner: macos-latest
+            shell: bash
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     defaults:
       run:
-        shell: bash
+        shell: ${{ matrix.shell }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
