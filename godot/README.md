@@ -24,8 +24,9 @@ godot --path godot
 
 - **The settings of a game** are all those of the web game, on the same six pages: Tab, or LB and RB, turn them. They are a table, [`game_settings.json`](game_settings.json), and a test of the web game (`client/solo/nativeRules.test.ts`) fails when a setting is missing from it or has a value that the rules do not take. The last game is remembered.
 - **Teams, live and synchronous turns, and Fast Computers** are played as in the web game.
+- **The icons of the weapons and the accessories** are those of the web game, in the shop, in the lists of a round and on its bar. In the shop the name of an item tells what it does: the text and the numbers of the reference, and how large the explosion is beside a tank. Tab, or LB and RB, go on to the next one.
 
-What is left out of it: the icons of the weapons and what the shop tells of them, reassigning the players, presets of the settings, and games over the network. The game goes on while its menu is open.
+What is left out of it: the scenes of the reference where a tank uses the item, reassigning the players, presets of the settings, and games over the network. The game goes on while its menu is open.
 
 ### The rules
 
@@ -151,7 +152,7 @@ They are the sounds of the web game: `sounds.mjs` runs its `client/sound/effects
 node godot/sounds.mjs
 ```
 
-`weapons.json` tells what each weapon sounds and flies like, and is written by a test of the web game (`client/sound/godotWeapons.test.ts`). The music is not copied, for it is 44 MB: on the desktop it is played from `client/assets/music`, and in a browser from `music/` beside the page. `record.mjs` serves it there, and a page of another kind has to do the same.
+`weapons.json` tells what each weapon sounds and flies like, and is written by a test of the web game (`client/sound/godotWeapons.test.ts`). `arsenal.json` has the icons and the texts of the reference, and is written by another one (`client/arsenal/godotArsenal.test.ts`). The music is not copied, for it is 44 MB: on the desktop it is played from `client/assets/music`, and in a browser from `music/` beside the page. `record.mjs` serves it there, and a page of another kind has to do the same.
 
 ## The looks
 

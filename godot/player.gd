@@ -471,6 +471,9 @@ func _row(text: String, does: Callable, can := true, id := "") -> Button:
 	var row := Look.button(text, does)
 	row.disabled = not can
 	row.name = id if id != "" else text.validate_node_name()
+	if Arsenal.items.has(id):
+		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		Arsenal.put(row, id)
 	sheet_list.add_child(row)
 	return row
 
@@ -517,6 +520,8 @@ func _weapon_list() -> void:
 	for weapon in owned_weapons():
 		var row := Look.button("%s  %s" % [weapon.name, _left(weapon)], func(): _choose_weapon(weapon.id); close())
 		row.name = weapon.id
+		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		Arsenal.put(row, weapon.id)
 		row.size_flags_horizontal = SIZE_EXPAND_FILL
 		row.custom_minimum_size.x = 236
 		grid.add_child(row)
@@ -545,7 +550,12 @@ func _inventory() -> void:
 			"guidance":
 				_row(text + (": armed" if guidance == item.id else ""), func(): _arm(item), can_aim(), item.id)
 			_:
-				sheet_list.add_child(Look.label(text, 18, Look.SOFT))
+				var row := HBoxContainer.new()
+				row.alignment = BoxContainer.ALIGNMENT_CENTER
+				row.add_theme_constant_override("separation", 9)
+				row.add_child(Arsenal.picture(item.id))
+				row.add_child(Look.label(text, 18, Look.SOFT))
+				sheet_list.add_child(row)
 	if shield > 0:
 		_row("Lower the shield", func(): wanted.emit({"type": "lower"}), can_use())
 	if nothing:
@@ -625,6 +635,8 @@ func _show_bar() -> void:
 	for weapon in hello.weapons:
 		if weapon.id == weapons.selected:
 			parts.weapon.text = "%s %s" % [weapon.name, _left(weapon)]
+			if parts.weapon.icon != Arsenal.icon(weapon.id):
+				Arsenal.put(parts.weapon, weapon.id)
 	var guided := _armed()
 	parts.guidance.visible = hello.accessories.any(func(item): return item.kind == "guidance" and count(item.id) > 0)
 	parts.guidance.text = guided.get("name", "Guidance")

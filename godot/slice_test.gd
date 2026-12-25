@@ -240,6 +240,18 @@ func _game() -> void:
 	await _click(_button("buy missile"))
 	await _until(func(): return main.player.count("missile") == 5, "a click buys Missiles", 2)
 	await _picture("shop")
+	var shop: Shop = main.player.shop
+	_check(shop.pages.all(func(each): return each.rows.all(func(item): return Arsenal.items.has(item.id) and Arsenal.icon(item.id) != null)),
+		"everything that is sold has an icon and a text")
+	await _click(_button("about missile"))
+	_check(shop.told_of == "missile" and shop.about.is_visible_in_tree() and not shop.done.is_visible_in_tree(), "the name tells what a weapon does")
+	await _picture("about")
+	await _key(KEY_DOWN)
+	_check(_focus() == "back to the shop", "the text is scrolled, and the button keeps the focus")
+	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+	_check(shop.told_of == "baby-nuke" and shop.page == 0, "RB tells of the next one")
+	await _pad(JOY_BUTTON_B)
+	_check(shop.told_of == "" and _focus() == "about baby-nuke" and not main.player.is_open(), "B goes back to the shop")
 	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
 	_check(main.player.shop.page == 1, "RB turns the page of the shop")
 	_button("buy contact-trigger").grab_focus()
