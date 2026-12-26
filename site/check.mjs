@@ -78,6 +78,18 @@ expect(
   front.includes("location.replace(play") && front.indexOf("location.replace(play") < front.indexOf("<title>"),
   "the old links go on to the game"
 );
+// Without scripts the gallery shows its first picture, and the others are not fetched before they are asked for
+const gallery = all(front, /<figure class="gallery"(.*?)<\/figure>/gs).flatMap((text) => all(text, /(<img [^>]*>)/g));
+expect(
+  "index.html",
+  gallery.length > 1 && gallery.every((picture, index) => / hidden/.test(picture) === index > 0),
+  "only the first picture of the gallery is shown"
+);
+expect(
+  "index.html",
+  gallery.every((picture) => picture.includes('loading="lazy"')),
+  "the pictures of the gallery are fetched when they are needed"
+);
 expect(
   "privacy/index.html",
   !/<script[^>]* src=/.test(html["privacy/index.html"]),

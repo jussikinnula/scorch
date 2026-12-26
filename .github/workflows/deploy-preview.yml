@@ -7,15 +7,38 @@ on:
 # The preview of each pull request is pushed to the repository scorch-previews, whose own Pages publishes it at
 # https://previews.scorch.mobile/pr-N/, so that it never touches the production site (deploy-frontend.yml).
 #
-# The previews all push to the same branch, so they are run one at a time: two at once, e.g. the previews of two
-# pull requests, fail on each other's push. A run waits for the one before it instead of cancelling it.
-concurrency:
-  group: deploy-frontend-preview
-  cancel-in-progress: false
-
+# Only a pull request that changes the site or the web game has one (tools/sections.mjs).
 jobs:
-  preview:
+  changes:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      publish: ${{ steps.sections.outputs.publish }}
+    steps:
+      # The merge of the pull request to its base, and the base, which is its first parent
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - id: sections
+        run: node tools/sections.mjs HEAD^1
+
+  preview:
+    needs: changes
+    # A closed pull request is always cleaned up after, whatever it changed in the end
+    if: always() && (github.event.action == 'closed' || needs.changes.outputs.publish == 'true')
+    runs-on: ubuntu-latest
+
+    # The previews all push to the same branch, so they are made one at a time: two at once, e.g. the previews of two
+    # pull requests, fail on each other's push. One waits for the one before it instead of cancelling it. This is of the
+    # job and not of the workflow, so that a pull request without a preview does not take the place of one that waits.
+    concurrency:
+      group: deploy-frontend-preview
+      cancel-in-progress: false
 
     permissions:
       contents: read

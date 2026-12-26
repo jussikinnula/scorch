@@ -54,13 +54,13 @@ This starts the backend and the Vite development server of the frontend: open [h
 - `npm run lint` / `npm run lint:fix` = lint (ESLint)
 - `npm run format` / `npm run format:fix` = check format (Prettier)
 - `npm run test` / `npm run test:watch` = run tests (Vitest)
-- `npm run check:version` = check that the version is newer than that of `origin/main` (see `AGENTS.md`)
+- `npm run check:version` = check that the version of each game that the branch changes, the web game and the one in Godot, is newer than in `origin/main` (see `AGENTS.md`)
 
 `.env` is read by the frontend only (`dev:client`). The backend takes its variables (see "Frontend and backend") from the environment. `start:app` and the examples with a variable before `npm` are written for a POSIX shell: on Windows run them in Git Bash or WSL, or set the variable first in PowerShell (`$env:MAX_ONLINE_ROOMS_PER_ADDRESS = "10"`).
 
 ## Testing
 
-A change is ready when these four pass. The pre-commit hook (`.husky/pre-commit`) and the CI (`.github/workflows/ci.yml`) run the same ones, and the CI of a pull request to `main` also checks that its version is newer than that of `main` (`npm run check:version`):
+A change is ready when these four pass. The pre-commit hook (`.husky/pre-commit`) runs them all. The CI (`.github/workflows/ci.yml`) runs the tests of the sections that the change concerns, and in a pull request to `main` it also checks that each game that changes has a newer version than in `main` (`npm run check:version`):
 
 ```
 npm run lint
@@ -87,18 +87,18 @@ To try a hotseat game with phones, see "Trying it with phones" below. The screen
 
 ## Structure
 
-| Folder         | What                                                                                                                                |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `client`       | The frontend: React, built with Vite into a static site. The field is drawn on a canvas                                             |
-| `server`       | The backend: Express and a WebSocket API (`ws`) at `/ws`, a health check at `/health`. It is authoritative, the rooms are in memory |
-| `site`         | The site around the game at scorch.mobile: static pages (Astro, Markdown), a package of its own                                     |
-| `shared`       | What both use: the messages of the WebSocket API, the weapons, the accessories, the economy and the simulation (`shared/sim`)       |
-| `test`         | Helpers of the tests, e.g. `startBackend`, which runs the real backend for a test                                                   |
-| `docs`         | The plan, the protocol, the notes about the original game, the logo and the screenshots                                             |
-| `CHANGELOG.md` | What changed in each version. The game shows it on the page "What's new" (`#/changelog`); how the version is chosen is at its top   |
-| `desktop`      | The application for Windows and Mac: the build of the frontend in Electron, a package of its own with its own dependencies          |
-| `godot`        | A trial of a native game in Godot, which is run by hand and is not released ([godot/README.md](godot/README.md))                    |
-| `tools`        | Scripts that are not part of the game: measuring the original game, making the icon and the preview picture, the screenshots        |
+| Folder         | What                                                                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `client`       | The frontend: React, built with Vite into a static site. The field is drawn on a canvas                                                    |
+| `server`       | The backend: Express and a WebSocket API (`ws`) at `/ws`, a health check at `/health`. It is authoritative, the rooms are in memory        |
+| `site`         | The site around the game at scorch.mobile: static pages (Astro, Markdown), a package of its own                                            |
+| `shared`       | What both use: the messages of the WebSocket API, the weapons, the accessories, the economy and the simulation (`shared/sim`)              |
+| `test`         | Helpers of the tests, e.g. `startBackend`, which runs the real backend for a test                                                          |
+| `docs`         | The plan, the protocol, the notes about the original game, the logo and the screenshots                                                    |
+| `CHANGELOG.md` | What changed in each version of the web game, which shows it on the page "What's new" (`#/changelog`)                                      |
+| `desktop`      | The application for Windows and Mac: the build of the frontend in Electron, a package of its own with its own dependencies                 |
+| `godot`        | A trial of a native game in Godot, which has a version of its own, is run by hand and is not released ([godot/README.md](godot/README.md)) |
+| `tools`        | Scripts that are not part of the game: measuring the original game, making the icon and the preview picture, the screenshots               |
 
 The game is at [scorch.mobile/play](https://scorch.mobile/play/), a page of its own in the static site at [scorch.mobile](https://scorch.mobile/). Both are in GitHub Pages, which cannot serve the same page for every path. That is why the view is in the hash of the address (`client/routes.ts`): `#/hotseat` (setting up a hotseat game), `#/screen/<room>` (its big screen), `#/join/<token>` (where its QR code leads), `#/controller/<room>` (a phone), `#/online` (the list of online games), `#/online/new` (setting up an online game), `#/play/<room>` (an online game), `#/watch/<code>` (watching a game), `#/solo`, `#/tutorial`, `#/settings` (the settings of the device), `#/changelog`, `#/reference` and `#/reference/<item>` (the weapons and the accessories, and what each does) and `#/symbols` (the icons of the weapons, not linked from anywhere). The privacy policy is a page of the site, `/privacy/`, as the consent message of the ads needs an address of its own for it; `#/privacy` leads there.
 
@@ -176,7 +176,7 @@ npm --prefix desktop start
 
 `npm --prefix desktop run package -- --win` (or `-- --mac`, on a Mac) makes the packages into `desktop/out`.
 
-`.github/workflows/release-desktop.yml` makes a release from every merge to `main`. When several merges wait for their turn, only the newest is released. A pull request does not make packages: start the workflow by hand for its branch (`gh workflow run release-desktop.yml --ref <branch>`), and they are in the artifacts of the run, not signed. The Mac application is signed and notarized with these secrets of the repository, and nothing is released without them:
+`.github/workflows/release-desktop.yml` makes a release from every merge to `main` that raises the version of the web game (`package.json`). When several merges wait for their turn, only the newest is released. A pull request does not make packages: start the workflow by hand for its branch (`gh workflow run release-desktop.yml --ref <branch>`), and they are in the artifacts of the run, not signed. The Mac application is signed and notarized with these secrets of the repository, and nothing is released without them:
 
 - `MAC_CERTIFICATE`: a Developer ID Application certificate with its key, exported from Keychain Access as a `.p12` file, in base64 (`base64 -i certificate.p12 | pbcopy`)
 - `MAC_CERTIFICATE_PASSWORD`: the password that was given to the file
@@ -215,10 +215,24 @@ The frontend and the backend are deployed separately: the frontend is a static s
 
 ### Deploys
 
-- `.github/workflows/ci.yml` runs lint, format, typecheck and the tests, and for a pull request to `main` `check:version`.
-- `.github/workflows/deploy-frontend.yml` builds the frontend of production from `main` and publishes it by GitHub Pages of this repository straight from the build (the environment `github-pages`).
-- `.github/workflows/deploy-preview.yml` builds the preview of each pull request and pushes it to `pr-N/` of the repository `jussikinnula/scorch-previews`, whose own Pages publishes it at `https://previews.scorch.mobile/pr-N/`; it is removed when the pull request closes. A preview always has the test phones (`PLAYER_TESTING_MODE`). The workflow tells GitHub of each preview (the environment `preview`) and writes its link in a comment of the pull request.
-- `.github/workflows/deploy-api.yml` deploys the backend to Render.com from `main`, when what the server runs has changed since the commit that is live there (`server` and `shared` without their tests, the dependencies, `tsconfig.server.json`, `.node-version` or `render.yaml`; see `tools/server-changed.mjs`). The version in `package.json` alone is not a change: every pull request raises it, and a deploy ends the games in progress. Starting the workflow by hand always deploys. It runs the type check and the tests first, waits until Render.com tells that the deploy is live, and then checks that `/health` of `API_URL` answers.
+Which sections a change concerns is told by `tools/sections.mjs`, and the workflows do only what those need:
+
+| A change of                                | CI: besides lint, format and typecheck               | scorch.mobile and the previews | The backend | The application |
+| ------------------------------------------ | ---------------------------------------------------- | ------------------------------ | ----------- | --------------- |
+| `client`                                   | The web game, the site                               | Yes                            | –           | Yes             |
+| `desktop`                                  | The web game                                         | –                              | –           | Yes             |
+| `server/rooms.ts`, `shared`                | Everything                                           | Yes                            | Yes         | Yes             |
+| The rest of `server`                       | The backend                                          | –                              | Yes         | –               |
+| `godot`                                    | The game in Godot                                    | –                              | –           | –               |
+| `site`, `docs/screenshots`, `CHANGELOG.md` | The site, and the web game for what it shows of them | Yes                            | –           | –               |
+| Other docs                                 | –                                                    | –                              | –           | –               |
+
+The application is released when the version of the web game is new, which a change of it has to raise.
+
+- `.github/workflows/ci.yml` runs lint, format and typecheck for every pull request, the tests of the sections that it changes, and for a pull request to `main` `check:version`. The job `check` is always run and tells of them all, so it is the one to choose if `main` is to require a check.
+- `.github/workflows/deploy-frontend.yml` builds the site and the web game of production from `main` and publishes them by GitHub Pages of this repository straight from the build (the environment `github-pages`), when either has changed since the commit that is live there. Starting the workflow by hand always publishes.
+- `.github/workflows/deploy-preview.yml` builds the preview of each pull request that changes the site or the web game and pushes it to `pr-N/` of the repository `jussikinnula/scorch-previews`, whose own Pages publishes it at `https://previews.scorch.mobile/pr-N/`; it is removed when the pull request closes. A preview always has the test phones (`PLAYER_TESTING_MODE`). The workflow tells GitHub of each preview (the environment `preview`) and writes its link in a comment of the pull request.
+- `.github/workflows/deploy-api.yml` deploys the backend to Render.com from `main`, when what the server runs has changed since the commit that is live there (`server` and `shared` without their tests, the dependencies, `tsconfig.server.json`, `.node-version` or `render.yaml`; see `tools/server-changed.mjs`). The version in `package.json` alone is not a change: it is that of the web game, and a deploy ends the games in progress. Starting the workflow by hand always deploys. It runs the type check and the tests first, waits until Render.com tells that the deploy is live, and then checks that `/health` of `API_URL` answers.
 
 To set them up:
 
