@@ -1,5 +1,8 @@
 ---
-/** Every weapon and accessory with its numbers, from the data of the game: nothing of an item is written here. */
+/**
+ * Every weapon and accessory with its numbers, from the data of the game: nothing of an item is written here. The
+ * screen that shows the item in use (client/weaponScreen) is of the script alone: without it the page has the text.
+ */
 import { ARSENAL } from "../lib/arsenal";
 import ItemIcon from "./ItemIcon.astro";
 ---
@@ -7,35 +10,57 @@ import ItemIcon from "./ItemIcon.astro";
 <nav class="groups" aria-label="Groups of the arsenal">
   {ARSENAL.map((group) => <a href={`#${group.id}`}>{group.title}</a>)}
 </nav>
-{
-  ARSENAL.map((group) => (
-    <section id={group.id} class="group">
-      <h2>{group.title}</h2>
-      <p>{group.about}</p>
-      {group.items.map((item) => (
-        <article id={item.id} class="item">
-          <span class="item__icon">
-            <ItemIcon id={item.id} />
-          </span>
-          <h3>{item.name}</h3>
-          <p class="item__summary">{item.summary}</p>
-          {item.use.map((line) => (
-            <p>{line}</p>
+<div class="arsenal">
+  <div>
+    {
+      ARSENAL.map((group) => (
+        <section id={group.id} class="group">
+          <h2>{group.title}</h2>
+          <p>{group.about}</p>
+          {group.items.map((item) => (
+            <article id={item.id} class="item" data-scene={item.scene}>
+              <span class="item__icon">
+                <ItemIcon id={item.id} />
+              </span>
+              <h3>{item.name}</h3>
+              <p class="item__summary">{item.summary}</p>
+              {item.use.map((line) => (
+                <p>{line}</p>
+              ))}
+              {item.compare && <p>{item.compare}</p>}
+              <dl>
+                {item.facts.map((fact) => (
+                  <div>
+                    <dt>{fact.label}</dt>
+                    <dd>
+                      {fact.value}
+                      {fact.note && <small>{fact.note}</small>}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </article>
           ))}
-          {item.compare && <p>{item.compare}</p>}
-          <dl>
-            {item.facts.map((fact) => (
-              <div>
-                <dt>{fact.label}</dt>
-                <dd>
-                  {fact.value}
-                  {fact.note && <small>{fact.note}</small>}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </article>
-      ))}
-    </section>
-  ))
-}
+        </section>
+      ))
+    }
+  </div>
+  <aside class="screen-place" aria-label="The item in use">
+    <figure class="screen" hidden>
+      <div class="screen__monitor monitor">
+        <p class="screen__name"></p>
+        <div class="screen__field" aria-hidden="true"></div>
+      </div>
+      <figcaption>
+        <span class="screen__tells"></span>
+        <button class="screen__stop button button--steel button--small" type="button">Stop</button>
+      </figcaption>
+    </figure>
+  </aside>
+</div>
+
+<script>
+  import { startScreen } from "../../../client/weaponScreen/screen";
+
+  startScreen(document.querySelector<HTMLElement>(".arsenal")!, () => import("../../../client/weaponScreen/ItemScreen"));
+</script>

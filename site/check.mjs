@@ -95,6 +95,18 @@ expect(
   !/<script[^>]* src=/.test(html["privacy/index.html"]),
   "the privacy policy has no scripts"
 );
+// The screen beside the weapons (client/weaponScreen): each item has its scene, what draws it is loaded only by the
+// script, and the sounds of the game do not come along
+const weapons = html["weapons/index.html"];
+const items = all(weapons, /(<article [^>]*class="item"[^>]*>)/g);
+expect("weapons/index.html", items.length > 0 && items.every((item) => / data-scene="[^"]+"/.test(item)), "the scenes");
+expect("weapons/index.html", !weapons.includes("ItemScreen"), "what draws the screen waits until it is seen");
+expect(
+  "_astro",
+  files.some((file) => /^_astro\/ItemScreen\..*\.js$/.test(file)) &&
+    !files.some((file) => /^_astro\/.*\.mp3$/.test(file)),
+  "the screen is there, without the sounds of the game"
+);
 expect(
   "play/index.html",
   readFileSync(join(DIST, "play/index.html"), "utf8").includes(`<base href="${BASE}play/"`),
