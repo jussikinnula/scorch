@@ -172,7 +172,24 @@ npm --prefix desktop start
 
 The Windows package is made on a computer of our own, a self-hosted runner of GitHub Actions with the labels `self-hosted`, `Windows` and `X64`. While it is off, set the variable `WINDOWS_RUNNER` of the repository to `["windows-latest"]` to use a computer of GitHub; otherwise the release waits for it. Only a workflow that is started by hand or from `main` may use the runner, never one of a pull request, as the repository is public.
 
-The Windows installer is not signed yet (#528), so Windows warns of it.
+The Windows application is signed with a certificate of Certum, whose key is in their cloud (SimplySign), and nothing is released without these secrets:
+
+- `CERTUM_EMAIL`: the e-mail address of the SimplySign account
+- `CERTUM_OTP`: what the QR code of the SimplySign account says (`otpauth://...`). The codes of the signing are made from it, so **who has it can sign as us**: it is kept in a password manager and nowhere else. If it leaks, make a new QR code in the service of Certum
+
+It is signed by [ssign](https://github.com/Le-Syl21/ssign), a tool made by others, which the workflow builds from a commit that was read through. The name of the publisher is in `desktop/sign.mjs`. An installed application refuses an update of another publisher, so a new name has to be there in a release before the first one that is signed with it.
+
+To try the signing on a Windows computer of your own, sign in with a code of the SimplySign application of the phone, and make the package within 20 minutes (in PowerShell, with the frontend built):
+
+```
+$env:SSIGN = "C:\path\to\ssign.exe"
+$env:CERTUM_EMAIL = "the address of the account"
+& $env:SSIGN --list-certs --token 123456
+npm --prefix desktop run package -- --win
+node desktop/check-signature.mjs desktop/out/SCORCH-Setup.exe desktop/out/win-unpacked/SCORCH.exe
+```
+
+Windows can still warn of a new version until enough players have installed it.
 
 ## Frontend and backend
 

@@ -48,8 +48,31 @@ jobs:
           path: dist
           retention-days: 1
 
+  # The tool that signs the Windows application with our certificate, whose key is in the cloud of Certum. It gets the
+  # secret of the signing, so it is built here from the commit that was read through, with the dependencies that its
+  # lock file has. Read the changes before another commit is taken.
+  ssign:
+    runs-on: windows-latest
+    env:
+      COMMIT: 8c0fd11946d970771abbdbba8f8485fc49a8346d # 0.1.13
+    steps:
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: ssign/bin/ssign.exe
+          key: ssign-${{ env.COMMIT }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: cargo install --git https://github.com/Le-Syl21/ssign --rev "$COMMIT" --locked --root ssign ssign
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ssign
+          path: ssign/bin/ssign.exe
+          if-no-files-found: error
+          retention-days: 1
+
   package:
-    needs: web
+    needs: [web, ssign]
     strategy:
       matrix:
         include:
@@ -108,8 +131,45 @@ jobs:
             echo "APPLE_API_ISSUER=$API_ISSUER"
           } >> "$GITHUB_ENV"
 
+      # The tool is tried in every build, but only the one of main is given the certificate
+      - uses: actions/download-artifact@v4
+        if: matrix.system == 'win'
+        with:
+          name: ssign
+          path: ${{ runner.temp }}/ssign
+      - name: Try the tool that signs
+        if: matrix.system == 'win'
+        run: '"%RUNNER_TEMP%\ssign\ssign.exe" --version'
+
+      # Who has the secret can sign as us, so it is given to the tool alone, in this step. The tool leaves a session of
+      # 20 minutes in the folder of the job, and the packages are signed with that. What it lists is not for the log,
+      # which everybody can read.
+      - name: Sign in to the signing of the Windows application
+        if: matrix.system == 'win' && github.ref == 'refs/heads/main'
+        env:
+          CERTUM_EMAIL: ${{ secrets.CERTUM_EMAIL }}
+          CERTUM_OTP: ${{ secrets.CERTUM_OTP }}
+          XDG_RUNTIME_DIR: ${{ runner.temp }}
+        run: |
+          if not defined CERTUM_EMAIL goto missing
+          if not defined CERTUM_OTP goto missing
+          "%RUNNER_TEMP%\ssign\ssign.exe" --list-certs > nul || exit /b 1
+          >> "%GITHUB_ENV%" echo SSIGN=%RUNNER_TEMP%\ssign\ssign.exe
+          >> "%GITHUB_ENV%" echo XDG_RUNTIME_DIR=%RUNNER_TEMP%
+          exit /b 0
+          :missing
+          echo ::error::CERTUM_EMAIL or CERTUM_OTP is not set: see "The application for Windows and Mac" in README.md
+          exit /b 1
+
       - run: npm run package -- --${{ matrix.system }}
         working-directory: desktop
+        env:
+          CERTUM_EMAIL: ${{ matrix.system == 'win' && github.ref == 'refs/heads/main' && secrets.CERTUM_EMAIL || '' }}
+
+      - name: Check the signature of the Windows application
+        if: matrix.system == 'win' && github.ref == 'refs/heads/main'
+        working-directory: desktop
+        run: node check-signature.mjs out/SCORCH-Setup.exe out/win-unpacked/SCORCH.exe
 
       # The names a player understands. The updater reads only the zips, so the disk images can be renamed.
       - name: Name the disk images

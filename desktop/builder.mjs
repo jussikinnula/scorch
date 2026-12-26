@@ -2,6 +2,8 @@
 import { readFileSync } from "node:fs";
 import process from "node:process";
 
+import { PUBLISHERS, sign, ssign } from "./sign.mjs";
+
 /** The version of the game, which is in package.json of the repository alone. */
 const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
@@ -45,7 +47,16 @@ export default {
     resetAdHocDarwinSignature: !signed
   },
   // The names have no version, so that the addresses of the newest release never change
-  win: { target: [{ target: "nsis", arch: ["x64"] }], icon: "../client/public/icon-512.png" },
+  win: {
+    target: [{ target: "nsis", arch: ["x64"] }],
+    icon: "../client/public/icon-512.png",
+    ...(ssign
+      ? {
+          forceCodeSigning: true,
+          signtoolOptions: { sign, publisherName: PUBLISHERS, signingHashAlgorithms: ["sha256"] }
+        }
+      : {})
+  },
   nsis: { oneClick: true, perMachine: false, artifactName: "SCORCH-Setup.${ext}" },
   // A package for each processor: to drop Intel, take x64 out here and its file out of the workflow. The updater tells
   // the two apart by "arm64" in the name of the zip.
