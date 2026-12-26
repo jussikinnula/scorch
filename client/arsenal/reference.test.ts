@@ -109,14 +109,14 @@ describe("the scenes of the items", () => {
       if (message.type === "field") field = message.field;
       if (message.type !== "terrain" || !field) return;
       for (const change of message.changes) {
-        const before = structuredClone(field.terrain);
+        // The land is written down only when it falls: a sandhog digs thousands of times, and that would be slow
+        const before = change.op === "settle" ? field.terrain.map(String) : [];
+        const had = change.op === "carve" ? dirtIn(field.terrain) : 0;
         changeTerrain(field, change);
-        if (change.op === "carve") dug += dirtIn(before) - dirtIn(field.terrain);
-        if (change.op === "settle") {
-          field.terrain.forEach((column, x) => {
-            if (String(column) !== String(before[x])) fell.add(x);
-          });
-        }
+        if (change.op === "carve") dug += had - dirtIn(field.terrain);
+        before.forEach((column, x) => {
+          if (column !== String(field!.terrain[x])) fell.add(x);
+        });
       }
     });
     demo.start();
@@ -127,7 +127,7 @@ describe("the scenes of the items", () => {
 
   /** How many pixels of dirt there are in a land: each column has the top and the bottom of each piece of its dirt. */
   const dirtIn = (terrain: FieldState["terrain"]) =>
-    terrain.flat().reduce((sum, y, index) => sum + (index % 2 === 0 ? -y : y), 0);
+    terrain.reduce((sum, column) => column.reduce((all, y, index) => all + (index % 2 === 0 ? -y : y), sum), 0);
 
   const shown = ITEMS.filter((item) => sceneOf(item.id) !== null).map((item) => item.id);
 
