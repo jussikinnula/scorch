@@ -17,6 +17,7 @@ godot --path godot
 
 - **Keyboard**: the keys of the web game. The arrows aim (with Shift the power goes in the smallest steps), the space bar or Enter fires, Tab changes the weapon, F1 opens the System menu.
 - **Mouse**: the buttons of the bar, and the turret turns to where the field is clicked. The wheel sets the power. These two are of our own, as is Escape for the System menu.
+- **Keys and controller** in the settings lists all of them, also in the System menu of a round, which waits meanwhile. The buttons have the names of the controller that is connected, Xbox or PlayStation. The list is in `help.gd`, and `controls_test.gd` fails when it differs from what the keys do.
 - **On another screen**: `--screen 1`, with `--fullscreen` or `--resolution 1280x720`, before the `--` of the other options. The exported program takes the same.
 - **Controller**: the buttons of the web game (`client/fixtures/controls.json`). It has been tried only with events made by a test, **not with a real controller**.
 
@@ -31,15 +32,31 @@ godot --path godot
 - **Reassign players** in the System menu, against computers: the tank of the player goes to a computer and comes back, and a computer becomes another kind, in the middle of a round or in the shop (`docs/ORIGINAL.md`). Unlike in the web game the changes are taken all at once, with the button Reassign.
 - **The online games** are those of the web game, on the same server and with its players: the public ones in a list, others with their code, and new ones with all the settings. The lobby has the code, the teams, and Mute and Remove. In a round there is Say, and the menu does not pause the game. A lost connection is opened again and the game goes on; after another start of the program "Return to your game" does the same. The connection is in `online.gd`. The exported program plays on `wss://api.scorch.mobile`, and from the repository on `ws://localhost:4101`, that of `npm run dev`; `--api=ws://host:4101`, after the `--`, tells another. The server lets the game in by its name `scorch://game`, in `ALLOWED_ORIGINS` of `render.yaml`: the server in production lets it in since 2026-12-25. The owner of the project has played it against the web game in a browser.
 
-- **The hotseat games** are those of the web game too: this computer is the big screen, and the players join with their phones by the QR code or the code. The settings are chosen before the game is opened. The lobby has Start the game and Remove, and the menu has Mass kill and End the game. After a lost connection it is the screen again, but not after another start of the program: then the room is closed by the server a while later. It is on the same server as the online games.
+- **The hotseat games** are those of the web game too: this computer is the big screen, and the players join with their phones by the QR code or the code. The settings are chosen before the game is opened. The lobby has Start the game and Remove, and the menu has Mass kill and End the game. After a lost connection it is the screen again, and after another start of the program "Return to your game" does the same, until the server closes the room: 5 minutes after its screen is gone. A game that was ended from the menu is not returned to. It is on the same server as the online games.
 - **Presets**: a setup is saved by a name, and can be chosen in single player, online and hotseat games alike, as in the web game. They are kept on this computer, and are not those of a browser.
+- **Graphics** in the settings is high, medium or low, and can be changed in the middle of a round. It changes only how the picture is drawn, mostly that of the field with depth, and the words are always sharp: what it leaves out and saves is in [`depth/`](depth/README.md). It is high at first on every computer. `--quality=low`, after the `--`, starts with one of them.
 - **Weapons** in the menu is the reference of the web game: every weapon and accessory in its groups, and for each a **scene where a tank uses it**. The scene is a real game by the same rules (`client/arsenal/demo.ts`), drawn by a field of its own, flat or with depth as in the settings. In the shop it plays when it is asked for, and stops while the game is paused.
+- **Learn to play** is the tutorial of the web game: the same missions on the same fields, by the same code (`client/tutorial`), which runs in the program of the rules. What is to be done, what is left to do it with and what the last miss tells are in a corner of the field, and the mission ends in a list with what comes next. The page of each mission tells the keys of this game for it. The pause stops the time to the shot of the target too. What is done is kept on this computer. The pages are in `lessons.gd`.
+
+  ![The missions, a miss, the mark to drive to and a mission that is done](pictures/tutorial.jpg)
+
+- **What's new** shows the releases of this game, [CHANGELOG.md](CHANGELOG.md), which are packed with the rules: `node godot/rules.mjs` after a change.
 - **Flight sounds** in the settings is the tone of the original that follows how high or how fast a shot is. It is off at first.
 - **A small rain cloud** comes in some rounds on a day sky, and some of them bring a **rainbow**: in the same rounds and at the same times as in the web game (`rain.gd`). In those rounds the sun is behind the viewer and is not seen.
 
 - **Each weapon goes off in its own way** (`explosion.gd`, `dust.gd` and `plasma.gd`), by what the server tells and nothing more. As in the web game, a charge blows its wedge, a ball of dirt splashes, a digger raises dust when the dirt over its tunnels falls in, an Earth Disrupter sends a pulse through the ground, a Plasma Blast is a cloud of violet gas, and a tank can go up in sparks. The weapons of fire burn alike in the web game but for the nukes and the Funky Bomb: here each has a fire of its own, which is our own look, such as the white-hot warheads of a MIRV and the red and black ones of a Death's Head. How large they are and what they do is not changed.
 
-What is left out of it: the tutorial, the page What's new, returning to a hotseat game after another start of the program, and casting to a TV.
+- **The land** is that of the web game in each round (`land.gd`): grass, moss, meadow, earth, limestone, sand, a mountain or a cavern, by the seed of the round. Until now the native game coloured the ground in a way of its own. Where nobody has dug there is grass on the lands that have it.
+- **The trees** stand where those of the web game do, and are models made by code (`trees.gd`, `depth/plants.gd`), of which the flat field shows pictures. An explosion snaps them or blows them away, nukes, Napalm and lightning light them, dirt buries them and tanks run them over. They change nothing of the game, and a switch in the settings hides them.
+- **The wrecks** (`wrecks.gd`, `fires.gd`): a tank that is destroyed burns until it blows up. Then its plates or its turret fly off and lie where they fall, and it is burnt out, blown open or fallen in, the same as on every other screen, and burns and smokes for a while.
+- **The weather on the land** (`soil.gd`): it snows at the same times as in the web game and new snow comes to lie where the ground was dug and on the cold wrecks, the rain makes the ground wet, and Liquid Dirt is mud until it is dry. Some rounds under the stars have an **aurora**, in the same rounds and of the same bands as in the web game.
+- **The winner of a game** is shown over the results: their tank, or the emblem of the team, in a halo.
+
+  ![Trees and wrecks at sunset, an aurora, new snow in a crater and the winner of a game](pictures/land.jpg)
+
+What is the same as in the web game is checked against `land.json`, which a test of the web game writes (`client/components/godotLand.test.ts`): `npx vitest --run client/components/godotLand.test.ts -u` after a change there, and then `land_test.gd`.
+
+What is left out of it: casting to a TV, on purpose. A computer can be connected to the TV, and the web game can cast.
 
 ### The rules
 
@@ -112,7 +129,9 @@ godot --headless --path godot --import                                          
 godot --headless --path godot --script slice_test.gd -- --part=round
 godot --headless --path godot --script slice_test.gd -- --part=game
 godot --headless --path godot --script slice_test.gd -- --part=turns
+godot --headless --path godot --script slice_test.gd -- --part=lessons                 # the tutorial and What's new
 godot --headless --path godot --script dust_test.gd                                # how each weapon goes off
+godot --headless --path godot --script land_test.gd                                # against land.json, the trees and the wrecks
 node godot/online_test.mjs <the Godot binary>                                      # starts a server of its own, hotseat too
 godot --headless --path godot --script rain_test.gd                                # against rainbow.json
 godot --headless --path godot --script controls_test.gd

@@ -4,11 +4,12 @@ dist
 dist-web
 coverage
 .claude
-# Written by tests for the screen in Godot (client/components/qrFixtures.test.ts and funkyArcFixtures.test.ts, client/sound/godotWeapons.test.ts, client/arsenal/godotArsenal.test.ts, client/components/godotRainbow.test.ts)
+# Written by tests for the screen in Godot (client/components/qrFixtures.test.ts and funkyArcFixtures.test.ts, client/sound/godotWeapons.test.ts, client/arsenal/godotArsenal.test.ts, client/components/godotRainbow.test.ts and godotLand.test.ts)
 client/components/fixtures
 godot/weapons.json
 godot/arsenal.json
 godot/rainbow.json
+godot/land.json
 # Written by godot/shapes.mjs
 godot/shapes.json
 # Written by tests for the game in Godot (client/godotControls.test.ts and shared/sim/terrainFixtures.test.ts)

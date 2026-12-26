@@ -2,7 +2,7 @@ class_name Menu
 extends Control
 ## The pages outside a game: the main menu, the settings of a new single player game and the settings of this computer.
 ## The words are those of the web game (client/views/homeMenu.ts, Solo.tsx, HotseatSetup.tsx, Online.tsx, NewGame.tsx,
-## Play.tsx, Reference.tsx and components/LobbySettings.tsx and SetupPresets.tsx).
+## Play.tsx, Reference.tsx, Changelog.tsx and components/LobbySettings.tsx and SetupPresets.tsx).
 
 signal started(setup: Dictionary)
 ## In the online games: a message for the server, and what is done with the seat: "return" to it, or "leave" it.
@@ -10,6 +10,9 @@ signal asked(message: Dictionary)
 signal seated(does: String)
 ## The rules of the game are to be started again.
 signal mending
+## A mission of the tutorial is to be played, and the changes of the versions are asked for.
+signal learning(id: String)
+signal reading
 ## The player mutes another, or no longer does.
 signal muting(id: int)
 
@@ -38,6 +41,13 @@ var preset_problem := ""
 var games = null
 var connected := false
 var seat := {}
+## The hotseat game this computer was the screen of, to be returned to.
+var host_seat := {}
+## The mission whose page is open.
+var mission := ""
+## The changes of the versions, the newest first, or nothing before the rules have told them.
+var releases := []
+var news: RichTextLabel
 var player_name := ""
 var code := ""
 var games_box: VBoxContainer
@@ -142,12 +152,12 @@ func _usual(of: String) -> Dictionary:
 
 
 func make() -> void:
-	name_of_game.add_theme_font_size_override("font_size", {"home": 84, "settings": 64}.get(page, 34))
+	name_of_game.add_theme_font_size_override("font_size", {"home": 84 if problem == "" else 34, "settings": 64}.get(page, 34))
 	list.custom_minimum_size.x = 640 if page in ["home", "settings"] else 860
 	list.add_theme_constant_override("separation", 7 if page == "home" else 10)
 	var down := scroll.scroll_vertical if is_instance_valid(scroll) else 0
-	Look.remake(list, {"home": _home, "solo": _solo, "settings": _settings, "online": _online, "new": _solo, "hotseat": _solo, "lobby": _lobby,
-		"weapons": _weapons}[page])
+	Look.remake(list, {"home": _home, "solo": _solo, "settings": _settings, "help": _help, "online": _online, "new": _solo, "hotseat": _solo, "lobby": _lobby,
+		"weapons": _weapons, "tutorial": _tutorial, "mission": _mission, "news": _news}[page])
 	if SETUPS.has(page):
 		# The list is as long as before only when it has been laid out
 		await get_tree().process_frame
@@ -165,27 +175,48 @@ func _home() -> void:
 	_entry("Single player", "Play against computer-controlled tanks on this device.", open.bind("solo"), hello.is_empty() or broken)
 	_entry("Hotseat game", "One big screen for everyone, with phones as the controllers.", open.bind("hotseat"), hello.is_empty() or broken)
 	_entry("Online games", "Play against others, each on a device of their own.", open.bind("online"), hello.is_empty() or broken)
-	_entry("Weapons", "Every weapon and accessory, and what it does.", open.bind("weapons"))
-	_entry("Settings", "Sound and screen of this computer.", open.bind("settings"))
+	# The rest are two beside each other, so that all of it has room in a low window
+	var more := GridContainer.new()
+	more.columns = 2
+	more.add_theme_constant_override("h_separation", 14)
+	more.add_theme_constant_override("v_separation", 7)
+	list.add_child(more)
+	for each in [["Learn to play", Lessons.about(hello.get("missions", [])), "tutorial", hello.is_empty() or broken],
+			["Weapons", "Every weapon and accessory, and what it does.", "weapons", false],
+			["Settings", "Sound and screen of this computer.", "settings", false],
+			["What's new", "The changes of each version.", "news", hello.is_empty() or broken]]:
+		var column := VBoxContainer.new()
+		column.size_flags_horizontal = SIZE_EXPAND_FILL
+		column.add_theme_constant_override("separation", 5)
+		more.add_child(column)
+		_entry(each[0], each[1], open.bind(each[2]), each[3], column, 21, 15)
 	_entry("Quit", "", get_tree().quit)
 
 
-func _entry(text: String, about: String, does: Callable, disabled := false) -> void:
+func _entry(text: String, about: String, does: Callable, disabled := false, to: Container = list, size := 26, small := 17) -> void:
 	var entry := Look.button(text, does)
 	entry.name = text
 	entry.disabled = disabled
-	entry.add_theme_font_size_override("font_size", 26)
-	list.add_child(entry)
-	if about != "":
-		var line := Look.label(about, 17, Look.SOFT)
+	entry.add_theme_font_size_override("font_size", size)
+	to.add_child(entry)
+	# When the rules do not run, there is no room for what cannot be opened anyway
+	if about != "" and not (broken and disabled):
+		var line := Look.label(about, small, Look.SOFT)
 		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		list.add_child(line)
+		to.add_child(line)
 
 
 func _settings() -> void:
 	list.add_child(Look.label("Settings", 30))
-	Settings.rows(list, make)
+	Settings.rows(list, make, open.bind("help"))
 	list.add_child(Look.button("Back", open.bind("home")))
+
+
+func _help() -> void:
+	list.add_child(Help.new())
+	var back := Look.button("Back", open.bind("settings"))
+	back.name = "Back"
+	list.add_child(back)
 
 
 func _solo() -> void:
@@ -239,10 +270,16 @@ func _solo() -> void:
 	usual.name = "Defaults"
 	for each in [Look.button("Back", open.bind("online" if page == "new" else "home")), usual, start]:
 		below.add_child(each)
+	if page == "hotseat" and not host_seat.is_empty():
+		var back := Look.button("Return to your game", func(): seated.emit("host"))
+		back.name = "return"
+		back.disabled = not connected
+		below.add_child(back)
+		below.move_child(back, 1)
 	list.add_child(below)
 	# Enter starts at once with the settings as they are
 	if get_viewport().gui_get_focus_owner() == null and not start.disabled and asking.is_empty():
-		start.grab_focus.call_deferred()
+		Look.focus_later(start)
 
 
 ## Who plays: the tank of the player, and what each computer is.
@@ -439,7 +476,7 @@ func _presets() -> void:
 			written.name = "preset name"
 			written.text_submitted.connect(func(_text): _answer_preset())
 			row.add_child(written)
-			written.grab_focus.call_deferred()
+			Look.focus_later(written)
 		var yes := Look.button({"save": "Save", "rename": "Rename", "delete": "Delete"}[asking.kind], _answer_preset)
 		yes.name = "yes preset"
 		row.add_child(yes)
@@ -447,7 +484,7 @@ func _presets() -> void:
 		no.name = "no preset"
 		row.add_child(no)
 		if asking.kind == "delete":
-			no.grab_focus.call_deferred()
+			Look.focus_later(no)
 	if preset_problem != "":
 		list.add_child(Look.label(preset_problem, 17, Color("ff9a8a")))
 
@@ -598,6 +635,8 @@ func _set_tank(at: int) -> void:
 
 ## The pages are turned as those of the shop.
 func _input(event: InputEvent) -> void:
+	if visible and page == "news":
+		return _scroll_news(event)
 	if not visible or not SETUPS.has(page):
 		return
 	if not asking.is_empty() and event.is_action_pressed("ui_cancel"):
@@ -613,7 +652,82 @@ func _unhandled_input(event: InputEvent) -> void:
 	# The lobby is left only with its button: the others wait there
 	if visible and not page in ["home", "lobby"] and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		open("online" if page == "new" else "home")
+		open({"new": "online", "mission": "tutorial", "help": "settings"}.get(page, "home"))
+
+
+# The tutorial
+
+func _tutorial() -> void:
+	Lessons.fill(list, hello.missions, show_mission, make, open.bind("home"))
+
+
+func show_mission(id: String) -> void:
+	mission = id
+	open("mission")
+
+
+func _mission() -> void:
+	Lessons.brief(list, hello.missions, mission, func(): learning.emit(mission), open.bind("tutorial"))
+
+
+# What is new
+
+func _news() -> void:
+	list.add_child(Look.label("What's new", 30))
+	news = RichTextLabel.new()
+	news.name = "news"
+	news.custom_minimum_size.y = 470
+	news.add_theme_font_size_override("normal_font_size", 18)
+	news.add_theme_color_override("default_color", Look.TEXT)
+	news.add_theme_constant_override("line_separation", 4)
+	if releases.is_empty():
+		news.text = "Loading the changes…"
+		reading.emit()
+	for release in releases:
+		_put(release.version, 24, Look.GOLD)
+		_put("   %s\n" % release.date, 16, Look.SOFT)
+		for group in release.groups:
+			_put(group.title + "\n", 17, Look.BLUE)
+			news.push_list(0, RichTextLabel.LIST_DOTS, false)
+			for item in group["items"]:
+				news.add_text(item + "\n")
+			news.pop()
+		news.add_text("\n")
+	list.add_child(news)
+	list.add_child(Look.button("Back", open.bind("home")))
+
+
+func _put(text: String, size: int, color: Color) -> void:
+	news.push_font_size(size)
+	news.push_color(color)
+	news.add_text(text)
+	news.pop()
+	news.pop()
+
+
+## The address of the web game that joins a game.
+static func link_to(code: String) -> String:
+	return "%s/#/join/%s" % [load("res://main.gd").SITE, code]
+
+
+func know_news(told: Array) -> void:
+	releases = told
+	if visible and page == "news":
+		make()
+
+
+## The arrows and a controller scroll the text, for Back is the only button of the page.
+func _scroll_news(event: InputEvent) -> void:
+	var bar := news.get_v_scroll_bar()
+	var by := 0.0
+	for each in [["ui_up", -60.0], ["ui_down", 60.0], ["ui_page_up", -400.0], ["ui_page_down", 400.0]]:
+		if event.is_action_pressed(each[0], true):
+			by = each[1]
+	by = by if by != 0.0 else Look.page_by(event) * 400.0
+	if by == 0.0:
+		return
+	get_viewport().set_input_as_handled()
+	bar.value += by
 
 
 # The weapons and the accessories
@@ -725,7 +839,7 @@ func _online() -> void:
 	below.add_child(create)
 	list.add_child(below)
 	if get_viewport().gui_get_focus_owner() == null:
-		create.grab_focus.call_deferred()
+		Look.focus_later(create)
 
 
 ## The public games are asked for again and again: only they are made again, so that what is being written stays.
@@ -826,7 +940,7 @@ func _lobby() -> void:
 	names.add_child(Look.label(Online.shown_code(room_code), 44, Look.GOLD))
 	names.add_child(Look.label("This game is also listed under Online games." if room.public else "Only those who have the code can join.", 17, Look.SOFT))
 	top.add_child(names)
-	var copy := Look.button("Copy the link", func(): DisplayServer.clipboard_set("https://scorch.mobile/#/join/" + room_code); _tell("The link was copied."))
+	var copy := Look.button("Copy the link", func(): DisplayServer.clipboard_set(link_to(room_code)); _tell("The link was copied."))
 	copy.name = "copy"
 	copy.size_flags_vertical = SIZE_SHRINK_CENTER
 	top.add_child(copy)

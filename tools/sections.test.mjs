@@ -119,7 +119,9 @@ describe("the parts of a game", () => {
   it("have everything that the rules of the game in Godot import", () => {
     const files = importsOf("godot/rules/host.ts");
     expect(files).toContain("server/rooms.ts");
-    expect(files.filter((file) => !versionedBy([file]).godot)).toEqual([]);
+    // The changelog changes with the version
+    const others = files.filter((file) => file !== "godot/CHANGELOG.md");
+    expect(others.filter((file) => !versionedBy([file]).godot)).toEqual([]);
   });
 
   it("are all there", () => {

@@ -4,6 +4,7 @@ extends SceneTree
 ## godot --headless --path godot --script slice_test.gd -- --part=round
 ## godot --headless --path godot --script slice_test.gd -- --part=game
 ## godot --headless --path godot --script slice_test.gd -- --part=turns
+## godot --headless --path godot --script slice_test.gd -- --part=lessons
 ## The online games need a server, which is not to be the one of others: see README.md. Then
 ## godot --headless --path godot --script slice_test.gd -- --part=online --api=ws://localhost:4197
 ## The parts are games of their own and can run at the same time, in about half a minute. With a window, and
@@ -57,7 +58,7 @@ func _play() -> void:
 	AudioServer.set_bus_mute(0, true)
 	await _until(func(): return not main.menu.hello.is_empty(), "the rules have started", 10)
 	await _picture("menu")
-	await {"round": _round, "game": _game, "turns": _turns, "online": _online}[part].call()
+	await {"round": _round, "game": _game, "turns": _turns, "lessons": _lessons, "online": _online}[part].call()
 	_finish()
 
 
@@ -75,7 +76,10 @@ func _round() -> void:
 	_check(_focus() == "Hotseat game", "an arrow goes to the next entry")
 	for i in 2:
 		await _key(KEY_DOWN)
+	_check(_focus() == "Learn to play", "the less important ones come after the games")
+	await _key(KEY_RIGHT)
 	await _weapons()
+	await _key(KEY_LEFT)
 	await _key(KEY_DOWN)
 	await _key(KEY_ENTER)
 	await _picture("settings")
@@ -89,6 +93,16 @@ func _round() -> void:
 	for i in 2:
 		await _click(_button("flight"))
 	_check(Settings.values.flight == "height", "or the height, after they were off")
+	for each in ["medium", "low", "high"]:
+		await _click(_button("quality"))
+		await _until(func(): return main.field.quality == each, "the graphics are " + each, 2)
+		var deep := main.field as DepthField
+		_check(deep == null or (root.scaling_3d_scale == DepthField.QUALITIES[each].scale and deep.sunlight.shadow_enabled == (each != "low")), "and the field is drawn so")
+	await _click(_button("keys"))
+	await _picture("keys")
+	_check(main.menu.page == "help" and _on_screen(main.menu.list.get_parent()) and _on_screen(_button("Back")), "the page of the keys fits on the screen")
+	await _key(KEY_ESCAPE)
+	_check(main.menu.page == "settings", "and Escape goes back to the settings")
 	await _click(_button("volume quiet"))
 	_check(is_equal_approx(AudioServer.get_bus_volume_db(0), -6.0), "the volume is chosen")
 	_check(not AudioServer.is_bus_mute(0), "and a volume turns the sound on")
@@ -186,6 +200,128 @@ func _scene(id: String) -> void:
 	await _until(func(): return not demo.field.shots.is_empty(), "something is fired in it", 8)
 	await _until(func(): return demo.field.blasts.get_children().any(func(blast): return blast.radius > 10.0 and blast.position.x > 20.0), "and goes off", 10)
 	_check(demo.field.sounds.held.is_empty() and demo.field.sounds.silent, "in silence")
+
+
+## The tutorial: missions done with the keys and a controller, their ends, and what is kept of them. And what is new.
+func _lessons() -> void:
+	var menu: Menu = main.menu
+	_check(Menu.link_to("abcdef") == "https://scorch.mobile/play/#/join/abcdef", "a link leads to where the web game is")
+	await _click(_button("What's new"))
+	await _until(func(): return not menu.releases.is_empty(), "the changes are told", 5)
+	await _wait(0.2)
+	_check(menu.releases[0].version == menu.hello.version and menu.news.get_parsed_text().begins_with(menu.hello.version), "the newest first")
+	await _picture("news")
+	for each in [KEY_DOWN, KEY_PAGEDOWN]:
+		var before := menu.news.get_v_scroll_bar().value
+		await _key(each)
+		_check(menu.news.get_v_scroll_bar().value > before, "the keys scroll them")
+	await _pad(JOY_BUTTON_LEFT_SHOULDER)
+	_check(menu.news.get_v_scroll_bar().value < 100.0, "and a controller")
+	await _key(KEY_ESCAPE)
+
+	await _click(_button("Learn to play"))
+	await _wait(0.1)
+	_check(menu.page == "tutorial" and _focus() == "go on", "the tutorial can be started at once")
+	await _picture("missions")
+	await _key(KEY_ENTER)
+	await _wait(0.1)
+	_check(menu.page == "mission" and menu.mission == "first-shot" and _focus() == "go on", "with its first mission")
+	await _picture("mission")
+	await _key(KEY_ENTER)
+	await _begins("first-shot")
+	_check(main.mission.progress == "Shots left: 8/8" and main.mission_told.visible, "what is to be done is told over the field")
+	await _aim_and_fire(45, 200)
+	await _until(func(): return main.mission.progress == "Shots left: 7/8" and main.mission.feedback != null, "a miss tells what to change", 12)
+	await _wait(0.1)
+	await _picture("mission-miss")
+	await _until(func(): return main.player.waiting() == "", "the tank is ready again", 10)
+	await _aim_and_fire(45, 354)
+	await _until(func(): return main.player.sheet_kind == "mission", "a hit does the mission", 15)
+	_check(main.player.mission.done and Lessons.done(menu.hello.missions) == ["first-shot"], "and it is kept")
+	_check(not main.board.visible and _focus() == "Next mission", "and the next one can be gone on with")
+	await _picture("mission-done")
+	await _pad(JOY_BUTTON_A)
+	_check(menu.visible and menu.mission == "over-the-hill" and main.room.is_empty(), "to its page")
+	await _key(KEY_ESCAPE)
+	await _wait(0.1)
+	_check(menu.page == "tutorial" and _button("go on").text == "Continue: Over the hill", "the list goes on where it was left")
+	await _picture("missions-one-done")
+
+	await _click(_button("mission fuel"))
+	await _click(_button("go on"))
+	await _begins("fuel")
+	await _wait(0.1)
+	_check(main.field.marks.target != null and is_equal_approx(main.field.marks.target.x, 346.0), "the spot to drive to is marked")
+	await _picture("mission-fuel")
+	await _axis(JOY_AXIS_LEFT_X, -1.0, 0.3)
+	_check(main.player.count("fuel") < 100, "the stick drives the tank")
+	await _key(KEY_F1)
+	_check(_button_or_null("Mass kill") == null, "the menu is that of a mission")
+	await _click(_button("keys"))
+	_check(main.player.sheet_kind == "help" and main.paused and _on_screen(main.player.sheet), "the keys are told in a round too, which waits")
+	await _picture("keys-round")
+	await _key(KEY_ESCAPE)
+	_check(main.player.sheet_kind == "menu" and main.paused, "and Escape goes back to the menu")
+	await _picture("mission-menu")
+	await _click(_button("Restart the mission"))
+	await _begins("fuel")
+	_check(main.player.count("fuel") == 100 and not main.paused, "it starts over the same")
+	await _axis(JOY_AXIS_LEFT_X, 1.0, 5.0)
+	await _until(func(): return main.player.sheet_kind == "mission", "the mark is reached", 5)
+	_check(main.player.mission.done, "with fuel left: %s" % main.player.mission.told)
+	await _click(_button("All missions"))
+
+	await _click(_button("mission shield"))
+	await _click(_button("go on"))
+	await _begins("shield")
+	await _until(func(): return main.mission.progress != null, "the time to the shot is told", 3)
+	await _key(KEY_F1)
+	await _wait(0.4)
+	var left: String = main.mission.progress
+	await _wait(2.5)
+	_check(main.mission.progress == left, "but it stands still with the game")
+	await _key(KEY_ESCAPE)
+	await _until(func(): return main.player.sheet_kind == "mission", "a tank with no shield is hit", 25)
+	_check(not main.player.mission.done and main.player.mission.told.contains("Shield") and _focus() == "Play again", "which fails the mission")
+	await _picture("mission-failed")
+	await _key(KEY_ENTER)
+	await _begins("shield")
+	await _key(KEY_E)
+	await _until(func(): return main.player.shield > 0, "E puts up the shield", 3)
+	await _until(func(): return main.player.sheet_kind == "mission", "which takes the shot", 25)
+	_check(main.player.mission.done, "and the mission is done")
+	await _key(KEY_ESCAPE)
+	_check(menu.page == "tutorial" and Lessons.done(menu.hello.missions).size() == 3, "Escape goes to the list")
+
+	await _click(_button("mission shop"))
+	await _click(_button("go on"))
+	await _until(func(): return main.player.shop.visible and int(main.player._me().money) == 10000, "the mission of the shop begins in it", 5)
+	_check(not main.mission_told.visible, "and nothing is over it")
+	await _key(KEY_F1)
+	await _click(_button("All missions"))
+	menu.show_mission("battle")
+	await _wait(0.1)
+	await _key(KEY_ENTER)
+	await _until(func(): return main.player.can_use(), "the battle begins", 10)
+	await _key(KEY_R)
+	await _click(_button("Retreat"))
+	await _until(func(): return main.player.sheet_kind == "mission", "a battle is lost by leaving it", 15)
+	_check(not main.player.mission.done and not main.board.visible, "and told as a mission")
+	await _click(_button("All missions"))
+	await _click(_button("start over"))
+	_check(Lessons.done(menu.hello.missions).is_empty(), "and all can be started over")
+
+
+## The mission has begun on the field.
+func _begins(id: String) -> void:
+	await _until(func(): return main.mission.get("started", false) and main.mission.has("outcome") and main.player.can_use() \
+		and main.player.waiting() == "" and not main.player.weapons.is_empty(), "the mission %s begins" % id, 6)
+	await _wait(0.1)
+
+
+func _aim_and_fire(angle: int, power: int) -> void:
+	main.player._change_aim({"angle": angle, "power": power})
+	await _key(KEY_SPACE)
 
 
 ## Setups that are kept by a name.
@@ -656,6 +792,19 @@ func _hotseat(one: Other, two: Other) -> void:
 	main.link.socket.close(-1)
 	await _until(func(): return main.player.offline, "the connection is lost", 3)
 	await _until(func(): return not main.player.offline and main.room.phase == "playing", "and it is the screen again", 6)
+	# The program is closed and started again
+	main.free()
+	main = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	menu = main.menu
+	await _until(func(): return not menu.hello.is_empty(), "the rules have started again", 10)
+	await _click(_button("Hotseat game"))
+	await _until(func(): return menu.connected and not _button("return").disabled, "the game can be returned to", 6)
+	await _wait(0.1)
+	await _picture("hotseat-return")
+	await _click(_button("return"))
+	await _until(func(): return main.room.get("phase") == "playing" and main.field.visible and main.code.length() == 6, "and is where it was", 5)
+	_check(main.room.players.size() == 2 and main.room.settings.rounds == 1, "with its players and its settings")
 	await _key(KEY_ESCAPE)
 	_check(_button_or_null("Stop watching") == null and not main.paused, "the menu is that of the host")
 	await _click(_button("Mass kill"))
@@ -669,10 +818,15 @@ func _hotseat(one: Other, two: Other) -> void:
 	await _click(_button("end"))
 	await _click(_button("End it"))
 	_check(menu.visible and menu.page == "home" and main.hosting.is_empty() and main.room.is_empty(), "the game is ended")
+	main._keep_hosting({"room": "gone", "hostKey": "none"})
 
 	# A server that was started again knows nothing of the game
 	await _click(_button("Hotseat game"))
 	await _until(func(): return menu.connected and not _button("start").disabled, "another can be opened", 6)
+	await _click(_button("return"))
+	await _until(func(): return menu.host_seat.is_empty(), "one that is gone cannot be returned to", 3)
+	await _wait(0.1)
+	_check(menu.telling.text == "That game has ended." and _button_or_null("return") == null, "and it is told")
 	await _click(_button("start"))
 	await _until(func(): return not main.hosting.is_empty() and main.code.length() == 6, "and is", 4)
 	main._refused({"type": "error", "code": "no-room", "re": "rejoin"})
@@ -831,6 +985,10 @@ func _is_gold(id: String) -> bool:
 
 func _my_turn() -> void:
 	await _until(func(): return main.player.can_use() or main.player.energy <= 0 or not main.result.is_empty(), "the turn comes", 25)
+
+
+func _on_screen(control: Control) -> bool:
+	return Rect2(0, 0, 1280, 720).encloses(control.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, control.size))
 
 
 func _button_or_null(id: String) -> Button:

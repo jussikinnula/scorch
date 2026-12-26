@@ -133,5 +133,12 @@ static func focus(to: Control) -> void:
 			return
 
 
+## Gives the focus to a button of a page that is being made, unless the page has been made again meanwhile.
+static func focus_later(to: Control) -> void:
+	(func():
+		if to.is_inside_tree():
+			to.grab_focus()).call_deferred()
+
+
 static func dollars(sum: int) -> String:
 	return Board._dollars(sum)

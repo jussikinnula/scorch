@@ -36,8 +36,10 @@ export const PARTS = {
     "client/api/connection.ts",
     "client/arsenal/demo.ts",
     "client/hooks/useApiConnection.ts",
+    "client/releases.ts",
     "client/solo/",
     "client/tanks.ts",
+    "client/tutorial/",
     // What godot/addons/beside puts beside the game
     "client/assets/"
   ]

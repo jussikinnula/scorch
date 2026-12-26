@@ -22,6 +22,9 @@ uniform sampler2D beyond : filter_linear, repeat_disable;
 uniform float nearest = 250.0;
 uniform float furthest = 1500.0;
 uniform float beside = 200.0;
+// The grass of the land (soil.gd)
+uniform vec3 turf : source_color = vec3(0.0);
+uniform float turfed = 0.0;
 
 varying vec3 at;
 varying vec2 seen;
@@ -72,6 +75,7 @@ void fragment() {
 	float patchy = texture(noise, vec2(at.x, -at.z) / 210.0).r;
 	float layer = texture(noise, vec2(at.x / 3000.0, at.y / 420.0)).r;
 	vec3 ground = mix(mix(dark, light, layer) * 0.8, light * (0.62 + 0.6 * patchy), 0.75);
+	ground = mix(ground, turf * (0.55 + 0.7 * patchy), turfed * 0.85);
 	// Gullies and stones, which the corners of the mesh are too few for
 	vec2 on = vec2(at.x, -at.z) / 420.0;
 	vec2 slope = vec2(texture(noise, on + vec2(0.012, 0.0)).r - texture(noise, on - vec2(0.012, 0.0)).r,

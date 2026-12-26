@@ -10,10 +10,11 @@ const PATIENCE := 4.0
 ## How many times the rules are started again by themselves.
 const RESTARTS := 5
 ## Where the players of a watched game join.
-const SITE := "https://scorch.mobile"
+## Where the web game is, in which the others join.
+const SITE := "https://scorch.mobile/play"
 
 var socket := WebSocketPeer.new()
-var options := {"server": "ws://localhost:4101", "watch": "", "players": "", "picture": "", "after": "5", "frames": "", "page": "", "sound": "1", "hotseat": "", "solo": "", "field": "", "api": ""}
+var options := {"server": "ws://localhost:4101", "watch": "", "players": "", "picture": "", "after": "5", "frames": "", "page": "", "sound": "1", "hotseat": "", "solo": "", "field": "", "quality": "", "api": ""}
 var room := {}
 var code := ""
 var problem := ""
@@ -50,6 +51,11 @@ var watched := ""
 var watching := ""
 ## The hotseat game this computer is the screen of: its room and the key of its host, or nothing.
 var hosting := {}
+## Whether it is being returned to: then it keeps its settings.
+var returns := false
+## The mission of the tutorial that is played, as the rules told it last: its id, how it stands, and how long ago it ended.
+var mission := {}
+var mission_told := Lessons.Told.new()
 var since_list := 0.0
 ## How the connection is on the page that is open.
 var link_shown := [false, ""]
@@ -66,6 +72,9 @@ var beginning := {}
 var changed: Array = []
 ## The field with depth and the flat one, by whether they have depth: the one that is not shown is out of the tree.
 var fields := {}
+
+## How long the end of a mission is seen on the field before it is told, in seconds.
+const MISSION_END := 1.2
 
 ## A round has begun: its field was told.
 signal begun
@@ -96,6 +105,8 @@ func _ready() -> void:
 	Settings.can_depth = RenderingServer.get_current_rendering_method() != "gl_compatibility"
 	if options.field != "" or not native:
 		Settings.values.depth = options.field == "depth"
+	if Settings.QUALITIES.has(options.quality):
+		Settings.values.quality = options.quality
 	_look_at_field()
 	# The engine has Enter and the space bar for this, but no button of a controller
 	for each in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:
@@ -129,13 +140,19 @@ func _open_menu() -> void:
 	menu.muting.connect(_mute)
 	menu.mending.connect(_mend)
 	player.muting.connect(_mute)
+	player.learning.connect(_go_on)
+	menu.learning.connect(_start_mission)
+	menu.reading.connect(func(): rules.send({"type": "rules:news"}))
 	if options.api != "":
 		link.server = options.api
 	Demo.ask = rules.send
 	seat = Settings.kept("seat", {})
 	seat = seat if seat.get("room") is String and seat.get("playerKey") is String else {}
 	menu.seat = seat
+	var kept: Dictionary = Settings.kept("hosting", {})
+	menu.host_seat = kept if kept.get("room") is String and kept.get("hostKey") is String else {}
 	# The lists of the player open over the results of a round
+	$Over.add_child(mission_told)
 	$Over.add_child(player)
 	$Over.add_child(menu)
 	menu.open("home")
@@ -177,6 +194,9 @@ func _look_at_field() -> void:
 	player.field = next
 	if not beginning.is_empty():
 		next.restore(beginning, changed, old.tanks)
+		next.trees.take(old.trees)
+		next.wrecks.take(old.wrecks)
+		next.soil.take(old.soil)
 		next.traces.all = old.traces.all
 		next.traces.traces = old.traces.traces
 		next.marks.bubbles = old.marks.bubbles
@@ -196,6 +216,65 @@ func _start_solo(chosen: Dictionary) -> void:
 	player.start(menu.hello)
 	rules.send({"type": "rules:start", "settings": setup.settings, "kinds": setup.kinds, "tank": setup.tank,
 		"computers": setup.computers, "teams": setup.teams.map(func(team): return int(team))}.merged(setup.get("more", {})))
+
+
+## A mission of the tutorial: a game of its own, on a field the rules set up for it.
+func _start_mission(id: String) -> void:
+	_pause(false)
+	menu.problem = ""
+	pace = 1.0
+	_keep_pace()
+	setup = {"mission": id}
+	mission = {"id": id}
+	online = false
+	_tell_kind()
+	room = {}
+	result = {}
+	menu.visible = false
+	field.sounds.quiet()
+	player.start(menu.hello)
+	rules.send({"type": "rules:mission", "id": id, "tank": menu.setups["solo"].tank})
+
+
+func _go_on(what: String) -> void:
+	var id: String = mission.id
+	var next := Lessons.after(menu.hello.missions, id)
+	if what == "again":
+		return _start_mission(id)
+	_leave("tutorial" if what == "missions" else "mission" if next != "" else "solo")
+	if what == "next" and next != "":
+		menu.show_mission(next)
+
+
+func _hear_mission(message: Dictionary) -> void:
+	if message.type == "rules:mission":
+		mission.started = true
+		var spot = message.get("spot")
+		player.mission = {"title": Lessons.title(menu.hello.missions, message.id), "told": "", "done": false,
+			"next": Lessons.after(menu.hello.missions, message.id) != "", "spot": Vector2(spot.x, spot.y) if spot != null else null}
+		return
+	mission.merge(message, true)
+	if message.outcome == "won":
+		Lessons.mark(mission.id)
+
+
+## What is told of the mission: over the field while it is played, and at its end in a list with what comes next. The end
+## is that of the mission, or that of its round when that was over before.
+func _look_at_mission(delta: float) -> void:
+	var played: bool = mission.get("started", false) and mission.has("outcome") and not room.is_empty()
+	var ended: bool = played and (mission.outcome != "playing" or room.phase == "finished")
+	mission_told.visible = played and not ended and room.phase == "playing"
+	if mission_told.visible:
+		mission_told.tell({"title": player.mission.title, "objective": Lessons.mission(menu.hello.missions, mission.id).objective,
+			"progress": mission.progress, "feedback": mission.feedback})
+	if not ended or player.is_open() or not field.is_quiet():
+		return
+	mission.since = mission.get("since", 0.0) + delta
+	if mission.since < MISSION_END:
+		return
+	player.mission.done = mission.outcome == "won"
+	player.mission.told = mission.won if mission.won != null else mission.feedback if mission.feedback != null else "The round is over."
+	player._open("mission")
 
 
 ## The game stands still while its menu is open: the rules stop their clock, and what is seen and heard stops with it.
@@ -229,6 +308,8 @@ func _leave(page := "home", why := "") -> void:
 	pace = 1.0
 	_keep_pace()
 	setup = {}
+	mission = {}
+	mission_told.visible = false
 	room = {}
 	result = {}
 	field.visible = false
@@ -336,6 +417,14 @@ func _play(delta: float) -> void:
 			"rules:scene":
 				if is_instance_valid(Demo.shown):
 					Demo.shown.receive(message)
+			"rules:news":
+				menu.know_news(message.releases)
+			"rules:mission", "rules:standing":
+				if not mission.is_empty() and (message.type == "rules:mission" or mission.get("started", false)):
+					_hear_mission(message)
+			_ when not mission.is_empty() and not mission.get("started", false):
+				# Of the game before it, also when the same mission is played again
+				pass
 			"rules:pace":
 				# With Fast Computers what is seen goes as fast as what is told
 				pace = message.pace
@@ -358,6 +447,7 @@ func _play(delta: float) -> void:
 		return
 	player.seconds = _seconds()
 	player.over = not result.is_empty()
+	_look_at_mission(delta)
 	board.me = player.self_id
 	# As in the web game the round and the wind are told on the field, here under the bar
 	status.offset_top = 66.0
@@ -366,7 +456,8 @@ func _play(delta: float) -> void:
 		status.text = _status() + smooth
 		board.tell(room, watched if watched != "" else code, _site(), watched != "", result if field.is_quiet() else {}, _seconds())
 		return
-	board.tell(room, "", "", false, result if field.is_quiet() else {}, 0)
+	# A mission tells its end itself
+	board.tell({} if not mission.is_empty() else room, "", "", false, result if field.is_quiet() else {}, 0)
 
 
 ## The rules have stopped, or could not be started. The game they ran is gone with them, but the next one, and an online
@@ -530,7 +621,11 @@ func _host(message: Dictionary) -> void:
 	if hosting.get("room") == message.room:
 		return
 	hosting = {"room": message.room, "hostKey": message.hostKey}
-	link.send({"type": "settings", "settings": menu.setups["hotseat"].settings})
+	_keep_hosting(hosting)
+	# A game that is returned to after another start of the program has its settings
+	if not returns:
+		link.send({"type": "settings", "settings": menu.setups["hotseat"].settings})
+	returns = false
 	room = {}
 	result = {}
 	code = ""
@@ -540,8 +635,15 @@ func _host(message: Dictionary) -> void:
 	player.start(menu.hello, true, true)
 
 
-func _stop_hosting(why: String) -> void:
+func _keep_hosting(to: Dictionary) -> void:
+	menu.host_seat = to
+	Settings.keep_this("hosting", to)
+
+
+func _stop_hosting(why: String, forget := true) -> void:
 	hosting = {}
+	if forget:
+		_keep_hosting({})
 	_leave("hotseat" if why != "" else "home", why)
 	# Its room is not left with a message: the server hears that its screen is gone
 	link.keep(false)
@@ -601,6 +703,10 @@ func _sit(does: String) -> void:
 	if does == "return":
 		link.send({"type": "resume", "room": seat.room, "playerKey": seat.playerKey})
 		return
+	if does == "host":
+		returns = true
+		link.send({"type": "host"}.merged(menu.host_seat))
+		return
 	link.send({"type": "leave"})
 	_stand_up("")
 
@@ -626,7 +732,16 @@ func _refused(message: Dictionary) -> void:
 	# A code that worked before is of a game that has ended since
 	if watched != "" and (about == "watch" or message.code == "no-room"):
 		return _stop_watching("The server was updated, and this game could not be kept." if link.restarted else "That game has ended.")
-	if not hosting.is_empty() and message.code in ["no-room", "no-session", "replaced"]:
+	if hosting.is_empty() and about == "host" and message.code != "rate-limited":
+		# The server closes a room a while after its screen is gone
+		returns = false
+		_keep_hosting({})
+		menu.told = "That game has ended."
+		menu.make()
+		return
+	if not hosting.is_empty() and message.code == "replaced":
+		return _stop_hosting("This game is shown in another window or on another device.", false)
+	if not hosting.is_empty() and message.code in ["no-room", "no-session"]:
 		return _stop_hosting("The server was updated, and this game could not be kept." if link.restarted else "This game has ended.")
 	match message.code:
 		"no-room", "no-session", "left-out":

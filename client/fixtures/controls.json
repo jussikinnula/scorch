@@ -362,5 +362,19 @@
     {"at":48480,"buttons":{"7":0.8},"axes":[0,0,0.8,-0.8],"presses":"ArrowUp~ ArrowRight~"},
     {"at":49000,"buttons":{"7":0.8},"axes":[0,0,0.8,-0.8],"presses":"ArrowUp~ ArrowRight~"},
     {"at":49100,"buttons":{},"axes":[0,0,0,0],"presses":""}
+  ],
+  "help": [
+    {"buttons":["right stick"],"what":"Aim and set the power, the faster the further it is pushed; in a menu, scroll","xbox":[],"playstation":[]},
+    {"buttons":["dpad"],"what":"Aim and set the power a step at a time; in a menu, go to the next entry","xbox":[],"playstation":[]},
+    {"buttons":["left stick"],"what":"Move the tank with its fuel; in a menu, go to the next entry","xbox":[],"playstation":[]},
+    {"buttons":["rt"],"what":"Fire","xbox":["RT"],"playstation":["R2"]},
+    {"buttons":["lt"],"what":"Engage the shield","xbox":["LT"],"playstation":["L2"]},
+    {"buttons":["lb","rb"],"what":"Previous or next weapon; in the shop and the settings, the tabs","xbox":["LB","RB"],"playstation":["L1","R1"]},
+    {"buttons":["a"],"what":"Inventory; in a menu, choose","xbox":["A"],"playstation":["Cross"]},
+    {"buttons":["x"],"what":"Use a battery","xbox":["X"],"playstation":["Square"]},
+    {"buttons":["y"],"what":"Choose the guidance system","xbox":["Y"],"playstation":["Triangle"]},
+    {"buttons":["b"],"what":"Back, or close what is open","xbox":["B"],"playstation":["Circle"]},
+    {"buttons":["view"],"what":"The state of the game","xbox":["View"],"playstation":["Create"]},
+    {"buttons":["menu"],"what":"System Menu","xbox":["Menu"],"playstation":["Options"]}
   ]
 }
