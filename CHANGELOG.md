@@ -12,6 +12,16 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.159.0 – 2026-12-26
+
+### Added
+
+- A new site at scorch.mobile around the game: a film of a battle in 3D, pages about playing with friends and the computer tanks, and answers to common questions.
+
+### Changed
+
+- The game is now at scorch.mobile/play. Old links and codes still lead to it, and your settings stay.
+
 ## 0.158.5 – 2026-12-26
 
 ### Fixed
