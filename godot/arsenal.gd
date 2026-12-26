@@ -41,8 +41,8 @@ static func put(button: Button, id: String) -> void:
 	button.add_theme_constant_override("h_separation", 9)
 
 
-## All that is told of an item: what it is, its numbers and how to use it.
-static func entry(id: String) -> VBoxContainer:
+## All that is told of an item: what it is, a scene of it, its numbers and how to use it.
+static func entry(id: String, plays := false) -> VBoxContainer:
 	var item: Dictionary = items[id]
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
@@ -56,6 +56,8 @@ static func entry(id: String) -> VBoxContainer:
 	head.add_child(names)
 	column.add_child(head)
 	column.add_child(_words(item.summary, 20, Look.GOLD))
+	if item.has("scene"):
+		column.add_child(Demo.new(id, plays))
 	for paragraph in item.use:
 		column.add_child(_words(paragraph, 18))
 	if item.has("compare"):

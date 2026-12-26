@@ -1,14 +1,36 @@
-// Checks that the version of this branch is newer than that of the branch it is merged into, so that
-// two builds of main never have the same version. The version of main is the one in its package.json:
-// nothing else, such as a tag, stores it.
+// Checks that a branch raises the version of each game that it changes, so that two builds of main that differ never
+// have the same version. Which files are of which game is in sections.mjs; a change of neither, such as one of the site,
+// the backend, the tests or the docs, raises nothing. The versions of main are those in its files: nothing else, such
+// as a tag, stores them.
 //
-// Usage: node tools/check-version.mjs [base]   (base is origin/main by default)
+// Usage: node tools/check-version.mjs [base] [since]
+//   base   whose versions are compared with, origin/main by default
+//   since  what the changes are counted from, by default where the branch left the base
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 import process from "node:process";
+import { pathToFileURL } from "node:url";
 
-const base = process.argv[2] ?? "origin/main";
+import { changesBetween, show, versionedBy } from "./sections.mjs";
+
 const VERSION = /^\d+\.\d+\.\d+$/;
+
+/** Where each game has its version, and how it is read from there. */
+export const VERSIONS = {
+  web: {
+    name: "the web game",
+    file: "package.json",
+    changelog: "CHANGELOG.md",
+    where: "package.json and package-lock.json",
+    read: (text) => JSON.parse(text).version
+  },
+  godot: {
+    name: "the game in Godot",
+    file: "godot/project.godot",
+    changelog: "godot/CHANGELOG.md",
+    where: "godot/project.godot",
+    read: (text) => /^config\/version="(.*)"\r?$/m.exec(text)?.[1]
+  }
+};
 
 /** Below zero when a is older than b, above when newer, zero when they are the same. */
 function compare(a, b) {
@@ -16,26 +38,57 @@ function compare(a, b) {
   return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
 }
 
-function fail(message) {
-  console.error(`check-version: ${message}`);
-  process.exit(1);
-}
-
-const own = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
-if (!VERSION.test(own)) fail(`the version of package.json, "${own}", is not of the form 1.2.3`);
-
-let theirs;
-try {
-  theirs = JSON.parse(execFileSync("git", ["show", `${base}:package.json`], { encoding: "utf8" })).version;
-} catch {
-  fail(`package.json of ${base} could not be read. Fetch the branch first: git fetch origin main`);
-}
-if (!VERSION.test(theirs)) fail(`the version of ${base}, "${theirs}", is not of the form 1.2.3`);
-
-if (compare(own, theirs) <= 0) {
-  fail(
-    `the version is ${own}, and ${base} already has ${theirs}. Every change that is merged raises the version: ` +
-      "add a release to CHANGELOG.md and set the version in package.json and package-lock.json (see AGENTS.md)."
+/**
+ * What is wrong with the version of a game that has changed, null when nothing is.
+ *
+ * @param game One of VERSIONS.
+ * @param own The version of the branch.
+ * @param theirs The version of the base, undefined when the game had none there yet.
+ */
+export function problemOf(game, own, theirs) {
+  if (!VERSION.test(own ?? ""))
+    return `the version of ${game.name} in ${game.file}, "${own}", is not of the form 1.2.3`;
+  if (theirs === undefined) return null;
+  if (!VERSION.test(theirs)) return `the version of ${game.name} in the base, "${theirs}", is not of the form 1.2.3`;
+  if (compare(own, theirs) > 0) return null;
+  return (
+    `this changes ${game.name}, whose version is ${own}, and the base already has ${theirs}. ` +
+    `Add a release to ${game.changelog} and set the version in ${game.where} (see AGENTS.md).`
   );
 }
-console.log(`check-version: ${own} is newer than ${theirs} of ${base}`);
+
+function main() {
+  const base = process.argv[2] ?? "origin/main";
+  let changes, versions;
+  try {
+    const since = process.argv[3] ?? execFileSync("git", ["merge-base", base, "HEAD"], { encoding: "utf8" }).trim();
+    changes = changesBetween(since, "HEAD");
+    versions = Object.entries(VERSIONS).map(([key, game]) => {
+      const [own, theirs] = ["HEAD", base].map((commit) => show(commit, game.file));
+      return {
+        key,
+        game,
+        own: own === null ? undefined : game.read(own),
+        theirs: theirs ? game.read(theirs) : undefined
+      };
+    });
+  } catch (error) {
+    console.error(`check-version: could not compare with ${base}. Fetch it first: git fetch origin main\n${error}`);
+    process.exit(1);
+  }
+
+  const changed = versionedBy(changes.changed, changes.dependencies);
+  for (const { key, game, own, theirs } of versions) {
+    if (!changed[key]) {
+      console.log(`check-version: ${game.name} does not change, and needs no new version`);
+      continue;
+    }
+    const problem = problemOf(game, own, theirs);
+    if (problem) {
+      console.error(`check-version: ${problem}`);
+      process.exitCode = 1;
+    } else console.log(`check-version: ${game.name} goes from ${theirs ?? "no version"} to ${own}`);
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

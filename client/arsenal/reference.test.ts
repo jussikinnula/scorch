@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ACCESSORIES } from "../../shared/accessories";
 import { ITEMS } from "../../shared/economy";
-import { MAX_ENERGY } from "../../shared/protocol";
+import { FieldState, MAX_ENERGY } from "../../shared/protocol";
+import { changeTerrain } from "../../shared/sim/terrain";
 import { WEAPONS } from "../../shared/weapons";
 import { playScene, sceneOf } from "./demo";
 import { ENTRIES, GROUPS, ORDER, REFERENCE_ITEMS } from "./entries";
@@ -96,6 +97,38 @@ describe("the scenes of the items", () => {
     return { done, used, rolled };
   }
 
+  /** Plays the scene of an item to its end, and tells how much dirt was dug away in it and in how many columns it fell. */
+  async function playDirt(id: string) {
+    vi.useFakeTimers();
+    let done = false;
+    let field: FieldState | null = null;
+    let dug = 0;
+    const fell = new Set<number>();
+    const demo = playScene(sceneOf(id)!, () => (done = true));
+    demo.api.subscribe((message) => {
+      if (message.type === "field") field = message.field;
+      if (message.type !== "terrain" || !field) return;
+      for (const change of message.changes) {
+        // The land is written down only when it falls: a sandhog digs thousands of times, and that would be slow
+        const before = change.op === "settle" ? field.terrain.map(String) : [];
+        const had = change.op === "carve" ? dirtIn(field.terrain) : 0;
+        changeTerrain(field, change);
+        if (change.op === "carve") dug += had - dirtIn(field.terrain);
+        before.forEach((column, x) => {
+          if (column !== String(field!.terrain[x])) fell.add(x);
+        });
+      }
+    });
+    demo.start();
+    for (let time = 0; time < 60000 && !done; time += 100) await vi.advanceTimersByTimeAsync(100);
+    demo.close();
+    return { dug, fell: fell.size };
+  }
+
+  /** How many pixels of dirt there are in a land: each column has the top and the bottom of each piece of its dirt. */
+  const dirtIn = (terrain: FieldState["terrain"]) =>
+    terrain.reduce((sum, column) => column.reduce((all, y, index) => all + (index % 2 === 0 ? -y : y), sum), 0);
+
   const shown = ITEMS.filter((item) => sceneOf(item.id) !== null).map((item) => item.id);
 
   it("has a scene for every item but Auto Defense, whose turn is at the start of a round", () => {
@@ -114,5 +147,14 @@ describe("the scenes of the items", () => {
     const { rolled } = await play(id);
     // In pixels of the field: as far as a few tanks are wide
     expect(Math.max(0, ...rolled)).toBeGreaterThan(60);
+  });
+
+  const diggers = WEAPONS.filter(({ kind }) => kind === "digger" || kind === "sandhog").map((weapon) => weapon.id);
+
+  it.each(diggers)("digs tunnels with %s, and the dirt over them falls", async (id) => {
+    const { dug, fell } = await playDirt(id);
+    // In pixels of the field. On the tank a digger does nothing, and a sandhog only blows a small hole
+    expect(dug).toBeGreaterThan(4000);
+    expect(fell).toBeGreaterThan(100);
   });
 });

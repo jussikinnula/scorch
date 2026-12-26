@@ -1,6 +1,6 @@
 # Changelog
 
-What changed in each version of SCORCH, the newest first. The game shows this list on the page "What's new" (`#/changelog`), so it is written for players: what they can see or do, not how it was made.
+What changed in each version of the web game of SCORCH, which is also the application for Windows and Mac, the newest first. The game shows this list on the page "What's new" (`#/changelog`), so it is written for players: what they can see or do, not how it was made.
 
 The version is in `package.json`. How it is chosen:
 
@@ -8,9 +8,25 @@ The version is in `package.json`. How it is chosen:
 - **Minor** (1.x.0): the protocol grows, so that the game needs an updated client, or small new features and changes.
 - **Patch** (1.0.x): small fixes, with no change to the protocol.
 
-Every change that is merged has a version of its own, so the version in the corner of the game always tells which build is running.
+Every change of the game that is merged has a version of its own, so the version in the corner of the game always tells which build is running. The native game in Godot has versions of its own since 26 December 2026, in `godot/CHANGELOG.md`; what was made of it before that is here as work under the hood.
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
+
+## 0.159.0 – 2026-12-26
+
+### Added
+
+- A new site at scorch.mobile around the game: a film of a battle in 3D, pages about playing with friends and the computer tanks, and answers to common questions.
+
+### Changed
+
+- The game is now at scorch.mobile/play. Old links and codes still lead to it, and your settings stay.
+
+## 0.158.5 – 2026-12-26
+
+### Fixed
+
+- The scenes of the diggers and the sandhogs in the reference of the weapons show their tunnels and the dirt that falls.
 
 ## 0.158.4 – 2026-12-25
 

@@ -1,5 +1,6 @@
 /**
- * Plays the online games of the native game on a server that is started for it and stopped after it (issue 529):
+ * Plays the online games and a hotseat game of the native game on a server that is started for it and stopped after it
+ * (issue 529):
  *
  *   node godot/online_test.mjs <the Godot binary> [options of slice_test.gd, or of the engine before a --]
  */
