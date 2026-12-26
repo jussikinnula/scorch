@@ -355,6 +355,50 @@ func _turns() -> void:
 	await _click(_button("Leave the game"))
 	await _click(_button("Leave"))
 	_check(menu.visible and Engine.time_scale == 1.0, "the game is left at the usual pace")
+	await _kept_wrong()
+	await _rules_stop()
+
+
+## What was kept can be anything: the file may be broken, or of another version.
+func _kept_wrong() -> void:
+	var menu: Menu = main.menu
+	for wrong in [{"settings": 5, "computers": 4, "kinds": "x", "teams": {}, "tank": 7, "preset": []},
+		{"settings": {"rounds": "many", "maxPlayers": 99, "walls": 3}, "kinds": [7, "ghost"], "teams": [9, "a"], "tank": "ufo"}]:
+		Settings.last = wrong
+		menu.know(menu.hello)
+		_check(menu.setups.solo == menu._usual("solo"), "a broken setup is as at first")
+	Settings.last = {}
+	menu.open("solo")
+	menu.turn_to(2)
+	menu.open("hotseat")
+	_check(menu.shown == 0, "the page of the settings is not that of another way to play")
+	menu.open("solo")
+	_check(menu.shown == 2, "but it is remembered")
+	menu.turn_to(0)
+
+
+## The program of the rules is ended in the middle of a round, as if it had crashed.
+func _rules_stop() -> void:
+	var menu: Menu = main.menu
+	menu.setup.settings.merge({"cash": 0, "rounds": 1, "maxPlayers": 2}, true)
+	for time in 2:
+		menu.open("solo")
+		await _wait(0.1)
+		await _click(_button("start"))
+		await _until(func(): return main.room.get("phase") == "playing", "a round begins%s" % (" with new rules" if time > 0 else ""), 8)
+		_check(menu.problem == "", "with nothing wrong")
+		if time == 0:
+			OS.kill(main.rules.process)
+			await _until(func(): return menu.visible and main.greeted, "the rules are started again", 8)
+			_check(menu.page == "home" and menu.problem.begins_with("The rules of the game stopped") and not _button("Single player").disabled, "it is told, and a new game can be started")
+	main.restarts = main.RESTARTS
+	OS.kill(main.rules.process)
+	await _until(func(): return menu.broken and menu.visible, "they are not started without an end", 5)
+	await _wait(0.1)
+	_check(_button("Single player").disabled, "without rules nothing can be started")
+	await _click(_button("Try again"))
+	await _until(func(): return main.greeted, "but the player can", 8)
+	_check(not _button("Single player").disabled and menu.problem == "", "and plays on")
 
 
 ## Another player of an online game, by the messages alone. It fires when it can.
@@ -416,11 +460,19 @@ func _online() -> void:
 	await _click(_button("more Who can join"))
 	_check(menu.setup.public, "anyone can join")
 	menu.setup.settings.merge({"rounds": 1, "cash": 10000, "maxPlayers": 4, "teams": "standard", "maxWind": 0}, true)
+	menu.connected = false
+	menu.make()
+	_check(menu.telling.text == "Connecting to the server…" and _button("start").disabled, "a page without the server tells so")
+	menu.connected = true
 	menu.make()
 	await _wait(0.1)
 	await _picture("online-new")
-	await _click(_button("start"))
+	var start := _button("start")
+	start.pressed.emit()
+	_check(start.disabled, "a game is asked for once")
+	start.pressed.emit()
 	await _until(func(): return menu.page == "lobby" and menu.room_code.length() == 6, "the lobby is open", 5)
+	await _wait(0.3)
 	_check(_button("start").disabled, "a game of one does not start")
 	other.link.send({"type": "list"})
 	await _until(func(): return other.rooms != null and other.rooms.size() == 1 and other.rooms[0].host == "Jo", "the others see the game", 3)
@@ -608,6 +660,17 @@ func _hotseat(one: Other, two: Other) -> void:
 	await _click(_button("end"))
 	await _click(_button("End it"))
 	_check(menu.visible and menu.page == "home" and main.hosting.is_empty() and main.room.is_empty(), "the game is ended")
+
+	# A server that was started again knows nothing of the game
+	await _click(_button("Hotseat game"))
+	await _until(func(): return menu.connected and not _button("start").disabled, "another can be opened", 6)
+	await _click(_button("start"))
+	await _until(func(): return not main.hosting.is_empty() and main.code.length() == 6, "and is", 4)
+	main._refused({"type": "error", "code": "no-room", "re": "rejoin"})
+	await _until(func(): return menu.page == "hotseat" and not menu.connected, "a game that is gone goes back to its settings", 3)
+	await _until(func(): return menu.connected, "with the server there again", 6)
+	await _wait(0.1)
+	_check(menu.telling.text == "This game has ended." and not _button("start").disabled, "and it is still told why")
 
 
 ## A whole game: the shop, the inventory, the results and what comes after them.

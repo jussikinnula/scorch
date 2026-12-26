@@ -7,6 +7,8 @@ extends Node
 const PROTOCOL_VERSION := 54
 ## How long the server is waited for before it is tried again, in seconds.
 const PATIENCE := 4.0
+## How many times the rules are started again by themselves.
+const RESTARTS := 5
 ## Where the players of a watched game join.
 const SITE := "https://scorch.mobile"
 
@@ -28,6 +30,10 @@ var told_at := 0
 ## Whether this is the game with its menu, and not a screen of a server.
 var native := true
 var rules := Rules.new()
+## Whether the rules have told what they are, how many times they were started again, and what they follow of an online game.
+var greeted := false
+var restarts := 0
+var followed := {}
 var menu := Menu.new()
 var player := Player.new()
 ## The connection of the online games, and whether one of them is on. The seat is the place in it: the room, the key of
@@ -121,11 +127,13 @@ func _open_menu() -> void:
 	menu.asked.connect(_ask)
 	menu.seated.connect(_sit)
 	menu.muting.connect(_mute)
+	menu.mending.connect(_mend)
 	player.muting.connect(_mute)
 	if options.api != "":
 		link.server = options.api
 	Demo.ask = rules.send
 	seat = Settings.kept("seat", {})
+	seat = seat if seat.get("room") is String and seat.get("playerKey") is String else {}
 	menu.seat = seat
 	# The lists of the player open over the results of a round
 	$Over.add_child(player)
@@ -178,6 +186,7 @@ func _look_at_field() -> void:
 
 
 func _start_solo(chosen: Dictionary) -> void:
+	menu.problem = ""
 	setup = chosen.duplicate(true)
 	online = false
 	_tell_kind()
@@ -214,7 +223,7 @@ func _keep_pace() -> void:
 	Engine.time_scale = 0.0 if paused else pace
 
 
-func _leave(page := "home") -> void:
+func _leave(page := "home", why := "") -> void:
 	_pause(false)
 	rules.send({"type": "rules:end"})
 	pace = 1.0
@@ -226,7 +235,7 @@ func _leave(page := "home") -> void:
 	field.sounds.quiet()
 	player.visible = false
 	board.tell({}, "", "", false, {}, 0)
-	menu.open(page)
+	menu.open(page, why)
 
 
 func _after_game(what: String) -> void:
@@ -313,10 +322,14 @@ func _play(delta: float) -> void:
 		match message.type:
 			"rules:hello":
 				print("Ready in %d ms, the rules in %s" % [Time.get_ticks_msec(), Rules.command()[0].get_file()])
-				menu.know(message)
-				if int(message.protocol) != PROTOCOL_VERSION:
+				var first := menu.hello.is_empty()
+				# When they were started again, what has been chosen in the menu stays
+				if first:
+					menu.know(message)
+				greeted = int(message.protocol) == PROTOCOL_VERSION
+				if not greeted:
 					rules.problem = "The rules speak version %d of the protocol, this game %d" % [message.protocol, PROTOCOL_VERSION]
-				elif options.solo != "":
+				elif first and options.solo != "":
 					_start_by_option()
 			"rules:problem":
 				printerr("The rules: ", message.text)
@@ -336,11 +349,8 @@ func _play(delta: float) -> void:
 				elif not setup.is_empty():
 					_receive(message)
 					player.receive(message)
-	if rules.problem != "" and menu.problem == "":
-		_leave()
-		menu.problem = rules.problem
-		menu.hello = {}
-		menu.open("home")
+	if rules.problem != "" and not menu.broken:
+		_look_at_rules()
 	field.sounds.play_music(_track() if not room.is_empty() else "title")
 	if room.is_empty() or (room.phase == "lobby" and not _only_shows()):
 		status.text = ""
@@ -357,6 +367,39 @@ func _play(delta: float) -> void:
 		board.tell(room, watched if watched != "" else code, _site(), watched != "", result if field.is_quiet() else {}, _seconds())
 		return
 	board.tell(room, "", "", false, result if field.is_quiet() else {}, 0)
+
+
+## The rules have stopped, or could not be started. The game they ran is gone with them, but the next one, and an online
+## game, can go on with new ones. When they stop again and again they are started only when the player asks for it.
+func _look_at_rules() -> void:
+	printerr("The rules: ", rules.problem)
+	var playing := not setup.is_empty() and not online
+	menu.broken = not greeted or restarts >= RESTARTS
+	menu.problem = rules.problem if menu.broken else "The rules of the game stopped, so the game could not go on. You can start a new one." if playing else ""
+	if playing:
+		_leave()
+	elif menu.visible and menu.page == "home":
+		menu.make()
+	if not menu.broken:
+		restarts += 1
+		_start_rules()
+
+
+func _start_rules() -> void:
+	greeted = false
+	rules.restart()
+	for each in followed.values():
+		rules.send({"type": "rules:follow", "message": each})
+	if is_instance_valid(Demo.shown):
+		Demo.shown.again()
+
+
+func _mend() -> void:
+	restarts = 0
+	menu.broken = false
+	menu.problem = ""
+	_start_rules()
+	menu.make()
 
 
 ## Whether the game is only seen here, as on a big screen: it is watched, or its players have their phones.
@@ -381,7 +424,8 @@ func _play_online(delta: float) -> void:
 		menu.connected = link.connected
 		if not link.connected:
 			menu.games = null
-		menu.told = link.problem
+		menu.creating = menu.creating and link.connected
+		menu.told = link.problem if link.problem != "" else menu.ended
 		if menu.visible and menu.page in ["online", "new", "lobby", "hotseat"]:
 			menu.make()
 	if online and menu.page == "lobby" and room.get("startsIn") != null:
@@ -444,7 +488,7 @@ func _hear(message: Dictionary) -> void:
 			_receive(message)
 			player.receive(message)
 			if message.type in ["room", "weapons"]:
-				rules.send({"type": "rules:follow", "message": message})
+				_follow(message)
 			if message.type == "room":
 				_look_at_lobby()
 
@@ -472,16 +516,16 @@ func _watch() -> void:
 
 func _stop_watching(why: String) -> void:
 	watched = ""
-	menu.told = why
 	menu.games = null
 	since_list = INF
-	_leave("online")
+	_leave("online", why)
 	_tell_kind()
 
 
 ## A hotseat game: this is its big screen, and the players have their phones (client/views/HotseatSetup.tsx, Screen.tsx).
 ## The room is made with the usual settings, and gets the chosen ones before anyone can join it.
 func _host(message: Dictionary) -> void:
+	menu.creating = false
 	# After a lost connection it is the same game
 	if hosting.get("room") == message.room:
 		return
@@ -498,18 +542,19 @@ func _host(message: Dictionary) -> void:
 
 func _stop_hosting(why: String) -> void:
 	hosting = {}
-	menu.told = why
-	_leave("hotseat" if why != "" else "home")
+	_leave("hotseat" if why != "" else "home", why)
 	# Its room is not left with a message: the server hears that its screen is gone
 	link.keep(false)
 	_tell_kind()
 
 
 func _take_seat(message: Dictionary) -> void:
+	menu.creating = false
 	# After a lost connection it is the same game
 	if not online or seat.get("room") != message.room:
 		muted = {}
 	if not online:
+		followed = {}
 		online = true
 		setup = {"online": true}
 		room = {}
@@ -520,6 +565,12 @@ func _take_seat(message: Dictionary) -> void:
 	Settings.keep_this("seat", seat)
 	menu.self_id = int(message.id)
 	player.receive(message)
+	_follow(message)
+
+
+## The rules make the rows of the shop of an online game from what the server tells.
+func _follow(message: Dictionary) -> void:
+	followed[message.type] = message
 	rules.send({"type": "rules:follow", "message": message})
 
 
@@ -560,17 +611,18 @@ func _stand_up(why: String, forget := true) -> void:
 		seat = {}
 		Settings.keep_this("seat", seat)
 	menu.seat = seat
-	menu.told = why
 	menu.games = null
 	since_list = INF
 	again = false
-	_leave("online")
+	_leave("online", why)
 	online = false
 	_tell_kind()
 
 
 func _refused(message: Dictionary) -> void:
 	var about: String = message.get("re", "")
+	if about == "create" or message.code == "rate-limited":
+		menu.creating = false
 	# A code that worked before is of a game that has ended since
 	if watched != "" and (about == "watch" or message.code == "no-room"):
 		return _stop_watching("The server was updated, and this game could not be kept." if link.restarted else "That game has ended.")

@@ -86,6 +86,12 @@ func _stop() -> void:
 	run = -1
 
 
+## The rules have been started again, and know nothing of the scene.
+func again() -> void:
+	_stop()
+	_start()
+
+
 ## While the game is paused the scene is not told either: it begins anew after it.
 func _process(_delta: float) -> void:
 	var stands := Engine.time_scale == 0.0
