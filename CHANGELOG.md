@@ -12,6 +12,12 @@ Every change of the game that is merged has a version of its own, so the version
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.159.3 – 2026-12-26
+
+### Fixed
+
+- The scenes of the Laser, the Fuel Tank and the Earth Disrupter in the reference of the weapons show what they do.
+
 ## 0.159.2 – 2026-12-26
 
 ### Changed

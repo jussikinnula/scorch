@@ -95,13 +95,19 @@ export function sceneOf(id: string): Scene | null {
       case "plasma":
         return { steps: [shot(id, { power: MAX_CHARGE * POWER_PER_BATTERY })], buy: { you: ["battery"] }, tanks: 4 };
       case "laser":
+        // The beam goes only straight: on this land the way to the other tank is clear enough for it
         return {
           steps: [shot(id, { angle: "straight", power: MAX_CHARGE * POWER_PER_BATTERY })],
-          buy: { you: ["battery"] }
+          buy: { you: ["battery"] },
+          seed: 4
         };
       case "disrupter":
-        // A Missile burrows and leaves the dirt over its hole hanging, which the Earth Disrupter brings down
-        return { steps: [shot("missile"), shot(id, { angle: 90, power: 300 })], settings: { suspendDirt: 100 } };
+        // A Digger leaves tunnels with the dirt over them hanging, a lot of it, which the Earth Disrupter brings down
+        return {
+          steps: [shot("digger", { angle: 65, before: 60 }), shot(id, { angle: 90, power: 300 })],
+          settings: { suspendDirt: 100 },
+          seed: 10
+        };
       case "roller":
         return { steps: [shot(id, { uphill: true })] };
       case "digger":
@@ -140,7 +146,8 @@ export function sceneOf(id: string): Scene | null {
         buy: { them: [id] }
       };
     case "fuel":
-      return { steps: [{ by: "you", move: 40 }], buy: { you: [id] } };
+      // On this land no slope on its way is too steep for the tank
+      return { steps: [{ by: "you", move: 40 }], buy: { you: [id] }, seed: 4 };
     case "trigger":
       return { steps: [shot("missile"), shot("missile", { contact: true })], buy: { you: [id] } };
     case "auto":
