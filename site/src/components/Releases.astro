@@ -1,0 +1,24 @@
+---
+/** The releases of CHANGELOG.md, the newest first. */
+import { RELEASES } from "../lib/site";
+---
+
+{
+  RELEASES.map((release) => (
+    <section id={`v${release.version}`} class="release">
+      <h2>
+        {release.version} <time datetime={release.date}>{release.date}</time>
+      </h2>
+      {release.groups.map((group) => (
+        <>
+          <h3>{group.title}</h3>
+          <ul>
+            {group.items.map((item) => (
+              <li>{item}</li>
+            ))}
+          </ul>
+        </>
+      ))}
+    </section>
+  ))
+}

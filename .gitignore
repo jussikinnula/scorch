@@ -13,6 +13,8 @@ dev-dist
 desktop/out
 dist
 dist-ssr
+dist-web
+.astro
 coverage
 *.local
 .env

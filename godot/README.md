@@ -1,6 +1,6 @@
 # SCORCH in Godot: the native game, a trial
 
-The trial of a native game for Windows and Mac in Godot 4.8. Godot was chosen for it over Unreal ([issue 529](https://github.com/jussikinnula/scorch/issues/529)), but the game is not ready: nothing builds or deploys it, and it is run from the repository. The game that is released is the web game and its application (`desktop`). It has two sides:
+The trial of a native game for Windows and Mac in Godot 4.8. Godot was chosen for it over Unreal ([issue 529](https://github.com/jussikinnula/scorch/issues/529)), but the game is not ready: nothing builds or deploys it, and it is run from the repository. The game that is released is the web game and its application (`desktop`). This one has a version of its own, `config/version` in `project.godot`, and what changed in each is in [CHANGELOG.md](CHANGELOG.md). It has two sides:
 
 - **A game of its own**, against computers without a server, online, or as the big screen of a hotseat game: the menu, a single player game against computers, the shop, the results, and the settings of the sound and the screen.
 - **A screen of the usual server**, which only shows what the server tells ([the protocol](../docs/PROTOCOL.md)). The players join with their phones or browsers as always.

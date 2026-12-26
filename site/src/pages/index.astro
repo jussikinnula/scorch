@@ -1,0 +1,300 @@
+---
+/** The front page: what the game is, and the way into it. */
+import { getCollection, render } from "astro:content";
+import { Image, Picture } from "astro:assets";
+
+import logo from "../assets/logo.png";
+import phone from "../../../docs/screenshots/hotseat-phone.jpg";
+import chain from "../assets/game-chain.jpg";
+import funky from "../assets/game-funky.jpg";
+import night from "../assets/game-night.jpg";
+import nuke from "../assets/game-nuke.jpg";
+import still from "../assets/hero.jpg";
+import Hero from "../components/HeroFilm.astro";
+import ItemIcon from "../components/ItemIcon.astro";
+import Base from "../layouts/Base.astro";
+import { ITEM_COUNT, SHOWCASE } from "../lib/arsenal";
+import { addressOf, game, link, RELEASES } from "../lib/site";
+
+const title = "Scorch – free artillery game in the browser, after Scorched Earth";
+const description =
+  "Tanks, wind and nukes on land that is blown apart. A free game after Scorched Earth: alone, online, or on a TV with phones as controllers. Nothing to install.";
+
+const questions = await Promise.all(
+  (await getCollection("faq"))
+    .sort((a, b) => a.data.order - b.data.order)
+    .map(async (each) => ({ ...each.data, body: each.body!, Content: (await render(each)).Content }))
+);
+/** The text of an answer without its links, for the search engines. */
+const plain = (markdown: string) => markdown.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").trim();
+
+// The newest releases that brought something new to see
+const news = RELEASES.flatMap((release) => {
+  const added = release.groups.find((group) => group.title === "Added")?.items[0];
+  return added ? [{ ...release, added }] : [];
+}).slice(0, 3);
+
+const tanks = [
+  { name: "Moron", text: "Shoots by chance" },
+  { name: "Shooter", text: "Fires straight at what it sees" },
+  { name: "Poolshark", text: "Bounces shots off the walls" },
+  { name: "Tosser", text: "Corrects shot by shot" },
+  { name: "Chooser", text: "Picks the best of those ways" },
+  { name: "Spoiler", text: "Counts the wind" },
+  { name: "Cyborg", text: "Remembers who hit it" }
+];
+
+const data = [
+  {
+    "@type": "WebSite",
+    "@id": `${addressOf()}#site`,
+    name: "Scorch",
+    url: addressOf(),
+    inLanguage: "en"
+  },
+  {
+    "@type": ["VideoGame", "WebApplication"],
+    "@id": `${addressOf()}#game`,
+    name: "Scorch",
+    url: addressOf(),
+    description,
+    image: addressOf("preview.jpg"),
+    genre: ["Artillery game", "Turn-based strategy", "Party game"],
+    gamePlatform: ["Web browser"],
+    operatingSystem: "Any",
+    applicationCategory: "GameApplication",
+    browserRequirements: "Requires JavaScript",
+    playMode: ["SinglePlayer", "MultiPlayer", "CoOp"],
+    numberOfPlayers: { "@type": "QuantitativeValue", minValue: 1, maxValue: 10 },
+    isAccessibleForFree: true,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }
+  },
+  {
+    "@type": "FAQPage",
+    mainEntity: questions.map((each) => ({
+      "@type": "Question",
+      name: each.question,
+      acceptedAnswer: { "@type": "Answer", text: plain(each.body) }
+    }))
+  }
+];
+---
+
+<Base path="" {title} {description} {data} home>
+  {/* The game was at the root until this site came. Its old links and QR codes, and the icon that a player has added to
+      the home screen of a phone, lead here: they go on to the game before anything is drawn. */}
+  <script is:inline slot="first" define:vars={{ play: game() }}>
+    var app = matchMedia("(display-mode: standalone), (display-mode: fullscreen) and (pointer: coarse)").matches;
+    if (/^#\/./.test(location.hash) || app || navigator.standalone)
+      location.replace(play + location.search + location.hash);
+  </script>
+
+  <section class="hero">
+    <Picture
+      class="hero__still"
+      src={still}
+      formats={["avif", "webp"]}
+      widths={[640, 960, 1280, 1920]}
+      sizes="(max-aspect-ratio: 16/9) 178vh, 100vw"
+      quality={62}
+      alt="A tank fires on a burning battlefield while a mushroom cloud rises behind three enemy tanks on the hills."
+      loading="eager"
+      fetchpriority="high"
+    />
+    <Hero />
+    <div class="hero__shade"></div>
+    <div class="hero__inside">
+      <h1>
+        <Image class="hero__logo" src={logo} alt="Scorch" widths={[480, 760, 1200]} sizes="(max-width: 700px) 92vw, 620px" loading="eager" />
+        <span>The artillery game that takes the hill with it</span>
+      </h1>
+      <p class="hero__text">
+        Set the angle. Set the power. Mind the wind. Scorched Earth, rebuilt for the browser: free, with nothing to
+        install and no account.
+      </p>
+      <div class="hero__row">
+        <p class="buttons">
+          <a class="button button--large" href={game()}>Play now</a>
+          <a class="button button--steel button--large" href={game("#/tutorial")}>Learn to play</a>
+        </p>
+        <form class="join" action={game()} data-play={game()}>
+          <label for="code">Join a friend's game</label>
+          <div>
+            <input id="code" name="code" placeholder="ABC DEF" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" required />
+            <button class="button button--steel">Join</button>
+          </div>
+          <p role="alert" hidden>A code has six letters and digits.</p>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <section class="band band--first" id="the-game">
+    <div class="wide split split--picture">
+      <figure class="monitor">
+        <Image src={night} alt="Ten tanks on a mountain at night: nukes, a Funky Bomb and burning wrecks under green northern lights." widths={[480, 960, 1440, 1920]} sizes="(max-width: 1000px) 94vw, 760px" quality={75} />
+      </figure>
+      <div>
+        <h2>This is the game</h2>
+        <p>
+          The film above is for show. This is what you play: a landscape seen from the side, up to ten tanks, and one
+          shot at a time that everybody watches land.
+        </p>
+        <p>
+          Every explosion takes a piece out of the ground. What was above it falls, and so does the tank that stood on
+          it. By the end of a round the hill you hid behind is gone.
+        </p>
+        <p><a class="more" href={link("how-to-play/")}>How to play</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wide">
+      <h2>Three ways to play</h2>
+      <div class="ways">
+        <a class="way" href={game("#/solo")}>
+          <Image src={nuke} alt="Two nukes explode on a red mesa in daylight." widths={[400, 800]} sizes="(max-width: 800px) 92vw, 380px" quality={70} />
+          <h3>Alone</h3>
+          <p>Against computer tanks, from the hopeless to the merciless. Pause when you like.</p>
+          <span class="way__go">Start a single player game</span>
+        </a>
+        <a class="way" href={game("#/hotseat")}>
+          <Image class="way__phone" src={phone} alt="A phone as the controller: a dial for the angle, the power, the weapon and a FIRE button." widths={[400, 780]} sizes="(max-width: 800px) 92vw, 380px" quality={75} />
+          <h3>Around one screen</h3>
+          <p>The field on a TV, and a phone in every hand as the controller. Scan the code and shoot.</p>
+          <span class="way__go">Start a hotseat game</span>
+        </a>
+        <a class="way" href={game("#/online")}>
+          <Image src={funky} alt="A Funky Bomb throws purple and red explosions over a crater." widths={[400, 800]} sizes="(max-width: 800px) 92vw, 380px" quality={70} />
+          <h3>Online</h3>
+          <p>Everyone on a device of their own. Send friends a link or a six-character code, or join an open game.</p>
+          <span class="way__go">See the online games</span>
+        </a>
+      </div>
+      <p class="under"><a class="more" href={link("play-with-friends/")}>How to set up an evening with friends</a></p>
+    </div>
+  </section>
+
+  <section class="band band--shop">
+    <div class="wide">
+      <h2>{ITEM_COUNT} things to buy with the money of the last round</h2>
+      <p class="intro">
+        Hits pay, wins pay more, and savings earn interest. Between the rounds there is a shop, and everyone has a plan
+        for the next one.
+      </p>
+      <ul class="shop">
+        {
+          SHOWCASE.map((item) => (
+            <li>
+              <a href={link(`weapons/#${item.id}`)}>
+                <span class="item__icon">
+                  <ItemIcon id={item.id} />
+                </span>
+                <strong>{item.name}</strong>
+                <span>{item.summary}</span>
+                <em>{item.facts[0].label}: {item.facts[0].value}</em>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+      <p class="under"><a class="more" href={link("weapons/")}>The whole arsenal, with its numbers</a></p>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wide split">
+      <div>
+        <h2>Seven kinds of enemies</h2>
+        <p>
+          Each computer tank thinks in its own way, and you choose who is on the next hill. The names are those of the
+          original, and so are the characters.
+        </p>
+        <p><a class="more" href={link("computer-tanks/")}>Meet the computer tanks</a></p>
+      </div>
+      <ol class="ladder">
+        {
+          tanks.map((tank) => (
+            <li>
+              <strong>{tank.name}</strong>
+              <span>{tank.text}</span>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </section>
+
+  <section class="band band--dark">
+    <div class="wide split split--picture">
+      <figure class="monitor">
+        <Image src={chain} alt="A row of explosions tears the top off a mountain at night." widths={[480, 960, 1440, 1920]} sizes="(max-width: 1000px) 94vw, 760px" quality={75} />
+      </figure>
+      <div>
+        <h2>Measured, not remembered</h2>
+        <p>
+          Scorched Earth came out for DOS in 1991 and called itself the mother of all games. To make this one, version
+          1.5 was run and recorded, and its screen was measured frame by frame: how a shot flies, how far a nuke
+          reaches, how dirt falls.
+        </p>
+        <p>
+          Then came what 1991 could not have: phones, online games, and as many pixels as your screen has.
+        </p>
+        <p><a class="more" href={link("history/")}>From Scorched Earth to Scorch</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wide split split--even">
+      <div class="questions">
+        <h2>Questions</h2>
+        {
+          questions.map(({ question, Content }) => (
+            <details>
+              <summary>{question}</summary>
+              <Content />
+            </details>
+          ))
+        }
+      </div>
+      <div class="news">
+        <h2>Lately</h2>
+        <ul>
+          {
+            news.map((release) => (
+              <li>
+                <a href={link(`whats-new/#v${release.version}`)}>
+                  Version {release.version} <time datetime={release.date}>{release.date}</time>
+                </a>
+                <p>{release.added}</p>
+              </li>
+            ))
+          }
+        </ul>
+        <p><a class="more" href={link("whats-new/")}>Every version</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="last">
+    <h2>Your turn</h2>
+    <p class="buttons">
+      <a class="button button--large" href={game()}>Play now</a>
+    </p>
+  </section>
+</Base>
+
+<script>
+  // The code of a game leads to its view, as the QR code of the game does. A pasted link is taken too.
+  const form = document.querySelector<HTMLFormElement>(".join")!;
+  const input = form.querySelector("input")!;
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const code = input.value.replace(/[^a-z0-9]/gi, "").toLowerCase();
+    const right = code.length === 6;
+    form.querySelector("[role=alert]")!.toggleAttribute("hidden", right);
+    if (right) location.assign(`${form.dataset.play}#/join/${code}`);
+  });
+</script>

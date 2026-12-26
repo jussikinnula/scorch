@@ -46,19 +46,21 @@ This starts the backend and the Vite development server of the frontend: open [h
 - `npm run dev:server` = starts the development server (backend)
 - `npm run start` = starts the backend
 - `npm run start:app` = frontend production build + starts the backend so that it also serves the frontend -> [http://localhost:4101](http://localhost:4101)
-- `npm run build` = build (frontend, production build, into `dist`). Without `API_URL` a build connects to no backend, and only what runs in the browser alone works in it (single player, the tutorial)
-- `npm run clean` = removes `dist`
+- `npm run dev:site` = starts the development server of the site around the game -> [http://localhost:4102](http://localhost:4102) (after `npm ci --prefix site`)
+- `npm run build` = build of the game alone (frontend, production build, into `dist`), as the application for Windows and Mac and `start:app` use it. Without `API_URL` a build connects to no backend, and only what runs in the browser alone works in it (single player, the tutorial)
+- `npm run build:web` = build of what is published: the site, with the game at `/play/` in it, into `dist-web` (after `npm ci --prefix site`). `node site/check.mjs` then checks its links, titles and pictures, and `npm --prefix site exec -- astro preview --port 4102` serves it
+- `npm run clean` = removes `dist` and `dist-web`
 - `npm run typecheck` = type check (frontend and backend)
 - `npm run lint` / `npm run lint:fix` = lint (ESLint)
 - `npm run format` / `npm run format:fix` = check format (Prettier)
 - `npm run test` / `npm run test:watch` = run tests (Vitest)
-- `npm run check:version` = check that the version is newer than that of `origin/main` (see `AGENTS.md`)
+- `npm run check:version` = check that the version of each game that the branch changes, the web game and the one in Godot, is newer than in `origin/main` (see `AGENTS.md`)
 
 `.env` is read by the frontend only (`dev:client`). The backend takes its variables (see "Frontend and backend") from the environment. `start:app` and the examples with a variable before `npm` are written for a POSIX shell: on Windows run them in Git Bash or WSL, or set the variable first in PowerShell (`$env:MAX_ONLINE_ROOMS_PER_ADDRESS = "10"`).
 
 ## Testing
 
-A change is ready when these four pass. The pre-commit hook (`.husky/pre-commit`) and the CI (`.github/workflows/ci.yml`) run the same ones, and the CI of a pull request to `main` also checks that its version is newer than that of `main` (`npm run check:version`):
+A change is ready when these four pass. The pre-commit hook (`.husky/pre-commit`) runs them all. The CI (`.github/workflows/ci.yml`) runs the tests of the sections that the change concerns, and in a pull request to `main` it also checks that each game that changes has a newer version than in `main` (`npm run check:version`):
 
 ```
 npm run lint
@@ -85,21 +87,31 @@ To try a hotseat game with phones, see "Trying it with phones" below. The screen
 
 ## Structure
 
-| Folder         | What                                                                                                                                |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `client`       | The frontend: React, built with Vite into a static site. The field is drawn on a canvas                                             |
-| `server`       | The backend: Express and a WebSocket API (`ws`) at `/ws`, a health check at `/health`. It is authoritative, the rooms are in memory |
-| `shared`       | What both use: the messages of the WebSocket API, the weapons, the accessories, the economy and the simulation (`shared/sim`)       |
-| `test`         | Helpers of the tests, e.g. `startBackend`, which runs the real backend for a test                                                   |
-| `docs`         | The plan, the protocol, the notes about the original game, the logo and the screenshots                                             |
-| `CHANGELOG.md` | What changed in each version. The game shows it on the page "What's new" (`#/changelog`); how the version is chosen is at its top   |
-| `desktop`      | The application for Windows and Mac: the build of the frontend in Electron, a package of its own with its own dependencies          |
-| `godot`        | A trial of a native game in Godot, which is run by hand and is not released ([godot/README.md](godot/README.md))                    |
-| `tools`        | Scripts that are not part of the game: measuring the original game, making the icon and the preview picture, the screenshots        |
+| Folder         | What                                                                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `client`       | The frontend: React, built with Vite into a static site. The field is drawn on a canvas                                                    |
+| `server`       | The backend: Express and a WebSocket API (`ws`) at `/ws`, a health check at `/health`. It is authoritative, the rooms are in memory        |
+| `site`         | The site around the game at scorch.mobile: static pages (Astro, Markdown), a package of its own                                            |
+| `shared`       | What both use: the messages of the WebSocket API, the weapons, the accessories, the economy and the simulation (`shared/sim`)              |
+| `test`         | Helpers of the tests, e.g. `startBackend`, which runs the real backend for a test                                                          |
+| `docs`         | The plan, the protocol, the notes about the original game, the logo and the screenshots                                                    |
+| `CHANGELOG.md` | What changed in each version of the web game, which shows it on the page "What's new" (`#/changelog`)                                      |
+| `desktop`      | The application for Windows and Mac: the build of the frontend in Electron, a package of its own with its own dependencies                 |
+| `godot`        | A trial of a native game in Godot, which has a version of its own, is run by hand and is not released ([godot/README.md](godot/README.md)) |
+| `tools`        | Scripts that are not part of the game: measuring the original game, making the icon and the preview picture, the screenshots               |
 
-The frontend is a static site in GitHub Pages, which cannot serve the same page for every path. That is why the view is in the hash of the address (`client/routes.ts`): `#/hotseat` (setting up a hotseat game), `#/screen/<room>` (its big screen), `#/join/<token>` (where its QR code leads), `#/controller/<room>` (a phone), `#/online` (the list of online games), `#/online/new` (setting up an online game), `#/play/<room>` (an online game), `#/watch/<code>` (watching a game), `#/solo`, `#/tutorial`, `#/settings` (the settings of the device), `#/changelog`, `#/reference` and `#/reference/<item>` (the weapons and the accessories, and what each does) and `#/symbols` (the icons of the weapons, not linked from anywhere). The privacy policy is a page of its own, `/privacy/` (`client/privacy/index.html`, a second entry of the Vite build), as the consent message of the ads needs an address of its own for it; `#/privacy` leads there.
+The game is at [scorch.mobile/play](https://scorch.mobile/play/), a page of its own in the static site at [scorch.mobile](https://scorch.mobile/). Both are in GitHub Pages, which cannot serve the same page for every path. That is why the view is in the hash of the address (`client/routes.ts`): `#/hotseat` (setting up a hotseat game), `#/screen/<room>` (its big screen), `#/join/<token>` (where its QR code leads), `#/controller/<room>` (a phone), `#/online` (the list of online games), `#/online/new` (setting up an online game), `#/play/<room>` (an online game), `#/watch/<code>` (watching a game), `#/solo`, `#/tutorial`, `#/settings` (the settings of the device), `#/changelog`, `#/reference` and `#/reference/<item>` (the weapons and the accessories, and what each does) and `#/symbols` (the icons of the weapons, not linked from anywhere). The privacy policy is a page of the site, `/privacy/`, as the consent message of the ads needs an address of its own for it; `#/privacy` leads there.
 
-Beside the game the site has pages of text, each at an address of its own, so that a search engine, which does not follow the hash of an address, has something to read: `/how-to-play/`, `/weapons/` (every weapon and accessory), `/history/` (Scorched Earth, and how SCORCH follows it) `/whats-new/` (the changelog) and `/download/` (the application for Windows and Mac). They are listed in `client/pages/site.ts`. A page with `hidden` there opens at its address but is not linked to, is not in the sitemap and asks search engines to leave it out: `/download/` is hidden while the application is being tried. To show it, take `hidden` away and add its link to the `noscript` of `client/index.html`. Each page is `client/<path>/index.html`, an entry of the Vite build as the privacy policy is, with the look of `client/pages/pages.css`. The build fills the marks of a page (`<!--page:…-->`, `client/pages/render.ts`): the links between the pages and its foot, and what comes from the data of the game, which is the list of the weapons (the words and the numbers of the reference of the game, `client/arsenal`) and the releases of `CHANGELOG.md`. It also writes `sitemap.xml`, which `client/public/robots.txt` points to. The front page links to the pages under its menu, and in a `noscript` for one who reads it without scripts. What How to play and History tell is written by hand: when the game changes in something they tell, they change with it.
+The site around the game (`site`) is made with [Astro](https://astro.build), as static pages that a search engine can read, which does not follow the hash of an address. It is a package of its own with its own `package.json`: the game does not need it, and the application for Windows and Mac has only the game.
+
+- **What it tells is Markdown**: a page is `site/src/content/pages/<path>.md` (`/how-to-play/`, `/weapons/`, `/play-with-friends/`, `/computer-tanks/`, `/history/`, `/whats-new/`, `/download/`, `/privacy/`), with its title and its description for a search engine at the top, and the questions of the front page are in `site/src/content/faq`. Links between the pages are relative (`../weapons/`), so that they work in the previews too. When the game changes in something the pages tell, they change with it.
+- **What comes from the game is read by the build**: the list of the weapons (the words and the numbers of the reference of the game, `client/arsenal`) and the releases of `CHANGELOG.md`, so that the site cannot tell something else than the game.
+- **The front page** (`site/src/pages/index.astro`) starts the game, and its field for the code of a game leads to `/play/#/join/<code>`. A link to a view from before the game moved to `/play/`, such as the QR code of an old picture (`/#/join/…`), and the game installed on the home screen of a phone go straight on to the game.
+- **The picture and the silent video at the top of it** are made in Blender from the tanks of the game: `site/src/assets/hero.md` tells how.
+- `/download/` is hidden while the application is being tried: it opens at its address but is not linked to, is not in the sitemap and asks search engines to leave it out. `DOWNLOAD_SHOWN` in `client/site.ts` shows it, on the site and in the game.
+- `client/pages/siteText.test.ts` checks the text, with the tests of the game, and `site/check.mjs` checks the built site.
+
+In development the game (port 4100) and the site (port 4102) are apart, so the links between them lead nowhere there: to try them together, use `build:web`.
 
 The single player game (`#/solo`) needs no backend: it runs the rules of the backend (`server/rooms.ts`) in the browser, against computer players (`client/solo`). Its view has the settings of a game and some of its own: the kind of each computer opponent, with the names of the original from Moron to Cyborg, and Unknown (a menu sets all of them at once), Computers Buy (off: the computer players keep their money) and Fast Computers (on: the round goes faster once only computers are left in it, two or more), and in a game of teams the team of the human and of each computer player. During a round, Reassign Players of the System Menu (F1) turns the tank of the player over to a computer and back, and changes the kind of a computer tank. The Pause button (or the Pause key) stops the game until the player continues. With the setting Free Market, where the prices of the shop follow the demand, the computer players pay the prices of the day as everyone does. It tells the rules which of its players are computers (`isComputer`), so Talking Tanks can be set to Computers there. That is why `server/rooms.ts` and what it imports must not use anything that only Node has.
 
@@ -107,12 +119,12 @@ The tutorial (`#/tutorial`, `client/tutorial`) is single player too: each missio
 
 ## The icon and the preview picture
 
-The icon of the tab and the picture that a shared link shows are in `client/public`, which Vite copies to the site as it is, and `client/index.html` points to them.
+The icon of the tab is in `client/public`, which Vite copies to the build as it is, and the picture that a shared link shows is in `site/public`.
 
-- The logo of the game is drawn in the page as SVG (`client/components/LogoArt.tsx`), from the letters of Black Ops One as paths.
+- The logo of the game is drawn in the page as SVG (`client/components/LogoArt.tsx`), from the letters of Black Ops One as paths (`client/components/logoOutline.ts`). The site has two more, of the same letters: a flat one in two colours for the bar and the foot of its pages (`site/src/components/Logo.astro`), and one of steel traced in Blender over the picture at its top (`tools/hero/logo.py`).
 - `client/public/favicon.svg` is the icon of the tab: the "S" of the logo made simple, with no filters, so that it reads at 16 pixels. `favicon.png` (32x32) is made of it.
-- `apple-touch-icon.png` (180x180), `icon-192.png` and `icon-512.png` are the "S" of the logo itself, and `preview.jpg` (1200x630) is the logo over the front page picture.
-- After a change to the logo, the favicon or `client/assets/front.jpg`, make the pictures again with `tools/pictures/make.tsx` (how to run it is at its top: it takes screenshots in a headless Chromium, because only a browser draws the filters of the logo) and commit them. The same script draws the logo as pictures of its own on a transparent background into `docs/logo`, for a white page and for a dark one: use these where the game is told of outside it (an ad network, a store page).
+- `apple-touch-icon.png` (180x180), `icon-192.png` and `icon-512.png` are the "S" of the logo itself. `site/public/preview.jpg` (1200x630) is the logo over the picture at the top of the site (`site/src/assets/hero.md`).
+- After a change to the logo or the favicon, make the pictures again with `tools/pictures/make.tsx` (how to run it is at its top: it takes screenshots in a headless Chromium, because only a browser draws the filters of the logo) and commit them. The same script draws the logo as pictures of its own on a transparent background into `docs/logo`, for a white page and for a dark one: use these where the game is told of outside it (an ad network, a store page).
 
 The picture and the address of a shared link (`og:image`, `og:url`) are always those of production, also in the preview of a pull request, and every link to the game shows the same: the view is in the hash of the address, which a server never sees.
 
@@ -146,7 +158,7 @@ The game is also an application of its own, with an installer for Windows and a 
 How it differs from the website:
 
 - Its page is at `scorch://app/`, which the backend allows (`ALLOWED_ORIGINS`). The QR codes and the links of games have the address of the site, and every link out of the game opens in the browser (`client/desktop.ts`, `client/routes.ts`).
-- How to play, History and Privacy are views of the application itself, over the front page as What's new is (`client/views/TextPage.tsx`). Their text is read from the pages of the site (`client/pages/inApp.ts`), so it is written once.
+- How to play, History and Privacy are views of the application itself, over the front page as What's new is (`client/views/TextPage.tsx`). Their text is read from the Markdown of the site (`site/src/content/pages`, `client/pages/inApp.ts`), so it is written once.
 - On the pages outside a game the switches of the sound are only in Settings, and Full screen is in the bottom right corner.
 - The menu of the front page ends with Exit game, which closes the application.
 - On the whole screen Esc first closes what is open, and leaves the whole screen only when nothing is (`client/fullScreen.ts`). In a browser it always leaves it. The back button of a mouse does nothing during a game (`client/hooks/useStayInGame.ts`).
@@ -163,7 +175,7 @@ npm --prefix desktop start
 
 `npm --prefix desktop run package -- --win` (or `-- --mac`, on a Mac) makes the packages into `desktop/out`.
 
-`.github/workflows/release-desktop.yml` makes a release from every merge to `main`. When several merges wait for their turn, only the newest is released. A pull request does not make packages: start the workflow by hand for its branch (`gh workflow run release-desktop.yml --ref <branch>`), and they are in the artifacts of the run, not signed. The Mac application is signed and notarized with these secrets of the repository, and nothing is released without them:
+`.github/workflows/release-desktop.yml` makes a release from every merge to `main` that raises the version of the web game (`package.json`). When several merges wait for their turn, only the newest is released. A pull request does not make packages: start the workflow by hand for its branch (`gh workflow run release-desktop.yml --ref <branch>`), and they are in the artifacts of the run, not signed. The Mac application is signed and notarized with these secrets of the repository, and nothing is released without them:
 
 - `MAC_CERTIFICATE`: a Developer ID Application certificate with its key, exported from Keychain Access as a `.p12` file, in base64 (`base64 -i certificate.p12 | pbcopy`)
 - `MAC_CERTIFICATE_PASSWORD`: the password that was given to the file
@@ -182,7 +194,8 @@ The frontend and the backend are deployed separately: the frontend is a static s
 | --------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `API_URL`             | frontend | The address of the backend, `https://api.scorch.mobile` in production. It is given when the frontend is built. Without it the frontend uses, in development, port 4101 of the machine the page came from.                                                   |
 | `PLAYER_TESTING_MODE` | frontend | `true` puts the button "Open a test phone" under the QR code of a hotseat game, `false` leaves it out. It is given when the frontend is built. Without it the button is there in development and not in a build.                                            |
-| `BASE_HREF`           | frontend | The path the site is served at, `/` by default. The previews of pull requests set it.                                                                                                                                                                       |
+| `BASE_HREF`           | frontend | The path the site is served at, `/` by default. `build:web` sets it from `SITE_BASE`.                                                                                                                                                                       |
+| `SITE_BASE`           | site     | The path that `build:web` makes the site for, `/` by default, with the game at `play/` under it. The previews of pull requests set it.                                                                                                                      |
 | `COMMIT_SHA`          | frontend | The hash of the commit of the build, shown beside the light of the connection, after the version of the game. It is given in the previews of pull requests.                                                                                                 |
 | `ADSENSE_CLIENT`      | frontend | The publisher id of AdSense, `ca-pub-…`. With it a production build at the root of the site shows ads (see "Ads"); without it, and always in development and in the previews of pull requests, there are none.                                              |
 | `ADSENSE_SLOT`        | frontend | The id of the ad unit of the banners. Without it there are no banners.                                                                                                                                                                                      |
@@ -201,10 +214,24 @@ The frontend and the backend are deployed separately: the frontend is a static s
 
 ### Deploys
 
-- `.github/workflows/ci.yml` runs lint, format, typecheck and the tests, and for a pull request to `main` `check:version`.
-- `.github/workflows/deploy-frontend.yml` builds the frontend of production from `main` and publishes it by GitHub Pages of this repository straight from the build (the environment `github-pages`).
-- `.github/workflows/deploy-preview.yml` builds the preview of each pull request and pushes it to `pr-N/` of the repository `jussikinnula/scorch-previews`, whose own Pages publishes it at `https://previews.scorch.mobile/pr-N/`; it is removed when the pull request closes. A preview always has the test phones (`PLAYER_TESTING_MODE`). The workflow tells GitHub of each preview (the environment `preview`) and writes its link in a comment of the pull request.
-- `.github/workflows/deploy-api.yml` deploys the backend to Render.com from `main`, when what the server runs has changed since the commit that is live there (`server` and `shared` without their tests, the dependencies, `tsconfig.server.json`, `.node-version` or `render.yaml`; see `tools/server-changed.mjs`). The version in `package.json` alone is not a change: every pull request raises it, and a deploy ends the games in progress. Starting the workflow by hand always deploys. It runs the type check and the tests first, waits until Render.com tells that the deploy is live, and then checks that `/health` of `API_URL` answers.
+Which sections a change concerns is told by `tools/sections.mjs`, and the workflows do only what those need:
+
+| A change of                                | CI: besides lint, format and typecheck               | scorch.mobile and the previews | The backend | The application |
+| ------------------------------------------ | ---------------------------------------------------- | ------------------------------ | ----------- | --------------- |
+| `client`                                   | The web game, the site                               | Yes                            | –           | Yes             |
+| `desktop`                                  | The web game                                         | –                              | –           | Yes             |
+| `server/rooms.ts`, `shared`                | Everything                                           | Yes                            | Yes         | Yes             |
+| The rest of `server`                       | The backend                                          | –                              | Yes         | –               |
+| `godot`                                    | The game in Godot                                    | –                              | –           | –               |
+| `site`, `docs/screenshots`, `CHANGELOG.md` | The site, and the web game for what it shows of them | Yes                            | –           | –               |
+| Other docs                                 | –                                                    | –                              | –           | –               |
+
+The application is released when the version of the web game is new, which a change of it has to raise.
+
+- `.github/workflows/ci.yml` runs lint, format and typecheck for every pull request, the tests of the sections that it changes, and for a pull request to `main` `check:version`. The job `check` is always run and tells of them all, so it is the one to choose if `main` is to require a check.
+- `.github/workflows/deploy-frontend.yml` builds the site and the web game of production from `main` and publishes them by GitHub Pages of this repository straight from the build (the environment `github-pages`), when either has changed since the commit that is live there. Starting the workflow by hand always publishes.
+- `.github/workflows/deploy-preview.yml` builds the preview of each pull request that changes the site or the web game and pushes it to `pr-N/` of the repository `jussikinnula/scorch-previews`, whose own Pages publishes it at `https://previews.scorch.mobile/pr-N/`; it is removed when the pull request closes. A preview always has the test phones (`PLAYER_TESTING_MODE`). The workflow tells GitHub of each preview (the environment `preview`) and writes its link in a comment of the pull request.
+- `.github/workflows/deploy-api.yml` deploys the backend to Render.com from `main`, when what the server runs has changed since the commit that is live there (`server` and `shared` without their tests, the dependencies, `tsconfig.server.json`, `.node-version` or `render.yaml`; see `tools/server-changed.mjs`). The version in `package.json` alone is not a change: it is that of the web game, and a deploy ends the games in progress. Starting the workflow by hand always deploys. It runs the type check and the tests first, waits until Render.com tells that the deploy is live, and then checks that `/health` of `API_URL` answers.
 
 To set them up:
 
@@ -229,12 +256,12 @@ The frontend is deployed with the domain `scorch.mobile`, and the previews with 
 
 The ads of AdSense pay for the backend, which is on the paid Starter plan of Render so that it never sleeps. They are only in the pauses of the game:
 
-- a banner under the text of each page of text beside the game (`/how-to-play/` and the others), never inside the text;
-- a banner on the front page, on the pages where single player and online games are chosen, on the list of the missions of the tutorial, in the lobby of an online game and on the big screen of a hotseat game in its lobby and in the shop;
+- a banner under the text of each page of text of the site (`/how-to-play/` and the others), never inside the text, and none on its front page or in the privacy policy;
+- a banner on the front page of the game, on the pages where single player and online games are chosen, on the list of the missions of the tutorial, in the lobby of an online game and on the big screen of a hotseat game in its lobby and in the shop;
 - a full-screen ad (H5 Games Ads) when a player with a device of their own, online or in single player, is done in the shop, at most after every third shop, and only before the player is told to be ready, so that it takes none of the time of the shop;
 - never on a hotseat phone, never during a round and never over the field.
 
-The ads are in a production build at the root of the site only: never in development or in the previews of pull requests (`client/ads/config.ts`). `client/public/ads.txt` and the `google-adsense-account` line of `client/index.html` tell AdSense whose the site is, and are in every build. The script of AdSense also brings the consent message of Google to those in the EU, the UK and Switzerland, as it is set up in the account (Privacy & messaging); "Privacy choices" on the front page opens it again. Everything the game does with ads goes through `client/ads/ads.ts` and the `AdBanner` component, and the pages of text get theirs from `client/pages/render.ts`, so a later version without ads for those who pay (#176) has two places to switch them off.
+The ads are in a production build at the root of the site only: never in development or in the previews of pull requests (`client/ads/config.ts`). `site/public/ads.txt` and the `google-adsense-account` line of the pages tell AdSense whose the site is, and are in every build. The script of AdSense also brings the consent message of Google to those in the EU, the UK and Switzerland, as it is set up in the account (Privacy & messaging); "Privacy choices" on the front page opens it again. Everything the game does with ads goes through `client/ads/ads.ts` and the `AdBanner` component, and the pages of text get theirs from `site/src/components/Ad.astro`, so a later version without ads for those who pay (#176) has two places to switch them off.
 
 To set them up:
 
