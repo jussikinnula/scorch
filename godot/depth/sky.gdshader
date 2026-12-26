@@ -16,6 +16,11 @@ uniform float wind = 0.0;
 uniform float flash = 0.0;
 
 // Where on the field the eye sees it from the middle
+// How much light there is around the sun: none in a round with a rainbow, which is opposite it
+uniform float sun_glow = 1.0;
+
+#include "res://shaders/rain.gdshaderinc"
+
 varying vec2 at;
 
 void vertex() {
@@ -39,7 +44,7 @@ void fragment() {
 	color = mix(color, low, smoothstep(0.35, 0.85, y));
 	color += vec3(0.8, 0.9, 1.2) * star(at) * stars * smoothstep(0.75, 0.2, y);
 	float far = length((at - sun) * vec2(1.0, 1.25));
-	color += sun_color * (0.55 * exp(-far / 210.0) + 0.9 * exp(-far / 60.0));
+	color += sun_color * (0.55 * exp(-far / 210.0) + 0.9 * exp(-far / 60.0)) * sun_glow;
 	color = mix(color, sun_color * 5.0, smoothstep(sun_size + 1.5, sun_size - 1.5, length(at - sun)));
 
 	// Two layers of clouds, the nearer one larger and faster, each lit where it is thinner a step towards the sun
@@ -53,6 +58,7 @@ void fragment() {
 		vec3 cloud = mix(middle * 0.45 + top * 0.25, sun_color * 1.25 + low * 0.3, edge * (0.35 + 0.65 * exp(-far / 520.0)));
 		color = mix(color, cloud, cover * 0.88);
 	}
+	color = with_shower(color, at, size, noise);
 	color += vec3(1.0, 0.75, 0.5) * flash * 0.35;
 	ALBEDO = color;
 }

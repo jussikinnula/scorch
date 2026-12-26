@@ -7,13 +7,19 @@ const TEAMS := ["Vanguard", "Aegis"]
 
 ## In single player: that the player at the computer has chosen what comes after the game.
 signal chosen(what: String)
+## The screen of a hotseat game takes a player out of its lobby.
+signal removes(id: int)
 
 ## The player at this computer, or -1 on a screen that everyone watches. Its words are those of client/views/Controller.tsx.
 var me := -1
 ## In an online game: only its host can start another, in the same room.
 var online := false
+## Whether this is the screen of a hotseat game with the buttons of its host, for the menu of the native game.
+var hosts := false
 var shown := ""
 var panel := PanelContainer.new()
+## The buttons under what is told, if there are any.
+var choices_row: HBoxContainer
 var list := VBoxContainer.new()
 
 
@@ -80,7 +86,9 @@ func tell(room: Dictionary, code: String, page: String, watches: bool, result: D
 				_write("In it: %s." % ", ".join(names) if names.size() > 0 else "Nobody has chosen yet.", 18, Color("c8c8dc"))
 			if online and room.get("host") != null:
 				_write("%s can start another game. This screen follows the room into it." % _name(room, room.host), 18, Color("c8c8dc"))
-			if not watches:
+			if hosts:
+				_buttons([["New game", "new", true], ["End the game", "leave", true]])
+			elif not watches:
 				_write("Enter goes back to the lobby", 18, Color("a2a2ff"))
 
 
@@ -115,43 +123,80 @@ func _end(room: Dictionary, winner: String) -> void:
 	var host: bool = room.get("host") != null and int(room.host) == me
 	if online and not host and room.get("host") != null:
 		_write("%s can start the next game." % _name(room, room.host), 18, Color("c8c8dc"))
+	_buttons([["Play again", "again", true], ["Change settings", "settings", true], ["Leave the game", "leave", true]].filter(func(each):
+		return not online or each[1] == "leave" or (each[1] == "again" and host)))
+
+
+func _buttons(choices: Array) -> void:
 	var row := HBoxContainer.new()
 	row.theme = Look.theme()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 14)
-	for each in [["Play again", "again"], ["Change settings", "settings"], ["Leave the game", "leave"]]:
-		if online and (each[1] == "settings" or (each[1] == "again" and not host)):
-			continue
+	for each in choices:
 		var choice := Look.button(each[0], func(): chosen.emit(each[1]))
 		choice.name = each[0]
+		choice.disabled = not each[2]
 		row.add_child(choice)
 	list.add_child(row)
-	Look.focus(row)
+	choices_row = row
+	refocus()
+
+
+## The first button has the focus, unless something over it does. While a game cannot be started yet none has: the next
+## one ends it, and would be pressed by one who waits to start.
+func refocus() -> void:
+	if not is_visible_in_tree() or not is_instance_valid(choices_row) or get_viewport().gui_get_focus_owner() != null:
+		return
+	var first: Button = choices_row.get_child(0)
+	if not first.disabled:
+		first.grab_focus()
 
 
 func _lobby(room: Dictionary, code: String, page: String, watches: bool) -> void:
 	var full: bool = room.players.size() >= room.settings.maxPlayers
+	# How to join is beside the players: ten of them under the QR code would be higher than a low window
+	var sides := HBoxContainer.new()
+	sides.add_theme_constant_override("separation", 48)
+	var joining := VBoxContainer.new()
+	var there := VBoxContainer.new()
+	for each in [joining, there]:
+		each.alignment = BoxContainer.ALIGNMENT_CENTER
+		each.add_theme_constant_override("separation", 10)
+		sides.add_child(each)
+	list.add_child(sides)
 	if code == "":
-		_write("Waiting for players", 34)
+		_write("Waiting for players", 34, Color.WHITE, joining)
 	elif full:
-		_write("The game is full", 34)
+		_write("The game is full", 34, Color.WHITE, joining)
 	else:
 		var picture := _qr("%s/#/join/%s" % [page, code])
 		if picture != null:
-			list.add_child(picture)
-		_write("Scan with the camera of your phone to join", 18, Color("c8c8dc"))
-		_write("or open %s and join with the code" % page.get_slice("//", 1), 18, Color("c8c8dc"))
-		_write("%s %s" % [code.left(3).to_upper(), code.substr(3).to_upper()], 40)
-	_write("%d of %d players" % [room.players.size(), room.settings.maxPlayers], 18, Color("a2a2ff"))
-	# Under the QR code ten players in one column are higher than a low window
-	var names := GridContainer.new()
-	names.columns = 2 if room.players.size() > 4 else 1
-	names.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	names.add_theme_constant_override("h_separation", 40)
-	list.add_child(names)
+			joining.add_child(picture)
+		_write("Scan with the camera of your phone to join", 18, Color("c8c8dc"), joining)
+		_write("or open %s and join with the code" % page.get_slice("//", 1), 18, Color("c8c8dc"), joining)
+		_write("%s %s" % [code.left(3).to_upper(), code.substr(3).to_upper()], 40, Color.WHITE, joining)
+	_write("%d of %d players" % [room.players.size(), room.settings.maxPlayers], 18, Color("a2a2ff"), there)
+	var names := VBoxContainer.new()
+	names.custom_minimum_size.x = 340
+	names.add_theme_constant_override("separation", 5)
+	there.add_child(names)
 	for player in room.players:
-		_write(player.name + ("" if player.connected else " (disconnected)"), 22, Field.COLORS[int(player.id) % Field.COLORS.size()].lightened(0.25), names)
-	if not watches and room.players.size() > 1:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 14)
+		names.add_child(row)
+		_write(player.name + ("" if player.connected else " (disconnected)"), 22, Field.COLORS[int(player.id) % Field.COLORS.size()].lightened(0.25), row)
+		if in_teams(room):
+			_write(TEAMS[int(player.team)], 18, Color("c8c8dc"), row)
+		if hosts:
+			var remove := Look.button("Remove", func(): removes.emit(int(player.id)))
+			remove.theme = Look.theme()
+			remove.name = "remove %d" % player.id
+			remove.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
+			row.add_child(remove)
+	if hosts:
+		_write("The game starts by itself when the room is full.", 18, Color("c8c8dc"))
+		_buttons([["Start the game", "start", room.players.size() > 1], ["End the game", "leave", true]])
+	elif not watches and room.players.size() > 1:
 		_write("Enter starts the game", 18, Color("a2a2ff"))
 
 

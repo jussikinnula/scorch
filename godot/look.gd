@@ -97,6 +97,15 @@ static func field(text: String, hint: String, most: int, changed: Callable) -> L
 	return made
 
 
+## Which way an event turns the pages: Tab and Shift with Tab, and RB and LB of a controller.
+static func page_by(event: InputEvent) -> int:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_TAB, KEY_BACKTAB]:
+		return -1 if event.shift_pressed else 1
+	if event is InputEventJoypadButton and event.pressed:
+		return {JOY_BUTTON_LEFT_SHOULDER: -1, JOY_BUTTON_RIGHT_SHOULDER: 1}.get(event.button_index, 0)
+	return 0
+
+
 ## Empties a list that is made again, and gives the focus back to the button of the same name.
 static func remake(list: Container, fill: Callable) -> void:
 	var viewport := list.get_viewport()

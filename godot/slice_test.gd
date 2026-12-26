@@ -72,7 +72,10 @@ func _finish() -> void:
 func _round() -> void:
 	_check(_focus() == "Single player", "the first entry has the focus")
 	await _key(KEY_DOWN)
-	_check(_focus() == "Online games", "an arrow goes to the next entry")
+	_check(_focus() == "Hotseat game", "an arrow goes to the next entry")
+	for i in 2:
+		await _key(KEY_DOWN)
+	await _weapons()
 	await _key(KEY_DOWN)
 	await _key(KEY_ENTER)
 	await _picture("settings")
@@ -80,12 +83,19 @@ func _round() -> void:
 	await _click(_button("effects"))
 	_check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Effects")), "a click turns the effects off")
 	await _click(_button("effects"))
+	for i in 2:
+		await _click(_button("flight"))
+	_check(Settings.values.flight == "speed", "and the flight sounds follow the speed")
+	for i in 2:
+		await _click(_button("flight"))
+	_check(Settings.values.flight == "height", "or the height, after they were off")
 	await _click(_button("volume quiet"))
 	_check(is_equal_approx(AudioServer.get_bus_volume_db(0), -6.0), "the volume is chosen")
 	await _key(KEY_ESCAPE)
 	await _key(KEY_ENTER)
 	_check(main.menu.page == "solo" and _focus() == "start", "a new game can be started at once")
 	await _picture("setup")
+	await _presets()
 	for i in 2:
 		await _click(_button("less Computer opponents"))
 	_check(main.menu.setup.settings.maxPlayers == 2, "a click takes an opponent away")
@@ -107,6 +117,12 @@ func _round() -> void:
 	await _picture("round")
 	await _key(KEY_SPACE)
 	await _until(func(): return not main.field.shots.is_empty(), "the space bar fires", 3)
+	var sounds: Sounds = main.field.sounds
+	await _until(func(): return sounds.pitch > 0.0 and sounds.held.has("flight"), "the shot has a tone", 2)
+	var flown: Array = sounds.shots.filter(func(shot): return not shot.has("landed"))
+	if not flown.is_empty():
+		_check(is_equal_approx(sounds.pitch, clampf(1010.0 + 3.97 * (sounds.left_at - flown.map(func(shot): return shot.y).min()), 75.0, 6000.0)),
+			"as high as the original has it: %s" % sounds.pitch)
 	await _wait(0.4)
 	await _picture("shot")
 	await _paused("the shot", func(): return main.field.shots)
@@ -131,6 +147,82 @@ func _round() -> void:
 	await _axis(JOY_AXIS_TRIGGER_RIGHT, 1.0, 0.1)
 	await _until(func(): return not main.field.shots.is_empty(), "RT fires", 3)
 	await _reassign()
+
+
+## The page of the weapons, with a scene of each.
+func _weapons() -> void:
+	await _key(KEY_ENTER)
+	_check(main.menu.page == "weapons" and _focus() == "about " + Arsenal.items.keys()[0], "all the weapons are on a page")
+	await _picture("weapons-page")
+	await _click(_button("about missile"))
+	await _scene("missile")
+	await _picture("scene")
+	await _key(KEY_TAB)
+	_check(Demo.shown != null and Demo.shown.id != "missile", "Tab goes on to the next one")
+	await _key(KEY_RIGHT)
+	_check(_focus() == "scene", "an arrow goes to the button of the scene")
+	await _key(KEY_ENTER)
+	_check(Demo.shown == null and _button("scene").text == "Watch it", "which stops it")
+	await _key(KEY_ESCAPE)
+	_check(main.menu.page == "weapons" and _focus().begins_with("about "), "Escape goes back to the list")
+	await _key(KEY_ESCAPE)
+	_check(main.menu.page == "home" and _focus() == "Weapons" or _focus() == "Single player", "and to the menu")
+	_button("Weapons").grab_focus()
+
+
+## The scene that is shown plays: something is fired in it, and goes off.
+func _scene(id: String) -> void:
+	await _until(func(): return Demo.shown != null and Demo.shown.id == id and Demo.shown.field != null and Demo.shown.field.terrain != null, "the scene of %s begins" % id, 5)
+	var demo: Demo = Demo.shown
+	await _until(func(): return not demo.field.shots.is_empty(), "something is fired in it", 8)
+	await _until(func(): return demo.field.blasts.get_children().any(func(blast): return blast.radius > 10.0 and blast.position.x > 20.0), "and goes off", 10)
+	_check(demo.field.sounds.held.is_empty() and demo.field.sounds.silent, "in silence")
+
+
+## Setups that are kept by a name.
+func _presets() -> void:
+	var menu: Menu = main.menu
+	await _click(_button("save preset"))
+	await _wait(0.1)
+	var written := root.gui_get_focus_owner() as LineEdit
+	_check(written != null, "the name is asked")
+	await _key(KEY_ENTER)
+	_check(menu.preset_problem != "" and not menu.asking.is_empty(), "a preset needs a name")
+	await _wait(0.1)
+	written = root.gui_get_focus_owner() as LineEdit
+	written.text = "Long game"
+	written.text_changed.emit(written.text)
+	menu.setup.settings.rounds = 9
+	await _key(KEY_ENTER)
+	_check(menu.setup.preset == "Long game" and menu.asking.is_empty(), "Enter saves it, and starts no game")
+	menu._choose("rounds", 3)
+	await _picture("preset")
+	_check(not menu._as_preset(Menu._all_presets()[0]), "it is told that the page has changed")
+	menu.open("hotseat")
+	await _wait(0.1)
+	await _click(_button("more Preset"))
+	_check(menu.setup.settings.rounds == 9 and menu.setup.preset == "Long game", "it can be chosen in the other ways to play")
+	await _click(_button("rename preset"))
+	await _wait(0.1)
+	written = root.gui_get_focus_owner() as LineEdit
+	written.text = "Longer"
+	written.text_changed.emit(written.text)
+	await _click(_button("yes preset"))
+	_check(menu.setups["solo"].preset == "Longer", "a new name is known on every page")
+	menu.open("solo")
+	await _wait(0.1)
+	await _click(_button("less Preset"))
+	await _click(_button("more Preset"))
+	_check(menu.setup.settings.rounds == 9, "and it is put on the page again")
+	await _click(_button("delete preset"))
+	await _wait(0.1)
+	await _key(KEY_ESCAPE)
+	_check(Menu._all_presets().size() == 1 and menu.page == "solo", "Escape deletes nothing")
+	await _click(_button("delete preset"))
+	await _click(_button("yes preset"))
+	_check(Menu._all_presets().is_empty() and menu.setup.preset == "", "it is deleted")
+	await _click(_button("Defaults"))
+	_check(menu.setup.settings.rounds == 3, "Defaults puts all as it was")
 
 
 ## The tank of the player is turned over to a computer and taken back, and a computer becomes another kind.
@@ -467,6 +559,55 @@ func _watch(host: Other) -> void:
 	host.link.send({"type": "leave"})
 	await _until(func(): return main.watched == "" and menu.visible, "a game that ends sends its watchers back", 8)
 	_check(menu.telling.text == "That game has ended.", "and tells why")
+	await _hotseat(host, guest)
+
+
+## A hotseat game with this as its screen: two join as phones do, and one of them is taken out and joins again.
+func _hotseat(one: Other, two: Other) -> void:
+	var menu: Menu = main.menu
+	for each in [one, two]:
+		each.room = {}
+	await _key(KEY_ESCAPE)
+	await _click(_button("Hotseat game"))
+	await _until(func(): return menu.connected and not _button("start").disabled, "a hotseat game can be opened", 6)
+	_check(_button_or_null("less Your tank") == null, "nobody chooses a tank here")
+	menu.setup.settings.merge({"rounds": 1, "cash": 0, "maxWind": 0, "maxPlayers": 4}, true)
+	await _picture("hotseat-setup")
+	await _click(_button("start"))
+	await _until(func(): return main.code.length() == 6 and main.room.get("settings", {}).get("rounds") == 1, "the room has the chosen settings", 4)
+	await _wait(0.2)
+	_check(not menu.visible and _button("Start the game").disabled, "the game waits for its players")
+	one.link.send({"type": "join", "token": main.code, "name": "Kim"})
+	two.link.send({"type": "join", "token": main.code, "name": "Lee"})
+	await _until(func(): return main.room.players.size() == 2, "two phones join", 3)
+	await _wait(0.1)
+	await _picture("hotseat-lobby")
+	await _click(_button("remove 1"))
+	await _until(func(): return main.room.players.size() == 1, "one of them is taken out", 3)
+	two.link.send({"type": "join", "token": main.code, "name": "Lee"})
+	await _until(func(): return main.room.players.size() == 2, "and joins again", 3)
+	await _wait(0.1)
+	_check(_focus() == "Start the game", "the game can be started at once")
+	await _pad(JOY_BUTTON_A)
+	await _until(func(): return main.room.phase == "playing" and main.field.visible, "A starts the game", 5)
+	await _until(func(): return not main.field.shots.is_empty(), "a phone fires", 8)
+	await _picture("hotseat-round")
+	main.link.socket.close(-1)
+	await _until(func(): return main.player.offline, "the connection is lost", 3)
+	await _until(func(): return not main.player.offline and main.room.phase == "playing", "and it is the screen again", 6)
+	await _key(KEY_ESCAPE)
+	_check(_button_or_null("Stop watching") == null and not main.paused, "the menu is that of the host")
+	await _click(_button("Mass kill"))
+	await _click(_button("Kill them all"))
+	await _until(func(): return main.room.phase == "finished", "the game is over", 25)
+	await _wait(0.3)
+	await _picture("hotseat-finished")
+	await _click(_button("New game"))
+	await _until(func(): return main.room.phase == "lobby", "a new game begins in its lobby", 4)
+	await _key(KEY_ESCAPE)
+	await _click(_button("end"))
+	await _click(_button("End it"))
+	_check(menu.visible and menu.page == "home" and main.hosting.is_empty() and main.room.is_empty(), "the game is ended")
 
 
 ## A whole game: the shop, the inventory, the results and what comes after them.
@@ -489,8 +630,17 @@ func _game() -> void:
 	await _click(_button("about missile"))
 	_check(shop.told_of == "missile" and shop.about.is_visible_in_tree() and not shop.done.is_visible_in_tree(), "the name tells what a weapon does")
 	await _picture("about")
+	_check(Demo.shown == null, "the scene waits for its button in the shop")
+	await _click(_button("scene"))
+	await _scene("missile")
+	await _picture("shop-scene")
+	await _key(KEY_PAUSE)
+	await _wait(0.2)
+	_check(main.paused and Demo.shown == null, "the scene stops with the game")
+	await _key(KEY_ESCAPE)
+	await _until(func(): return Demo.shown != null, "and plays again after it", 2)
 	await _key(KEY_DOWN)
-	_check(_focus() == "back to the shop", "the text is scrolled, and the button keeps the focus")
+	_check(_focus() in ["back to the shop", "scene"], "the text is scrolled, and the button keeps the focus")
 	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
 	_check(shop.told_of == "baby-nuke" and shop.page == 0, "RB tells of the next one")
 	await _pad(JOY_BUTTON_B)

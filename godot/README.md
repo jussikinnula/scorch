@@ -2,7 +2,7 @@
 
 The trial of a native game for Windows and Mac in Godot 4.8. Godot was chosen for it over Unreal ([issue 529](https://github.com/jussikinnula/scorch/issues/529)), but the game is not ready: nothing builds or deploys it, and it is run from the repository. The game that is released is the web game and its application (`desktop`). It has two sides:
 
-- **A small game of its own**, against computers without a server, or online: the menu, a single player game against computers, the shop, the results, and the settings of the sound and the screen.
+- **A game of its own**, against computers without a server, online, or as the big screen of a hotseat game: the menu, a single player game against computers, the shop, the results, and the settings of the sound and the screen.
 - **A screen of the usual server**, which only shows what the server tells ([the protocol](../docs/PROTOCOL.md)). The players join with their phones or browsers as always.
 
 ## The small game
@@ -31,11 +31,17 @@ godot --path godot
 - **Reassign players** in the System menu, against computers: the tank of the player goes to a computer and comes back, and a computer becomes another kind, in the middle of a round or in the shop (`docs/ORIGINAL.md`). Unlike in the web game the changes are taken all at once, with the button Reassign.
 - **The online games** are those of the web game, on the same server and with its players: the public ones in a list, others with their code, and new ones with all the settings. The lobby has the code, the teams, and Mute and Remove. In a round there is Say, and the menu does not pause the game. A lost connection is opened again and the game goes on; after another start of the program "Return to your game" does the same. The connection is in `online.gd`. The exported program plays on `wss://api.scorch.mobile`, and from the repository on `ws://localhost:4101`, that of `npm run dev`; `--api=ws://host:4101`, after the `--`, tells another. The server lets the game in by its name `scorch://game`, in `ALLOWED_ORIGINS` of `render.yaml`: the server in production lets it in since 2026-12-25. The owner of the project has played it against the web game in a browser.
 
-What is left out of it: the scenes of the reference where a tank uses the item and presets of the settings.
+- **The hotseat games** are those of the web game too: this computer is the big screen, and the players join with their phones by the QR code or the code. The settings are chosen before the game is opened. The lobby has Start the game and Remove, and the menu has Mass kill and End the game. After a lost connection it is the screen again, but not after another start of the program: then the room is closed by the server a while later. It is on the same server as the online games.
+- **Presets**: a setup is saved by a name, and can be chosen in single player, online and hotseat games alike, as in the web game. They are kept on this computer, and are not those of a browser.
+- **Weapons** in the menu is the reference of the web game: every weapon and accessory in its groups, and for each a **scene where a tank uses it**. The scene is a real game by the same rules (`client/arsenal/demo.ts`), drawn by a field of its own, flat or with depth as in the settings. In the shop it plays when it is asked for, and stops while the game is paused.
+- **Flight sounds** in the settings is the tone of the original that follows how high or how fast a shot is. It is off at first.
+- **A small rain cloud** comes in some rounds on a day sky, and some of them bring a **rainbow**: in the same rounds and at the same times as in the web game (`rain.gd`). In those rounds the sun is behind the viewer and is not seen.
+
+What is left out of it: the tutorial, the page What's new, returning to a hotseat game after another start of the program, and casting to a TV.
 
 ### The rules
 
-Godot has no rules of its own here. `rules.mjs` packs `client/solo/match.ts`, and so `server/rooms.ts`, the simulation and the computers, unchanged into one file of 273 kB. A small program beside the game runs it (`rules/host.ts`), and the two send each other JSON, a message on a line, over pipes: no port is opened and nothing asks for the network. When the game ends, also by a crash, its end of the pipe closes and the program ends.
+Godot has no rules of its own here. `rules.mjs` packs `client/solo/match.ts`, and so `server/rooms.ts`, the simulation and the computers, unchanged into one file of 289 kB. A small program beside the game runs it (`rules/host.ts`), and the two send each other JSON, a message on a line, over pipes: no port is opened and nothing asks for the network. When the game ends, also by a crash, its end of the pipe closes and the program ends.
 
 | Way                                                    | For                                                                               | Against                                                                                                                 |
 | ------------------------------------------------------ | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
@@ -104,7 +110,8 @@ godot --headless --path godot --import                                          
 godot --headless --path godot --script slice_test.gd -- --part=round
 godot --headless --path godot --script slice_test.gd -- --part=game
 godot --headless --path godot --script slice_test.gd -- --part=turns
-node godot/online_test.mjs <the Godot binary>                                      # starts a server of its own
+node godot/online_test.mjs <the Godot binary>                                      # starts a server of its own, hotseat too
+godot --headless --path godot --script rain_test.gd                                # against rainbow.json
 godot --headless --path godot --script controls_test.gd
 ```
 
@@ -158,7 +165,7 @@ They are the sounds of the web game: `sounds.mjs` runs its `client/sound/effects
 node godot/sounds.mjs
 ```
 
-`weapons.json` tells what each weapon sounds and flies like, and is written by a test of the web game (`client/sound/godotWeapons.test.ts`). `arsenal.json` has the icons and the texts of the reference, and is written by another one (`client/arsenal/godotArsenal.test.ts`). The music is not copied, for it is 44 MB: on the desktop it is played from `client/assets/music`, and in a browser from `music/` beside the page. `record.mjs` serves it there, and a page of another kind has to do the same.
+`weapons.json` tells what each weapon sounds and flies like, and is written by a test of the web game (`client/sound/godotWeapons.test.ts`). `arsenal.json` has the icons and the texts of the reference, and is written by another one (`client/arsenal/godotArsenal.test.ts`). `rainbow.json` has the light of the rainbow (`client/components/godotRainbow.test.ts`). The music is not copied, for it is 44 MB: on the desktop it is played from `client/assets/music`, and in a browser from `music/` beside the page. `record.mjs` serves it there, and a page of another kind has to do the same.
 
 ## The looks
 
@@ -243,6 +250,6 @@ godot --path godot -- --server=ws://localhost:4198 --watch=aaaaaa
 
 ## What is missing
 
-The explosions differ by kind (fire, nukes, plasma, the colours of a Funky Bomb, dust), not by each weapon. The rain clouds and the rainbow of the day skies are not there, nor is the sound of a shot in flight, which is off by default in the web game. The settings of a game can not be changed on this screen: a hotseat game has the usual ones.
+The explosions differ by kind (fire, nukes, plasma, the colours of a Funky Bomb, dust), not by each weapon. The settings of a game can not be changed on the screen of a server: a hotseat game has the usual ones there, and the chosen ones when it is started from the menu.
 
 `PROTOCOL_VERSION` in `main.gd` is a copy. When the protocol of the game goes on, this screen says that the versions differ until it is brought up to date.
