@@ -324,6 +324,62 @@ p {
   background: #000;
 }
 
+/* Pictures of the game, one at a time: the frame and the room for the words are the same for all of them */
+.gallery {
+  margin: 0;
+}
+.gallery:focus {
+  outline: none;
+}
+.gallery__screen img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+}
+.gallery [hidden] {
+  display: none;
+}
+.gallery__bar {
+  display: grid;
+  grid-template-columns: 3rem 1fr 3rem;
+  gap: 1rem;
+  align-items: start;
+  margin-top: 1.1rem;
+}
+.gallery__bar .button {
+  grid-row: 1;
+  height: 3rem;
+  padding: 0;
+}
+.gallery__bar .button[data-step="1"] {
+  grid-column: 3;
+}
+.gallery__bar svg {
+  display: block;
+  margin: auto;
+  width: 1.5rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 3;
+}
+.gallery__words {
+  grid-column: 2;
+  display: grid;
+  text-align: center;
+}
+.gallery__words p {
+  grid-area: 2 / 1;
+  margin: 0;
+  visibility: hidden;
+}
+.gallery__words .gallery__now {
+  visibility: visible;
+}
+.gallery__words > span {
+  color: var(--dim);
+  font-size: 0.9375rem;
+}
+
 .join label {
   display: block;
   margin-bottom: 0.4rem;
