@@ -112,15 +112,11 @@ const data = [
         Set the angle. Set the power. Mind the wind. Scorched Earth, rebuilt for the browser: free, with nothing to
         install and no account.
       </p>
-      <p class="buttons">
-        <a class="button button--large" href={game()}>Play now</a>
-        <a class="button button--steel button--large" href={game("#/tutorial")}>Learn to play</a>
-      </p>
       <div class="hero__row">
-        <a class="screen-small" href="#the-game">
-          <Image src={night} alt="A round of the game: a chain of explosions under the northern lights." width={440} quality={70} loading="eager" />
-          <span>The actual game</span>
-        </a>
+        <p class="buttons">
+          <a class="button button--large" href={game()}>Play now</a>
+          <a class="button button--steel button--large" href={game("#/tutorial")}>Learn to play</a>
+        </p>
         <form class="join" action={game()} data-play={game()}>
           <label for="code">Join a friend's game</label>
           <div>

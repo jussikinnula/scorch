@@ -101,8 +101,7 @@ export default ({ mode }: { mode: string }) => {
         "../server/**/*.test.ts",
         "../shared/**/*.test.ts",
         "../tools/**/*.test.mjs",
-        "../desktop/*.test.mjs",
-        "../site/*.test.ts"
+        "../desktop/*.test.mjs"
       ],
       setupFiles: fileURLToPath(new URL("./test/setup.ts", import.meta.url)),
       css: false

@@ -109,7 +109,7 @@ The site around the game (`site`) is made with [Astro](https://astro.build), as 
 - **The front page** (`site/src/pages/index.astro`) starts the game, and its field for the code of a game leads to `/play/#/join/<code>`. A link to a view from before the game moved to `/play/`, such as the QR code of an old picture (`/#/join/…`), and the game installed on the home screen of a phone go straight on to the game.
 - **The picture and the silent video at the top of it** are made in Blender from the tanks of the game: `site/src/assets/hero.md` tells how.
 - `/download/` is hidden while the application is being tried: it opens at its address but is not linked to, is not in the sitemap and asks search engines to leave it out. `DOWNLOAD_SHOWN` in `client/site.ts` shows it, on the site and in the game.
-- `site/content.test.ts` checks the text, with the tests of the game, and `site/check.mjs` checks the built site.
+- `client/pages/siteText.test.ts` checks the text, with the tests of the game, and `site/check.mjs` checks the built site.
 
 In development the game (port 4100) and the site (port 4102) are apart, so the links between them lead nowhere there: to try them together, use `build:web`.
 

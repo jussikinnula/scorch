@@ -3,8 +3,8 @@ import { basename, resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { textSource } from "../client/pages/plugin";
-import { parseRoute } from "../client/routes";
+import { textSource } from "./plugin";
+import { parseRoute } from "../routes";
 
 // The tests are run from the root of the repository
 const PAGES = resolve(process.cwd(), "site/src/content/pages");

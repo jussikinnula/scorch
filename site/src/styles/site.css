@@ -19,6 +19,12 @@
   src: url("../../../client/assets/fonts/black-ops-one.woff2") format("woff2");
   font-display: swap;
 }
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("../assets/fonts/barlow-condensed-600.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
 
 :root {
   color-scheme: dark;
@@ -177,22 +183,30 @@ p {
 .top__pages {
   display: flex;
   flex: 1;
-  gap: 1.35rem;
+  align-items: center;
+  gap: 1.6rem;
   overflow-x: auto;
   scrollbar-width: none;
 }
 .top__pages a {
-  padding: 0.3rem 0;
-  border-bottom: 2px solid transparent;
+  /* The same room over the capitals as under them, so that they stand on one middle line with the logo and Play */
+  padding: 0.6rem 0;
   color: var(--text);
+  font:
+    600 1.3rem/1 "Barlow Condensed",
+    "Oxanium",
+    sans-serif;
+  letter-spacing: 0.045em;
+  text-box: trim-both cap alphabetic;
   text-decoration: none;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 .top__pages a:hover {
   color: var(--gold);
 }
 .top__pages a[aria-current] {
-  border-color: var(--fire);
+  box-shadow: inset 0 -2px var(--fire);
   color: var(--gold);
 }
 .home .top {
@@ -258,12 +272,30 @@ p {
   margin: 1rem 0 1.6rem;
   font-size: 1.1875rem;
 }
+/* The ways into the game on one row: play, learn, and the code of a friend's game with its label over the row */
 .hero__row {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  gap: 1.5rem 2rem;
-  margin-top: 2.2rem;
+  gap: 1rem 1.5rem;
+  margin-top: 2.6rem;
+}
+.hero__row .join {
+  position: relative;
+}
+.hero__row .join label {
+  position: absolute;
+  bottom: 100%;
+  white-space: nowrap;
+}
+.hero__row .join p {
+  position: absolute;
+  top: 100%;
+  white-space: nowrap;
+}
+.hero__row .join .button {
+  /* As high as the large buttons beside it */
+  padding-block: 1.023rem;
 }
 .hero__stop {
   position: absolute;
@@ -281,27 +313,12 @@ p {
   cursor: pointer;
 }
 
-/* The game itself, on a small screen in the hero and on a large one under it */
-.screen-small {
-  display: block;
-  width: 13.75rem;
-  color: var(--text);
-  text-decoration: none;
-}
-.screen-small img,
+/* The game itself, on a screen */
 .monitor {
   border: 6px solid #1d1a20;
   border-radius: 6px;
   outline: 1px solid #6a6169;
   box-shadow: 0 14px 40px rgb(0 0 0 / 0.55);
-}
-.screen-small span {
-  display: block;
-  margin-top: 0.45rem;
-  font-weight: 700;
-}
-.screen-small:hover span {
-  color: var(--gold);
 }
 .monitor {
   margin: 0;
@@ -471,9 +488,8 @@ p {
   place-items: center;
   width: 4.2rem;
   height: 3.7rem;
-  border: 2px solid;
-  border-color: #eee #777 #777 #eee;
-  background: #b4b0b4;
+  border-radius: 3px;
+  background: #aeb6be;
 }
 .item__icon svg {
   width: 3.5rem;
@@ -836,6 +852,20 @@ time {
     padding-top: 38svh;
     padding-bottom: 1rem;
     margin: 0;
+  }
+  .hero__row {
+    margin-top: 1.4rem;
+  }
+  .hero__row .buttons {
+    flex: 1 0 100%;
+  }
+  .hero__row .join,
+  .hero__row .join input {
+    flex: 1;
+    min-width: 0;
+  }
+  .hero__row .join label {
+    position: static;
   }
   .hero__logo {
     margin-left: -0.4rem;
