@@ -22,7 +22,6 @@ import { turretTip } from "../../shared/sim/shots";
 import { DEFAULT_WEAPON, findWeapon, MAX_CHARGE, POWER_PER_BATTERY } from "../../shared/weapons";
 import Rooms from "../../server/rooms";
 import { Api } from "../hooks/useApiConnection";
-import { Scene as Stage, setScene } from "../tutorial/missions";
 
 /** Who does something in a scene: the tank that shows the item, or the one it is shown on. */
 export type Actor = "you" | "them";
@@ -73,8 +72,8 @@ export interface Scene {
   seed?: number;
   /** The form of the land: Classic by default, as the scenes were made on it. */
   form?: LandForm;
-  /** A land made for the scene, and where the two tanks stand on it, in place of those of the seed. */
-  stage?: Stage;
+  /** Sets up the field of the scene, once it has been made: a land of its own, and where the tanks stand on it. */
+  stage?: (field: FieldState) => void;
 }
 
 /** A fire of a weapon at the other tank, as most scenes are. */
@@ -297,7 +296,7 @@ export function playScene(scene: Scene, onDone: () => void): Demo {
       kit: true,
       shopTime: scene.buy ? 60000 : 0,
       form: scene.form ?? "classic",
-      scene: scene.stage && ((made) => setScene(made, scene.stage!))
+      scene: scene.stage
     }
   );
   const send = (member: string, message: ClientMessage) => rules.handle(member, message);

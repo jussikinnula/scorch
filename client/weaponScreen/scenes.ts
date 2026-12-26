@@ -6,8 +6,10 @@
  */
 
 import { findAccessory } from "../../shared/accessories";
+import { FieldState } from "../../shared/protocol";
 import { findWeapon, POWER_PER_BATTERY } from "../../shared/weapons";
 import { Scene, sceneOf, Step } from "../arsenal/demo";
+import { setScene } from "../tutorial/missions";
 
 /** So many milliseconds after a step (1 is the first), or without one after something goes off when all are done. */
 export interface Still {
@@ -38,40 +40,45 @@ const hollow = (x: number) =>
 const tower = (x: number) =>
   rolling(x) - 0.36 * Math.max(0, Math.cos(Math.min(1, Math.abs(x - 0.72) / 0.16) * (Math.PI / 2)));
 
-const near = { player: 0.42, target: 0.58, wind: 0 };
-const apart = { player: 0.28, target: 0.72, wind: 0 };
+type Ground = (x: number) => number;
+/** A land of that ground with the tanks near each other. */
+const near = (ground: Ground) => (field: FieldState) =>
+  setScene(field, { ground, player: 0.42, target: 0.58, wind: 0 });
+/** The same with a usual shot between them. */
+const apart = (ground: Ground) => (field: FieldState) =>
+  setScene(field, { ground, player: 0.28, target: 0.72, wind: 0 });
 
 /** What is not as in the reference of the game, by the id of the item. */
 const OWN: Record<string, Partial<Scene>> = {
   // A charge reaches only as far as a couple of tanks: they stand near each other, with dirt between them to clear
-  "riot-charge": { stage: { ground: mound(0.12), ...near } },
-  "riot-blast": { stage: { ground: mound(0.2), ...near } },
-  "dirt-charge": { stage: { ground: rolling, ...near } },
+  "riot-charge": { stage: near(mound(0.12)) },
+  "riot-blast": { stage: near(mound(0.2)) },
+  "dirt-charge": { stage: near(rolling) },
   // It runs downhill, and fills the hollow that the tank is in
-  "liquid-dirt": { stage: { ground: hollow, ...apart } },
+  "liquid-dirt": { stage: apart(hollow) },
   // The tunnels of a Digger stay open where dirt hangs, and there is a lot of them to bring down
   "earth-disrupter": {
     steps: [fire("digger", { angle: 65, before: 60 }), fire("earth-disrupter", { angle: 90, power: 300 })],
     seed: 10
   },
   // In the reference it is among four tanks
-  "plasma-blast": { stage: { ground: rolling, ...near }, tanks: 2 },
+  "plasma-blast": { stage: near(rolling), tanks: 2 },
   // On this land the straight beam goes through the other tank, which two batteries leave standing
   laser: {
     steps: [fire("laser", { angle: "straight", power: 2 * POWER_PER_BATTERY })],
-    stage: { ground: rolling, ...apart }
+    stage: apart(rolling)
   },
   // The tank stands high, so that its fall is seen
-  parachute: { stage: { ground: tower, ...apart } },
+  parachute: { stage: apart(tower) },
   // A trace shows where the shot of the same aim that comes after it goes
   tracer: { steps: [fire("tracer"), fire("baby-missile")] },
   "smoke-tracer": { steps: [fire("smoke-tracer"), fire("baby-missile")] },
   // It drives nearer, over ground that it can climb, and fires from there
-  fuel: { steps: [{ by: "you", move: 60 }, fire("baby-missile")], stage: { ground: rolling, ...apart } },
+  fuel: { steps: [{ by: "you", move: 60 }, fire("baby-missile")], stage: apart(rolling) },
   // Both shots land on the ground before the tank: the one without the trigger burrows there
   "contact-trigger": {
     steps: [fire("missile", { before: 90 }), fire("missile", { before: 34, contact: true })],
-    stage: { ground: rolling, ...apart }
+    stage: apart(rolling)
   },
   "auto-defense": {
     steps: [{ by: "them", use: "shield" }, { by: "them", defended: true }, fire("baby-missile"), fire("baby-missile")],
