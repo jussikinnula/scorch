@@ -40,7 +40,10 @@ const TRACKS := {"title": ["title"], "game": ["game01", "game02", "game03", "gam
 
 ## Of each weapon: its kind, its damage, what it is fired with and what it sounds like as it goes off.
 var weapons: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://weapons.json"))
-var muted := false
+## The two fields have sounds of their own, but there is one switch for all that is heard.
+var muted: bool:
+	get:
+		return AudioServer.is_bus_mute(0)
 ## A scene of the reference is seen in silence, as in the web game.
 var silent := false
 ## The height that what flies was fired from, or nothing when nothing flies, and the pitch of its tone now.
@@ -99,8 +102,7 @@ func hold_still(still: bool) -> void:
 
 
 func mute(silent: bool) -> void:
-	muted = silent
-	AudioServer.set_bus_mute(0, muted)
+	AudioServer.set_bus_mute(0, silent)
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("if (window.scorchMusic) window.scorchMusic.muted = %s" % str(muted))
 

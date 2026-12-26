@@ -8,7 +8,7 @@ const VOLUMES := {"quiet": ["Quiet", -6.0], "desktop": ["Desktop", 0.0], "tv": [
 ## The flight sounds of the original: none, or a tone that follows how high or how fast a shot is (client/sound/sound.ts).
 const FLIGHTS := ["off", "height", "speed"]
 
-static var values := {"volume": "desktop", "music": true, "effects": true, "flight": "off", "full_screen": false, "depth": true}
+static var values := {"volume": "desktop", "muted": false, "music": true, "effects": true, "flight": "off", "full_screen": false, "depth": true}
 ## Whether this computer can show the field with depth.
 static var can_depth := true
 
@@ -24,6 +24,8 @@ static func restore() -> void:
 			var kept = file.get_value("settings", each, values[each])
 			if typeof(kept) == typeof(values[each]) and (each != "volume" or VOLUMES.has(kept)) and (each != "flight" or FLIGHTS.has(kept)):
 				values[each] = kept
+	if values.muted:
+		AudioServer.set_bus_mute(0, true)
 	# Asked for on the command line, with --fullscreen
 	if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN:
 		values.full_screen = true
@@ -47,6 +49,9 @@ static func restore() -> void:
 
 static func change(setting: String, value: Variant) -> void:
 	values[setting] = value
+	# Only when it is asked for: the option --sound=0 and the tests are silent whatever else changes
+	if setting == "muted":
+		AudioServer.set_bus_mute(0, value)
 	_apply()
 	if not keep:
 		return
@@ -132,10 +137,14 @@ static func rows(list: Container, again: Callable) -> void:
 	var text := Look.label("Volume")
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(text)
-	for volume in VOLUMES:
-		var choice := Look.button(VOLUMES[volume][0], set_to.bind("volume", volume))
+	# The key M is the same as Off, and any volume turns the sound on again
+	var silent := AudioServer.is_bus_mute(0)
+	for volume in ["off"] + VOLUMES.keys():
+		var choice := Look.button("Off" if volume == "off" else VOLUMES[volume][0], func():
+			change("muted", volume == "off")
+			set_to.call("volume", values.volume if volume == "off" else volume))
 		choice.name = "volume " + volume
-		if volume == values.volume:
+		if volume == ("off" if silent else values.volume):
 			choice.add_theme_color_override("font_color", Look.GOLD)
 			choice.add_theme_color_override("font_focus_color", Look.GOLD)
 			choice.add_theme_stylebox_override("normal", Look.theme().get_stylebox("pressed", "Button"))

@@ -738,11 +738,24 @@ func _track() -> String:
 	return "title"
 
 
+## The settings that are on the screen tell what a key has just changed.
+func _show_settings() -> void:
+	player.show_settings()
+	if menu.visible and menu.page == "settings":
+		menu.make()
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M:
-		field.sounds.mute(not field.sounds.muted)
+		if not native:
+			field.sounds.mute(not field.sounds.muted)
+			return
+		Settings.change("muted", not field.sounds.muted)
+		player.tell("Sound off" if field.sounds.muted else "Sound on")
+		_show_settings()
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F2:
 		Settings.change("depth", not Settings.values.depth)
+		_show_settings()
 	if not native and event.is_action_pressed("ui_accept") and options.watch == "":
 		match room.get("phase", ""):
 			"lobby":
