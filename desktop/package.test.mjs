@@ -37,6 +37,17 @@ describe("the packages of the application", () => {
     }
   });
 
+  it("are alone the latest release, which the updates and the links of the site lead to", () => {
+    const releasing = readdirSync(".github/workflows").filter((name) =>
+      /gh release (create|edit)/.test(readFileSync(`.github/workflows/${name}`, "utf8"))
+    );
+    // A release of another game has to have --latest=false, or the installed applications would look for updates in it
+    for (const name of releasing.filter((each) => each !== "release-desktop.yml"))
+      expect(readFileSync(`.github/workflows/${name}`, "utf8")).toContain("--latest=false");
+    expect(readFileSync(".github/workflows/release-desktop.yml", "utf8")).toContain('gh release edit "$tag"');
+    expect(readFileSync(".github/workflows/release-desktop.yml", "utf8")).toMatch(/tag="v\$\(/);
+  });
+
   it("are told of with the newest release of the changelog", () => {
     const changelog =
       "# Changelog\n\nWords.\n\n## 1.1.0 – 2026-12-24\n\n### Added\n\n- One.\n\n## 1.0.0 – 2026-12-23\n\n- Two.\n";

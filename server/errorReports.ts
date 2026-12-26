@@ -10,8 +10,8 @@ const dsn = process.env.SENTRY_DSN?.trim();
 if (dsn) {
   Sentry.init({
     dsn,
-    // npm start gives the version of package.json
-    release: process.env.npm_package_version ? `scorch@${process.env.npm_package_version}` : undefined,
+    // The backend has no version of its own: Render tells the commit that it runs
+    release: process.env.RENDER_GIT_COMMIT ? `scorch-server@${process.env.RENDER_GIT_COMMIT}` : undefined,
     environment: process.env.SENTRY_ENVIRONMENT || "production",
     // Nothing that tells who the player is: no user or address, no cookies, headers or bodies, no query
     // parameters, and no values of variables
