@@ -91,6 +91,15 @@ func _round() -> void:
 	_check(Settings.values.flight == "height", "or the height, after they were off")
 	await _click(_button("volume quiet"))
 	_check(is_equal_approx(AudioServer.get_bus_volume_db(0), -6.0), "the volume is chosen")
+	_check(not AudioServer.is_bus_mute(0), "and a volume turns the sound on")
+	await _key(KEY_M)
+	_check(AudioServer.is_bus_mute(0) and _is_gold("volume off") and not _is_gold("volume quiet"), "M turns it off, and the settings tell so")
+	await _key(KEY_M)
+	_check(not AudioServer.is_bus_mute(0) and _is_gold("volume quiet"), "and on again as loud as it was")
+	await _click(_button("volume off"))
+	await _click(_button("effects"))
+	await _click(_button("effects"))
+	_check(AudioServer.is_bus_mute(0) and _is_gold("volume off"), "a click turns it off too, and the other settings leave it so")
 	await _key(KEY_ESCAPE)
 	await _key(KEY_ENTER)
 	_check(main.menu.page == "solo" and _focus() == "start", "a new game can be started at once")
@@ -781,6 +790,12 @@ func _paused(what: String, seen: Callable) -> void:
 
 func _kill_all() -> void:
 	await _wait(0.3)
+	main.player.tell("A notice that is as long as the longest: Walls: wraparound")
+	await process_frame
+	await process_frame
+	var notice: Rect2 = main.player.notice.get_global_rect()
+	_check(notice.position.y >= main.player.bar.get_global_rect().end.y and notice.end.y < 110 and notice.position.x > main.status.get_global_rect().position.x + main.status.get_minimum_size().x,
+		"a notice is between the bar and the field, beside the round and the wind")
 	await _key(KEY_F1)
 	await _picture("system")
 	await _click(_button("Mass kill"))
@@ -808,6 +823,10 @@ func _until(done: Callable, what: String, seconds: float) -> void:
 func _wait(seconds: float) -> void:
 	# Also while the game is paused
 	await create_timer(seconds, true, false, true).timeout
+
+
+func _is_gold(id: String) -> bool:
+	return _button(id).has_theme_color_override("font_color")
 
 
 func _my_turn() -> void:

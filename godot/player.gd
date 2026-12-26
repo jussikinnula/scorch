@@ -64,7 +64,7 @@ var notice_left := 0.0
 
 var bar := PanelContainer.new()
 var parts := {}
-var notice := Look.label("", 24)
+var notice := Look.label("", 20)
 var veil := ColorRect.new()
 var sheet := PanelContainer.new()
 var sheet_list := VBoxContainer.new()
@@ -80,10 +80,10 @@ func _ready() -> void:
 	theme = Look.theme()
 	_make_bar()
 	notice.set_anchors_and_offsets_preset(PRESET_CENTER_TOP)
-	notice.offset_top = 118
+	# Right under the bar and on a ground of its own: lower it would be over the names of tanks that are high up
+	notice.offset_top = 64
+	notice.add_theme_stylebox_override("normal", Look.box(Color(0.03, 0.04, 0.09, 0.85), Color(0.64, 0.64, 1.0, 0.3), 8, 8))
 	notice.grow_horizontal = GROW_DIRECTION_BOTH
-	notice.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.06))
-	notice.add_theme_constant_override("outline_size", 8)
 	add_child(notice)
 	var middle := CenterContainer.new()
 	middle.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -375,6 +375,12 @@ func _left(item: Dictionary) -> String:
 func tell(text: String) -> void:
 	notice.text = text
 	notice_left = NOTICE_TIME
+
+
+## The settings in the System menu again, when one of them was changed by its key.
+func show_settings() -> void:
+	if sheet_kind == "menu":
+		_open("menu")
 
 
 ## Does what a key of the web game does. A held key goes on with everything but firing.
