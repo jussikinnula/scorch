@@ -7,6 +7,8 @@ import { ACCESSORIES } from "../../shared/accessories";
 import { defaultSettings, isRoomSettings, RoomSettings, RoomState } from "../../shared/protocol";
 import { TEAM_LIST } from "../../shared/teams";
 import { WEAPONS } from "../../shared/weapons";
+import { RELEASES, VERSION } from "../changelog";
+import { MISSIONS, spotOf } from "../tutorial/missions";
 import { defaultSoloSetup, soloDefaults } from "./setup";
 
 /** The program that runs the rules beside the native game (issue 529), without the program: its messages alone. */
@@ -196,6 +198,72 @@ describe("the rules beside the native game", () => {
     const after = last("room")!.state.volley!;
     expect(after.time).toBeGreaterThan(0);
     expect(after.time).toBeLessThanOrEqual(volley!.time);
+  });
+
+  it("plays a mission of the tutorial, and tells in the words of the web game how it stands", async () => {
+    const { missions } = last("rules:hello")!;
+    expect(missions.map(({ id }) => id)).toEqual(MISSIONS.map(({ id }) => id));
+    // Its bar has no arrows beside the fuel
+    const fuel = missions.find(({ id }) => id === "fuel")!.brief.join(" ");
+    expect(fuel).toContain("Hold A or D");
+    expect(fuel).not.toContain("beside Fuel");
+    tell({ type: "rules:mission", id: "first-shot", tank: "car" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(last("rules:mission")).toMatchObject({ id: "first-shot", spot: null });
+    expect(last("room")!.state.players.map(({ name, tank }) => [name, tank])[0]).toEqual(["You", "car"]);
+    expect(last("rules:standing")).toMatchObject({ outcome: "playing", progress: "Shots left: 8/8", feedback: null });
+    tell({ type: "aim", angle: 45, power: 100 });
+    tell({ type: "fire" });
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(last("rules:standing")).toMatchObject({
+      progress: "Shots left: 7/8",
+      feedback: expect.stringContaining("more power"),
+      won: null
+    });
+    // Another game ends it, and nothing more is told of it
+    tell({ type: "rules:start", settings: { ...soloDefaults(), maxPlayers: 2 }, seed: 1 });
+    told.length = 0;
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(last("rules:standing")).toBeUndefined();
+    tell({ type: "rules:mission", id: "no-such" });
+    expect(last("rules:problem")).toBeDefined();
+  });
+
+  it("counts down to the shot of the target in the shield mission, but not while the game is paused", async () => {
+    tell({ type: "rules:mission", id: "shield" });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(last("rules:standing")!.progress).toBe("The target fires in 10 s");
+    tell({ type: "rules:pause", paused: true });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(last("rules:standing")!.progress).toBe("The target fires in 10 s");
+    tell({ type: "rules:pause", paused: false });
+    tell({ type: "use", item: "shield" });
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(last("rules:standing")!.progress).toBe("The target fires in 1 s");
+    await vi.advanceTimersByTimeAsync(12_000);
+    expect(last("rules:standing")).toMatchObject({
+      outcome: "won",
+      won: expect.stringContaining("The shield took the hit")
+    });
+  });
+
+  it("tells where to drive in the mission of the fuel", async () => {
+    tell({ type: "rules:mission", id: "fuel" });
+    await vi.advanceTimersByTimeAsync(0);
+    const { field } = last("field")!;
+    expect(last("rules:mission")!.spot).toEqual(
+      spotOf(
+        MISSIONS.find(({ id }) => id === "fuel")!,
+        field
+      )
+    );
+    expect(last("rules:standing")!.progress).toBe("Fuel left: 100");
+  });
+
+  it("tells the version and what is new in each", () => {
+    expect(last("rules:hello")!.version).toBe(VERSION);
+    tell({ type: "rules:news" });
+    expect(last("rules:news")!.releases).toEqual(RELEASES);
   });
 
   it("offers every setting of a game, and only what the rules take", () => {

@@ -3,6 +3,7 @@ import { buyOffer, isForSale, isUseless, Item, priceNow, sellCount, sellPrice } 
 import {
   canMove,
   defaultSettings,
+  FieldPoint,
   isClientMessage,
   isRoomSettings,
   PLAYER_TANK_TYPES,
@@ -11,12 +12,18 @@ import {
   RoomState,
   ServerMessage
 } from "../../shared/protocol";
+import { fieldSize } from "../../shared/sim/field";
 import { WEAPONS } from "../../shared/weapons";
+import { Release, RELEASES, VERSION } from "../../client/changelog";
 import { Demo, playScene, sceneOf } from "../../client/arsenal/demo";
 import { AimRequest, chooseAim, COMPUTER_KINDS, ComputerChoice, KIND_NAMES } from "../../client/solo/aim";
 import { Assignment, ComputerOptions, Control, createSoloMatch } from "../../client/solo/match";
 import { restoreSoloSetup, soloDefaults } from "../../client/solo/setup";
 import { TANK_NAMES } from "../../client/tanks";
+import { createJudge } from "../../client/tutorial/judge";
+import { createMissionMatch } from "../../client/tutorial/match";
+import { Mission, missionSettings, MISSIONS, spotOf } from "../../client/tutorial/missions";
+import { progressText, wonText } from "../../client/tutorial/texts";
 
 /**
  * The rules of single player for the native game (issue 529): the same client/solo/match.ts, and so the same
@@ -46,6 +53,10 @@ export type HostMessage =
   | {
       type: "rules:hello";
       protocol: number;
+      /** The version of the game, from the changelog. */
+      version: string;
+      /** The missions of the tutorial (client/tutorial), in their order. */
+      missions: Pick<Mission, "id" | "title" | "brief" | "objective" | "shots">[];
       /** The settings of a new single player game, and what each opponent is in it. */
       settings: RoomSettings;
       /** The settings of a new online game. */
@@ -67,7 +78,31 @@ export type HostMessage =
   | { type: "rules:scene"; run: number; message: ServerMessage }
   /** How many times the usual pace the round goes at from now on (Fast Computers). */
   | { type: "rules:pace"; pace: number }
+  /** The mission that begins, and the spot to drive to if it has one. */
+  | { type: "rules:mission"; id: string; spot: FieldPoint | null }
+  /** How the mission stands, in the words of the web game: what is left, what the last miss tells, and how it ended. */
+  | {
+      type: "rules:standing";
+      outcome: "playing" | "won" | "failed";
+      progress: string | null;
+      feedback: string | null;
+      won: string | null;
+    }
+  /** What changed in each version, when the page What's new asks for it. */
+  | { type: "rules:news"; releases: Release[] }
   | { type: "rules:problem"; text: string };
+
+/** The brief of a mission, with how the native game drives: its bar has no buttons for it. */
+const briefOf = ({ brief }: Mission) =>
+  brief.map((line) =>
+    line.replace(
+      "Hold the arrows beside Fuel to drive (on a phone they are under More).",
+      "Hold A or D, or the left stick of a controller, to drive."
+    )
+  );
+
+/** How often the countdown of a mission is looked at, in milliseconds. */
+const COUNTDOWN = 250;
 
 /** The rows of a page of the shop: what is sold in this game and is of use in it, and what the player has all the same. */
 export function shopRows(
@@ -128,6 +163,7 @@ class ThinksHere {
 export function createHost(send: (message: HostMessage) => void) {
   (globalThis as { Worker?: unknown }).Worker = ThinksHere;
   let match: ReturnType<typeof createSoloMatch> | null = null;
+  let endMission = () => {};
   let state: RoomState | null = null;
   let self = 0;
   let counts: Record<string, number> = {};
@@ -147,6 +183,8 @@ export function createHost(send: (message: HostMessage) => void) {
   };
 
   const close = () => {
+    endMission();
+    endMission = () => {};
     match?.close();
     match = null;
     state = null;
@@ -192,14 +230,60 @@ export function createHost(send: (message: HostMessage) => void) {
       tank: PLAYER_TANK_TYPES.find((type) => type === tank),
       ...(Number.isInteger(seed) ? { seed: seed as number } : {})
     });
-    match.api.subscribe((message) => {
-      const now = match?.api.pace?.() ?? 1;
+    play(match);
+  };
+
+  /** Tells the game everything of a match from now on, and lets it begin. */
+  const play = (started: ReturnType<typeof createSoloMatch>) => {
+    started.api.subscribe((message) => {
+      const now = started.api.pace?.() ?? 1;
       if (now !== pace) send({ type: "rules:pace", pace: (pace = now) });
       send(message);
       follow(message);
     });
-    send({ type: "rules:tanks", tanks: match.assignments() });
-    match.api.send({ type: "resume", room: match.room, playerKey: match.playerKey });
+    send({ type: "rules:tanks", tanks: started.assignments() });
+    started.api.send({ type: "resume", room: started.room, playerKey: started.playerKey });
+  };
+
+  /** A mission of the tutorial: a match on a field of its own, and its judge, which follows what the game is told. */
+  const startMission = ({ id, tank }: Record<string, unknown>) => {
+    close();
+    const mission = MISSIONS.find((each) => each.id === id);
+    if (!mission) return send({ type: "rules:problem", text: `No such mission: ${String(id)}` });
+    const started = createMissionMatch(
+      mission,
+      PLAYER_TANK_TYPES.find((type) => type === tank)
+    );
+    match = started;
+    let told = "";
+    const tell = () => {
+      const standing = judge.standing();
+      const { outcome, feedback } = standing;
+      const message: HostMessage = {
+        type: "rules:standing",
+        outcome,
+        progress: progressText(mission, standing, started.firesIn()),
+        feedback,
+        won: outcome === "won" ? wonText(mission, standing) : null
+      };
+      if (JSON.stringify(message) === told) return;
+      told = JSON.stringify(message);
+      send(message);
+    };
+    const judge = createJudge(mission, tell);
+    const countdown = mission.goal.kind === "shield" ? setInterval(tell, COUNTDOWN) : undefined;
+    endMission = () => {
+      judge.dispose();
+      clearInterval(countdown);
+    };
+    send({
+      type: "rules:mission",
+      id: mission.id,
+      spot: spotOf(mission, fieldSize(missionSettings(mission).fieldSize))
+    });
+    tell();
+    started.api.subscribe(judge.observe);
+    play(started);
   };
 
   /** Reassign Players: a tank is turned over to a computer of a kind, or that of the player back to the player. */
@@ -213,6 +297,11 @@ export function createHost(send: (message: HostMessage) => void) {
   send({
     type: "rules:hello",
     protocol: PROTOCOL_VERSION,
+    version: VERSION,
+    missions: MISSIONS.map((mission) => {
+      const { id, title, objective, shots } = mission;
+      return { id, title, brief: briefOf(mission), objective, shots };
+    }),
     settings: soloDefaults(),
     online: defaultSettings(),
     kinds,
@@ -238,6 +327,8 @@ export function createHost(send: (message: HostMessage) => void) {
         return send({ type: "rules:problem", text: "A message was not JSON" });
       }
       if (message.type === "rules:start") start(message);
+      else if (message.type === "rules:mission") startMission(message);
+      else if (message.type === "rules:news") send({ type: "rules:news", releases: RELEASES });
       else if (message.type === "rules:end") close();
       else if (message.type === "rules:assign") assign(message);
       else if (message.type === "rules:scene") playItem(message);

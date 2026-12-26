@@ -148,7 +148,7 @@ func refocus() -> void:
 	if not is_visible_in_tree() or not is_instance_valid(choices_row) or get_viewport().gui_get_focus_owner() != null:
 		return
 	var first: Button = choices_row.get_child(0)
-	if not first.disabled:
+	if first.is_inside_tree() and not first.disabled:
 		first.grab_focus()
 
 
