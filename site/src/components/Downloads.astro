@@ -1,0 +1,19 @@
+---
+import { DOWNLOADS } from "../lib/downloads";
+import { VERSION } from "../lib/site";
+---
+
+<ul class="downloads">
+  {
+    DOWNLOADS.map((file) => (
+      <li>
+        <a class="button" href={file.href}>
+          Download for {file.name}
+        </a>
+        <span>
+          {file.note}, version {VERSION}
+        </span>
+      </li>
+    ))
+  }
+</ul>

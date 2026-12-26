@@ -26,3 +26,8 @@ jobs:
       - run: npm run format
       - run: npm run typecheck
       - run: npm run test
+      # The site is a package of its own (site/): its types, and the whole site as it is published, the game with it
+      - run: npm ci --prefix site
+      - run: npm run check --prefix site
+      - run: npm run build:web
+      - run: node site/check.mjs

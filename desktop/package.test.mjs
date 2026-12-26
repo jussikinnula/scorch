@@ -12,9 +12,9 @@ describe("the packages of the application", () => {
   });
 
   it("have the names that the site links to and the workflow makes", () => {
-    const page = readFileSync("client/download/index.html", "utf8");
+    const page = readFileSync("site/src/lib/downloads.ts", "utf8");
     const workflow = readFileSync(".github/workflows/release-desktop.yml", "utf8");
-    const names = [...page.matchAll(/releases\/latest\/download\/([^"]+)"/g)].map((match) => match[1]);
+    const names = [...page.matchAll(/\$\{NEWEST\}([^`]+)`/g)].map((match) => match[1]);
     expect(names).toEqual(["SCORCH-Setup.exe", "SCORCH-Apple-silicon.dmg", "SCORCH-Intel.dmg"]);
     expect(builder.nsis.artifactName.replace("${ext}", "exe")).toBe(names[0]);
     for (const name of names.slice(1)) expect(workflow).toMatch(new RegExp(`mv SCORCH-\\w+\\.dmg ${name}\n`));

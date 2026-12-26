@@ -19,17 +19,8 @@ export default {
     "files.mjs",
     "updates.mjs",
     "preload.cjs",
-    // The pages of text beside the game open in the browser, so they are left out
-    {
-      from: "../dist",
-      to: "web",
-      filter: [
-        "**/*",
-        "!{how-to-play,weapons,history,whats-new,download,privacy}/**",
-        "!{ads,robots}.txt",
-        "!sitemap.xml"
-      ]
-    }
+    // The game alone (npm run build): the site beside it opens in the browser
+    { from: "../dist", to: "web", filter: ["**/*"] }
   ],
   // With a certificate that does not work there is no package, instead of one that is not signed
   forceCodeSigning: signed,

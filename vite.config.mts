@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { defineConfig } from "vitest/config";
@@ -8,9 +7,8 @@ import { sentryVitePlugin } from "@sentry/vite-plugin";
 import { analyticsWebsiteId } from "./client/analyticsConfig.mjs";
 import { adsConfig } from "./client/ads/config";
 import { errorReportsDsn } from "./client/errorReportsConfig.mjs";
-import { sitePages } from "./client/pages/plugin";
-import { PAGES } from "./client/pages/site";
-import { parseChangelog } from "./client/releases";
+import { textPages } from "./client/pages/plugin";
+import { siteOf } from "./client/site";
 import packageJson from "./package.json" with { type: "json" };
 
 process.env.BASE_HREF ??= "/";
@@ -20,37 +18,32 @@ if (!process.env.BASE_HREF.endsWith("/")) {
 
 // https://vitejs.dev/config/
 export default ({ mode }: { mode: string }) => {
-  const sentryDsn = errorReportsDsn({ dsn: process.env.SENTRY_DSN, mode, base: process.env.BASE_HREF! });
+  // The game is at /play/ of the site (tools/build-web.mjs), and only that at the root of an address is production: it
+  // alone has ads, is counted and reports its errors. The application, whose build is at /, is given none of them.
+  const site = siteOf(process.env.BASE_HREF!);
+  const sentryDsn = errorReportsDsn({ dsn: process.env.SENTRY_DSN, mode, base: site });
   // The source maps go to Sentry, so that its reports point to the source, and are not published with the
   // site. Only a build that reports its errors makes them, and only with a token that may upload them.
   const uploadSourceMaps = Boolean(sentryDsn && process.env.SENTRY_AUTH_TOKEN);
-  // The ads and the counting of the build: the game is given them below, and the pages of the site beside it
-  // (client/pages) are written with them
   const ads = adsConfig({
     client: process.env.ADSENSE_CLIENT,
     slot: process.env.ADSENSE_SLOT,
     interstitials: process.env.ADS_INTERSTITIALS,
     mode,
-    base: process.env.BASE_HREF ?? "/"
+    base: site
   });
   const umamiWebsiteId = analyticsWebsiteId({
     websiteId: process.env.UMAMI_WEBSITE_ID,
     mode,
-    base: process.env.BASE_HREF!
+    base: site
   });
-  const page = (path: string) => fileURLToPath(new URL(`./client/${path}`, import.meta.url));
   return defineConfig({
     root: "client",
     base: process.env.BASE_HREF,
     plugins: [
       react({}),
-      // The pages of text beside the game, e.g. /how-to-play/, and the sitemap that lists them
-      sitePages({
-        ads,
-        umamiWebsiteId,
-        screenshots: fileURLToPath(new URL("./docs/screenshots", import.meta.url)),
-        releases: parseChangelog(readFileSync(new URL("./CHANGELOG.md", import.meta.url), "utf8"))
-      }),
+      // The pages of text of the site that the application shows as views of its own
+      textPages(),
       uploadSourceMaps &&
         sentryVitePlugin({
           org: "scorch-55",
@@ -89,16 +82,7 @@ export default ({ mode }: { mode: string }) => {
       outDir: "../dist",
       emptyOutDir: true,
       // Made only to be uploaded to Sentry, which removes them from the build after it
-      sourcemap: uploadSourceMaps ? "hidden" : false,
-      rollupOptions: {
-        // The privacy policy is a page of its own, /privacy/, as the consent message of the ads needs its address,
-        // and so are the pages of text beside the game (client/pages/site.ts), which a search engine can read
-        input: {
-          main: page("index.html"),
-          privacy: page("privacy/index.html"),
-          ...Object.fromEntries(PAGES.map((each) => [each.path, page(`${each.path}/index.html`)]))
-        }
-      }
+      sourcemap: uploadSourceMaps ? "hidden" : false
     },
     server: {
       // The phones that are used as controllers must reach the development server

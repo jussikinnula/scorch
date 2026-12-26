@@ -7,6 +7,7 @@ Instructions for coding agents (Codex, Claude and others) that work in this repo
 SCORCH is a browser game after the original Scorched Earth 1.5: hotseat (a big screen with phones as controllers), online (everyone on a device of their own) and single player (against computer tanks, in the browser alone). Being true to the original is valued: when the original does something in a certain way, do it that way, and write down in `docs/ORIGINAL.md` what was measured and what is a value of our own.
 
 - `client/` – the frontend: React, built with Vite into a static site. The field is drawn on a canvas.
+- `site/` – the site around the game at scorch.mobile: static pages made with Astro from Markdown (`site/src/content`), a package of its own. The game is at `/play/` in it. It reads `client/arsenal` and `CHANGELOG.md`; the game does not need it.
 - `server/` – the backend: Express and one WebSocket (`ws`). The server is authoritative, the rooms are in memory.
 - `shared/` – the protocol, the weapons, the accessories, the economy and the simulation (`shared/sim`).
 - `desktop/` – the application for Windows and Mac: the build of the frontend in Electron, with its own `package.json`. What the page asks of it goes through `client/desktop.ts`.
@@ -28,6 +29,13 @@ npm test
 - A change in behaviour comes with a test. A bug fix comes with a test that fails without the fix.
 - Do not change a test only to make it pass: when a test pins a behaviour, decide first whether the behaviour or the test is wrong, and say which in the description of the change.
 - Never skip the hook (`--no-verify`), and do not change `.github/workflows` or `.husky` unless that is the task.
+
+When `site/` or what it reads changes, also build it and check what was built (after `npm ci --prefix site`), as the CI does:
+
+```
+npm run check --prefix site
+npm run build:web && node site/check.mjs
+```
 
 ## Rules of the code
 
