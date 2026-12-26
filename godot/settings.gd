@@ -8,7 +8,7 @@ const VOLUMES := {"quiet": ["Quiet", -6.0], "desktop": ["Desktop", 0.0], "tv": [
 ## The flight sounds of the original: none, or a tone that follows how high or how fast a shot is (client/sound/sound.ts).
 const FLIGHTS := ["off", "height", "speed"]
 
-static var values := {"volume": "desktop", "muted": false, "music": true, "effects": true, "flight": "off", "full_screen": false, "depth": true}
+static var values := {"volume": "desktop", "muted": false, "music": true, "effects": true, "flight": "off", "full_screen": false, "depth": true, "trees": true}
 ## Whether this computer can show the field with depth.
 static var can_depth := true
 
@@ -120,13 +120,19 @@ static func rows(list: Container, again: Callable) -> void:
 	var set_to := func(setting: String, value: Variant) -> void:
 		change(setting, value)
 		again.call()
-	for each in [["full_screen", "Full screen"], ["depth", "Field with depth"], ["music", "Music"], ["effects", "Effects"]]:
-		if each[0] == "depth" and not can_depth:
-			continue
-		var on: bool = values[each[0]]
-		var switch := Look.button("%s %s" % [each[1], "on" if on else "off"], set_to.bind(each[0], not on))
-		switch.name = each[0]
-		list.add_child(switch)
+	# Two beside each other, or the System menu would not fit on the screen
+	for pair in [[["full_screen", "Full screen"]], [["depth", "Field with depth"], ["trees", "Trees"]], [["music", "Music"], ["effects", "Effects"]]]:
+		var beside := HBoxContainer.new()
+		beside.add_theme_constant_override("separation", 10)
+		for each in pair:
+			if each[0] == "depth" and not can_depth:
+				continue
+			var on: bool = values[each[0]]
+			var switch := Look.button("%s %s" % [each[1], "on" if on else "off"], set_to.bind(each[0], not on))
+			switch.name = each[0]
+			switch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			beside.add_child(switch)
+		list.add_child(beside)
 	var flight: String = values.flight
 	var tone := Look.button("Flight sounds off" if flight == "off" else "Flight sounds: " + flight,
 		set_to.bind("flight", FLIGHTS[(FLIGHTS.find(flight) + 1) % FLIGHTS.size()]))

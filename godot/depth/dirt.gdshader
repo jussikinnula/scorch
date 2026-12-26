@@ -7,6 +7,7 @@ render_mode cull_disabled;
 
 #include "dirt.gdshaderinc"
 #include "haze.gdshaderinc"
+#include "res://shaders/soil.gdshaderinc"
 
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 uniform sampler2D cells : filter_linear_mipmap, repeat_enable;
@@ -216,6 +217,15 @@ void fragment() {
 	// Bare slopes have the layers more faintly than the cut
 	if (!cut) rock = mix(rock, mix(dark, light, 0.55) * (0.6 + 0.6 * patchy), 0.55 * (1.0 - smoothstep(5.0, 16.0, under)));
 	rock = mix(rock, light * (0.62 + 0.6 * patchy), soil * 0.75);
+	// Grass on the old ground, and down over the lip of the cut
+	vec4 told = soil_at(at.x);
+	// What lies behind the plane of play has a ragged edge, not that of the columns
+	float ragged = texture(noise, vec2(at.x * 0.4 + 31.0, at.z) / 57.0).r - 0.5;
+	vec4 lies_on = cut ? told : soil_at(at.x + ragged * 26.0);
+	float fine = texture(noise, vec2(at.x + at.z * 0.7, at.y + at.z * 1.1) / 23.0).r;
+	float grass = turfed * (cut ? (1.0 - smoothstep(1.4, 3.4, depth + (fine - 0.5) * 3.0)) * (1.0 - smoothstep(1.0, 3.0, abs(under - depth)))
+		: smoothstep(6.0, 2.0, abs(under)) * smoothstep(0.2, 0.6, upward));
+	rock = mix(rock, turf * (0.5 + 0.5 * patchy + 0.7 * fine), grass);
 	// What is burnt is told for the plane of play, and reaches a little to both sides of it
 	float share;
 	int near = layer_at(at.z, share);
@@ -226,12 +236,23 @@ void fragment() {
 	rock *= mix(1.0, 0.5, dug);
 	if (!cut) rock *= mix(0.75, 1.0, upward);
 
+	// Mud on what has been poured, rain on what faces up, and new snow where the ground was dug
+	float near_play = smoothstep(70.0, 20.0, abs(at.z));
+	float on_top = cut ? 1.0 : upward;
+	float mud = 0.0;
+	if (soil_time - lies_on.g < 5.0 && (cut ? at.y < told.b : under < 1.5 || dug > 0.0)) mud = mud_in(lies_on) * near_play * (cut ? mix(1.0, 0.4, smoothstep(4.0, 24.0, depth)) : 1.0);
+	rock *= mix(vec3(1.0), MUD_WET, mud);
+	float damp = wet * (cut ? exp(-depth / 14.0) : smoothstep(0.1, 0.7, upward)) * (0.45 + 0.55 * smoothstep(0.35, 0.6, patchy));
+	rock *= mix(1.0, 0.52, damp);
+	float lies = snow_in(lies_on, texture(noise, vec2(at.x / 260.0, at.z / 260.0)).r) * near_play;
+	float white = cut ? 1.0 - smoothstep(3.5 * lies, 6.5 * lies + 0.01, depth) : smoothstep(0.85 - lies * 0.6, 1.05 - lies * 0.6, upward + (fine - 0.5) * 0.3) * step(3.0, under) * smoothstep(0.0, 0.3, lies);
+	rock = mix(rock, NEW_SNOW, white);
 	vec3 bumpy = normal;
 	bumpy.xy -= slope * (cut ? 6.0 : mix(2.2, 1.4, soil));
 	bumpy = normalize(bumpy);
 	ALBEDO = rock;
-	ROUGHNESS = 0.94;
-	SPECULAR = 0.25;
+	ROUGHNESS = mix(0.94, 0.4, max(mud * 0.6, damp * smoothstep(0.3, 0.6, fine) * 0.8) * on_top);
+	SPECULAR = mix(0.25, 0.5, damp);
 	// Deep in the cut it is darker, and so is what is dug behind it: the edge of the plane of play stays plain
 	AO = cut ? 0.55 + 0.45 * exp(-depth / 110.0) : mix(0.5, 1.0, max(soil, upward * 0.8));
 	AO_LIGHT_AFFECT = 0.35;

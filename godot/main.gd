@@ -191,6 +191,9 @@ func _look_at_field() -> void:
 	player.field = next
 	if not beginning.is_empty():
 		next.restore(beginning, changed, old.tanks)
+		next.trees.take(old.trees)
+		next.wrecks.take(old.wrecks)
+		next.soil.take(old.soil)
 		next.traces.all = old.traces.all
 		next.traces.traces = old.traces.traces
 		next.marks.bubbles = old.marks.bubbles

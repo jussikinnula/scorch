@@ -44,7 +44,17 @@ godot --path godot
 
 - **Each weapon goes off in its own way** (`explosion.gd`, `dust.gd` and `plasma.gd`), by what the server tells and nothing more. As in the web game, a charge blows its wedge, a ball of dirt splashes, a digger raises dust when the dirt over its tunnels falls in, an Earth Disrupter sends a pulse through the ground, a Plasma Blast is a cloud of violet gas, and a tank can go up in sparks. The weapons of fire burn alike in the web game but for the nukes and the Funky Bomb: here each has a fire of its own, which is our own look, such as the white-hot warheads of a MIRV and the red and black ones of a Death's Head. How large they are and what they do is not changed.
 
-What is left out of it: casting to a TV.
+- **The land** is that of the web game in each round (`land.gd`): grass, moss, meadow, earth, limestone, sand, a mountain or a cavern, by the seed of the round. Until now the native game coloured the ground in a way of its own. Where nobody has dug there is grass on the lands that have it.
+- **The trees** stand where those of the web game do, and are models made by code (`trees.gd`, `depth/plants.gd`), of which the flat field shows pictures. An explosion snaps them or blows them away, nukes, Napalm and lightning light them, dirt buries them and tanks run them over. They change nothing of the game, and a switch in the settings hides them.
+- **The wrecks** (`wrecks.gd`, `fires.gd`): a tank that is destroyed burns until it blows up. Then its plates or its turret fly off and lie where they fall, and it is burnt out, blown open or fallen in, the same as on every other screen, and burns and smokes for a while.
+- **The weather on the land** (`soil.gd`): it snows at the same times as in the web game and new snow comes to lie where the ground was dug and on the cold wrecks, the rain makes the ground wet, and Liquid Dirt is mud until it is dry. Some rounds under the stars have an **aurora**, in the same rounds and of the same bands as in the web game.
+- **The winner of a game** is shown over the results: their tank, or the emblem of the team, in a halo.
+
+  ![Trees and wrecks at sunset, an aurora, new snow in a crater and the winner of a game](pictures/land.jpg)
+
+What is the same as in the web game is checked against `land.json`, which a test of the web game writes (`client/components/godotLand.test.ts`): `npx vitest --run client/components/godotLand.test.ts -u` after a change there, and then `land_test.gd`.
+
+What is left out of it: casting to a TV, on purpose. A computer can be connected to the TV, and the web game can cast.
 
 ### The rules
 
@@ -119,6 +129,7 @@ godot --headless --path godot --script slice_test.gd -- --part=game
 godot --headless --path godot --script slice_test.gd -- --part=turns
 godot --headless --path godot --script slice_test.gd -- --part=lessons                 # the tutorial and What's new
 godot --headless --path godot --script dust_test.gd                                # how each weapon goes off
+godot --headless --path godot --script land_test.gd                                # against land.json, the trees and the wrecks
 node godot/online_test.mjs <the Godot binary>                                      # starts a server of its own, hotseat too
 godot --headless --path godot --script rain_test.gd                                # against rainbow.json
 godot --headless --path godot --script controls_test.gd
