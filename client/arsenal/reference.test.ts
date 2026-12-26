@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ACCESSORIES } from "../../shared/accessories";
 import { ITEMS } from "../../shared/economy";
-import { FieldState, MAX_ENERGY } from "../../shared/protocol";
+import { FieldState, MAX_ENERGY, TankState } from "../../shared/protocol";
 import { changeTerrain } from "../../shared/sim/terrain";
 import { WEAPONS } from "../../shared/weapons";
 import { playScene, sceneOf } from "./demo";
@@ -125,6 +125,28 @@ describe("the scenes of the items", () => {
     return { dug, fell: fell.size };
   }
 
+  /** Plays the scene of an item to its end, and tells how far its tank drove and how much energy the Target lost. */
+  async function playTanks(id: string) {
+    vi.useFakeTimers();
+    let done = false;
+    let first: TankState[] = [];
+    let last: TankState[] = [];
+    const demo = playScene(sceneOf(id)!, () => (done = true));
+    demo.api.subscribe((message) => {
+      if (message.type === "field") first = last = message.field.tanks;
+      if (message.type === "terrain") last = message.tanks;
+    });
+    demo.start();
+    for (let time = 0; time < 60000 && !done; time += 100) await vi.advanceTimersByTimeAsync(100);
+    demo.close();
+    // The tanks are in the order they joined: the one that shows the item, and the Target
+    const change = (index: number, of: (tank: TankState) => number) => {
+      const [before, after] = [first, last].map((tanks) => tanks[index]);
+      return of(after) - of(before);
+    };
+    return { drove: Math.abs(change(0, (tank) => tank.x)), lost: -change(1, (tank) => tank.energy) };
+  }
+
   /** How many pixels of dirt there are in a land: each column has the top and the bottom of each piece of its dirt. */
   const dirtIn = (terrain: FieldState["terrain"]) =>
     terrain.reduce((sum, column) => column.reduce((all, y, index) => all + (index % 2 === 0 ? -y : y), sum), 0);
@@ -155,6 +177,23 @@ describe("the scenes of the items", () => {
     const { dug, fell } = await playDirt(id);
     // In pixels of the field. On the tank a digger does nothing, and a sandhog only blows a small hole
     expect(dug).toBeGreaterThan(4000);
+    expect(fell).toBeGreaterThan(100);
+  });
+
+  it("hits the target with the beam of the Laser", async () => {
+    const { lost } = await playTanks("laser");
+    expect(lost).toBeGreaterThan(0);
+  });
+
+  it("drives a good way with Fuel Tanks", async () => {
+    const { drove } = await playTanks("fuel");
+    // In pixels of the field: a slope that is too steep stops the tank after a couple of them
+    expect(drove).toBeGreaterThan(60);
+  });
+
+  it("brings down hanging dirt with the Earth Disrupter", async () => {
+    // Dirt hangs in this scene until the Disrupter goes off, so all that falls is its doing
+    const { fell } = await playDirt("earth-disrupter");
     expect(fell).toBeGreaterThan(100);
   });
 });
