@@ -71,9 +71,10 @@ func _ready() -> void:
 	blasts.visible = false
 	marks.field = self
 	projectiles.field = self
+	dust.field = self
 	projectiles.visible = false
 	traces.show_behind_parent = true
-	for each in [traces, projectiles, blasts, beams, weather, marks, sounds]:
+	for each in [traces, dust, projectiles, blasts, beams, weather, marks, sounds]:
 		add_child(each)
 	# The tanks are painted in dull colours, so the names tell whose they are
 	name_light = 0.35
@@ -355,9 +356,11 @@ func change(changes: Array, now: Array, parachutes: Array) -> void:
 		body.change(changes, terrain)
 
 
-func explode(at: Vector2, radius: float, weapon: String, part: int) -> void:
-	super.explode(at, radius, weapon, part)
+func _blast(at: Vector2, radius: float, weapon: String, part: int, last: bool) -> void:
+	super._blast(at, radius, weapon, part, last)
 	var flat: Node2D = blasts.get_child(-1)
+	if not flat.burning:
+		return
 	var blast := BlastScript.new()
 	blast.setup(flat, place(at))
 	space.add_child(blast)
@@ -439,6 +442,8 @@ func _shade() -> void:
 	shades.clear()
 	shade_dark.clear()
 	for blast in blasts.get_children():
+		if not blast.burning:
+			continue
 		var t: float = clampf(blast.age / blast.life, 0.0, 1.0)
 		# It grows and goes as in fireball.gdshader, and as long as it burns it lights the ground instead
 		var large: float = blast.radius * (1.0 - exp(-blast.age * 9.0 / maxf(1.0, blast.life * 0.5)))

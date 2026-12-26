@@ -37,6 +37,8 @@ godot --path godot
 - **Flight sounds** in the settings is the tone of the original that follows how high or how fast a shot is. It is off at first.
 - **A small rain cloud** comes in some rounds on a day sky, and some of them bring a **rainbow**: in the same rounds and at the same times as in the web game (`rain.gd`). In those rounds the sun is behind the viewer and is not seen.
 
+- **Each weapon goes off in its own way** (`explosion.gd`, `dust.gd` and `plasma.gd`), by what the server tells and nothing more. As in the web game, a charge blows its wedge, a ball of dirt splashes, a digger raises dust when the dirt over its tunnels falls in, an Earth Disrupter sends a pulse through the ground, a Plasma Blast is a cloud of violet gas, and a tank can go up in sparks. The weapons of fire burn alike in the web game but for the nukes and the Funky Bomb: here each has a fire of its own, which is our own look, such as the white-hot warheads of a MIRV and the red and black ones of a Death's Head. How large they are and what they do is not changed.
+
 What is left out of it: the tutorial, the page What's new, returning to a hotseat game after another start of the program, and casting to a TV.
 
 ### The rules
@@ -110,6 +112,7 @@ godot --headless --path godot --import                                          
 godot --headless --path godot --script slice_test.gd -- --part=round
 godot --headless --path godot --script slice_test.gd -- --part=game
 godot --headless --path godot --script slice_test.gd -- --part=turns
+godot --headless --path godot --script dust_test.gd                                # how each weapon goes off
 node godot/online_test.mjs <the Godot binary>                                      # starts a server of its own, hotseat too
 godot --headless --path godot --script rain_test.gd                                # against rainbow.json
 godot --headless --path godot --script controls_test.gd
@@ -250,6 +253,6 @@ godot --path godot -- --server=ws://localhost:4198 --watch=aaaaaa
 
 ## What is missing
 
-The explosions differ by kind (fire, nukes, plasma, the colours of a Funky Bomb, dust), not by each weapon. The settings of a game can not be changed on the screen of a server: a hotseat game has the usual ones there, and the chosen ones when it is started from the menu.
+The settings of a game can not be changed on the screen of a server: a hotseat game has the usual ones there, and the chosen ones when it is started from the menu.
 
 `PROTOCOL_VERSION` in `main.gd` is a copy. When the protocol of the game goes on, this screen says that the versions differ until it is brought up to date.
