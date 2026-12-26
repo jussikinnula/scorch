@@ -1,5 +1,7 @@
 import React, { useId } from "react";
 
+import { OUTLINE, type LogoKind } from "./logoOutline";
+
 /**
  * The logo of the game (issue 217): its name as forged steel that is still hot. The upper half is bevelled steel
  * with the marks of battle, the lower edge glows from orange to white-hot and drips, and the letters have a
@@ -15,9 +17,6 @@ import React, { useId } from "react";
  * below are read off that layout.
  */
 
-/** What is drawn: the whole name, or the mark of the icons, its first letter on a plate. */
-export type LogoKind = "word" | "mark";
-
 interface ArtProps {
   kind: LogoKind;
   small: boolean;
@@ -28,15 +27,6 @@ interface ArtProps {
   /** The same as a reference to it, e.g. for fill or filter. */
   url: (name: string) => string;
 }
-
-/**
- * The outlines of the letters: "SCORCH" with 14 units between the letters, set around x 607, and "S" alone around
- * x 128. They are the glyphs of Black Ops One as the font file has them, scaled to 220 units.
- */
-const OUTLINE: Record<LogoKind, string> = {
-  word: "M191.6 200L191.6 146.6L129.9 146.6L101.4 118L101.4 85.9L129.9 57.5L146.1 57.5L146.1 108L211.6 108L239.2 136.6L239.2 171.5L210.7 200ZM191.6 97.4L191.6 83.1L153.6 83.1L153.6 57.5L210.6 57.5L235.3 82.3L235.3 97.4ZM125.3 200L101.4 171.5L101.4 157.2L148.8 157.2L148.8 174.2L184.1 174.2L184.1 200ZM302.1 200L273.5 171.5L273.5 85.9L302.1 57.5L321 57.5L321 200ZM360.1 114.6L360.1 85.9L328.5 85.9L328.5 57.5L379.1 57.5L407.6 85.9L407.6 114.6ZM328.5 200L328.5 171.5L360.1 171.5L360.1 150.7L407.6 150.7L407.6 171.5L379.1 200ZM515.1 200L515.1 171L533.3 171L533.3 86.3L515.1 86.3L515.1 57.5L552 57.5L580.8 85.9L580.8 171.5L552 200ZM471.1 200L442.2 171.5L442.2 85.9L471.1 57.5L507.6 57.5L507.6 86.3L489.8 86.3L489.8 171L507.6 171L507.6 200ZM671.7 157.2L671.7 129.6L707.3 129.6L707.3 85.9L671.7 85.9L671.7 57.5L725.9 57.5L754.5 85.9L754.5 128.7L732.4 150.8L759.3 200L708.6 200L688.4 157.2ZM616.7 200L616.7 57.5L664.1 57.5L664.1 200ZM817.2 200L788.6 171.5L788.6 85.9L817.2 57.5L836.1 57.5L836.1 200ZM875.2 114.6L875.2 85.9L843.6 85.9L843.6 57.5L894.2 57.5L922.6 85.9L922.6 114.6ZM843.6 200L843.6 171.5L875.2 171.5L875.2 150.7L922.6 150.7L922.6 171.5L894.2 200ZM1049 200L1049 142.1L1013.8 142.1L1013.8 113.5L1048.7 113.5L1048.7 57.5L1096.6 57.5L1096.6 200ZM958.8 200L958.8 57.5L1006.3 57.5L1006.3 200Z",
-  mark: "M149.3 200L149.3 146.6L87.7 146.6L59.1 118L59.1 85.9L87.7 57.5L103.8 57.5L103.8 108L169.3 108L196.9 136.6L196.9 171.5L168.4 200ZM149.3 97.4L149.3 83.1L111.3 83.1L111.3 57.5L168.3 57.5L193 82.3L193 97.4ZM83 200L59.1 171.5L59.1 157.2L106.6 157.2L106.6 174.2L141.8 174.2L141.8 200Z"
-};
 
 /** The letters themselves: the name, or its first letter for the mark. */
 function Glyph({ kind, ...rest }: { kind: LogoKind } & React.SVGProps<SVGPathElement>) {

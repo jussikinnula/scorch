@@ -1,6 +1,0 @@
-# Everything of the site may be read. The views of the game are in the hash of the address, so the pages of
-# text beside it are what there is to read: the sitemap lists them.
-User-agent: *
-Allow: /
-
-Sitemap: https://scorch.mobile/sitemap.xml

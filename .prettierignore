@@ -1,5 +1,7 @@
 dev-dist
+dist-web
 dist
+dist-web
 coverage
 .claude
 # Written by tests for the screen in Godot (client/components/qrFixtures.test.ts and funkyArcFixtures.test.ts, client/sound/godotWeapons.test.ts, client/arsenal/godotArsenal.test.ts)

@@ -5,8 +5,6 @@
  *   the mark of client/components/LogoArt.tsx
  *                                        -> apple-touch-icon.png (180x180), and icon-192.png and icon-512.png of
  *                                           the web app manifest
- *   the logo over client/assets/front.jpg
- *                                        -> preview.jpg (1200x630), the picture that a shared link shows
  *
  * and the logo as pictures of its own in docs/logo, for where the game is told of outside it (an ad network, a
  * store page, a press kit), on a transparent background:
@@ -22,7 +20,7 @@
  *
  * from the root of the repository (npx fetches esbuild when it is not there).
  *
- * Run it again after the logo, the favicon or the front page picture has changed, and commit the pictures.
+ * Run it again after the logo or the favicon has changed, and commit the pictures.
  */
 import { mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -37,21 +35,8 @@ const ROOT = process.cwd();
 const PUBLIC = resolve(ROOT, "client/public");
 const LOGOS = resolve(ROOT, "docs/logo");
 
-const dataUrl = (file: string, type: string) =>
-  `data:${type};base64,${readFileSync(resolve(ROOT, file)).toString("base64")}`;
-
 const page = (body: string, style = "") =>
   `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:transparent}svg{display:block}${style}</style></head><body>${body}</body></html>`;
-
-/** The picture of a shared link: the front page as it is, its picture under the same darkening, the name and a line. */
-const PREVIEW = page(
-  `<div class="preview">${renderToStaticMarkup(<LogoArt />)}<p>An artillery game between friends</p></div>`,
-  `@font-face{font-family:"Oxanium";font-weight:700;src:url(${dataUrl("client/assets/fonts/oxanium-700.woff2", "font/woff2")})}
-  .preview{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:104px;width:1200px;height:630px;
-    background:linear-gradient(rgba(16,16,24,.3),rgba(16,16,24,.8)),url(${dataUrl("client/assets/front.jpg", "image/jpeg")}) center/cover}
-  .preview svg{width:940px}
-  .preview p{margin:0;color:#fff;font:700 50px "Oxanium";letter-spacing:.02em;text-shadow:0 3px 0 #000,0 0 24px #000}`
-);
 
 /**
  * The logo for a white page. The glow around the letters shows as a smudge on white, so it is left out, and the
@@ -113,7 +98,6 @@ async function main() {
   ] as const) {
     await shoot(sized(renderToStaticMarkup(<LogoArt kind="mark" plain bleed />), size), size, size, file);
   }
-  await shoot(PREVIEW, 1200, 630, "preview.jpg");
   mkdirSync(LOGOS, { recursive: true });
   const onWhite = logoOnWhite();
   for (const [width, outline] of [

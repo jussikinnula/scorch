@@ -1,5 +1,11 @@
 /// <reference types="vite/client" />
 
+/** A page of text of the site as HTML, read by client/pages/plugin.ts. */
+declare module "*.md?text" {
+  const page: import("./pages/plugin").TextSource;
+  export default page;
+}
+
 /** The address of the backend given in the build (API_URL), empty if there is none. */
 declare const __API_URL__: string;
 
