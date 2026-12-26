@@ -4,6 +4,7 @@ import { ITEMS } from "../../shared/economy";
 import { findWeapon } from "../../shared/weapons";
 import { FINE_ICONS } from "../fineIcons";
 import { ICON_HEIGHT, ICON_WIDTH, iconRuns, ICONS } from "../icons";
+import { sceneOf } from "./demo";
 import { ENTRIES, groupOf } from "./entries";
 import { factsOf, reachOf } from "./facts";
 
@@ -55,6 +56,7 @@ it("tells the weapons and the accessories to the game in Godot", async () => {
   const lines = ITEMS.map((item) => {
     const weapon = findWeapon(item.id);
     const { summary, use, compare } = ENTRIES[item.id];
+    const scene = sceneOf(item.id);
     const told = {
       name: item.name,
       group: groupOf(item.id)?.title,
@@ -63,7 +65,9 @@ it("tells the weapons and the accessories to the game in Godot", async () => {
       facts: factsOf(item),
       reach: (weapon && reachOf(weapon)) ?? 0,
       use,
-      compare
+      compare,
+      // Which tank has the item in its scene (ItemDemo.tsx)
+      scene: scene ? (scene.buy?.them?.includes(item.id) ? "them" : "you") : undefined
     };
     return `  ${JSON.stringify(item.id)}: ${JSON.stringify(told)}`;
   });

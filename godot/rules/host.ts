@@ -12,6 +12,7 @@ import {
   ServerMessage
 } from "../../shared/protocol";
 import { WEAPONS } from "../../shared/weapons";
+import { Demo, playScene, sceneOf } from "../../client/arsenal/demo";
 import { AimRequest, chooseAim, COMPUTER_KINDS, ComputerChoice, KIND_NAMES } from "../../client/solo/aim";
 import { Assignment, ComputerOptions, Control, createSoloMatch } from "../../client/solo/match";
 import { restoreSoloSetup, soloDefaults } from "../../client/solo/setup";
@@ -62,6 +63,8 @@ export type HostMessage =
   | { type: "rules:shop"; pages: { heading: string; rows: ShopRow[] }[] }
   /** What plays each tank, for Reassign Players: at the start of a game, and after each change. */
   | { type: "rules:tanks"; tanks: Assignment[] }
+  /** What the field of a scene of the reference is told (client/arsenal/demo.ts), with the number it was asked for by. */
+  | { type: "rules:scene"; run: number; message: ServerMessage }
   /** How many times the usual pace the round goes at from now on (Fast Computers). */
   | { type: "rules:pace"; pace: number }
   | { type: "rules:problem"; text: string };
@@ -129,6 +132,7 @@ export function createHost(send: (message: HostMessage) => void) {
   let self = 0;
   let counts: Record<string, number> = {};
   let pace = 1;
+  let demo: Demo | null = null;
 
   const tellShop = () => {
     if (state?.phase !== "shop") return;
@@ -148,6 +152,25 @@ export function createHost(send: (message: HostMessage) => void) {
     state = null;
     counts = {};
     pace = 1;
+  };
+
+  const endScene = () => {
+    demo?.close();
+    demo = null;
+  };
+
+  /** Plays the scene of an item again and again until another is asked for, or none. It is a game beside the match. */
+  const playItem = ({ id, run }: Record<string, unknown>) => {
+    endScene();
+    const scene = typeof id === "string" ? sceneOf(id) : null;
+    if (!scene) return;
+    const play = () => {
+      endScene();
+      demo = playScene(scene, play);
+      demo.api.subscribe((message) => send({ type: "rules:scene", run: Number(run), message }));
+      demo.start();
+    };
+    play();
   };
 
   /** What the shop needs of a message of the game, played here or on a server. */
@@ -217,6 +240,7 @@ export function createHost(send: (message: HostMessage) => void) {
       if (message.type === "rules:start") start(message);
       else if (message.type === "rules:end") close();
       else if (message.type === "rules:assign") assign(message);
+      else if (message.type === "rules:scene") playItem(message);
       // An online game is played on a server, whose messages the game passes on for the rows of the shop
       else if (message.type === "rules:follow") follow(message.message as ServerMessage);
       // The clock of the rules stands still, as with the pause of the web game
@@ -225,6 +249,9 @@ export function createHost(send: (message: HostMessage) => void) {
       else if (isClientMessage(message)) match?.api.send(message);
       else send({ type: "rules:problem", text: `Not a message of the protocol: ${String(message.type)}` });
     },
-    close
+    close() {
+      endScene();
+      close();
+    }
   };
 }

@@ -35,6 +35,8 @@ var online := false
 var offline := false
 ## Whether the game is only watched: there is the menu, and nothing to play with.
 var watches := false
+## Whether this is the big screen of a hotseat game: only watched too, but its menu has what is the host's.
+var hosts := false
 ## Whether the rules have told the aim of the tank: before it nothing can be changed.
 var aim_told := false
 var angle := 90
@@ -150,8 +152,9 @@ func _make_bar() -> void:
 
 
 ## A new game, or one to watch: nothing of the last one is left.
-func start(told: Dictionary, only_watches := false) -> void:
+func start(told: Dictionary, only_watches := false, is_host := false) -> void:
 	hello = told
+	hosts = is_host
 	watches = only_watches
 	if watches:
 		self_id = -1
@@ -477,6 +480,7 @@ func close() -> void:
 	var focused := get_viewport().gui_get_focus_owner()
 	if focused != null and is_ancestor_of(focused):
 		focused.release_focus()
+	shop.listen(true)
 
 
 func is_open() -> bool:
@@ -484,10 +488,11 @@ func is_open() -> bool:
 
 
 func _open(kind: String) -> void:
-	if room.is_empty() or (not kind in ["menu", "leave", "mute", "reassign"] and room.phase != "playing"):
+	if room.is_empty() or (not kind in ["menu", "leave", "end", "mute", "reassign"] and room.phase != "playing"):
 		return
 	var opens := kind != sheet_kind
 	sheet_kind = kind
+	shop.listen(false)
 	pausing.emit(kind in PAUSE)
 	listed = _listed()
 	sheet.visible = true
@@ -497,7 +502,7 @@ func _open(kind: String) -> void:
 		if focused != null:
 			focused.release_focus()
 	Look.remake(sheet_list, {"menu": _menu, "weapon": _weapon_list, "inventory": _inventory, "retreat": _retreat, "massKill": _mass_kill,
-		"leave": _leave, "mute": _mute, "reassign": _reassign, "say": _say}[kind])
+		"leave": _leave, "end": _end, "mute": _mute, "reassign": _reassign, "say": _say}[kind])
 
 
 func _head(text: String) -> void:
@@ -520,8 +525,13 @@ func _menu() -> void:
 	sheet_list.add_child(Look.label("The others play on while this is open." if online or watches else "The game is paused.", 18, Look.SOFT))
 	_row("Continue", close)
 	if watches:
+		if hosts and room.phase == "playing":
+			_row("Mass kill", _open.bind("massKill"))
 		Settings.rows(sheet_list, _open.bind("menu"))
-		_row("Stop watching", func(): close(); left.emit())
+		if hosts:
+			_row("End the game", _open.bind("end"), true, "end")
+		else:
+			_row("Stop watching", func(): close(); left.emit())
 		return
 	if room.phase == "playing":
 		_row("Retreat from the round", _open.bind("retreat"), can_use() and room.defense == null)
@@ -557,6 +567,10 @@ func _mass_kill() -> void:
 
 func _leave() -> void:
 	_ask("Leave the game?", "Your tank is taken off the field, and you cannot come back to this game.", "Leave", "Stay", func(): close(); left.emit())
+
+
+func _end() -> void:
+	_ask("End the game?", "The game cannot go on without its big screen, and is closed for everyone a while after it is gone.", "End it", "Go on", func(): close(); left.emit())
 
 
 ## Who plays each tank from now on. Unlike in the web game nothing changes before the list is taken: on the way from one
@@ -728,7 +742,7 @@ func _process(delta: float) -> void:
 		shop.show_player(_me(), room, seconds)
 	elif room.phase != "shop":
 		shop.forget()
-	if room.phase != "playing" and sheet_kind not in ["", "menu", "leave", "mute", "reassign"]:
+	if room.phase != "playing" and sheet_kind not in ["", "menu", "leave", "end", "mute", "reassign"]:
 		close()
 	field.marks.target = target if can_aim() else null
 	_show_bar()

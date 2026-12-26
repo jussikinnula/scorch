@@ -1,8 +1,8 @@
 class_name Menu
 extends Control
 ## The pages outside a game: the main menu, the settings of a new single player game and the settings of this computer.
-## The words are those of the web game (client/views/homeMenu.ts, Solo.tsx, Online.tsx, NewGame.tsx, Play.tsx and
-## components/LobbySettings.tsx).
+## The words are those of the web game (client/views/homeMenu.ts, Solo.tsx, HotseatSetup.tsx, Online.tsx, NewGame.tsx,
+## Play.tsx, Reference.tsx and components/LobbySettings.tsx and SetupPresets.tsx).
 
 signal started(setup: Dictionary)
 ## In the online games: a message for the server, and what is done with the seat: "return" to it, or "leave" it.
@@ -12,6 +12,10 @@ signal seated(does: String)
 signal muting(id: int)
 
 const MAX_OPPONENTS := 9
+const MAX_PRESETS := 20
+const MAX_PRESET_NAME := 30
+## The pages that set up a game, each with a setup of its own, and by what name the last one is kept.
+const SETUPS := {"solo": "", "new": "last", "hotseat": "hotseat"}
 
 var page := "home"
 var hello := {}
@@ -19,11 +23,15 @@ var hello := {}
 ## tank, and the tank of the player.
 var setup: Dictionary:
 	get:
-		return setups["new" if page == "new" else "solo"]
+		return setups[page if SETUPS.has(page) else "solo"]
 	set(to):
 		setups["solo"] = to
-## That of single player and that of a new online game, which has no computers.
-var setups := {"solo": {}, "new": {}}
+## That of single player and those of a new online game and a hotseat game, which have no computers. Each knows the name
+## of the preset it was taken from, or nothing.
+var setups := {"solo": {}, "new": {}, "hotseat": {}}
+## What is asked about the presets: "save" or "rename" with the name that is written, or "delete", or nothing.
+var asking := {}
+var preset_problem := ""
 ## What the page of the online games shows: the public games, whether the server is there, and the seat to return to.
 var games = null
 var connected := false
@@ -84,6 +92,8 @@ func _ready() -> void:
 
 func open(at: String) -> void:
 	page = at
+	asking = {}
+	preset_problem = ""
 	visible = true
 	make()
 
@@ -91,23 +101,33 @@ func open(at: String) -> void:
 ## The rules have told what there is to choose.
 func know(told: Dictionary) -> void:
 	hello = told
-	setup = {"settings": told.settings.duplicate(), "kinds": told.kinds.duplicate(), "computers": told.computers.duplicate(),
-		"teams": told.teams.duplicate(), "tank": told.tankNames[0][0]}
-	setups["new"] = {"settings": told.online.duplicate(), "computers": told.computers.duplicate(), "tank": told.tankNames[0][0], "public": false}
 	player_name = Settings.kept("name", "Player")
-	_restore(setups["solo"], Settings.last_game())
-	_restore(setups["new"], Settings.kept("last", {}))
+	for each in SETUPS:
+		setups[each] = _usual(each)
+		_restore(setups[each], Settings.last_game() if each == "solo" else Settings.kept(SETUPS[each], {}))
 	# What could not be chosen before is the first now
 	get_viewport().gui_release_focus()
 	make()
 
 
+## The setup of a page as it is at first.
+func _usual(of: String) -> Dictionary:
+	var made := {"settings": hello.settings if of == "solo" else hello.online, "computers": hello.computers, "tank": hello.tankNames[0][0], "preset": ""}
+	if of == "solo":
+		made.merge({"kinds": hello.kinds, "teams": hello.teams})
+	elif of == "new":
+		made.public = false
+	return made.duplicate(true)
+
+
 func make() -> void:
-	name_of_game.add_theme_font_size_override("font_size", {"home": 130, "settings": 64}.get(page, 34))
+	name_of_game.add_theme_font_size_override("font_size", {"home": 84, "settings": 64}.get(page, 34))
 	list.custom_minimum_size.x = 640 if page in ["home", "settings"] else 860
+	list.add_theme_constant_override("separation", 7 if page == "home" else 10)
 	var down := scroll.scroll_vertical if is_instance_valid(scroll) else 0
-	Look.remake(list, {"home": _home, "solo": _solo, "settings": _settings, "online": _online, "new": _solo, "lobby": _lobby}[page])
-	if page in ["solo", "new"]:
+	Look.remake(list, {"home": _home, "solo": _solo, "settings": _settings, "online": _online, "new": _solo, "hotseat": _solo, "lobby": _lobby,
+		"weapons": _weapons}[page])
+	if SETUPS.has(page):
 		# The list is as long as before only when it has been laid out
 		await get_tree().process_frame
 		if is_instance_valid(scroll):
@@ -120,7 +140,9 @@ func _home() -> void:
 		told.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		list.add_child(told)
 	_entry("Single player", "Play against computer-controlled tanks on this device.", open.bind("solo"), hello.is_empty())
+	_entry("Hotseat game", "One big screen for everyone, with phones as the controllers.", open.bind("hotseat"), hello.is_empty())
 	_entry("Online games", "Play against others, each on a device of their own.", open.bind("online"), hello.is_empty())
+	_entry("Weapons", "Every weapon and accessory, and what it does.", open.bind("weapons"))
 	_entry("Settings", "Sound and screen of this computer.", open.bind("settings"))
 	_entry("Quit", "", get_tree().quit)
 
@@ -154,9 +176,10 @@ func _solo() -> void:
 			tab.add_theme_stylebox_override("normal", theme.get_stylebox("pressed", "Button"))
 			tab.add_theme_color_override("font_color", Look.GOLD)
 		tabs.add_child(tab)
+	_presets()
 	list.add_child(tabs)
 	scroll = ScrollContainer.new()
-	scroll.custom_minimum_size.y = 420
+	scroll.custom_minimum_size.y = 370
 	scroll.follow_focus = true
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var inside := MarginContainer.new()
@@ -179,18 +202,23 @@ func _solo() -> void:
 		list.add_child(Look.label(why, 17, Color("ff9a8a")))
 	if page == "new":
 		_tell_line("The settings cannot be changed after the game has been created.")
+	if page == "hotseat":
+		_tell_line("The QR code for joining is shown when the game is opened. The settings stay as they are chosen here."
+			if connected else "Connecting to the server…")
 	var below := HBoxContainer.new()
 	below.add_theme_constant_override("separation", 14)
-	var start := Look.button("Start single player" if page == "solo" else "Start an online game", _start)
+	var start := Look.button({"solo": "Start single player", "new": "Start an online game", "hotseat": "Open the game"}[page], _start)
 	start.name = "start"
-	start.disabled = why != "" or (page == "new" and not connected)
+	start.disabled = why != "" or (page != "solo" and not connected)
 	start.size_flags_horizontal = SIZE_EXPAND_FILL
 	start.add_theme_font_size_override("font_size", 24)
-	for each in [Look.button("Back", open.bind("home" if page == "solo" else "online")), Look.button("Defaults", _defaults), start]:
+	var usual := Look.button("Defaults", _defaults)
+	usual.name = "Defaults"
+	for each in [Look.button("Back", open.bind("online" if page == "new" else "home")), usual, start]:
 		below.add_child(each)
 	list.add_child(below)
 	# Enter starts at once with the settings as they are
-	if get_viewport().gui_get_focus_owner() == null and not start.disabled:
+	if get_viewport().gui_get_focus_owner() == null and not start.disabled and asking.is_empty():
 		start.grab_focus.call_deferred()
 
 
@@ -199,13 +227,16 @@ func _players(rows: Container) -> void:
 	var in_teams: bool = setup.settings.teams != "none"
 	var tanks: Array = hello.tankNames
 	var tank := tanks.find_custom(func(each): return each[0] == setup.tank)
-	rows.add_child(Look.stepper("Your tank", tanks[tank][1], _set_tank.bind(tank - 1), _set_tank.bind(tank + 1)))
-	if setup.tank == "bunker":
-		rows.add_child(Look.label("A bunker is dug in: it will not be able to move.", 17, Look.SOFT))
+	# In a hotseat game each chooses a tank on the phone
+	if page != "hotseat":
+		rows.add_child(Look.stepper("Your tank", tanks[tank][1], _set_tank.bind(tank - 1), _set_tank.bind(tank + 1)))
+		if setup.tank == "bunker":
+			rows.add_child(Look.label("A bunker is dug in: it will not be able to move.", 17, Look.SOFT))
 	if page == "new":
 		var anyone: bool = setup.public
 		rows.add_child(Look.stepper("Who can join", "Anyone" if anyone else "Those with the code", _set_public.bind(false), _set_public.bind(true), anyone, not anyone))
 		rows.add_child(Look.label("Anyone can find this game in Online games." if anyone else "This game is private and can be joined with its code.", 17, Look.SOFT))
+	if page != "solo":
 		var most := int(setup.settings.maxPlayers)
 		rows.add_child(Look.stepper("Players at most", str(most), _choose.bind("maxPlayers", most - 1), _choose.bind("maxPlayers", most + 1), most > 2, most < MAX_OPPONENTS + 1))
 		return
@@ -295,6 +326,11 @@ func uneven() -> String:
 
 
 func _start() -> void:
+	if page == "hotseat":
+		Settings.keep_this("hotseat", setup.duplicate(true))
+		_tell("")
+		asked.emit({"type": "create", "mode": "hotseat"})
+		return
 	if page == "new":
 		Settings.keep_this("last", setup.duplicate(true))
 		_tell("")
@@ -307,17 +343,167 @@ func _start() -> void:
 
 
 func _defaults() -> void:
-	if page == "new":
-		Settings.keep_this("last", {})
-	else:
+	asking = {}
+	preset_problem = ""
+	if page == "solo":
 		Settings.keep_game({})
-	know(hello)
+	else:
+		Settings.keep_this(SETUPS[page], {})
+	setups[page] = _usual(page)
+	make()
+
+
+# The presets: setups that are kept by a name, the same in every way to play (client/setups.ts)
+
+static func _all_presets() -> Array:
+	return Settings.kept("presets", []).filter(func(each): return each is Dictionary and each.get("name") is String and each.get("settings") is Dictionary)
+
+
+static func _preset_at(presets: Array, by_name: String) -> int:
+	return presets.find_custom(func(each): return each.name.to_lower() == by_name.to_lower())
+
+
+## What a preset keeps of the setup of the page: no tank, and who plays only in single player.
+func _kept_parts() -> Dictionary:
+	var kept := {"settings": setup.settings}
+	if page == "solo":
+		kept.merge({"kinds": setup.kinds, "computers": setup.computers, "teams": setup.teams})
+	return kept.duplicate(true)
+
+
+## Whether the page is still as the preset it was taken from. What has gone through a file has other kinds of numbers.
+func _as_preset(preset: Dictionary) -> bool:
+	var mine := _kept_parts()
+	var fresh := _usual(page)
+	_restore(fresh, preset)
+	for each in mine:
+		if JSON.parse_string(JSON.stringify(mine[each])) != JSON.parse_string(JSON.stringify(fresh[each])):
+			return false
+	return true
+
+
+func _presets() -> void:
+	var presets := _all_presets()
+	var now := _preset_at(presets, setup.preset) if setup.preset != "" else -1
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	list.add_child(row)
+	if asking.is_empty():
+		var told: String = "None" if now < 0 else presets[now].name + ("" if _as_preset(presets[now]) else " (changed)")
+		var chosen := Look.stepper("Preset", told, _take_preset.bind(now - 1), _take_preset.bind(now + 1), now >= 0, now < presets.size() - 1)
+		chosen.size_flags_horizontal = SIZE_EXPAND_FILL
+		chosen.get_child(2).custom_minimum_size.x = 260
+		chosen.get_child(2).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		row.add_child(chosen)
+		for each in [["Save", "save"], ["Rename", "rename"], ["Delete", "delete"]]:
+			if now < 0 and each[1] != "save":
+				continue
+			var does := Look.button(each[0], _ask_preset.bind(each[1], "" if now < 0 else presets[now].name))
+			does.name = each[1] + " preset"
+			row.add_child(does)
+	else:
+		if asking.kind == "delete":
+			var question := Look.label("Delete the preset %s?" % asking.name)
+			question.size_flags_horizontal = SIZE_EXPAND_FILL
+			question.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			row.add_child(question)
+		else:
+			var written := Look.field(asking.name, "Name of the preset", MAX_PRESET_NAME, func(text: String): asking.name = text)
+			written.name = "preset name"
+			written.text_submitted.connect(func(_text): _answer_preset())
+			row.add_child(written)
+			written.grab_focus.call_deferred()
+		var yes := Look.button({"save": "Save", "rename": "Rename", "delete": "Delete"}[asking.kind], _answer_preset)
+		yes.name = "yes preset"
+		row.add_child(yes)
+		var no := Look.button("Cancel", _drop_question)
+		no.name = "no preset"
+		row.add_child(no)
+		if asking.kind == "delete":
+			no.grab_focus.call_deferred()
+	if preset_problem != "":
+		list.add_child(Look.label(preset_problem, 17, Color("ff9a8a")))
+
+
+## Puts a preset on the page, where it can still be changed. What it does not tell stays: the tank and who can join.
+func _take_preset(at: int) -> void:
+	preset_problem = ""
+	if at < 0:
+		setup.preset = ""
+		make()
+		return
+	var preset: Dictionary = _all_presets()[at]
+	var fresh := _usual(page)
+	_restore(fresh, preset)
+	for each in ["tank", "public"]:
+		if setup.has(each):
+			fresh[each] = setup[each]
+	fresh.preset = preset.name
+	setups[page] = fresh
+	make()
+
+
+func _ask_preset(kind: String, text: String) -> void:
+	preset_problem = ""
+	asking = {"kind": kind, "name": text}
+	make()
+
+
+func _drop_question() -> void:
+	asking = {}
+	preset_problem = ""
+	make()
+	Look.focus(_named_button("save preset"))
+
+
+func _answer_preset() -> void:
+	var presets := _all_presets()
+	var named: String = asking.name.strip_edges().strip_escapes()
+	var old := _preset_at(presets, named)
+	var now := _preset_at(presets, setup.preset)
+	preset_problem = ""
+	if named == "":
+		preset_problem = "A preset needs a name."
+	elif asking.kind == "delete":
+		presets.remove_at(now)
+		named = ""
+	elif asking.kind == "rename" and old >= 0 and old != now:
+		preset_problem = "Another preset has that name already."
+	elif asking.kind == "rename":
+		presets[now].name = named
+	elif old >= 0:
+		# One of single player that is saved over from another way to play keeps its opponents
+		presets[old].merge(_kept_parts(), true)
+		presets[old].name = named
+	elif presets.size() >= MAX_PRESETS:
+		preset_problem = "There are %d presets already: delete one first." % MAX_PRESETS
+	else:
+		presets.append({"name": named}.merged(_kept_parts()))
+	if preset_problem != "":
+		make()
+		return
+	Settings.keep_this("presets", presets)
+	var was: String = setup.preset
+	if asking.kind != "save":
+		# The other pages know it by its name too
+		for each in setups.values():
+			if each.preset.to_lower() == was.to_lower():
+				each.preset = named
+	setup.preset = named
+	asking = {}
+	make()
+	Look.focus(_named_button("save preset"))
+
+
+func _named_button(id: String) -> Control:
+	return list.find_child(id, true, false)
 
 
 ## The last game is set up in the same way again. What is not among the choices any more is as at first.
 func _restore(setup: Dictionary, last: Dictionary) -> void:
 	if last.is_empty():
 		return
+	setup.preset = str(last.get("preset", ""))
 	for row in pages.reduce(func(all, each): return all + each.rows, []):
 		var key: String = row.get("setting", row.get("computers", ""))
 		var part := "settings" if row.has("setting") else "computers"
@@ -331,6 +517,7 @@ func _restore(setup: Dictionary, last: Dictionary) -> void:
 		setup.tank = last.tank
 	if setup.has("public"):
 		setup.public = last.get("public") == true
+	if not setup.has("kinds"):
 		return
 	for i in setup.kinds.size():
 		if i < last.get("kinds", []).size() and _kind_at(last.kinds[i]) >= 0:
@@ -376,13 +563,12 @@ func _set_tank(at: int) -> void:
 
 ## The pages are turned as those of the shop.
 func _input(event: InputEvent) -> void:
-	if not visible or not page in ["solo", "new"]:
+	if not visible or not SETUPS.has(page):
 		return
-	var by := 0
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_TAB, KEY_BACKTAB]:
-		by = -1 if event.shift_pressed else 1
-	elif event is InputEventJoypadButton and event.pressed:
-		by = {JOY_BUTTON_LEFT_SHOULDER: -1, JOY_BUTTON_RIGHT_SHOULDER: 1}.get(event.button_index, 0)
+	if not asking.is_empty() and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		return _drop_question()
+	var by := Look.page_by(event)
 	if by != 0:
 		get_viewport().set_input_as_handled()
 		turn_to(shown + by)
@@ -393,6 +579,56 @@ func _unhandled_input(event: InputEvent) -> void:
 	if visible and not page in ["home", "lobby"] and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		open("online" if page == "new" else "home")
+
+
+# The weapons and the accessories
+
+## All of them in the groups of the reference, and what is told of the chosen one over them.
+func _weapons() -> void:
+	list.add_child(Look.label("Weapons and accessories", 30))
+	var all := ScrollContainer.new()
+	all.custom_minimum_size.y = 480
+	all.follow_focus = true
+	all.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var inside := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		inside.add_theme_constant_override("margin_" + side, 6)
+	inside.size_flags_horizontal = SIZE_EXPAND_FILL
+	all.add_child(inside)
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 8)
+	inside.add_child(rows)
+	var about := Entry.new("Back to the weapons", true)
+	about.custom_minimum_size.y = 540
+	var back := Look.button("Back", open.bind("home"))
+	var tell_of := func(id: String) -> void:
+		all.visible = false
+		back.visible = false
+		about.tell(id)
+	about.left.connect(func(id: String):
+		about.close()
+		all.visible = true
+		back.visible = true
+		Look.focus(rows.find_child("about " + id, true, false)))
+	var groups := {}
+	for id in Arsenal.items:
+		groups.get_or_add(Arsenal.items[id].group, []).append(id)
+	for group in groups:
+		rows.add_child(Look.label(group, 20, Look.BLUE))
+		var grid := GridContainer.new()
+		grid.columns = 4
+		rows.add_child(grid)
+		for id in groups[group]:
+			var each := Look.button(Arsenal.items[id].name, tell_of.bind(id))
+			each.name = "about " + id
+			each.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			each.size_flags_horizontal = SIZE_EXPAND_FILL
+			each.custom_minimum_size.x = 200
+			Arsenal.put(each, id)
+			grid.add_child(each)
+			about.ids.append(id)
+	for each in [all, about, back]:
+		list.add_child(each)
 
 
 # The online games

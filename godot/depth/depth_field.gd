@@ -263,7 +263,7 @@ func start(field: Dictionary) -> void:
 		paint.set_shader_parameter("dark", Color(ground[1]))
 		for color in ["top", "middle", "low"]:
 			paint.set_shader_parameter(color, Color(palette[color]))
-		for name_of in ["clouds", "stars", "sun_size"]:
+		for name_of in ["clouds", "stars", "sun_size", "sun_glow"]:
 			paint.set_shader_parameter(name_of, sky.material.get_shader_parameter(name_of))
 
 	# The sun is behind the field, to the side of most of it, and higher than it looks so that it reaches the ground
@@ -292,6 +292,10 @@ func start(field: Dictionary) -> void:
 	_show_body()
 	_frame()
 	_warm()
+
+
+func _skies() -> Array:
+	return [backdrop.material_override]
 
 
 ## A cloth over the slices, see caster.gdshader: its corners are told only by which column and which slice they are.

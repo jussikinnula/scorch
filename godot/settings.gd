@@ -5,7 +5,10 @@ class_name Settings
 const FILE := "user://settings.cfg"
 const VOLUMES := {"quiet": ["Quiet", -6.0], "desktop": ["Desktop", 0.0], "tv": ["TV", 10.0], "loud": ["Loud", 15.0]}
 
-static var values := {"volume": "desktop", "music": true, "effects": true, "full_screen": false, "depth": true}
+## The flight sounds of the original: none, or a tone that follows how high or how fast a shot is (client/sound/sound.ts).
+const FLIGHTS := ["off", "height", "speed"]
+
+static var values := {"volume": "desktop", "music": true, "effects": true, "flight": "off", "full_screen": false, "depth": true}
 ## Whether this computer can show the field with depth.
 static var can_depth := true
 
@@ -19,7 +22,7 @@ static func restore() -> void:
 	if keep and file.load(FILE) == OK:
 		for each in values:
 			var kept = file.get_value("settings", each, values[each])
-			if typeof(kept) == typeof(values[each]) and (each != "volume" or VOLUMES.has(kept)):
+			if typeof(kept) == typeof(values[each]) and (each != "volume" or VOLUMES.has(kept)) and (each != "flight" or FLIGHTS.has(kept)):
 				values[each] = kept
 	# Asked for on the command line, with --fullscreen
 	if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN:
@@ -28,6 +31,14 @@ static func restore() -> void:
 		if AudioServer.get_bus_index(bus) < 0:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
+	if AudioServer.get_bus_index("Flight") < 0:
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(AudioServer.bus_count - 1, "Flight")
+		# One of the effects, so it is as loud as they are
+		AudioServer.set_bus_send(AudioServer.bus_count - 1, "Effects")
+		var dull := AudioEffectLowPassFilter.new()
+		dull.cutoff_hz = 2400.0
+		AudioServer.add_bus_effect(AudioServer.bus_count - 1, dull)
 	# The louder volumes are not cut off at the top
 	if AudioServer.get_bus_effect_count(0) == 0:
 		AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
@@ -111,6 +122,11 @@ static func rows(list: Container, again: Callable) -> void:
 		var switch := Look.button("%s %s" % [each[1], "on" if on else "off"], set_to.bind(each[0], not on))
 		switch.name = each[0]
 		list.add_child(switch)
+	var flight: String = values.flight
+	var tone := Look.button("Flight sounds off" if flight == "off" else "Flight sounds: " + flight,
+		set_to.bind("flight", FLIGHTS[(FLIGHTS.find(flight) + 1) % FLIGHTS.size()]))
+	tone.name = "flight"
+	list.add_child(tone)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	var text := Look.label("Volume")
