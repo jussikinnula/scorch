@@ -12,6 +12,12 @@ Every change that is merged has a version of its own, so the version in the corn
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.158.5 – 2026-12-26
+
+### Fixed
+
+- The scenes of the diggers and the sandhogs in the reference of the weapons show their tunnels and the dirt that falls.
+
 ## 0.158.4 – 2026-12-25
 
 ### Changed
