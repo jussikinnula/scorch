@@ -160,7 +160,7 @@ p {
   gap: 1.5rem;
   padding: 0.6rem var(--edge);
   border-bottom: 1px solid var(--rim);
-  background: rgb(13 11 16 / 0.93);
+  background: var(--night);
 }
 .top__name {
   flex: none;
@@ -184,16 +184,15 @@ p {
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 1.6rem;
-  overflow-x: auto;
-  scrollbar-width: none;
+  flex-wrap: wrap;
+  gap: 0 clamp(1rem, 1.9vw, 1.6rem);
 }
 .top__pages a {
   /* The same room over the capitals as under them, so that they stand on one middle line with the logo and Play */
   padding: 0.6rem 0;
   color: var(--text);
   font:
-    600 1.3rem/1 "Barlow Condensed",
+    600 clamp(1.15rem, 1.7vw, 1.3rem) / 1 "Barlow Condensed",
     "Oxanium",
     sans-serif;
   letter-spacing: 0.045em;
@@ -667,16 +666,28 @@ time {
 
 .groups {
   position: sticky;
-  top: 3.6rem;
+  top: 3.3rem;
   z-index: 5;
   display: flex;
+  flex-wrap: wrap;
   max-width: none !important;
-  gap: 1.3rem;
-  padding: 0.7rem 0;
+  gap: 0 1.25rem;
+  padding: 0.45rem 0;
   border-bottom: 1px solid var(--rim);
   background: var(--night);
-  overflow-x: auto;
+}
+.groups a {
+  padding: 0.35rem 0;
+  font:
+    600 1.2rem/1.1 "Barlow Condensed",
+    "Oxanium",
+    sans-serif;
+  letter-spacing: 0.02em;
+  text-decoration: none;
   white-space: nowrap;
+}
+.groups a:hover {
+  text-decoration: underline;
 }
 .group,
 .release {
@@ -817,7 +828,12 @@ time {
   color: #cbb5a6;
 }
 
-@media (max-width: 48rem) {
+@media (max-width: 62rem) {
+  /* All the links are seen at once, on more rows than there is room for over the text as it is read */
+  .top,
+  .groups {
+    position: static;
+  }
   .top {
     flex-wrap: wrap;
     gap: 0.4rem 1rem;
@@ -829,12 +845,20 @@ time {
     order: 3;
     flex: 1 0 100%;
   }
-  .groups {
-    top: 5.4rem;
+  .top__pages {
+    column-gap: 1.4rem;
   }
   :root {
-    scroll-padding-top: 7rem;
+    scroll-padding-top: 0;
   }
+  .group,
+  .release,
+  .item {
+    scroll-margin-top: 1rem;
+  }
+}
+
+@media (max-width: 48rem) {
   /* On a phone the picture is over the text: the tank and the cloud first, then the name and the buttons */
   .hero {
     min-height: 0;
@@ -871,7 +895,7 @@ time {
     margin-left: -0.4rem;
   }
   .hero__stop {
-    top: 6rem;
+    top: 8.2rem;
     bottom: auto;
   }
   .buttons .button--large {
@@ -895,5 +919,12 @@ time {
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
+  }
+}
+
+/* The narrowest phones, where the links at the top are on three rows */
+@media (max-width: 22.5rem) {
+  .hero__stop {
+    top: 10.4rem;
   }
 }
