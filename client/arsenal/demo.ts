@@ -47,6 +47,11 @@ export type Step =
        * rolls down to it: for a roller.
        */
       uphill?: boolean;
+      /**
+       * How far in front of the other tank it is aimed at the ground, in pixels of the field, instead of at the tank:
+       * for a weapon that digs, which does so only from the ground.
+       */
+      before?: number;
       guidance?: string;
       contact?: boolean;
     }
@@ -95,11 +100,13 @@ export function sceneOf(id: string): Scene | null {
         return { steps: [shot("missile"), shot(id, { angle: 90, power: 300 })], settings: { suspendDirt: 100 } };
       case "roller":
         return { steps: [shot(id, { uphill: true })] };
-      case "riot":
-      case "dirt":
       case "digger":
+        // On a tank it fizzles, and from the side of a steep slope the one head of a Baby Digger soon comes out into
+        // the air: here it comes down on a gentler one, and digs under the tank
+        return { steps: [shot(id, { angle: 65, before: 60 })], seed: 10 };
       case "sandhog":
-        return { steps: [shot(id)] };
+        // On a tank it goes off as one charge, with no tunnels
+        return { steps: [shot(id, { angle: 65, before: 50 })] };
       default:
         return { steps: [shot(id)] };
     }
@@ -295,6 +302,15 @@ export function playScene(scene: Scene, onDone: () => void): Demo {
 
   const tankOf = (actor: Actor) => field?.tanks.find((tank) => tank.id === ids.get(actor));
 
+  /** What a shot is to hit: the other tank, or the ground near it. */
+  function targetOf(step: Extract<Step, { fire: string }>, self: TankState, other: TankState) {
+    if (!field) return other;
+    if (step.uphill) return slopeAbove(field, other);
+    if (step.before === undefined) return other;
+    const x = Math.round(other.x + (other.x >= self.x ? -step.before : step.before));
+    return { x, y: groundAt(field.terrain, x, field.height) };
+  }
+
   /** Where a tank aims at the other, and with what power. */
   function aimFor(step: Extract<Step, { fire: string }>, self: TankState, other: TankState) {
     const right = other.x >= self.x;
@@ -307,7 +323,7 @@ export function playScene(scene: Scene, onDone: () => void): Demo {
     const lift = step.angle ?? ARC;
     const angle = right ? lift : 180 - lift;
     if (step.power !== undefined) return { angle, power: step.power };
-    const target = step.uphill && field ? slopeAbove(field, other) : other;
+    const target = targetOf(step, self, other);
     const hits = field ? ballisticPower(field, { ...self, angle }, target) : null;
     return { angle, power: Math.round((hits ?? 500) * (step.off ?? 1)) };
   }
