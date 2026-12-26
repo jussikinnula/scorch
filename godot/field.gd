@@ -84,6 +84,9 @@ var blasts := Node2D.new()
 var dust := Dust.new()
 var air := Polygon2D.new()
 var lens := ColorRect.new()
+## Whether the sun of this round shines past the hills, and which quality of the settings this field is shown in.
+var sunny := false
+var quality := ""
 var traces := Traces.new()
 var beams := Beams.new()
 var weather := Weather.new()
@@ -216,7 +219,7 @@ func start(field: Dictionary) -> void:
 	weather.start(scenery, corners)
 	weather.high = size.y
 	# A rainbow is opposite the sun, which is then behind the one who looks
-	var sunny := not kind in ["storm", "cavern", "black"] and weather.showers.is_empty()
+	sunny = not kind in ["storm", "cavern", "black"] and weather.showers.is_empty()
 	sky.material.set_shader_parameter("sun_size", 26.0 if sunny else 0.0)
 	sky.material.set_shader_parameter("sun_glow", 1.0 if weather.showers.is_empty() else 0.0)
 	_tell_shower()
@@ -231,7 +234,7 @@ func start(field: Dictionary) -> void:
 	dirt.material.set_shader_parameter("light", Color(ground[0]))
 	dirt.material.set_shader_parameter("dark", Color(ground[1]))
 	lens.material.set_shader_parameter("sun", sun / size)
-	lens.material.set_shader_parameter("rays", 0.55 if sunny else 0.0)
+	_tell_rays()
 	soil.start(terrain, scenery, _soiled())
 	trees.start(scenery, terrain, tanks)
 	wrecks.start(int(scenery.get("seed", 0)))
@@ -440,6 +443,8 @@ func _process(delta: float) -> void:
 		_let_fall(tank, delta)
 	_let_dirt_fall(delta)
 	_let_burn(delta)
+	if quality != Settings.values.quality:
+		_look_as(Settings.values.quality)
 	shake = maxf(0.0, shake - delta * (4.0 + shake * 2.5))
 	position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * minf(shake, MARGIN * 0.6)
 	_light()
@@ -450,6 +455,16 @@ func _process(delta: float) -> void:
 
 func shot_at(shot: Dictionary) -> Vector2:
 	return shot.from.lerp(shot.to, minf(1.0, shots_age / SHOTS_INTERVAL))
+
+
+## The quality of the settings has changed. The flat field has only the rays of the sun to leave out.
+func _look_as(now: String) -> void:
+	quality = now
+	_tell_rays()
+
+
+func _tell_rays() -> void:
+	lens.material.set_shader_parameter("rays", 0.55 if sunny and quality != "low" else 0.0)
 
 
 ## What burns and what lies on the land goes on.

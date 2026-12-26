@@ -13,7 +13,7 @@ const RESTARTS := 5
 const SITE := "https://scorch.mobile"
 
 var socket := WebSocketPeer.new()
-var options := {"server": "ws://localhost:4101", "watch": "", "players": "", "picture": "", "after": "5", "frames": "", "page": "", "sound": "1", "hotseat": "", "solo": "", "field": "", "api": ""}
+var options := {"server": "ws://localhost:4101", "watch": "", "players": "", "picture": "", "after": "5", "frames": "", "page": "", "sound": "1", "hotseat": "", "solo": "", "field": "", "quality": "", "api": ""}
 var room := {}
 var code := ""
 var problem := ""
@@ -104,6 +104,8 @@ func _ready() -> void:
 	Settings.can_depth = RenderingServer.get_current_rendering_method() != "gl_compatibility"
 	if options.field != "" or not native:
 		Settings.values.depth = options.field == "depth"
+	if Settings.QUALITIES.has(options.quality):
+		Settings.values.quality = options.quality
 	_look_at_field()
 	# The engine has Enter and the space bar for this, but no button of a controller
 	for each in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:

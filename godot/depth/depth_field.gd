@@ -25,6 +25,15 @@ const LIGHTS := {
 	"storm": [1.1, 0.8, 0.55, 0.008], "cavern": [0.0, 1.9, 1.1, 0.002], "black": [1.8, 1.3, 0.9, 0.0]
 }
 
+## What each quality of the settings gives: the share of the pixels of the picture each way that what is in 3D is drawn
+## with, how its edges are smoothed, whether corners are darker, whether there is haze, and how fine the shadows are, or 0
+## for none. The words, the bar and the smoke are always as sharp as the screen.
+const QUALITIES := {
+	"high": {"scale": 1.0, "smooth": Viewport.MSAA_4X, "ssao": true, "fog": true, "shadows": 4096},
+	"medium": {"scale": 0.75, "smooth": Viewport.MSAA_2X, "ssao": false, "fog": false, "shadows": 2048},
+	"low": {"scale": 0.5, "smooth": Viewport.MSAA_DISABLED, "ssao": false, "fog": false, "shadows": 0}
+}
+
 var eye := EYE
 ## What of the engine is left out, to see what it costs: fog, ssao, smooth, shadows, glow.
 var without := PackedStringArray()
@@ -98,7 +107,7 @@ func _ready() -> void:
 	# What is in 3D does not hear that the field is not shown, and would be drawn behind the menu
 	visibility_changed.connect(_show_space)
 	_show_space()
-	_smooth()
+	_look_as(Settings.values.quality)
 
 
 ## What it asks of the window: it is asked again each time the field comes back into it.
@@ -109,11 +118,28 @@ func _enter_tree() -> void:
 
 
 func _smooth() -> void:
+	var given: Dictionary = QUALITIES[quality]
+	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if given.scale < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
+	get_viewport().scaling_3d_scale = given.scale
 	if "smooth" in without:
 		return
-	get_viewport().msaa_3d = Viewport.MSAA_4X
+	get_viewport().msaa_3d = given.smooth
 	# The edges of the dirt are found by its shader, where only this smooths them
 	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA
+
+
+func _look_as(now: String) -> void:
+	super._look_as(now)
+	_smooth()
+	var given: Dictionary = QUALITIES[quality]
+	environment.volumetric_fog_enabled = given.fog and not "fog" in without
+	environment.ssao_enabled = given.ssao and not "ssao" in without
+	environment.glow_enabled = not "glow" in without
+	var shadows: bool = given.shadows > 0 and not "shadows" in without
+	sunlight.shadow_enabled = shadows
+	lamps[0].shadow_enabled = shadows
+	if shadows:
+		RenderingServer.directional_shadow_atlas_set_size(given.shadows, true)
 
 
 func _show_space() -> void:
@@ -126,6 +152,7 @@ func _exit_tree() -> void:
 		body.stop()
 	BlastScript.kept.clear()
 	get_viewport().disable_3d = false
+	get_viewport().scaling_3d_scale = 1.0
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 
@@ -149,7 +176,6 @@ func _build() -> void:
 	backdrop.mesh = QuadMesh.new()
 	pane.mesh = QuadMesh.new()
 
-	sunlight.shadow_enabled = true
 	sunlight.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sunlight.directional_shadow_max_distance = 30.0
 	sunlight.shadow_bias = 0.03
@@ -167,8 +193,7 @@ func _build() -> void:
 		var light := OmniLight3D.new()
 		light.visible = false
 		light.omni_attenuation = 1.1
-		# The strongest one casts shadows
-		light.shadow_enabled = i == 0
+		# Only the strongest one casts shadows, see _look_as
 		light.shadow_bias = 0.06
 		light.shadow_blur = 1.5
 		light.light_size = 0.12
@@ -185,19 +210,16 @@ func _build() -> void:
 	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
 	environment.tonemap_white = 5.0
 	environment.tonemap_exposure = 1.15
-	environment.glow_enabled = true
 	environment.glow_intensity = 0.55
 	environment.glow_bloom = 0.02
 	environment.glow_hdr_threshold = 1.3
 	environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	for level in [1, 3, 5]:
 		environment.set_glow_level(level, 1.0)
-	environment.ssao_enabled = true
 	environment.ssao_radius = 0.35
 	environment.ssao_intensity = 2.2
 	environment.ssao_light_affect = 0.25
 	# The haze between the field and the hills, and around the fires
-	environment.volumetric_fog_enabled = true
 	environment.volumetric_fog_density = 0.012
 	environment.volumetric_fog_length = 32.0
 	environment.volumetric_fog_anisotropy = 0.55
@@ -206,16 +228,6 @@ func _build() -> void:
 	var world := WorldEnvironment.new()
 	world.environment = environment
 	space.add_child(world)
-	if "fog" in without:
-		environment.volumetric_fog_enabled = false
-	if "ssao" in without:
-		environment.ssao_enabled = false
-	if "glow" in without:
-		environment.glow_enabled = false
-	if "shadows" in without:
-		sunlight.shadow_enabled = false
-		lamps[0].shadow_enabled = false
-	RenderingServer.directional_shadow_atlas_set_size(4096, true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM)
 	RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM)
 

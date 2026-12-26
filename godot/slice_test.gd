@@ -93,6 +93,11 @@ func _round() -> void:
 	for i in 2:
 		await _click(_button("flight"))
 	_check(Settings.values.flight == "height", "or the height, after they were off")
+	for each in ["medium", "low", "high"]:
+		await _click(_button("quality"))
+		await _until(func(): return main.field.quality == each, "the graphics are " + each, 2)
+		var deep := main.field as DepthField
+		_check(deep == null or (root.scaling_3d_scale == DepthField.QUALITIES[each].scale and deep.sunlight.shadow_enabled == (each != "low")), "and the field is drawn so")
 	await _click(_button("volume quiet"))
 	_check(is_equal_approx(AudioServer.get_bus_volume_db(0), -6.0), "the volume is chosen")
 	_check(not AudioServer.is_bus_mute(0), "and a volume turns the sound on")
