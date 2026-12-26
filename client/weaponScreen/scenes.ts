@@ -56,11 +56,6 @@ const OWN: Record<string, Partial<Scene>> = {
   "dirt-charge": { stage: near(rolling) },
   // It runs downhill, and fills the hollow that the tank is in
   "liquid-dirt": { stage: apart(hollow) },
-  // The tunnels of a Digger stay open where dirt hangs, and there is a lot of them to bring down
-  "earth-disrupter": {
-    steps: [fire("digger", { angle: 65, before: 60 }), fire("earth-disrupter", { angle: 90, power: 300 })],
-    seed: 10
-  },
   // In the reference it is among four tanks
   "plasma-blast": { stage: near(rolling), tanks: 2 },
   // On this land the straight beam goes through the other tank, which two batteries leave standing
