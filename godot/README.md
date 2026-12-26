@@ -40,7 +40,7 @@ godot --path godot
 
   ![The missions, a miss, the mark to drive to and a mission that is done](pictures/tutorial.jpg)
 
-- **What's new** shows the releases of `CHANGELOG.md`, which are packed with the rules: `node godot/rules.mjs` after a change.
+- **What's new** shows the releases of this game, [CHANGELOG.md](CHANGELOG.md), which are packed with the rules: `node godot/rules.mjs` after a change.
 - **Flight sounds** in the settings is the tone of the original that follows how high or how fast a shot is. It is off at first.
 - **A small rain cloud** comes in some rounds on a day sky, and some of them bring a **rainbow**: in the same rounds and at the same times as in the web game (`rain.gd`). In those rounds the sun is behind the viewer and is not seen.
 

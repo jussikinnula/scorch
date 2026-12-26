@@ -14,7 +14,7 @@ import {
 } from "../../shared/protocol";
 import { fieldSize } from "../../shared/sim/field";
 import { WEAPONS } from "../../shared/weapons";
-import { Release, RELEASES, VERSION } from "../../client/changelog";
+import { Release } from "../../client/releases";
 import { Demo, playScene, sceneOf } from "../../client/arsenal/demo";
 import { AimRequest, chooseAim, COMPUTER_KINDS, ComputerChoice, KIND_NAMES } from "../../client/solo/aim";
 import { Assignment, ComputerOptions, Control, createSoloMatch } from "../../client/solo/match";
@@ -24,6 +24,7 @@ import { createJudge } from "../../client/tutorial/judge";
 import { createMissionMatch } from "../../client/tutorial/match";
 import { Mission, missionSettings, MISSIONS, spotOf } from "../../client/tutorial/missions";
 import { progressText, wonText } from "../../client/tutorial/texts";
+import { RELEASES, VERSION } from "./releases";
 
 /**
  * The rules of single player for the native game (issue 529): the same client/solo/match.ts, and so the same

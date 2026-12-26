@@ -1,3 +1,4 @@
+import { RELEASES, VERSION } from "../../godot/rules/releases";
 import { readFileSync } from "node:fs";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,7 +8,6 @@ import { ACCESSORIES } from "../../shared/accessories";
 import { defaultSettings, isRoomSettings, RoomSettings, RoomState } from "../../shared/protocol";
 import { TEAM_LIST } from "../../shared/teams";
 import { WEAPONS } from "../../shared/weapons";
-import { RELEASES, VERSION } from "../changelog";
 import { MISSIONS, spotOf } from "../tutorial/missions";
 import { defaultSoloSetup, soloDefaults } from "./setup";
 

@@ -10,7 +10,8 @@ const PATIENCE := 4.0
 ## How many times the rules are started again by themselves.
 const RESTARTS := 5
 ## Where the players of a watched game join.
-const SITE := "https://scorch.mobile"
+## Where the web game is, in which the others join.
+const SITE := "https://scorch.mobile/play"
 
 var socket := WebSocketPeer.new()
 var options := {"server": "ws://localhost:4101", "watch": "", "players": "", "picture": "", "after": "5", "frames": "", "page": "", "sound": "1", "hotseat": "", "solo": "", "field": "", "quality": "", "api": ""}

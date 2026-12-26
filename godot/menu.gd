@@ -705,6 +705,11 @@ func _put(text: String, size: int, color: Color) -> void:
 	news.pop()
 
 
+## The address of the web game that joins a game.
+static func link_to(code: String) -> String:
+	return "%s/#/join/%s" % [load("res://main.gd").SITE, code]
+
+
 func know_news(told: Array) -> void:
 	releases = told
 	if visible and page == "news":
@@ -935,7 +940,7 @@ func _lobby() -> void:
 	names.add_child(Look.label(Online.shown_code(room_code), 44, Look.GOLD))
 	names.add_child(Look.label("This game is also listed under Online games." if room.public else "Only those who have the code can join.", 17, Look.SOFT))
 	top.add_child(names)
-	var copy := Look.button("Copy the link", func(): DisplayServer.clipboard_set("https://scorch.mobile/#/join/" + room_code); _tell("The link was copied."))
+	var copy := Look.button("Copy the link", func(): DisplayServer.clipboard_set(link_to(room_code)); _tell("The link was copied."))
 	copy.name = "copy"
 	copy.size_flags_vertical = SIZE_SHRINK_CENTER
 	top.add_child(copy)

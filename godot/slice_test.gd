@@ -205,6 +205,7 @@ func _scene(id: String) -> void:
 ## The tutorial: missions done with the keys and a controller, their ends, and what is kept of them. And what is new.
 func _lessons() -> void:
 	var menu: Menu = main.menu
+	_check(Menu.link_to("abcdef") == "https://scorch.mobile/play/#/join/abcdef", "a link leads to where the web game is")
 	await _click(_button("What's new"))
 	await _until(func(): return not menu.releases.is_empty(), "the changes are told", 5)
 	await _wait(0.2)
