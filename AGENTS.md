@@ -75,7 +75,13 @@ Every new version of the web game builds and releases the application for Window
 
 ### The packages for Windows and Mac
 
-A pull request does not build them by itself. When it, or a bundle, changes `desktop/` or `.github/workflows/release-desktop.yml`, start the build once by hand before the merge, when the branch is otherwise ready: `gh workflow run release-desktop.yml --ref <branch>`. It must pass, as after the merge the same build makes the release.
+A pull request does not build them by itself, and the CI is not asked to when a computer at hand can do it. The packages of a release are always made by the CI, from `main`. Nothing is released when that build fails, so what is tried before the merge depends on what the pull request, or the bundle, changes:
+
+- **`desktop/`**: make the package on your own computer, when the branch is otherwise ready, and start the application from `desktop/out`. The commands are in "The application for Windows and Mac" in `README.md`.
+- **Something of the Mac alone** (its part of `desktop/builder.mjs`, for example): the same on a Mac. Without one, start the build of the CI by hand.
+- **`.github/workflows/release-desktop.yml`**: only the CI can try it. Start the build once by hand, when the branch is otherwise ready: `gh workflow run release-desktop.yml --ref <branch>`. It must pass.
+
+Say in the description of the pull request what was tried, and on which system.
 
 ## Versions and the changelogs
 

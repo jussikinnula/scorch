@@ -173,9 +173,9 @@ npm --prefix desktop ci
 npm --prefix desktop start
 ```
 
-`npm --prefix desktop run package -- --win` (or `-- --mac`, on a Mac) makes the packages into `desktop/out`.
+With the frontend built in the same way, `npm --prefix desktop run package -- --win` (or `-- --mac`, on a Mac) makes the packages into `desktop/out`, not signed. This is how a change to `desktop/` is tried before it is merged.
 
-`.github/workflows/release-desktop.yml` makes a release from every merge to `main` that raises the version of the web game (`package.json`). When several merges wait for their turn, only the newest is released. A pull request does not make packages: start the workflow by hand for its branch (`gh workflow run release-desktop.yml --ref <branch>`), and they are in the artifacts of the run, not signed. The Mac application is signed and notarized with these secrets of the repository, and nothing is released without them:
+`.github/workflows/release-desktop.yml` makes a release from every merge to `main` that raises the version of the web game (`package.json`). When several merges wait for their turn, only the newest is released. A pull request does not make packages. To try a change to the workflow itself, or to the Mac application without a Mac, start the workflow by hand for the branch (`gh workflow run release-desktop.yml --ref <branch>`): the packages are in the artifacts of the run, not signed. The Mac application is signed and notarized with these secrets of the repository, and nothing is released without them:
 
 - `MAC_CERTIFICATE`: a Developer ID Application certificate with its key, exported from Keychain Access as a `.p12` file, in base64 (`base64 -i certificate.p12 | pbcopy`)
 - `MAC_CERTIFICATE_PASSWORD`: the password that was given to the file
