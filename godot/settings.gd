@@ -120,7 +120,7 @@ static func _apply() -> void:
 
 
 ## The rows of the settings, on the page of the settings and in the System menu of a round.
-static func rows(list: Container, again: Callable) -> void:
+static func rows(list: Container, again: Callable, help: Callable) -> void:
 	var set_to := func(setting: String, value: Variant) -> void:
 		change(setting, value)
 		again.call()
@@ -146,7 +146,14 @@ static func rows(list: Container, again: Callable) -> void:
 	var tone := Look.button("Flight sounds off" if flight == "off" else "Flight sounds: " + flight,
 		set_to.bind("flight", FLIGHTS[(FLIGHTS.find(flight) + 1) % FLIGHTS.size()]))
 	tone.name = "flight"
-	list.add_child(tone)
+	var keys := Look.button("Keys and controller", help)
+	keys.name = "keys"
+	var last_two := HBoxContainer.new()
+	last_two.add_theme_constant_override("separation", 10)
+	for each in [tone, keys]:
+		each.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		last_two.add_child(each)
+	list.add_child(last_two)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	var text := Look.label("Volume")

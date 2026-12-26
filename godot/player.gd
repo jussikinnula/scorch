@@ -14,7 +14,7 @@ signal muting(id: int)
 signal learning(what: String)
 
 ## The lists that the game waits for: the menu and what it asks, but not the weapons and the accessories of a round.
-const PAUSE := ["menu", "retreat", "massKill", "leave", "reassign"]
+const PAUSE := ["menu", "retreat", "massKill", "leave", "reassign", "help"]
 
 const AIM_INTERVAL := 0.05
 const AFTER_DONE := 0.5
@@ -500,7 +500,7 @@ func is_open() -> bool:
 
 
 func _open(kind: String) -> void:
-	if room.is_empty() or (not kind in ["menu", "leave", "end", "mute", "reassign", "mission"] and room.phase != "playing"):
+	if room.is_empty() or (not kind in ["menu", "leave", "end", "mute", "reassign", "mission", "help"] and room.phase != "playing"):
 		return
 	var opens := kind != sheet_kind
 	sheet_kind = kind
@@ -513,7 +513,7 @@ func _open(kind: String) -> void:
 		var focused := get_viewport().gui_get_focus_owner()
 		if focused != null:
 			focused.release_focus()
-	Look.remake(sheet_list, {"menu": _menu, "weapon": _weapon_list, "inventory": _inventory, "retreat": _retreat, "massKill": _mass_kill,
+	Look.remake(sheet_list, {"menu": _menu, "help": _help, "weapon": _weapon_list, "inventory": _inventory, "retreat": _retreat, "massKill": _mass_kill,
 		"leave": _leave, "end": _end, "mute": _mute, "reassign": _reassign, "say": _say, "mission": _mission}[kind])
 
 
@@ -539,7 +539,7 @@ func _menu() -> void:
 	if watches:
 		if hosts and room.phase == "playing":
 			_row("Mass kill", _open.bind("massKill"))
-		Settings.rows(sheet_list, _open.bind("menu"))
+		Settings.rows(sheet_list, _open.bind("menu"), _open.bind("help"))
 		if hosts:
 			_row("End the game", _open.bind("end"), true, "end")
 		else:
@@ -548,7 +548,7 @@ func _menu() -> void:
 	if not mission.is_empty():
 		_row("Restart the mission", _learn.bind("again"))
 		_row("All missions", _learn.bind("missions"))
-		Settings.rows(sheet_list, _open.bind("menu"))
+		Settings.rows(sheet_list, _open.bind("menu"), _open.bind("help"))
 		return
 	if room.phase == "playing":
 		_row("Retreat from the round", _open.bind("retreat"), can_use() and room.defense == null)
@@ -558,8 +558,14 @@ func _menu() -> void:
 		_row("Mute players", _open.bind("mute"))
 	else:
 		_row("Reassign players", func(): wishes = {}; _open("reassign"))
-	Settings.rows(sheet_list, _open.bind("menu"))
+	Settings.rows(sheet_list, _open.bind("menu"), _open.bind("help"))
 	_row("Leave the game", _open.bind("leave"))
+
+
+## What the keys do, from the menu and back to it.
+func _help() -> void:
+	sheet_list.add_child(Help.new())
+	_row("Back", _open.bind("menu"))
 
 
 ## How a mission ended, and what comes after it.
@@ -872,6 +878,8 @@ func _input(event: InputEvent) -> void:
 			_read_pads()
 			if sheet_kind == "mission":
 				_learn("missions")
+			elif sheet_kind == "help":
+				_open("menu")
 			else:
 				close()
 		return

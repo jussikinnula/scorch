@@ -98,6 +98,11 @@ func _round() -> void:
 		await _until(func(): return main.field.quality == each, "the graphics are " + each, 2)
 		var deep := main.field as DepthField
 		_check(deep == null or (root.scaling_3d_scale == DepthField.QUALITIES[each].scale and deep.sunlight.shadow_enabled == (each != "low")), "and the field is drawn so")
+	await _click(_button("keys"))
+	await _picture("keys")
+	_check(main.menu.page == "help" and _on_screen(main.menu.list.get_parent()) and _on_screen(_button("Back")), "the page of the keys fits on the screen")
+	await _key(KEY_ESCAPE)
+	_check(main.menu.page == "settings", "and Escape goes back to the settings")
 	await _click(_button("volume quiet"))
 	_check(is_equal_approx(AudioServer.get_bus_volume_db(0), -6.0), "the volume is chosen")
 	_check(not AudioServer.is_bus_mute(0), "and a volume turns the sound on")
@@ -251,6 +256,11 @@ func _lessons() -> void:
 	_check(main.player.count("fuel") < 100, "the stick drives the tank")
 	await _key(KEY_F1)
 	_check(_button_or_null("Mass kill") == null, "the menu is that of a mission")
+	await _click(_button("keys"))
+	_check(main.player.sheet_kind == "help" and main.paused and _on_screen(main.player.sheet), "the keys are told in a round too, which waits")
+	await _picture("keys-round")
+	await _key(KEY_ESCAPE)
+	_check(main.player.sheet_kind == "menu" and main.paused, "and Escape goes back to the menu")
 	await _picture("mission-menu")
 	await _click(_button("Restart the mission"))
 	await _begins("fuel")
@@ -974,6 +984,10 @@ func _is_gold(id: String) -> bool:
 
 func _my_turn() -> void:
 	await _until(func(): return main.player.can_use() or main.player.energy <= 0 or not main.result.is_empty(), "the turn comes", 25)
+
+
+func _on_screen(control: Control) -> bool:
+	return Rect2(0, 0, 1280, 720).encloses(control.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, control.size))
 
 
 func _button_or_null(id: String) -> Button:

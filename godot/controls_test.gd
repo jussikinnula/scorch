@@ -3,6 +3,7 @@ extends SceneTree
 ## godot --headless --path godot --script controls_test.gd
 
 const ControlsScript := preload("res://controls.gd")
+const HelpScript := preload("res://help.gd")
 ## The numbers of the buttons and the axes in the browser, for those of the engine.
 const BUTTONS := {JOY_BUTTON_A: 0, JOY_BUTTON_B: 1, JOY_BUTTON_X: 2, JOY_BUTTON_Y: 3, JOY_BUTTON_LEFT_SHOULDER: 4,
 	JOY_BUTTON_RIGHT_SHOULDER: 5, JOY_BUTTON_BACK: 8, JOY_BUTTON_START: 9, JOY_BUTTON_DPAD_UP: 12, JOY_BUTTON_DPAD_DOWN: 13,
@@ -35,6 +36,32 @@ func _init() -> void:
 		if told != look.presses:
 			failed += 1
 			printerr("At %d ms: '%s' and not '%s'" % [look.at, told, look.presses])
+	# The page of the keys tells of every key that does something, and of no other
+	var told_of: Array = []
+	for each in HelpScript.KEYS:
+		told_of.append_array(each[1])
+	for each in examples.keys:
+		if not each.shift and not each.moving:
+			checked += 1
+			if told_of.has(each.key) != (each.action != null):
+				failed += 1
+				printerr("The help is wrong of the key ", each.key)
+	checked += 1
+	if HelpScript.PAD.size() != examples.help.size():
+		failed += 1
+		printerr("The help has not the same controls as that of the web game")
+	for i in mini(HelpScript.PAD.size(), examples.help.size()):
+		var web: Dictionary = examples.help[i]
+		var ours: Array = HelpScript.PAD[i]
+		checked += 1
+		var same: bool = ours[0] == web.buttons and web.what.get_slice("; ", 0).to_lower() == ours[1].to_lower()
+		# What it does in a menu is the same too, but for the right stick, which does nothing there
+		same = same and (ours[0] == ["right stick"] or web.what.to_lower() == (ours[1] + ("" if ours[2] == "" else "; " + ours[2])).to_lower())
+		for kind in HelpScript.NAMES:
+			same = same and ours[0].filter(func(button): return not HelpScript.STICKS.has(button)).map(func(button): return HelpScript.NAMES[kind][button]) == web[kind]
+		if not same:
+			failed += 1
+			printerr("The help is wrong of ", web)
 	print("%d controls checked, %d failed" % [checked, failed])
 	quit(1 if failed > 0 or checked == 0 else 0)
 

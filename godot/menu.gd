@@ -156,7 +156,7 @@ func make() -> void:
 	list.custom_minimum_size.x = 640 if page in ["home", "settings"] else 860
 	list.add_theme_constant_override("separation", 7 if page == "home" else 10)
 	var down := scroll.scroll_vertical if is_instance_valid(scroll) else 0
-	Look.remake(list, {"home": _home, "solo": _solo, "settings": _settings, "online": _online, "new": _solo, "hotseat": _solo, "lobby": _lobby,
+	Look.remake(list, {"home": _home, "solo": _solo, "settings": _settings, "help": _help, "online": _online, "new": _solo, "hotseat": _solo, "lobby": _lobby,
 		"weapons": _weapons, "tutorial": _tutorial, "mission": _mission, "news": _news}[page])
 	if SETUPS.has(page):
 		# The list is as long as before only when it has been laid out
@@ -208,8 +208,15 @@ func _entry(text: String, about: String, does: Callable, disabled := false, to: 
 
 func _settings() -> void:
 	list.add_child(Look.label("Settings", 30))
-	Settings.rows(list, make)
+	Settings.rows(list, make, open.bind("help"))
 	list.add_child(Look.button("Back", open.bind("home")))
+
+
+func _help() -> void:
+	list.add_child(Help.new())
+	var back := Look.button("Back", open.bind("settings"))
+	back.name = "Back"
+	list.add_child(back)
 
 
 func _solo() -> void:
@@ -645,7 +652,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	# The lobby is left only with its button: the others wait there
 	if visible and not page in ["home", "lobby"] and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		open({"new": "online", "mission": "tutorial"}.get(page, "home"))
+		open({"new": "online", "mission": "tutorial", "help": "settings"}.get(page, "home"))
 
 
 # The tutorial

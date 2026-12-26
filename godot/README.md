@@ -17,6 +17,7 @@ godot --path godot
 
 - **Keyboard**: the keys of the web game. The arrows aim (with Shift the power goes in the smallest steps), the space bar or Enter fires, Tab changes the weapon, F1 opens the System menu.
 - **Mouse**: the buttons of the bar, and the turret turns to where the field is clicked. The wheel sets the power. These two are of our own, as is Escape for the System menu.
+- **Keys and controller** in the settings lists all of them, also in the System menu of a round, which waits meanwhile. The buttons have the names of the controller that is connected, Xbox or PlayStation. The list is in `help.gd`, and `controls_test.gd` fails when it differs from what the keys do.
 - **On another screen**: `--screen 1`, with `--fullscreen` or `--resolution 1280x720`, before the `--` of the other options. The exported program takes the same.
 - **Controller**: the buttons of the web game (`client/fixtures/controls.json`). It has been tried only with events made by a test, **not with a real controller**.
 
