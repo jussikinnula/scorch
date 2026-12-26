@@ -1,13 +1,47 @@
 name: CI
 
+# A pull request, and main after each merge. A branch without a pull request is not checked, so that a push to one that
+# has a pull request is not checked twice.
 on:
   push:
-    branches-ignore:
-      - master
+    branches:
+      - main
   pull_request:
 
+permissions:
+  contents: read
+
+# Which sections a change concerns is told by tools/sections.mjs, and only their jobs are run. There are no path filters
+# above: a check that a filter leaves out would never finish, and a pull request that needs it would wait for good.
 jobs:
-  check:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      web: ${{ steps.sections.outputs.web }}
+      backend: ${{ steps.sections.outputs.backend }}
+      godot: ${{ steps.sections.outputs.godot }}
+      site: ${{ steps.sections.outputs.site }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      # What is checked out for a pull request is its merge to the base, whose first parent is the base. Pushed to main,
+      # it is compared with what main was before
+      - id: sections
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+        run: node tools/sections.mjs "$BASE"
+      # A pull request to main raises the version of each game that it changes. One to another branch, such as a bundle of
+      # small fixes (release/<version>), leaves it to the pull request of that branch
+      - name: The version of each game that changes is newer than in main
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        run: node tools/check-version.mjs origin/main HEAD^1
+
+  # What is quick and is about every file
+  code:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,19 +49,77 @@ jobs:
         with:
           node-version-file: .node-version
       - run: npm ci
-      # Every pull request to main raises the version, so that two builds of main never have the same one. One to
-      # another branch, such as a bundle of small fixes (release/<version>), leaves it to the pull request of that branch
-      - name: The version is newer than in main
-        if: github.event_name == 'pull_request' && github.base_ref == 'main'
-        run: |
-          git fetch --depth=1 origin ${{ github.base_ref }}
-          npm run check:version -- origin/${{ github.base_ref }}
       - run: npm run lint
       - run: npm run format
       - run: npm run typecheck
-      - run: npm run test
-      # The site is a package of its own (site/): its types, and the whole site as it is published, the game with it
+      # Also that the version of each game is that of its changelog
+      - run: npm test -- tools/
+
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - run: npm ci
+      - run: npm test -- client/ desktop/
+
+  backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - run: npm ci
+      # The frontend is tested against the real backend too
+      - run: npm test -- server/ shared/ client/integration/
+
+  # The game itself is tested by hand (godot/README.md): here are its rules, and the files that it shares with the web game
+  godot:
+    needs: changes
+    if: needs.changes.outputs.godot == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - run: npm ci
+      - run: node godot/rules.mjs
+      - run: npm test -- odot nativeRules Fixtures
+
+  # The site is a package of its own (site/): its types, and the whole site as it is published, the web game with it
+  site:
+    needs: changes
+    if: needs.changes.outputs.site == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - run: npm ci
       - run: npm ci --prefix site
       - run: npm run check --prefix site
       - run: npm run build:web
       - run: node site/check.mjs
+
+  # The one check that tells of them all. It is always run, also when sections are left out: when main is to require a
+  # check, it is this one
+  check:
+    needs: [changes, code, web, backend, godot, site]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job that was needed has passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          case " $RESULTS " in *" failure "* | *" cancelled "*) exit 1 ;; esac

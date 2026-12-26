@@ -1,10 +1,9 @@
 // Tells whether what the server runs has changed since a commit, e.g. the one that is live on Render, so
 // that the API is deployed only when it has. A deploy ends every game in progress, since the rooms are kept
-// in memory alone, and every pull request raises the version in package.json: a deploy for that alone
+// in memory alone, and every change of the web game raises the version in package.json: a deploy for that alone
 // would end games several times a day for nothing.
 //
-// The version is left out of the comparison. The server uses it only as the release of its error reports,
-// and there the version of its last deploy is the right one: it is the release of the code that runs.
+// The version is left out of the comparison: it is that of the web game, and the server does not use it.
 //
 // Usage: node tools/server-changed.mjs <base> [head]   (head is HEAD by default)
 // Prints why, and writes deploy=true or deploy=false to $GITHUB_OUTPUT when it is set.
