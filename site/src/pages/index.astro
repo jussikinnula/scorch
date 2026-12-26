@@ -6,10 +6,17 @@ import { Image, Picture } from "astro:assets";
 import logo from "../assets/logo.png";
 import phone from "../../../docs/screenshots/hotseat-phone.jpg";
 import chain from "../assets/game-chain.jpg";
+import deathsHeadIce from "../assets/game-deaths-head-ice.jpg";
 import funky from "../assets/game-funky.jpg";
-import night from "../assets/game-night.jpg";
+import funkyCavern from "../assets/game-funky-cavern.jpg";
+import laserAurora from "../assets/game-laser-aurora.jpg";
+import mirvHills from "../assets/game-mirv-hills.jpg";
+import napalmCanyon from "../assets/game-napalm-canyon.jpg";
 import nuke from "../assets/game-nuke.jpg";
+import nukeSpires from "../assets/game-nuke-spires.jpg";
+import nukeSunset from "../assets/game-nuke-sunset.jpg";
 import still from "../assets/hero.jpg";
+import Gallery from "../components/Gallery.astro";
 import Hero from "../components/HeroFilm.astro";
 import ItemIcon from "../components/ItemIcon.astro";
 import Base from "../layouts/Base.astro";
@@ -33,6 +40,44 @@ const news = RELEASES.flatMap((release) => {
   const added = release.groups.find((group) => group.title === "Added")?.items[0];
   return added ? [{ ...release, added }] : [];
 }).slice(0, 3);
+
+const pictures = [
+  {
+    src: nukeSunset,
+    alt: "Eight tanks on two sandstone peaks at sunset. A huge ball of fire takes the top off one of them, and a smaller one bursts at the foot of the other.",
+    caption: "A Nuke and a Baby Nuke at sunset"
+  },
+  {
+    src: laserAurora,
+    alt: "Red laser beams cross a snowy mountain at night under green northern lights, and a blue beam rises from a gorge.",
+    caption: "Lasers cross under the northern lights"
+  },
+  {
+    src: mirvHills,
+    alt: "Two rows of explosions run over a bright green hill under a blue sky.",
+    caption: "Two MIRVs come down on a green hill"
+  },
+  {
+    src: napalmCanyon,
+    alt: "Fire burns at the bottom of a deep canyon of grey stone under black storm clouds, beside a tall blue beam.",
+    caption: "Hot Napalm fills a canyon in the rain"
+  },
+  {
+    src: funkyCavern,
+    alt: "Explosions on the floor of a brown cavern, with the high arcs of bomblets between them and the roof of rock.",
+    caption: "A Funky Bomb goes off in a cavern"
+  },
+  {
+    src: deathsHeadIce,
+    alt: "A long cloud of fire tears into a grey mountain of ice in daylight.",
+    caption: "A Death's Head tears up a mountain of ice"
+  },
+  {
+    src: nukeSpires,
+    alt: "A ball of fire swallows the last of four sharp peaks at night. Tanks stand on the peaks and between them.",
+    caption: "A Nuke takes the last of four peaks"
+  }
+];
 
 const tanks = [
   { name: "Moron", text: "Shoots by chance" },
@@ -131,9 +176,7 @@ const data = [
 
   <section class="band band--first" id="the-game">
     <div class="wide split split--picture">
-      <figure class="monitor">
-        <Image src={night} alt="Ten tanks on a mountain at night: nukes, a Funky Bomb and burning wrecks under green northern lights." widths={[480, 960, 1440, 1920]} sizes="(max-width: 1000px) 94vw, 760px" quality={75} />
-      </figure>
+      <Gallery label="Pictures of the game" {pictures} />
       <div>
         <h2>This is the game</h2>
         <p>
