@@ -159,6 +159,29 @@ describe("the rules beside the native game", () => {
     expect(last("rules:shop")!.pages).toEqual(pages);
   });
 
+  it("plays the scene of an item beside the match, again and again until it is stopped", async () => {
+    tell({ type: "rules:start", settings: { ...soloDefaults(), cash: 10000, maxPlayers: 2 }, seed: 1 });
+    await vi.advanceTimersByTimeAsync(0);
+    told.length = 0;
+    tell({ type: "rules:scene", id: "missile", run: 4 });
+    await vi.advanceTimersByTimeAsync(20_000);
+    const scene = () => told.flatMap((message) => (message.type === "rules:scene" ? [message] : []));
+    expect(scene().every(({ run }) => run === 4)).toBe(true);
+    const types = scene().map(({ message }) => message.type);
+    expect(types).toContain("explode");
+    expect(types.filter((type) => type === "field").length).toBeGreaterThan(1);
+    // Nothing of it is told as if it were of the match
+    expect(told.some(({ type }) => type === "field" || type === "shots" || type === "joined")).toBe(false);
+    tell({ type: "rules:scene", run: 4 });
+    told.length = 0;
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(scene()).toEqual([]);
+    // The match goes on where it was
+    tell({ type: "buy", weapon: "missile" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(last("rules:shop")!.pages[0].rows.find(({ id }) => id === "missile")!.owned).toBe(5);
+  });
+
   it("stands still while the game is paused, and tells what is left of the time after it", async () => {
     tell({ type: "rules:start", settings: { ...soloDefaults(), maxPlayers: 3, turns: "synchronous" }, seed: 1 });
     await vi.advanceTimersByTimeAsync(1000);
