@@ -8,6 +8,8 @@ signal started(setup: Dictionary)
 ## In the online games: a message for the server, and what is done with the seat: "return" to it, or "leave" it.
 signal asked(message: Dictionary)
 signal seated(does: String)
+## The rules of the game are to be started again.
+signal mending
 ## The player mutes another, or no longer does.
 signal muting(id: int)
 
@@ -41,6 +43,15 @@ var code := ""
 var games_box: VBoxContainer
 var telling: Label
 var told := ""
+## Why the last game ended, which stays on the page while the connection comes and goes.
+var ended := ""
+## A game has been asked for from the server, and there is no answer yet: a second click would make another.
+var creating := false:
+	set(on):
+		creating = on
+		var start := _named_button("start") if SETUPS.has(page) and page != "solo" else null
+		if start != null:
+			start.disabled = on or not connected
 ## The room of the lobby, the player in it, its code, and how long it is still open, in seconds.
 var room := {}
 var self_id := 0
@@ -50,9 +61,17 @@ var clock: Label
 ## The pages of the settings of a game and their rows. A test of the web game (client/solo/nativeRules.test.ts) checks that
 ## they are all the settings there are, with values that the rules take.
 var pages: Array = JSON.parse_string(FileAccess.get_file_as_string("res://game_settings.json"))
-var shown := 0
+## The page of the settings that is open, on each page that sets up a game.
+var tabs := {}
+var shown: int:
+	get:
+		return tabs.get(page, 0)
+	set(to):
+		tabs[page] = to
 var scroll: ScrollContainer
 var problem := ""
+## The rules do not run, and are not started again by themselves.
+var broken := false
 var picture := TextureRect.new()
 var panel := PanelContainer.new()
 var list := VBoxContainer.new()
@@ -90,8 +109,10 @@ func _ready() -> void:
 	add_child(column)
 
 
-func open(at: String) -> void:
+func open(at: String, why := "") -> void:
 	page = at
+	ended = why
+	told = why if why != "" else told
 	asking = {}
 	preset_problem = ""
 	visible = true
@@ -139,9 +160,11 @@ func _home() -> void:
 		var told := Look.label(problem, 18, Color("ff9a8a"))
 		told.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		list.add_child(told)
-	_entry("Single player", "Play against computer-controlled tanks on this device.", open.bind("solo"), hello.is_empty())
-	_entry("Hotseat game", "One big screen for everyone, with phones as the controllers.", open.bind("hotseat"), hello.is_empty())
-	_entry("Online games", "Play against others, each on a device of their own.", open.bind("online"), hello.is_empty())
+	if broken:
+		_entry("Try again", "", mending.emit)
+	_entry("Single player", "Play against computer-controlled tanks on this device.", open.bind("solo"), hello.is_empty() or broken)
+	_entry("Hotseat game", "One big screen for everyone, with phones as the controllers.", open.bind("hotseat"), hello.is_empty() or broken)
+	_entry("Online games", "Play against others, each on a device of their own.", open.bind("online"), hello.is_empty() or broken)
 	_entry("Weapons", "Every weapon and accessory, and what it does.", open.bind("weapons"))
 	_entry("Settings", "Sound and screen of this computer.", open.bind("settings"))
 	_entry("Quit", "", get_tree().quit)
@@ -201,7 +224,7 @@ func _solo() -> void:
 	if why != "":
 		list.add_child(Look.label(why, 17, Color("ff9a8a")))
 	if page == "new":
-		_tell_line("The settings cannot be changed after the game has been created.")
+		_tell_line("The settings cannot be changed after the game has been created." if connected else "Connecting to the server…")
 	if page == "hotseat":
 		_tell_line("The QR code for joining is shown when the game is opened. The settings stay as they are chosen here."
 			if connected else "Connecting to the server…")
@@ -209,7 +232,7 @@ func _solo() -> void:
 	below.add_theme_constant_override("separation", 14)
 	var start := Look.button({"solo": "Start single player", "new": "Start an online game", "hotseat": "Open the game"}[page], _start)
 	start.name = "start"
-	start.disabled = why != "" or (page != "solo" and not connected)
+	start.disabled = why != "" or (page != "solo" and (creating or not connected))
 	start.size_flags_horizontal = SIZE_EXPAND_FILL
 	start.add_theme_font_size_override("font_size", 24)
 	var usual := Look.button("Defaults", _defaults)
@@ -326,6 +349,10 @@ func uneven() -> String:
 
 
 func _start() -> void:
+	if page != "solo":
+		if creating or not connected:
+			return
+		creating = true
 	if page == "hotseat":
 		Settings.keep_this("hotseat", setup.duplicate(true))
 		_tell("")
@@ -499,36 +526,44 @@ func _named_button(id: String) -> Control:
 	return list.find_child(id, true, false)
 
 
+## A part of what was kept, or an empty one: a file can have anything in it.
+static func _part(of: Dictionary, part: String, otherwise: Variant) -> Variant:
+	var found = of.get(part)
+	return found if typeof(found) == typeof(otherwise) else otherwise
+
+
 ## The last game is set up in the same way again. What is not among the choices any more is as at first.
 func _restore(setup: Dictionary, last: Dictionary) -> void:
 	if last.is_empty():
 		return
-	setup.preset = str(last.get("preset", ""))
+	setup.preset = _part(last, "preset", "")
 	for row in pages.reduce(func(all, each): return all + each.rows, []):
 		var key: String = row.get("setting", row.get("computers", ""))
 		var part := "settings" if row.has("setting") else "computers"
-		var value = last.get(part, {}).get(key)
+		var value = _part(last, part, {}).get(key)
 		if _value_at(_values(row), value) >= 0:
 			setup[part][key] = value
-	var players = last.get("settings", {}).get("maxPlayers")
+	var players = _part(last, "settings", {}).get("maxPlayers")
 	if typeof(players) in [TYPE_INT, TYPE_FLOAT] and players >= 2 and players <= MAX_OPPONENTS + 1:
 		setup.settings.maxPlayers = int(players)
-	if hello.tankNames.any(func(each): return each[0] == last.get("tank")):
+	if hello.tankNames.any(func(each): return each[0] == _part(last, "tank", "")):
 		setup.tank = last.tank
 	if setup.has("public"):
-		setup.public = last.get("public") == true
+		setup.public = _part(last, "public", false)
 	if not setup.has("kinds"):
 		return
-	for i in setup.kinds.size():
-		if i < last.get("kinds", []).size() and _kind_at(last.kinds[i]) >= 0:
-			setup.kinds[i] = last.kinds[i]
-	for i in setup.teams.size():
-		if i < last.get("teams", []).size() and _value_at([0, 1], last.teams[i]) >= 0:
-			setup.teams[i] = int(last.teams[i])
+	var kinds: Array = _part(last, "kinds", [])
+	for i in mini(setup.kinds.size(), kinds.size()):
+		if _kind_at(kinds[i]) >= 0:
+			setup.kinds[i] = kinds[i]
+	var teams: Array = _part(last, "teams", [])
+	for i in mini(setup.teams.size(), teams.size()):
+		if _value_at([0, 1], teams[i]) >= 0:
+			setup.teams[i] = int(teams[i])
 
 
 func _kind_at(kind: Variant) -> int:
-	return hello.kindNames.find_custom(func(each): return each[0] == kind)
+	return hello.kindNames.find_custom(func(each): return kind is String and each[0] == kind)
 
 
 func _set_public(on: bool) -> void:
@@ -767,6 +802,7 @@ func describe(settings: Dictionary) -> String:
 ## Tells what went wrong, or that a game has ended, on the page as it is.
 func _tell(text: String) -> void:
 	told = text
+	ended = ""
 	if is_instance_valid(telling):
 		telling.text = text
 

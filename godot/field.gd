@@ -80,6 +80,7 @@ var volume := ImageTexture3D.new()
 var sky := Polygon2D.new()
 var dirt := Polygon2D.new()
 var blasts := Node2D.new()
+var dust := Dust.new()
 var air := Polygon2D.new()
 var lens := ColorRect.new()
 var traces := Traces.new()
@@ -98,7 +99,8 @@ func _ready() -> void:
 		add_child(each)
 	marks.field = self
 	projectiles.field = self
-	for each in [projectiles, blasts, air, beams, weather, marks, sounds]:
+	dust.field = self
+	for each in [dust, projectiles, blasts, air, beams, weather, marks, sounds]:
 		add_child(each)
 	_add_lens()
 
@@ -199,6 +201,7 @@ func start(field: Dictionary) -> void:
 	_tell_shower()
 	blow(field.wind)
 	ground_color = Color(ground[0])
+	dust.start(ground, palette, sun, volume)
 	falling_for = -1.0
 	projectiles.material.set_shader_parameter("sun", sun)
 	projectiles.material.set_shader_parameter("sun_color", Color(palette.sun))
@@ -258,6 +261,7 @@ func change(changes: Array, now: Array, parachutes: Array) -> void:
 	terrain.falling.clear()
 	for each in changes:
 		terrain.apply(each)
+	dust.change(changes, terrain.falling)
 	sounds.change(before, tanks, terrain.falling.size(), parachutes, types)
 	if changes.is_empty():
 		return
@@ -322,15 +326,25 @@ func explode(at: Vector2, radius: float, weapon: String, part: int) -> void:
 	if part < 0 and sounds.weapons.get(weapon, {}).get("kind") == "funky":
 		last = traces.thrown_from.is_equal_approx(at)
 		traces.thrown_from = Vector2.INF if last else at
-	var blast := ExplosionScript.new()
-	blast.setup(at, radius, weapon, part, last, ground_color, volume, palette, sun)
-	blasts.add_child(blast)
+	var kind: String = sounds.weapons.get(weapon, {}).get("kind", "blast")
+	dust.explode(at, radius, weapon, kind, last)
+	if weapon == "plasma-blast":
+		dust.plasma(at, radius, volume, tanks)
+	# A sandhog goes into the ground with no fire: that comes with its charges
+	if not kind in ExplosionScript.NO_BALL and not (kind == "sandhog" and radius <= 4.0):
+		_blast(at, radius, weapon, part, last)
 	if part >= 0:
 		traces.finish(at)
 	elif last:
 		traces.drop_thrown()
 	traces.erase(at, radius, part >= 0)
 	sounds.explode(at, radius, weapon, last, tanks)
+
+
+func _blast(at: Vector2, radius: float, weapon: String, part: int, last: bool) -> void:
+	var blast := ExplosionScript.new()
+	blast.setup(at, radius, weapon, part, last, ground_color, volume, palette, sun)
+	blasts.add_child(blast)
 
 
 func beam(from: Vector2, to: Vector2, weapon: String) -> void:
@@ -448,6 +462,7 @@ func _light() -> void:
 		var hue: Color = Color8(int(shape.light.color[0]), int(shape.light.color[1]), int(shape.light.color[2])) if shape.has("light") else FIRE_LIGHT
 		lights.append({"at": Vector4(at.x, at.y, 130, 0.45), "color": hue})
 	lights.append_array(beams.lights())
+	lights.append_array(dust.lights())
 	lights.sort_custom(func(a, b): return a.at.w * a.at.z > b.at.w * b.at.z)
 	var count := mini(lights.size(), MAX_LIGHTS)
 	var places := PackedVector4Array()
