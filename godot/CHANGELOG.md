@@ -4,6 +4,30 @@ What changed in each version of the native game, the newest first, written for p
 
 The version is `config/version` in `project.godot`. The game is a trial that is not released, so the versions tell only what is in `main`. What was made before 0.1.0 is told in the changelog of the web game as work under the hood.
 
+## 0.2.0 – 2026-12-26
+
+### Added
+
+- Learn to play has the missions of the web game: aiming, the wind, moving, a shield, the shop and a battle.
+- Each round has the land of the web game: grass, moss, meadow, sand, a mountain, a cavern and others.
+- Trees stand on the land, and can be snapped, burnt, buried and run over. A switch in the settings hides them.
+- A destroyed tank burns until it blows up, and its wreck stays on the field, smoking for a while.
+- New snow lies in the craters, rain makes the ground wet, and some nights have an aurora.
+- The winner of a game is shown over the results.
+- Graphics in the settings is high, medium or low, for slower computers, and can be changed in the middle of a round.
+- Keys and controller in the settings and in the System menu tells what the keys, the mouse and the buttons do.
+
+### Changed
+
+- What's new tells the changes of this game, and no longer those of the web game.
+- The links and the QR codes for joining lead to the new address of the web game, scorch.mobile/play.
+
+## 0.1.1 – 2026-12-26
+
+### Changed
+
+- Work under the hood: nothing new to see.
+
 ## 0.1.0 – 2026-12-26
 
 ### Added

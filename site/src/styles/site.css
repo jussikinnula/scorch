@@ -804,6 +804,101 @@ time {
   line-height: 1.4;
 }
 
+/* The screen that shows the items of the list in use (client/weaponScreen) */
+.arsenal {
+  max-width: none !important;
+}
+.screen {
+  margin: 0;
+}
+.screen__monitor {
+  position: relative;
+  overflow: hidden;
+}
+.screen__field {
+  aspect-ratio: 16 / 9;
+  background: linear-gradient(#0b1424, #1d2c48 70%, #3a2f22 70%, #2a2218);
+}
+/* Over the picture and not on it, where it would cover the names of the tanks */
+.screen .screen__name {
+  min-height: 2rem;
+  padding: 0.2rem 0.7rem 0.4rem;
+  margin: 0;
+  background: #1d1a20;
+  color: var(--gold);
+  font: 1.15rem/1.4rem var(--display);
+}
+.screen figcaption {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 1rem;
+  /* Two lines of text, so that the screen is as high with every item */
+  min-height: 3.2rem;
+  margin-top: 0.8rem;
+  color: var(--dim);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.screen__stop {
+  flex: none;
+  min-width: 4.6rem;
+}
+.screen .demo__field {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+}
+.screen .demo__kept {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* A still is over the scene that it is taken of */
+.screen .demo__field--still .demo__kept {
+  z-index: 1;
+}
+.screen .demo__frame {
+  position: relative;
+  transform-origin: 0 0;
+}
+.screen .field {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.item__watch {
+  justify-self: start;
+  margin: 0.5rem 0;
+}
+.item > .screen {
+  grid-column: 1 / -1;
+  min-width: 0;
+  max-width: 40rem;
+  margin: 0.4rem 0 1rem;
+}
+/* As in client/weaponScreen/screen.ts. Without scripts there is no screen, and the text has all of the width */
+@media (min-width: 62rem) and (scripting: enabled) {
+  .arsenal {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(20rem, 36vw, 32rem);
+    gap: 0 clamp(1.5rem, 3vw, 3rem);
+  }
+  /* What draws the screen could not be loaded */
+  .arsenal--plain {
+    display: block;
+  }
+  .screen {
+    position: sticky;
+    top: 7.5rem;
+    margin-top: 3.2rem;
+  }
+  .item__watch {
+    display: none;
+  }
+}
+
 .downloads {
   padding: 0;
   list-style: none;

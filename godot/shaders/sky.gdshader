@@ -18,6 +18,7 @@ uniform float flash = 0.0;
 uniform float sun_glow = 1.0;
 
 #include "res://shaders/rain.gdshaderinc"
+#include "res://shaders/aurora.gdshaderinc"
 
 varying vec2 at;
 
@@ -42,6 +43,7 @@ void fragment() {
 	color = mix(color, low, smoothstep(0.35, 0.85, y));
 	color += vec3(0.8, 0.9, 1.2) * star(at) * stars * smoothstep(0.75, 0.2, y);
 
+	color += aurora_at(at / size);
 	float far = length((at - sun) * vec2(1.0, 1.25));
 	color += sun_color * (0.55 * exp(-far / 210.0) + 0.9 * exp(-far / 60.0)) * sun_glow;
 	color = mix(color, sun_color * 5.0, smoothstep(sun_size + 1.5, sun_size - 1.5, length(at - sun)));

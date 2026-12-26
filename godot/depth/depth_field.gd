@@ -25,6 +25,15 @@ const LIGHTS := {
 	"storm": [1.1, 0.8, 0.55, 0.008], "cavern": [0.0, 1.9, 1.1, 0.002], "black": [1.8, 1.3, 0.9, 0.0]
 }
 
+## What each quality of the settings gives: the share of the pixels of the picture each way that what is in 3D is drawn
+## with, how its edges are smoothed, whether corners are darker, whether there is haze, and how fine the shadows are, or 0
+## for none. The words, the bar and the smoke are always as sharp as the screen.
+const QUALITIES := {
+	"high": {"scale": 1.0, "smooth": Viewport.MSAA_4X, "ssao": true, "fog": true, "shadows": 4096},
+	"medium": {"scale": 0.75, "smooth": Viewport.MSAA_2X, "ssao": false, "fog": false, "shadows": 2048},
+	"low": {"scale": 0.5, "smooth": Viewport.MSAA_DISABLED, "ssao": false, "fog": false, "shadows": 0}
+}
+
 var eye := EYE
 ## What of the engine is left out, to see what it costs: fog, ssao, smooth, shadows, glow.
 var without := PackedStringArray()
@@ -35,13 +44,20 @@ var cloth := MeshInstance3D.new()
 var backdrop := MeshInstance3D.new()
 var hills := MeshInstance3D.new()
 var sunlight := DirectionalLight3D.new()
+## The fire deep in the cavern, which lights its ceiling from below.
+var embers := OmniLight3D.new()
 var filling := DirectionalLight3D.new()
-var fires: Array[OmniLight3D] = []
+var lamps: Array[OmniLight3D] = []
 var environment := Environment.new()
 var body: Body
 ## By the id of the player its tank, and by that of the shot its shape.
 var models := {}
 var bodies := {}
+## The trees, what flies from them, what flew from the tanks that blew up, and the panes of the flames behind the wrecks.
+var plants: Array[MeshInstance3D] = []
+var splinters: Array[MeshInstance3D] = []
+var scraps := {}
+var flames: Array[MeshInstance3D] = []
 var crater := Vector4.ZERO
 ## What casts a shadow now: its place and size, how dark it is, and to which side the light comes from.
 var shades := PackedVector4Array()
@@ -50,6 +66,7 @@ var slant := 0.3
 var time := 0.0
 ## For how many frames more there are lamps too weak to be seen, so that their shadows are ready before the first fire.
 var warming := 0
+var warm: Node3D
 
 
 func _ready() -> void:
@@ -74,6 +91,13 @@ func _ready() -> void:
 	dust.field = self
 	projectiles.visible = false
 	traces.show_behind_parent = true
+	trees.flat = false
+	wrecks.flat = false
+	_add_land()
+	# The names are over all of it, and what is behind the wrecks is in 3D
+	trees.visible = false
+	fires.show_behind_parent = true
+	fires.back.visible = false
 	for each in [traces, dust, projectiles, blasts, beams, weather, marks, sounds]:
 		add_child(each)
 	# The tanks are painted in dull colours, so the names tell whose they are
@@ -83,7 +107,7 @@ func _ready() -> void:
 	# What is in 3D does not hear that the field is not shown, and would be drawn behind the menu
 	visibility_changed.connect(_show_space)
 	_show_space()
-	_smooth()
+	_look_as(Settings.values.quality)
 
 
 ## What it asks of the window: it is asked again each time the field comes back into it.
@@ -94,11 +118,28 @@ func _enter_tree() -> void:
 
 
 func _smooth() -> void:
+	var given: Dictionary = QUALITIES[quality]
+	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if given.scale < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
+	get_viewport().scaling_3d_scale = given.scale
 	if "smooth" in without:
 		return
-	get_viewport().msaa_3d = Viewport.MSAA_4X
+	get_viewport().msaa_3d = given.smooth
 	# The edges of the dirt are found by its shader, where only this smooths them
 	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA
+
+
+func _look_as(now: String) -> void:
+	super._look_as(now)
+	_smooth()
+	var given: Dictionary = QUALITIES[quality]
+	environment.volumetric_fog_enabled = given.fog and not "fog" in without
+	environment.ssao_enabled = given.ssao and not "ssao" in without
+	environment.glow_enabled = not "glow" in without
+	var shadows: bool = given.shadows > 0 and not "shadows" in without
+	sunlight.shadow_enabled = shadows
+	lamps[0].shadow_enabled = shadows
+	if shadows:
+		RenderingServer.directional_shadow_atlas_set_size(given.shadows, true)
 
 
 func _show_space() -> void:
@@ -111,13 +152,14 @@ func _exit_tree() -> void:
 		body.stop()
 	BlastScript.kept.clear()
 	get_viewport().disable_3d = false
+	get_viewport().scaling_3d_scale = 1.0
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
-		for each in [sky, dirt, air]:
+		for each in [sky, dirt, air, trees]:
 			each.free()
 
 
@@ -134,7 +176,6 @@ func _build() -> void:
 	backdrop.mesh = QuadMesh.new()
 	pane.mesh = QuadMesh.new()
 
-	sunlight.shadow_enabled = true
 	sunlight.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sunlight.directional_shadow_max_distance = 30.0
 	sunlight.shadow_bias = 0.03
@@ -142,19 +183,22 @@ func _build() -> void:
 	sunlight.shadow_blur = 1.6
 	sunlight.light_angular_distance = 0.8
 	filling.light_specular = 0.25
-	for each in [sunlight, filling]:
+	for each in [sunlight, filling, embers]:
 		space.add_child(each)
+	embers.omni_range = 16.0
+	embers.omni_attenuation = 0.7
+	embers.light_energy = 6.0
+	embers.light_color = Color("ff6a24")
 	for i in MAX_LIGHTS:
 		var light := OmniLight3D.new()
 		light.visible = false
 		light.omni_attenuation = 1.1
-		# The strongest one casts shadows
-		light.shadow_enabled = i == 0
+		# Only the strongest one casts shadows, see _look_as
 		light.shadow_bias = 0.06
 		light.shadow_blur = 1.5
 		light.light_size = 0.12
 		space.add_child(light)
-		fires.append(light)
+		lamps.append(light)
 
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = Color.BLACK
@@ -166,19 +210,16 @@ func _build() -> void:
 	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
 	environment.tonemap_white = 5.0
 	environment.tonemap_exposure = 1.15
-	environment.glow_enabled = true
 	environment.glow_intensity = 0.55
 	environment.glow_bloom = 0.02
 	environment.glow_hdr_threshold = 1.3
 	environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	for level in [1, 3, 5]:
 		environment.set_glow_level(level, 1.0)
-	environment.ssao_enabled = true
 	environment.ssao_radius = 0.35
 	environment.ssao_intensity = 2.2
 	environment.ssao_light_affect = 0.25
 	# The haze between the field and the hills, and around the fires
-	environment.volumetric_fog_enabled = true
 	environment.volumetric_fog_density = 0.012
 	environment.volumetric_fog_length = 32.0
 	environment.volumetric_fog_anisotropy = 0.55
@@ -187,16 +228,6 @@ func _build() -> void:
 	var world := WorldEnvironment.new()
 	world.environment = environment
 	space.add_child(world)
-	if "fog" in without:
-		environment.volumetric_fog_enabled = false
-	if "ssao" in without:
-		environment.ssao_enabled = false
-	if "glow" in without:
-		environment.glow_enabled = false
-	if "shadows" in without:
-		sunlight.shadow_enabled = false
-		fires[0].shadow_enabled = false
-	RenderingServer.directional_shadow_atlas_set_size(4096, true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM)
 	RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM)
 
@@ -231,9 +262,10 @@ func start(field: Dictionary) -> void:
 		each.queue_free()
 	models.clear()
 	bodies.clear()
+	_plant()
 	crater = Vector4.ZERO
 
-	var ground: Array = GROUNDS.get(field.get("scenery", {}).get("mountain", field.get("scenery", {}).get("ground", "earth")), GROUNDS.earth)
+	var ground: Array = ground_of(field.get("scenery", {}))
 	pane.mesh.size = (size + Vector2.ONE * MARGIN * 2) * PIXEL
 	pane.position = place(size / 2)
 	var lights: Array = LIGHTS.get(field.get("scenery", {}).get("sky", "plain"), LIGHTS.plain)
@@ -281,6 +313,8 @@ func start(field: Dictionary) -> void:
 	filling.look_at_from_position(Vector3(-side * 0.8, 0.7, 1.0) * 10.0, Vector3.ZERO)
 	filling.light_color = Color(palette.ambient).lightened(0.25)
 	filling.light_energy = lights[1]
+	embers.visible = field.get("scenery", {}).get("sky") == "cavern"
+	embers.position = place(Vector2(sun.x, size.y * 0.58), -260.0)
 	environment.ambient_light_color = Color(palette.ambient)
 	environment.ambient_light_energy = lights[2]
 	environment.volumetric_fog_density = lights[3]
@@ -293,6 +327,10 @@ func start(field: Dictionary) -> void:
 	_show_body()
 	_frame()
 	_warm()
+
+
+func _soiled() -> Array:
+	return [pane.material_override, hills.material_override]
 
 
 func _skies() -> Array:
@@ -341,6 +379,19 @@ func _warm() -> void:
 		blast.setup(flat, place(Vector2(6, 6)))
 		blast.shrink()
 		space.add_child(blast)
+	# What is left of a tank, and the flames over it
+	if warm != null:
+		warm.queue_free()
+	warm = Node3D.new()
+	var type: String = types.values()[0] if not types.is_empty() else "tank"
+	var plate := {"turret": false, "size": 2.5, "which": 0}
+	for each in [Tanks.wreck(type, TANK_WIDTH, COLORS[0], "open", true, 45.0, 1.0, 0), Tanks.bit(type, TANK_WIDTH, COLORS[0], plate), Tanks.bit(type, TANK_WIDTH, COLORS[0], plate)]:
+		warm.add_child(each)
+	Tanks.snow_on(warm.get_child(2), 0.5)
+	warm.add_child(_flame())
+	space.add_child(warm)
+	warm.position = place(Vector2(6, 6))
+	warm.scale = Vector3.ONE * 0.01
 	warming = 20
 
 
@@ -381,6 +432,9 @@ func _process(delta: float) -> void:
 	_frame()
 	_shade()
 	_show_tanks()
+	_show_plants()
+	_show_scraps()
+	_show_flames()
 	_tell_shades()
 	_show_flying()
 
@@ -416,7 +470,7 @@ func _light() -> void:
 	var colors: PackedVector3Array = from.get_shader_parameter("light_colors")
 	var count: int = from.get_shader_parameter("light_count")
 	for i in MAX_LIGHTS:
-		var light := fires[i]
+		var light := lamps[i]
 		if warming > 0 and count == 0 and i < 2:
 			light.visible = true
 			light.position = place(size / 2, 60)
@@ -431,6 +485,9 @@ func _light() -> void:
 		light.light_color = Color(colors[i].x, colors[i].y, colors[i].z).linear_to_srgb()
 		light.light_energy = places[i].w * 1.5
 	warming = maxi(0, warming - 1)
+	# Kept, for the engine forgets a paint that nothing has
+	if warm != null:
+		warm.visible = warming > 0
 	for each in [backdrop, hills, pane]:
 		each.material_override.set_shader_parameter("flash", sky.material.get_shader_parameter("flash"))
 		each.material_override.set_shader_parameter("wind", sky.material.get_shader_parameter("wind"))
@@ -497,22 +554,142 @@ func light_left(at: Vector2) -> float:
 func _show_tanks() -> void:
 	for tank in tanks:
 		var id := int(tank.id)
-		var alive: bool = tank.energy > 0
+		# It stands as it was until it blows up
+		var whole := not wrecks.is_wreck(id)
 		var type: String = types.get(id, "tank")
-		var look := "%s %s %s" % [type, tank.get("width", TANK_WIDTH), alive]
+		var look := "%s %s %s" % [type, tank.get("width", TANK_WIDTH), whole]
 		if not models.has(id) or models[id].get_meta("look") != look:
 			if models.has(id):
 				models[id].queue_free()
-			var color := COLORS[id % COLORS.size()] if alive else Color(0.2, 0.15, 0.12)
+			var color := COLORS[id % COLORS.size()]
 			# The front is towards the middle of the field
-			models[id] = Tanks.make(type, tank.get("width", TANK_WIDTH), color, alive, 1.0 if tank.x < size.x / 2.0 else -1.0)
+			var faces := 1.0 if tank.x < size.x / 2.0 else -1.0
+			if whole:
+				models[id] = Tanks.make(type, tank.get("width", TANK_WIDTH), color, true, faces)
+			else:
+				var one: Dictionary = wrecks.dead[id]
+				models[id] = Tanks.wreck(type, tank.get("width", TANK_WIDTH), color, one.end.wreck, not one.bits.any(func(bit): return bit.turret), tank.angle, faces, id)
 			models[id].set_meta("look", look)
 			space.add_child(models[id])
 		# It stands in the middle of the plane of play
 		models[id].position = place(shown_at(tank))
 		Models.shade(models[id], light_left(shown_at(tank) - Vector2(0, TANK_HEIGHT / 2.0)))
-		Tanks.aim(models[id], tank.angle)
+		if whole:
+			Tanks.aim(models[id], tank.angle)
+		elif wrecks.dead[id].snow > 0.0:
+			Tanks.snow_on(models[id], wrecks.dead[id].snow)
 		_show_bubble(id, tank)
+
+
+func _plant() -> void:
+	for each in plants + splinters + scraps.values():
+		each.queue_free()
+	plants.clear()
+	splinters.clear()
+	scraps.clear()
+	for one in trees.all:
+		# The part that flies off is a second one, of which the rest is seen
+		for list in [plants, splinters]:
+			var plant := Plants.make(one.tree, noise)
+			plant.set_meta("stands", plant.basis)
+			plant.visible = false
+			space.add_child(plant)
+			list.append(plant)
+		if one.tree.kind == "mushroom":
+			var gleam := OmniLight3D.new()
+			gleam.position = Vector3(0, 5, 6) * PIXEL
+			gleam.omni_range = 0.42
+			gleam.light_energy = 0.5
+			gleam.light_color = Color("66e0cc")
+			plants[-1].add_child(gleam)
+
+
+func _show_plants() -> void:
+	for i in mini(trees.all.size(), plants.size()):
+		var one: Dictionary = trees.all[i]
+		var plant := plants[i]
+		var shown: bool = Settings.values.trees
+		plant.visible = shown and one.state != "gone"
+		var cut: float = Plants.STUMP * one.high / one.tree.size
+		if plant.visible:
+			plant.transform = Transform3D(Basis(Vector3.BACK, -trees.lean_of(one, weather.wind)) * plant.get_meta("stands"), place(Vector2(one.tree.x, one.base)))
+			_tell_once(plant, "burnt", Trees.burnt(one))
+			if one.state == "snapped":
+				_tell_once(plant, "part", Vector2(-1.0, cut * PIXEL))
+			_tell_once(plant, "left", snappedf(light_left(Vector2(one.tree.x, one.base - one.high / 2.0)), 0.02))
+			_add_shade(Vector2(one.tree.x, one.base - 3.0), one.half * 0.55, TANK_SHADE * 0.7)
+		var part := splinters[i]
+		part.visible = shown and not one.flying.is_empty()
+		if part.visible:
+			var there := Trees.flown(one)
+			var low: float = 0.0 if one.flying.whole else cut
+			_tell_once(part, "burnt", 1.0 if one.flying.burnt else 0.0)
+			_tell_once(part, "part", Vector2(low * PIXEL if low > 0.0 else -1.0, 1.0))
+			_tell_once(part, "fades", there[2])
+			part.transform = Transform3D(Basis(Vector3.BACK, -there[1]), place(there[0], 4.0)) * Transform3D(part.get_meta("stands"), Vector3(0, -low * one.tree.size * PIXEL, 0))
+
+
+## What a tree is painted with is told only when it has changed.
+static func _tell_once(plant: MeshInstance3D, what: String, value: Variant) -> void:
+	if not plant.has_meta(what) or plant.get_meta(what) != value:
+		plant.set_meta(what, value)
+		Plants._tell(plant, what, value)
+
+
+## The turrets and the plates that flew from the tanks.
+func _show_scraps() -> void:
+	var seen := {}
+	for tank in tanks:
+		var id := int(tank.id)
+		if not wrecks.is_wreck(id):
+			continue
+		var bits: Array = wrecks.dead[id].bits
+		for i in bits.size():
+			var bit: Dictionary = bits[i]
+			var key := "%d %d" % [id, i]
+			seen[key] = true
+			if not scraps.has(key):
+				scraps[key] = Tanks.bit(types.get(id, "tank"), tank.get("width", TANK_WIDTH), COLORS[id % COLORS.size()], bit)
+				space.add_child(scraps[key])
+			# A plate tumbles, and lies nearly flat, a little towards the viewer
+			var tumbles: float = 0.0 if bit.turret else -1.1 if bit.lies else bit.turned * 1.7
+			scraps[key].transform = Transform3D(Basis(Vector3.BACK, -bit.turned) * Basis(Vector3.RIGHT, tumbles), place(bit.at, 0.0 if bit.turret else 7.5))
+			if bit.lies and wrecks.dead[id].snow > 0.0:
+				Tanks.snow_on(scraps[key], wrecks.dead[id].snow)
+	for key in scraps.keys():
+		if not seen.has(key):
+			scraps[key].queue_free()
+			scraps.erase(key)
+
+
+## The flames that come up behind the wrecks.
+func _show_flames() -> void:
+	while flames.size() < fires.behind.size():
+		flames.append(_flame())
+		space.add_child(flames[-1])
+	for i in flames.size():
+		flames[i].visible = i < fires.behind.size()
+		if flames[i].visible:
+			var each: Dictionary = fires.behind[i]
+			flames[i].position = place(each.foot - Vector2(0, each.tall / 2.0), -5.0)
+			flames[i].scale = Vector3(each.half * 2.0, each.tall, 1.0) * Vector3(PIXEL, PIXEL, 1.0)
+			_tell_flame(flames[i], each.number)
+
+
+func _flame() -> MeshInstance3D:
+	var flame := MeshInstance3D.new()
+	flame.mesh = QuadMesh.new()
+	flame.material_override = ShaderMaterial.new()
+	flame.material_override.shader = load("res://depth/flame.gdshader")
+	flame.material_override.set_shader_parameter("volume", volume)
+	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return flame
+
+
+static func _tell_flame(flame: MeshInstance3D, number: int) -> void:
+	if flame.get_meta("number", -1) != number:
+		flame.set_meta("number", number)
+		flame.material_override.set_shader_parameter("number", float(number))
 
 
 func _show_bubble(id: int, tank: Dictionary) -> void:

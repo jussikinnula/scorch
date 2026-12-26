@@ -8,7 +8,10 @@ const VOLUMES := {"quiet": ["Quiet", -6.0], "desktop": ["Desktop", 0.0], "tv": [
 ## The flight sounds of the original: none, or a tone that follows how high or how fast a shot is (client/sound/sound.ts).
 const FLIGHTS := ["off", "height", "speed"]
 
-static var values := {"volume": "desktop", "muted": false, "music": true, "effects": true, "flight": "off", "full_screen": false, "depth": true}
+## How much the graphics chip is given to do, see depth/depth_field.gd.
+const QUALITIES := ["high", "medium", "low"]
+
+static var values := {"volume": "desktop", "muted": false, "music": true, "effects": true, "flight": "off", "full_screen": false, "depth": true, "trees": true, "quality": "high"}
 ## Whether this computer can show the field with depth.
 static var can_depth := true
 
@@ -22,7 +25,8 @@ static func restore() -> void:
 	if keep and file.load(FILE) == OK:
 		for each in values:
 			var kept = file.get_value("settings", each, values[each])
-			if typeof(kept) == typeof(values[each]) and (each != "volume" or VOLUMES.has(kept)) and (each != "flight" or FLIGHTS.has(kept)):
+			if typeof(kept) == typeof(values[each]) and (each != "volume" or VOLUMES.has(kept)) and (each != "flight" or FLIGHTS.has(kept)) \
+					and (each != "quality" or QUALITIES.has(kept)):
 				values[each] = kept
 	if values.muted:
 		AudioServer.set_bus_mute(0, true)
@@ -116,22 +120,40 @@ static func _apply() -> void:
 
 
 ## The rows of the settings, on the page of the settings and in the System menu of a round.
-static func rows(list: Container, again: Callable) -> void:
+static func rows(list: Container, again: Callable, help: Callable) -> void:
 	var set_to := func(setting: String, value: Variant) -> void:
 		change(setting, value)
 		again.call()
-	for each in [["full_screen", "Full screen"], ["depth", "Field with depth"], ["music", "Music"], ["effects", "Effects"]]:
-		if each[0] == "depth" and not can_depth:
-			continue
-		var on: bool = values[each[0]]
-		var switch := Look.button("%s %s" % [each[1], "on" if on else "off"], set_to.bind(each[0], not on))
-		switch.name = each[0]
-		list.add_child(switch)
+	# Two beside each other, or the System menu would not fit on the screen
+	for pair in [[["full_screen", "Full screen"]], [["depth", "Field with depth"], ["trees", "Trees"]], [["music", "Music"], ["effects", "Effects"]]]:
+		var beside := HBoxContainer.new()
+		beside.add_theme_constant_override("separation", 10)
+		for each in pair:
+			if each[0] == "depth" and not can_depth:
+				continue
+			var on: bool = values[each[0]]
+			var switch := Look.button("%s %s" % [each[1], "on" if on else "off"], set_to.bind(each[0], not on))
+			switch.name = each[0]
+			switch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			beside.add_child(switch)
+		if pair[0][0] == "full_screen":
+			var graphics := Look.button("Graphics: " + values.quality, set_to.bind("quality", QUALITIES[(QUALITIES.find(values.quality) + 1) % QUALITIES.size()]))
+			graphics.name = "quality"
+			graphics.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			beside.add_child(graphics)
+		list.add_child(beside)
 	var flight: String = values.flight
 	var tone := Look.button("Flight sounds off" if flight == "off" else "Flight sounds: " + flight,
 		set_to.bind("flight", FLIGHTS[(FLIGHTS.find(flight) + 1) % FLIGHTS.size()]))
 	tone.name = "flight"
-	list.add_child(tone)
+	var keys := Look.button("Keys and controller", help)
+	keys.name = "keys"
+	var last_two := HBoxContainer.new()
+	last_two.add_theme_constant_override("separation", 10)
+	for each in [tone, keys]:
+		each.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		last_two.add_child(each)
+	list.add_child(last_two)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	var text := Look.label("Volume")

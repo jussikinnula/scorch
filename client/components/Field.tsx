@@ -551,6 +551,8 @@ interface Props {
   ready?: readonly number[];
   /** The wind now, which the original writes in the top right corner of the field. */
   wind?: number;
+  /** Whether the wind is written. Not on a scene of which only a part is seen, whose edge would cut it. */
+  windShown?: boolean;
   /** The walls in effect now, which the edge of the field is drawn in the colour of. */
   walls?: WallMode;
   /**
@@ -2763,6 +2765,7 @@ export default function Field({
   turn,
   ready,
   wind,
+  windShown = true,
   walls,
   boxed = false,
   teams = false,
@@ -2877,6 +2880,7 @@ export default function Field({
     turn,
     ready,
     wind,
+    windShown,
     walls,
     width,
     height,
@@ -2900,6 +2904,7 @@ export default function Field({
     turn,
     ready,
     wind,
+    windShown,
     walls,
     width,
     height,
@@ -3593,7 +3598,7 @@ export default function Field({
       drawBubbles(context, seen, said, growth);
       context.restore();
       // The wind is written in a corner of the field, which a close-up does not show
-      if (!layout.near) drawWind(context, field, layout, wind ?? field.wind, ratio);
+      if (!layout.near && scene.current.windShown) drawWind(context, field, layout, wind ?? field.wind, ratio);
       if (edgeShown(walls ?? field.walls, cast)) drawEdge(context, field, layout, walls ?? field.walls);
       // Auto follows how fast this device draws, from frame to frame: once a frame, by the field and not its close-up
       if (scene.current.choice === "auto" && !layout.near) auto.frame(performance.now());

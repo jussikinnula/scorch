@@ -75,18 +75,24 @@ Every new version of the web game builds and releases the application for Window
 
 ### The packages for Windows and Mac
 
-A pull request does not build them by itself. When it, or a bundle, changes `desktop/` or `.github/workflows/release-desktop.yml`, start the build once by hand before the merge, when the branch is otherwise ready: `gh workflow run release-desktop.yml --ref <branch>`. It must pass, as after the merge the same build makes the release.
+A pull request does not build them by itself, and the CI is not asked to when a computer at hand can do it. The packages of a release are always made by the CI, from `main`. Nothing is released when that build fails, so what is tried before the merge depends on what the pull request, or the bundle, changes:
+
+- **`desktop/`**: make the package on your own computer, when the branch is otherwise ready, and start the application from `desktop/out`. The commands are in "The application for Windows and Mac" in `README.md`.
+- **Something of the Mac alone** (its part of `desktop/builder.mjs`, for example): the same on a Mac. Without one, start the build of the CI by hand.
+- **`.github/workflows/release-desktop.yml`**: only the CI can try it. Start the build once by hand, when the branch is otherwise ready: `gh workflow run release-desktop.yml --ref <branch>`. It must pass.
+
+Say in the description of the pull request what was tried, and on which system.
 
 ## Versions and the changelogs
 
 Each game has a version and a changelog of its own. A pull request to `main` raises the version of each game that it changes, and adds a release to its changelog, so that two builds of a game that differ never have the same version.
 
-| Section                              | Its version                                                                                     | Its changelog        | Raised by a change of                                                                                                            |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| The web game (`client/`, `desktop/`) | `package.json`, and two places at the top of `package-lock.json`                                | `CHANGELOG.md`       | `client/`, `desktop/`, `shared/`, `server/rooms.ts`, `vite.config.mts` and the dependencies                                      |
-| The game in Godot (`godot/`)         | `config/version` in `godot/project.godot`                                                       | `godot/CHANGELOG.md` | `godot/`, `shared/`, `server/rooms.ts`, and what it takes from `client/` (`client/solo/`, `client/assets/` and a few files more) |
-| The backend (`server/`)              | None of its own: `PROTOCOL_VERSION` is that of the protocol, and a deploy is told by its commit | None                 | –                                                                                                                                |
-| The site (`site/`)                   | None                                                                                            | None                 | –                                                                                                                                |
+| Section                              | Its version                                                                                     | Its changelog        | Raised by a change of                                                                                                                                |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The web game (`client/`, `desktop/`) | `package.json`, and two places at the top of `package-lock.json`                                | `CHANGELOG.md`       | `client/`, `desktop/`, `shared/`, `server/rooms.ts`, `vite.config.mts` and the dependencies                                                          |
+| The game in Godot (`godot/`)         | `config/version` in `godot/project.godot`                                                       | `godot/CHANGELOG.md` | `godot/`, `shared/`, `server/rooms.ts`, and what it takes from `client/` (`client/solo/`, `client/tutorial/`, `client/assets/` and a few files more) |
+| The backend (`server/`)              | None of its own: `PROTOCOL_VERSION` is that of the protocol, and a deploy is told by its commit | None                 | –                                                                                                                                                    |
+| The site (`site/`)                   | None                                                                                            | None                 | –                                                                                                                                                    |
 
 - **`shared/` and `server/rooms.ts` are in both games**, so a change of them raises both versions, each with a release that tells what it changes in that game.
 - **Tests, docs, tools and workflows raise nothing**, nor does the site or the rest of the backend. A fix of the backend that a player can notice may still have a release of the web game, as its changelog is what the players read.

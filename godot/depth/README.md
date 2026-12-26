@@ -79,6 +79,16 @@ A round of the small game with shots, played by `slice_test.gd` with `--measure=
 
 **The longest whole frame was 69 ms**, when the look was changed for the first time; the beginning of the round took 45 ms. It was about 0.3 s before the shapes of the tanks were made while the menu is open, both fields were kept, and the land was made by 4 threads and not by 24, which held each other up.
 
+**The quality in the settings** (`QUALITIES` in `depth_field.gd`), on the graphics chip in the same scene with two wrecks and a sun. The medians of two turns of each, on the RTX 4060 Ti without waiting for the screen, drawn to a picture of that size:
+
+| Quality | What is in 3D                                                                                                         | 1280×720, flat | with depth    | 2560×1440, flat | with depth |
+| ------- | --------------------------------------------------------------------------------------------------------------------- | -------------- | ------------- | --------------- | ---------- |
+| High    | Every pixel, with shadows, dark corners, haze and smooth edges                                                        | 0.7 ms         | 2.1 to 2.6 ms | 3.6 to 4.2 ms   | 8.2 ms     |
+| Medium  | 3 of 4 pixels each way, coarser shadows, less smooth edges, no dark corners and no haze                               | 0.7 ms         | 1.3 to 1.8 ms | 4.5 ms          | 5.4 ms     |
+| Low     | Every other pixel each way, no shadows but the soft ones under things, and no rays of the sun, also in the flat field | 0.4 ms         | 0.6 ms        | 1.9 ms          | 1.6 ms     |
+
+In the flat field medium is the same as high, and the difference between them is that of the measuring.
+
 The first trial, measured in parts:
 
 RTX 4060 Ti, Core Ultra 9 285K, Windows 11, without waiting for the screen. Two runs of each with other programs open: the means of the two, and the longest frame of both. The time is that of the graphics chip. With depth 1280×720 was on a second screen of 60 Hz, and the rest on the main one of 165 Hz.
@@ -104,4 +114,6 @@ RTX 4060 Ti, Core Ultra 9 285K, Windows 11, without waiting for the screen. Two 
 - **How it is to aim in it** has been looked at in pictures of played rounds, but only people who play it can tell.
 - **The land beside a tall and narrow peak** is a thin wall in front of it, as in the third picture.
 - **Only the Nukes have a shape of their own.** Other shots are a plain rocket or a ball. Napalm, beams, parachutes, traces and the weather are the flat ones, drawn over the picture.
-- **Dirt that is poured, and tunnels** have not been looked at. Under the Cavern sky the ceiling is there, but the light is simple.
+- **Dirt that is poured, balls of dirt and tunnels** have been looked at in pictures of a field that was dug on purpose, and look right there. A tunnel is as deep as the land is, and dark.
+- **Under the Cavern sky** a fire deep in the cavern lights the ceiling and the slopes from behind, with no shadows, and the mushrooms shine a little.
+- **When a tank blows up** a frame took 14 to 20 ms, also when five did at once (one run of each at 1280×720, on the computer above). Five burning wrecks and their smoke took 0.2 to 0.3 ms more of the graphics chip than the same round without them, which took 2.0 ms.
