@@ -22,6 +22,12 @@ The version is `config/version` in `project.godot`. The game is a trial that is 
 - What's new tells the changes of this game, and no longer those of the web game.
 - The links and the QR codes for joining lead to the new address of the web game, scorch.mobile/play.
 
+## 0.1.1 – 2026-12-26
+
+### Changed
+
+- Work under the hood: nothing new to see.
+
 ## 0.1.0 – 2026-12-26
 
 ### Added

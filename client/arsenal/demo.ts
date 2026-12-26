@@ -56,7 +56,9 @@ export type Step =
       contact?: boolean;
     }
   /** Drives towards the other tank, so many steps. */
-  | { by: Actor; move: number };
+  | { by: Actor; move: number }
+  /** Has put up its defences: the turn that Auto Defense gives before the first shot is over. */
+  | { by: Actor; defended: true };
 
 export interface Scene {
   steps: readonly Step[];
@@ -70,6 +72,8 @@ export interface Scene {
   seed?: number;
   /** The form of the land: Classic by default, as the scenes were made on it. */
   form?: LandForm;
+  /** Sets up the field of the scene, once it has been made: a land of its own, and where the tanks stand on it. */
+  stage?: (field: FieldState) => void;
 }
 
 /** A fire of a weapon at the other tank, as most scenes are. */
@@ -208,6 +212,8 @@ export interface Demo {
   used: () => ReadonlySet<string>;
   /** How far each shot that landed went along the ground after it landed, sideways, in pixels of the field. */
   rolled: () => readonly number[];
+  /** How many of the steps have been done. */
+  acted: () => number;
 }
 
 /**
@@ -226,6 +232,7 @@ export function playScene(scene: Scene, onDone: () => void): Demo {
   let started = false;
   let closed = false;
   let busyAt = 0;
+  let acted = 0;
   const reloadUntil = new Map<string, number>();
   // What each tank has of each item, to tell what was used
   const owned = new Map<string, Record<string, number>>();
@@ -288,7 +295,8 @@ export function playScene(scene: Scene, onDone: () => void): Demo {
       maxWind: 0,
       kit: true,
       shopTime: scene.buy ? 60000 : 0,
-      form: scene.form ?? "classic"
+      form: scene.form ?? "classic",
+      scene: scene.stage
     }
   );
   const send = (member: string, message: ClientMessage) => rules.handle(member, message);
@@ -333,6 +341,7 @@ export function playScene(scene: Scene, onDone: () => void): Demo {
     const other = tankOf(step.by === "you" ? "them" : "you");
     if (!self || !other) return;
     if ("use" in step) send(step.by, { type: "use", item: step.use });
+    else if ("defended" in step) send(step.by, { type: "done" });
     else if ("move" in step) {
       const direction = other.x >= self.x ? 1 : -1;
       for (let index = 0; index < step.move; index++)
@@ -358,6 +367,7 @@ export function playScene(scene: Scene, onDone: () => void): Demo {
     const step = scene.steps[index];
     waitQuiet(() => {
       act(step);
+      acted = index + 1;
       busyAt = Date.now();
       // A drive takes as long as its steps
       later(() => next(index + 1), "move" in step ? step.move * 60 : 0);
@@ -393,6 +403,7 @@ export function playScene(scene: Scene, onDone: () => void): Demo {
     },
     used: () => used,
     rolled: () => [...rolledBy.values()],
+    acted: () => acted,
     close() {
       closed = true;
       for (const timer of timers) clearTimeout(timer);

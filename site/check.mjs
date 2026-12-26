@@ -78,10 +78,34 @@ expect(
   front.includes("location.replace(play") && front.indexOf("location.replace(play") < front.indexOf("<title>"),
   "the old links go on to the game"
 );
+// Without scripts the gallery shows its first picture, and the others are not fetched before they are asked for
+const gallery = all(front, /<figure class="gallery"(.*?)<\/figure>/gs).flatMap((text) => all(text, /(<img [^>]*>)/g));
+expect(
+  "index.html",
+  gallery.length > 1 && gallery.every((picture, index) => / hidden/.test(picture) === index > 0),
+  "only the first picture of the gallery is shown"
+);
+expect(
+  "index.html",
+  gallery.every((picture) => picture.includes('loading="lazy"')),
+  "the pictures of the gallery are fetched when they are needed"
+);
 expect(
   "privacy/index.html",
   !/<script[^>]* src=/.test(html["privacy/index.html"]),
   "the privacy policy has no scripts"
+);
+// The screen beside the weapons (client/weaponScreen): each item has its scene, what draws it is loaded only by the
+// script, and the sounds of the game do not come along
+const weapons = html["weapons/index.html"];
+const items = all(weapons, /(<article [^>]*class="item"[^>]*>)/g);
+expect("weapons/index.html", items.length > 0 && items.every((item) => / data-scene="[^"]+"/.test(item)), "the scenes");
+expect("weapons/index.html", !weapons.includes("ItemScreen"), "what draws the screen waits until it is seen");
+expect(
+  "_astro",
+  files.some((file) => /^_astro\/ItemScreen\..*\.js$/.test(file)) &&
+    !files.some((file) => /^_astro\/.*\.mp3$/.test(file)),
+  "the screen is there, without the sounds of the game"
 );
 expect(
   "play/index.html",

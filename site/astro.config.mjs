@@ -16,6 +16,15 @@ export default defineConfig({
   build: { inlineStylesheets: "always" },
   devToolbar: { enabled: false },
   vite: {
+    // The screen of the weapons draws the field of the game without its sounds, and the music does not come along
+    resolve: {
+      alias: [
+        {
+          find: /^.*\/sound\/sound$/,
+          replacement: fileURLToPath(new URL("../client/weaponScreen/silence.ts", import.meta.url))
+        }
+      ]
+    },
     // The weapons, the changelog, the fonts and the screenshots are those of the game, outside this folder
     server: { fs: { allow: [".."] } }
   }
