@@ -26,7 +26,8 @@ export function createApp(options: AppOptions = {}) {
 
   // Controllers
   app.get("/health", (request, response) => {
-    response.send({ status: "ok" });
+    // The numbers tell whether a deploy, which ends the games, would be in anyone's way
+    response.set("Cache-Control", "no-store").send({ status: "ok", ...stats() });
   });
   app.get("/robots.txt", robots);
 
@@ -45,7 +46,7 @@ export function createApp(options: AppOptions = {}) {
   Sentry.setupExpressErrorHandler(app);
 
   // WebSocket API
-  const sockets = createSocketServer(server, options);
+  const { sockets, stats } = createSocketServer(server, options);
 
   return { app, server, sockets };
 }

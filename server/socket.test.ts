@@ -122,7 +122,7 @@ describe("the WebSocket API", () => {
   it("answers the health check", async () => {
     backend = await startBackend();
     const response = await fetch(`${backend.url}/health`);
-    expect(await response.json()).toEqual({ status: "ok" });
+    expect(await response.json()).toEqual({ status: "ok", clients: 0, players: 0, games: 0 });
   });
 
   it("greets a client and answers a ping", async () => {
