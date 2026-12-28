@@ -3741,6 +3741,8 @@ input::placeholder {
 
 .home__version a {
   color: var(--text);
+  /* A name of several words is not split between two lines */
+  white-space: nowrap;
 }
 
 /* The link that opens the consent message of the ads again, written like the link beside it */

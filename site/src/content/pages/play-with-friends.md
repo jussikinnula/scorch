@@ -28,7 +28,7 @@ _A phone as the controller._
 ### How to get it on a TV
 
 - **With a cable**: connect a computer to the TV and open the game on it. This always works.
-- **By casting**: in Chrome on a computer, press Cast in the game and choose a TV with Chromecast or Google TV in the same network. The computer becomes the remote control of the game.
+- **By casting**: in Chrome on a computer, press Cast in the game and choose a TV with Chromecast or Google TV in the same network. The computer becomes the remote control of the game. The [application for Windows and Mac](../download/) cannot cast: use a cable with it.
 
 ## Far apart: online
 
