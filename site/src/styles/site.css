@@ -691,6 +691,10 @@ time {
 .text p > img[src*="hotseat-phone"] {
   width: min(100%, 19rem);
 }
+/* So is the one of who makes the game */
+.text p > img[src*="jussi-kinnula"] {
+  width: min(100%, 15rem);
+}
 .text p > img ~ em {
   display: block;
   margin-top: 0.6rem;

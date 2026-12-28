@@ -6,6 +6,9 @@ lead: "Scorch is a free artillery game for the browser, made by Jussi Kinnula, w
 name: "About"
 ---
 
+![Jussi Kinnula, in a dark blue shirt.](../../assets/jussi-kinnula.jpg)
+_Jussi Kinnula, who makes Scorch._
+
 ## Why it is made
 
 Scorched Earth needed one computer and a room full of people. The people are still there, but the one keyboard is not: everyone has a phone, the screen is a TV, and half of the friends live somewhere else. Scorch is the same kind of evening for the devices there are now. It starts from a link, and nobody has to install anything or make an account.
