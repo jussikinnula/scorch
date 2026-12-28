@@ -34,6 +34,8 @@ describe("the pages of text in the application", () => {
       "#/history",
       "#/privacy"
     ]);
+    // Who plays in the application has it already
+    expect(screen.queryByRole("link", { name: "For Windows and Mac" })).toBeNull();
     unmount();
     delete window.scorchDesktop;
     home();
@@ -62,6 +64,6 @@ describe("the pages of text in the application", () => {
 
   it("tells that the application has no ads and counts nothing, unlike the site", () => {
     render(<TextPage view="privacy" />);
-    expect(screen.getByText(/The application has no ads, counts nothing/)).toBeInTheDocument();
+    expect(screen.getByText(/The application itself has no ads, counts nothing/)).toBeInTheDocument();
   });
 });

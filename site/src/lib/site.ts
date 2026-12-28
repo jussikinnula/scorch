@@ -3,7 +3,7 @@ import { getCollection } from "astro:content";
 import { adsConfig } from "../../../client/ads/config";
 import { analyticsWebsiteId } from "../../../client/analyticsConfig.mts";
 import { parseChangelog } from "../../../client/releases";
-import { DOWNLOAD_SHOWN, GAME_PATH, SITE } from "../../../client/site";
+import { GAME_PATH, SITE } from "../../../client/site";
 import changelog from "../../../CHANGELOG.md?raw";
 
 export { GAME_PATH, SITE };
@@ -27,13 +27,10 @@ const build = { mode: import.meta.env.PROD ? "production" : "development", base:
 export const ADS = adsConfig({ client: process.env.ADSENSE_CLIENT, slot: process.env.ADSENSE_SLOT, ...build });
 export const UMAMI_WEBSITE_ID = analyticsWebsiteId({ websiteId: process.env.UMAMI_WEBSITE_ID, ...build });
 
-/** Whether a page is told of: linked to, listed in the sitemap and open to search engines. */
-export const isShown = (id: string) => id !== "download" || DOWNLOAD_SHOWN;
-
 /** The pages of the menu, in its order. */
 export const menuPages = async () =>
   (await getCollection("pages"))
-    .filter((page) => page.data.order !== undefined && isShown(page.id))
+    .filter((page) => page.data.order !== undefined)
     .sort((a, b) => a.data.order! - b.data.order!);
 
 /** The articles that go deeper into one thing, by their names. */
