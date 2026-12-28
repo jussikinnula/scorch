@@ -3,7 +3,7 @@
 import oxanium500 from "../../../client/assets/fonts/oxanium-500.woff2?url";
 import blackOps from "../../../client/assets/fonts/black-ops-one.woff2?url";
 import Logo from "../components/Logo.astro";
-import { ADS, addressOf, game, link, menuPages, UMAMI_WEBSITE_ID } from "../lib/site";
+import { ADS, addressOf, game, guidePages, link, menuPages, UMAMI_WEBSITE_ID } from "../lib/site";
 import "../styles/site.css";
 
 interface Props {
@@ -22,6 +22,7 @@ interface Props {
 
 const { path, title, description, hidden = false, scripts = true, data = [], home = false } = Astro.props;
 const menu = await menuPages();
+const guides = await guidePages();
 const address = addressOf(path);
 const picture = addressOf("preview.jpg");
 const pictureAlt = "Tanks firing at each other on a burning battlefield under the name of the game, Scorch.";
@@ -105,6 +106,8 @@ const json = JSON.stringify({ "@context": "https://schema.org", "@graph": data }
         <nav aria-label="All pages">
           <a href={game()}>Play the game</a>
           {menu.map((page) => <a href={link(`${page.id}/`)}>{page.data.name}</a>)}
+          {guides.map((page) => <a href={link(`${page.id}/`)}>{page.data.name}</a>)}
+          <a href={link("about/")}>About</a>
           <a href={link("privacy/")}>Privacy</a>
           <a href="https://github.com/jussikinnula/scorch">Source code</a>
         </nav>

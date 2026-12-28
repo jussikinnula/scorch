@@ -18,7 +18,9 @@ const pages = defineCollection({
     lead: z.string(),
     /** Its name in the links between the pages, and its place among them. A page without a place is not in the menu. */
     name: z.string(),
-    order: z.number().optional()
+    order: z.number().optional(),
+    /** An article that goes deeper into one thing. It is linked to from the foot of every page, and not in the menu. */
+    guide: z.boolean().default(false)
   })
 });
 

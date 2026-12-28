@@ -2,7 +2,7 @@
 title: "Privacy"
 head: "Privacy – Scorch"
 description: "What Scorch counts of its players, how its ads use cookies, and what it keeps on your device."
-lead: "Scorch, an artillery game at scorch.mobile. Updated 20 December 2026."
+lead: "Scorch, an artillery game at scorch.mobile. Updated 28 December 2026."
 name: "Privacy"
 ---
 
@@ -44,3 +44,9 @@ visit with no error.
 
 The game remembers your name, your tank and your sound settings in the storage of this browser, so that you
 need not give them again. They stay on this device and are not sent anywhere but to the game you join.
+
+## Contact
+
+Scorch is made by Jussi Kinnula, who answers for what is told here. Write to
+`contact@scorch.mobile` with a question about your privacy. Who makes the game is
+told on the page [About](../about/).
