@@ -257,6 +257,9 @@ describe("the small buttons of single player on a phone held upright", () => {
     const tools = /\.controller\.online \.bar__tools:has\(> \.pause\) \{\s*grid-template-columns: repeat\((\d)/g;
     // Four and three in a narrow panel, and the seven in one row in a wider one
     expect([...css.matchAll(tools)].map((match) => Number(match[1]))).toEqual([4, 7]);
+    const widescreen =
+      /\.bar__tools:has\(> \.pause\):has\(> \.widescreen-shortcut\) \{\s*grid-template-columns: repeat\(8/;
+    expect(css).toMatch(widescreen);
   });
 });
 

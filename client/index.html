@@ -7,7 +7,7 @@
       The game is not translated by the browser (translate="no" above, and this for Chrome): a translation replaces
       the texts of the page with elements of its own, and React, which no longer finds its texts there, stops the
       whole game when it changes one of them. A translated number or name would also stay as it was while the game
-      goes on. The pages of text beside the game (client/pages) have no React, and can be translated.
+      goes on. The pages of the site beside the game (site/) have no React, and can be translated.
     -->
     <meta name="google" content="notranslate" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -21,9 +21,9 @@
       content="An artillery game between friends: from a shared screen with phones as controllers, or over the network."
     />
     <meta name="theme-color" content="#101018" />
-    <link rel="canonical" href="https://scorch.mobile/" />
+    <link rel="canonical" href="https://scorch.mobile/play/" />
     <!--
-      The site in AdSense. Only this line and client/public/ads.txt are in every build: the script of the ads
+      The site in AdSense. Only this line and site/public/ads.txt are in every build: the script of the ads
       is added by client/ads/ads.ts, and only in production (ADSENSE_CLIENT).
     -->
     <meta name="google-adsense-account" content="ca-pub-8314941610092575" />
@@ -45,14 +45,14 @@
       property="og:description"
       content="An artillery game between friends: from a shared screen with phones as controllers, or over the network."
     />
-    <meta property="og:url" content="https://scorch.mobile/" />
+    <meta property="og:url" content="https://scorch.mobile/play/" />
     <meta property="og:image" content="https://scorch.mobile/preview.jpg" />
     <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="The name of the game in glowing, battle-scarred steel over a burning battlefield with tanks."
+      content="Tanks firing at each other on a burning battlefield under the name of the game, Scorch."
     />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Scorch" />
@@ -63,7 +63,7 @@
     <meta name="twitter:image" content="https://scorch.mobile/preview.jpg" />
     <meta
       name="twitter:image:alt"
-      content="The name of the game in glowing, battle-scarred steel over a burning battlefield with tanks."
+      content="Tanks firing at each other on a burning battlefield under the name of the game, Scorch."
     />
     <link rel="stylesheet" href="./index.css" />
   </head>
@@ -71,7 +71,7 @@
     <div id="root"></div>
     <!--
       What the page is, for one who reads it without running the game: the game needs scripts, and the pages of
-      text beside it (client/pages/site.ts) do not.
+      the site beside it (site/) do not.
     -->
     <noscript>
       <h1>Scorch</h1>
@@ -81,9 +81,9 @@
         with phones as the controllers, or online. The game needs JavaScript.
       </p>
       <p>
-        <a href="./how-to-play/">How to play</a> · <a href="./weapons/">Weapons and accessories</a> ·
-        <a href="./history/">The history of Scorched Earth, and Scorch</a> · <a href="./whats-new/">What's new</a> ·
-        <a href="./privacy/">Privacy</a>
+        <a href="../">About the game</a> · <a href="../how-to-play/">How to play</a> ·
+        <a href="../weapons/">Weapons and accessories</a> · <a href="../history/">History</a> ·
+        <a href="../privacy/">Privacy</a>
       </p>
     </noscript>
     <script type="module" src="./index.tsx"></script>

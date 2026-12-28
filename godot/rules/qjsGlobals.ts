@@ -6,6 +6,7 @@ Object.assign(globalThis, {
   clearTimeout: (timer: unknown) => timer != null && os.clearTimeout(timer),
   setInterval: (callback: () => void, delay = 0) => os.setInterval(callback, delay),
   clearInterval: (timer: unknown) => timer != null && os.clearInterval(timer),
+  queueMicrotask: (callback: () => void) => void Promise.resolve().then(callback),
   // The messages of the game are JSON anyway
   structuredClone: (value: unknown) => (value === undefined ? value : (JSON.parse(JSON.stringify(value)) as unknown)),
   // Of a game that nobody else can join: its code and keys guard nothing, and need not be hard to guess
@@ -20,3 +21,8 @@ Object.assign(globalThis, {
     constructor(readonly href: string) {}
   }
 });
+
+// QuickJS knows no languages: the texts of the missions have sums of money in the way of English
+Number.prototype.toLocaleString = function () {
+  return String(this).replace(/\B(?=(\d{3})+$)/g, ",");
+};

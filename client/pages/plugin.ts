@@ -1,45 +1,40 @@
-import { createReadStream, existsSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { readFileSync } from "node:fs";
 
+import { marked } from "marked";
 import type { Plugin } from "vite";
 
-import { PageOptions, renderPage } from "./render";
-import { PAGES, sitemap } from "./site";
+/** What a page of text is imported as: `import page from "../../site/src/content/pages/history.md?text"`. */
+export interface TextSource {
+  title: string;
+  html: string;
+}
+
+/** A page of the site (site/src/content/pages) as HTML: the title of its head, its first paragraph and its text. */
+export function textSource(markdown: string): TextSource {
+  const [, head, body] = /^---\r?\n(.*?)\r?\n---\r?\n(.*)$/s.exec(markdown)!;
+  // The head is YAML, with each value on a line of its own in quotes. Prettier takes single ones, where a quote is
+  // written twice, when the text has double quotes in it; the double ones are as in JSON
+  const value = (name: string): string => {
+    const written = new RegExp(`^${name}: (".*"|'.*')\\r?$`, "m").exec(head)?.[1];
+    if (!written) throw new Error(`The page has no ${name} in quotes`);
+    return written.startsWith("'") ? written.slice(1, -1).replaceAll("''", "'") : JSON.parse(written);
+  };
+  return { title: value("title"), html: `<p>${value("lead")}</p>\n${marked.parse(body, { async: false })}` };
+}
 
 /**
- * The part of the build that makes the pages of the site (client/pages/site.ts): it fills the marks of each page
- * (client/pages/render.ts), in the development server as in a build, and adds the sitemap to a build. The pages
- * themselves are entries of the build (vite.config.mts), so that Vite handles their styles and pictures.
+ * The part of the build that reads a page of text of the site, which is Markdown, for the application for Windows and
+ * Mac: it shows some of them as views of its own (client/pages/inApp.ts).
  */
-export function sitePages(options: PageOptions & { screenshots: string }): Plugin {
+export function textPages(): Plugin {
   return {
-    name: "scorch-site-pages",
-    transformIndexHtml: {
-      // Before Vite reads the page, so that what is written into it is handled as the rest of it
-      order: "pre",
-      handler(html, context) {
-        const folder = basename(dirname(context.filename));
-        const page = PAGES.find((each) => each.path === folder);
-        return page ? renderPage(html, page, options) : html;
-      }
-    },
-    // The pages show the screenshots of docs/screenshots, which is outside the root of the frontend. A build
-    // takes them from there by itself; the development server is given them here, at the address the path of
-    // a page leads to.
-    configureServer(server) {
-      server.middlewares.use("/docs/screenshots", (request, response, next) => {
-        const file = join(options.screenshots, basename((request.url ?? "").split("?")[0]));
-        if (!file.endsWith(".jpg") || !existsSync(file)) return next();
-        response.setHeader("Content-Type", "image/jpeg");
-        createReadStream(file).pipe(response);
-      });
-    },
-    generateBundle() {
-      this.emitFile({
-        type: "asset",
-        fileName: "sitemap.xml",
-        source: sitemap(options.releases[0]?.date ?? new Date().toISOString().slice(0, 10))
-      });
+    name: "scorch-text-pages",
+    enforce: "pre",
+    load(id) {
+      const [file, query] = id.split("?");
+      if (query !== "text") return;
+      this.addWatchFile(file);
+      return `export default ${JSON.stringify(textSource(readFileSync(file, "utf8")))};`;
     }
   };
 }

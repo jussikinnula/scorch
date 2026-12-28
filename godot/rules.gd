@@ -34,6 +34,14 @@ func start() -> void:
 	process = started.pid
 
 
+## Again, after it has stopped.
+func restart() -> void:
+	stop()
+	unread.clear()
+	problem = ""
+	start()
+
+
 func send(message: Dictionary) -> void:
 	if pipe != null:
 		pipe.store_string(JSON.stringify(message) + "\n")
@@ -70,3 +78,5 @@ func stop() -> void:
 	if pipe != null:
 		pipe.close()
 		pipe = null
+		errors.close()
+		errors = null

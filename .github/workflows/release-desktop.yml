@@ -1,12 +1,15 @@
 name: Release desktop
 
-# The application for Windows and Mac (desktop/). Every merge to main makes a release of it in GitHub Releases, with
-# the version of package.json, and the installed applications update themselves from the newest one. The addresses
-# of the newest files never change:
+# The application for Windows and Mac (desktop/), which is the package of the web game. A merge to main that raises the
+# version of the web game (package.json) makes a release of it in GitHub Releases, and the installed applications update
+# themselves from the newest one. A merge that does not, such as one of the site or of the game in Godot, makes none.
+# The addresses of the newest files never change:
 #
 #   https://github.com/jussikinnula/scorch/releases/latest/download/SCORCH-Setup.exe
 #   https://github.com/jussikinnula/scorch/releases/latest/download/SCORCH-Apple-silicon.dmg
 #   https://github.com/jussikinnula/scorch/releases/latest/download/SCORCH-Intel.dmg
+#
+# They lead to the release that is marked as the latest, and so do the updates: no other workflow may mark its release so.
 #
 # A pull request does not start it, as the packages take long to make and few of them would be tried. Packages of a
 # branch are made by hand, and are in the artifacts of the run: they are not signed, and nothing is released.
@@ -29,9 +32,34 @@ permissions:
   contents: read
 
 jobs:
+  # Whether the version of main is still to be released. It is asked of the releases and not of what the merge changed, so
+  # that a release that failed or was left out is made by the next merge. A branch is always packaged, as it was asked for
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.released.outputs.build }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: released
+        run: |
+          build=true
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            tag="v$(jq --raw-output .version package.json)"
+            if [ "$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null)" = "false" ]; then
+              echo "$tag is already released"
+              build=false
+            fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
   # The build of the frontend is the same for every system. It is given no ads, no counting and no reports of errors:
   # those are of the website.
   web:
+    needs: version
+    if: needs.version.outputs.build == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

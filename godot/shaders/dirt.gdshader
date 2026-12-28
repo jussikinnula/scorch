@@ -3,6 +3,7 @@ shader_type canvas_item;
 // so that every edge that faces a light is bright and what is behind a hill stays dark.
 
 #include "field.gdshaderinc"
+#include "soil.gdshaderinc"
 
 uniform sampler2D marks : filter_nearest;
 uniform sampler2D cells : filter_linear_mipmap, repeat_enable;
@@ -16,6 +17,11 @@ varying vec2 at;
 
 void vertex() {
 	at = VERTEX;
+}
+
+// The top of the first dirt of a column
+float ground_top(float x) {
+	return texelFetch(runs, ivec2(clamp(int(x), 0, textureSize(runs, 0).x - 1), 0), 0).r;
 }
 
 // The relief of the rock: wavy layers, broken by cracks
@@ -38,7 +44,25 @@ void fragment() {
 
 	float layer = texture(noise, vec2(at.x / 3000.0, (at.y + texture(noise, at / vec2(1500.0, 1900.0)).r * 90.0) / 420.0)).r;
 	vec3 rock = mix(dark, light, smoothstep(0.25, 0.75, layer)) * (0.55 + 0.45 * h);
+	// Grass where nobody has dug, mud and rain, and new snow where somebody has
+	vec4 told = soil_at(at.x);
+	float fine = texture(noise, at / 21.0).r;
+	float patchy = texture(noise, vec2(at.x / 260.0, 0.37)).r;
+	bool ground = at.y - depth > told.w - 1.5 || told.r < 1e5;
+	float grass = turfed * (1.0 - smoothstep(1.6, 3.4, depth + (fine - 0.5) * 3.0)) * (1.0 - smoothstep(1.0, 3.0, abs(at.y - depth - told.w)));
+	rock = mix(rock, turf * (0.7 + 0.8 * fine), grass);
 	if (depth_in(marks, at) >= 0.0) rock *= 0.12;
+	float mud = at.y < told.b ? mud_in(told) * mix(1.0, 0.5, smoothstep(10.0, 24.0, depth)) : 0.0;
+	rock *= mix(vec3(1.0), MUD_WET * 1.3, mud);
+	float damp = wet * exp(-depth / 16.0) * (0.55 + 0.45 * smoothstep(0.35, 0.6, patchy)) * float(ground);
+	rock *= mix(1.0, 0.5, damp);
+	float steep = abs(ground_top(at.x + 3.0) - ground_top(at.x - 3.0)) / 6.0;
+	float white = 0.0;
+	if (ground) {
+		float thick = 6.5 * snow_in(told, patchy) * (0.65 + 0.7 * fine) / (1.0 + 0.5 * steep * steep);
+		white = 1.0 - smoothstep(thick * 0.55, thick + 0.01, depth);
+	}
+	rock = mix(rock, NEW_SNOW, white * 0.92);
 
 	// The sun is low behind the field: it comes over the edges from its side
 	vec3 to_sun = normalize(vec3(clamp((sun.x - at.x) / 260.0, -1.0, 1.0), -0.85, 0.5));
@@ -57,5 +81,7 @@ void fragment() {
 		vec3 to_light = normalize(vec3(way, 60.0));
 		lit += light_colors[i] * lights[i].w * fade * through * (0.25 + max(0.0, dot(normal, to_light)));
 	}
+	// The sky is mirrored on what is wet
+	lit += ambient * (2.4 * mud + 1.6 * damp) * exp(-depth / 1.3) * (0.4 + fine) / max(rock, vec3(0.08));
 	COLOR = vec4(rock * lit, 1.0);
 }

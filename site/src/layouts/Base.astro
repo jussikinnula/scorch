@@ -1,0 +1,118 @@
+---
+/** What every page of the site has: the head with what a search engine and a shared link are told, the top and the foot. */
+import oxanium500 from "../../../client/assets/fonts/oxanium-500.woff2?url";
+import blackOps from "../../../client/assets/fonts/black-ops-one.woff2?url";
+import Logo from "../components/Logo.astro";
+import { ADS, addressOf, game, link, menuPages, UMAMI_WEBSITE_ID } from "../lib/site";
+import "../styles/site.css";
+
+interface Props {
+  /** The path of the page on the site, e.g. "weapons/", "" for the front page. */
+  path: string;
+  title: string;
+  description: string;
+  /** Not to be found by search engines. */
+  hidden?: boolean;
+  /** Whether the page may have the scripts of the ads and of the counting. The privacy policy has none. */
+  scripts?: boolean;
+  /** What the page is, in the words of schema.org. */
+  data?: object[];
+  home?: boolean;
+}
+
+const { path, title, description, hidden = false, scripts = true, data = [], home = false } = Astro.props;
+const menu = await menuPages();
+const address = addressOf(path);
+const picture = addressOf("preview.jpg");
+const pictureAlt = "Tanks firing at each other on a burning battlefield under the name of the game, Scorch.";
+const json = JSON.stringify({ "@context": "https://schema.org", "@graph": data }).replaceAll("<", "\\u003c");
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <slot name="first" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={address} />
+    {hidden ? <meta name="robots" content="noindex" /> : <meta name="robots" content="max-image-preview:large" />}
+    <meta name="theme-color" content="#0d0b10" />
+    <link rel="icon" type="image/svg+xml" href={link("favicon.svg")} />
+    <link rel="icon" type="image/png" sizes="32x32" href={link("favicon.png")} />
+    <link rel="apple-touch-icon" sizes="180x180" href={link("apple-touch-icon.png")} />
+    <link rel="preload" as="font" type="font/woff2" href={blackOps} crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href={oxanium500} crossorigin />
+    <meta property="og:type" content={home ? "website" : "article"} />
+    <meta property="og:site_name" content="Scorch" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={address} />
+    <meta property="og:image" content={picture} />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={pictureAlt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    {/* Whose the site is in AdSense, as ads.txt tells too */}
+    <meta name="google-adsense-account" content="ca-pub-8314941610092575" />
+    {data.length > 0 && <script is:inline type="application/ld+json" set:html={json} />}
+    {
+      scripts && ADS.client && !home && (
+        <script
+          is:inline
+          async
+          src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(ADS.client)}`}
+          crossorigin="anonymous"
+        />
+      )
+    }
+    {
+      scripts && UMAMI_WEBSITE_ID && (
+        <script
+          is:inline
+          defer
+          src="https://cloud.umami.is/script.js"
+          data-website-id={UMAMI_WEBSITE_ID}
+          data-exclude-search="true"
+          data-exclude-hash="true"
+        />
+      )
+    }
+  </head>
+  <body class:list={[home && "home"]}>
+    <a class="skip" href="#content">Skip to the text</a>
+    <header class="top">
+      <a class="top__name" href={link()} aria-label="Scorch, the front page"><Logo id="top" /></a>
+      <nav class="top__pages" aria-label="Pages">
+        {
+          menu.map((page) => (
+            <a href={link(`${page.id}/`)} aria-current={path === `${page.id}/` ? "page" : undefined}>
+              {page.data.name}
+            </a>
+          ))
+        }
+      </nav>
+      <a class="button button--small" href={game()}>Play</a>
+    </header>
+    <main id="content"><slot /></main>
+    <slot name="after" />
+    <footer class="foot">
+      <div class="foot__land" aria-hidden="true"></div>
+      <div class="foot__inside">
+        <p class="foot__name"><Logo id="foot" /></p>
+        <nav aria-label="All pages">
+          <a href={game()}>Play the game</a>
+          {menu.map((page) => <a href={link(`${page.id}/`)}>{page.data.name}</a>)}
+          <a href={link("privacy/")}>Privacy</a>
+          <a href="https://github.com/jussikinnula/scorch">Source code</a>
+        </nav>
+        <p class="foot__note">
+          A free artillery game for the browser, made after Scorched Earth. It has no connection to the author of the
+          original.
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -31,18 +31,26 @@ export function createMissionMatch(mission: Mission, tank?: TankType) {
   }
 
   // The target of the shield mission fires once, a while after the page has first shown the round, straight at the player
+  // The time to it stands still with the rest of the game when it is paused
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let firesAt: number | undefined;
+  let leftWhenPaused: number | undefined;
   let field: FieldState | undefined;
   if (mission.goal.kind === "shield") {
     const { after } = mission.goal;
     match.api.subscribe((message) => {
       if (message.type === "field") {
         field = message.field;
-        timer ??= setTimeout(fire, after);
+        if (firesAt === undefined) wait(after);
       } else if (message.type === "terrain" && field) field = { ...field, tanks: message.tanks };
     });
   }
+  function wait(time: number) {
+    firesAt = Date.now() + time;
+    timer = setTimeout(fire, time);
+  }
   function fire() {
+    timer = undefined;
     const own = field?.tanks.find((candidate) => candidate.id === TARGET);
     const player = field?.tanks.find((candidate) => candidate.id === PLAYER);
     if (!field || !own || !player || own.energy <= 0) return;
@@ -54,6 +62,20 @@ export function createMissionMatch(mission: Mission, tank?: TankType) {
 
   return {
     ...match,
+    /** In a shield mission: the milliseconds until the target fires, once the round has been shown. */
+    firesIn: () => leftWhenPaused ?? (firesAt === undefined ? null : Math.max(0, firesAt - Date.now())),
+    pause(paused: boolean) {
+      match.pause(paused);
+      if (paused && timer) {
+        clearTimeout(timer);
+        timer = undefined;
+        leftWhenPaused = Math.max(0, firesAt! - Date.now());
+      } else if (!paused && leftWhenPaused !== undefined) {
+        const left = leftWhenPaused;
+        leftWhenPaused = undefined;
+        wait(left);
+      }
+    },
     close() {
       if (timer) clearTimeout(timer);
       match.close();

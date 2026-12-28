@@ -140,6 +140,20 @@ export const FullScreenIcon = ({ full }: { full: boolean }) => (
   </Icon>
 );
 
+/** The field extends between both sides of a wide display. */
+export const WidescreenIcon = () => (
+  <Icon>
+    <path
+      d="M1 3.5h14v9H1zM4 8h8M6 6 4 8l2 2m4-4 2 2-2 2"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Icon>
+);
+
 /** A sun for the day look, a moon for the night look, and half of each for the look that follows the device. */
 export const ThemeIcon = ({ choice }: { choice: "auto" | "day" | "night" }) => (
   <Icon>

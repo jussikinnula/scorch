@@ -44,7 +44,7 @@ describe("the game as an application", () => {
   it("leads others to the site, not to its own page", () => {
     expect(toUrl({ view: "join", token: "xyz" })).toBe(`${window.location.origin}/#/join/xyz`);
     bridge();
-    expect(toUrl({ view: "join", token: "xyz" })).toBe("https://scorch.mobile/#/join/xyz");
+    expect(toUrl({ view: "join", token: "xyz" })).toBe("https://scorch.mobile/play/#/join/xyz");
     expect(siteHost()).toBe("scorch.mobile");
     expect(privacyUrl()).toBe("https://scorch.mobile/privacy/");
     expect(pageUrl("history")).toBe("https://scorch.mobile/history/");

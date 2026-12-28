@@ -3,8 +3,8 @@ name: Deploy API
 # The backend is deployed to Render.com only from main, and only when something it consists of changes.
 #
 # A deploy restarts the server, and the rooms are kept in its memory alone: every game in progress ends.
-# Every pull request raises the version in package.json, so the paths below let this run on nearly every
-# merge, and the job "changes" then compares what the server runs with the commit that is live on Render
+# Every change of the web game raises the version in package.json, so the paths below let this run on many
+# merges that are not of the backend, and the job "changes" then compares what the server runs with the commit that is live on Render
 # (tools/server-changed.mjs). A merge that changes only the version, the frontend or the docs is not
 # deployed. Starting this by hand deploys whatever has changed.
 on:

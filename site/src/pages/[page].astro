@@ -1,0 +1,52 @@
+---
+/** A page of text: site/src/content/pages/<page>.md, and what some of them have from the data of the game. */
+import { getCollection, render } from "astro:content";
+
+import Ad from "../components/Ad.astro";
+import Arsenal from "../components/Arsenal.astro";
+import Downloads from "../components/Downloads.astro";
+import Releases from "../components/Releases.astro";
+import Base from "../layouts/Base.astro";
+import { addressOf, game, isShown } from "../lib/site";
+
+export const getStaticPaths = async () =>
+  (await getCollection("pages")).map((page) => ({ params: { page: page.id }, props: { page } }));
+
+const { page } = Astro.props;
+const { title, head, description, lead, name } = page.data;
+const { Content } = await render(page);
+const path = `${page.id}/`;
+const privacy = page.id === "privacy";
+const data = [
+  {
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Scorch", item: addressOf() },
+      { "@type": "ListItem", position: 2, name, item: addressOf(path) }
+    ]
+  }
+];
+---
+
+<Base {path} title={head} {description} hidden={!isShown(page.id)} scripts={!privacy} {data}>
+  <div class="page-head">
+    <h1>{title}</h1>
+    <p>{lead}</p>
+  </div>
+  <div class="text">
+    {page.id === "download" && <Downloads />}
+    <Content />
+    {page.id === "weapons" && <Arsenal />}
+    {page.id === "whats-new" && <Releases />}
+    {
+      !privacy && (
+        <p class="text__play">
+          <a class="button" href={game()}>
+            Play now
+          </a>
+        </p>
+      )
+    }
+  </div>
+  {!privacy && <Ad slot="after" />}
+</Base>

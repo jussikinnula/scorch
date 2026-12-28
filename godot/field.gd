@@ -36,7 +36,8 @@ const SKIES := {
 	"black": {"top": "000000", "middle": "010103", "low": "04050a", "sun": "90a0c8", "ambient": "7078a0", "height": 0.25, "clouds": 0.0, "stars": 0.0}
 }
 const GROUNDS := {
-	"earth": ["a8744c", "6a4430"], "sand": ["e6b47c", "8a5434"], "grass": ["d8c8a0", "80684c"],
+	"earth": ["a8744c", "6a4430"], "sand": ["e6b47c", "8a5434"], "grass": ["9c7a50", "5c4430"],
+	"limestone": ["d8c8a0", "80684c"], "moss": ["8c7a58", "544636"], "meadow": ["b08a5c", "6e5238"],
 	"snow": ["eef2f8", "8296b4"], "rock": ["9a9690", "46444a"], "ice": ["cfe6f4", "5f86ac"]
 }
 
@@ -80,25 +81,35 @@ var volume := ImageTexture3D.new()
 var sky := Polygon2D.new()
 var dirt := Polygon2D.new()
 var blasts := Node2D.new()
+var dust := Dust.new()
 var air := Polygon2D.new()
 var lens := ColorRect.new()
+## Whether the sun of this round shines past the hills, and which quality of the settings this field is shown in.
+var sunny := false
+var quality := ""
 var traces := Traces.new()
 var beams := Beams.new()
 var weather := Weather.new()
 var marks := Marks.new()
 var sounds := Sounds.new()
 var projectiles := Projectiles.new()
+var trees := Trees.new()
+var wrecks := Wrecks.new()
+var fires := Fires.new()
+var soil := Soil.new()
 
 
 func _ready() -> void:
 	_mix()
 	dirt.material.set_shader_parameter("cells", cells)
-	for each in [sky, dirt, traces]:
+	for each in [sky, dirt, traces, trees]:
 		each.show_behind_parent = true
 		add_child(each)
 	marks.field = self
 	projectiles.field = self
-	for each in [projectiles, blasts, air, beams, weather, marks, sounds]:
+	dust.field = self
+	_add_land()
+	for each in [dust, projectiles, blasts, air, beams, weather, marks, sounds]:
 		add_child(each)
 	_add_lens()
 
@@ -119,6 +130,18 @@ func _ready() -> void:
 	world.environment = environment
 	add_child(world)
 	_warm_up()
+
+
+## What grows on the land and what is left of the tanks. The smoke and the flames behind the wrecks are behind the tanks.
+func _add_land() -> void:
+	for each in [trees, wrecks, fires]:
+		each.field = self
+	add_child(wrecks)
+	add_child(fires)
+	for each in [fires.soot, fires.back]:
+		fires.remove_child(each)
+		each.show_behind_parent = true
+		add_child(each)
 
 
 ## What both this and the field with depth are painted with.
@@ -153,6 +176,9 @@ func restore(field: Dictionary, changes: Array, now: Array) -> void:
 		terrain.apply(each)
 	terrain.falling.clear()
 	tanks = now
+	soil.change(terrain)
+	trees.settle(terrain)
+	wrecks.moved()
 	_upload()
 
 
@@ -178,7 +204,7 @@ func start(field: Dictionary) -> void:
 	# The sun is somewhere between the sides, the same on every screen
 	sun = size * Vector2(0.2 + 0.6 * fposmod(scenery.get("seed", 0) * 0.618034, 1.0), palette.height)
 	# A scanned mountain is of its own kind of ground
-	var ground: Array = GROUNDS.get(scenery.get("mountain", scenery.get("ground", "earth")), GROUNDS.earth)
+	var ground: Array = ground_of(scenery)
 	var box := Rect2(Vector2.ZERO, size).grow(MARGIN)
 	var corners := PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)])
 	for each in [sky, dirt, air]:
@@ -190,10 +216,16 @@ func start(field: Dictionary) -> void:
 		sky.material.set_shader_parameter(each, Color(palette[each]))
 	for each in ["clouds", "stars"]:
 		sky.material.set_shader_parameter(each, palette[each])
-	sky.material.set_shader_parameter("sun_size", 0.0 if kind in ["storm", "cavern", "black"] else 26.0)
 	weather.start(scenery, corners)
+	weather.high = size.y
+	# A rainbow is opposite the sun, which is then behind the one who looks
+	sunny = not kind in ["storm", "cavern", "black"] and weather.showers.is_empty()
+	sky.material.set_shader_parameter("sun_size", 26.0 if sunny else 0.0)
+	sky.material.set_shader_parameter("sun_glow", 1.0 if weather.showers.is_empty() else 0.0)
+	_tell_shower()
 	blow(field.wind)
 	ground_color = Color(ground[0])
+	dust.start(ground, palette, sun, volume)
 	falling_for = -1.0
 	projectiles.material.set_shader_parameter("sun", sun)
 	projectiles.material.set_shader_parameter("sun_color", Color(palette.sun))
@@ -202,8 +234,56 @@ func start(field: Dictionary) -> void:
 	dirt.material.set_shader_parameter("light", Color(ground[0]))
 	dirt.material.set_shader_parameter("dark", Color(ground[1]))
 	lens.material.set_shader_parameter("sun", sun / size)
-	lens.material.set_shader_parameter("rays", 0.0 if kind in ["storm", "cavern", "black"] else 0.55)
+	_tell_rays()
+	soil.start(terrain, scenery, _soiled())
+	trees.start(scenery, terrain, tanks)
+	wrecks.start(int(scenery.get("seed", 0)))
+	fires.clear()
+	fires.start(palette, sun)
+	for each in _skies():
+		Land.tell_aurora(each, scenery)
 	_upload()
+
+
+## Of each sky with a rain cloud: its lit and its shaded side, and the veil of its rain.
+const SHOWERS := {"plain": ["d2d4e2", "4c5272", "7c86a8"], "shaded": ["d4d8e8", "5c6280", "8a92ae"], "sunset": ["ecaa96", "543860", "86607e"]}
+
+
+## Tells the sky what the rain cloud of the round is like now. What does not change in a round is told as it begins.
+func _tell_shower() -> void:
+	var now: Dictionary = weather.shower
+	for each in _skies():
+		each.set_shader_parameter("shower", Vector3(now.get("cloud", 0.0), now.get("rain", 0.0), now.get("bow", 0.0)))
+		if weather.showers.is_empty():
+			continue
+		if now.is_empty():
+			var kind: String = weather.showers.sky
+			var seed := int(weather.showers.seed)
+			for i in 3:
+				each.set_shader_parameter(["shower_lit", "shower_shade", "shower_veil"][i], Color(SHOWERS[kind][i]))
+			each.set_shader_parameter("bow_strip", Rain.strip(kind))
+			each.set_shader_parameter("bow_place", Rain.place(seed, kind, size))
+			continue
+		each.set_shader_parameter("shower_x", fposmod(now.x * size.x + weather.blown, size.x))
+		each.set_shader_parameter("shower_shape", float(now.shape % 1000))
+		each.set_shader_parameter("shower_lean", clampf(weather.wind * 0.0025, -0.35, 0.35))
+
+
+## The two colours of the ground: of a scanned mountain by its kind, and else of the land of the web game.
+static func ground_of(scenery: Dictionary) -> Array:
+	if scenery.has("mountain"):
+		return GROUNDS.get(scenery.mountain, GROUNDS.earth)
+	return GROUNDS[Land.LANDS[Land.dirt_of(scenery)]]
+
+
+## What the dirt is painted with.
+func _soiled() -> Array:
+	return [dirt.material]
+
+
+## What the sky is painted with.
+func _skies() -> Array:
+	return [sky.material]
 
 
 func blow(wind: float) -> void:
@@ -224,11 +304,33 @@ func change(changes: Array, now: Array, parachutes: Array) -> void:
 	terrain.falling.clear()
 	for each in changes:
 		terrain.apply(each)
+	dust.change(changes, terrain.falling)
+	soil.change(terrain)
+	wrecks.moved()
 	sounds.change(before, tanks, terrain.falling.size(), parachutes, types)
 	if changes.is_empty():
 		return
 	falling_for = -1.0 if terrain.falling.is_empty() else 0.0
 	_upload()
+
+
+## What the rules tell of a round that is on, but its beginning (docs/PROTOCOL.md).
+func hear(message: Dictionary) -> void:
+	match message.type:
+		"terrain":
+			change(message.changes, message.tanks, message.get("parachutes", []))
+		"aim":
+			aim(int(message.id), message.angle)
+		"shots":
+			show_shots(message.shots)
+		"explode":
+			explode(Vector2(message.x, message.y), message.radius, message.weapon, int(message.get("part", -1)))
+		"beam":
+			beam(Vector2(message.x1, message.y1), Vector2(message.x2, message.y2), message.weapon)
+		"burn":
+			burn(int(message.id), int(message.x), message.depths, message.weapon)
+		"say":
+			say(int(message.id), message.text)
 
 
 func aim(id: int, angle: float) -> void:
@@ -269,9 +371,16 @@ func explode(at: Vector2, radius: float, weapon: String, part: int) -> void:
 	if part < 0 and sounds.weapons.get(weapon, {}).get("kind") == "funky":
 		last = traces.thrown_from.is_equal_approx(at)
 		traces.thrown_from = Vector2.INF if last else at
-	var blast := ExplosionScript.new()
-	blast.setup(at, radius, weapon, part, last, ground_color, volume, palette, sun)
-	blasts.add_child(blast)
+	var kind: String = sounds.weapons.get(weapon, {}).get("kind", "blast")
+	trees.explode(at, radius, weapon, kind)
+	if part < 0:
+		wrecks.hear(at, kind in Trees.BREAKS and radius >= Wrecks.BALL)
+	dust.explode(at, radius, weapon, kind, last)
+	if weapon == "plasma-blast":
+		dust.plasma(at, radius, volume, tanks)
+	# A sandhog goes into the ground with no fire: that comes with its charges
+	if not kind in ExplosionScript.NO_BALL and not (kind == "sandhog" and radius <= 4.0):
+		_blast(at, radius, weapon, part, last)
 	if part >= 0:
 		traces.finish(at)
 	elif last:
@@ -280,8 +389,18 @@ func explode(at: Vector2, radius: float, weapon: String, part: int) -> void:
 	sounds.explode(at, radius, weapon, last, tanks)
 
 
+func _blast(at: Vector2, radius: float, weapon: String, part: int, last: bool) -> void:
+	var blast := ExplosionScript.new()
+	blast.setup(at, radius, weapon, part, last, ground_color, volume, palette, sun)
+	blasts.add_child(blast)
+
+
 func beam(from: Vector2, to: Vector2, weapon: String) -> void:
 	beams.add(from, to, weapon)
+	if weapon == "lightning":
+		trees.strike(to.x)
+	elif weapon == "death-beam":
+		wrecks.hear(from, false)
 	sounds.beam(from, to, weapon, tanks)
 
 
@@ -300,6 +419,8 @@ func is_quiet() -> bool:
 
 func burn(id: int, x: int, depths: Array, weapon: String) -> void:
 	sounds.burn(id, x, weapon)
+	trees.burn(x, depths)
+	wrecks.hear_burn(x, depths.size())
 	burns[id] = {"x": x, "depths": depths, "age": 0.0}
 
 
@@ -321,14 +442,46 @@ func _process(delta: float) -> void:
 	for tank in tanks:
 		_let_fall(tank, delta)
 	_let_dirt_fall(delta)
+	_let_burn(delta)
+	if quality != Settings.values.quality:
+		_look_as(Settings.values.quality)
 	shake = maxf(0.0, shake - delta * (4.0 + shake * 2.5))
 	position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * minf(shake, MARGIN * 0.6)
 	_light()
+	if not weather.shower.is_empty():
+		_tell_shower()
 	queue_redraw()
 
 
 func shot_at(shot: Dictionary) -> Vector2:
 	return shot.from.lerp(shot.to, minf(1.0, shots_age / SHOTS_INTERVAL))
+
+
+## The quality of the settings has changed. The flat field has only the rays of the sun to leave out.
+func _look_as(now: String) -> void:
+	quality = now
+	_tell_rays()
+
+
+func _tell_rays() -> void:
+	lens.material.set_shader_parameter("rays", 0.55 if sunny and quality != "low" else 0.0)
+
+
+## What burns and what lies on the land goes on.
+func _let_burn(delta: float) -> void:
+	if terrain == null:
+		return
+	trees.follow(delta, terrain, tanks, falling_for >= 0.0)
+	wrecks.follow(delta)
+	fires.clear()
+	wrecks.tell_fires(fires)
+	if Settings.values.trees:
+		trees.tell_fires(fires)
+	fires.redraw()
+	soil.process(delta, weather, shots.values().any(func(shot): return shot.landed and sounds.weapons.get(shot.weapon, {}).get("kind") == "liquid"))
+	if weather.kind == "snow":
+		for each in _skies():
+			each.set_shader_parameter("clouds", lerpf(palette.clouds, maxf(palette.clouds, 1.15), weather.cover))
 
 
 ## The server tells where a tank ends up: it is shown falling there.
@@ -393,6 +546,8 @@ func _light() -> void:
 		var hue: Color = Color8(int(shape.light.color[0]), int(shape.light.color[1]), int(shape.light.color[2])) if shape.has("light") else FIRE_LIGHT
 		lights.append({"at": Vector4(at.x, at.y, 130, 0.45), "color": hue})
 	lights.append_array(beams.lights())
+	lights.append_array(dust.lights())
+	lights.append_array(fires.lights())
 	lights.sort_custom(func(a, b): return a.at.w * a.at.z > b.at.w * b.at.z)
 	var count := mini(lights.size(), MAX_LIGHTS)
 	var places := PackedVector4Array()
@@ -451,18 +606,24 @@ func _draw_tank(tank: Dictionary) -> void:
 	var type: String = types.get(id, "tank")
 	var foot := shown_at(tank)
 	var alive: bool = tank.energy > 0
+	# It stands as it was until it blows up
+	var whole := not wrecks.is_wreck(id)
 	var fire := _fire_at(foot)
 	var lit := _lit()
 	var light := Color(lit.r * 1.25 + fire, lit.g * 1.25 + fire * 0.45, lit.b * 1.25 + fire * 0.15)
-	var color := COLORS[id % COLORS.size()] if alive else Color(0.13, 0.12, 0.11)
+	if not whole:
+		wrecks.draw_wreck(tank, type, foot, light)
+		_show_shield(id, foot, tank)
+		return
+	var color := COLORS[id % COLORS.size()]
 	var half: float = tank.get("width", TANK_WIDTH) / 2.0
 	var side := signf(sun.x - foot.x)
-	var rim := Color(palette.sun) * (1.7 if alive else 0.5)
+	var rim := Color(palette.sun) * 1.7
 	# The parts of each type: how high the body starts and ends, how wide its top is, and the turret
 	var body: Array = TYPES.get(type, TYPES.tank)
 	var turret := foot + Vector2(0, -body[1] - body[4] * 0.35)
 
-	if alive:
+	if whole:
 		# A dark edge all around it, against bright dirt and a bright sky
 		var dark := Color(0.02, 0.02, 0.03, 0.55)
 		draw_colored_polygon(PackedVector2Array([foot + Vector2(-half - 1.2, 0.6), foot + Vector2(-half - 1.2, -body[0] - 1),

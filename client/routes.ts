@@ -1,5 +1,5 @@
 import { isDesktop } from "./desktop";
-import { SITE } from "./pages/site";
+import { GAME_PATH, SITE, siteOf } from "./site";
 
 /** The pages of text that the application for Windows and Mac shows as views of its own (client/pages/inApp.ts). */
 export const TEXT_VIEWS = ["how-to-play", "history", "privacy"] as const;
@@ -98,10 +98,13 @@ export function toHash(route: Route): string {
 }
 
 /**
- * The address of the site, for what leads to it from outside the page: a QR code, the link of a game. In the
+ * The address of the game, for what leads to it from outside the page: a QR code, the link of a game. In the
  * application (client/desktop.ts) the page has an address that nobody else can open, so it is that of production.
  */
-const siteBase = () => (isDesktop() ? SITE : document.baseURI);
+const gameBase = () => (isDesktop() ? SITE + GAME_PATH : document.baseURI);
+
+/** The address of the site that the game is a part of (client/site.ts). */
+const siteBase = () => siteOf(new URL(".", gameBase()).toString());
 
 /** The whole address of a path of the site, e.g. "privacy/". */
 export const siteUrl = (path: string) => new URL(path, siteBase()).toString();
@@ -109,22 +112,21 @@ export const siteUrl = (path: string) => new URL(path, siteBase()).toString();
 /** The name of the site, as a player types it to join with a code, e.g. scorch.mobile. */
 export const siteHost = () => new URL(siteBase()).host;
 
-/** The whole address of a route of this site, e.g. for a QR code. */
+/** The whole address of a route of the game, e.g. for a QR code. */
 export function toUrl(route: Route): string {
-  const url = new URL(siteBase());
+  const url = new URL(gameBase());
   url.search = "";
   url.hash = toHash(route);
   return url.toString();
 }
 
-/** The address of the privacy policy, a page of its own beside the game (client/privacy/index.html). */
+/** The address of the privacy policy, a page of the site beside the game. */
 export function privacyUrl(): string {
   return siteUrl("privacy/");
 }
 
 /**
- * The address of a page of text beside the game, e.g. "how-to-play" (client/pages/site.ts): a page of its own,
- * as the privacy policy is.
+ * The address of a page of text beside the game, e.g. "how-to-play": a page of the site (site/src/content/pages).
  */
 export function pageUrl(path: string): string {
   return siteUrl(`${path}/`);

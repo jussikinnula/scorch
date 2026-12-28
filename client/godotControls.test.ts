@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { PadHeld, readPad } from "./gamepad";
+import { BUTTON_NAMES, PAD_HELP, PadButton, PadHeld, readPad } from "./gamepad";
 import { gameKey } from "./keys";
 
 /**
@@ -45,7 +45,13 @@ it("tells the controls to the game in Godot", async () => {
       return { at: now, buttons, axes, presses: presses.join(" ") };
     })
   );
+  // What the list of the buttons tells, godot/help.gd, with their names on both kinds of a controller
+  const help = PAD_HELP.map(({ buttons, what }) => {
+    const names = (kind: "xbox" | "playstation") =>
+      buttons.flatMap((button) => BUTTON_NAMES[kind][button as PadButton] ?? []);
+    return { buttons, what, xbox: names("xbox"), playstation: names("playstation") };
+  });
   const lines = (examples: object[]) => examples.map((each) => `    ${JSON.stringify(each)}`).join(",\n");
-  const file = `{\n  "keys": [\n${lines(keys)}\n  ],\n  "pad": [\n${lines(pad)}\n  ]\n}\n`;
+  const file = `{\n  "keys": [\n${lines(keys)}\n  ],\n  "pad": [\n${lines(pad)}\n  ],\n  "help": [\n${lines(help)}\n  ]\n}\n`;
   await expect(file).toMatchFileSnapshot("./fixtures/controls.json");
 });

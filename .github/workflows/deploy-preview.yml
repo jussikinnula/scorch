@@ -7,15 +7,38 @@ on:
 # The preview of each pull request is pushed to the repository scorch-previews, whose own Pages publishes it at
 # https://previews.scorch.mobile/pr-N/, so that it never touches the production site (deploy-frontend.yml).
 #
-# The previews all push to the same branch, so they are run one at a time: two at once, e.g. the previews of two
-# pull requests, fail on each other's push. A run waits for the one before it instead of cancelling it.
-concurrency:
-  group: deploy-frontend-preview
-  cancel-in-progress: false
-
+# Only a pull request that changes the site or the web game has one (tools/sections.mjs).
 jobs:
-  preview:
+  changes:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      publish: ${{ steps.sections.outputs.publish }}
+    steps:
+      # The merge of the pull request to its base, and the base, which is its first parent
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - id: sections
+        run: node tools/sections.mjs HEAD^1
+
+  preview:
+    needs: changes
+    # A closed pull request is always cleaned up after, whatever it changed in the end
+    if: always() && (github.event.action == 'closed' || needs.changes.outputs.publish == 'true')
+    runs-on: ubuntu-latest
+
+    # The previews all push to the same branch, so they are made one at a time: two at once, e.g. the previews of two
+    # pull requests, fail on each other's push. One waits for the one before it instead of cancelling it. This is of the
+    # job and not of the workflow, so that a pull request without a preview does not take the place of one that waits.
+    concurrency:
+      group: deploy-frontend-preview
+      cancel-in-progress: false
 
     permissions:
       contents: read
@@ -28,7 +51,7 @@ jobs:
       # The repository of the previews, with the token that may push to it
       PREVIEWS_REPO: https://x-access-token:${{ secrets.PREVIEW_PUBLISH_TOKEN }}@github.com/jussikinnula/scorch-previews.git
       # The analytics, from the variable of the repository. The build leaves it out of the previews by itself
-      # (their BASE_HREF is not /). The ads and Sentry are not even given to them.
+      # (their SITE_BASE is not /). The ads and Sentry are not even given to them.
       UMAMI_WEBSITE_ID: ${{ vars.UMAMI_WEBSITE_ID }}
 
     steps:
@@ -43,11 +66,15 @@ jobs:
       - run: npm ci
         if: github.event.action != 'closed'
 
-      # The address of the backend the frontend connects to, e.g. https://api.scorch.mobile
-      - run: npm run build
+      - run: npm ci --prefix site
+        if: github.event.action != 'closed'
+
+      # The site, with the game at play/ in it. API_URL is the address of the backend the game connects to, e.g.
+      # https://api.scorch.mobile
+      - run: npm run build:web
         if: github.event.action != 'closed'
         env:
-          BASE_HREF: /pr-${{ github.event.number }}/
+          SITE_BASE: /pr-${{ github.event.number }}/
           API_URL: ${{ vars.API_URL }}
           # The test phones are always there in the previews
           PLAYER_TESTING_MODE: "true"
@@ -63,7 +90,7 @@ jobs:
         if: github.event.action != 'closed'
         run: |
           for attempt in 1 2 3; do
-            if npx gh-pages -d dist --dest=pr-${{ github.event.number }} --branch main \
+            if npx gh-pages -d dist-web --dest=pr-${{ github.event.number }} --branch main \
               --message "PR preview deploy: ${GITHUB_REPOSITORY}#${{ github.event.number }}" --repo="$PREVIEWS_REPO"; then exit 0; fi
             echo "::warning::The deploy failed (attempt $attempt), trying again"
             npx gh-pages-clean
@@ -101,7 +128,8 @@ jobs:
           message: |
             🚀 **PR Preview Updated**
 
-            👉 https://previews.scorch.mobile/pr-${{ github.event.number }}/
+            👉 https://previews.scorch.mobile/pr-${{ github.event.number }}/ (the site)
+            🎮 https://previews.scorch.mobile/pr-${{ github.event.number }}/play/ (the game)
 
       - name: Remove PR preview
         if: github.event.action == 'closed'

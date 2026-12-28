@@ -41,8 +41,8 @@ func setup(of: Node2D, at: Vector3) -> void:
 
 	var size: float = flat.radius / 150.0
 	if not flat.dusty:
-		_throw_sparks(int(60 + 420 * size), 1.6, (2.6 + 6.0 * size), flat.color())
-	_throw_stones(int(26 + 150 * size), (2.0 + 4.2 * size), radius)
+		_throw_sparks(int((60 + 420 * size) * flat.sparks), 1.6, (2.6 + 6.0 * size), flat.color())
+	_throw_stones(int((26 + 150 * size) * flat.stones), (2.0 + 4.2 * size), radius)
 
 
 ## A small copy in the corner, so that the graphics chip has made its programs before the first explosion.

@@ -47,11 +47,18 @@ export type Step =
        * rolls down to it: for a roller.
        */
       uphill?: boolean;
+      /**
+       * How far in front of the other tank it is aimed at the ground, in pixels of the field, instead of at the tank:
+       * for a weapon that digs, which does so only from the ground.
+       */
+      before?: number;
       guidance?: string;
       contact?: boolean;
     }
   /** Drives towards the other tank, so many steps. */
-  | { by: Actor; move: number };
+  | { by: Actor; move: number }
+  /** Has put up its defences: the turn that Auto Defense gives before the first shot is over. */
+  | { by: Actor; defended: true };
 
 export interface Scene {
   steps: readonly Step[];
@@ -65,6 +72,8 @@ export interface Scene {
   seed?: number;
   /** The form of the land: Classic by default, as the scenes were made on it. */
   form?: LandForm;
+  /** Sets up the field of the scene, once it has been made: a land of its own, and where the tanks stand on it. */
+  stage?: (field: FieldState) => void;
 }
 
 /** A fire of a weapon at the other tank, as most scenes are. */
@@ -86,20 +95,28 @@ export function sceneOf(id: string): Scene | null {
       case "plasma":
         return { steps: [shot(id, { power: MAX_CHARGE * POWER_PER_BATTERY })], buy: { you: ["battery"] }, tanks: 4 };
       case "laser":
+        // The beam goes only straight: on this land the way to the other tank is clear enough for it
         return {
           steps: [shot(id, { angle: "straight", power: MAX_CHARGE * POWER_PER_BATTERY })],
-          buy: { you: ["battery"] }
+          buy: { you: ["battery"] },
+          seed: 4
         };
       case "disrupter":
-        // A Missile burrows and leaves the dirt over its hole hanging, which the Earth Disrupter brings down
-        return { steps: [shot("missile"), shot(id, { angle: 90, power: 300 })], settings: { suspendDirt: 100 } };
+        // A Digger leaves tunnels with the dirt over them hanging, a lot of it, which the Earth Disrupter brings down
+        return {
+          steps: [shot("digger", { angle: 65, before: 60 }), shot(id, { angle: 90, power: 300 })],
+          settings: { suspendDirt: 100 },
+          seed: 10
+        };
       case "roller":
         return { steps: [shot(id, { uphill: true })] };
-      case "riot":
-      case "dirt":
       case "digger":
+        // On a tank it fizzles, and from the side of a steep slope the one head of a Baby Digger soon comes out into
+        // the air: here it comes down on a gentler one, and digs under the tank
+        return { steps: [shot(id, { angle: 65, before: 60 })], seed: 10 };
       case "sandhog":
-        return { steps: [shot(id)] };
+        // On a tank it goes off as one charge, with no tunnels
+        return { steps: [shot(id, { angle: 65, before: 50 })] };
       default:
         return { steps: [shot(id)] };
     }
@@ -129,7 +146,8 @@ export function sceneOf(id: string): Scene | null {
         buy: { them: [id] }
       };
     case "fuel":
-      return { steps: [{ by: "you", move: 40 }], buy: { you: [id] } };
+      // On this land no slope on its way is too steep for the tank
+      return { steps: [{ by: "you", move: 40 }], buy: { you: [id] }, seed: 4 };
     case "trigger":
       return { steps: [shot("missile"), shot("missile", { contact: true })], buy: { you: [id] } };
     case "auto":
@@ -201,6 +219,8 @@ export interface Demo {
   used: () => ReadonlySet<string>;
   /** How far each shot that landed went along the ground after it landed, sideways, in pixels of the field. */
   rolled: () => readonly number[];
+  /** How many of the steps have been done. */
+  acted: () => number;
 }
 
 /**
@@ -219,6 +239,7 @@ export function playScene(scene: Scene, onDone: () => void): Demo {
   let started = false;
   let closed = false;
   let busyAt = 0;
+  let acted = 0;
   const reloadUntil = new Map<string, number>();
   // What each tank has of each item, to tell what was used
   const owned = new Map<string, Record<string, number>>();
@@ -281,7 +302,8 @@ export function playScene(scene: Scene, onDone: () => void): Demo {
       maxWind: 0,
       kit: true,
       shopTime: scene.buy ? 60000 : 0,
-      form: scene.form ?? "classic"
+      form: scene.form ?? "classic",
+      scene: scene.stage
     }
   );
   const send = (member: string, message: ClientMessage) => rules.handle(member, message);
@@ -295,6 +317,15 @@ export function playScene(scene: Scene, onDone: () => void): Demo {
 
   const tankOf = (actor: Actor) => field?.tanks.find((tank) => tank.id === ids.get(actor));
 
+  /** What a shot is to hit: the other tank, or the ground near it. */
+  function targetOf(step: Extract<Step, { fire: string }>, self: TankState, other: TankState) {
+    if (!field) return other;
+    if (step.uphill) return slopeAbove(field, other);
+    if (step.before === undefined) return other;
+    const x = Math.round(other.x + (other.x >= self.x ? -step.before : step.before));
+    return { x, y: groundAt(field.terrain, x, field.height) };
+  }
+
   /** Where a tank aims at the other, and with what power. */
   function aimFor(step: Extract<Step, { fire: string }>, self: TankState, other: TankState) {
     const right = other.x >= self.x;
@@ -307,7 +338,7 @@ export function playScene(scene: Scene, onDone: () => void): Demo {
     const lift = step.angle ?? ARC;
     const angle = right ? lift : 180 - lift;
     if (step.power !== undefined) return { angle, power: step.power };
-    const target = step.uphill && field ? slopeAbove(field, other) : other;
+    const target = targetOf(step, self, other);
     const hits = field ? ballisticPower(field, { ...self, angle }, target) : null;
     return { angle, power: Math.round((hits ?? 500) * (step.off ?? 1)) };
   }
@@ -317,6 +348,7 @@ export function playScene(scene: Scene, onDone: () => void): Demo {
     const other = tankOf(step.by === "you" ? "them" : "you");
     if (!self || !other) return;
     if ("use" in step) send(step.by, { type: "use", item: step.use });
+    else if ("defended" in step) send(step.by, { type: "done" });
     else if ("move" in step) {
       const direction = other.x >= self.x ? 1 : -1;
       for (let index = 0; index < step.move; index++)
@@ -342,6 +374,7 @@ export function playScene(scene: Scene, onDone: () => void): Demo {
     const step = scene.steps[index];
     waitQuiet(() => {
       act(step);
+      acted = index + 1;
       busyAt = Date.now();
       // A drive takes as long as its steps
       later(() => next(index + 1), "move" in step ? step.move * 60 : 0);
@@ -377,6 +410,7 @@ export function playScene(scene: Scene, onDone: () => void): Demo {
     },
     used: () => used,
     rolled: () => [...rolledBy.values()],
+    acted: () => acted,
     close() {
       closed = true;
       for (const timer of timers) clearTimeout(timer);

@@ -15,6 +15,6 @@
     "noEmit": true,
     "jsx": "react"
   },
-  "exclude": ["node_modules", "dist", "vite.config.mts"],
+  "exclude": ["node_modules", "dist", "dist-web", "site", "vite.config.mts"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

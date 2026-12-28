@@ -25,6 +25,7 @@ import GearControl from "../components/GearControl";
 import ContactControl from "../components/ContactControl";
 import GuidanceControl from "../components/GuidanceControl";
 import FullScreenButton from "../components/FullScreenButton";
+import WidescreenButton from "../components/WidescreenButton";
 import LeaveButton from "../components/LeaveButton";
 import PauseButton, { Pause, ResultPause } from "../components/PauseButton";
 import MoveControl from "../components/MoveControl";
@@ -109,6 +110,8 @@ interface Props {
   seenUntil?: () => number;
   /** Whether the round has a storm sky: it has music of its own. */
   storm?: boolean;
+  /** Whether the round has a field that can extend to widescreen. */
+  widescreenAvailable?: boolean;
   /** What can be done when the game is finished, e.g. play again: shown in a row with the button that leaves. */
   endActions?: React.ReactNode;
   /** In an online game: the players this device has muted (issue 417). Without it nobody can be muted. */
@@ -156,6 +159,7 @@ export default function Controller({
   reassign,
   pause,
   storm,
+  widescreenAvailable = false,
   localPlayerKey,
   fastForward = false,
   seenUntil,
@@ -1015,6 +1019,7 @@ export default function Controller({
             {pause && <PauseButton {...pause} onResult={result !== null && plate !== null} />}
             <LeaveButton compact onLeave={leave} />
             <FullScreenButton />
+            {widescreenAvailable && <WidescreenButton shortcut />}
             <SoundControls compact />
             {!localPlayerKey && <SayButton {...sayProps} />}
           </div>

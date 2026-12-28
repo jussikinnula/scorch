@@ -1,0 +1,23 @@
+---
+/** An ad under the text of a page, never inside it, in a build that has banners. */
+import { ADS } from "../lib/site";
+---
+
+{
+  ADS.client && ADS.slot && (
+    <aside class="ad" aria-label="Advertisement">
+      <p>Advertisement</p>
+      <ins
+        class="adsbygoogle"
+        style="display:block"
+        data-ad-client={ADS.client}
+        data-ad-slot={ADS.slot}
+        data-ad-format="auto"
+        data-full-width-responsive="true"
+      />
+      <script is:inline>
+        (window.adsbygoogle = window.adsbygoogle || []).push({});
+      </script>
+    </aside>
+  )
+}

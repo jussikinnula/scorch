@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { ReactNode, useEffect, useState } from "react";
 
 import { FieldState } from "../../shared/protocol";
 import { Demo, playScene, sceneOf } from "../arsenal/demo";
@@ -80,8 +80,15 @@ export function frameOf(field: Pick<FieldState, "width" | "height" | "tanks">) {
   return { zoom, left: left / field.width, top: top / field.height };
 }
 
+interface SceneFieldProps {
+  demo: Demo;
+  /** What is shown until there is a field to draw. */
+  waiting?: ReactNode;
+  windShown?: boolean;
+}
+
 /** The field of a scene that plays. */
-function SceneField({ demo }: { demo: Demo }) {
+export function SceneField({ demo, waiting = <div className="demo__still" />, windShown }: SceneFieldProps) {
   const { state, field, action } = useFieldView(demo.api, demo.room);
   // The field listens now: what happened before it did is told to it
   useEffect(() => demo.start(), [demo]);
@@ -90,7 +97,7 @@ function SceneField({ demo }: { demo: Demo }) {
   useEffect(() => {
     if (field && !frame && field.tanks.length > 0) setFrame(frameOf(field));
   }, [field, frame]);
-  if (!state || state.phase !== "playing" || !field || !frame) return <div className="demo__still" />;
+  if (!state || state.phase !== "playing" || !field || !frame) return waiting;
   return (
     <div
       className="demo__frame"
@@ -100,7 +107,15 @@ function SceneField({ demo }: { demo: Demo }) {
         transform: `translate(${-frame.left * 100}%, ${-frame.top * 100}%)`
       }}
     >
-      <Field boxed field={field} players={state.players} action={action} wind={state.wind} walls={state.walls} />
+      <Field
+        boxed
+        field={field}
+        players={state.players}
+        action={action}
+        wind={state.wind}
+        windShown={windShown}
+        walls={state.walls}
+      />
     </div>
   );
 }

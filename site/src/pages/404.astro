@@ -1,0 +1,15 @@
+---
+import Base from "../layouts/Base.astro";
+import { game, link } from "../lib/site";
+---
+
+<Base path="404.html" title="Nothing here – Scorch" description="This page is not on the site of Scorch." hidden scripts={false}>
+  <div class="page-head">
+    <h1>Only a crater here</h1>
+    <p>There is no page at this address. It may have been blown up.</p>
+    <p class="buttons">
+      <a class="button" href={game()}>Play now</a>
+      <a class="button button--steel" href={link()}>To the front page</a>
+    </p>
+  </div>
+</Base>

@@ -5,7 +5,10 @@ import { describe, expect, it } from "vitest";
 
 // The tests are run from the root of the repository
 const CLIENT = resolve(process.cwd(), "client");
+/** What the site has at its root as it is. */
+const ROOT_FILES = resolve(process.cwd(), "site", "public");
 const SITE = "https://scorch.mobile/";
+const GAME = `${SITE}play/`;
 
 const page = new DOMParser().parseFromString(readFileSync(resolve(CLIENT, "index.html"), "utf8"), "text/html");
 
@@ -19,9 +22,9 @@ function sizeOf(file: string) {
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
 }
 
-/** The width and the height of a JPEG in client/public, from its frame header (SOF0 or SOF2). */
+/** The width and the height of a JPEG in site/public, from its frame header (SOF0 or SOF2). */
 function sizeOfJpeg(file: string) {
-  const bytes = readFileSync(resolve(CLIENT, "public", file));
+  const bytes = readFileSync(resolve(ROOT_FILES, file));
   expect(bytes.readUInt16BE(0)).toBe(0xffd8);
   let at = 2;
   while (at < bytes.length) {
@@ -48,7 +51,8 @@ describe("the head of the page", () => {
   });
 
   it("gives whole addresses of production, which do not follow the path of a preview", () => {
-    expect(meta("og:url")).toBe(SITE);
+    expect(meta("og:url")).toBe(GAME);
+    expect(page.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe(GAME);
     expect(meta("og:image")).toBe(`${SITE}preview.jpg`);
     expect(meta("twitter:image")).toBe(meta("og:image"));
   });
@@ -101,21 +105,19 @@ describe("the head of the page", () => {
     expect(meta("google")).toBe("notranslate");
   });
 
-  it("leaves the pages of text beside the game to be translated: they are not changed after they are shown", () => {
-    for (const path of ["how-to-play", "weapons", "history", "whats-new", "privacy"]) {
-      const text = new DOMParser().parseFromString(
-        readFileSync(resolve(CLIENT, path, "index.html"), "utf8"),
-        "text/html"
-      );
-      expect(text.documentElement.getAttribute("translate"), path).toBeNull();
-      expect(text.querySelector('meta[name="google"]'), path).toBeNull();
-    }
+  it("leads to the site for one who reads it without scripts", () => {
+    const without = new DOMParser().parseFromString(page.querySelector("noscript")!.innerHTML, "text/html");
+    const links = [...without.querySelectorAll("a")].map((link) => link.getAttribute("href")!);
+    expect(links).toContain("../");
+    // Relative, so that a preview of a pull request leads to its own pages
+    for (const link of links)
+      expect(new URL(link, GAME).toString()).toMatch(/^https:\/\/scorch\.mobile\/([a-z-]+\/)?$/);
   });
 
   it("tells AdSense whose the site is, as ads.txt does", () => {
     const account = meta("google-adsense-account");
     expect(account).toMatch(/^ca-pub-\d+$/);
-    const adsTxt = readFileSync(resolve(CLIENT, "public", "ads.txt"), "utf8");
+    const adsTxt = readFileSync(resolve(ROOT_FILES, "ads.txt"), "utf8");
     expect(adsTxt).toContain(`google.com, ${account?.replace("ca-", "")}, DIRECT, f08c47fec0942fa0`);
   });
 });

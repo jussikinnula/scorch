@@ -10,6 +10,7 @@ import { createJudge, Standing } from "../tutorial/judge";
 import { createMissionMatch } from "../tutorial/match";
 import { Mission, missionSettings, MISSIONS, spotOf } from "../tutorial/missions";
 import { forgetDone, loadDone, markDone, nextMission } from "../tutorial/progress";
+import { progressText, wonText } from "../tutorial/texts";
 import Play from "./Play";
 
 type Page = { kind: "list" } | { kind: "brief"; mission: Mission } | { kind: "play"; mission: Mission };
@@ -17,41 +18,24 @@ type Page = { kind: "list" } | { kind: "brief"; mission: Mission } | { kind: "pl
 const numberOf = (mission: Mission) => MISSIONS.indexOf(mission) + 1;
 const after = (mission: Mission): Mission | undefined => MISSIONS[MISSIONS.indexOf(mission) + 1];
 
-/** The seconds until the target of the shield mission fires, counted down while the panel is shown. */
-function useSecondsLeft(until: number | null) {
+/** The time until the target of the shield mission fires, in milliseconds, counted down while the panel is shown. */
+function useTimeLeft(until: number | null) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     if (until === null) return;
     const timer = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(timer);
   }, [until]);
-  return until === null ? null : Math.max(0, Math.ceil((until - now) / 1000));
+  return until === null ? null : until - now;
 }
 
 /** What the panel says of how the mission goes while it is played: what is left of the shots, the fuel or the time. */
 function Progress({ mission, standing }: { mission: Mission; standing: Standing }) {
   const { goal } = mission;
-  const left = useSecondsLeft(
+  const left = useTimeLeft(
     goal.kind === "shield" && standing.startedAt !== undefined ? standing.startedAt + goal.after : null
   );
-  if (mission.shots !== undefined)
-    return (
-      <>
-        Shots left: {mission.shots - standing.shots}/{mission.shots}
-      </>
-    );
-  if (goal.kind === "drive" && standing.fuel !== undefined) return <>Fuel left: {standing.fuel}</>;
-  if (left !== null) return <>{left > 0 ? `The target fires in ${left} s` : "The target has fired"}</>;
-  return null;
-}
-
-/** What the panel says when the mission is done. */
-function wonText(mission: Mission, standing: Standing) {
-  const { goal } = mission;
-  if (goal.kind === "drive") return `You reached the mark with ${standing.fuel ?? 0} units of fuel left. Mission done!`;
-  if (goal.kind === "shield") return "The shield took the hit, and your tank has all its energy. Mission done!";
-  if (goal.kind === "win") return "You won the battle! You are ready for a real game.";
-  return `Target hit with ${standing.shots === 1 ? "the first shot" : `${standing.shots} shots`}. Mission done!`;
+  return <>{progressText(mission, standing, left)}</>;
 }
 
 interface PanelProps {

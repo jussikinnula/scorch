@@ -1,0 +1,20 @@
+---
+/**
+ * The name of the game in two colours, for the bar and the foot of the pages: the letters of the logo of the game, with
+ * the land of a battle across them, a crater in the middle. It is flat, so that it is clear when it is small, where the
+ * steel of the large logo would be a blur.
+ */
+import { OUTLINE } from "../../../client/components/logoOutline";
+
+/** Two drawings on a page need a clip of a name of its own. */
+const { id } = Astro.props as { id: string };
+
+const LAND =
+  "M80 150L150 128L205 134L262 116L330 122L392 146L452 138L500 118L538 122C548 164 626 164 640 120L700 104L760 112L828 144L890 150L950 126L1010 108L1062 116L1110 136L1110 210L80 210Z";
+---
+
+<svg class="logo" viewBox="101 57 996 144" role="img" aria-label="Scorch">
+  <clipPath id={`logo-${id}`}><path d={LAND}></path></clipPath>
+  <path class="logo__sky" d={OUTLINE.word}></path>
+  <path class="logo__land" d={OUTLINE.word} clip-path={`url(#logo-${id})`}></path>
+</svg>

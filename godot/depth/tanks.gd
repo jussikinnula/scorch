@@ -150,13 +150,90 @@ static func make(type: String, wide: float, color: Color, alive: bool, faces: fl
 	tank.get_node("Hull").rotation.y = -ASKEW if faces > 0.0 else PI + ASKEW
 	tank.get_node("Turret").position.y = _deck(type) * PIXEL
 	tank.get_node("Gun").position.y = pivot(type) * PIXEL
-	if not alive:
-		# What is left of it: the turret has been thrown off its ring
-		tank.get_node("Turret").position += Vector3(-1.6, 0.2, 1.0) * PIXEL
-		tank.get_node("Turret").rotation.z = 0.16
-		tank.get_node("Hull").rotation.z = 0.04
 	tank.set_meta("alive", alive)
 	return tank
+
+
+## What is left of a tank (Wrecks.RUINS): burnt out, blown open or fallen in, without its turret when that flew off.
+static func wreck(type: String, wide: float, color: Color, look: String, turret: bool, angle: float, faces: float, own: int) -> Node3D:
+	var ruin: Dictionary = Wrecks.RUINS[look]
+	var tank := make(type, wide, Wrecks.burnt_color(color, ruin.burnt), false, faces)
+	var hull: Node3D = tank.get_node("Hull")
+	var way := -1.0 if angle > 90 else 1.0
+	hull.scale.y = ruin.stands
+	hull.rotation.z = {"burnt": 0.02, "open": -0.03, "heap": 0.09}[look] * faces
+	var deck := _deck(type) * float(ruin.stands)
+	var iron := _paints(Color(0.12, 0.1, 0.09), false)
+	if turret:
+		var tips := deg_to_rad(ruin.tip) * -way
+		var at := Vector3(ruin.slid.x * way, deck - ruin.slid.y * 0.7, 0.8) * PIXEL
+		tank.get_node("Turret").transform = Transform3D(Basis(Vector3.BACK, tips) * Basis(Vector3.UP, 0.0 if way > 0.0 else PI), at)
+		tank.get_node("Gun").position = at + Basis(Vector3.BACK, tips) * Vector3(0, pivot(type) - _deck(type), 0) * PIXEL
+		tank.get_node("Gun").rotation.z = -deg_to_rad(ruin.down) if way > 0.0 else PI + deg_to_rad(ruin.down)
+		tank.get_node("Gun").scale.x = ruin.left
+	else:
+		for part in ["Turret", "Gun"]:
+			tank.get_node(part).free()
+	if turret and look == "burnt":
+		return tank
+	# The hole where it was torn, and the plates bent out around it
+	var torn := Parts.new()
+	torn.bar("rubber", 3.6, 0.5, Vector3(0, deck + 0.1, 0), Vector3.UP)
+	for i in 9:
+		var turn := TAU * (i + 0.6 * Land.chance(own, i, 1, 53)) / 9.0
+		var high := 1.0 + 2.4 * Land.chance(own, i, 2, 53)
+		var out := Vector3(cos(turn), 0, sin(turn))
+		torn.box("coat", Vector3(2.2, high, 0.28), Vector3(0, deck + high * 0.35, 0) + out * 3.9,
+			Basis(Vector3.UP, PI / 2.0 - turn) * Basis(Vector3.RIGHT, 0.5 * Land.chance(own, i, 3, 53)) * Basis(Vector3.BACK, 0.6 * (Land.chance(own, i, 4, 53) - 0.5)))
+	_put(torn, tank, iron)
+	return tank
+
+
+static func _put(parts: Parts, to: Node3D, paints: Dictionary) -> void:
+	var arrays := parts.arrays(false)
+	for paint in arrays:
+		var shape := MeshInstance3D.new()
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays[paint])
+		shape.mesh = mesh
+		shape.material_override = paints[paint]
+		to.add_child(shape)
+
+
+## The turret with its gun, which flies from a tank and turns around its middle, or a torn plate.
+static func bit(type: String, wide: float, color: Color, of: Dictionary) -> Node3D:
+	var burnt := Wrecks.burnt_color(color, 0.8)
+	if not of.turret:
+		var made := Node3D.new()
+		var plate := MeshInstance3D.new()
+		plate.mesh = Models.slab(Wrecks.plate(of), 0.45, 0.1)
+		plate.material_override = Models.paint(burnt.lightened(0.05), 0.3, 0.7, false)
+		plate.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
+		made.add_child(plate)
+		return made
+	var tank := make(type, wide, burnt, false, 1.0)
+	tank.get_node("Hull").free()
+	tank.get_node("Turret").position = Vector3(0, -2.4, 0) * PIXEL
+	tank.get_node("Gun").position = Vector3(0, pivot(type) - _deck(type) - 2.4, 0) * PIXEL
+	if of.way < 0.0:
+		tank.get_node("Turret").rotation.y = PI
+		tank.get_node("Gun").rotation.y = PI
+	return tank
+
+
+## The snow that has come to lie on a wreck, from 0 to 1: on what of it faces up.
+static func snow_on(model: Node3D, lies: float) -> void:
+	if absf(model.get_meta("snow", 0.0) - lies) < 0.03:
+		return
+	model.set_meta("snow", lies)
+	var over: ShaderMaterial = model.get_meta("white") if model.has_meta("white") else null
+	if over == null:
+		over = ShaderMaterial.new()
+		over.shader = load("res://depth/white.gdshader")
+		model.set_meta("white", over)
+		for each in model.find_children("*", "MeshInstance3D", true, false):
+			each.material_overlay = over
+	over.set_shader_parameter("lies", lies)
 
 
 ## How high the gun turns, as in the flat field.

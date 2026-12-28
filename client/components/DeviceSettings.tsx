@@ -7,6 +7,7 @@ import { EffectsIcon, FlightToneIcon, MusicIcon, StickIcon, TreeIcon } from "./I
 import QualityButton from "./QualityButton";
 import ThemeButton from "./ThemeButton";
 import VolumeControl from "./VolumeControl";
+import WidescreenButton from "./WidescreenButton";
 
 interface Props {
   /**
@@ -79,6 +80,7 @@ export default function DeviceSettings({ volumeOf = "volume" }: Props) {
         <TreeIcon off={!trees} />
         Trees {trees ? "on" : "off"}
       </button>
+      <WidescreenButton />
       {/* The thumb stick at the lower left of the field of a phone held sideways (#378) */}
       <button
         type="button"

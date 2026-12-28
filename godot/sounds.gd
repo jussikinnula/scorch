@@ -19,6 +19,19 @@ const SAME_GAP := 0.09
 const HELD := 0.3
 const RELEASE := 0.2
 const CLANG_FULL := 50.0
+## The flight tone of the original (client/sound/events.ts): its pitch in hertz as a shot leaves, how much higher it is for
+## each pixel of the original above that place or for each that the shot moves in a step, and its limits.
+const FLIGHT_START := 1010.0
+const FLIGHT_PER_PIXEL := 7.94
+const FLIGHT_PER_SPEED := 74.0
+const FLIGHT_LEAST := 75.0
+const FLIGHT_MOST := 6000.0
+const FASTEST := 40.0
+const ORIGINAL_SCALE := 2.0
+const SPEED_PER_POWER := 0.02 * 2.0 / 0.0375
+## The pitch of the wave that the tone is made of, before it is played faster or slower.
+const TONE := 1000.0
+const FLIGHT_VOLUME := 0.021
 const MUSIC_VOLUME := 0.25
 const FADE := 1.5
 const VERSIONS := {"funky": 2, "destroyed": 2, "tank-blows": 3, "shield-hit": 2}
@@ -27,7 +40,15 @@ const TRACKS := {"title": ["title"], "game": ["game01", "game02", "game03", "gam
 
 ## Of each weapon: its kind, its damage, what it is fired with and what it sounds like as it goes off.
 var weapons: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://weapons.json"))
-var muted := false
+## The two fields have sounds of their own, but there is one switch for all that is heard.
+var muted: bool:
+	get:
+		return AudioServer.is_bus_mute(0)
+## A scene of the reference is seen in silence, as in the web game.
+var silent := false
+## The height that what flies was fired from, or nothing when nothing flies, and the pitch of its tone now.
+var left_at := INF
+var pitch := 0.0
 var size := Vector2(1280, 720)
 ## The shots as they were told the last two times, and how many things have gone off since the last.
 var shots: Array = []
@@ -51,6 +72,7 @@ func _ready() -> void:
 	for file in ResourceLoader.list_directory("res://sounds"):
 		if file.ends_with(".ogg"):
 			streams[file.get_basename()] = load("res://sounds/" + file)
+	streams.flight = _tone()
 
 
 func start(field_size: Vector2) -> void:
@@ -62,6 +84,7 @@ func start(field_size: Vector2) -> void:
 	blasted = false
 	deaths.clear()
 	burning.clear()
+	left_at = INF
 
 
 ## Silences what goes on: the round is over.
@@ -79,8 +102,7 @@ func hold_still(still: bool) -> void:
 
 
 func mute(silent: bool) -> void:
-	muted = silent
-	AudioServer.set_bus_mute(0, muted)
+	AudioServer.set_bus_mute(0, silent)
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("if (window.scorchMusic) window.scorchMusic.muted = %s" % str(muted))
 
@@ -88,7 +110,7 @@ func mute(silent: bool) -> void:
 ## Plays a sound at a place on the field, in one of its versions. Many of the same at once are heard as one.
 func play(sound: String, x: float, always := false) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
-	if not always and now - made.get(sound, -1.0) < SAME_GAP:
+	if silent or not always and now - made.get(sound, -1.0) < SAME_GAP:
 		return
 	made[sound] = now
 	var file := sound
@@ -108,21 +130,24 @@ func _player(file: String, x: float) -> AudioStreamPlayer2D:
 	player.attenuation = 0.0
 	player.max_distance = 100000.0
 	player.panning_strength = 0.7
-	player.bus = "Effects"
+	player.bus = "Flight" if file == "flight" else "Effects"
 	add_child(player)
 	return player
 
 
 ## Something that goes on for as long as it is told.
 func _hold(sound: String, x: float) -> void:
+	if silent:
+		return
 	if not held.has(sound):
 		var player := _player(sound, x)
-		player.stream.loop = true
+		if player.stream is AudioStreamOggVorbis:
+			player.stream.loop = true
 		player.play()
-		held[sound] = {"player": player, "told": 0.0}
+		held[sound] = {"player": player, "told": 0.0, "loud": FLIGHT_VOLUME if sound == "flight" else 1.0}
 	held[sound].told = 0.0
 	held[sound].player.position.x = clampf(x, 0.0, size.x)
-	held[sound].player.volume_linear = 1.0
+	held[sound].player.volume_linear = held[sound].loud
 
 
 func _process(delta: float) -> void:
@@ -130,7 +155,7 @@ func _process(delta: float) -> void:
 		var each: Dictionary = held[sound]
 		each.told += delta
 		if each.told > HELD:
-			each.player.volume_linear = maxf(0.0, 1.0 - (each.told - HELD) / RELEASE)
+			each.player.volume_linear = each.loud * maxf(0.0, 1.0 - (each.told - HELD) / RELEASE)
 		if each.told > HELD + RELEASE:
 			each.player.queue_free()
 			held.erase(sound)
@@ -258,6 +283,68 @@ func tell_shots(now: Array, tanks: Array, thrown_from: Vector2) -> void:
 	went_off = 0
 	earlier = shots
 	shots = now
+	_fly(tanks)
+
+
+## The tone of what flies, when it is chosen in the settings: one voice, for the highest or the fastest of them.
+func _fly(tanks: Array) -> void:
+	var by: String = Settings.values.flight
+	var flying := shots.filter(func(shot): return not shot.has("landed") and not shot.has("part") and not deaths.has(int(shot.id)))
+	if flying.is_empty():
+		left_at = INF
+	if by == "off" or flying.is_empty():
+		pitch = 0.0
+		if held.has("flight"):
+			held.flight.told = maxf(held.flight.told, HELD)
+		return
+	for shot in flying:
+		if _among(int(shot.id), earlier) and left_at != INF:
+			continue
+		left_at = shot.y
+		for tank in tanks:
+			var top := Vector2(tank.x, tank.y - TANK_HEIGHT)
+			if top.distance_to(Vector2(shot.x, shot.y)) <= LAUNCH_REACH:
+				left_at = top.y
+	var told := flight_pitch(by, flying, earlier, left_at)
+	# How fast a shot is that was just fired is not known yet
+	if told < 0.0:
+		return
+	pitch = told
+	_hold("flight", flying.reduce(func(sum, shot): return sum + shot.x, 0.0) / flying.size())
+	held.flight.player.pitch_scale = pitch / TONE
+
+
+## The pitch in hertz by the height or by the speed, or less than nothing when it is not known.
+static func flight_pitch(by: String, flying: Array, before: Array, from: float) -> float:
+	var higher := -INF
+	if by == "height":
+		var top: float = flying.map(func(shot): return shot.y).min()
+		higher = FLIGHT_PER_PIXEL * (from - top) / ORIGINAL_SCALE
+	else:
+		for shot in flying:
+			for was in before:
+				if int(was.id) != int(shot.id) or was.has("landed"):
+					continue
+				var speed := Vector2(shot.x - was.x, shot.y - was.y).length() / 0.05 / SPEED_PER_POWER * 0.02
+				# More than that went through a wall to the other side
+				if speed <= FASTEST:
+					higher = maxf(higher, FLIGHT_PER_SPEED * speed)
+	return -1.0 if higher == -INF else clampf(FLIGHT_START + higher, FLIGHT_LEAST, FLIGHT_MOST)
+
+
+## A square wave, as of the speaker of a PC. The bus it is on dulls it, so that it does not sting.
+static func _tone() -> AudioStreamWAV:
+	var made := AudioStreamWAV.new()
+	made.format = AudioStreamWAV.FORMAT_16_BITS
+	made.mix_rate = 96000
+	var samples := PackedByteArray()
+	samples.resize(96 * 100 * 2)
+	for i in 96 * 100:
+		samples.encode_s16(i * 2, 32767 if i % 96 < 48 else -32767)
+	made.data = samples
+	made.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	made.loop_end = 96 * 100
+	return made
 
 
 ## Whether a shot that is gone was flying into the plain shield of another tank.

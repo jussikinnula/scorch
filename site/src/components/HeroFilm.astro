@@ -1,0 +1,60 @@
+---
+/**
+ * The silent film over the still of the hero. The still is there at once; the film is fetched after the page has
+ * loaded, and not at all for one who has asked for less motion or to save data. It has a button that stops it.
+ */
+import av1 from "../assets/hero-1080.av1.mp4?url";
+import h264 from "../assets/hero-1080.h264.mp4?url";
+import smallAv1 from "../assets/hero-720.av1.mp4?url";
+import smallH264 from "../assets/hero-720.h264.mp4?url";
+---
+
+<video class="hero__film" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"
+  data-large={JSON.stringify([av1, h264])} data-small={JSON.stringify([smallAv1, smallH264])}></video>
+<button class="hero__stop" type="button" hidden aria-pressed="false">Stop the film</button>
+
+<script>
+  const film = document.querySelector<HTMLVideoElement>(".hero__film")!;
+  const stop = document.querySelector<HTMLButtonElement>(".hero__stop")!;
+  const saves = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+
+  function start() {
+    const small = innerWidth * Math.min(devicePixelRatio, 2) < 1400;
+    const [av1, h264] = JSON.parse((small ? film.dataset.small : film.dataset.large)!) as string[];
+    for (const [src, type] of [
+      [av1, 'video/mp4; codecs="av01.0.08M.08"'],
+      [h264, 'video/mp4; codecs="avc1.640028"']
+    ]) {
+      const source = document.createElement("source");
+      source.src = src;
+      source.type = type;
+      film.append(source);
+    }
+    film.addEventListener("playing", () => {
+      film.classList.add("hero__film--on");
+      stop.hidden = false;
+    }, { once: true });
+    film.load();
+    // Refused e.g. by the low power mode of an iPhone: the still stays
+    film.play().catch(() => {});
+    // It rests while it is not in sight, unless it was stopped
+    new IntersectionObserver(([entry]) => {
+      if (stop.getAttribute("aria-pressed") === "true") return;
+      if (entry.isIntersecting) film.play().catch(() => {});
+      else film.pause();
+    }).observe(film);
+  }
+
+  stop.addEventListener("click", () => {
+    const stopped = stop.getAttribute("aria-pressed") !== "true";
+    stop.setAttribute("aria-pressed", String(stopped));
+    stop.textContent = stopped ? "Play the film" : "Stop the film";
+    if (stopped) film.pause();
+    else film.play().catch(() => {});
+  });
+
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches && !saves) {
+    if (document.readyState === "complete") start();
+    else addEventListener("load", start, { once: true });
+  }
+</script>

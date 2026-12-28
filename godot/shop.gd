@@ -20,9 +20,10 @@ var list := VBoxContainer.new()
 var rows := {}
 var done: Button
 ## What is told of an item, in place of the list, and which item it is.
-var about := VBoxContainer.new()
-var about_scroll := ScrollContainer.new()
-var told_of := ""
+var about := Entry.new("Back to the shop", false)
+var told_of: String:
+	get:
+		return about.id
 
 
 func _ready() -> void:
@@ -48,22 +49,7 @@ func _ready() -> void:
 	scroll.add_child(inside)
 	done = Look.button("Ready", func(): wanted.emit({"type": "ready"}))
 	done.add_theme_font_size_override("font_size", 24)
-	about.size_flags_vertical = SIZE_EXPAND_FILL
-	about.add_theme_constant_override("separation", 10)
-	about.visible = false
-	about_scroll.size_flags_vertical = SIZE_EXPAND_FILL
-	about_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	about.add_child(about_scroll)
-	about.add_child(Look.label("Tab, or LB and RB, tell of the next one", 15, Look.SOFT))
-	var back := Look.button("Back to the shop", show_list)
-	back.name = "back to the shop"
-	# Up and down scroll the text: there is nothing else to choose
-	back.gui_input.connect(func(event: InputEvent):
-		for way in [["ui_up", -60], ["ui_down", 60]]:
-			if event.is_action_pressed(way[0], true):
-				about_scroll.scroll_vertical += way[1]
-				back.accept_event())
-	about.add_child(back)
+	about.left.connect(func(_id): show_list())
 	for each in [top, tabs, scroll, done, about]:
 		column.add_child(each)
 	add_child(column)
@@ -176,49 +162,36 @@ func turn_to(to: int) -> void:
 
 ## What an item does, in place of the list. The money and the time that is left stay in sight.
 func tell_of(id: String) -> void:
-	told_of = id
-	for each in about_scroll.get_children():
-		about_scroll.remove_child(each)
-		each.queue_free()
-	var inside := MarginContainer.new()
-	inside.add_theme_constant_override("margin_right", 14)
-	inside.size_flags_horizontal = SIZE_EXPAND_FILL
-	inside.add_child(Arsenal.entry(id))
-	about_scroll.add_child(inside)
-	about_scroll.scroll_vertical = 0
-	_show_about(true)
-	Look.focus(about)
+	about.ids = _ids()
+	_show_list(false)
+	about.tell(id)
 
 
 func show_list() -> void:
 	var was := told_of
-	told_of = ""
-	_show_about(false)
+	about.close()
+	_show_list(true)
 	if rows.has(was) and is_visible_in_tree():
 		Look.focus(rows[was].name)
 
 
-func _show_about(on: bool) -> void:
-	about.visible = on
+func _show_list(on: bool) -> void:
 	for each in [tabs, scroll, done]:
-		each.visible = not on
+		each.visible = on
+
+
+## The keys are of a list that is open over the shop, and not of what is under it.
+func listen(on: bool) -> void:
+	set_process_input(on)
+	about.set_process_input(on)
+	if on and is_visible_in_tree() and get_viewport().gui_get_focus_owner() == null:
+		(done if told_of == "" else about.back).grab_focus()
 
 
 func _input(event: InputEvent) -> void:
-	if not is_visible_in_tree() or pages.is_empty():
+	if not is_visible_in_tree() or pages.is_empty() or told_of != "":
 		return
-	if told_of != "" and event.is_action_pressed("ui_cancel"):
-		get_viewport().set_input_as_handled()
-		return show_list()
-	var by := 0
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_TAB, KEY_BACKTAB]:
-		by = -1 if event.shift_pressed else 1
-	elif event is InputEventJoypadButton and event.pressed:
-		by = {JOY_BUTTON_LEFT_SHOULDER: -1, JOY_BUTTON_RIGHT_SHOULDER: 1}.get(event.button_index, 0)
+	var by := Look.page_by(event)
 	if by != 0:
 		get_viewport().set_input_as_handled()
-		if told_of == "":
-			turn_to(page + by)
-		else:
-			var ids := _ids()
-			tell_of(ids[posmod(ids.find(told_of) + by, ids.size())])
+		turn_to(page + by)

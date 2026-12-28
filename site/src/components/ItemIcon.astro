@@ -1,0 +1,50 @@
+---
+/** The icon of a weapon or an accessory, from the shapes of the game (client/fineIcons.ts, client/components/WeaponIcon.tsx). */
+import { FINE_ICONS } from "../../../client/fineIcons";
+import { ICON_HEIGHT, ICON_WIDTH, iconRuns, ICONS } from "../../../client/icons";
+
+const { id } = Astro.props;
+const shapes = FINE_ICONS[id] ?? [];
+const cuts = shapes.filter((shape) => shape.cut);
+const mask = `cut-${id}`;
+interface Props {
+  id: string;
+}
+---
+
+<svg class="icon" viewBox={`0 0 ${ICON_WIDTH} ${ICON_HEIGHT}`} aria-hidden="true" focusable="false">
+  {
+    cuts.length > 0 && (
+      <mask id={mask} maskUnits="userSpaceOnUse" x="0" y="0" width={ICON_WIDTH} height={ICON_HEIGHT}>
+        <rect width={ICON_WIDTH} height={ICON_HEIGHT} fill="#fff" />
+        {cuts.map((shape) => (
+          <path d={shape.d} fill="none" stroke="#000" stroke-width={shape.width} stroke-linecap="round" stroke-linejoin="round" />
+        ))}
+      </mask>
+    )
+  }
+  <g mask={cuts.length > 0 ? `url(#${mask})` : undefined}>
+    {
+      shapes
+        .filter((shape) => !shape.cut)
+        .map((shape) => (
+          <path
+            d={shape.d}
+            fill={shape.fill ?? "none"}
+            fill-rule="evenodd"
+            stroke={shape.stroke}
+            stroke-width={shape.width}
+            stroke-dasharray={shape.dash}
+            stroke-dashoffset={shape.offset}
+            stroke-linecap={shape.dash ? "butt" : "round"}
+            stroke-linejoin="round"
+          />
+        ))
+    }
+  </g>
+  {
+    shapes.length === 0 &&
+      ICONS[id] &&
+      iconRuns(ICONS[id]).map((run) => <rect x={run.x} y={run.y} width={run.width} height="1" fill={run.color} />)
+  }
+</svg>

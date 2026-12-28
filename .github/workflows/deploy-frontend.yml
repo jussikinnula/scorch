@@ -1,5 +1,8 @@
 name: Deploy frontend
 
+# The site and the web game in it, which are published in one piece: a change of either publishes both. The job "changes"
+# compares with the commit that is live (tools/sections.mjs), so that a merge that changes neither, such as one of the
+# game in Godot, publishes nothing. Starting this by hand always publishes.
 on:
   push:
     branches:
@@ -19,7 +22,44 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: read
+    outputs:
+      publish: ${{ steps.compare.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The live commit can be many merges back
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      # Not the commit before this push: its run may have failed, or been left out while it waited for its turn. Without
+      # a live commit to compare with, or when started by hand, everything is taken as changed
+      - id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          live=""
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            deployments="repos/${GITHUB_REPOSITORY}/deployments"
+            while read -r id sha; do
+              if [ -z "$id" ]; then continue; fi
+              if gh api "$deployments/$id/statuses" --jq '.[].state' | grep --quiet --line-regexp success; then
+                live="$sha"
+                break
+              fi
+            done <<< "$(gh api "$deployments?environment=github-pages&per_page=20" --jq '.[] | "\(.id) \(.sha)"')"
+          fi
+          echo "Live commit: ${live:-unknown}"
+          node tools/sections.mjs "$live"
+
   build:
+    needs: changes
+    if: needs.changes.outputs.publish == 'true'
     runs-on: ubuntu-latest
 
     permissions:
@@ -43,20 +83,25 @@ jobs:
           node-version-file: .node-version
 
       - run: npm ci
+      - run: npm ci --prefix site
 
-      # The address of the backend the frontend connects to, e.g. https://api.scorch.mobile
-      - run: npm run build
+      # The site, with the game at /play/. API_URL is the address of the backend the game connects to, e.g.
+      # https://api.scorch.mobile
+      - run: npm run build:web
         env:
           API_URL: ${{ vars.API_URL }}
           # Whether the screen of a hotseat game has the button that opens test phones
           PLAYER_TESTING_MODE: ${{ vars.PLAYER_TESTING_MODE }}
+
+      # Nothing is published with a link that leads nowhere
+      - run: node site/check.mjs
 
       # What production publishes; the next job hands it to Pages. The custom domain (scorch.mobile) is in the
       # settings of Pages, so the build needs no CNAME file.
       - name: Upload the site of production
         uses: actions/upload-pages-artifact@v4
         with:
-          path: dist
+          path: dist-web
 
   # Publishes the site of production that the build uploaded. Pages runs one deployment at a time, and this job
   # is only reached by one run of production at a time (see the concurrency above).

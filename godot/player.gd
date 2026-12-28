@@ -10,9 +10,11 @@ signal left
 signal pausing(on: bool)
 ## In an online game: the player mutes another, or no longer does.
 signal muting(id: int)
+## In a mission of the tutorial: it is played "again", the "next" one is opened, or "missions", the list of them.
+signal learning(what: String)
 
 ## The lists that the game waits for: the menu and what it asks, but not the weapons and the accessories of a round.
-const PAUSE := ["menu", "retreat", "massKill", "leave", "reassign"]
+const PAUSE := ["menu", "retreat", "massKill", "leave", "reassign", "help"]
 
 const AIM_INTERVAL := 0.05
 const AFTER_DONE := 0.5
@@ -22,6 +24,9 @@ const MAX_ENERGY := 100
 const HOLD_DELAY := 0.35
 const HOLD_INTERVAL := 0.06
 const HOLD_FAST := 12
+
+## The mission that is played: its title, how it stands, the spot to drive to and whether there is one after it, or nothing.
+var mission := {}
 
 var field: Field
 var hello := {}
@@ -35,6 +40,8 @@ var online := false
 var offline := false
 ## Whether the game is only watched: there is the menu, and nothing to play with.
 var watches := false
+## Whether this is the big screen of a hotseat game: only watched too, but its menu has what is the host's.
+var hosts := false
 ## Whether the rules have told the aim of the tank: before it nothing can be changed.
 var aim_told := false
 var angle := 90
@@ -62,7 +69,7 @@ var notice_left := 0.0
 
 var bar := PanelContainer.new()
 var parts := {}
-var notice := Look.label("", 24)
+var notice := Look.label("", 20)
 var veil := ColorRect.new()
 var sheet := PanelContainer.new()
 var sheet_list := VBoxContainer.new()
@@ -78,10 +85,10 @@ func _ready() -> void:
 	theme = Look.theme()
 	_make_bar()
 	notice.set_anchors_and_offsets_preset(PRESET_CENTER_TOP)
-	notice.offset_top = 118
+	# Right under the bar and on a ground of its own: lower it would be over the names of tanks that are high up
+	notice.offset_top = 64
+	notice.add_theme_stylebox_override("normal", Look.box(Color(0.03, 0.04, 0.09, 0.85), Color(0.64, 0.64, 1.0, 0.3), 8, 8))
 	notice.grow_horizontal = GROW_DIRECTION_BOTH
-	notice.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.06))
-	notice.add_theme_constant_override("outline_size", 8)
 	add_child(notice)
 	var middle := CenterContainer.new()
 	middle.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -94,7 +101,7 @@ func _ready() -> void:
 	veil.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	veil.color = Color(0, 0, 0, 0.45)
 	veil.visible = false
-	veil.gui_input.connect(func(event): if event is InputEventMouseButton and event.pressed: close())
+	veil.gui_input.connect(func(event): if event is InputEventMouseButton and event.pressed and sheet_kind != "mission": close())
 	add_child(veil)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -150,13 +157,15 @@ func _make_bar() -> void:
 
 
 ## A new game, or one to watch: nothing of the last one is left.
-func start(told: Dictionary, only_watches := false) -> void:
+func start(told: Dictionary, only_watches := false, is_host := false) -> void:
 	hello = told
+	hosts = is_host
 	watches = only_watches
 	if watches:
 		self_id = -1
 	for each in parts:
 		parts[each].visible = not watches or each in ["turn", "menu"]
+	mission = {}
 	room = {}
 	weapons = {}
 	aim_told = false
@@ -374,6 +383,12 @@ func tell(text: String) -> void:
 	notice_left = NOTICE_TIME
 
 
+## The settings in the System menu again, when one of them was changed by its key.
+func show_settings() -> void:
+	if sheet_kind == "menu":
+		_open("menu")
+
+
 ## Does what a key of the web game does. A held key goes on with everything but firing.
 func press(key: String, shift: bool, repeat: bool) -> void:
 	if key == "F1":
@@ -477,6 +492,7 @@ func close() -> void:
 	var focused := get_viewport().gui_get_focus_owner()
 	if focused != null and is_ancestor_of(focused):
 		focused.release_focus()
+	shop.listen(true)
 
 
 func is_open() -> bool:
@@ -484,10 +500,11 @@ func is_open() -> bool:
 
 
 func _open(kind: String) -> void:
-	if room.is_empty() or (not kind in ["menu", "leave", "mute", "reassign"] and room.phase != "playing"):
+	if room.is_empty() or (not kind in ["menu", "leave", "end", "mute", "reassign", "mission", "help"] and room.phase != "playing"):
 		return
 	var opens := kind != sheet_kind
 	sheet_kind = kind
+	shop.listen(false)
 	pausing.emit(kind in PAUSE)
 	listed = _listed()
 	sheet.visible = true
@@ -496,8 +513,8 @@ func _open(kind: String) -> void:
 		var focused := get_viewport().gui_get_focus_owner()
 		if focused != null:
 			focused.release_focus()
-	Look.remake(sheet_list, {"menu": _menu, "weapon": _weapon_list, "inventory": _inventory, "retreat": _retreat, "massKill": _mass_kill,
-		"leave": _leave, "mute": _mute, "reassign": _reassign, "say": _say}[kind])
+	Look.remake(sheet_list, {"menu": _menu, "help": _help, "weapon": _weapon_list, "inventory": _inventory, "retreat": _retreat, "massKill": _mass_kill,
+		"leave": _leave, "end": _end, "mute": _mute, "reassign": _reassign, "say": _say, "mission": _mission}[kind])
 
 
 func _head(text: String) -> void:
@@ -520,8 +537,18 @@ func _menu() -> void:
 	sheet_list.add_child(Look.label("The others play on while this is open." if online or watches else "The game is paused.", 18, Look.SOFT))
 	_row("Continue", close)
 	if watches:
-		Settings.rows(sheet_list, _open.bind("menu"))
-		_row("Stop watching", func(): close(); left.emit())
+		if hosts and room.phase == "playing":
+			_row("Mass kill", _open.bind("massKill"))
+		Settings.rows(sheet_list, _open.bind("menu"), _open.bind("help"))
+		if hosts:
+			_row("End the game", _open.bind("end"), true, "end")
+		else:
+			_row("Stop watching", func(): close(); left.emit())
+		return
+	if not mission.is_empty():
+		_row("Restart the mission", _learn.bind("again"))
+		_row("All missions", _learn.bind("missions"))
+		Settings.rows(sheet_list, _open.bind("menu"), _open.bind("help"))
 		return
 	if room.phase == "playing":
 		_row("Retreat from the round", _open.bind("retreat"), can_use() and room.defense == null)
@@ -531,8 +558,31 @@ func _menu() -> void:
 		_row("Mute players", _open.bind("mute"))
 	else:
 		_row("Reassign players", func(): wishes = {}; _open("reassign"))
-	Settings.rows(sheet_list, _open.bind("menu"))
+	Settings.rows(sheet_list, _open.bind("menu"), _open.bind("help"))
 	_row("Leave the game", _open.bind("leave"))
+
+
+## What the keys do, from the menu and back to it.
+func _help() -> void:
+	sheet_list.add_child(Help.new())
+	_row("Back", _open.bind("menu"))
+
+
+## How a mission ended, and what comes after it.
+func _mission() -> void:
+	_head(mission.title)
+	var words := Look.label(mission.told, 20, Look.GOLD if mission.done else Look.TEXT)
+	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sheet_list.add_child(words)
+	if mission.done:
+		_row("Next mission" if mission.next else "Play single player", _learn.bind("next"))
+	_row("Play again", _learn.bind("again"))
+	_row("All missions", _learn.bind("missions"))
+
+
+func _learn(what: String) -> void:
+	close()
+	learning.emit(what)
 
 
 func _ask(title: String, text: String, yes: String, no: String, does: Callable) -> void:
@@ -557,6 +607,10 @@ func _mass_kill() -> void:
 
 func _leave() -> void:
 	_ask("Leave the game?", "Your tank is taken off the field, and you cannot come back to this game.", "Leave", "Stay", func(): close(); left.emit())
+
+
+func _end() -> void:
+	_ask("End the game?", "The game cannot go on without its big screen, and is closed for everyone a while after it is gone.", "End it", "Go on", func(): close(); left.emit())
 
 
 ## Who plays each tank from now on. Unlike in the web game nothing changes before the list is taken: on the way from one
@@ -623,7 +677,7 @@ func _say() -> void:
 	sheet_list.add_child(written)
 	_row("Say it", func(): send.call())
 	_row("Close", close)
-	written.grab_focus.call_deferred()
+	Look.focus_later(written)
 
 
 func _weapon_list() -> void:
@@ -641,7 +695,7 @@ func _weapon_list() -> void:
 		grid.add_child(row)
 		if weapon.id == weapons.get("selected"):
 			row.add_theme_color_override("font_color", Look.GOLD)
-			row.grab_focus.call_deferred()
+			Look.focus_later(row)
 
 
 func _inventory() -> void:
@@ -728,9 +782,9 @@ func _process(delta: float) -> void:
 		shop.show_player(_me(), room, seconds)
 	elif room.phase != "shop":
 		shop.forget()
-	if room.phase != "playing" and sheet_kind not in ["", "menu", "leave", "mute", "reassign"]:
+	if room.phase != "playing" and sheet_kind not in ["", "menu", "leave", "end", "mute", "reassign", "mission"]:
 		close()
-	field.marks.target = target if can_aim() else null
+	field.marks.target = null if not can_aim() else target if target != null else mission.get("spot")
 	_show_bar()
 
 
@@ -814,7 +868,7 @@ func _input(event: InputEvent) -> void:
 		if event.pressed and not event.echo:
 			if sheet_kind in PAUSE:
 				close()
-			else:
+			elif sheet_kind != "mission":
 				_open("menu")
 		return
 	if is_open():
@@ -822,7 +876,12 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			# The button that closes the list is not heard as one of the round as well
 			_read_pads()
-			close()
+			if sheet_kind == "mission":
+				_learn("missions")
+			elif sheet_kind == "help":
+				_open("menu")
+			else:
+				close()
 		return
 	if room.phase != "playing" or watches:
 		if event is InputEventKey and event.pressed and event.keycode in [KEY_F1, KEY_ESCAPE] \
