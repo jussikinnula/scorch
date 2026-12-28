@@ -24,6 +24,13 @@ if (dsn) {
       stackFrameVariables: false
     },
     // The warnings and errors that the server writes to the console go to Sentry's logs too
-    integrations: [Sentry.consoleLoggingIntegration({ levels: ["warn", "error"] })]
+    integrations: [
+      Sentry.consoleLoggingIntegration({ levels: ["warn", "error"] }),
+      // The memory, the processor and the delay of the event loop, once a minute as the other numbers (metricReports.ts)
+      Sentry.nodeRuntimeMetricsIntegration({
+        collectionIntervalMs: 60 * 1000,
+        collect: { eventLoopDelayMax: true, memExternal: true }
+      })
+    ]
   });
 }

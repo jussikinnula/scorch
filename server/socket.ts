@@ -2,14 +2,18 @@ import { IncomingMessage, Server } from "http";
 import { isIPv6 } from "net";
 import { WebSocket, WebSocketServer } from "ws";
 
+import { realClock } from "../shared/clock";
 import {
   isClientMessage,
   PROTOCOL_PARAMETER,
   PROTOCOL_VERSION,
   RESTART_CLOSE_CODE,
+  RoomState,
   ServerMessage,
+  SHOTS_INTERVAL,
   SOCKET_PATH
 } from "../shared/protocol";
+import Metrics, { Metric, timedClock } from "./metrics";
 import Recent from "./recent";
 import Rooms, { RoomsOptions } from "./rooms";
 
@@ -64,6 +68,8 @@ export interface SocketOptions {
   maxConnections?: number;
   /** How long a client that is not in a room can be silent, in milliseconds. */
   idleTime?: number;
+  /** Where the numbers of the server are counted. */
+  metrics?: Metrics;
   /** The timing and the limits of the rooms, see Rooms. */
   rooms?: RoomsOptions<WebSocket>;
 }
@@ -115,6 +121,12 @@ export function addressOf(request: IncomingMessage, trustProxy: boolean) {
   return countedAddress(told || request.socket.remoteAddress || "unknown");
 }
 
+/** The errors that tell a client that it is not in its room any more, when they are not an answer to what it asked. */
+const OUT_OF_ROOM: readonly string[] = ["no-room", "no-session", "left-out", "replaced"];
+
+const MODES = ["hotseat", "online"] as const;
+const PHASES = ["lobby", "playing", "shop", "finished"] as const;
+
 /**
  * Closes the connection of every client with RESTART_CLOSE_CODE, before the server is stopped to be
  * updated. The rooms cannot be kept: they are in the memory of the server alone. A client that is told
@@ -140,7 +152,8 @@ export function createSocketServer(server: Server, options: SocketOptions = {}) 
     maxConnectionsPerAddress = MAX_CONNECTIONS_PER_ADDRESS,
     maxNewConnectionsPerAddress = MAX_NEW_CONNECTIONS_PER_ADDRESS,
     maxConnections = MAX_CONNECTIONS,
-    idleTime = IDLE_TIME
+    idleTime = IDLE_TIME,
+    metrics = new Metrics()
   } = options;
   /** The address of each client, and how many clients each address has. */
   const addresses = new WeakMap<WebSocket, string>();
@@ -149,19 +162,70 @@ export function createSocketServer(server: Server, options: SocketOptions = {}) 
   const opened = new Recent<string>(MINUTE);
   const offences = new Recent<WebSocket>(MINUTE);
   const offenders = new Recent<string>(OFFENDERS_PERIOD);
-  /** When each client last sent something, and the clients that are in a room, which may be silent. */
+  /** When each client last sent something. */
   const heard = new WeakMap<WebSocket, number>();
-  const inRoom = new WeakSet<WebSocket>();
+  /**
+   * The state of the room that each client is in, as it was last told, and what the client is there. Read from
+   * what the rooms send, as they are the rules of the game and know nothing of silent clients or metrics.
+   */
+  const states = new WeakMap<WebSocket, RoomState>();
+  const roles = new WeakMap<WebSocket, "screen" | "player" | "spectator">();
   const sockets = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_SIZE });
   const alive = new WeakSet<WebSocket>();
+  /** When each client was last sent a ping of the heartbeat. */
+  const pinged = new WeakMap<WebSocket, number>();
   const send = (client: WebSocket, message: ServerMessage) => {
-    // Only those who are in a room are told its state
-    if (message.type === "room") inRoom.add(client);
-    if (client.readyState === WebSocket.OPEN) client.send(JSON.stringify(message));
+    if (message.type === "room") states.set(client, message.state);
+    else if (message.type === "created") roles.set(client, "screen");
+    else if (message.type === "joined") roles.set(client, "player");
+    else if (message.type === "watching") roles.set(client, "spectator");
+    else if (message.type === "error") {
+      metrics.count("errors", 1, message.code);
+      if (message.re === undefined && OUT_OF_ROOM.includes(message.code)) states.delete(client);
+    }
+    if (client.readyState !== WebSocket.OPEN) return;
+    const text = JSON.stringify(message);
+    client.send(text);
+    metrics.count("messages.sent");
+    metrics.count("bytes.sent", Buffer.byteLength(text));
+    // What a slow connection has not taken yet waits in the memory of the server
+    metrics.high("buffered.max", client.bufferedAmount);
   };
   const rooms = new Rooms<WebSocket>(send, (client) => client.close(), {
     addressOf: (client) => addresses.get(client),
-    ...options.rooms
+    ...options.rooms,
+    clock: timedClock(options.rooms?.clock ?? realClock, (ms) => {
+      metrics.time("tick", ms);
+      if (ms > SHOTS_INTERVAL) metrics.count("tick.slow");
+    })
+  });
+
+  metrics.observe(() => {
+    const gauge = (name: string, value: number, attributes?: Record<string, string>): Metric => ({
+      name,
+      kind: "gauge",
+      value,
+      ...(attributes && { attributes })
+    });
+    const present = [...sockets.clients].filter((client) => states.has(client));
+    const inRole = (role: string) => present.filter((client) => roles.get(client) === role).length;
+    // The rooms that somebody is connected to, once each
+    const visible = new Map(present.map((client) => [states.get(client)!.room, states.get(client)!]));
+    return [
+      gauge("connections", sockets.clients.size),
+      gauge("players", inRole("player")),
+      gauge("spectators", inRole("spectator")),
+      // All the rooms, also those that everyone is away from
+      gauge("rooms.all", rooms.size),
+      ...MODES.flatMap((mode) =>
+        PHASES.map((phase) =>
+          gauge("rooms", [...visible.values()].filter((room) => room.mode === mode && room.phase === phase).length, {
+            mode,
+            phase
+          })
+        )
+      )
+    ];
   });
   /** When a client started its current second of sending, and how many messages it has sent in it. */
   const rates = new WeakMap<WebSocket, { start: number; count: number }>();
@@ -172,6 +236,7 @@ export function createSocketServer(server: Server, options: SocketOptions = {}) 
     if (offences.count(client) < MAX_OFFENCES) return;
     const address = addresses.get(client);
     if (address !== undefined) offenders.add(address);
+    metrics.count("disconnected", 1, "offence");
     client.close(OFFENCE_CLOSE_CODE, "Too many messages, or not of the game");
   };
 
@@ -192,7 +257,8 @@ export function createSocketServer(server: Server, options: SocketOptions = {}) 
   };
 
   server.on("upgrade", (request: IncomingMessage, socket, head) => {
-    const refuse = (status: string) => {
+    const refuse = (status: string, reason: string) => {
+      metrics.count("refused", 1, reason);
       // The client may be gone already, which would otherwise be an error that nobody handles
       socket.on("error", () => undefined);
       socket.write(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`);
@@ -201,20 +267,24 @@ export function createSocketServer(server: Server, options: SocketOptions = {}) 
     // What a client asks for need not be an address at all, e.g. "//"
     const pathname = URL.parse(request.url ?? "/", "http://localhost")?.pathname;
     if (pathname !== SOCKET_PATH || !isAllowedOrigin(request.headers.origin, allowedOrigins)) {
-      refuse("403 Forbidden");
+      refuse("403 Forbidden", "origin-or-path");
       return;
     }
     const address = addressOf(request, trustProxy);
-    if (
-      (connections.get(address) ?? 0) >= maxConnectionsPerAddress ||
-      opened.count(address) >= maxNewConnectionsPerAddress ||
-      offenders.count(address) >= MAX_OFFENDERS_PER_ADDRESS
-    ) {
-      refuse("429 Too Many Requests");
+    const tooMany =
+      (connections.get(address) ?? 0) >= maxConnectionsPerAddress
+        ? "address-connections"
+        : opened.count(address) >= maxNewConnectionsPerAddress
+          ? "address-new-connections"
+          : offenders.count(address) >= MAX_OFFENDERS_PER_ADDRESS
+            ? "address-offenders"
+            : undefined;
+    if (tooMany) {
+      refuse("429 Too Many Requests", tooMany);
       return;
     }
     if (sockets.clients.size >= maxConnections) {
-      refuse("503 Service Unavailable");
+      refuse("503 Service Unavailable", "full");
       return;
     }
     sockets.handleUpgrade(request, socket, head, (client) => sockets.emit("connection", client, request));
@@ -234,7 +304,12 @@ export function createSocketServer(server: Server, options: SocketOptions = {}) 
     heard.set(client, Date.now());
 
     alive.add(client);
-    client.on("pong", () => alive.add(client));
+    client.on("pong", () => {
+      alive.add(client);
+      const at = pinged.get(client);
+      if (at !== undefined) metrics.time("ping", performance.now() - at);
+      pinged.delete(client);
+    });
     client.on("error", () => client.terminate());
     client.on("close", () => {
       const left = (connections.get(address) ?? 1) - 1;
@@ -247,6 +322,8 @@ export function createSocketServer(server: Server, options: SocketOptions = {}) 
       // One that is being disconnected may still send, until it has answered
       if (client.readyState !== WebSocket.OPEN) return;
       heard.set(client, Date.now());
+      metrics.count("messages.received");
+      metrics.count("bytes.received", (data as Buffer).length);
       if (isFlooding(client)) return;
 
       let message: unknown;
@@ -272,7 +349,7 @@ export function createSocketServer(server: Server, options: SocketOptions = {}) 
         offend(client);
         return;
       }
-      if (valid.type === "leave") inRoom.delete(client);
+      if (valid.type === "leave") states.delete(client);
       if (valid.type === "ping") send(client, { type: "pong" });
       // What the rooms do not handle, the client in its role or in its phase may not do
       else if (!rooms.handle(client, valid)) send(client, { type: "error", code: "not-allowed", re: valid.type });
@@ -286,14 +363,17 @@ export function createSocketServer(server: Server, options: SocketOptions = {}) 
     offenders.prune();
     sockets.clients.forEach((client) => {
       if (!alive.has(client)) {
+        metrics.count("disconnected", 1, "lost");
         client.terminate();
         return;
       }
-      if (!inRoom.has(client) && Date.now() - (heard.get(client) ?? 0) > idleTime) {
+      if (!states.has(client) && Date.now() - (heard.get(client) ?? 0) > idleTime) {
+        metrics.count("disconnected", 1, "idle");
         client.close(1000, "Nothing was heard of the client");
         return;
       }
       alive.delete(client);
+      pinged.set(client, performance.now());
       client.ping();
     });
   }, heartbeatInterval);

@@ -5,6 +5,8 @@ import path from "path";
 
 import { SOCKET_PATH } from "../shared/protocol";
 import { createApp } from "./app";
+import Metrics from "./metrics";
+import { reportMetrics } from "./metricReports";
 import { closeForRestart, parseOrigins } from "./socket";
 
 const port = process.env.PORT || 4101;
@@ -17,7 +19,11 @@ const limit = (name: string) => {
   return Number.isInteger(value) && value >= 1 ? value : undefined;
 };
 
+const metrics = new Metrics();
+reportMetrics(metrics);
+
 export const { server, sockets } = createApp({
+  metrics,
   allowedOrigins: parseOrigins(process.env.ALLOWED_ORIGINS),
   // Behind the proxy of a host like Render, the address of a client is in a header the proxy writes
   trustProxy: process.env.TRUST_PROXY === "true",
