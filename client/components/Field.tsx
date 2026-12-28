@@ -591,6 +591,8 @@ interface Props {
   chooseOnLift?: boolean;
   /** The part of the field that is framed, asked for in each frame: what a close-up shows (issue 380). */
   frame?: () => FieldPart | null;
+  /** Show the decorative backdrop in the side margins of a playing field. */
+  backdrop?: boolean;
 }
 
 /**
@@ -2782,7 +2784,8 @@ export default function Field({
   closeUp,
   onLook,
   chooseOnLift = false,
-  frame
+  frame,
+  backdrop = false
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -3623,10 +3626,11 @@ export default function Field({
     };
   }, [boxed, known]);
 
+  const sideMargins = backdrop && known && width * field.height > height * field.width;
   return (
     <canvas
       ref={canvas}
-      className={`${boxed ? "field field--boxed" : "field"}${onPoint ? " field--pointing" : ""}${onLook ? " field--looking" : ""}${closeUp ? " field--near" : ""}`}
+      className={`${boxed ? "field field--boxed" : "field"}${onPoint ? " field--pointing" : ""}${onLook ? " field--looking" : ""}${closeUp ? " field--near" : ""}${sideMargins ? " field--side-margins" : ""}`}
       width={width}
       height={height}
       role="img"

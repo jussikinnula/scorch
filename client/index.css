@@ -813,6 +813,17 @@ a.button {
   height: 100vh;
 }
 
+/* The canvas is clear beside the field. The backdrop stays behind it and ends above the controls. */
+.field--side-margins {
+  background-color: #1a1a1a;
+  background-image: url("./components/battlefield-margins.webp"), url("./components/battlefield-margins.webp");
+  background-position:
+    left center,
+    right center;
+  background-size: auto 100%;
+  background-repeat: no-repeat;
+}
+
 .game__notice {
   position: fixed;
   z-index: 11;

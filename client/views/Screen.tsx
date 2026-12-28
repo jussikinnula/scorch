@@ -351,6 +351,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
             walls={state.walls}
             teams={teams !== "none"}
             cast={receiver}
+            backdrop
           />
         ) : (
           <p className="note">Getting the playing field…</p>
