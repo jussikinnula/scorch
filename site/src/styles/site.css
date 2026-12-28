@@ -1028,6 +1028,12 @@ time {
 }
 
 @media (max-width: 48rem) {
+  /* The wrapped menu needs its own space above the film and its button. */
+  .home .top {
+    position: static;
+    background: var(--night);
+  }
+
   /* On a phone the picture is over the text: the tank and the cloud first, then the name and the buttons */
   .hero {
     min-height: 0;
@@ -1064,7 +1070,7 @@ time {
     margin-left: -0.4rem;
   }
   .hero__stop {
-    top: 8.2rem;
+    top: 1rem;
     bottom: auto;
   }
   .buttons .button--large {
@@ -1088,12 +1094,5 @@ time {
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
-  }
-}
-
-/* The narrowest phones, where the links at the top are on three rows */
-@media (max-width: 22.5rem) {
-  .hero__stop {
-    top: 10.4rem;
   }
 }
