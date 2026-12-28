@@ -31,4 +31,5 @@ services:
       # The limits of the server have defaults, which can be changed here:
       #   MAX_ROOMS (200), MAX_ONLINE_ROOMS (50), MAX_ROOMS_PER_ADDRESS (5),
       #   MAX_ONLINE_ROOMS_PER_ADDRESS (1), MAX_CONNECTIONS_PER_ADDRESS (60),
+      #   MAX_NEW_CONNECTIONS_PER_ADDRESS (120, in a minute), MAX_CONNECTIONS (2000),
       #   ONLINE_LOBBY_TIME (300, in seconds)

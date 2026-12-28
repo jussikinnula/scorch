@@ -22,7 +22,9 @@ export const { server, sockets } = createApp({
   // Behind the proxy of a host like Render, the address of a client is in a header the proxy writes
   trustProxy: process.env.TRUST_PROXY === "true",
   // The limits of the server have defaults (see rooms.ts and socket.ts), which the environment can change
+  maxConnections: limit("MAX_CONNECTIONS"),
   maxConnectionsPerAddress: limit("MAX_CONNECTIONS_PER_ADDRESS"),
+  maxNewConnectionsPerAddress: limit("MAX_NEW_CONNECTIONS_PER_ADDRESS"),
   rooms: {
     maxRooms: limit("MAX_ROOMS"),
     maxOnlineRooms: limit("MAX_ONLINE_ROOMS"),

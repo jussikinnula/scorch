@@ -76,16 +76,18 @@ A hotseat game is told to be paused while its screen is away. An online room has
 
 Hotseat is played among people in one room. A public online game is not, so these come with it:
 
-| Protection                                    | State                                                                                                                           |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Every input checked on the server             | Done: type guards, the turn, the reload, what the player has.                                                                   |
-| A limit on messages per connection            | Done: 40 a second, each at most 1024 bytes.                                                                                     |
-| The host can remove a player                  | Done: the screen of a hotseat room, the host of an online room.                                                                 |
-| A limit on the length and characters of names | Done.                                                                                                                           |
-| A word filter for names and speech bubbles    | Done (#492): in public rooms, a text with a listed word is refused. See "The word filter".                                      |
-| The host can mute a player                    | Done (#417): for everyone in the room, its speech bubbles and its name. Any player can also mute another on its own device.     |
-| A limit on rooms and connections per address  | Done: 5 rooms and 60 connections. Behind Render the address comes from `X-Forwarded-For`, which a client can also write itself. |
-| A limit on the number of rooms in all         | Done: 200.                                                                                                                      |
+| Protection                                    | State                                                                                                                                                     |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every input checked on the server             | Done: type guards, the turn, the reload, what the player has.                                                                                             |
+| A limit on messages per connection            | Done: 40 a second, each at most 1024 bytes.                                                                                                               |
+| The host can remove a player                  | Done: the screen of a hotseat room, the host of an online room.                                                                                           |
+| A limit on the length and characters of names | Done.                                                                                                                                                     |
+| A word filter for names and speech bubbles    | Done (#492): in public rooms, a text with a listed word is refused. See "The word filter".                                                                |
+| The host can mute a player                    | Done (#417): for everyone in the room, its speech bubbles and its name. Any player can also mute another on its own device.                               |
+| A limit on rooms and connections per address  | Done: 5 rooms, 60 connections, and 120 new connections in a minute. Behind Render the address comes from `CF-Connecting-IP`, which a client cannot write. |
+| A limit on the connections in all             | Done: 2000.                                                                                                                                               |
+| Clients that misbehave are disconnected       | Done (#578): those that keep sending too much or what is not of the API, and those that are in no room and silent. See PROTOCOL.md.                       |
+| A limit on the number of rooms in all         | Done: 200.                                                                                                                                                |
 
 ### 5.1 Muting
 
