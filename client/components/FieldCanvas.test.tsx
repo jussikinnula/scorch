@@ -47,6 +47,23 @@ afterEach(() => {
 });
 
 describe("The canvas of the big screen", () => {
+  it("shows the backdrop only when there is room beside the playing field", () => {
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(2560);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(1080);
+    onTestFinished(() => void vi.restoreAllMocks());
+    display(1);
+    const field = createField([1, 2], createRandom(1));
+    render(<Field boxed backdrop field={field} players={[]} />);
+    const canvas = screen.getByRole("img", { name: "The playing field" });
+    expect(canvas).toHaveClass("field--side-margins");
+
+    for (const resized of [1920, 1440]) {
+      width.mockReturnValue(resized);
+      act(() => window.dispatchEvent(new Event("resize")));
+      expect(canvas).not.toHaveClass("field--side-margins");
+    }
+  });
+
   it("has as many pixels as the display under its box, also after the window moves to a denser display", () => {
     // The big screen has the field in a box above the bar of the round (#255): the box is 1920×1080 here
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1920);

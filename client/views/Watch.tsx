@@ -215,6 +215,7 @@ function Spectator({ api, room, token }: { api: Api; room: string; token: string
             wind={state.wind}
             walls={state.walls}
             teams={teams !== "none"}
+            backdrop
           />
         ) : (
           <p className="note">Getting the playing field…</p>

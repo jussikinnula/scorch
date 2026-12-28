@@ -202,6 +202,7 @@ export default function Play({
                   wind={state.wind}
                   walls={state.walls}
                   teams={teamsInPlay(state.settings.teams, state.players) !== "none"}
+                  backdrop
                   mark={mark ?? marker}
                   onPoint={onPoint}
                   {...(near
