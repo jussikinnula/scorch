@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 
 import { FieldPoint, MIN_PLAYERS } from "../../shared/protocol";
+import { hasCeiling } from "../../shared/sim/terrain";
 import { teamsInPlay } from "../../shared/teams";
 import Field, { explosionsUntil, FieldPart } from "../components/Field";
 import CloseUp from "../components/CloseUp";
@@ -147,6 +148,7 @@ export default function Play({
           fastForward={fastForward}
           seenUntil={() => explosionsUntil(action, field?.scale)}
           storm={field?.scenery?.sky === "storm"}
+          widescreenAvailable={!!field && !hasCeiling(field)}
           endActions={
             endActions ??
             (host ? (
@@ -191,6 +193,7 @@ export default function Play({
               <div className="play__field">
                 <Field
                   boxed
+                  extendToWidescreen
                   field={shown}
                   players={state.players}
                   bubbles={bubbles}

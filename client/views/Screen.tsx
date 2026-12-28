@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 
 import { MIN_PLAYERS } from "../../shared/protocol";
+import { hasCeiling } from "../../shared/sim/terrain";
 import { teamsInPlay } from "../../shared/teams";
 import Field, { explosionsUntil } from "../components/Field";
 import FullScreenButton from "../components/FullScreenButton";
+import WidescreenButton from "../components/WidescreenButton";
 import AgainJoin from "../components/AgainJoin";
 import AgainStatus from "../components/AgainStatus";
 import PlayerList from "../components/PlayerList";
@@ -337,6 +339,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
         {field ? (
           <Field
             boxed
+            extendToWidescreen
             field={field}
             players={players}
             bubbles={bubbles}
@@ -397,6 +400,7 @@ export default function Screen({ api, room, playerTesting = false }: Props) {
               <SoundControls />
               <ThemeButton labelled />
               <FullScreenButton labelled />
+              {field && !hasCeiling(field) && <WidescreenButton shortcut />}
               {castButton}
             </div>
           )}
