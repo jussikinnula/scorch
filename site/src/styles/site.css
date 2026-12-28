@@ -693,14 +693,20 @@ time {
 }
 /* Who makes the game: a small picture over the text, and at the right side of its column where there is room */
 .text p:has(> img[src*="jussi-kinnula"]) {
-  width: 10rem;
+  width: 12.5rem;
   margin: 0;
   font-size: 0.85rem;
+  text-align: center;
+  white-space: nowrap;
 }
 @media (min-width: 40rem) {
   .text p:has(> img[src*="jussi-kinnula"]) {
     float: right;
-    margin: 0.6rem max(0px, 100% - 46rem) 1rem 2rem;
+    margin: 0.2rem max(0px, 100% - 46rem) 1rem 2rem;
+  }
+  /* The heading beside it begins level with its top */
+  .text p:has(> img[src*="jussi-kinnula"]) + h2 {
+    margin-top: 0;
   }
 }
 .text p > img ~ em {
