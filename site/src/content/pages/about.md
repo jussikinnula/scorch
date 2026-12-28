@@ -7,7 +7,7 @@ name: "About"
 ---
 
 ![Jussi Kinnula, in a dark blue shirt.](../../assets/jussi-kinnula.jpg)
-_[Jussi Kinnula](https://jussikinnula.com/), who makes Scorch._
+_The creator, [Jussi Kinnula](https://jussikinnula.com/)_
 
 ## Why it is made
 

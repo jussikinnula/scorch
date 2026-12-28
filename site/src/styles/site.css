@@ -691,9 +691,17 @@ time {
 .text p > img[src*="hotseat-phone"] {
   width: min(100%, 19rem);
 }
-/* So is the one of who makes the game */
-.text p > img[src*="jussi-kinnula"] {
-  width: min(100%, 15rem);
+/* Who makes the game: a small picture over the text, and at the right side of its column where there is room */
+.text p:has(> img[src*="jussi-kinnula"]) {
+  width: 10rem;
+  margin: 0;
+  font-size: 0.85rem;
+}
+@media (min-width: 40rem) {
+  .text p:has(> img[src*="jussi-kinnula"]) {
+    float: right;
+    margin: 0.6rem max(0px, 100% - 46rem) 1rem 2rem;
+  }
 }
 .text p > img ~ em {
   display: block;
