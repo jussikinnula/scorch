@@ -1,6 +1,7 @@
 import { onPicturesLost, picturesLost } from "../lostPictures";
 import { usePicturesLost } from "../hooks/usePicturesLost";
 import React, { useEffect, useRef, useState } from "react";
+import { useWidescreen } from "../widescreen";
 
 import {
   BombIcon,
@@ -560,6 +561,8 @@ interface Props {
    * whole window: so it is in an online game, where the controls are on the same page.
    */
   boxed?: boolean;
+  /** Whether this field follows the device setting to extend to widescreen. */
+  extendToWidescreen?: boolean;
   /** Whether the game is played in teams: the mark of its team is written after the name of each tank. */
   teams?: boolean;
   /** Whether the field is cast to a TV, where it fills the screen (see `edgeShown`). */
@@ -588,6 +591,8 @@ interface Props {
   chooseOnLift?: boolean;
   /** The part of the field that is framed, asked for in each frame: what a close-up shows (issue 380). */
   frame?: () => FieldPart | null;
+  /** Show the decorative backdrop in the side margins of a playing field. */
+  backdrop?: boolean;
 }
 
 /**
@@ -2768,6 +2773,7 @@ export default function Field({
   windShown = true,
   walls,
   boxed = false,
+  extendToWidescreen = false,
   teams = false,
   cast = false,
   mark = null,
@@ -2778,7 +2784,8 @@ export default function Field({
   closeUp,
   onLook,
   chooseOnLift = false,
-  frame
+  frame,
+  backdrop = false
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<{
@@ -2870,7 +2877,14 @@ export default function Field({
   const chosen = useQuality();
   const choice = wanted ?? chosen.choice;
   const quality = wanted ? qualityOf(wanted) : chosen.quality;
-  const { width, height, ratio, known } = useCanvasSize(canvas, boxed, quality);
+  const { width: boxWidth, height, ratio, known } = useCanvasSize(canvas, boxed, quality);
+  const widescreen = useWidescreen();
+  // Draw at the field's own proportions and let the canvas fill its CSS box horizontally. All the drawing and
+  // pointer coordinates use the same canvas size, and the complete field stays in view.
+  const width =
+    widescreen && extendToWidescreen && !closeUp && !hasCeiling(field)
+      ? Math.min(boxWidth, Math.max(1, Math.round((height * field.width) / field.height)))
+      : boxWidth;
   // What to draw is kept where the drawing of each frame finds the latest of it
   const scene = useRef({
     field,
@@ -3612,10 +3626,11 @@ export default function Field({
     };
   }, [boxed, known]);
 
+  const sideMargins = backdrop && known && width * field.height > height * field.width;
   return (
     <canvas
       ref={canvas}
-      className={`${boxed ? "field field--boxed" : "field"}${onPoint ? " field--pointing" : ""}${onLook ? " field--looking" : ""}${closeUp ? " field--near" : ""}`}
+      className={`${boxed ? "field field--boxed" : "field"}${onPoint ? " field--pointing" : ""}${onLook ? " field--looking" : ""}${closeUp ? " field--near" : ""}${sideMargins ? " field--side-margins" : ""}`}
       width={width}
       height={height}
       role="img"

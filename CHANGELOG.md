@@ -12,6 +12,13 @@ Every change of the game that is merged has a version of its own, so the version
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.160.0 – 2026-12-28
+
+### Added
+
+- Enable Extend to widescreen to fill wide displays while keeping the whole battlefield visible on non-Cavern maps.
+- Dark tank silhouettes fill the space beside the battlefield on wide screens.
+
 ## 0.159.3 – 2026-12-26
 
 ### Fixed
