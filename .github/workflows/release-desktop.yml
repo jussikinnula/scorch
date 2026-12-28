@@ -80,6 +80,8 @@ jobs:
   # secret of the signing, so it is built here from the commit that was read through, with the dependencies that its
   # lock file has. Read the changes before another commit is taken.
   ssign:
+    needs: version
+    if: needs.version.outputs.build == 'true'
     runs-on: windows-latest
     env:
       COMMIT: 8c0fd11946d970771abbdbba8f8485fc49a8346d # 0.1.13
