@@ -1,12 +1,21 @@
 // @vitest-environment node
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import WebSocket from "ws";
 
 import { PROTOCOL_VERSION, RESTART_CLOSE_CODE, socketPath } from "../shared/protocol";
 import { Backend, startBackend } from "../test/backend";
 import { IncomingMessage } from "http";
+import { createConnection } from "net";
 
-import { addressOf, isAllowedOrigin, MAX_MESSAGES_PER_SECOND, parseOrigins } from "./socket";
+import {
+  addressOf,
+  isAllowedOrigin,
+  MAX_MESSAGES_PER_SECOND,
+  MAX_OFFENCES,
+  MAX_OFFENDERS_PER_ADDRESS,
+  OFFENCE_CLOSE_CODE,
+  parseOrigins
+} from "./socket";
 
 describe("parseOrigins", () => {
   it("splits a comma separated list", () => {
@@ -52,6 +61,27 @@ describe("addressOf", () => {
     expect(addressOf(request("203.0.113.9"), true)).toBe("203.0.113.9");
     expect(addressOf(request(), true)).toBe("10.0.0.7");
     expect(addressOf(request(""), true)).toBe("10.0.0.7");
+  });
+
+  it("is what Cloudflare tells, whatever the client has written in X-Forwarded-For", () => {
+    const made = (forwarded: string) =>
+      ({
+        headers: { "x-forwarded-for": forwarded, "cf-connecting-ip": "203.0.113.9" },
+        socket: { remoteAddress: "10.0.0.7" }
+      }) as unknown as IncomingMessage;
+    expect(addressOf(made("1.2.3.4, 203.0.113.9"), true)).toBe("203.0.113.9");
+    expect(addressOf(made("5.6.7.8, 203.0.113.9"), true)).toBe("203.0.113.9");
+    expect(addressOf(made("1.2.3.4"), false)).toBe("10.0.0.7");
+  });
+
+  it("is the same for all the addresses of an IPv6 network", () => {
+    const address = (told: string) => addressOf(request(told), true);
+    expect(address("2001:db8:1:2:aaaa::1")).toBe("2001:db8:1:2::/64");
+    expect(address("2001:0db8:0001:0002:0:0:0:9")).toBe("2001:db8:1:2::/64");
+    expect(address("2001:db8:1:3::1")).toBe("2001:db8:1:3::/64");
+    expect(address("2001:db8::1")).toBe("2001:db8:0:0::/64");
+    expect(address("::1")).toBe("0:0:0:0::/64");
+    expect(address("::ffff:203.0.113.9")).toBe("203.0.113.9");
   });
 });
 
@@ -186,6 +216,21 @@ describe("the WebSocket API", () => {
     await expect(talk("/other", ORIGIN, 1)).rejects.toThrow("403");
   });
 
+  it("refuses an address that is not one, and stays up", async () => {
+    backend = await startBackend();
+    const answer = await new Promise<string>((resolve) => {
+      const socket = createConnection(backend!.port, "127.0.0.1", () =>
+        socket.write(
+          "GET // HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n" +
+            "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n"
+        )
+      );
+      socket.once("data", (data) => resolve(String(data)));
+    });
+    expect(answer).toContain("403");
+    expect((await fetch(`${backend.url}/health`)).status).toBe(200);
+  });
+
   it("takes only so many connections from one address", async () => {
     backend = await startBackend({ maxConnectionsPerAddress: 2 });
     const address = `${backend.url.replace("http", "ws")}${socketPath()}`;
@@ -208,5 +253,108 @@ describe("the WebSocket API", () => {
     expect(again).not.toBeNull();
     second!.close();
     again!.close();
+  });
+
+  /** Opens a connection, or tells the status with which it was refused. */
+  const connect = (path = socketPath()) =>
+    new Promise<WebSocket | number>((resolve) => {
+      const socket = new WebSocket(`${backend!.url.replace("http", "ws")}${path}`);
+      socket.on("error", () => undefined);
+      socket.once("message", () => resolve(socket));
+      socket.once("unexpected-response", (_, response) => resolve(response.statusCode ?? 0));
+    });
+  const open = async (path?: string) => {
+    const socket = await connect(path);
+    if (typeof socket === "number") throw new Error(`Refused with ${socket}`);
+    return socket;
+  };
+  const closing = (socket: WebSocket) => new Promise<number>((resolve) => socket.once("close", resolve));
+
+  it("takes only so many new connections from one address in a minute", async () => {
+    backend = await startBackend({ maxNewConnectionsPerAddress: 2 });
+    for (let i = 0; i < 2; i++) (await open()).close();
+    await connected(0);
+    expect(await connect()).toBe(429);
+  });
+
+  it("takes only so many connections in all", async () => {
+    backend = await startBackend({ maxConnections: 1 });
+    const first = await open();
+    expect(await connect()).toBe(503);
+    first.close();
+    await connected(0);
+    await open();
+  });
+
+  it("disconnects a client that keeps sending what is not of the API, and then lets no more in from its address", async () => {
+    backend = await startBackend();
+    const good = await open();
+    for (let i = 0; i < MAX_OFFENDERS_PER_ADDRESS; i++) {
+      const socket = await open();
+      const closed = closing(socket);
+      for (let j = 0; j < MAX_OFFENCES; j++) socket.send("nonsense");
+      expect(await closed).toBe(OFFENCE_CLOSE_CODE);
+    }
+    expect(await connect()).toBe(429);
+    // Those who are there already, e.g. the others of the same house, play on
+    expect(good.readyState).toBe(WebSocket.OPEN);
+  });
+
+  it("does not disconnect a client for a few wrong messages, nor one of another version for any", async () => {
+    backend = await startBackend();
+    const answered = async (socket: WebSocket, times: number) => {
+      let answers = 0;
+      const all = new Promise<void>((resolve) =>
+        socket.on("message", () => {
+          answers += 1;
+          if (answers === times) resolve();
+        })
+      );
+      for (let i = 0; i < times; i++) socket.send("nonsense");
+      await all;
+      expect(socket.readyState).toBe(WebSocket.OPEN);
+    };
+    await answered(await open(), MAX_OFFENCES - 1);
+    await answered(await open("/ws?protocol=0"), MAX_OFFENCES + 5);
+  });
+
+  it("disconnects a client that goes on sending too many messages", async () => {
+    backend = await startBackend();
+    const socket = await open();
+    const closed = closing(socket);
+    let time = Date.now();
+    const now = vi.spyOn(Date, "now").mockImplementation(() => time);
+    try {
+      for (let second = 0; second < MAX_OFFENCES; second++) {
+        const told = new Promise((resolve) =>
+          socket.on("message", (data) => String(data).includes("rate-limited") && resolve(null))
+        );
+        for (let i = 0; i <= MAX_MESSAGES_PER_SECOND; i++) socket.send('{"type":"ping"}');
+        await told;
+        time += 1000;
+      }
+      expect(await closed).toBe(OFFENCE_CLOSE_CODE);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it("disconnects a client that is silent, but not one that pings or is in a room", async () => {
+    backend = await startBackend({ heartbeatInterval: 50, idleTime: 400 });
+    const silent = await open();
+    const pinging = await open();
+    const screen = await open();
+    screen.send('{"type":"create","mode":"hotseat"}');
+    const pings = setInterval(() => pinging.send('{"type":"ping"}'), 50);
+    await closing(silent);
+    // Longer than a silent client is given
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    clearInterval(pings);
+    expect(pinging.readyState).toBe(WebSocket.OPEN);
+    expect(screen.readyState).toBe(WebSocket.OPEN);
+    // One that has left its room is not in one any more
+    const closed = closing(screen);
+    screen.send('{"type":"leave"}');
+    await closed;
   });
 });

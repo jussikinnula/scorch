@@ -549,11 +549,13 @@ When the server refuses something, it answers `error { code, re }`, where `re` i
 | `replaced`       | Another connection took over this screen or player. The connection is closed.                                                                                                                                                                                       |
 | `left-out`       | The next hotseat game started without this player, who did not choose to play again. Its key no longer works.                                                                                                                                                       |
 
-A connection that sends more than 40 messages within a second gets `rate-limited` once, and the extra messages are dropped.
+A connection that sends more than 40 messages within a second gets `rate-limited` once, and the extra messages are dropped. Each such second, and each message that is not of the API (`bad-message`), is an offence: a client with 10 of them within a minute is disconnected with the code 1008, and an address of which 3 clients have been disconnected so within five minutes gets no new connections until that time has passed (HTTP 429). Those it has go on. A client of another version than the server is not blamed for its messages, only for too many of them.
 
-The limits of the server are defaults that its environment can change: `MAX_ROOMS`, `MAX_ONLINE_ROOMS`, `MAX_ROOMS_PER_ADDRESS`, `MAX_ONLINE_ROOMS_PER_ADDRESS`, `MAX_CONNECTIONS_PER_ADDRESS` and `ONLINE_LOBBY_TIME` (in seconds).
+A client that is not in a room and has sent nothing for five minutes, not even a `ping`, is disconnected.
 
-One address can have 60 connections at a time; more are refused before they are connections at all (HTTP 429). A whole hotseat game is behind one address, the screen and the phones alike, so the limit is generous. Behind the proxy of the host (Render) the address is the one the proxy tells in `X-Forwarded-For`, which the server believes only when `TRUST_PROXY` is set. A client can write that header itself, so these limits stop accidents and casual misuse, not someone determined.
+The limits of the server are defaults that its environment can change: `MAX_ROOMS`, `MAX_ONLINE_ROOMS`, `MAX_ROOMS_PER_ADDRESS`, `MAX_ONLINE_ROOMS_PER_ADDRESS`, `MAX_CONNECTIONS_PER_ADDRESS`, `MAX_NEW_CONNECTIONS_PER_ADDRESS`, `MAX_CONNECTIONS` and `ONLINE_LOBBY_TIME` (in seconds).
+
+One address can have 60 connections at a time; more are refused before they are connections at all (HTTP 429). A whole hotseat game is behind one address, the screen and the phones alike, so the limit is generous. It can open 120 in a minute, and there can be 2000 connections in all (HTTP 503 when there are). Behind the proxy of the host (Render) the address is the one Cloudflare, which is in front of Render, tells in `CF-Connecting-IP`, and without that the first one of `X-Forwarded-For`; the server believes them only when `TRUST_PROXY` is set. A client can write `X-Forwarded-For` itself, but not `CF-Connecting-IP`, which Cloudflare writes over. The addresses of an IPv6 network (/64) count as one.
 
 ## Later
 
