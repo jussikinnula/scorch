@@ -86,6 +86,22 @@ describe("the metrics of the server", () => {
     expect(find(taken, "connections")).toBe(4);
   });
 
+  it("tells on the health check how many are connected and playing", async () => {
+    backend = await startBackend();
+    const health = async () => (await fetch(`${backend!.url}/health`)).json();
+    const front = await openClient(backend);
+    const { screen } = await openScreen(backend);
+    const { token } = await screen.next("token");
+    await openController(backend, token, "Ann");
+    await openController(backend, token, "Bob");
+    expect(await health()).toEqual({ status: "ok", clients: 4, players: 2, games: 0 });
+    screen.send({ type: "start" });
+    await screen.next("field");
+    expect(await health()).toEqual({ status: "ok", clients: 4, players: 2, games: 1 });
+    front.close();
+    await vi.waitFor(async () => expect((await health()).clients).toBe(3));
+  });
+
   it("times the ticks of the shots and the answers to the pings", async () => {
     const metrics = new Metrics();
     backend = await startBackend({ metrics, heartbeatInterval: 20, rooms: { shopTime: 0 } });

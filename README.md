@@ -247,6 +247,8 @@ When `SENTRY_DSN` of the backend is set, it sends its numbers to Sentry once a m
 | `refused`, `disconnected`, `errors`                 | Connections refused, clients disconnected by the server and errors sent in the minute, by `reason`.                                                       |
 | `server.started`                                    | A start of the server. One that no deploy explains is a crash.                                                                                            |
 
+Before a deploy, `/health` of the backend ([api.scorch.mobile/health](https://api.scorch.mobile/health)) tells at once whether it would be in anyone's way: `{ "status": "ok", "clients": 5, "players": 2, "games": 1 }`. `clients` are all the connections, also the pages that are only open on the main menu, `players` those who are in a game or its lobby, and `games` the games that are being played. A deploy ends the games, so it is best made when `players` is 0. Single player does not use the backend.
+
 The alerts are made by hand in Sentry. A start, until the load test of #579 tells better limits: `node.runtime.event_loop.delay.p99` over 0.05 for five minutes, `node.runtime.mem.rss` over 70 % of the memory of the plan for five minutes, and `server.started` more than twice in an hour.
 
 ### Deploys

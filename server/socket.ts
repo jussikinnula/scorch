@@ -121,6 +121,16 @@ export function addressOf(request: IncomingMessage, trustProxy: boolean) {
   return countedAddress(told || request.socket.remoteAddress || "unknown");
 }
 
+/** How much the server is in use now, for the health check: only numbers, as anyone can read them. */
+export interface Stats {
+  /** All the connections, also the pages that are in no game. */
+  clients: number;
+  /** The players who are connected, in the lobbies too. */
+  players: number;
+  /** The games that are being played by somebody who is connected, the shop between the rounds included. */
+  games: number;
+}
+
 /** The errors that tell a client that it is not in its room any more, when they are not an answer to what it asked. */
 const OUT_OF_ROOM: readonly string[] = ["no-room", "no-session", "left-out", "replaced"];
 
@@ -200,6 +210,14 @@ export function createSocketServer(server: Server, options: SocketOptions = {}) 
     })
   });
 
+  /** Who are connected now, and the rooms that somebody is connected to, once each. */
+  const present = () => {
+    const clients = [...sockets.clients].filter((client) => states.has(client));
+    const inRole = (role: string) => clients.filter((client) => roles.get(client) === role).length;
+    const visible = new Map(clients.map((client) => [states.get(client)!.room, states.get(client)!]));
+    return { players: inRole("player"), spectators: inRole("spectator"), visible: [...visible.values()] };
+  };
+
   metrics.observe(() => {
     const gauge = (name: string, value: number, attributes?: Record<string, string>): Metric => ({
       name,
@@ -207,19 +225,16 @@ export function createSocketServer(server: Server, options: SocketOptions = {}) 
       value,
       ...(attributes && { attributes })
     });
-    const present = [...sockets.clients].filter((client) => states.has(client));
-    const inRole = (role: string) => present.filter((client) => roles.get(client) === role).length;
-    // The rooms that somebody is connected to, once each
-    const visible = new Map(present.map((client) => [states.get(client)!.room, states.get(client)!]));
+    const { players, spectators, visible } = present();
     return [
       gauge("connections", sockets.clients.size),
-      gauge("players", inRole("player")),
-      gauge("spectators", inRole("spectator")),
+      gauge("players", players),
+      gauge("spectators", spectators),
       // All the rooms, also those that everyone is away from
       gauge("rooms.all", rooms.size),
       ...MODES.flatMap((mode) =>
         PHASES.map((phase) =>
-          gauge("rooms", [...visible.values()].filter((room) => room.mode === mode && room.phase === phase).length, {
+          gauge("rooms", visible.filter((room) => room.mode === mode && room.phase === phase).length, {
             mode,
             phase
           })
@@ -384,5 +399,11 @@ export function createSocketServer(server: Server, options: SocketOptions = {}) 
   });
   server.on("close", () => sockets.close());
 
-  return sockets;
+  const stats = (): Stats => {
+    const { players, visible } = present();
+    const games = visible.filter((room) => room.phase === "playing" || room.phase === "shop").length;
+    return { clients: sockets.clients.size, players, games };
+  };
+
+  return { sockets, stats };
 }

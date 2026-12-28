@@ -6,7 +6,7 @@ Status: implemented, protocol version 54 (`PROTOCOL_VERSION`): hotseat and onlin
 
 ## Principles
 
-- **One WebSocket per device**, at `/ws`. Everything goes through it: there is no HTTP API besides the health check (`/health`) and `/robots.txt`. A connection to another path, or from an origin that is not in `ALLOWED_ORIGINS`, is refused with HTTP 403.
+- **One WebSocket per device**, at `/ws`. Everything goes through it: there is no HTTP API besides the health check (`/health`, which also tells how many clients, players and games there are) and `/robots.txt`. A connection to another path, or from an origin that is not in `ALLOWED_ORIGINS`, is refused with HTTP 403.
 - **JSON messages with a `type`.** They are small and easy to read while the game is being built. A binary format for the snapshots of a round is a later optimisation, if it is needed.
 - **The server owns the state.** A client sends what the player wants to do, the server decides what happens and tells everyone.
 - **Nothing a client sends is trusted.** Every message is checked with `isClientMessage` before it is looked at. A message from a client is at most 1024 bytes; a longer one closes the connection (the close code 1009, Message Too Big).
