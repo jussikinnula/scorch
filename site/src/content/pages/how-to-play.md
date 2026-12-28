@@ -8,7 +8,8 @@ order: 1
 ---
 
 It is played in a browser, on a computer, a tablet or a phone. It is free, and it needs no installing and no
-account. [Open the game](../play/) and choose a way to play, or start with Learn to play in its main menu: seven
+account. For those who would rather have it as an application, there is one [for Windows and Mac](../download/).
+[Open the game](../play/) and choose a way to play, or start with Learn to play in its main menu: seven
 short missions that teach aiming, the wind, the shop, driving and shields by playing them.
 
 ![A round of Scorch on a big screen: three tanks on green hills under a blue sky.](../../../../docs/screenshots/hotseat-round.jpg)
@@ -18,7 +19,7 @@ _A round of a hotseat game on the big screen._
 
 ### Single player
 
-One player against computer tanks, in the browser alone: it works without a connection to the server of the
+One player against computer tanks, on your own device alone: it works without a connection to the server of the
 game. The computer players are the seven kinds of Scorched Earth, from the Moron, which picks an angle and a
 power and shoots, to the Cyborg, which counts the wind and goes for the tanks that are weak or winning. Each
 opponent can be of a kind of its own, or Unknown, which is one of the seven and does not tell which.

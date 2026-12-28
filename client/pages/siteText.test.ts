@@ -56,6 +56,7 @@ describe("the pages of text of the site", () => {
       "Analytics",
       "Ads",
       "Errors",
+      "The application for Windows and Mac",
       "On this device",
       "Contact"
     ]);

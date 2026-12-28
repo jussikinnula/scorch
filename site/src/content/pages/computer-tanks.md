@@ -7,7 +7,7 @@ name: "Computer tanks"
 order: 4
 ---
 
-In [single player](../play/#/solo) you play against computer tanks, in the browser alone. You choose the kind of each opponent, so a round can have a Moron on one hill and a Cyborg on the next. The game can be paused, and the computers wait.
+In [single player](../play/#/solo) you play against computer tanks, on your own device alone. You choose the kind of each opponent, so a round can have a Moron on one hill and a Cyborg on the next. The game can be paused, and the computers wait.
 
 ## The seven
 

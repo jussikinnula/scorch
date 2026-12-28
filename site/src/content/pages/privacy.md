@@ -40,6 +40,13 @@ With a report of an error goes a replay of the last moments of the page before i
 text and no pictures: every text is covered, and the field of the game is not in it. Nothing is recorded of a
 visit with no error.
 
+## The application for Windows and Mac
+
+The application has no ads, counts nothing and sends no reports of errors: what is told of them above is about
+the website. It looks for its new versions in GitHub when it starts and every hour, and GitHub sees the address
+of your network then, as any site you visit does. What it remembers is kept in its own storage on your device,
+apart from that of your browser.
+
 ## On this device
 
 The game remembers your name, your tank and your sound settings in the storage of this browser, so that you

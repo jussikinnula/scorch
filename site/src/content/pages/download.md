@@ -13,8 +13,9 @@ Open the file you downloaded. It installs the game for you alone, so it asks for
 it. After that the game is in the Start menu, and it is removed as any other application, in the settings of
 Windows.
 
-The installer is not signed yet, so Windows may say that it protected your PC from an app it does not know. If
-you downloaded the file from this page, choose **More info** and then **Run anyway**.
+The installer is signed by Jussi Kinnula. Windows may still say that it protected your PC, as it does not know a
+new app yet. If you downloaded the file from this page, choose **More info**, check that the publisher has that name
+in it, and then choose **Run anyway**.
 
 ## Installing it on a Mac
 

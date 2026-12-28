@@ -52,8 +52,10 @@ describe("the front page", () => {
       "href",
       new URL("history/", document.baseURI).toString()
     );
-    // Hidden for now (client/site.ts): only those who are given its address find it
-    expect(screen.queryByRole("link", { name: "For Windows and Mac" })).toBeNull();
+    expect(screen.getByRole("link", { name: "For Windows and Mac" })).toHaveAttribute(
+      "href",
+      new URL("download/", document.baseURI).toString()
+    );
   });
 
   it("tells how far this device has come in the tutorial", () => {

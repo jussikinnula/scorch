@@ -3,7 +3,6 @@ import React, { FormEvent, useRef, useState } from "react";
 import { JOIN_CODE_LENGTH, parseJoinCode } from "../../shared/protocol";
 import { Api } from "../hooks/useApiConnection";
 import { navigate, pageUrl, textHref, toHash } from "../routes";
-import { DOWNLOAD_SHOWN } from "../site";
 import AdBanner from "../components/AdBanner";
 import LogoArt from "../components/LogoArt";
 import { hasPrivacyChoices, showPrivacyChoices } from "../ads/ads";
@@ -170,7 +169,7 @@ export default function Home({ api }: Props) {
           {" · "}
           <a href={textHref("history")}>History</a>
           {" · "}
-          {!isDesktop() && DOWNLOAD_SHOWN && (
+          {!isDesktop() && (
             <>
               <a href={pageUrl("download")}>For Windows and Mac</a>
               {" · "}
