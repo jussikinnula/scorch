@@ -35,3 +35,9 @@ export const menuPages = async () =>
   (await getCollection("pages"))
     .filter((page) => page.data.order !== undefined && isShown(page.id))
     .sort((a, b) => a.data.order! - b.data.order!);
+
+/** The articles that go deeper into one thing, by their names. */
+export const guidePages = async () =>
+  (await getCollection("pages"))
+    .filter((page) => page.data.guide)
+    .sort((a, b) => a.data.name.localeCompare(b.data.name, "en"));

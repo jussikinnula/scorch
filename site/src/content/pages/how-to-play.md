@@ -134,3 +134,8 @@ stick drives the tank, and the right trigger fires. The Settings page of the gam
 - Buy a few parachutes early. Losing the ground under the tank is the most common way to lose energy.
 - A shield has to be up before the shot lands. Put it up on your own turn, not after the others have aimed.
 - A tank with little energy cannot fire far. Use a battery, or drive closer.
+
+## Read more
+
+- [Aiming in the wind](../aiming-in-the-wind/): how far a shot flies at each power, and how much the wind moves it.
+- [What to buy, and when](../what-to-buy/): what the money comes from, and what gets the most for it.

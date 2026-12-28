@@ -36,7 +36,7 @@ describe("the pages of text of the site", () => {
   it.each(names)("%s links to pages and views that exist, by paths that work in the previews too", (name) => {
     for (const link of parse(name).page.querySelectorAll("a")) {
       const href = link.getAttribute("href")!;
-      if (href.startsWith("https://")) continue;
+      if (href.startsWith("https://") || href === "mailto:contact@scorch.mobile") continue;
       const [, target, hash] = /^\.\.\/([a-z-]+)\/(#.*)?$/.exec(href) ?? [];
       expect(["play", ...names], href).toContain(target);
       if (target === "play" && hash) expect(parseRoute(hash).view, href).not.toBe("home");
@@ -50,15 +50,16 @@ describe("the pages of text of the site", () => {
     }
   });
 
-  it("tell in the privacy policy about the counting, the ads, the reports of errors and the device", () => {
+  it("tell in the privacy policy about the counting, the ads, the reports of errors, the device and whom to write to", () => {
     const { page } = parse("privacy");
     expect([...page.querySelectorAll("h2")].map((each) => each.textContent)).toEqual([
       "Analytics",
       "Ads",
       "Errors",
-      "On this device"
+      "On this device",
+      "Contact"
     ]);
-    for (const word of ["Umami", "Google AdSense", "Sentry", "Privacy choices"])
+    for (const word of ["Umami", "Google AdSense", "Sentry", "Privacy choices", "contact@scorch.mobile"])
       expect(page.body.textContent).toContain(word);
   });
 });

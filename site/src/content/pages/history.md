@@ -76,6 +76,8 @@ measured frame by frame: how a shot flies, what the wind and the gravity do to i
 and how long it lasts, how dirt falls, how napalm flows, how a roller rolls, how a sandhog digs, and how a
 tank that is destroyed goes.
 
+[How Scorched Earth was measured](../measuring-scorched-earth/) tells how it was done, and what came out.
+
 The settings of a game are those of the menus of the original, in the same groups and the same order. The
 weapons and the accessories are its whole arsenal, with its prices and its sizes. The three ways for the turns
 to go are its Sequential, Synchronous and Simultaneous modes, and the keys of a round on a computer are its
