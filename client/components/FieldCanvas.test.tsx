@@ -1,11 +1,15 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { createField } from "../../shared/sim/field";
 import { createRandom } from "../../shared/sim/random";
+import { DEFAULT_LAND } from "../../shared/sim/terrain";
 import Field, { noAction, drawWind, edgeWidth, layoutField, windPlace } from "./Field";
 import { canvasRatio, QUALITY_LEVELS, QualityLevel, qualityOf } from "../quality";
+import DeviceSettings from "./DeviceSettings";
+import WidescreenButton from "./WidescreenButton";
+import { setWidescreen } from "../widescreen";
 
 /** A display of a density, which tells the queries of the page when its density changes, as a browser does. */
 function display(ratio: number) {
@@ -93,6 +97,62 @@ describe("The canvas of the big screen", () => {
     render(<Field field={createField([1, 2], createRandom(1))} players={[]} />);
     const canvas = screen.getByRole("img", { name: "The playing field" }) as HTMLCanvasElement;
     expect([canvas.width, canvas.height, frames]).toEqual([window.innerWidth, window.innerHeight, 1]);
+  });
+});
+
+describe("Extend to widescreen", () => {
+  it("uses the same setting in the menu and the shortcut and keeps both edges targetable", () => {
+    const wide = 2000;
+    const high = 720;
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(wide);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(high);
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    const field = createField([1, 2], createRandom(1));
+    const cavern = createField([1, 2], createRandom(1), 0, "none", {}, "large", DEFAULT_LAND, {
+      sky: "cavern",
+      ground: "earth",
+      seed: 1
+    });
+    const onPoint = vi.fn();
+    const round = (map: typeof field) => (
+      <>
+        <DeviceSettings />
+        <WidescreenButton shortcut />
+        <Field boxed extendToWidescreen field={map} players={[]} onPoint={onPoint} quality="ultra" />
+      </>
+    );
+    display(1);
+    setWidescreen(false);
+    onTestFinished(() => {
+      setWidescreen(false);
+      vi.restoreAllMocks();
+    });
+    const { rerender } = render(round(field));
+    const canvas = screen.getByRole<HTMLCanvasElement>("img", { name: "The playing field" });
+    vi.spyOn(canvas, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, 0, canvas.clientWidth, high));
+    const [setting, shortcut] = screen.getAllByRole("button", { name: "Extend to widescreen" });
+    expect(setting).toHaveAttribute("aria-pressed", "false");
+    expect(canvas.width).toBe(wide);
+    fireEvent.click(setting);
+    expect(shortcut).toHaveAttribute("aria-pressed", "true");
+    expect([canvas.width, canvas.height]).toEqual([field.width, field.height]);
+    fireEvent.click(canvas, { clientX: 0, clientY: 0 });
+    fireEvent.click(canvas, { clientX: wide, clientY: high });
+    expect(onPoint.mock.calls).toEqual([[{ x: 0, y: 0 }], [{ x: field.width, y: field.height }]]);
+
+    rerender(round(cavern));
+    expect(canvas.width).toBe(wide);
+    rerender(round(field));
+    expect(canvas.width).toBe(field.width);
+    width.mockReturnValue(960);
+    fireEvent.resize(window);
+    expect(canvas.width).toBe(960);
+    width.mockReturnValue(wide);
+    fireEvent.resize(window);
+    expect(canvas.width).toBe(field.width);
+    fireEvent.click(shortcut);
+    expect(setting).toHaveAttribute("aria-pressed", "false");
+    expect(canvas.width).toBe(wide);
   });
 });
 

@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 
 import { ErrorCode, MIN_PLAYERS } from "../../shared/protocol";
+import { hasCeiling } from "../../shared/sim/terrain";
 import { teamsInPlay } from "../../shared/teams";
 import Field, { explosionsUntil } from "../components/Field";
 import FullScreenButton from "../components/FullScreenButton";
+import WidescreenButton from "../components/WidescreenButton";
 import AgainStatus from "../components/AgainStatus";
 import PlayerList from "../components/PlayerList";
 import QrCode from "../components/QrCode";
@@ -205,6 +207,7 @@ function Spectator({ api, room, token }: { api: Api; room: string; token: string
         {field ? (
           <Field
             boxed
+            extendToWidescreen
             field={field}
             players={players}
             bubbles={bubbles}
@@ -243,6 +246,7 @@ function Spectator({ api, room, token }: { api: Api; room: string; token: string
             <SoundControls />
             <ThemeButton labelled />
             <FullScreenButton labelled />
+            {field && !hasCeiling(field) && <WidescreenButton shortcut />}
             <a className="button button--small" href="#/">
               Stop watching
             </a>

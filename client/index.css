@@ -5008,7 +5008,7 @@ select option,
     flex: 1;
   }
 
-  /* The six small buttons share the width of the panel: in one row where it is wide enough, in two where not */
+  /* The small buttons share the width of the panel: in one row where it is wide enough, in two where not */
   .controller.online .bar__tools {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -5016,7 +5016,8 @@ select option,
     margin: 0;
   }
 
-  /* Single player has a seventh, the pause */
+  /* Pause and widescreen add one button each. */
+  .controller.online .bar__tools:has(> .widescreen-shortcut),
   .controller.online .bar__tools:has(> .pause) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -5040,8 +5041,13 @@ select option,
       grid-template-columns: repeat(6, minmax(0, 1fr));
     }
 
+    .controller.online .bar__tools:has(> .widescreen-shortcut),
     .controller.online .bar__tools:has(> .pause) {
       grid-template-columns: repeat(7, minmax(0, 1fr));
+    }
+
+    .controller.online .bar__tools:has(> .pause):has(> .widescreen-shortcut) {
+      grid-template-columns: repeat(8, minmax(0, 1fr));
     }
 
     /* And the name and the turn fit one row */
