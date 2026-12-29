@@ -22,6 +22,7 @@ import { turretTip } from "../../shared/sim/shots";
 import { DEFAULT_WEAPON, findWeapon, MAX_CHARGE, POWER_PER_BATTERY } from "../../shared/weapons";
 import Rooms from "../../server/rooms";
 import { Api } from "../hooks/useApiConnection";
+import { setScene } from "../tutorial/missions";
 
 /** Who does something in a scene: the tank that shows the item, or the one it is shown on. */
 export type Actor = "you" | "them";
@@ -83,6 +84,24 @@ const shot = (weapon: string, more: Partial<Extract<Step, { fire: string }>> = {
   ...more
 });
 
+/** Even ground that rises and falls a little, for what is not seen on a steep land. */
+export const rolling = (x: number) => 0.7 + 0.02 * Math.sin(x * 21) + 0.012 * Math.sin(x * 47);
+/** The same with a mound at the middle, `height` high as a part of the height of the field. */
+const mound = (height: number) => (x: number) =>
+  rolling(x) - height * Math.max(0, Math.cos(Math.min(1, Math.abs(x - 0.5) / 0.055) * (Math.PI / 2)));
+
+/** The same with a hollow where the right tank stands. */
+const hollow = (x: number) =>
+  rolling(x) + 0.1 * Math.max(0, Math.cos(Math.min(1, Math.abs(x - 0.72) / 0.1) * (Math.PI / 2)));
+
+type Ground = (x: number) => number;
+/** A land of that ground with the tanks near each other. */
+export const near = (ground: Ground) => (field: FieldState) =>
+  setScene(field, { ground, player: 0.42, target: 0.58, wind: 0 });
+/** The same with a usual shot between them. */
+export const apart = (ground: Ground) => (field: FieldState) =>
+  setScene(field, { ground, player: 0.28, target: 0.72, wind: 0 });
+
 /** The scene of each item that has one, by its id. Those that have none have only their text and numbers. */
 export function sceneOf(id: string): Scene | null {
   const weapon = findWeapon(id);
@@ -91,7 +110,15 @@ export function sceneOf(id: string): Scene | null {
       case "mirv":
         return { steps: [shot(id, { angle: 70 })] };
       case "charge":
-        return { steps: [shot(id, { angle: 20 })] };
+        // One that clears dirt reaches only as far as a couple of tanks: they stand near each other, with a mound
+        // between them to clear, the higher the further it reaches. One that throws dirt needs no land of its own
+        return {
+          steps: [shot(id, { angle: 20 })],
+          stage: weapon.dirt ? undefined : near(mound(weapon.radius / 300))
+        };
+      case "liquid":
+        // It runs downhill, and fills the hollow that the tank is in
+        return { steps: [shot(id)], stage: apart(hollow) };
       case "plasma":
         return { steps: [shot(id, { power: MAX_CHARGE * POWER_PER_BATTERY })], buy: { you: ["battery"] }, tanks: 4 };
       case "laser":

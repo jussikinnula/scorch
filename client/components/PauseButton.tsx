@@ -24,6 +24,7 @@ export default function PauseButton({ paused, onPause, onResult = false }: Pause
     if (onResult) return;
     if (paused) goOn.current?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
+      if (event.target instanceof Element && event.target.closest("dialog[open]")) return;
       if (paused) event.stopPropagation();
       if (event.repeat) return;
       if (event.key === "Pause") {

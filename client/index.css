@@ -182,16 +182,7 @@ a.button {
   text-decoration: none;
 }
 
-/* The front page: the name of the game over a picture, and the two ways to play */
-
-.app--home {
-  background:
-    linear-gradient(rgba(16, 16, 24, 0.3), rgba(16, 16, 24, 0.8)),
-    url("./assets/front.jpg") center / cover no-repeat;
-}
-
-/* The picture behind the front page lives (issue 219, client/components/FrontPicture.tsx). It is behind everything
-   of the page: the app is the stacking context that it is put at the back of */
+/* Keep the battlefield behind the menu and the header, even when the menu scrolls. */
 .app--home {
   position: relative;
   z-index: 0;
@@ -202,32 +193,39 @@ a.button {
   z-index: -1;
   inset: 0;
   overflow: hidden;
-  /* The picture without the gradient, which is over what moves (.front-picture__shade) */
-  background: url("./assets/front.jpg") center / cover no-repeat;
   pointer-events: none;
 }
 
-.front-picture__scene,
-.front-picture__shade {
+.front-picture > img,
+.front-picture > video,
+.front-picture::after {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
 
-/* Until its first picture is drawn the canvas is black: the still picture is seen until then */
-.front-picture__scene {
-  opacity: 0;
-  transition: opacity 0.4s;
+.front-picture > img,
+.front-picture > video {
+  object-fit: cover;
+  /* Keep the foreground tank in the crop on a phone held upright. */
+  object-position: 72% center;
 }
 
-.front-picture__scene--shown {
+.front-picture > video {
+  opacity: 0;
+}
+
+.front-picture > .front-picture__film--shown {
   opacity: 1;
 }
 
-/* The dark gradient of the front page, again over what moves, so that the page is read as before */
-.front-picture__shade {
-  background: linear-gradient(rgba(16, 16, 24, 0.3), rgba(16, 16, 24, 0.8));
+/* Shade the menu and the controls, leaving the tanks and the sky at the sides in the light. */
+.front-picture::after {
+  content: "";
+  background:
+    linear-gradient(180deg, #100e1c66, transparent 22%, transparent 70%, #100e1c99),
+    radial-gradient(ellipse at center, #17122070 0%, #17122026 60%, transparent);
 }
 
 /* The name is on the page itself, large: not in the corner too */
@@ -2864,9 +2862,8 @@ input::placeholder {
   margin-right: 1rem;
 }
 
-/* The application for Windows and Mac: on the pages outside a game the switches of the sound are only in Settings, and
-   the switch of the whole screen is in the bottom right corner. In a game nothing changes, as Settings is not there */
-.app--desktop:is(.app--menu, :has(.setup__start), :has(.view.tutorial)) .app__sound {
+/* The desktop home menu already has a Settings entry. The other toolbars offer the same settings by mouse. */
+.app--desktop.app--home .app__sound {
   display: none;
 }
 
@@ -8505,6 +8502,21 @@ body {
   padding: 1.25rem;
   outline: none;
   background: rgba(0, 0, 0, 0.5);
+}
+
+/* The native modal keeps focus and pointer input inside Settings while the game stays mounted. */
+dialog.desktop-settings {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  color: var(--text);
+}
+
+dialog.desktop-settings::backdrop {
+  background: transparent;
 }
 
 .page-over > .view:not(.home) {

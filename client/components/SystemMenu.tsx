@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 
 import { playerColor } from "../colors";
+import { OpenDesktopSettings } from "./DesktopSettings";
 import DeviceSettings from "./DeviceSettings";
 import { MuteButton, Muting } from "./PlayerList";
 import { PlayerInfo } from "../../shared/protocol";
@@ -75,6 +76,7 @@ export default function SystemMenu({
   volumeOf = "volume"
 }: Props) {
   const [step, setStep] = useState<MenuStep | null>(null);
+  const openSettings = useContext(OpenDesktopSettings);
   const safe = useRef<HTMLButtonElement>(null);
   const close = () => setStep(null);
 
@@ -181,7 +183,13 @@ export default function SystemMenu({
                 </button>
               )}
               {/* The settings of this device, the same rows as on the page of the settings of the front page */}
-              <DeviceSettings volumeOf={volumeOf} />
+              {openSettings ? (
+                <button type="button" className="button" onClick={() => act(openSettings)}>
+                  Settings
+                </button>
+              ) : (
+                <DeviceSettings volumeOf={volumeOf} />
+              )}
             </div>
             <div className="ask__answers">
               <button type="button" className="button" ref={safe} onClick={close}>

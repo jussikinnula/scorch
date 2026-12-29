@@ -36,6 +36,12 @@ export interface Fact {
   note?: string;
 }
 
+/** What one of a bundle costs: in whole dollars, but with the cents of what costs only a few, as a Tracer does. */
+function priceEach({ price, bundle }: Item): string {
+  const each = price / bundle;
+  return each < 10 && !Number.isInteger(each) ? `$${each.toFixed(2)}` : formatMoney(Math.round(each));
+}
+
 /** What an item costs, and how many come in a purchase. */
 function priceFacts(item: Item): Fact[] {
   if (!Number.isFinite(item.bundle))
@@ -55,7 +61,7 @@ function priceFacts(item: Item): Fact[] {
     {
       label: "Price",
       value: `${formatMoney(item.price)} for ${unit ? `${item.bundle} ${unit}` : item.bundle}`,
-      note: item.bundle > 1 ? `${formatMoney(Math.round(item.price / item.bundle))} each` : undefined
+      note: item.bundle > 1 ? `${priceEach(item)} each` : undefined
     },
     { label: "Carry at most", value: unit ? `${mostOf(item)} ${unit}` : String(mostOf(item)) }
   ];

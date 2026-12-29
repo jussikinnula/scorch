@@ -1,7 +1,7 @@
 # The picture of the front page
 
-`front.jpg` (1672×941) is the picture behind the front page. The game draws it alive (`client/front`): everything that moves is made of the picture itself or drawn in code, with no other pictures and no video.
+The web and desktop games share the site's Blender battlefield. The tanks are the game's Godot models. The land, fires, smoke and lighting are made in `tools/hero/hero.py`. The shots and drifting smoke are animated in `tools/hero/film.py`. The [render instructions](../../site/src/assets/hero.md) reproduce the ten-second silent loop and its matching first frame.
 
-## Where it comes from
+The game loads `client/front/hero.jpg` first. Once the still is ready, it plays the H.264 film from the same folder at 720p in windows up to 1280 CSS pixels wide and at 1080p in larger windows. Both layers use the same crop, with the foreground tank on the right in portrait. Reduced motion and data saving keep the still on screen. If the browser reports dropping more than a third of the frames in the first three seconds, the game returns to the still.
 
-Jussi Kinnula, the owner of the project, made the picture with ChatGPT for this game. It is not taken from the original Scorched Earth or from anyone else's work, and it is part of this repository like the rest of the game.
+The Godot prototype uses `client/assets/front.jpg`, the earlier painting that Jussi Kinnula made with ChatGPT for this game.
