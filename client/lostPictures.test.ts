@@ -23,8 +23,7 @@ const KEEPS_NONE: Record<string, string> = {
   "components/snowLayer.ts": "is kept by the field",
   "components/stars.ts": "draws the stars on the sky and lets them go",
   "components/stormCloud.ts": "is kept by Scenery.ts",
-  "components/wetGround.ts": "is kept by the field",
-  "front/effects.ts": "is kept by FrontPicture.tsx"
+  "components/wetGround.ts": "is kept by the field"
 };
 
 describe("the pictures that the browser lost", () => {

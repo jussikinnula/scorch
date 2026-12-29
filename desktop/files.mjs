@@ -15,6 +15,7 @@ const TYPES = {
   js: "text/javascript",
   json: "application/json",
   mp3: "audio/mpeg",
+  mp4: "video/mp4",
   ogg: "audio/ogg",
   png: "image/png",
   svg: "image/svg+xml",

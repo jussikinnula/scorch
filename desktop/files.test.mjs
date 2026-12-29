@@ -27,6 +27,7 @@ describe("the files of the application", () => {
 
   it("have the types a browser needs", () => {
     expect(typeOf("a/index-1.2.js")).toBe("text/javascript");
+    expect(typeOf("assets/hero-720.h264.mp4")).toBe("video/mp4");
     expect(typeOf("a/font.woff2")).toBe("font/woff2");
     expect(typeOf("a/what.ever")).toBe("application/octet-stream");
   });
