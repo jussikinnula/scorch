@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ACCESSORIES } from "../../shared/accessories";
 import { ITEMS } from "../../shared/economy";
 import { FieldState, MAX_ENERGY, TankState } from "../../shared/protocol";
-import { changeTerrain } from "../../shared/sim/terrain";
+import { changeTerrain, groundAt } from "../../shared/sim/terrain";
 import { WEAPONS } from "../../shared/weapons";
 import { playScene, sceneOf } from "./demo";
 import { ENTRIES, GROUPS, ORDER, REFERENCE_ITEMS } from "./entries";
@@ -46,6 +46,12 @@ describe("the facts of an item", () => {
       expect.objectContaining({ label: "Price", value: "$1,875 for 5", note: "$375 each" })
     );
     expect(missile).toContainEqual(expect.objectContaining({ label: "Arms level", value: "Every game" }));
+  });
+
+  it("tell the cents of what costs less than whole dollars each", () => {
+    const price = (id: string) => factsOf(WEAPONS.find((weapon) => weapon.id === id)!).find((f) => f.label === "Price");
+    expect(price("tracer")).toEqual({ label: "Price", value: "$10 for 20", note: "$0.50 each" });
+    expect(price("smoke-tracer")?.note).toBe("$50 each");
   });
 
   it("follow the data when it changes", () => {
@@ -178,6 +184,44 @@ describe("the scenes of the items", () => {
     // In pixels of the field. On the tank a digger does nothing, and a sandhog only blows a small hole
     expect(dug).toBeGreaterThan(4000);
     expect(fell).toBeGreaterThan(100);
+  });
+
+  /** Plays the scene of an item to its end, and tells how much higher the ground is after it at each place, and the tanks. */
+  async function playGround(id: string) {
+    vi.useFakeTimers();
+    let done = false;
+    let field: FieldState | null = null;
+    let before: number[] = [];
+    const ground = ({ terrain, height }: FieldState) => terrain.map((_, x) => groundAt(terrain, x, height));
+    const demo = playScene(sceneOf(id)!, () => (done = true));
+    demo.api.subscribe((message) => {
+      if (message.type === "field") {
+        field = message.field;
+        before = ground(field);
+      }
+      if (message.type === "terrain") for (const change of message.changes) changeTerrain(field!, change);
+    });
+    demo.start();
+    for (let time = 0; time < 60000 && !done; time += 100) await vi.advanceTimersByTimeAsync(100);
+    demo.close();
+    const after = ground(field!);
+    // The tanks are in the order they joined: the one that shows the item, and the Target. Higher is a smaller y
+    return { risen: before.map((y, x) => y - after[x]), after, tanks: field!.tanks as TankState[] };
+  }
+
+  it("fills the hollow that the target is in with Liquid Dirt, which lies nearly level", async () => {
+    const { risen, after, tanks } = await playGround("liquid-dirt");
+    const filled = risen.flatMap((rise, x) => (rise > 0 ? [x] : []));
+    expect(risen[tanks[1].x]).toBeGreaterThan(5);
+    // In pixels of the field: it has run out wide, not stayed where it landed, and its surface is even
+    expect(filled.length).toBeGreaterThan(100);
+    const surface = filled.map((x) => after[x]);
+    expect(Math.max(...surface) - Math.min(...surface)).toBeLessThan(30);
+  });
+
+  it.each(["riot-charge", "riot-blast"])("clears the dirt between the tanks with %s", async (id) => {
+    const { risen, tanks } = await playGround(id);
+    expect(risen[Math.round((tanks[0].x + tanks[1].x) / 2)]).toBeLessThan(-15);
   });
 
   it("hits the target with the beam of the Laser", async () => {
