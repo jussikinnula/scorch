@@ -4,6 +4,12 @@ What changed in each version of the native game, the newest first, written for p
 
 The version is `config/version` in `project.godot`. The game is a trial that is not released, so the versions tell only what is in `main`. What was made before 0.1.0 is told in the changelog of the web game as work under the hood.
 
+## 0.2.2 – 2026-12-29
+
+### Fixed
+
+- The Liquid Dirt, Riot Charge and Riot Blast demos show their effects on the terrain. The Weapons reference lists Tracers at $0.50 each.
+
 ## 0.2.1 – 2026-12-26
 
 ### Fixed
