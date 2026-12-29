@@ -1,7 +1,8 @@
-import React from "react";
+import React, { useContext } from "react";
 
 import { flightSoundsName, nextFlightSounds, setSound, useSound } from "../sound/sound";
-import { EffectsIcon, FlightToneIcon, MusicIcon } from "./Icons";
+import { OpenDesktopSettings } from "./DesktopSettings";
+import { EffectsIcon, FlightToneIcon, MusicIcon, SettingsIcon } from "./Icons";
 
 interface Props {
   className?: string;
@@ -16,6 +17,22 @@ interface Props {
  */
 export default function SoundControls({ className, compact = false }: Props) {
   const { music, effects, flightSounds } = useSound();
+  const openSettings = useContext(OpenDesktopSettings);
+  if (openSettings) {
+    return (
+      <button
+        type="button"
+        className={`button button--small ${compact ? "button--icon" : "button--pictured"} ${className ?? ""}`}
+        aria-label="Settings"
+        aria-haspopup="dialog"
+        data-tip="Settings (Esc)"
+        onClick={openSettings}
+      >
+        <SettingsIcon />
+        {!compact && "Settings"}
+      </button>
+    );
+  }
   const flight = flightSoundsName(flightSounds);
   const look = (chosen: boolean) =>
     `button button--small ${compact ? "button--icon" : "button--pictured"}${chosen ? " button--chosen" : ""}`;

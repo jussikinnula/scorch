@@ -8,6 +8,7 @@ describe("the sound settings", () => {
   afterEach(() => {
     window.localStorage.clear();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     vi.resetModules();
   });
 
@@ -16,6 +17,14 @@ describe("the sound settings", () => {
     vi.resetModules();
     return (await import("./sound")).soundSettings();
   }
+
+  it("starts music in the desktop application and remembers an explicit choice on either platform", async () => {
+    expect((await loaded({})).music).toBe(false);
+    expect((await loaded({ music: true })).music).toBe(true);
+    vi.stubGlobal("scorchDesktop", {});
+    expect((await loaded({})).music).toBe(true);
+    expect((await loaded({ music: false })).music).toBe(false);
+  });
 
   it("reads the flight sounds that were saved", async () => {
     expect((await loaded({ flightSounds: "speed" })).flightSounds).toBe("speed");

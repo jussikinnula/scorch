@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 
+import { isDesktop } from "../desktop";
 import { Effects } from "./effects";
 import { Mixer, Volume, VOLUMES } from "./mixer";
 import { Music, Track, tracksOf } from "./music";
@@ -7,7 +8,7 @@ import { Music, Track, tracksOf } from "./music";
 /**
  * The sound of this device: the music and the effects, each on or off as the user has chosen, and
  * the flight sounds of the original, which are one of the effects. The choices are remembered on the
- * device. The music and the flight sounds are off until they are turned on; the effects are on. The volume lifts or
+ * device. Music starts on in the desktop app. Effects start on and flight sounds start off. The volume lifts or
  * lowers all of it together (mixer.ts): a device has its own, and a TV that it casts to has another.
  */
 
@@ -43,7 +44,7 @@ export interface SoundSettings {
 
 const KEY = "scorch.sound";
 const DEFAULTS: SoundSettings = {
-  music: false,
+  music: isDesktop(),
   effects: true,
   flightSounds: "off",
   volume: "desktop",

@@ -11,7 +11,7 @@ interface Props {
   /** Whether there is the way back: not on a page cast to a TV, where nobody can press it. */
   back?: boolean;
   /** Whether the page is one of the main menu, such as What's new: its way back is an X, as it opens over the menu. */
-  close?: boolean;
+  close?: boolean | (() => void);
 }
 
 /**
@@ -21,7 +21,7 @@ interface Props {
 export default function ViewTop({ title, children, back = true, close = false }: Props) {
   return (
     <div className={`lobby__top${close ? " lobby__top--close" : ""}`}>
-      <h2 id={close ? "page-over-title" : undefined}>{title}</h2>
+      <h2 id={close === true ? "page-over-title" : undefined}>{title}</h2>
       <span className="lobby__actions">
         {children}
         {back && !close && (
@@ -29,7 +29,12 @@ export default function ViewTop({ title, children, back = true, close = false }:
             Main menu
           </a>
         )}
-        {close && (
+        {typeof close === "function" && (
+          <button type="button" className="button view__back view__close" onClick={close} aria-label="Close">
+            <CloseIcon />
+          </button>
+        )}
+        {close === true && (
           <a className="button view__back view__close" href={toHash({ view: "home" })} aria-label="Close">
             <CloseIcon />
           </a>
