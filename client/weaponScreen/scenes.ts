@@ -6,10 +6,8 @@
  */
 
 import { findAccessory } from "../../shared/accessories";
-import { FieldState } from "../../shared/protocol";
 import { findWeapon, POWER_PER_BATTERY } from "../../shared/weapons";
-import { Scene, sceneOf, Step } from "../arsenal/demo";
-import { setScene } from "../tutorial/missions";
+import { apart, near, rolling, Scene, sceneOf, Step } from "../arsenal/demo";
 
 /** So many milliseconds after a step (1 is the first), or without one after something goes off when all are done. */
 export interface Still {
@@ -27,35 +25,14 @@ export interface ScreenScene extends Scene {
 type Fire = Extract<Step, { fire: string }>;
 const fire = (weapon: string, more: Partial<Fire> = {}): Fire => ({ by: "you", fire: weapon, ...more });
 
-/** Even ground that rises and falls a little, for what is not seen on a steep land. */
-const rolling = (x: number) => 0.7 + 0.02 * Math.sin(x * 21) + 0.012 * Math.sin(x * 47);
-/** The same with a mound at the middle, `height` high as a part of the height of the field. */
-const mound = (height: number) => (x: number) =>
-  rolling(x) - height * Math.max(0, Math.cos(Math.min(1, Math.abs(x - 0.5) / 0.055) * (Math.PI / 2)));
-
-/** The same with a hollow where the right tank stands. */
-const hollow = (x: number) =>
-  rolling(x) + 0.1 * Math.max(0, Math.cos(Math.min(1, Math.abs(x - 0.72) / 0.1) * (Math.PI / 2)));
-/** The same with a tall hill where the right tank stands. */
+/** Even ground with a tall hill where the right tank stands. */
 const tower = (x: number) =>
   rolling(x) - 0.36 * Math.max(0, Math.cos(Math.min(1, Math.abs(x - 0.72) / 0.16) * (Math.PI / 2)));
 
-type Ground = (x: number) => number;
-/** A land of that ground with the tanks near each other. */
-const near = (ground: Ground) => (field: FieldState) =>
-  setScene(field, { ground, player: 0.42, target: 0.58, wind: 0 });
-/** The same with a usual shot between them. */
-const apart = (ground: Ground) => (field: FieldState) =>
-  setScene(field, { ground, player: 0.28, target: 0.72, wind: 0 });
-
 /** What is not as in the reference of the game, by the id of the item. */
 const OWN: Record<string, Partial<Scene>> = {
-  // A charge reaches only as far as a couple of tanks: they stand near each other, with dirt between them to clear
-  "riot-charge": { stage: near(mound(0.12)) },
-  "riot-blast": { stage: near(mound(0.2)) },
+  // It reaches only as far as a couple of tanks: they stand near each other
   "dirt-charge": { stage: near(rolling) },
-  // It runs downhill, and fills the hollow that the tank is in
-  "liquid-dirt": { stage: apart(hollow) },
   // In the reference it is among four tanks
   "plasma-blast": { stage: near(rolling), tanks: 2 },
   // On this land the straight beam goes through the other tank, which two batteries leave standing
