@@ -121,13 +121,13 @@ describe("the whole game on the whole screen", () => {
       expect(lock).toHaveBeenCalledOnce();
     });
 
-    it("leaves the whole screen with Esc when nothing on the page took it", () => {
+    it("keeps the game on the whole screen when Esc is pressed for Settings", () => {
       const { set, exit } = browser();
       render(<Choice />);
       act(() => set(true));
       esc();
       vi.runAllTimers();
-      expect(exit).toHaveBeenCalledOnce();
+      expect(exit).not.toHaveBeenCalled();
     });
 
     it("stays on the whole screen when Esc closed something", () => {

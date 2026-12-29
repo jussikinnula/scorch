@@ -25,6 +25,14 @@ export const MenuIcon = () => (
   </Icon>
 );
 
+/** Two sliders for device settings. */
+export const SettingsIcon = () => (
+  <Icon>
+    <path d="M1 5h14M1 11h14" stroke="currentColor" strokeWidth="1.5" />
+    <path d="M4 2h3v6H4zm5 6h3v6H9z" fill="currentColor" />
+  </Icon>
+);
+
 /** An eraser on its edge, over the line it wipes: Clear the traces. */
 export const ClearIcon = () => (
   <Icon>

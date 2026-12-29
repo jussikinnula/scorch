@@ -935,8 +935,8 @@ describe("the front page on a computer", () => {
 describe("the top of the pages in the application for Windows and Mac", () => {
   const MENU = ".app--desktop:is(.app--menu, :has(.setup__start), :has(.view.tutorial))";
 
-  it("leaves the switches of the sound to Settings, and has Full screen in the bottom right corner", () => {
-    expect(rule(`${MENU} .app__sound`)).toMatch(/display: none;/);
+  it("uses the home menu Settings entry and has Full screen in the bottom right corner", () => {
+    expect(rule(".app--desktop.app--home .app__sound")).toMatch(/display: none;/);
     const full = ruleIn("@media (min-width: 900px) and (min-height: 501px)", `${MENU} .app__full`);
     expect(full).toMatch(/position: fixed;/);
     expect(full).toMatch(/right: [\d.]+rem;\s*bottom: [\d.]+rem;/);

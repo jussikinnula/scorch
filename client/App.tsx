@@ -12,6 +12,7 @@ import SoundControls from "./components/SoundControls";
 import VersionLabel from "./components/VersionLabel";
 import ThemeButton from "./components/ThemeButton";
 import { isDesktop } from "./desktop";
+import DesktopSettings from "./components/DesktopSettings";
 import DesktopUpdate from "./components/DesktopUpdate";
 import { useFullScreenChoice } from "./fullScreen";
 import { usePageTop } from "./hooks/usePageTop";
@@ -86,7 +87,11 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
     route.view === "settings" ||
     isTextView(route.view);
   // Settings, What's new and the like open over the front page in the window of a computer. On a phone each is a page
-  const over = useWideWindow() && isMenuPage(route.view) && (!isTextView(route.view) || isDesktop());
+  const wide = useWideWindow();
+  const over =
+    (wide || (isDesktop() && route.view === "settings")) &&
+    isMenuPage(route.view) &&
+    (!isTextView(route.view) || isDesktop());
   const menuPage = (
     <>
       {route.view === "changelog" && <Changelog />}
@@ -101,7 +106,7 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
   );
   useMusic(outside ? "title" : null, outside || route.view === "join");
 
-  return (
+  const app = (
     <div
       ref={root}
       className={`app app--${over ? "home" : route.view}${isDesktop() ? " app--desktop" : ""}${outside ? " app--menu" : ""}`}
@@ -116,7 +121,9 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
         {/* Nothing can be pressed on a TV that a computer casts the big screen to: the computer has these */}
         {!isCastReceiver() && (
           <div className="app__tools">
-            {route.view !== "join" && route.view !== "controller" && <SoundControls className="app__sound" />}
+            {(isDesktop() || (route.view !== "join" && route.view !== "controller")) && (
+              <SoundControls className="app__sound" />
+            )}
             <ThemeButton className="app__theme" labelled />
             <FullScreenButton className="app__full" labelled />
           </div>
@@ -179,4 +186,5 @@ export default function App({ apiUrl = defaultApiUrl(), playerTesting = __PLAYER
       </main>
     </div>
   );
+  return isDesktop() ? <DesktopSettings>{app}</DesktopSettings> : app;
 }
