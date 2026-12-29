@@ -12,6 +12,12 @@ Every change of the game that is merged has a version of its own, so the version
 
 Version 1.0.0 is the game with the core of the original Scorched Earth done. Until then the first number stays 0, and what would be a major change is a minor one.
 
+## 0.163.0 – 2026-12-29
+
+### Changed
+
+- Tanks trade shots across a burning valley behind the main menu. With reduced motion or data saving on, the valley appears as a still picture.
+
 ## 0.162.0 – 2026-12-28
 
 ### Added

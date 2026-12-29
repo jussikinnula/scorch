@@ -17,9 +17,10 @@ from PIL import Image, ImageFilter
 
 FRAMES = sys.argv[1]
 ASSETS = "site/src/assets"
+FRONT = "client/front"
 
 first = Image.open(os.path.join(FRAMES, "0000.png")).convert("RGB")
-first.save(f"{ASSETS}/hero.jpg", quality=90, optimize=True, progressive=True)
+first.save(f"{FRONT}/hero.jpg", quality=90, optimize=True, progressive=True)
 
 # What a shared link shows: the logo in the sky, on a picture cut to 1200x630
 wide, high = 1200, 630
@@ -42,7 +43,8 @@ FORMATS = {
 }
 QUALITY = {} if "--stills" in sys.argv else {(1080, "av1"): 36, (720, "av1"): 38, (1080, "h264"): 25, (720, "h264"): 26}
 for (size, name), crf in QUALITY.items():
-    out = f"{ASSETS}/hero-{size}.{name}.mp4"
+    folder = FRONT if name == "h264" else ASSETS
+    out = f"{folder}/hero-{size}.{name}.mp4"
     subprocess.run(
         ["ffmpeg", "-v", "error", "-y", "-framerate", "30", "-i", os.path.join(FRAMES, "%04d.png"), "-an"]
         + ["-vf", f"scale=-2:{size}:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p"]
