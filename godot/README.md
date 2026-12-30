@@ -138,7 +138,7 @@ godot --headless --path godot --script rain_test.gd                             
 godot --headless --path godot --script controls_test.gd
 ```
 
-With a window, run one part at a time: side by side the windows lose clicks. Without one they can all run at once. All of them, and those of [`depth/`](depth/README.md), pass on a Mac too.
+With a window, leave the mouse alone while a part runs: when the window has the focus, moving the real mouse takes the clicks of the test elsewhere, and another check fails each time. Without a window the parts can all run at once. All of them, and those of [`depth/`](depth/README.md), pass on a Mac too.
 
 `slice_test.gd` plays with the keyboard, the mouse and a controller as the engine gets them, from the menu to the results and back. `controls_test.gd` checks the keys and the buttons against those of the web game, and `client/solo/nativeRules.test.ts` the program of the rules.
 

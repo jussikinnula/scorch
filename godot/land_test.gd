@@ -8,6 +8,14 @@ var checked := 0
 var failed := 0
 
 
+## Hears what the engine tells of what is drawn, which stops nothing and would only be seen in the log.
+class Errors extends Logger:
+	var told: Array[String] = []
+
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String, _editor: bool, _type: int, _traces: Array[ScriptBacktrace]) -> void:
+		told.append(rationale if rationale != "" else code)
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -22,6 +30,26 @@ func _check(right: bool, what: String) -> void:
 ## The land of godotLand.test.ts.
 static func _land_at(x: int) -> int:
 	return 420 - 3 * (x - 600) if x >= 600 and x < 660 else 450 - absi(x % 400 - 200) / 4
+
+
+## A field with depth that is started again before it was drawn, as in a scene of a weapon.
+func _twice() -> void:
+	var errors := Errors.new()
+	OS.add_logger(errors)
+	var field := DepthField.new()
+	field.dirt_shader = load("res://shaders/dirt.gdshader")
+	root.add_child(field)
+	field.sounds.mute(true)
+	var with_trees: Array = Land.told.rounds.filter(func(each): return each.trees.size() > 1 and each.scenery.sky != "cavern")
+	for time in 2:
+		field.start({"width": 1280, "height": 720, "wind": 0, "terrain": range(1280).map(func(x): return [_land_at(x), 720]), "scenery": with_trees[0].scenery, "tanks": []})
+	_check(field.plants.size() > 1, "the field that is started twice has trees")
+	for i in 5:
+		await process_frame
+	OS.remove_logger(errors)
+	_check(errors.told.is_empty(), "nothing is wrong when a field is started twice: %s" % [errors.told])
+	field.queue_free()
+	await process_frame
 
 
 func _run() -> void:
@@ -51,6 +79,7 @@ func _run() -> void:
 		for part in now:
 			_check(absf(now[part] - each[part]) < 0.0001, "the %s of the snow at %s" % [part, each.seconds])
 	_happens()
+	await _twice()
 	print("%d things of the land checked, %d failed" % [checked, failed])
 	quit(1 if failed > 0 else 0)
 
