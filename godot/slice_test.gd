@@ -56,7 +56,10 @@ func _tell_measured() -> void:
 
 func _play() -> void:
 	AudioServer.set_bus_mute(0, true)
+	_check(main.menu.visible and not main.field.visible, "the menu is drawn before the field is warmed up")
+	_check(_tells(main.menu.waits), "it tells why the first start takes long")
 	await _until(func(): return not main.menu.hello.is_empty(), "the rules have started", 10)
+	_check(not _tells(main.menu.waits), "and no longer when it is ready")
 	await _picture("menu")
 	await {"round": _round, "game": _game, "turns": _turns, "lessons": _lessons, "online": _online}[part].call()
 	_finish()
@@ -972,6 +975,11 @@ func _until(done: Callable, what: String, seconds: float) -> void:
 	if not done.call():
 		_finish()
 		await _wait(5.0)
+
+
+## Whether the menu has this text.
+func _tells(text: String) -> bool:
+	return main.menu.find_children("*", "Label", true, false).any(func(each): return each.text == text and text != "" and not each.is_queued_for_deletion())
 
 
 func _wait(seconds: float) -> void:

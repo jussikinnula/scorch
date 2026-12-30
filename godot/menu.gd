@@ -80,6 +80,8 @@ var shown: int:
 		tabs[page] = to
 var scroll: ScrollContainer
 var problem := ""
+## Why nothing can be chosen yet, when that takes long, or nothing.
+var waits := ""
 ## The rules do not run, and are not started again by themselves.
 var broken := false
 var picture := TextureRect.new()
@@ -172,7 +174,8 @@ func _home() -> void:
 		list.add_child(told)
 	if broken:
 		_entry("Try again", "", mending.emit)
-	_entry("Single player", "Play against computer-controlled tanks on this device.", open.bind("solo"), hello.is_empty() or broken)
+	# In the place of a line that is there anyway, so that nothing moves when the wait is over
+	_entry("Single player", waits if waits != "" and hello.is_empty() else "Play against computer-controlled tanks on this device.", open.bind("solo"), hello.is_empty() or broken)
 	_entry("Hotseat game", "One big screen for everyone, with phones as the controllers.", open.bind("hotseat"), hello.is_empty() or broken)
 	_entry("Online games", "Play against others, each on a device of their own.", open.bind("online"), hello.is_empty() or broken)
 	# The rest are two beside each other, so that all of it has room in a low window
