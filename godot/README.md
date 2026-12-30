@@ -124,6 +124,15 @@ The exported program has its menu and its rules ready 1.0 to 1.3 s after the eng
 
 ### Its tests
 
+All that need no window, at the same time, in about a minute. The CI runs them too, on Linux and with the rules in Node, when a change concerns this game or the backend. A new `*_test.gd` is found by itself:
+
+```
+node godot/rules.mjs
+node godot/all_test.mjs <the Godot binary>
+```
+
+One at a time:
+
 ```
 godot --headless --path godot --import                                             # once, after a fresh checkout
 godot --headless --path godot --script slice_test.gd -- --part=round
@@ -175,7 +184,7 @@ godot --headless --path godot --import           # once, after a fresh checkout
 godot --headless --path godot --script terrain_test.gd
 ```
 
-The CI does not run it. The examples do not depend on Godot: another engine can be tested against them too.
+The CI runs it. The examples do not depend on Godot: another engine can be tested against them too.
 
 The QR code has a test of the same kind, against the codes of the web game: `qr_test.gd`. So have the arcs of the bombs of a Funky Bomb: `funky_test.gd`.
 

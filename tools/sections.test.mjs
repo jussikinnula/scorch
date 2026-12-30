@@ -159,7 +159,6 @@ describe("the checks of a change", () => {
   it("are those of its section", () => {
     expect(checks("site/src/pages/index.astro")).toEqual(["site"]);
     expect(checks("godot/main.gd")).toEqual(["godot"]);
-    expect(checks("server/socket.ts")).toEqual(["backend"]);
     expect(checks("desktop/main.mjs")).toEqual(["web"]);
     expect(checks("client/App.tsx")).toEqual(["web", "site"]);
     expect(checks("docs/PLAN.md")).toEqual([]);
@@ -167,6 +166,8 @@ describe("the checks of a change", () => {
 
   it("are those of every section that uses it", () => {
     expect(checks("shared/weapons.ts")).toEqual(["web", "backend", "godot", "site"]);
+    // The native game plays its online games on the backend in its tests
+    expect(checks("server/socket.ts")).toEqual(["backend", "godot"]);
     expect(checks("site/src/content/pages/history.md")).toEqual(["web", "site"]);
     expect(checks("tsconfig.json")).toEqual(["web", "backend", "godot", "site"]);
     expect(Object.values(checksFor(["package.json"], true))).toEqual([true, true, true, true]);
