@@ -356,11 +356,12 @@ func _exit_tree() -> void:
 func _warm_up() -> void:
 	if not field is DepthField:
 		return
-	# The first time on a computer its shaders are compiled, on a Mac for some ten seconds in which nothing moves. So the
-	# menu is drawn before that, and not a black window
+	# The first time on a computer its shaders are compiled, on a Mac for some seconds in which nothing moves. So the
+	# menu is drawn before that, and tells of it
 	for i in 3:
 		await get_tree().process_frame
 	if not room.is_empty() or not field is DepthField:
+		_warmed_up()
 		return
 	Tanks.prepare()
 	field.visible = true
@@ -369,9 +370,19 @@ func _warm_up() -> void:
 	for i in 4:
 		await get_tree().process_frame
 	Settings.keep_this("drawn", _version())
+	_warmed_up()
 	# A game may have been started meanwhile
 	if room.is_empty():
 		field.visible = false
+
+
+## The menu no longer tells of the wait.
+func _warmed_up() -> void:
+	if menu.waits == "":
+		return
+	menu.waits = ""
+	if menu.visible and menu.page == "home":
+		menu.make()
 
 
 func _version() -> String:

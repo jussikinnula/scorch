@@ -8,7 +8,7 @@ The version is `config/version` in `project.godot`. The game is a trial that is 
 
 ### Fixed
 
-- The menu is seen at once when the game is started for the first time, and tells that the graphics are made ready. On a Mac the window was empty for some ten seconds.
+- The first start on a Mac shows the menu some five seconds sooner, and the menu tells that the graphics are still made ready.
 - The package for Mac has a signature that is whole.
 
 ## 0.2.2 – 2026-12-29

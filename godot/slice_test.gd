@@ -57,9 +57,15 @@ func _tell_measured() -> void:
 func _play() -> void:
 	AudioServer.set_bus_mute(0, true)
 	_check(main.menu.visible and not main.field.visible, "the menu is drawn before the field is warmed up")
-	_check(_tells(main.menu.waits), "it tells why the first start takes long")
+	var waits: String = main.menu.waits
+	_check(_tells(waits), "it tells why the first start takes long")
+	await _until(func(): return main.field.visible, "the field is warmed up", 10)
+	_check(_tells(waits), "which it still tells then, whether the rules are ready or not")
+	await _until(func(): return main.menu.waits == "", "the field is ready", 10)
 	await _until(func(): return not main.menu.hello.is_empty(), "the rules have started", 10)
-	_check(not _tells(main.menu.waits), "and no longer when it is ready")
+	# The menu was made anew, and its buttons have their places only when it has been laid out
+	await _wait(0.1)
+	_check(not _tells(waits), "and no longer when it is ready")
 	await _picture("menu")
 	await {"round": _round, "game": _game, "turns": _turns, "lessons": _lessons, "online": _online}[part].call()
 	_finish()
