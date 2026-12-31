@@ -70,6 +70,7 @@ func _init() -> void:
 	_check(low, "nothing stands high behind a crater")
 	_check(body.slices[-1].columns[aside + 1000][0] == far_off, "the ground far from it stays")
 	_test_ledge()
+	_test_cliff()
 	_test_overhang()
 	_test_liquid()
 	_test_tunnel()
@@ -181,6 +182,20 @@ func _test_ledge() -> void:
 		for x in range(500, 740):
 			steepest = maxi(steepest, absi(body.slices[i]._ground_at(Body.BESIDE + x) - body.slices[i]._ground_at(Body.BESIDE + x - 1)))
 		_check(steepest <= 24, "the ground slopes %d in front of a ledge, by %d at most" % [Body.DEEP[i], steepest])
+
+
+## In front of a cliff the slope begins at the cliff itself. Where it begins further in, a flat strip of the plane of play is
+## left at the edge, which looks like a post.
+func _test_cliff() -> void:
+	var front := Terrain.new()
+	front.height = 720
+	for x in 1280:
+		front.columns.append(PackedInt32Array([600 if x < 640 else 300, 720]))
+		front.burnt.append(PackedInt32Array())
+	var body := Body.new(front, 5)
+	var nearest := body.slices[Body.IN_FRONT - 1]
+	var here := nearest._ground_at(Body.BESIDE + 642)
+	_check(here < 560, "the slope in front of a cliff begins at its edge, and is at %d there" % here)
 
 
 func _check(right: bool, what: String) -> void:
