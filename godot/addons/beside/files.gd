@@ -15,7 +15,7 @@ func _export_begin(features: PackedStringArray, _debug: bool, _path: String, _fl
 	var mac := features.has("macos")
 	var place := "Contents/Resources" if mac else ""
 	var assets := root.path_join("client/assets")
-	add_shared_object(assets.path_join("front.jpg"), [], place)
+	add_shared_object(root.path_join("client/front/hero.jpg"), [], place)
 	# One by one, for on a Mac a whole folder would be made a framework
 	for folder in ["music", "fonts"]:
 		for file in DirAccess.get_files_at(assets.path_join(folder)):

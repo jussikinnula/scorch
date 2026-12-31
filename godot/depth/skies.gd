@@ -57,7 +57,7 @@ func _both(to: String, name: String) -> void:
 		for i in 8:
 			await process_frame
 		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png(to.path_join("%s-%s.png" % [name, look]))
+		Look.seen(root).save_png(to.path_join("%s-%s.png" % [name, look]))
 	Settings.values.depth = true
 	for i in 3:
 		await process_frame

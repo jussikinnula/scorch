@@ -1028,7 +1028,7 @@ func _take_picture() -> void:
 		await RenderingServer.frame_post_draw
 		print("Until %s s: %d frames, %.2f ms each on the graphics chip, %.2f ms at most; the longest frame %.1f ms" %
 			[second, frames, total / maxi(1, frames), longest, slowest])
-		pictures[second] = get_viewport().get_texture().get_image()
+		pictures[second] = Look.seen(get_viewport())
 	for second in pictures:
 		if pictures[second].save_png("%s-%s.png" % [options.picture.trim_suffix(".png"), second]) != OK:
 			get_tree().quit(1)

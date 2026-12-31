@@ -41,7 +41,8 @@ export const PARTS = {
     "client/tanks.ts",
     "client/tutorial/",
     // What godot/addons/beside puts beside the game
-    "client/assets/"
+    "client/assets/",
+    "client/front/hero.jpg"
   ]
 };
 

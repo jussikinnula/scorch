@@ -4,6 +4,12 @@ What changed in each version of the native game, the newest first, written for p
 
 The version is `config/version` in `project.godot`. The game is a trial that is not released, so the versions tell only what is in `main`. What was made before 0.1.0 is told in the changelog of the web game as work under the hood.
 
+## 0.6.0 – 2026-12-31
+
+### Added
+
+- The battle of the web game goes on behind the menu: tanks trade shots across a burning valley. With low graphics it is a still picture.
+
 ## 0.5.0 – 2026-12-31
 
 ### Added

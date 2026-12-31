@@ -88,6 +88,15 @@ func _finish() -> void:
 ## The menus and a round with the keyboard, the mouse and a controller.
 func _round() -> void:
 	_check(_focus() == "Single player", "the first entry has the focus")
+	var film: VideoStreamPlayer = main.menu.film
+	_check(film.is_playing() and not film.paused and main.menu.picture.texture != main.menu.still, "the battle goes on behind the menu")
+	Settings.values.quality = "low"
+	main.menu.make()
+	_check(film.paused and main.menu.picture.texture == main.menu.still, "it is a still picture with the low graphics")
+	Settings.values.quality = "high"
+	main.menu.make()
+	_check(not film.paused and main.menu.picture.texture != main.menu.still, "and goes on with the others")
+	await _wait(0.1)
 	await _key(KEY_DOWN)
 	_check(_focus() == "Hotseat game", "an arrow goes to the next entry")
 	for i in 2:
@@ -145,6 +154,7 @@ func _round() -> void:
 	_button("start").grab_focus()
 	await _key(KEY_ENTER)
 	await _until(func(): return main.room.get("phase") == "playing", "the round begins", 5)
+	_check(film.paused, "the battle behind the menu waits while the menu is not seen")
 
 	await _my_turn()
 	var before: int = main.player.angle
@@ -1093,4 +1103,4 @@ func _picture(name: String) -> void:
 		return
 	await _wait(0.15)
 	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png(pictures.path_join(name + ".png"))
+	Look.seen(root).save_png(pictures.path_join(name + ".png"))
