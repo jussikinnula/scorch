@@ -418,7 +418,7 @@ func _warm() -> void:
 ## The land beside the plane of play is made from how the round began, and dug as it was.
 func restore(field: Dictionary, changes: Array, now: Array) -> void:
 	super.restore(field, changes, now)
-	body.change(changes, terrain)
+	body.change(changes, terrain, true)
 
 
 func change(changes: Array, now: Array, parachutes: Array) -> void:

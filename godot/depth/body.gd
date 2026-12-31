@@ -41,6 +41,8 @@ var waiting: Array = []
 ## How high the plane of play is where it has been dug, for what slides behind it, and 0 far from there.
 var now := PackedFloat32Array()
 var ahead := PackedFloat32Array()
+## How high the plane of play was after the last change.
+var stood := PackedFloat32Array()
 var working: Array = []
 var task := -1
 var noise := FastNoiseLite.new()
@@ -48,6 +50,7 @@ var noise := FastNoiseLite.new()
 
 func _init(front: Terrain, seed: int) -> void:
 	level = tops(front)
+	stood = level
 	noise.seed = seed & 0xffff
 	noise.fractal_type = FastNoiseLite.FRACTAL_RIDGED
 	noise.fractal_octaves = 4
@@ -164,6 +167,7 @@ static func at_depth(change: Dictionary, z: int) -> Dictionary:
 				return {}
 			return {"op": change.op, "x": change.x + BESIDE, "y": change.y, "r": floori(sqrt(r * r - z * z))}
 		"pour":
+			# Only as a round that is on its way is restored: see _risen
 			return {"op": "pour", "x": change.x + BESIDE, "amount": change.amount}
 		"scorch":
 			# What is burnt is told by the plane of play for all of them
@@ -171,8 +175,55 @@ static func at_depth(change: Dictionary, z: int) -> Dictionary:
 	return change
 
 
-func change(changes: Array, front: Terrain) -> void:
-	waiting.append_array(changes)
+## Liquid Dirt lies as high beside the plane of play as in it. Poured into each slice by itself it would fill the shallower
+## hollows behind first, and stand there over what is played on: so of what is poured only how much the plane of play has
+## risen is told to the slices, and how high it is now.
+func _risen(changes: Array, now_at: PackedFloat32Array) -> Array:
+	var told := []
+	var poured := false
+	for each in changes:
+		if each.op != "pour":
+			told.append(each)
+		elif not poured:
+			poured = true
+			var by := PackedFloat32Array()
+			for x in now_at.size():
+				by.append(maxf(0.0, stood[x] - now_at[x]))
+			told.append({"op": "rise", "by": by, "to": now_at})
+	return told
+
+
+## Raises a slice with the plane of play, but no higher than that is.
+func _rise(i: int, change: Dictionary) -> void:
+	var slice := slices[i]
+	var z := DEEP[i]
+	var last: int = change.by.size() - 1
+	var lower := CURVE * z * z if z < 0 else CURVE_IN_FRONT * z * z + 0.1 * z
+	var reach := 0 if z < 0 else ceili(z * 0.45)
+	for x in slice.columns.size():
+		var at := clampi(x - BESIDE, 0, last)
+		# A hollow is wider in front than in the plane of play, see _land
+		var by: float = change.by[at]
+		var highest: float = change.to[at]
+		for dx in range(-reach, reach + 1, 3):
+			var there := clampi(at + dx, 0, last)
+			by = maxf(by, change.by[there])
+			highest = maxf(highest, change.to[there])
+		# Beside the field it thins out
+		by *= 1.0 - absf(x - BESIDE - at) / BESIDE
+		if by < 0.5:
+			continue
+		var ground := slice._ground_at(x)
+		var risen := maxi(ground - roundi(by), ceili(highest + lower))
+		if risen < ground:
+			slice.columns[x] = Terrain._joined(slice.columns[x], risen, ground)
+
+
+## A round that is restored has all its changes at once: how much each of them raised the ground is not known then.
+func change(changes: Array, front: Terrain, restores := false) -> void:
+	var now_at := tops(front)
+	waiting.append_array(changes if restores else _risen(changes, now_at))
+	stood = now_at
 	# A thin sliver that hangs over a crater until it falls does not count
 	ahead = PackedFloat32Array()
 	for column in front.columns:
@@ -206,7 +257,9 @@ func _dig(i: int) -> void:
 	slices[i].falling.clear()
 	for each in working:
 		var here := at_depth(each, DEEP[i])
-		if not here.is_empty():
+		if here.get("op") == "rise":
+			_rise(i, here)
+		elif not here.is_empty():
 			slices[i].apply(here)
 	if DEEP[i] < 0:
 		_slide(i)

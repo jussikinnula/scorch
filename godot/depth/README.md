@@ -51,6 +51,7 @@ The camera looks straight at the plane of play, and its picture is cut from besi
 
 - **`depth_field.gd`** takes the place of the flat field under `main.gd`. It is the flat field (`Field`) with another look: the messages, the dirt, the falling and the times are the same code, and nothing of them was changed.
 - **The dirt** (`body.gd`, `dirt.gdshader`) has 4 slices in front of the plane of play and 14 behind it, to 250 pixels, each a `Terrain` of its own. They get the same changes, but an explosion is a ball, and digs a smaller circle the further behind a slice is. A shader looks in from slice to slice until it meets dirt, so there are no models of the land to make again when it is dug.
+- **Liquid Dirt** is not poured into each slice, whose hollows are of other sizes: the slices rise as much as the plane of play does, and no higher than it.
 - **The land goes on behind.** It starts as the ground of the plane of play, and the further away it is the more it is a land of its own: cliffs wear down to slopes, and ridges rise. After the last slice it is a model that cannot be dug (`hills.gdshader`), and becomes the far hills. It sinks as it goes, or the high eye would see it cover the sky.
 - **Behind a crater the ground slides down**, and what has been dug there is dark. Without that a hill that was left standing behind a crater looked like ground that can be hit.
 - **Light**: the sun casts shadows, and the lights of the flat field are lamps, the strongest with shadows. There is haze in the air, and the edges of a new crater glow for a while.
