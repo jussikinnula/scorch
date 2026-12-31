@@ -257,14 +257,15 @@ func _eye() -> Vector3:
 	return Vector3(size.x / 2 + eye.x, eye.y, eye.z)
 
 
-## The camera sees exactly the field in the plane of play, wherever the eye is. When the picture shakes, so does this.
+## The camera sees the field in the plane of play exactly where it is flat, wherever the eye is, and what the window shows beside it. When the picture shakes, so does this.
 func _frame() -> void:
 	var from := _eye()
 	var near := 2.0
 	var share := near / (from.z * PIXEL)
-	var middle := size / 2.0 - position / scale
+	var shown := seen().size
+	var middle := shown / 2.0 - position / scale
 	camera.position = place(Vector2(from.x, from.y), from.z)
-	camera.set_frustum(size.y * PIXEL * share, Vector2(middle.x - from.x, from.y - middle.y) * PIXEL * share, near, 80.0)
+	camera.set_frustum(shown.y * PIXEL * share, Vector2(middle.x - from.x, from.y - middle.y) * PIXEL * share, near, 80.0)
 	hills.material_override.set_shader_parameter("eye", Vector3(size.x / 2 + eye.x, eye.y, eye.z))
 
 
@@ -282,19 +283,19 @@ func start(field: Dictionary) -> void:
 	crater = Vector4.ZERO
 
 	var ground: Array = ground_of(field.get("scenery", {}))
-	pane.mesh.size = (size + Vector2.ONE * MARGIN * 2) * PIXEL
+	pane.mesh.size = (size + Vector2(BESIDES, OVER) * 2) * PIXEL
 	pane.position = place(size / 2)
 	var lights: Array = LIGHTS.get(field.get("scenery", {}).get("sky", "plain"), LIGHTS.plain)
 	var far := 34.0 / PIXEL
 	var larger := (eye.z + far) / eye.z
-	backdrop.mesh.size = size * 1.5 * larger * PIXEL
+	backdrop.mesh.size = size * 2.7 * larger * PIXEL
 	var here := Vector2(size.x / 2 + eye.x, eye.y)
 	backdrop.position = place(here + (size / 2 - here) * larger, -far)
 	if cloth.get_meta("width", 0) != size.x:
 		cloth.mesh = _cloth(int(size.x))
 		cloth.set_meta("width", size.x)
 	if hills.mesh == null:
-		hills.mesh = _grid(420, 170)
+		hills.mesh = _grid(650, 170)
 	hills.material_override.set_shader_parameter("beyond", ImageTexture.create_from_image(body.beyond))
 	hills.material_override.set_shader_parameter("nearest", float(-Body.DEEP[-1]))
 	hills.material_override.set_shader_parameter("furthest", Body.BEYOND)

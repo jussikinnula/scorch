@@ -19,6 +19,10 @@ godot --path godot
 - **Mouse**: the buttons of the bar, and the turret turns to where the field is clicked. The wheel sets the power. These two are of our own, as is Escape for the System menu.
 - **Keys and controller** in the settings lists all of them, also in the System menu of a round, which waits meanwhile. The buttons have the names of the controller that is connected, Xbox or PlayStation. The list is in `help.gd`, and `controls_test.gd` fails when it differs from what the keys do.
 - **On another screen**: `--screen 1`, with `--fullscreen` or `--resolution 1280x720`, before the `--` of the other options. The exported program takes the same.
+- **A window of any shape** is filled: the land and the sky go on beside the field on a wide screen, and over it on a higher one, such as that of a Mac, where the bar is then over the sky. Nothing is stretched, and the field is the same: a thin line tells where it ends. What is beside it is only seen. The web game has a setting for wide screens, which stretches the field; this way is our own. It is drawn as far as a window of 32:9 or 4:3 needs, and `window_test.gd` checks it.
+
+  ![A field at sunset in a window of 21:9](pictures/wide.jpg)
+
 - **Controller**: the buttons of the web game (`client/fixtures/controls.json`). It has been tried only with events made by a test, **not with a real controller**.
 
 - **The field with depth or flat**: F2 changes between them in the middle of a round, as does the switch in the settings. It is the same game, and the same shot hits the same place. How the depth is made is in [`depth/`](depth/README.md). `--field=flat` or `--field=depth`, after the `--`, starts with one of them; a screen of a server is flat when it is not told.

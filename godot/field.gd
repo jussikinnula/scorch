@@ -17,6 +17,9 @@ const MAX_LIGHTS := 8
 const FIRE_LIGHT := Color(1.0, 0.45, 0.14)
 ## How far past the field the sky and the dirt are drawn, as the picture shakes.
 const MARGIN := 30.0
+## How far the land and the sky go on beside the field and over it, for a window of another shape: enough for 32:9 and 4:3.
+const BESIDES := 700.0
+const OVER := 400.0
 ## The emblem of each team, in the order of Board.TEAMS.
 const EMBLEMS: Array[Texture2D] = [preload("res://teams/vanguard.svg"), preload("res://teams/aegis.svg")]
 const ExplosionScript := preload("res://explosion.gd")
@@ -182,6 +185,18 @@ func restore(field: Dictionary, changes: Array, now: Array) -> void:
 	_upload()
 
 
+## Where its corner is in a window of another shape than its own: in the middle, and as low as it goes, so that the bar is
+## over the sky that is more than the field.
+func corner() -> Vector2:
+	var room := get_viewport_rect().size - size * scale
+	return Vector2(room.x / 2.0, room.y)
+
+
+## What the window shows, in pixels of the field: the whole field and what is beside it or over it.
+func seen() -> Rect2:
+	return Rect2(-corner() / scale, get_viewport_rect().size / scale)
+
+
 func start(field: Dictionary) -> void:
 	size = Vector2(field.width, field.height)
 	scale = Vector2.ONE * 1280.0 / size.x
@@ -205,7 +220,7 @@ func start(field: Dictionary) -> void:
 	sun = size * Vector2(0.2 + 0.6 * fposmod(scenery.get("seed", 0) * 0.618034, 1.0), palette.height)
 	# A scanned mountain is of its own kind of ground
 	var ground: Array = ground_of(scenery)
-	var box := Rect2(Vector2.ZERO, size).grow(MARGIN)
+	var box := Rect2(Vector2.ZERO, size).grow_individual(BESIDES, OVER, BESIDES, MARGIN)
 	var corners := PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)])
 	for each in [sky, dirt, air]:
 		each.polygon = corners
@@ -233,7 +248,6 @@ func start(field: Dictionary) -> void:
 	dirt.material.set_shader_parameter("ambient", Color(palette.ambient))
 	dirt.material.set_shader_parameter("light", Color(ground[0]))
 	dirt.material.set_shader_parameter("dark", Color(ground[1]))
-	lens.material.set_shader_parameter("sun", sun / size)
 	_tell_rays()
 	soil.start(terrain, scenery, _soiled())
 	trees.start(scenery, terrain, tanks)
@@ -446,7 +460,7 @@ func _process(delta: float) -> void:
 	if quality != Settings.values.quality:
 		_look_as(Settings.values.quality)
 	shake = maxf(0.0, shake - delta * (4.0 + shake * 2.5))
-	position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * minf(shake, MARGIN * 0.6)
+	position = corner() + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * minf(shake, MARGIN * 0.6)
 	_light()
 	if not weather.shower.is_empty():
 		_tell_shower()
@@ -526,12 +540,13 @@ func _light() -> void:
 	var lights: Array[Dictionary] = []
 	var waves: Array[Vector4] = []
 	var flash := 0.0
+	var shown := seen()
 	for blast in blasts.get_children():
 		lights.append({"at": Vector4(blast.position.x, blast.position.y, blast.reach(), blast.brightness()), "color": blast.color()})
 		flash = maxf(flash, blast.flash())
 		if blast.wave().w > 0.0 and waves.size() < 4:
 			var wave: Vector4 = blast.wave()
-			waves.append(Vector4(wave.x / size.y, wave.y / size.y, wave.z / size.y, wave.w))
+			waves.append(Vector4(wave.x - shown.position.x, wave.y - shown.position.y, wave.z, wave.w * shown.size.y) / shown.size.y)
 	for each in burns.values():
 		var deepest: int = each.depths.find(each.depths.max())
 		var x := clampi(each.x + deepest, 0, terrain.columns.size() - 1)
@@ -565,6 +580,8 @@ func _light() -> void:
 	sky.material.set_shader_parameter("flash", maxf(flash, maxf(beams.flash(), weather.glow)))
 	var wave_count := waves.size()
 	waves.resize(4)
+	lens.material.set_shader_parameter("sun", (sun - shown.position) / shown.size)
+	lens.material.set_shader_parameter("aspect", shown.size.aspect())
 	lens.material.set_shader_parameter("waves", waves)
 	lens.material.set_shader_parameter("wave_count", wave_count)
 

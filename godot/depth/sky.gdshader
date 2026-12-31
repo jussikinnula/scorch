@@ -25,7 +25,7 @@ uniform float sun_glow = 1.0;
 varying vec2 at;
 
 void vertex() {
-	at = (UV * 1.5 - 0.25) * size;
+	at = (UV * 2.7 - 0.85) * size;
 }
 
 float fbm(vec2 p) {

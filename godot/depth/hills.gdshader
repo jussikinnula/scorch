@@ -41,7 +41,7 @@ vec3 place(vec2 uv) {
 	float v = max(0.0, uv.y - 0.012) / 0.988;
 	float behind = nearest + (2900.0 - nearest) * v * v;
 	float larger = (eye.z + behind) / eye.z;
-	float x = eye.x + ((uv.x - 0.5) * 1.35 * size.x + size.x * 0.5 - eye.x) * larger;
+	float x = eye.x + ((uv.x - 0.5) * 2.1 * size.x + size.x * 0.5 - eye.x) * larger;
 	float high = ridge(vec2(x / 6000.0, behind / 5200.0 + 0.13));
 	float far_v = sqrt(clamp((behind - 330.0) / 2400.0, 0.0, 1.0));
 	float y = size.y * mix(1.08, 0.88, sqrt(far_v)) - high * size.y * mix(0.14, 0.24, far_v);
