@@ -4,6 +4,13 @@ What changed in each version of the native game, the newest first, written for p
 
 The version is `config/version` in `project.godot`. The game is a trial that is not released, so the versions tell only what is in `main`. What was made before 0.1.0 is told in the changelog of the web game as work under the hood.
 
+## 0.12.2 – 2026-12-31
+
+### Fixed
+
+- The edges of the land, the craters and the tunnels are smooth in the field with depth, and no longer have teeth like a saw.
+- The tunnels of the diggers and the sandhogs have dark rock behind them in the field with depth, where the sky was often seen through the hill.
+
 ## 0.12.1 – 2026-12-31
 
 ### Fixed

@@ -71,8 +71,34 @@ func _init() -> void:
 	_check(body.slices[-1].columns[aside + 1000][0] == far_off, "the ground far from it stays")
 	_test_overhang()
 	_test_liquid()
+	_test_tunnel()
 	print("%d of the checks of the body failed" % failed if failed > 0 else "The body is dug as it should")
 	quit(1 if failed > 0 else 0)
+
+
+## A tunnel right under the ground, and one straight down from it: what is over it is thin but stands, so the ground behind it does too. It slid down, and
+## the sky was seen through the tunnel.
+func _test_tunnel() -> void:
+	var front := Terrain.new()
+	front.height = 720
+	for x in 1280:
+		front.columns.append(PackedInt32Array([400, 720]))
+		front.burnt.append(PackedInt32Array())
+	var body := Body.new(front, 5)
+	var before := body.slices.map(Body.tops)
+	var changes := range(500, 700, 3).map(func(x): return {"op": "carve", "x": x, "y": 412, "r": 7})
+	changes.append_array(range(395, 600, 3).map(func(y): return {"op": "carve", "x": 900, "y": y, "r": 7}))
+	for each in changes:
+		front.apply(each)
+	body.change(changes, front)
+	body.stop()
+	var slid := 0
+	for i in range(Body.IN_FRONT, Body.DEEP.size()):
+		var after := Body.tops(body.slices[i])
+		for x in after.size():
+			if after[x] > before[i][x]:
+				slid += 1
+	_check(slid == 0, "the ground stands behind a tunnel, but not in %d columns" % slid)
 
 
 ## A crater in the side of a high cliff: what hung over it falls, and slides down behind the plane of play as well. It stood

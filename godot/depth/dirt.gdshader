@@ -41,18 +41,6 @@ void vertex() {
 	pane = to_field((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
 }
 
-// How deep under the top of its run a point of the plane of play is, or -1 when it is in none
-float depth_in(vec2 p) {
-	p.y = clamp(p.y, 0.5, size.y - 0.5);
-	int column = column_at(plane, p.x);
-	for (int i = 0; i < textureSize(front, 0).y; i++) {
-		vec4 run = run_at(plane, column, i);
-		if (run.y <= run.x) break;
-		if (p.y >= run.x && p.y < run.y) return p.y - run.x;
-	}
-	return -1.0;
-}
-
 // How much light is left at a place under the shots and the clouds of smoke. The light is taken to fall within the plane of
 // play, so that the shadow lies on the ground under what casts it. The higher that is, the wider and fainter is its shadow.
 float light_left(vec3 p) {
@@ -119,6 +107,19 @@ float edge_in(int layer, int column, float y) {
 		nearest = min(nearest, y < run.x ? run.x - y : y - run.y);
 	}
 	return nearest;
+}
+
+// Whether there is dirt in the plane of play. The edge goes straight from the middle of a column to that of the next: so it
+// has no steps, and in the middle of each pixel of the field it is exactly where the game has it (plane_test.gd).
+bool dirt_at(vec2 p) {
+	p.y = clamp(p.y, 0.5, size.y - 0.5);
+	float x = p.x - 0.5;
+	float left = floor(x) + 0.5;
+	// The last digits of a place are not sure, and beside a deep hole a little of the next column is much
+	float share = smoothstep(0.02, 0.98, fract(x));
+	float here = edge_in(plane, column_at(plane, left), p.y);
+	if (share > 0.0) here = mix(here, edge_in(plane, column_at(plane, left + 1.0), p.y), share);
+	return here < 0.0;
 }
 
 // Between columns that are a little apart, which rounds off the steps of single pixels
@@ -190,7 +191,7 @@ float relief(vec2 p) {
 }
 
 void fragment() {
-	bool played = depth_in(pane.xy) >= 0.0;
+	bool played = dirt_at(pane.xy);
 	if (mask && !played) discard;
 	vec3 eye = to_field(CAMERA_POSITION_WORLD);
 	vec3 way = (pane - eye) / (eye.z - pane.z);
