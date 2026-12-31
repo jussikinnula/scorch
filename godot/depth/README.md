@@ -62,12 +62,20 @@ The camera looks straight at the plane of play, and its picture is cut from besi
 - **Shadows**: the sun casts those of the land and the tanks. Those of the shots and of the smoke are worked out in `dirt.gdshader`, for the smoke is a pane whose shader makes the ball: they lie on the ground under what casts them, wider and fainter the higher it is, and they darken the tanks too.
 - **The tanks** (`tanks.gd`) are made by code after real ones: a T-34/85, a Tiger I (heavy), a Puma (car), an Sd.Kfz. 251 (half-track), the turret of a Panther on concrete (bunker) and an anti-aircraft tank on the hull of a Panzer IV (triple). The hovercraft is of our own. They are in dull paint with darker patches, and a band on the turret and the name have the colour of the player. They are as wide as in the game, and the gun turns around the same point and is as long.
 - **The shots** (`models.gd`) are made by code too: nothing was downloaded.
+- **The parachutes** (`parachutes.gd`) are canopies of twelve gores, every other in the colour of the player, as large as the flat ones and lit as the tanks are. They unfold as the tank begins to fall, and sink behind it when it has landed.
+- **Rain and snow** (`drops.gd`) fall in the room, from 420 pixels in front of the plane of play to 800 behind it. The land hides those behind it, those further away are smaller and fainter, and fires light them. They come in the same rounds and at the same times as the flat ones, whose clock they go by (`weather.gd`). The small rain cloud of a day sky is a part of the sky, far behind.
+- **Beams and traces are the flat ones**, drawn over the picture, and are meant to stay so. They lie in the plane of play, where a shape in 3D would be seen at the same pixels, and nothing may hide where a beam hits or where a shot went. The beams are lamps too, so they light the land and what falls.
 
-The tests, from the root of the repository. The CI runs the first two, and has no graphics card for the others:
+![Before and after: a parachute and rain, and snow at night](pictures/air.jpg)
+
+Above, the flat parachutes, rain and snow over the picture, and below those in the room.
+
+The tests, from the root of the repository. The CI runs the first three, and has no graphics card for the others:
 
 ```
 godot --headless --path godot --script depth/body_test.gd
 godot --headless --path godot --script depth/growth_test.gd
+godot --headless --path godot --script depth/air_test.gd                  # the parachutes, the rain and the snow
 godot --path godot --script depth/plane_test.gd --resolution 1280x720     # needs a graphics card
 godot --path godot --script depth/clouds_test.gd                          # and so does this
 godot --path godot --script depth/burnt_test.gd                           # and this: what Napalm has burnt, on slopes and walls
@@ -109,6 +117,7 @@ RTX 4060 Ti, Core Ultra 9 285K, Windows 11, without waiting for the screen. Two 
 | The dirt falls (to 7.4 s)     | 0.8 ms         | 1.8 ms     | 4.2 ms          | 7.0 ms     | 8.5 ms                         |
 
 - **The slopes in front**, drawn at 1920×1080 by turns with the land that was cut, on an Apple M5 Max on 2026-12-31 while it had other work, the medians of three turns of each: 4.9 ms by day where the cut took 4.4 ms, and 5.4 ms in a cavern where it took 3.5 ms. A change of the land takes the threads about 22 ms, twice what it did, and the frame about as long as before. The tables above are from before the slopes.
+- **Rain and snow** cost no more than the flat ones: at 1280×720 on an Apple M5 Max, by turns in one run while the computer had other work, the difference was smaller than that of the measuring. Medium draws 70 % of the drops and low 30 %.
 - **Digging does not hold up a frame.** The plane of play is dug at once, and the slices beside it by other threads: they are a few frames late, behind the fire.
 - **The first start took about 3 seconds longer**, when the programs of the graphics chip were made. After that the first second had one frame of about 45 ms, and once of 0.9 s.
 - **The slices are the first thing to save on**, and then shadows and smooth edges: `--without` shows what the last two cost.
@@ -124,7 +133,7 @@ The pictures are from before the slopes in front.
 - **How it is to aim in it** has been looked at in pictures of played rounds, but only people who play it can tell.
 - **After a digger or a sandhog** the ground that has fallen in is ragged in the plane of play, and so there are still some spikes at the edge of the slope.
 - **A tank under the ground** is not seen, only its name and its energy.
-- **Only the Nukes have a shape of their own.** Other shots are a plain rocket or a ball. Napalm, beams, parachutes, traces and the weather are the flat ones, drawn over the picture.
+- **Only the Nukes have a shape of their own.** Other shots are a plain rocket or a ball. Napalm, the flames and the smoke behind the shots, and the dust are the flat ones, drawn over the picture: rain and snow in front of them are seen behind them.
 - **Dirt that is poured, balls of dirt and tunnels** have been looked at in pictures of a field that was dug on purpose, and look right there. A tunnel is as deep as the land is, and dark.
 - **Under the Cavern sky** a fire deep in the cavern lights the ceiling and the slopes from behind, with no shadows, and the mushrooms shine a little.
 - **When a tank blows up** a frame took 14 to 20 ms, also when five did at once (one run of each at 1280×720, on the computer above). Five burning wrecks and their smoke took 0.2 to 0.3 ms more of the graphics chip than the same round without them, which took 2.0 ms.
