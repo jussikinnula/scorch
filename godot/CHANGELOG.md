@@ -4,6 +4,12 @@ What changed in each version of the native game, the newest first, written for p
 
 The version is `config/version` in `project.godot`. The game is a trial that is not released, so the versions tell only what is in `main`. What was made before 0.1.0 is told in the changelog of the web game as work under the hood.
 
+## 0.12.8 – 2026-12-31
+
+### Fixed
+
+- The sky is no longer seen through the far hills in the field with depth.
+
 ## 0.12.7 – 2026-12-31
 
 ### Fixed

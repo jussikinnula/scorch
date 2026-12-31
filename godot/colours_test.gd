@@ -1,7 +1,8 @@
 extends SceneTree
 ## Checks in a finished picture of the flat field and of the one with depth that the name of each player is in the colour of
 ## its tank, and that fire is orange: what makes the colours of the land soft would turn both nearly white. And that no line
-## goes across a sky with an aurora, and that the wind is read on a white cloud. It needs a graphics card. Run with:
+## goes across a sky with an aurora, that the wind is read on a white cloud, and that the far hills have no holes.
+## It needs a graphics card. Run with:
 ## godot --path godot --script colours_test.gd
 
 var checked := 0
@@ -25,6 +26,7 @@ func _run() -> void:
 		await _look_at(DepthField.new(), "with depth", sky)
 	await _sky(Field.new(), "flat")
 	await _sky(DepthField.new(), "with depth")
+	await _hills()
 	await _cover()
 	await _text()
 	print("%d checked, %d failed" % [checked, failed])
@@ -90,6 +92,47 @@ func _text() -> void:
 	var image := Look.seen(view)
 	var dark := _part(image, Rect2i(0, 0, 200, 100)).filter(func(color): return color.r < 0.4).size()
 	_check(dark > 150, "a white text on white has a dark edge, of %d pixels" % dark)
+	view.queue_free()
+	await process_frame
+
+
+## Under the top of the far hills there are hills all the way down: the sky is not seen through them.
+func _hills() -> void:
+	var view := SubViewport.new()
+	view.own_world_3d = true
+	view.use_hdr_2d = true
+	view.size = Vector2i(1280, 720)
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var field := DepthField.new()
+	field.dirt_shader = load("res://shaders/dirt.gdshader")
+	field.sounds.silent = true
+	view.add_child(field)
+	root.add_child(view)
+	field.start({"width": 1280, "height": 720, "terrain": range(1280).map(func(_x): return [700, 720]), "tanks": [], "wind": 0, "scenery": {"sky": "plain", "seed": 3}})
+	field.environment.background_mode = Environment.BG_COLOR
+	field.environment.background_color = Color.BLACK
+	field.pane.visible = false
+	field.backdrop.visible = false
+	var pictures: Array[Image] = []
+	for shown in [true, false]:
+		field.hills.visible = shown
+		await create_timer(0.4).timeout
+		await RenderingServer.frame_post_draw
+		pictures.append(Look.seen(view))
+	var holes := 0
+	var hills := 0
+	# Not at the sides, where the frame of the field is
+	for x in range(8, 1272, 4):
+		var under := false
+		for y in range(100, 690, 2):
+			var with := pictures[0].get_pixel(x, y)
+			var without := pictures[1].get_pixel(x, y)
+			if absf(with.r - without.r) + absf(with.g - without.g) + absf(with.b - without.b) > 0.06:
+				under = true
+				hills += 1
+			elif under:
+				holes += 1
+	_check(hills > 10000 and holes == 0, "the far hills have no holes: %d places of them, and %d that are open" % [hills, holes])
 	view.queue_free()
 	await process_frame
 
