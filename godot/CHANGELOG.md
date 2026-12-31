@@ -4,6 +4,12 @@ What changed in each version of the native game, the newest first, written for p
 
 The version is `config/version` in `project.godot`. The game is a trial that is not released, so the versions tell only what is in `main`. What was made before 0.1.0 is told in the changelog of the web game as work under the hood.
 
+## 0.15.0 – 2026-12-31
+
+### Added
+
+- In the field with depth explosions throw the trees and stones of the slopes in front into the air, and nukes and Napalm set those trees on fire.
+
 ## 0.14.0 – 2026-12-31
 
 ### Added

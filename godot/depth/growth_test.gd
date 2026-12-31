@@ -43,6 +43,7 @@ func _init() -> void:
 		if not one.gone:
 			hangs += 1 if absf(one.shown - one.y) > 0.1 else 0
 	_check(hangs == 0, "and none hangs in the air when the dirt lies still, but for %d" % hangs)
+	_test_blasts(body, front, scenery)
 	growth.free()
 	again.free()
 	print("%d of the checks of the growth failed" % failed if failed > 0 else "What grows on the slopes is as it should")
@@ -53,6 +54,27 @@ func _grown(body: Body, front: Terrain, scenery: Dictionary) -> Growth:
 	var growth := Growth.new()
 	growth.start(body, front, scenery, Vector2(1280, 720), Vector3(640, 40, 1500), Color.GRAY, null)
 	return growth
+
+
+## An explosion throws what is in it, a nuke lights the trees around it, and what only makes dirt does neither.
+func _test_blasts(body: Body, front: Terrain, scenery: Dictionary) -> void:
+	var growth := _grown(body, front, scenery)
+	var tree: Dictionary = growth.all.filter(func(one): return not one.tree.is_empty())[0]
+	var at := Vector2(tree.at.x, tree.y)
+	growth.explode(at, tree.at.y + 40.0, "ton-of-dirt", "dirt")
+	_check(growth.all.all(func(one): return not one.gone and one.fire < 0.0), "a ball of dirt throws and lights nothing")
+	growth.explode(at, tree.at.y / 1.6, "nuke", "blast")
+	_check(not tree.gone and tree.fire >= 0.0, "a tree beside a nuke burns")
+	_check(growth.all.all(func(one): return one.fire < 0.0 or not one.tree.is_empty()), "stones do not burn")
+	for i in 100:
+		growth.go_on(0.1)
+	_check(tree.charred and not tree.gone and tree.fire < 0.0, "it is charred when the fire has gone out, and stands")
+	growth.explode(at, tree.at.y + 40.0, "missile", "blast")
+	_check(tree.gone and not tree.thrown.is_empty(), "an explosion throws a tree that is in it")
+	for i in 20:
+		growth.go_on(0.1)
+	_check(growth.all.all(func(one): return one.thrown.is_empty()), "nothing flies for long")
+	growth.free()
 
 
 ## How many are seen where the plane of play has no dirt, by the corners of each.
