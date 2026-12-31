@@ -47,6 +47,10 @@ godot --path godot
 
 - **What's new** shows the releases of this game, [CHANGELOG.md](CHANGELOG.md), which are packed with the rules: `node godot/rules.mjs` after a change.
 - **Flight sounds** in the settings is the tone of the original that follows how high or how fast a shot is. It is off at first.
+- **The clouds are in three layers** (`shaders/clouds.gdshaderinc`), seen in perspective over the land in both fields: thin streaks very high, small tufts under them, and heaps with a flat base nearest. They get smaller and paler towards the horizon, and are lit by how much cloud the light has to come through. The clouds are our own, and other ones come over the land in other rounds. In 2560×1440 a sky takes about 1.7 ms on the graphics chip of an M5 Max, and took about 0.8 ms before: 16 steps are taken through the heaps with high graphics, 10 with medium and 6 with low.
+
+  ![The skies Plain, Sunset, Stars and Stormy](pictures/skies.jpg)
+
 - **A small rain cloud** comes in some rounds on a day sky, and some of them bring a **rainbow**: in the same rounds and at the same times as in the web game (`rain.gd`). In those rounds the sun is behind the viewer and is not seen.
 
 - **Each weapon goes off in its own way** (`explosion.gd`, `dust.gd` and `plasma.gd`), by what the server tells and nothing more. As in the web game, a charge blows its wedge, a ball of dirt splashes, a digger raises dust when the dirt over its tunnels falls in, an Earth Disrupter sends a pulse through the ground, a Plasma Blast is a cloud of violet gas, and a tank can go up in sparks. The weapons of fire burn alike in the web game but for the nukes and the Funky Bomb: here each has a fire of its own, which is our own look, such as the white-hot warheads of a MIRV and the red and black ones of a Death's Head. How large they are and what they do is not changed.

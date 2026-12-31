@@ -4,6 +4,12 @@ What changed in each version of the native game, the newest first, written for p
 
 The version is `config/version` in `project.godot`. The game is a trial that is not released, so the versions tell only what is in `main`. What was made before 0.1.0 is told in the changelog of the web game as work under the hood.
 
+## 0.8.0 – 2026-12-31
+
+### Changed
+
+- The skies have depth: thin clouds high up, small ones under them and large heaps nearest, smaller and paler towards the horizon and dark where they are thick. Other clouds come in other rounds.
+
 ## 0.7.0 – 2026-12-31
 
 ### Added
