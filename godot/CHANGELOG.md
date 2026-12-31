@@ -4,6 +4,12 @@ What changed in each version of the native game, the newest first, written for p
 
 The version is `config/version` in `project.godot`. The game is a trial that is not released, so the versions tell only what is in `main`. What was made before 0.1.0 is told in the changelog of the web game as work under the hood.
 
+## 0.14.0 – 2026-12-31
+
+### Added
+
+- Trees, cacti, mushrooms and stones grow on the slopes in front of the field with depth. They are only to look at, never stand before what is played on, and go when the ground under them does.
+
 ## 0.13.0 – 2026-12-31
 
 ### Changed
