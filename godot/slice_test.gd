@@ -536,9 +536,11 @@ func _turns() -> void:
 		main.player.wanted.emit({"type": "retreat"})
 	await _until(func(): return Engine.time_scale == 4.0 or not main.result.is_empty(), "the computers go on faster", 5)
 	await _key(KEY_ESCAPE)
+	_check(main.field.labels.visible, "the names are over the field")
 	await _click(_button("Leave the game"))
 	await _click(_button("Leave"))
 	_check(menu.visible and Engine.time_scale == 1.0, "the game is left at the usual pace")
+	_check(not main.field.labels.visible and not main.field.fires.front.is_visible_in_tree(), "and not over the menu")
 	await _kept_wrong()
 	await _rules_stop()
 

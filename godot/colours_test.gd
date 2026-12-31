@@ -1,0 +1,66 @@
+extends SceneTree
+## Checks in a finished picture of the flat field and of the one with depth that the name of each player is in the colour of
+## its tank, and that fire is orange: what makes the colours of the land soft would turn both nearly white. It needs a
+## graphics card. Run with: godot --path godot --script colours_test.gd
+
+var checked := 0
+var failed := 0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _check(right: bool, what: String) -> void:
+	checked += 1
+	if not right:
+		failed += 1
+	print("passed  " if right else "FAILED  ", what)
+
+
+func _run() -> void:
+	for sky in ["shaded", "sunset"]:
+		await _look_at(Field.new(), "flat", sky)
+		await _look_at(DepthField.new(), "with depth", sky)
+	print("%d checked, %d failed" % [checked, failed])
+	quit(1 if failed > 0 else 0)
+
+
+func _look_at(field: Field, kind: String, sky: String) -> void:
+	var view := SubViewport.new()
+	view.own_world_3d = true
+	view.use_hdr_2d = true
+	view.size = Vector2i(1280, 720)
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	field.dirt_shader = load("res://shaders/dirt.gdshader")
+	field.sounds.silent = true
+	view.add_child(field)
+	root.add_child(view)
+	var columns := range(1280).map(func(_x): return [450, 720])
+	var tanks := range(4).map(func(id): return {"id": id, "x": 200 + 200 * id, "y": 450, "energy": 100, "angle": 45, "width": 28.0, "shield": 0, "shieldMax": 0})
+	field.start({"width": 1280, "height": 720, "terrain": columns, "tanks": tanks, "wind": 0, "scenery": {"sky": sky, "seed": 3}})
+	for id in 4:
+		field.names[id] = "HHHH"
+	field.burn(1, 1000, range(120).map(func(_x): return 5), "napalm")
+	await create_timer(0.7).timeout
+	await RenderingServer.frame_post_draw
+	var image := Look.seen(view)
+	for id in 4:
+		var wanted := (Field.COLORS[id].lightened(0.35) * 1.4).clamp()
+		# The letters are 34 pixels above the ground of the tank
+		var far := INF
+		for color in _part(image, Rect2i(200 + 200 * id - 16, 404, 32, 10)):
+			far = minf(far, Vector3(color.r, color.g, color.b).distance_to(Vector3(wanted.r, wanted.g, wanted.b)))
+		_check(far < 0.12, "%s, %s: the name of player %d is in its colour, %.2f from it" % [kind, sky, id, far])
+	var burns := _part(image, Rect2i(1010, 425, 100, 22)).filter(func(color): return color.r > 0.95 and color.g > 0.5 and color.b < 0.4)
+	_check(burns.size() > 50, "%s, %s: fire is yellow and orange, in %d pixels" % [kind, sky, burns.size()])
+	view.queue_free()
+	await process_frame
+
+
+func _part(image: Image, part: Rect2i) -> Array[Color]:
+	var all: Array[Color] = []
+	for y in range(part.position.y, part.end.y):
+		for x in range(part.position.x, part.end.x):
+			all.append(image.get_pixel(x, y).clamp())
+	return all

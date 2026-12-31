@@ -102,9 +102,8 @@ func _ready() -> void:
 	fires.back.visible = false
 	for each in [traces, dust, projectiles, blasts, beams, weather, marks, sounds]:
 		add_child(each)
-	# The tanks are painted in dull colours, so the names tell whose they are
-	name_light = 0.35
 	_add_lens()
+	labels.draw.connect(_draw_names)
 	_build()
 	# What is in 3D does not hear that the field is not shown, and would be drawn behind the menu
 	visibility_changed.connect(_show_space)
@@ -768,10 +767,3 @@ func _draw() -> void:
 		var parachute: bool = falls.get(id, {}).has("parachute")
 		if parachute:
 			_draw_parachute(shown_at(tank) + Vector2(0, -TANK_HEIGHT), COLORS[id % COLORS.size()], _lit())
-		if tank.energy > 0 and not _in_fire(shown_at(tank)):
-			_draw_label(shown_at(tank) + Vector2(0, -44 if parachute else -34), names.get(id, ""), tank.energy, COLORS[id % COLORS.size()], teams.get(id, -1))
-
-
-## Whether a ball of fire is in front of a place: what is written there would be seen through it.
-func _in_fire(at: Vector2) -> bool:
-	return blasts.get_children().any(func(blast): return blast.age < blast.life * 0.8 and blast.position.distance_to(at) < blast.radius)
