@@ -35,6 +35,8 @@ const SLIVER := 12
 const TUNNEL := 24
 ## How many threads work on it. They hold each other up: with 24 the land took 98 ms to make, with 4 of them 24 ms.
 const THREADS := 4
+## How far the edge of what slides behind the plane of play is rounded off, to each side.
+const ROUNDED := 8
 
 var slices: Array[Terrain] = []
 ## How high each column was at the start of the round, in the plane of play and in each slice.
@@ -58,6 +60,12 @@ var shown: Array[PackedInt32Array] = []
 var hung := PackedFloat32Array()
 var shown_hung := PackedFloat32Array()
 var noise := FastNoiseLite.new()
+## The ground, the ceiling and the ground before what falls now, without what is narrow: worked out by the first thread that
+## lays a slope, for all of them.
+var broad := {}
+## Whether what slides behind has been rounded off, by the first thread that needs it.
+var rounded := false
+var one_at_a_time := Mutex.new()
 
 
 func _init(front: Terrain, seed: int) -> void:
@@ -178,27 +186,15 @@ func _lay(i: int, plane: Array[PackedInt32Array], before: PackedFloat32Array) ->
 	var high := slice.height
 	var z := float(DEEP[i])
 	var width := plane.size() + 2 * BESIDE
-	var ground := PackedFloat32Array()
-	var roof := PackedFloat32Array()
-	ground.resize(width)
-	roof.resize(width)
-	var hangs := false
-	for x in width:
-		var column := plane[clampi(x - BESIDE, 0, plane.size() - 1)]
-		var from := slice._ceiling_of(column)
-		ground[x] = column[from] if column.size() > from else high
-		roof[x] = high - column[from - 1] if from > 0 else float(high)
-		hangs = hangs or from > 0
-	ground = _slope(ground, z, high)
-	if hangs:
-		# The ceiling of a cavern goes up to the viewer in the same way
-		roof = _slope(roof, z, high, 1.1)
+	one_at_a_time.lock()
+	if broad.is_empty():
+		broad = _broad(slice, plane, before)
+	one_at_a_time.unlock()
+	var ground := _slope(broad.ground, z, high)
+	# The ceiling of a cavern goes up to the viewer in the same way
+	var roof: PackedFloat32Array = _slope(broad.roof, z, high, 1.1) if broad.hangs else broad.roof
 	# While dirt falls in the plane of play, the slope in front sinks with it
-	var sinks := PackedFloat32Array()
-	if not before.is_empty():
-		for x in width:
-			sinks.append(before[clampi(x - BESIDE, 0, before.size() - 1)])
-		sinks = _slope(sinks, z, high)
+	var sinks := PackedFloat32Array() if before.is_empty() else _slope(broad.before, z, high)
 	var wider := int(z / 15.0)
 	slice.columns.clear()
 	for x in width:
@@ -221,6 +217,49 @@ func _lay(i: int, plane: Array[PackedInt32Array], before: PackedFloat32Array) ->
 		if not sinks.is_empty() and roundi(sinks[x]) < top:
 			var stands := roundi(sinks[x])
 			slice.falling[x] = {"hung": made.slice(0, slice._ceiling_of(made)), "runs": [{"top": stands, "bottom": high + UNDER, "falls": top - stands}]}
+
+
+## The plane of play as the slopes in front are laid from it. What a digger or a sandhog leaves is ragged in the game itself:
+## teeth with slits between them. A slope from the bottom of the slits would leave each tooth standing before it as a wall, so
+## it goes on over them. It hides nothing: where the plane has no dirt, what is in front of it is not seen (dirt.gdshader).
+static func _broad(like: Terrain, plane: Array[PackedInt32Array], before: PackedFloat32Array) -> Dictionary:
+	var high := like.height
+	var ground := PackedFloat32Array()
+	var roof := PackedFloat32Array()
+	var hangs := false
+	for column in plane:
+		var from := like._ceiling_of(column)
+		ground.append(column[from] if column.size() > from else high)
+		roof.append(high - column[from - 1] if from > 0 else high)
+		hangs = hangs or from > 0
+	return {"ground": _wider(_filled(ground)), "roof": _wider(_filled(roof) if hangs else roof), "hangs": hangs,
+		"before": _wider(_filled(before))}
+
+
+## What is narrower than a tunnel is filled: the highest within that width, and then the lowest of those. What is wider, as
+## the round bottom of a crater, is left as it is.
+static func _filled(land: PackedFloat32Array) -> PackedFloat32Array:
+	var filled := land.duplicate()
+	for by in [1, 2, 4, 8, 8]:
+		for x in filled.size() - by:
+			filled[x] = minf(filled[x], filled[x + by])
+	for by in [1, 2, 4, 8, 8]:
+		for x in range(filled.size() - 1, by - 1, -1):
+			filled[x] = maxf(filled[x], filled[x - by])
+	return filled
+
+
+## With the columns beside the field, which are as its first and its last.
+static func _wider(land: PackedFloat32Array) -> PackedFloat32Array:
+	if land.is_empty():
+		return land
+	var left := PackedFloat32Array()
+	var right := PackedFloat32Array()
+	left.resize(BESIDE)
+	right.resize(BESIDE)
+	left.fill(land[0])
+	right.fill(land[-1])
+	return left + land + right
 
 
 ## The mean of each place and those beside it.
@@ -323,15 +362,8 @@ func change(changes: Array, front: Terrain, restores := false) -> void:
 				top = column[i]
 				break
 		ahead.append(top)
-	# A shaft is filled: the highest within the width of a tunnel, and then the lowest of those. The round bottom of a
-	# crater is left as it is
-	var filled := ahead.duplicate()
-	for by in [1, 2, 4, 8, 8]:
-		for x in filled.size() - by:
-			filled[x] = minf(filled[x], filled[x + by])
-	for by in [1, 2, 4, 8, 8]:
-		for x in range(filled.size() - 1, by - 1, -1):
-			filled[x] = maxf(filled[x], filled[x - by])
+	# A shaft is filled
+	var filled := _filled(ahead)
 	for x in ahead.size():
 		if ahead[x] - filled[x] > STEP:
 			ahead[x] = filled[x]
@@ -354,6 +386,8 @@ func _begin() -> void:
 	now = ahead
 	shown = played
 	shown_hung = hung
+	broad = {}
+	rounded = false
 	task = WorkerThreadPool.add_group_task(_dig, DEEP.size(), THREADS, true)
 
 
@@ -369,8 +403,25 @@ func _dig(i: int) -> void:
 			_rise(i, here)
 		elif not here.is_empty():
 			slices[i].apply(here)
+	one_at_a_time.lock()
+	if not rounded:
+		now = _rounded(now)
+		rounded = true
+	one_at_a_time.unlock()
 	_slide(i)
 	_paint(i)
+
+
+## What slides behind ragged ground does not slide in ribs: each place is as low as the mean of the lowest near it, which is
+## never higher than it was.
+static func _rounded(low: PackedFloat32Array) -> PackedFloat32Array:
+	var lowest := low.duplicate()
+	for by in [1, 2, 4, ROUNDED - 7]:
+		for x in lowest.size() - by:
+			lowest[x] = maxf(lowest[x], lowest[x + by])
+		for x in range(lowest.size() - 1, by - 1, -1):
+			lowest[x] = maxf(lowest[x], lowest[x - by])
+	return _worn(lowest, ROUNDED)
 
 
 func _slide(i: int) -> void:

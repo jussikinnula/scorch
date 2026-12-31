@@ -52,25 +52,28 @@ The camera looks straight at the plane of play, and its picture is cut from besi
 
 - **`depth_field.gd`** takes the place of the flat field under `main.gd`. It is the flat field (`Field`) with another look: the messages, the dirt, the falling and the times are the same code, and nothing of them was changed.
 - **The dirt** (`body.gd`, `dirt.gdshader`) has 8 slices in front of the plane of play and 14 behind it, to 250 pixels, each a `Terrain` of its own. Those behind get the same changes, but an explosion is a ball, and digs a smaller circle the further behind a slice is. A shader looks in from slice to slice until it meets dirt, so there are no models of the land to make again when it is dug.
-- **The slopes in front** are laid anew from the plane of play at each change, and not dug: a crater runs down the slope as a hollow, a ball of dirt is a mound, and what has slid leaves no wall of splinters. What is open under the ground, as a tunnel, is open to the viewer. While dirt falls in the plane, the slope sinks with it. Rock shows here and there on them, most of all where they are steep.
+- **The slopes in front** are laid anew from the plane of play at each change, and not dug: a crater runs down the slope as a hollow, a ball of dirt is a mound, and what has slid leaves no wall of splinters. What is open under the ground, as a tunnel, is open to the viewer. While dirt falls in the plane, the slope sinks with it. Where a digger or a sandhog has left slits narrower than 24 pixels, the slope goes on over them and is only cut open there: laid from their bottoms, it left the teeth between them standing as walls. Rock shows here and there on them, most of all where they are steep.
 - **Trees and stones grow on the slopes in front** (`growth.gd`), of the kinds of the land and in the same places in each round of the same seed. They are only seen: no shot stops at them, and they are not the trees of the game. An explosion throws those that are in it, or go with its crater, nukes and Napalm light the trees near them, and those stand charred when the fire has gone out. None stands where it would be seen before the sky, a tank or a crater. They sink with the ground, and go when it is dug away. The switch for the trees hides the trees, and the stones stay. On an Apple M5 Max they take about 0.2 ms of the graphics chip at 1920×1080.
 - **Liquid Dirt** is not poured into each slice behind, whose hollows are of other sizes: the slices rise as much as the plane of play does, and no higher than it.
 - **The land goes on behind.** It starts as the ground of the plane of play, and the further away it is the more it is a land of its own: cliffs wear down to slopes, and ridges rise. After the last slice it is a model that cannot be dug (`hills.gdshader`), and becomes the far hills. It sinks as it goes, or the high eye would see it cover the sky.
-- **Behind a crater the ground slides down**, and what has been dug there is dark. Without that a hill that was left standing behind a crater looked like ground that can be hit. Behind a narrow tunnel or shaft it stands, or the sky would be seen through the hill.
+- **Behind a crater the ground slides down**, rounded off so that ragged ground makes no ribs there, and what has been dug there is dark. Without that a hill that was left standing behind a crater looked like ground that can be hit. Behind a narrow tunnel or shaft it stands, or the sky would be seen through the hill.
 - **Light**: the sun casts shadows, and the lights of the flat field are lamps, the strongest with shadows. There is haze in the air, and the edges of a new crater glow for a while.
 - **The fire** is that of the flat field, cut by the dirt it is in. Sparks and stones are particles.
 - **Shadows**: the sun casts those of the land and the tanks. Those of the shots and of the smoke are worked out in `dirt.gdshader`, for the smoke is a pane whose shader makes the ball: they lie on the ground under what casts them, wider and fainter the higher it is, and they darken the tanks too.
 - **The tanks** (`tanks.gd`) are made by code after real ones: a T-34/85, a Tiger I (heavy), a Puma (car), an Sd.Kfz. 251 (half-track), the turret of a Panther on concrete (bunker) and an anti-aircraft tank on the hull of a Panzer IV (triple). The hovercraft is of our own. They are in dull paint with darker patches, and a band on the turret and the name have the colour of the player. They are as wide as in the game, and the gun turns around the same point and is as long.
+- **A tank under the ground** is drawn over the dirt in the original (`docs/ORIGINAL.md`, "Dirt weapons"), in the web game and in the flat field. With depth it is seen faintly through the dirt, in the colour of its player and with a dark edge (`buried.gdshader`), so that it is found and the way its gun points is seen, but it is plain that it is buried. Only what the dirt hides is drawn so: of a tank that is half buried the rest is as always, and so is a gun that points into a cliff. How strong it is is our own choice.
 - **The shots** (`models.gd`) are made by code too: nothing was downloaded.
 
-The tests, from the root of the repository. The CI runs the first two, and has no graphics card for the others:
+The tests, from the root of the repository. The CI runs the first three, and has no graphics card for the others:
 
 ```
 godot --headless --path godot --script depth/body_test.gd
 godot --headless --path godot --script depth/growth_test.gd
+godot --headless --path godot --script depth/tanks_test.gd                # when a tank is shown through the dirt
 godot --path godot --script depth/plane_test.gd --resolution 1280x720     # needs a graphics card
 godot --path godot --script depth/clouds_test.gd                          # and so does this
 godot --path godot --script depth/burnt_test.gd                           # and this: what Napalm has burnt, on slopes and walls
+godot --path godot --script depth/buried_test.gd                          # and this: a tank under the ground, and its gun
 ```
 
 `skies.gd` plays a few shots under each sky and saves pictures of the same moments with depth and flat.
@@ -122,8 +125,8 @@ RTX 4060 Ti, Core Ultra 9 285K, Windows 11, without waiting for the screen. Two 
 The pictures are from before the slopes in front.
 
 - **How it is to aim in it** has been looked at in pictures of played rounds, but only people who play it can tell.
-- **After a digger or a sandhog** the ground that has fallen in is ragged in the plane of play, and so there are still some spikes at the edge of the slope.
-- **A tank under the ground** is not seen, only its name and its energy.
+- **After a digger or a sandhog** the plane of play itself is ragged, with teeth and slits a few pixels wide: that is the dirt of the game, the same as in the flat field, and stays. A thin tooth that stands alone in a wide hollow still looks like a post.
+- **A wreck under the ground** is not seen. Only the tanks that are still played are shown through the dirt.
 - **Only the Nukes have a shape of their own.** Other shots are a plain rocket or a ball. Napalm, beams, parachutes, traces and the weather are the flat ones, drawn over the picture.
 - **Dirt that is poured, balls of dirt and tunnels** have been looked at in pictures of a field that was dug on purpose, and look right there. A tunnel is as deep as the land is, and dark.
 - **Under the Cavern sky** a fire deep in the cavern lights the ceiling and the slopes from behind, with no shadows, and the mushrooms shine a little.

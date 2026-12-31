@@ -613,6 +613,7 @@ func _show_tanks() -> void:
 		Models.shade(models[id], light_left(shown_at(tank) - Vector2(0, TANK_HEIGHT / 2.0)))
 		if whole:
 			Tanks.aim(models[id], tank.angle)
+			Tanks.show_through(models[id], Tanks.is_covered(terrain, shown_at(tank), type, tank.get("width", TANK_WIDTH), tank.angle), COLORS[id % COLORS.size()])
 		elif wrecks.dead[id].snow > 0.0:
 			Tanks.snow_on(models[id], wrecks.dead[id].snow)
 		_show_bubble(id, tank)
