@@ -4,6 +4,12 @@ What changed in each version of the native game, the newest first, written for p
 
 The version is `config/version` in `project.godot`. The game is a trial that is not released, so the versions tell only what is in `main`. What was made before 0.1.0 is told in the changelog of the web game as work under the hood.
 
+## 0.11.2 – 2026-12-31
+
+### Fixed
+
+- Liquid Dirt fills a crater evenly in the field with depth: it no longer stands behind an empty crater, and its wet mud ends softly and shines instead of ending in a comb.
+
 ## 0.11.1 – 2026-12-31
 
 ### Fixed

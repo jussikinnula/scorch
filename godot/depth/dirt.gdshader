@@ -94,6 +94,18 @@ bool burnt_beside(vec3 at, float over, float upward) {
 	return false;
 }
 
+// How wet the mud is beside the plane of play. It thins out to its ends, where there is little of it.
+float mud_beside(float x) {
+	float wet_mud = 0.0;
+	for (int i = -3; i <= 3; i++) {
+		float there = x + float(i) * 4.0;
+		vec4 told = soil_at(there);
+		float thick = told.b - run_at(plane, column_at(plane, there), 0).x;
+		wet_mud += mud_in(told) * smoothstep(0.0, 5.0, thick);
+	}
+	return wet_mud / 7.0;
+}
+
 // How far up or down it is to the nearest edge of dirt in a column: less than nothing inside
 float edge_in(int layer, int column, float y) {
 	float nearest = 1e4;
@@ -249,14 +261,17 @@ void fragment() {
 	if (abs(at.z) < 26.0 + 12.0 * patchy && burnt_beside(at, over, upward)) rock *= 0.12;
 	// What was dug behind the plane of play is much darker than the cut in it, so that a crater is seen as open as it is
 	float dug = cut ? 0.0 : smoothstep(5.0, 16.0, under) * smoothstep(20.0, -10.0, at.z);
-	rock *= mix(1.0, 0.5, dug);
+	float mud = 0.0;
+	if (soil_time - poured < MUD_DRY + 2.0) {
+		if (!cut) mud = mud_beside(at.x + ragged * 8.0) * smoothstep(200.0, 60.0, abs(at.z)) * smoothstep(0.1, 0.5, upward);
+		else if (at.y < told.b) mud = mud_in(told) * mix(1.0, 0.4, smoothstep(4.0, 24.0, depth));
+	}
+	rock *= mix(1.0, 0.5, dug * (1.0 - mud));
 	if (!cut) rock *= mix(0.75, 1.0, upward);
 
 	// Mud on what has been poured, rain on what faces up, and new snow where the ground was dug
 	float near_play = smoothstep(70.0, 20.0, abs(at.z));
 	float on_top = cut ? 1.0 : upward;
-	float mud = 0.0;
-	if (soil_time - lies_on.g < 5.0 && (cut ? at.y < told.b : under < 1.5 || dug > 0.0)) mud = mud_in(lies_on) * near_play * (cut ? mix(1.0, 0.4, smoothstep(4.0, 24.0, depth)) : 1.0);
 	rock *= mix(vec3(1.0), MUD_WET, mud);
 	float damp = wet * (cut ? exp(-depth / 14.0) : smoothstep(0.1, 0.7, upward)) * (0.45 + 0.55 * smoothstep(0.35, 0.6, patchy));
 	rock *= mix(1.0, 0.52, damp);
@@ -264,11 +279,12 @@ void fragment() {
 	float white = cut ? 1.0 - smoothstep(3.5 * lies, 6.5 * lies + 0.01, depth) : smoothstep(0.85 - lies * 0.6, 1.05 - lies * 0.6, upward + (fine - 0.5) * 0.3) * step(3.0, under) * smoothstep(0.0, 0.3, lies);
 	rock = mix(rock, NEW_SNOW, white);
 	vec3 bumpy = normal;
-	bumpy.xy -= slope * (cut ? 6.0 : mix(2.2, 1.4, soil));
+	// Liquid is smooth
+	bumpy.xy -= slope * (cut ? 6.0 : mix(2.2, 1.4, soil) * (1.0 - 0.8 * mud));
 	bumpy = normalize(bumpy);
 	ALBEDO = rock;
-	ROUGHNESS = mix(0.94, 0.4, max(mud * 0.6, damp * smoothstep(0.3, 0.6, fine) * 0.8) * on_top);
-	SPECULAR = mix(0.25, 0.5, damp);
+	ROUGHNESS = mix(0.94, 0.4, max(mud * 0.9, damp * smoothstep(0.3, 0.6, fine) * 0.8) * on_top);
+	SPECULAR = mix(0.25, 0.5, max(damp, mud));
 	// Deep in the cut it is darker, and so is what is dug behind it: the edge of the plane of play stays plain
 	AO = cut ? 0.55 + 0.45 * exp(-depth / 110.0) : mix(0.5, 1.0, max(soil, upward * 0.8));
 	AO_LIGHT_AFFECT = 0.35;

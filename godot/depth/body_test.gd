@@ -70,6 +70,7 @@ func _init() -> void:
 	_check(low, "nothing stands high behind a crater")
 	_check(body.slices[-1].columns[aside + 1000][0] == far_off, "the ground far from it stays")
 	_test_overhang()
+	_test_liquid()
 	print("%d of the checks of the body failed" % failed if failed > 0 else "The body is dug as it should")
 	quit(1 if failed > 0 else 0)
 
@@ -104,6 +105,38 @@ func _test_overhang() -> void:
 					apart += 1
 	_check(needles == 0, "no needles stand behind a crater under a cliff, but %d columns do" % needles)
 	_check(fell > 0 and apart == 0, "what is seen falling lands where the ground is, but in %d of %d columns" % [apart, fell])
+
+
+## Liquid Dirt that is poured into a crater a little at a time, as the server tells it: what is behind the plane of play fills
+## with it. It filled first, and stood there over an empty crater.
+func _test_liquid() -> void:
+	var front := Terrain.new()
+	front.height = 720
+	for x in 1280:
+		front.columns.append(PackedInt32Array([400, 720]))
+		front.burnt.append(PackedInt32Array())
+	var body := Body.new(front, 5)
+	var tell := func(change: Dictionary) -> void:
+		front.falling.clear()
+		front.apply(change)
+		body.change([change], front)
+		body.stop()
+	tell.call({"op": "carve", "x": 640, "y": 400, "r": 70})
+	var over := 0
+	var hollow := 0
+	for i in 60:
+		tell.call({"op": "pour", "x": 640, "amount": 200})
+		for k in range(Body.IN_FRONT, Body.DEEP.size()):
+			for x in range(560, 721, 4):
+				# What was there before, with its slope away from a crater, may stand higher than the liquid
+				if body.slices[k]._ground_at(Body.BESIDE + x) < mini(front._ground_at(x), int(body.first[k][Body.BESIDE + x])) - 1:
+					over += 1
+	for x in range(560, 721, 4):
+		if body.slices[0]._ground_at(Body.BESIDE + x) > front._ground_at(x) + 45:
+			hollow += 1
+	_check(front._ground_at(640) < 400, "the crater is filled")
+	_check(over == 0, "liquid dirt stands no higher behind than where it is played on, but in %d places" % over)
+	_check(hollow == 0, "and it fills the crater in front too, but for %d places" % hollow)
 
 
 func _check(right: bool, what: String) -> void:

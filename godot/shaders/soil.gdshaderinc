@@ -3,6 +3,8 @@
 
 uniform sampler2D ground_told : filter_nearest;
 uniform float soil_time = 0.0;
+// When Liquid Dirt last poured out
+uniform float poured = -1e6;
 uniform float fallen = 0.0;
 uniform float wet = 0.0;
 uniform vec3 turf : source_color = vec3(0.0);

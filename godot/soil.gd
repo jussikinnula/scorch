@@ -95,6 +95,7 @@ func process(delta: float, weather: Weather, pours: bool) -> void:
 	wet = move_toward(wet, weather.falls if weather.kind == "rain" else 0.0, delta / (WETS if weather.kind == "rain" else DRIES))
 	for each in paints:
 		each.set_shader_parameter("soil_time", time)
+		each.set_shader_parameter("poured", poured)
 		each.set_shader_parameter("fallen", fallen)
 		each.set_shader_parameter("wet", wet)
 
