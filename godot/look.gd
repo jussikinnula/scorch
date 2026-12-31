@@ -32,9 +32,15 @@ static func theme() -> Theme:
 	return made
 
 
+## A dark colour that hides as much of what is under it as in the web game. The engine blends in linear light, where the
+## little that is let through of something bright is seen much brighter: the 2 % of a white text would be a grey of 15 %.
+static func cover(color: Color) -> Color:
+	return Color(color, 1.0 - pow(1.0 - color.a, 2.2))
+
+
 static func box(color: Color, border: Color, margin: float, corner: int) -> StyleBoxFlat:
 	var made := StyleBoxFlat.new()
-	made.bg_color = color
+	made.bg_color = cover(color)
 	made.border_color = border
 	made.set_border_width_all(1)
 	made.set_corner_radius_all(corner)

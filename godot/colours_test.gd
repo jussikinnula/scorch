@@ -22,6 +22,7 @@ func _run() -> void:
 	for sky in ["shaded", "sunset"]:
 		await _look_at(Field.new(), "flat", sky)
 		await _look_at(DepthField.new(), "with depth", sky)
+	await _cover()
 	print("%d checked, %d failed" % [checked, failed])
 	quit(1 if failed > 0 else 0)
 
@@ -64,3 +65,26 @@ func _part(image: Image, part: Rect2i) -> Array[Color]:
 		for x in range(part.position.x, part.end.x):
 			all.append(image.get_pixel(x, y).clamp())
 	return all
+
+
+## A panel over something white is as dark as the web game's, in which the colours are blended as they are written.
+func _cover() -> void:
+	var view := SubViewport.new()
+	view.use_hdr_2d = true
+	view.size = Vector2i(200, 100)
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var white := ColorRect.new()
+	white.size = view.size
+	view.add_child(white)
+	root.add_child(view)
+	for part in [0.8, 0.88, 0.98]:
+		var panel := Panel.new()
+		panel.size = view.size
+		panel.add_theme_stylebox_override("panel", Look.box(Color(0.0, 0.0, 0.0, part), Color.TRANSPARENT, 0, 0))
+		view.add_child(panel)
+		for i in 3:
+			await process_frame
+		var got := Look.seen(view).get_pixel(100, 50).r
+		_check(absf(got - (1.0 - part)) < 0.03, "a panel of %d %% lets %.2f of white through" % [roundi(part * 100), got])
+		panel.free()
+	view.queue_free()
