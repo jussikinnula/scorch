@@ -9,7 +9,6 @@ const SHIELD_RADIUS := 30.0
 const FALL_GRAVITY := 900.0
 ## How often the server tells where the shots are (SHOTS_INTERVAL): they are drawn on their way between two tellings.
 const SHOTS_INTERVAL := 0.05
-const BURN_TIME := 0.9
 const TRAIL_TIME := 0.7
 ## How fast a tank that drives is shown to go, in pixels a second.
 const SLIDE_SPEED := 160.0
@@ -430,7 +429,7 @@ func say(id: int, text: String) -> void:
 
 ## Whether nothing is seen to happen any more.
 func is_quiet() -> bool:
-	return shots.is_empty() and burns.is_empty() and beams.beams.is_empty() and falling_for < 0.0 \
+	return shots.is_empty() and burns.values().all(func(each): return not each.burns()) and beams.beams.is_empty() and falling_for < 0.0 \
 		and blasts.get_children().all(func(blast): return blast.age > blast.life * 0.5)
 
 
@@ -438,7 +437,10 @@ func burn(id: int, x: int, depths: Array, weapon: String) -> void:
 	sounds.burn(id, x, weapon)
 	trees.burn(x, depths)
 	wrecks.hear_burn(x, depths.size())
-	burns[id] = {"x": x, "depths": depths, "age": 0.0}
+	if not burns.has(id):
+		burns[id] = Napalm.new()
+		burns[id].id = id
+	burns[id].tell(x, depths)
 
 
 func _process(delta: float) -> void:
@@ -447,7 +449,7 @@ func _process(delta: float) -> void:
 		each.age += delta
 	trails = trails.filter(func(each): return each.age < TRAIL_TIME)
 	for id in burns.keys():
-		if burns[id].age >= BURN_TIME:
+		if burns[id].is_out():
 			burns.erase(id)
 	for id in shots:
 		var each: Dictionary = shots[id]
@@ -493,6 +495,8 @@ func _let_burn(delta: float) -> void:
 	wrecks.follow(delta)
 	fires.clear()
 	wrecks.tell_fires(fires)
+	for each in burns.values():
+		each.tell_fires(fires, terrain)
 	if Settings.values.trees:
 		trees.tell_fires(fires)
 	fires.redraw()
@@ -551,10 +555,10 @@ func _light() -> void:
 		if blast.wave().w > 0.0 and waves.size() < 4:
 			var wave: Vector4 = blast.wave()
 			waves.append(Vector4(wave.x - shown.position.x, wave.y - shown.position.y, wave.z, wave.w * shown.size.y) / shown.size.y)
-	for each in burns.values():
+	for each in burns.values().filter(func(pool): return pool.strong() > 0.0):
 		var deepest: int = each.depths.find(each.depths.max())
 		var x := clampi(each.x + deepest, 0, terrain.columns.size() - 1)
-		var strong: float = 2.6 * (1.0 - each.age / BURN_TIME) * randf_range(0.85, 1.0)
+		var strong: float = 2.6 * each.strong() * randf_range(0.85, 1.0)
 		lights.append({"at": Vector4(x, terrain._ground_at(x) - 14, 360, strong), "color": FIRE_LIGHT})
 	for id in shots:
 		var each: Dictionary = shots[id]
@@ -606,8 +610,6 @@ func _draw() -> void:
 		draw_circle(each.at + Vector2(0, -5.0 * old), 0.8 + 3.0 * old, Color(0.75, 0.68, 0.66, 0.13 * (1.0 - old)), true, -1.0, true)
 	for tank in tanks:
 		_draw_tank(tank)
-	for each in burns.values():
-		_draw_burn(each)
 	projectiles.draw_fire(self)
 
 
@@ -780,19 +782,6 @@ func _show_shield(id: int, foot: Vector2, tank: Dictionary) -> void:
 	shields[id].material.set_shader_parameter("color", color)
 	shields[id].material.set_shader_parameter("thick", tank.get("laserproof", false) or tank.shieldMax >= 200)
 	shields[id].material.set_shader_parameter("strength", tank.shield / maxf(1.0, tank.shieldMax))
-
-
-func _draw_burn(burning: Dictionary) -> void:
-	var left: float = 1.0 - burning.age / BURN_TIME
-	for i in range(0, burning.depths.size(), 2):
-		var x: int = burning.x + i
-		if burning.depths[i] <= 0 or x < 0 or x >= terrain.columns.size():
-			continue
-		var foot := Vector2(x, terrain._ground_at(x) + 1)
-		var flame: float = (6.0 + burning.depths[i] * 3.0) * randf_range(0.5, 1.3)
-		var tip := foot + Vector2(randf_range(-3, 3), -flame)
-		draw_polygon(PackedVector2Array([foot + Vector2(-2.5, 0), tip, foot + Vector2(2.5, 0)]),
-			PackedColorArray([Color(5.0, 1.9, 0.4, left * 0.7), Color(3.0, 0.5, 0.05, 0.0), Color(5.0, 1.9, 0.4, left * 0.7)]))
 
 
 func _upload() -> void:

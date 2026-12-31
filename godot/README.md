@@ -58,6 +58,7 @@ godot --path godot
 - **The land** is that of the web game in each round (`land.gd`): grass, moss, meadow, earth, limestone, sand, a mountain or a cavern, by the seed of the round. Until now the native game coloured the ground in a way of its own. Where nobody has dug there is grass on the lands that have it.
 - **The trees** stand where those of the web game do, and are models made by code (`trees.gd`, `depth/plants.gd`), of which the flat field shows pictures. An explosion snaps them or blows them away, nukes, Napalm and lightning light them, dirt buries them and tanks run them over. They change nothing of the game, and a switch in the settings hides them.
 - **The wrecks** (`wrecks.gd`, `fires.gd`): a tank that is destroyed burns until it blows up. Then its plates or its turret fly off and lie where they fall, and it is burnt out, blown open or fallen in, the same as on every other screen, and burns and smokes for a while.
+- **Napalm** (`napalm.gd`) burns with the flames of the wrecks, on every column that the server tells and down the cliffs between them. The game waits for it as long as before (0.9 s after it has spread); then it dies down and smokes, which is only seen.
 - **The weather on the land** (`soil.gd`): it snows at the same times as in the web game and new snow comes to lie where the ground was dug and on the cold wrecks, the rain makes the ground wet, and Liquid Dirt is mud until it is dry. Some rounds under the stars have an **aurora**, in the same rounds and of the same bands as in the web game.
 - **The winner of a game** is shown over the results: their tank, or the emblem of the team, in a halo.
 
@@ -171,7 +172,7 @@ godot --headless --path godot --script controls_test.gd
 godot --headless --path godot --script settings_test.gd                            # what was kept under the old name
 ```
 
-With a window, leave the mouse alone while a part runs: when the window has the focus, moving the real mouse takes the clicks of the test elsewhere, and another check fails each time. Without a window the parts can all run at once. All of them, and those of [`depth/`](depth/README.md), pass on a Mac too.
+With a window, run one part at a time. The real mouse goes through the window of the test, or moving it would take the clicks of the test elsewhere. Without a window the parts can all run at once. All of them, and those of [`depth/`](depth/README.md), pass on a Mac too.
 
 `slice_test.gd` plays with the keyboard, the mouse and a controller as the engine gets them, from the menu to the results and back. `controls_test.gd` checks the keys and the buttons against those of the web game, and `client/solo/nativeRules.test.ts` the program of the rules.
 
