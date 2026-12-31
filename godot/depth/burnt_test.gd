@@ -1,7 +1,8 @@
 extends SceneTree
 ## Where Napalm has burnt a cliff, the field with depth shows it black without gaps, and a wall that it has not touched
 ## stays as it was. The same picture before and after it. The streams that run down the slopes in front are looked at apart:
-## they are only under the pool. Needs a graphics card:
+## they are only under the pool, and stay when a second one comes. The smoke of the fires there is seen before the ground of
+## the plane of play only. Needs a graphics card:
 ##
 ##   godot --path godot --script depth/burnt_test.gd
 
@@ -16,8 +17,9 @@ var failed := 0
 class Dry:
 	extends Streams
 
-	func running(_burns: Dictionary) -> Vector3:
-		return Vector3(-10000, 10000, 0)
+	func change(terrain: Terrain, _burns: Dictionary) -> void:
+		come.resize(terrain.columns.size())
+		_tell_come()
 
 
 func _initialize() -> void:
@@ -28,6 +30,7 @@ func _run() -> void:
 	for steep in [1.0, 1.5, 2.0, 3.0, 6.0]:
 		await _burn(steep)
 	await _run_down()
+	await _smoke()
 	print("%d failed" % failed)
 	quit(1 if failed > 0 else 0)
 
@@ -81,6 +84,52 @@ func _run_down() -> void:
 	_check("but not beside the pool: %d places" % beside, beside == 0)
 	if OS.get_cmdline_user_args().size() > 0:
 		after.save_png("%s/streams.png" % OS.get_cmdline_user_args()[0])
+
+	# A second pool, a moment after it has come
+	field.burn(1, 0, range(300).map(func(_x): return 4), "napalm")
+	field.change([{"op": "scorch", "x": 0, "depths": range(300).map(func(_x): return 4)}], [], [])
+	var second := await _picture(view, 0.05)
+	var stays := 0
+	for y in range(400, 600, 2):
+		for x in range(0, 1280, 2):
+			stays += int(_is_black(before, after, x * LARGER, y * LARGER) and _is_black(before, second, x * LARGER, y * LARGER))
+	_check("what has burnt stays black when a second pool comes: %d of %d places" % [stays, under], stays > under * 0.9)
+	view.queue_free()
+
+
+## Smoke everywhere on the slopes, and nothing else: before the sky and in an open tunnel there is none of it.
+func _smoke() -> void:
+	var field := _field(range(1280).map(func(x): return [330 + int(120 * sin(x / 90.0)), 540, 580, 720] if x > 700 else [330 + int(120 * sin(x / 90.0)), 720]))
+	var view: SubViewport = field.get_parent()
+	await create_timer(0.3).timeout
+	field.set_process(false)
+	for each in field.get_children():
+		if each is CanvasItem:
+			each.visible = false
+	for each in field.space.get_children():
+		if each is VisualInstance3D:
+			each.visible = each == field.slope_fires
+	field.environment.glow_enabled = false
+	field.environment.volumetric_fog_enabled = false
+	field.slope_fires.begin(0.0)
+	for x in range(20, 1280, 40):
+		for z in [30, 90, 150]:
+			field.slope_fires.smoke(Vector3(x, field.terrain._ground_at(x) + 40, z), Fires.TREE, 4.0, x + z, 6)
+	field.slope_fires.finish(field.pane.material_override)
+	var seen := await _picture(view, 0.1)
+	var before_ground := 0
+	var elsewhere := 0
+	for y in range(100, 716, 3):
+		for x in range(6, 1274, 3):
+			if seen.get_pixel(x * LARGER, y * LARGER).get_luminance() > 0.02:
+				var column := field.terrain.columns[x]
+				var inside := range(0, column.size(), 2).any(func(i): return y >= column[i] and y <= column[i + 1])
+				before_ground += int(inside)
+				elsewhere += int(not inside)
+	_check("the smoke on the slopes is seen before the ground: %d places" % before_ground, before_ground > 500)
+	_check("and nowhere else: %d places" % elsewhere, elsewhere == 0)
+	if OS.get_cmdline_user_args().size() > 0:
+		seen.save_png("%s/smoke.png" % OS.get_cmdline_user_args()[0])
 	view.queue_free()
 
 
@@ -106,8 +155,8 @@ static func _ground(x: int, steep: float) -> int:
 	return 330 if x < 560 else mini(330 + int((x - 560) * steep), 560) if x < WALL else 420
 
 
-func _picture(view: SubViewport) -> Image:
-	await create_timer(0.8).timeout
+func _picture(view: SubViewport, after := 0.8) -> Image:
+	await create_timer(after).timeout
 	await RenderingServer.frame_post_draw
 	return Look.seen(view)
 

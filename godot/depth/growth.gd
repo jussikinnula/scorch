@@ -20,6 +20,9 @@ const HOLDS := 14.0
 const THROWS := 60.0
 ## So many flames burn at once at most.
 const FLAMES := 32
+## How brightly one that burns lights the ground around it, for each pixel of its height, and how many puffs smoke from it.
+const SHINES := 0.05
+const PUFFS := 7
 ## No tree stands where the ground goes more than this up or down for each pixel to a side.
 const STEEPEST := 1.5
 
@@ -91,6 +94,8 @@ func _stand(body: Body, terrain: Terrain, one: Dictionary, steepest: float) -> v
 	one.thrown = {}
 	one.fire = -1.0
 	one.charred = false
+	# Since it caught fire: it smokes on when the fire has gone out
+	one.smokes = -1.0
 	one.falls = 0.0
 	var side := (ground_at(body, one.at + Vector2(4, 0)) - ground_at(body, one.at - Vector2(4, 0))) / 8.0
 	var down := (ground_at(body, one.at + Vector2(0, 8)) - ground_at(body, one.at - Vector2(0, 8))) / 16.0
@@ -187,6 +192,7 @@ func burn(x: int, depths: Array) -> void:
 func _light(one: Dictionary) -> void:
 	if not one.gone and not one.charred and one.fire < 0.0 and not one.tree.is_empty():
 		one.fire = 0.0
+		one.smokes = 0.0
 
 
 ## What flies and what burns, a frame further.
@@ -194,6 +200,8 @@ func go_on(delta: float) -> void:
 	heard.ago += delta
 	var burning := 0
 	for one in all:
+		if one.smokes >= 0.0:
+			one.smokes += delta
 		if not one.thrown.is_empty():
 			var fly: Dictionary = one.thrown
 			fly.age += delta
@@ -229,6 +237,17 @@ func _show_flame(i: int, one: Dictionary, strong: float) -> void:
 	flames[i].position = Vector3(one.at.x, size.y - one.shown + one.high * 0.3 + tall / 2.0, one.at.y + 3.0) * PIXEL
 	flames[i].scale = Vector3(one.half * 2.6 * sqrt(strong) * PIXEL, tall * PIXEL, 1.0)
 	DepthField._tell_flame(flames[i], one.index * 37 % 1000)
+
+
+## What of them burns lights the ground around it, and smokes.
+func tell_fires(around: SlopeFires) -> void:
+	for one in all:
+		if one.gone or one.smokes < 0.0:
+			continue
+		var strong := Fires.level(one.smokes, Fires.TREE)
+		if strong > 0.0:
+			around.shine_wide(one.at, SHINES * one.high * strong * randf_range(0.85, 1.0))
+		around.smoke(Vector3(one.at.x, one.shown - one.high * 0.8, one.at.y + 1.0), Fires.TREE, one.smokes, one.index * 37 % 1000, PUFFS)
 
 
 ## While dirt falls, and once more when it lies still.
@@ -273,6 +292,8 @@ func _gather(rock: Color, noise: Texture2D) -> void:
 	feet.multimesh.instance_count = all.size()
 	feet.material_override = ShaderMaterial.new()
 	feet.material_override.shader = load("res://depth/foot.gdshader")
+	# Under the smoke (slope_fires.gd)
+	feet.material_override.render_priority = -2
 	feet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(feet)
 	var of := {}
