@@ -27,6 +27,9 @@ const STEEP := 0.18
 const CURVE := 0.0019
 const CURVE_IN_FRONT := 0.004
 const SLIVER := 12
+## What a digger or a sandhog has dug is lower or narrower than this. The ground over such a tunnel stands, however thin it
+## is, and so does what is behind a shaft.
+const TUNNEL := 24
 ## How many threads work on it. They hold each other up: with 24 the land took 98 ms to make, with 4 of them 24 ms.
 const THREADS := 4
 
@@ -229,10 +232,22 @@ func change(changes: Array, front: Terrain, restores := false) -> void:
 	for column in front.columns:
 		var top := front.height
 		for i in range(front._ceiling_of(column), column.size() - 1, 2):
-			if column[i + 1] - column[i] >= SLIVER:
+			if column[i + 1] - column[i] >= SLIVER or i + 2 < column.size() and column[i + 2] - column[i + 1] < TUNNEL:
 				top = column[i]
 				break
 		ahead.append(top)
+	# A shaft is filled: the highest within the width of a tunnel, and then the lowest of those. The round bottom of a
+	# crater is left as it is
+	var filled := ahead.duplicate()
+	for by in [1, 2, 4, 8, 8]:
+		for x in filled.size() - by:
+			filled[x] = minf(filled[x], filled[x + by])
+	for by in [1, 2, 4, 8, 8]:
+		for x in range(filled.size() - 1, by - 1, -1):
+			filled[x] = maxf(filled[x], filled[x - by])
+	for x in ahead.size():
+		if ahead[x] - filled[x] > STEP:
+			ahead[x] = filled[x]
 	# The sides of a crater slide as well, no steeper than a pixel for a pixel
 	for x in ahead.size():
 		if ahead[x] <= level[x]:
