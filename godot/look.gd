@@ -142,3 +142,11 @@ static func focus_later(to: Control) -> void:
 
 static func dollars(sum: int) -> String:
 	return Board._dollars(sum)
+
+
+## A picture of what is on the screen. The engine draws in linear light, and only the window shows it in the right colors.
+static func seen(of: Viewport) -> Image:
+	var image := of.get_texture().get_image()
+	if of.use_hdr_2d:
+		image.linear_to_srgb()
+	return image

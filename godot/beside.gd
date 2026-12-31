@@ -2,7 +2,7 @@ class_name Beside
 ## The files that are not in the package of the engine but beside it: the program of the rules, the music, the fonts and
 ## the picture of the menu. In the editor they are where the repository has them, and addons/beside puts them into an export.
 
-const IN_REPOSITORY := {"music": "../client/assets/music", "front.jpg": "../client/assets/front.jpg", "fonts": "../client/assets/fonts",
+const IN_REPOSITORY := {"music": "../client/assets/music", "hero.jpg": "../client/front/hero.jpg", "fonts": "../client/assets/fonts",
 	"rules": "../dist/rules", "quickjs": "../dist/quickjs"}
 
 
