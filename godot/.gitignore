@@ -2,3 +2,5 @@
 .godot/
 # Written by the editor again when it is opened: all are as by default
 *.import
+# Written for a moment by tools/godot/materials.gd, for the package for Mac
+baked/

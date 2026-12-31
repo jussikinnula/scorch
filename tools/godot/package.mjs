@@ -77,12 +77,19 @@ async function fetchQuickjs(name, sha256) {
  */
 function exportWithShaders(made) {
   run("/usr/bin/xcrun", "-sdk", "macosx", "metal", "--version");
+  // The engine compiles the shaders of the materials that it finds in files. The limit is for an error in the script,
+  // which would leave the engine running
+  rmSync("godot/baked", { recursive: true, force: true });
+  const script = fileURLToPath(new URL("materials.gd", import.meta.url));
+  const found = run(godot, "--headless", "--path", "godot", "--quit-after", "600", "--script", script);
   const told = run(godot, "--path", "godot", "--export-release", "macOS");
+  rmSync("godot/baked", { recursive: true });
+  console.log(found.match(/^\d+ materials.*$/m)[0]);
   if (told.includes("Metal shader baking limited")) throw new Error("The engine found no compiler of Metal");
   // The names of the files are as they are in the package of the engine
   const pack = spawnSync("unzip", ["-p", made, "*.pck"], { maxBuffer: 1 << 28 }).stdout;
   const count = pack.toString("latin1").split(".metal.cache").length - 1;
-  if (count < 50) throw new Error(`The package has only ${count} files of compiled shaders`);
+  if (count < 100) throw new Error(`The package has only ${count} files of compiled shaders`);
   console.log(`macOS: ${count} files of compiled shaders`);
 }
 
