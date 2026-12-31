@@ -121,7 +121,8 @@ func _land(behind: float, width: int, height: int) -> PackedFloat32Array:
 			for dx in range(-reach, reach + 1, 3):
 				lower[x] = maxf(lower[x], land[clampi(x + dx, 0, width - 1)])
 			lower[x] = minf(lower[x] + behind * behind * CURVE_IN_FRONT - behind * (0.10 + 0.10 * noise.get_noise_2d(x * 2.5, behind)), height)
-		return lower
+		# The ledge of a tank has upright sides, which would stand there as ragged walls
+		return _worn(_worn(lower, reach / 2), reach / 2)
 	for i in 3:
 		land = _worn(land, int(behind * 0.22))
 	var high := 0.2 * clampf(behind - 18.0, 0.0, 400.0)

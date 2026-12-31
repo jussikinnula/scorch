@@ -4,6 +4,13 @@ What changed in each version of the native game, the newest first, written for p
 
 The version is `config/version` in `project.godot`. The game is a trial that is not released, so the versions tell only what is in `main`. What was made before 0.1.0 is told in the changelog of the web game as work under the hood.
 
+## 0.12.5 – 2026-12-31
+
+### Fixed
+
+- No line goes across the night sky any more in a round with northern lights.
+- In the field with depth the ground slopes down in front of the ledge that a tank stands on, where there were ragged walls.
+
 ## 0.12.4 – 2026-12-31
 
 ### Fixed

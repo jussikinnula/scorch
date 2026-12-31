@@ -1,7 +1,7 @@
 extends SceneTree
 ## Checks in a finished picture of the flat field and of the one with depth that the name of each player is in the colour of
-## its tank, and that fire is orange: what makes the colours of the land soft would turn both nearly white. It needs a
-## graphics card. Run with: godot --path godot --script colours_test.gd
+## its tank, and that fire is orange: what makes the colours of the land soft would turn both nearly white. And that no line
+## goes across a sky with an aurora. It needs a graphics card. Run with: godot --path godot --script colours_test.gd
 
 var checked := 0
 var failed := 0
@@ -22,9 +22,48 @@ func _run() -> void:
 	for sky in ["shaded", "sunset"]:
 		await _look_at(Field.new(), "flat", sky)
 		await _look_at(DepthField.new(), "with depth", sky)
+	await _sky(Field.new(), "flat")
+	await _sky(DepthField.new(), "with depth")
 	await _cover()
 	print("%d checked, %d failed" % [checked, failed])
 	quit(1 if failed > 0 else 0)
+
+
+## The colours of a sky go softly from one row to the next: where most of a row differs from the one over it, a line is seen.
+func _sky(field: Field, kind: String) -> void:
+	var seed := 0
+	while Land.aurora_of(seed) != "arc":
+		seed += 1
+	var view := SubViewport.new()
+	view.own_world_3d = true
+	view.use_hdr_2d = true
+	view.size = Vector2i(1280, 720)
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	field.dirt_shader = load("res://shaders/dirt.gdshader")
+	field.sounds.silent = true
+	view.add_child(field)
+	root.add_child(view)
+	field.start({"width": 1280, "height": 720, "terrain": range(1280).map(func(_x): return [700, 720]), "tanks": [], "wind": 0,
+		"scenery": {"sky": "stars", "seed": seed}})
+	await create_timer(0.7).timeout
+	await RenderingServer.frame_post_draw
+	var image := Look.seen(view)
+	var most := 0.0
+	var where := 0
+	for y in range(200, 560):
+		var steps := []
+		for x in range(0, 1280, 4):
+			var over := image.get_pixel(x, y - 1)
+			var here := image.get_pixel(x, y)
+			steps.append(here.g - over.g)
+		steps.sort()
+		var step := absf(steps[steps.size() / 2])
+		if step > most:
+			most = step
+			where = y
+	_check(most < 0.012, "%s: no line goes across a sky with an aurora, the largest step is %.3f at %d" % [kind, most, where])
+	view.queue_free()
+	await process_frame
 
 
 func _look_at(field: Field, kind: String, sky: String) -> void:
