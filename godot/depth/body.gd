@@ -8,8 +8,10 @@ extends RefCounted
 ## The slices are dug by other threads, so that a large crater does not hold up a frame.
 
 ## Where the slices are, from the viewer inwards. The plane of play, 0, is between them, and is the Terrain of the game.
-const DEEP: Array[int] = [60, 45, 30, 15, -12, -24, -36, -48, -60, -72, -84, -96, -110, -125, -145, -170, -205, -250]
-const IN_FRONT := 4
+const DEEP: Array[int] = [320, 250, 190, 140, 100, 65, 38, 18, -12, -24, -36, -48, -60, -72, -84, -96, -110, -125, -145, -170, -205, -250]
+const IN_FRONT := 8
+## How low the foot of the slopes in front is, in heights of the field: there the eye sees it under the picture.
+const FOOT := 0.93
 ## How many columns more there are at each side of the field, which are seen behind it.
 const BESIDE := 200
 ## The land behind the last slice is only seen: how far it is told, and in how many rows and columns.
@@ -25,7 +27,7 @@ const STEEP := 0.18
 ## The ground curves down behind the plane of play, as on the back of a hill: by this for each pixel behind, squared. So it
 ## goes out of sight by itself, and is not a wall that is cut off. In front it curves down to the viewer.
 const CURVE := 0.0019
-const CURVE_IN_FRONT := 0.004
+const CURVE_IN_FRONT := 0.0
 const SLIVER := 12
 ## What a digger or a sandhog has dug is lower or narrower than this. The ground over such a tunnel stands, however thin it
 ## is, and so does what is behind a shaft.
@@ -48,6 +50,9 @@ var ahead := PackedFloat32Array()
 var stood := PackedFloat32Array()
 var working: Array = []
 var task := -1
+## The plane of play after the changes that are worked on, from which the slopes in front are made.
+var played: Array[PackedInt32Array] = []
+var shown: Array[PackedInt32Array] = []
 var noise := FastNoiseLite.new()
 
 
@@ -88,6 +93,16 @@ func _row(row: int, width: int, height: int) -> PackedFloat32Array:
 
 
 func _shape(i: int, front: Terrain, width: int) -> void:
+	if DEEP[i] > 0:
+		var made := Terrain.new()
+		made.height = front.height
+		made.ceiling = front.ceiling
+		made.burnt.resize(width)
+		slices[i] = made
+		_lay(i, front.columns)
+		first[i] = tops(made)
+		_paint(i)
+		return
 	var land := _land(-DEEP[i], width, front.height)
 	var slice := Terrain.new()
 	slice.height = front.height
@@ -114,16 +129,7 @@ func _land(behind: float, width: int, height: int) -> PackedFloat32Array:
 	for x in width:
 		land[x] = level[clampi(x - BESIDE, 0, level.size() - 1)]
 	if behind < 0.0:
-		# In front it slopes down to the viewer and is narrower than in the plane of play, which it must not hide
-		var reach := ceili(-behind * 0.45)
-		var lower := land.duplicate()
-		for x in width:
-			# Half of it here and half by what is worn below, so that the slope begins at the edge of a cliff
-			for dx in range(-reach / 2, reach / 2 + 1, 2):
-				lower[x] = maxf(lower[x], land[clampi(x + dx, 0, width - 1)])
-			lower[x] = minf(lower[x] + behind * behind * CURVE_IN_FRONT - behind * (0.10 + 0.10 * noise.get_noise_2d(x * 2.5, behind)), height)
-		# The ledge of a tank has upright sides, which would stand there as ragged walls
-		return _worn(_worn(lower, reach / 2), reach / 2)
+		return _slope(land, -behind, height)
 	for i in 3:
 		land = _worn(land, int(behind * 0.22))
 	var high := 0.2 * clampf(behind - 18.0, 0.0, 400.0)
@@ -135,6 +141,69 @@ func _land(behind: float, width: int, height: int) -> PackedFloat32Array:
 		if behind <= -DEEP[-1]:
 			land[x] = minf(land[x], height - 4.0)
 	return land
+
+
+## In front the land comes down to the viewer, and goes out at the bottom of the picture before the last slice: so it is not
+## cut, but where the ground is dug. What is steep in the plane of play wears down to slopes, with spurs and gullies.
+func _slope(land: PackedFloat32Array, z: float, height: int, foot_at := FOOT) -> PackedFloat32Array:
+	var far: float = DEEP[0]
+	var part := z / far
+	var lower := land.duplicate()
+	var reach := int(z * 0.22)
+	for i in 3:
+		lower = _worn(lower, reach)
+	# Level at first and then a slope
+	var down := part * part / (part + 0.10) * 1.10
+	for x in land.size():
+		var foot := maxf(height * foot_at, lower[x] + far * 0.5)
+		var spur := noise.get_noise_2d(x * 1.6, z * 0.9 + 400.0)
+		var y := lerpf(lower[x], foot, down) - spur * 70.0 * part * (1.0 - 0.5 * part)
+		# It never stands before the ground that is played on
+		lower[x] = clampf(maxf(y, land[x] + z * 0.12), 0.0, height + 200.0)
+	return lower
+
+
+## Lays a slice in front anew, from the plane of play as it is now: so a crater runs down the slope as a hollow, and what has
+## slid is no wall of splinters. What is open under the ground, as a tunnel, is open to the viewer.
+func _lay(i: int, plane: Array[PackedInt32Array]) -> void:
+	var slice := slices[i]
+	var high := slice.height
+	var z := float(DEEP[i])
+	var width := plane.size() + 2 * BESIDE
+	var ground := PackedFloat32Array()
+	var roof := PackedFloat32Array()
+	ground.resize(width)
+	roof.resize(width)
+	var hangs := false
+	for x in width:
+		var column := plane[clampi(x - BESIDE, 0, plane.size() - 1)]
+		var from := slice._ceiling_of(column)
+		ground[x] = column[from] if column.size() > from else high
+		roof[x] = high - column[from - 1] if from > 0 else float(high)
+		hangs = hangs or from > 0
+	ground = _slope(ground, z, high)
+	if hangs:
+		# The ceiling of a cavern goes up to the viewer in the same way
+		roof = _slope(roof, z, high, 1.1)
+	var wider := int(z / 15.0)
+	slice.columns.clear()
+	for x in width:
+		var column := plane[clampi(x - BESIDE, 0, plane.size() - 1)]
+		var made := PackedInt32Array()
+		var from := slice._ceiling_of(column)
+		if from > 0 and roof[x] < high - 1.0:
+			made.append_array([0, roundi(high - roof[x])])
+		var top := roundi(ground[x])
+		for k in range(from + 1, column.size() - 1, 2):
+			# A gap in the plane of play
+			var over := column[k] - wider
+			var under := mini(column[k + 1] + wider, high)
+			if over > top:
+				made.append_array([top, over])
+			top = maxi(top, under)
+		if top < high:
+			made.append_array([top, high])
+		slice.columns.append(made)
 
 
 ## The mean of each place and those beside it.
@@ -226,6 +295,7 @@ func _rise(i: int, change: Dictionary) -> void:
 
 ## A round that is restored has all its changes at once: how much each of them raised the ground is not known then.
 func change(changes: Array, front: Terrain, restores := false) -> void:
+	played = front.columns.duplicate()
 	var now_at := tops(front)
 	waiting.append_array(changes if restores else _risen(changes, now_at))
 	stood = now_at
@@ -267,11 +337,16 @@ func _begin() -> void:
 	working = waiting
 	waiting = []
 	now = ahead
+	shown = played
 	task = WorkerThreadPool.add_group_task(_dig, DEEP.size(), THREADS, true)
 
 
 func _dig(i: int) -> void:
 	slices[i].falling.clear()
+	if DEEP[i] > 0:
+		_lay(i, shown)
+		_paint(i)
+		return
 	for each in working:
 		var here := at_depth(each, DEEP[i])
 		if here.get("op") == "rise":

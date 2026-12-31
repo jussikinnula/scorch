@@ -225,7 +225,7 @@ void fragment() {
 	vec3 normal = vec3(0.0, 0.0, 1.0);
 	if (!cut) {
 		vec2 e = vec2(4.0, 0.0);
-		float far_in = max(8.0, -at.z * 0.12);
+		float far_in = max(8.0, abs(at.z) * 0.12);
 		normal = vec3(edge(at + e.xyy) - edge(at - e.xyy), edge(at + e.yxy) - edge(at - e.yxy),
 			(edge(at + vec3(0.0, 0.0, far_in)) - edge(at - vec3(0.0, 0.0, far_in))) * 4.0 / far_in);
 		normal = normalize(clamp(normal, vec3(-FAR), vec3(FAR)) + vec3(0.0, 0.0, 0.05));
@@ -297,6 +297,8 @@ void fragment() {
 		float lip = exp(-depth / 1.8);
 		EMISSION += light * sun_color * (0.34 * near_sun + 0.16) * lip;
 	}
+	// So does the edge of the ground that slopes down to the viewer from there
+	else if (at.z >= 0.0) EMISSION += light * sun_color * (0.34 * near_sun + 0.16) * exp(-at.z / 3.0) * smoothstep(0.2, 0.6, upward);
 	if (heat.w > 0.0) {
 		float shell = length(vec3(at.xy - heat.xy, min(at.z, 0.0))) - heat.z;
 		float ember = exp(-abs(shell) / 9.0) * smoothstep(0.35, 0.8, texture(noise, painted / 240.0 + TIME * 0.004).r + heat.w * 0.25);
