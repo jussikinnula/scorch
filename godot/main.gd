@@ -373,6 +373,7 @@ func _warm_up() -> void:
 	var began := Time.get_ticks_msec()
 	warmed.start({"width": 1280, "height": 720, "wind": 0, "terrain": range(1280).map(func(_x): return [500, 720]),
 		"tanks": [{"id": 0, "x": 640, "y": 500, "angle": 60, "energy": 100, "shield": 100, "shieldMax": 100}]})
+	warmed.beams.add(Vector2.ZERO, Vector2.RIGHT, "laser")
 	for i in 3:
 		await get_tree().process_frame
 	# The engine does not tell when its threads are done. A computer that was slow until now gets more time for them, and a

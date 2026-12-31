@@ -224,7 +224,7 @@ func start(field: Dictionary) -> void:
 	tanks = field.tanks
 	for each in [falls, shots, burns]:
 		each.clear()
-	for each in [trails, beams.beams, marks.bubbles]:
+	for each in [trails, beams, marks.bubbles]:
 		each.clear()
 	traces.start(field)
 	shielding.start()
