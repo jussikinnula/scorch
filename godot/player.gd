@@ -77,12 +77,16 @@ var sheet_list := VBoxContainer.new()
 var sheet_kind := ""
 var listed := ""
 var shop := Shop.new()
+## Behind the shop, where no field is seen.
+var backdrop := Backdrop.new()
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	theme = Look.theme()
+	backdrop.visible = false
+	add_child(backdrop)
 	_make_bar()
 	notice.set_anchors_and_offsets_preset(PRESET_CENTER_TOP)
 	# Right under the bar and on a ground of its own: lower it would be over the names of tanks that are high up
@@ -778,6 +782,7 @@ func _process(delta: float) -> void:
 	notice_left -= delta
 	notice.visible = notice_left > 0.0 and room.phase == "playing"
 	shop.visible = room.phase == "shop" and room.shop != null and not shop.pages.is_empty()
+	backdrop.visible = shop.visible
 	if shop.visible:
 		shop.show_player(_me(), room, seconds)
 	elif room.phase != "shop":

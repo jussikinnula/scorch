@@ -4,6 +4,13 @@ What changed in each version of the native game, the newest first, written for p
 
 The version is `config/version` in `project.godot`. The game is a trial that is not released, so the versions tell only what is in `main`. What was made before 0.1.0 is told in the changelog of the web game as work under the hood.
 
+## 0.9.0 – 2026-12-31
+
+### Changed
+
+- The battle of the menu goes on behind the shop too, which was on a black screen.
+- The scene of a weapon shows its icon until it is played.
+
 ## 0.8.1 – 2026-12-31
 
 ### Changed

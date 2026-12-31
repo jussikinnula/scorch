@@ -20,6 +20,7 @@ var run := -1
 var still := false
 var view: SubViewport
 var picture := TextureRect.new()
+var waiting := TextureRect.new()
 var field: Field
 var switch: Button
 
@@ -36,6 +37,14 @@ func _ready() -> void:
 	box.custom_minimum_size = BOX
 	box.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	box.clip_contents = true
+	# What it is of, until it plays
+	waiting.texture = Arsenal.icon(id)
+	waiting.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	waiting.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	waiting.size = Vector2.ONE * BOX.y * 0.4
+	waiting.position = (BOX - waiting.size) / 2.0
+	waiting.modulate.a = 0.35
+	box.add_child(waiting)
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	box.add_child(picture)
 	# Over the picture, so that the button is seen without scrolling
@@ -80,6 +89,7 @@ func _stop() -> void:
 		view = null
 		field = null
 		picture.texture = null
+		waiting.visible = true
 	if run >= 0 and shown == self:
 		ask.call({"type": "rules:scene", "run": run})
 		shown = null
@@ -120,6 +130,7 @@ func receive(told: Dictionary) -> void:
 			_frame(message.field)
 			field.start(message.field)
 			field.visible = true
+			waiting.visible = false
 		_:
 			if field != null and field.terrain != null:
 				field.hear(message)

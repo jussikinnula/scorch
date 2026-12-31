@@ -88,14 +88,15 @@ func _finish() -> void:
 ## The menus and a round with the keyboard, the mouse and a controller.
 func _round() -> void:
 	_check(_focus() == "Single player", "the first entry has the focus")
-	var film: VideoStreamPlayer = main.menu.film
-	_check(film.is_playing() and not film.paused and main.menu.picture.texture != main.menu.still, "the battle goes on behind the menu")
+	var behind: Backdrop = main.menu.backdrop
+	var film := behind.film
+	_check(film.is_playing() and not film.paused and behind.picture.texture != Backdrop.still, "the battle goes on behind the menu")
 	Settings.values.quality = "low"
 	main.menu.make()
-	_check(film.paused and main.menu.picture.texture == main.menu.still, "it is a still picture with the low graphics")
+	_check(film.paused and behind.picture.texture == Backdrop.still, "it is a still picture with the low graphics")
 	Settings.values.quality = "auto"
 	main.menu.make()
-	_check(not film.paused and main.menu.picture.texture != main.menu.still, "and goes on with the others")
+	_check(not film.paused and behind.picture.texture != Backdrop.still, "and goes on with the others")
 	await _wait(0.1)
 	await _key(KEY_DOWN)
 	_check(_focus() == "Hotseat game", "an arrow goes to the next entry")
@@ -164,7 +165,7 @@ func _round() -> void:
 	_button("start").grab_focus()
 	await _key(KEY_ENTER)
 	await _until(func(): return main.room.get("phase") == "playing", "the round begins", 5)
-	_check(film.paused, "the battle behind the menu waits while the menu is not seen")
+	_check(film.paused and main.player.backdrop.film.paused, "the battle behind the menu waits while the menu is not seen")
 
 	await _my_turn()
 	var before: int = main.player.angle
@@ -884,6 +885,11 @@ func _game() -> void:
 	await _wait(0.2)
 	await _click(_button("buy missile"))
 	await _until(func(): return main.player.count("missile") == 5, "a click buys Missiles", 2)
+	_check(main.player.backdrop.visible and not main.player.backdrop.film.paused and main.menu.backdrop.film.paused, "the battle goes on behind the shop too")
+	Settings.values.quality = "low"
+	await _until(func(): return main.player.backdrop.film.paused, "and stands still when the graphics are made low there", 1)
+	Settings.values.quality = "auto"
+	await _until(func(): return not main.player.backdrop.film.paused, "and goes on again after that", 1)
 	await _picture("shop")
 	await _paused("the clock of the shop", func(): return main._seconds())
 	var shop: Shop = main.player.shop

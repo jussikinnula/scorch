@@ -84,10 +84,7 @@ var problem := ""
 var waits := ""
 ## The rules do not run, and are not started again by themselves.
 var broken := false
-var picture := TextureRect.new()
-## The battle behind the menu. It is never seen itself: its pictures take the place of the still one.
-var film := VideoStreamPlayer.new()
-var still: Texture2D
+var backdrop := Backdrop.new()
 var panel := PanelContainer.new()
 var list := VBoxContainer.new()
 var name_of_game := Label.new()
@@ -96,23 +93,7 @@ var name_of_game := Label.new()
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	theme = Look.theme()
-	var image := Image.new()
-	if image.load(Beside.path("hero.jpg")) == OK:
-		still = ImageTexture.create_from_image(image)
-	picture.texture = still
-	picture.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	# Not as bright as what glows
-	picture.modulate = Color(0.62, 0.62, 0.68)
-	add_child(picture)
-	film.stream = load("res://menu.ogv")
-	film.loop = true
-	film.modulate.a = 0.0
-	film.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(film)
-	visibility_changed.connect(_play_film)
-	_play_film()
+	add_child(backdrop)
 	name_of_game.text = "SCORCH"
 	name_of_game.add_theme_font_override("font", Look.title_font())
 	name_of_game.add_theme_color_override("font_color", Color("ffb347"))
@@ -130,15 +111,6 @@ func _ready() -> void:
 	panel.add_child(list)
 	column.add_child(panel)
 	add_child(column)
-
-
-## The film goes on only while the menu is seen, and not with the low graphics, which are for a slow computer.
-func _play_film() -> void:
-	var plays: bool = is_visible_in_tree() and Settings.level() != "low"
-	if plays and not film.is_playing():
-		film.play()
-	film.paused = not plays
-	picture.texture = film.get_video_texture() if plays else still
 
 
 func open(at: String, why := "") -> void:
@@ -174,7 +146,7 @@ func _usual(of: String) -> Dictionary:
 
 
 func make() -> void:
-	_play_film()
+	backdrop.play()
 	name_of_game.add_theme_font_size_override("font_size", {"home": 84 if problem == "" else 34, "settings": 64}.get(page, 34))
 	list.custom_minimum_size.x = 640 if page in ["home", "settings"] else 860
 	list.add_theme_constant_override("separation", 7 if page == "home" else 10)
