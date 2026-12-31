@@ -4,6 +4,14 @@ What changed in each version of the native game, the newest first, written for p
 
 The version is `config/version` in `project.godot`. The game is a trial that is not released, so the versions tell only what is in `main`. What was made before 0.1.0 is told in the changelog of the web game as work under the hood.
 
+## 0.11.0 – 2026-12-31
+
+### Changed
+
+- The shields are bubbles of energy as in the web game: with bands of light, a net of cells on the thick ones and the lines of a magnet on a Super Mag, and they are seen against bright clouds too.
+- A hit sends sparks round a shield, a Force Shield dents and wobbles as it throws a shot back, and a shield grows as it goes up, flickers when it is weak and bursts when it is used up.
+- A Mag Deflector is two bars over the tank with the lines of a magnet, as in the original, and no longer a bubble.
+
 ## 0.10.2 – 2026-12-31
 
 ### Fixed

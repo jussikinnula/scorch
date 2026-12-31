@@ -718,19 +718,13 @@ func _show_bubble(id: int, tank: Dictionary) -> void:
 	if not shields.has(id):
 		var bubble := MeshInstance3D.new()
 		bubble.mesh = QuadMesh.new()
-		# A little larger than the bubble, as shield.gdshader knows
-		bubble.mesh.size = Vector2.ONE * SHIELD_RADIUS * 2.0 * 1.05 * PIXEL
+		bubble.mesh.size = Vector2.ONE * SHIELD_RADIUS * 2.0 * Shields.ROOM * PIXEL
 		bubble.material_override = _paint(load("res://depth/shield.gdshader"))
 		bubble.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		space.add_child(bubble)
 		shields[id] = bubble
 	shields[id].position = place(shown_at(tank))
-	shields[id].visible = tank.energy > 0 and tank.shield > 0
-	var color := Color("ffd786") if tank.get("laserproof", false) else Color("ffff5d") if tank.get("repels", 0) > 0 \
-		else Color("ff5dff") if tank.get("deflects", false) else Color("bfe4ff")
-	shields[id].material_override.set_shader_parameter("color", color)
-	shields[id].material_override.set_shader_parameter("thick", tank.get("laserproof", false) or tank.shieldMax >= 200)
-	shields[id].material_override.set_shader_parameter("strength", tank.shield / maxf(1.0, tank.shieldMax))
+	shields[id].visible = shielding.show_on(shields[id].material_override, tank)
 
 
 func _show_flying() -> void:
