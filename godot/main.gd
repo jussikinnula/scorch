@@ -107,6 +107,9 @@ func _ready() -> void:
 		Settings.values.depth = options.field == "depth"
 	if Settings.QUALITIES.has(options.quality):
 		Settings.values.quality = options.quality
+	elif options.picture != "" or options.frames != "":
+		# What is compared with another picture or time is not to change by itself
+		Settings.values.quality = "high"
 	_look_at_field()
 	# The engine has Enter and the space bar for this, but no button of a controller
 	for each in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:
@@ -412,6 +415,7 @@ func _connect() -> void:
 
 func _process(delta: float) -> void:
 	_look_at_field()
+	_judge_graphics()
 	if native:
 		_play(delta)
 		return
@@ -430,6 +434,20 @@ func _process(delta: float) -> void:
 	board.tell(room, code, options.page, options.watch != "", result if field.is_quiet() else {}, _seconds())
 	if not room.is_empty():
 		field.sounds.play_music(_track())
+
+
+## Tells Auto of the settings how fast this computer draws the field. A window that is not used may be drawn seldom, and
+## without a screen nothing is drawn.
+func _judge_graphics() -> void:
+	if Settings.values.quality != "auto" or DisplayServer.get_name() == "headless":
+		return
+	if not field.is_visible_in_tree() or (field is DepthField and field.resting) or not get_window().has_focus():
+		Settings.auto.pause()
+		return
+	if Settings.auto.last < 0.0:
+		Settings.auto.know_screen(DisplayServer.screen_get_refresh_rate(get_window().current_screen))
+	if Settings.auto.frame(Time.get_ticks_usec() / 1000.0):
+		print("The graphics are %s now, for this computer draws slowly" % Settings.auto.level)
 
 
 func _play(delta: float) -> void:
