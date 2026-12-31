@@ -103,7 +103,7 @@ func _ready() -> void:
 	add_child(middle)
 	# A click beside the list closes it
 	veil.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	veil.color = Color(0, 0, 0, 0.45)
+	veil.color = Look.cover(Color(0, 0, 0, 0.45))
 	veil.visible = false
 	veil.gui_input.connect(func(event): if event is InputEventMouseButton and event.pressed and sheet_kind != "mission": close())
 	add_child(veil)

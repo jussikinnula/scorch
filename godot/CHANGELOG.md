@@ -4,6 +4,12 @@ What changed in each version of the native game, the newest first, written for p
 
 The version is `config/version` in `project.godot`. The game is a trial that is not released, so the versions tell only what is in `main`. What was made before 0.1.0 is told in the changelog of the web game as work under the hood.
 
+## 0.12.1 – 2026-12-31
+
+### Fixed
+
+- The menus, the shop, the bar of a round and the results are as dark behind their texts as in the web game: what is under them no longer shines through, and the results are easy to read over a bright sky.
+
 ## 0.12.0 – 2026-12-31
 
 ### Changed
