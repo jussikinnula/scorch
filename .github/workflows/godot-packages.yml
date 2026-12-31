@@ -39,15 +39,35 @@ permissions:
   contents: read
 
 jobs:
-  # Godot exports for every system from Linux, and gives the application of the Mac its ad hoc signature there too
+  # Godot exports for every system from Linux, but the shaders of the package for Mac are compiled only on a Mac
   package:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: windows
+            runner: ubuntu-latest
+            godot: Godot_v4.8-stable_linux.x86_64
+            # These are from SHA512-SUMS.txt of the release
+            sha512: 3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b
+            program: Godot_v4.8-stable_linux.x86_64
+            templates: ~/.local/share/godot/export_templates/4.8.stable
+            template: windows_release_x86_64.exe
+            options: Windows
+            made: dist/windows
+          - package: mac
+            runner: macos-latest
+            godot: Godot_v4.8-stable_macos.arm64
+            sha512: 3df1db4f3b3ecfaf9d759166e3129881a3cf88e3c2ad9190cbd6d7831c42826aa13aa468e71d83c27368c6fabd0f5689b6902ce3ce350e60a04ac081ae8991b5
+            program: Godot.app/Contents/MacOS/Godot
+            templates: ~/Library/Application Support/Godot/export_templates/4.8.stable
+            template: macos.zip
+            options: macOS --shaders
+            made: dist/macos/SCORCH.zip
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     env:
-      GODOT: Godot_v4.8-stable_linux.x86_64
       RELEASE: https://github.com/godotengine/godot/releases/download/4.8-stable
-      # From SHA512-SUMS.txt of the release
-      GODOT_SHA512: 3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b
       TEMPLATES_SHA512: 1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307
     steps:
       - uses: actions/checkout@v4
@@ -57,36 +77,35 @@ jobs:
       - run: npm ci
       - name: Get Godot
         run: |
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/godot.zip" "$RELEASE/$GODOT.zip"
-          echo "$GODOT_SHA512  $RUNNER_TEMP/godot.zip" | sha512sum -c
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/godot.zip" "$RELEASE/${{ matrix.godot }}.zip"
+          echo "${{ matrix.sha512 }}  $RUNNER_TEMP/godot.zip" | shasum -a 512 -c
           unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
-      # They come in one file of 1.4 GB for every system there is, of which these are kept
+      # They come in one file of 1.4 GB for every system there is, of which one is kept
       - id: templates
         uses: actions/cache@v4
         with:
-          path: ~/.local/share/godot/export_templates/4.8.stable
-          key: godot-templates-${{ env.TEMPLATES_SHA512 }}
+          path: ${{ matrix.templates }}
+          key: godot-templates-${{ matrix.package }}-${{ env.TEMPLATES_SHA512 }}
       - name: Get the export templates
         if: steps.templates.outputs.cache-hit != 'true'
+        env:
+          TEMPLATES: ${{ matrix.templates }}
         run: |
+          folder="$HOME/${TEMPLATES#\~/}"
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/templates.zip" "$RELEASE/Godot_v4.8-stable_export_templates.tpz"
-          echo "$TEMPLATES_SHA512  $RUNNER_TEMP/templates.zip" | sha512sum -c
-          mkdir -p ~/.local/share/godot/export_templates/4.8.stable
-          unzip -q -j "$RUNNER_TEMP/templates.zip" \
-            templates/version.txt templates/macos.zip templates/windows_release_x86_64.exe \
-            -d ~/.local/share/godot/export_templates/4.8.stable
+          echo "$TEMPLATES_SHA512  $RUNNER_TEMP/templates.zip" | shasum -a 512 -c
+          mkdir -p "$folder"
+          unzip -q -j "$RUNNER_TEMP/templates.zip" templates/version.txt "templates/${{ matrix.template }}" -d "$folder"
           rm "$RUNNER_TEMP/templates.zip"
-      - run: node tools/godot/package.mjs "$RUNNER_TEMP/godot/$GODOT"
+      # Not every Xcode has it from the start
+      - name: Get the compiler of Metal
+        if: matrix.package == 'mac'
+        run: xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
+      - run: node tools/godot/package.mjs "$RUNNER_TEMP/godot/${{ matrix.program }}" ${{ matrix.options }}
       - uses: actions/upload-artifact@v4
         with:
-          name: SCORCH-Godot-windows
-          path: dist/windows
-          if-no-files-found: error
-          retention-days: 7
-      - uses: actions/upload-artifact@v4
-        with:
-          name: SCORCH-Godot-mac
-          path: dist/macos/SCORCH.zip
+          name: SCORCH-Godot-${{ matrix.package }}
+          path: ${{ matrix.made }}
           if-no-files-found: error
           retention-days: 7
 

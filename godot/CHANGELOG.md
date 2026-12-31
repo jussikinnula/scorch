@@ -4,11 +4,12 @@ What changed in each version of the native game, the newest first, written for p
 
 The version is `config/version` in `project.godot`. The game is a trial that is not released, so the versions tell only what is in `main`. What was made before 0.1.0 is told in the changelog of the web game as work under the hood.
 
-## 0.3.1 – 2026-12-31
+## 0.4.0 – 2026-12-31
 
 ### Changed
 
-- The first start on a Mac shows the menu two to three seconds sooner.
+- The first start on a Mac with Apple silicon shows the menu almost at once, and is ready some six seconds sooner.
+- A Mac with Apple silicon needs macOS 14 or newer. One with an Intel processor needs macOS 10.15, as before.
 
 ## 0.3.0 – 2026-12-31
 
