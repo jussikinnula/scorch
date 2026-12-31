@@ -1,6 +1,6 @@
 # SCORCH in Godot: the native game, a trial
 
-The trial of a native game for Windows and Mac in Godot 4.8. Godot was chosen for it over Unreal ([issue 529](https://github.com/jussikinnula/scorch/issues/529)), but the game is not ready: nothing builds or deploys it, and it is run from the repository. The game that is released is the web game and its application (`desktop`). This one has a version of its own, `config/version` in `project.godot`, and what changed in each is in [CHANGELOG.md](CHANGELOG.md). It has two sides:
+The trial of a native game for Windows and Mac in Godot 4.8. Godot was chosen for it over Unreal ([issue 529](https://github.com/jussikinnula/scorch/issues/529)), but the game is not ready: nothing releases it, and it is run from the repository or from a package that is made to be tried. The game that is released is the web game and its application (`desktop`). This one has a version of its own, `config/version` in `project.godot`, and what changed in each is in [CHANGELOG.md](CHANGELOG.md). It has two sides:
 
 - **A game of its own**, against computers without a server, online, or as the big screen of a hotseat game: the menu, a single player game against computers, the shop, the results, and the settings of the sound and the screen.
 - **A screen of the usual server**, which only shows what the server tells ([the protocol](../docs/PROTOCOL.md)). The players join with their phones or browsers as always.
@@ -85,12 +85,14 @@ In the repository the game uses QuickJS if it is in `dist/quickjs`, and otherwis
 ### Packages
 
 ```
-node godot/rules.mjs
-godot --headless --path godot --export-release Windows     # dist/windows
-godot --headless --path godot --export-release macOS       # dist/macos/SCORCH.zip
+node tools/godot/package.mjs <the Godot binary>            # dist/windows and dist/macos/SCORCH.zip
+node tools/godot/package.mjs <the Godot binary> macOS      # one of them
+node tools/godot/try.mjs <the program in the package>      # a game begins in it, without a window
 ```
 
-They need the folders `dist/windows` and `dist/macos`, the export templates of Godot 4.8 (`windows_release_x86_64.exe` and `macos.zip`), and in `dist/quickjs` the programs `qjs-windows-x86_64.exe`, `qjs-darwin-arm64` and `qjs-darwin-x86_64` of [QuickJS-ng 0.19.0](https://github.com/quickjs-ng/quickjs/releases/tag/v0.19.0). `addons/beside` puts them, the rules, the music, the fonts and the picture of the menu into the package.
+They need the export templates of Godot 4.8 (`windows_release_x86_64.exe` and `macos.zip`). The programs of [QuickJS-ng 0.19.0](https://github.com/quickjs-ng/quickjs/releases/tag/v0.19.0) are fetched to `dist/quickjs` when they are not there, and their checksums are looked at each time. `addons/beside` puts them, the rules, the music, the fonts and the picture of the menu into the package.
+
+The workflow [Godot packages](../.github/workflows/godot-packages.yml) makes both by the same tools, from any branch by hand (`gh workflow run godot-packages.yml --ref <branch>`), and by itself for a pull request that changes how they are made. They are in the artifacts of the run for a week. It starts them on Windows and on both kinds of Macs, where a game has to begin by the rules of the package. It signs nothing with a certificate and releases nothing.
 
 - **Windows**: the exported program was copied to another folder and started with no Node on its path. It played with the rules and the QuickJS of the package.
 - **macOS**: exported as a ZIP with an app for both kinds of processors, on Windows and on a Mac. It was run on a Mac on 2026-12-30 (Apple M5 Max, macOS 27.3): a single player game was begun by the rules and the QuickJS of the package. On an Intel processor it has not been run. It has an ad hoc signature, which Godot makes itself (`codesign/codesign=1` in the preset): without it that of the engine is left in the app and does not fit it. It is not notarised, so macOS rejects a copy that was downloaded until the player allows it.
