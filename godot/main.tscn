@@ -18,6 +18,8 @@ layer = 2
 [node name="Status" type="Label" parent="Over"]
 offset_left = 24.0
 offset_top = 16.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 8
 theme_override_font_sizes/font_size = 24
 
 [node name="Board" type="Control" parent="Over"]

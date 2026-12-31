@@ -1,7 +1,8 @@
 extends SceneTree
 ## Checks in a finished picture of the flat field and of the one with depth that the name of each player is in the colour of
 ## its tank, and that fire is orange: what makes the colours of the land soft would turn both nearly white. And that no line
-## goes across a sky with an aurora. It needs a graphics card. Run with: godot --path godot --script colours_test.gd
+## goes across a sky with an aurora, and that the wind is read on a white cloud. It needs a graphics card. Run with:
+## godot --path godot --script colours_test.gd
 
 var checked := 0
 var failed := 0
@@ -25,6 +26,7 @@ func _run() -> void:
 	await _sky(Field.new(), "flat")
 	await _sky(DepthField.new(), "with depth")
 	await _cover()
+	await _text()
 	print("%d checked, %d failed" % [checked, failed])
 	quit(1 if failed > 0 else 0)
 
@@ -62,6 +64,32 @@ func _sky(field: Field, kind: String) -> void:
 			most = step
 			where = y
 	_check(most < 0.012, "%s: no line goes across a sky with an aurora, the largest step is %.3f at %d" % [kind, most, where])
+	view.queue_free()
+	await process_frame
+
+
+## The round and the wind are told on the sky: on a white cloud they are read by their dark edge.
+func _text() -> void:
+	var view := SubViewport.new()
+	view.use_hdr_2d = true
+	view.size = Vector2i(200, 100)
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var white := ColorRect.new()
+	white.size = view.size
+	view.add_child(white)
+	var main: Node = load("res://main.tscn").instantiate()
+	var status: Label = main.get_node("Over/Status").duplicate()
+	main.queue_free()
+	status.text = "HHHH"
+	status.position = Vector2(20, 20)
+	view.add_child(status)
+	root.add_child(view)
+	for i in 3:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var image := Look.seen(view)
+	var dark := _part(image, Rect2i(0, 0, 200, 100)).filter(func(color): return color.r < 0.4).size()
+	_check(dark > 150, "a white text on white has a dark edge, of %d pixels" % dark)
 	view.queue_free()
 	await process_frame
 
