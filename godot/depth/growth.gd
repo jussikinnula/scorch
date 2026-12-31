@@ -1,8 +1,8 @@
 class_name Growth
 extends Node3D
 ## Trees and stones on the slopes that come down to the viewer. They are only seen, and are not those of the game (trees.gd):
-## nothing hits them. None of them stands before the sky, the tanks or a crater, so that they hide nothing of what is
-## played on, and one whose ground is dug away goes with it.
+## no shot stops at them. None of them stands before the sky, the tanks or a crater, so that they hide nothing of what is
+## played on. An explosion throws them away, nukes and Napalm light them, and one whose ground is dug away goes with it.
 
 const PIXEL := 0.01
 ## How near to the plane of play they stand, and how far from it: further off they would be under the picture.
@@ -16,6 +16,12 @@ const STONES := 70
 ## One stays, and goes down with the ground, when that sinks no more than this at once. A slope sinks a little far around
 ## a crater.
 const HOLDS := 14.0
+## So far to the sides of its crater an explosion throws what goes with the ground.
+const THROWS := 60.0
+## Napalm lights what is this near to the plane of play.
+const LIT := 70.0
+## So many flames burn at once at most.
+const FLAMES := 32
 ## No tree stands where the ground goes more than this up or down for each pixel to a side.
 const STEEPEST := 1.5
 
@@ -27,12 +33,20 @@ var groups: Array[MultiMeshInstance3D] = []
 ## The shade at the foot of each, in the order of all.
 var feet: MultiMeshInstance3D
 var falls := false
+## The explosion that was last heard, and how long ago: what goes with its crater is thrown by it.
+var heard := {"at": Vector2.ZERO, "radius": 0.0, "ago": INF}
+## A flame for each that burns, made by the field.
+var make_flame: Callable
+var flames: Array[MeshInstance3D] = []
 
 
 func start(body: Body, terrain: Terrain, scenery: Dictionary, field_size: Vector2, field_eye: Vector3, rock: Color, noise: Texture2D) -> void:
 	size = field_size
 	eye = field_eye
 	all.clear()
+	heard.ago = INF
+	for each in flames:
+		each.visible = false
 	for each in groups:
 		each.material_override = null
 		each.queue_free()
@@ -76,6 +90,9 @@ func _stand(body: Body, terrain: Terrain, one: Dictionary, steepest: float) -> v
 		return
 	one.y = ground_at(body, one.at)
 	one.gone = false
+	one.thrown = {}
+	one.fire = -1.0
+	one.charred = false
 	one.falls = 0.0
 	var side := (ground_at(body, one.at + Vector2(4, 0)) - ground_at(body, one.at - Vector2(4, 0))) / 8.0
 	var down := (ground_at(body, one.at + Vector2(0, 8)) - ground_at(body, one.at - Vector2(0, 8))) / 16.0
@@ -133,8 +150,87 @@ func settle(body: Body, terrain: Terrain) -> void:
 			one.gone = true
 		one.y = maxf(y, one.y)
 		one.gone = one.gone or hides(one, terrain)
+		if one.gone and heard.ago < 2.0 and absf(one.at.x - heard.at.x) < heard.radius + THROWS:
+			_throw(one)
 	falls = sinks
 	show_all(0.0)
+
+
+func _throw(one: Dictionary) -> void:
+	var away := Vector3(one.at.x - heard.at.x, 0.0, one.at.y).normalized()
+	var strong := 0.6 + 0.8 * Land.chance(roundi(one.at.x), roundi(one.at.y), 1, 9)
+	one.gone = true
+	one.fire = -1.0
+	one.thrown = {"age": 0.0, "from": one.get("shown", one.y), "speed": Vector3(away.x * 70.0, 120.0, away.z * 40.0) * strong, "axis": away.cross(Vector3.UP), "spin": -4.0 * strong}
+
+
+## By the same rules as the trees of the game (Trees.explode), but as far as they are in front of the plane of play as well.
+func explode(at: Vector2, radius: float, weapon: String, kind: String) -> void:
+	if not kind in Trees.BREAKS and weapon != "plasma-blast":
+		return
+	heard = {"at": at, "radius": radius, "ago": 0.0}
+	for one in all:
+		if one.gone:
+			continue
+		var far := Vector3(at.x, at.y, 0.0).distance_to(Vector3(one.at.x, one.y - one.high / 2.0, one.at.y))
+		if far < radius + 2.0:
+			_throw(one)
+		elif weapon in ["baby-nuke", "nuke"] and far < 1.8 * radius + 20.0:
+			_light(one)
+
+
+func burn(x: int, depths: Array) -> void:
+	for one in all:
+		var i := roundi(one.at.x) - x
+		if one.at.y < LIT and i >= 0 and i < depths.size() and depths[i] > 0:
+			_light(one)
+
+
+func _light(one: Dictionary) -> void:
+	if not one.gone and not one.charred and one.fire < 0.0 and not one.tree.is_empty():
+		one.fire = 0.0
+
+
+## What flies and what burns, a frame further.
+func go_on(delta: float) -> void:
+	heard.ago += delta
+	var burning := 0
+	for one in all:
+		if not one.thrown.is_empty():
+			var fly: Dictionary = one.thrown
+			fly.age += delta
+			if fly.age > Trees.FLIES:
+				one.thrown = {}
+				groups[one.of].multimesh.set_instance_transform(one.index, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+				continue
+			var way: Vector3 = fly.speed * fly.age - Vector3(0, Trees.FALLS * fly.age * fly.age / 2.0, 0)
+			var turned := Basis(fly.axis.normalized(), fly.spin * fly.age) if fly.axis.length() > 0.1 else Basis.IDENTITY
+			var left := 1.0 - smoothstep(Trees.FLIES * 0.6, Trees.FLIES, fly.age)
+			groups[one.of].multimesh.set_instance_transform(one.index,
+				Transform3D(turned * one.basis * left, (Vector3(one.at.x, size.y - fly.from, one.at.y) + way) * PIXEL))
+		elif one.fire >= 0.0 and not one.gone:
+			one.fire += delta
+			one.charred = one.fire > Fires.TREE.out
+			groups[one.of].multimesh.set_instance_custom_data(one.index, Color(Trees.burnt(one), 0, 0))
+			var strong := Fires.level(one.fire, Fires.TREE)
+			if one.charred:
+				one.fire = -1.0
+			elif strong > 0.0 and burning < FLAMES and make_flame.is_valid():
+				_show_flame(burning, one, strong)
+				burning += 1
+	for i in range(burning, flames.size()):
+		flames[i].visible = false
+
+
+func _show_flame(i: int, one: Dictionary, strong: float) -> void:
+	if i >= flames.size():
+		flames.append(make_flame.call())
+		add_child(flames[-1])
+	var tall: float = (Fires.TREE.high * one.size + one.high * 0.5) * strong
+	flames[i].visible = true
+	flames[i].position = Vector3(one.at.x, size.y - one.shown + one.high * 0.3 + tall / 2.0, one.at.y + 3.0) * PIXEL
+	flames[i].scale = Vector3(one.half * 2.6 * sqrt(strong) * PIXEL, tall * PIXEL, 1.0)
+	DepthField._tell_flame(flames[i], one.index * 37 % 1000)
 
 
 ## While dirt falls, and once more when it lies still.
@@ -151,7 +247,8 @@ func show_all(down: float) -> void:
 		var paint: MultiMesh = groups[one.of].multimesh
 		if one.gone:
 			feet.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
-			paint.set_instance_transform(one.index, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+			if one.thrown.is_empty():
+				paint.set_instance_transform(one.index, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 			continue
 		one.shown = one.y - maxf(0.0, one.falls - down)
 		var there := Vector3(one.at.x, size.y - one.shown, one.at.y) * PIXEL
@@ -164,6 +261,8 @@ func show_trees(shown: bool) -> void:
 		each.visible = shown or each.get_meta("stones")
 	if feet != null:
 		feet.visible = shown
+	for each in flames:
+		each.visible = each.visible and shown
 
 
 ## All of a shape are drawn at once.
@@ -189,6 +288,7 @@ func _gather(rock: Color, noise: Texture2D) -> void:
 		drawn.multimesh = MultiMesh.new()
 		drawn.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		drawn.multimesh.use_colors = true
+		drawn.multimesh.use_custom_data = true
 		drawn.multimesh.mesh = _stone(int(key.get_slice(" ", 1))) if stones else Plants.mesh_of(of[key][0].tree)
 		drawn.multimesh.instance_count = of[key].size()
 		drawn.set_meta("stones", stones)
@@ -200,6 +300,7 @@ func _gather(rock: Color, noise: Texture2D) -> void:
 			one.basis = Basis(Vector3.UP, one.turn if stones or one.tree.kind != "palm" else 0.0).scaled(Vector3.ONE * one.size)
 			var tint := Color(one.tint, one.tint, one.tint)
 			drawn.multimesh.set_instance_color(i, (rock * tint if stones else tint))
+			drawn.multimesh.set_instance_custom_data(i, Color(0, 0, 0, 0))
 		if stones:
 			var paint := ShaderMaterial.new()
 			paint.shader = load("res://depth/stone.gdshader")

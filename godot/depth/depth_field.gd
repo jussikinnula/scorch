@@ -290,6 +290,7 @@ func start(field: Dictionary) -> void:
 	var ground: Array = ground_of(field.get("scenery", {}))
 	if growth == null:
 		growth = Growth.new()
+		growth.make_flame = _flame
 		space.add_child(growth)
 	growth.start(body, terrain, field.get("scenery", {}), size, _eye(), Color(ground[0]).lerp(Color(ground[1]), 0.3), noise)
 	pane.mesh.size = (size + Vector2(BESIDES, OVER) * 2) * PIXEL
@@ -435,6 +436,7 @@ func change(changes: Array, now: Array, parachutes: Array) -> void:
 
 func _blast(at: Vector2, radius: float, weapon: String, part: int, last: bool) -> void:
 	super._blast(at, radius, weapon, part, last)
+	growth.explode(at, radius, weapon, sounds.weapons.get(weapon, {}).get("kind", "blast"))
 	var flat: Node2D = blasts.get_child(-1)
 	if not flat.burning:
 		return
@@ -443,6 +445,11 @@ func _blast(at: Vector2, radius: float, weapon: String, part: int, last: bool) -
 	space.add_child(blast)
 	if not flat.dusty:
 		crater = Vector4(at.x, at.y, radius, 1.0)
+
+
+func burn(id: int, x: int, depths: Array, weapon: String) -> void:
+	super.burn(id, x, depths, weapon)
+	growth.burn(x, depths)
 
 
 func _process(delta: float) -> void:
@@ -460,6 +467,7 @@ func _process(delta: float) -> void:
 	_shade()
 	_show_tanks()
 	_show_plants()
+	growth.go_on(delta)
 	growth.show_trees(Settings.values.trees)
 	growth.follow(FALL_GRAVITY / 2.0 * falling_for * falling_for if falling_for >= 0.0 else INF)
 	_show_scraps()
