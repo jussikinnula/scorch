@@ -118,7 +118,8 @@ func _land(behind: float, width: int, height: int) -> PackedFloat32Array:
 		var reach := ceili(-behind * 0.45)
 		var lower := land.duplicate()
 		for x in width:
-			for dx in range(-reach, reach + 1, 3):
+			# Half of it here and half by what is worn below, so that the slope begins at the edge of a cliff
+			for dx in range(-reach / 2, reach / 2 + 1, 2):
 				lower[x] = maxf(lower[x], land[clampi(x + dx, 0, width - 1)])
 			lower[x] = minf(lower[x] + behind * behind * CURVE_IN_FRONT - behind * (0.10 + 0.10 * noise.get_noise_2d(x * 2.5, behind)), height)
 		# The ledge of a tank has upright sides, which would stand there as ragged walls
