@@ -53,6 +53,8 @@ var body: Body
 ## By the id of the player its tank, and by that of the shot its shape.
 var models := {}
 var bodies := {}
+## The halves of the cases of the MIRVs that have opened.
+var cases: Array[Node3D] = []
 ## The trees, what flies from them, what flew from the tanks that blew up, and the panes of the flames behind the wrecks.
 var plants: Array[MeshInstance3D] = []
 ## What grows on the slopes in front of the plane of play.
@@ -416,6 +418,7 @@ func _warm() -> void:
 		warm.add_child(each)
 	Tanks.snow_on(warm.get_child(2), 0.5)
 	warm.add_child(_flame())
+	warm.add_child(Shots.make("missile"))
 	space.add_child(warm)
 	warm.position = place(Vector2(6, 6))
 	warm.scale = Vector3.ONE * 0.01
@@ -751,18 +754,28 @@ func _show_flying() -> void:
 			bodies.erase(id)
 	for id in shots:
 		var shot: Dictionary = shots[id]
-		var shape := projectiles.shape_of(id, shot)
 		var warhead: bool = projectiles.flights.get(id, {}).get("warhead", false)
-		if bodies.has(id) and bodies[id].get_meta("warhead") != warhead:
+		var name_of := Shots.name_of(shot.weapon, shot.part, warhead)
+		if bodies.has(id) and bodies[id].get_meta("name") != name_of:
 			bodies[id].queue_free()
 			bodies.erase(id)
 		if not bodies.has(id):
-			bodies[id] = Models.shot(shot.weapon, shape, warhead)
-			bodies[id].set_meta("warhead", warhead)
+			bodies[id] = Shots.make(name_of, projectiles.shape_of(id, shot).get("light"), projectiles.glow)
 			space.add_child(bodies[id])
-		bodies[id].visible = bomb_icon == "big" and not shape.is_empty()
-		bodies[id].position = place(shot_at(shot))
-		bodies[id].rotation.z = -projectiles.heading(id)
+		var now := projectiles.place_of(id, shot)
+		bodies[id].visible = not now.is_empty()
+		if bodies[id].visible:
+			bodies[id].position = place(now.at)
+			Shots.turn(bodies[id], now.angle, now.size, time)
+	var halves := projectiles.falling_cases()
+	while cases.size() < halves.size():
+		cases.append(Shots.make("case"))
+		space.add_child(cases[-1])
+	for i in cases.size():
+		cases[i].visible = i < halves.size()
+		if cases[i].visible:
+			cases[i].position = place(halves[i].at)
+			Shots.turn(cases[i], halves[i].angle, Projectiles.SIZE * maxf(0.01, halves[i].left), time)
 
 
 ## What is written and drawn over the picture is in the plane of play, and so at the same pixels as in the flat field.
@@ -772,7 +785,7 @@ func _draw() -> void:
 	for each in trails:
 		var old: float = each.age / TRAIL_TIME
 		draw_circle(each.at + Vector2(0, -5.0 * old), 0.8 + 3.0 * old, Color(0.75, 0.68, 0.66, 0.13 * (1.0 - old)), true, -1.0, true)
-	projectiles.draw_fire(self)
+	projectiles.draw_fire(self, false)
 	for tank in tanks:
 		var id := int(tank.id)
 		var parachute: bool = falls.get(id, {}).has("parachute")

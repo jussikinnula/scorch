@@ -61,13 +61,16 @@ The camera looks straight at the plane of play, and its picture is cut from besi
 - **The fire** is that of the flat field, cut by the dirt it is in. Sparks and stones are particles.
 - **Shadows**: the sun casts those of the land and the tanks. Those of the shots and of the smoke are worked out in `dirt.gdshader`, for the smoke is a pane whose shader makes the ball: they lie on the ground under what casts them, wider and fainter the higher it is, and they darken the tanks too.
 - **The tanks** (`tanks.gd`) are made by code after real ones: a T-34/85, a Tiger I (heavy), a Puma (car), an Sd.Kfz. 251 (half-track), the turret of a Panther on concrete (bunker) and an anti-aircraft tank on the hull of a Panzer IV (triple). The hovercraft is of our own. They are in dull paint with darker patches, and a band on the turret and the name have the colour of the player. They are as wide as in the game, and the gun turns around the same point and is as long.
-- **The shots** (`models.gd`) are made by code too: nothing was downloaded.
+- **The shots** (`shots.gd`, `shot.gdshader`) are made by code too: nothing was downloaded. Each is the shape that it has in the web game (`client/projectileShapes.ts`), with the same measures and colours, made round: the frog of the Leap Frog, the skull of the Death's Head, the drills, the spiral of the rollers. So have the warheads, the bombs of a Funky Bomb and the two halves of the case of a MIRV. Where they are and how large is asked of the flat field (`place_of` in `projectiles.gd`). In one thing they differ from it: what has an upper side, as the frog, rolls over at the top of its way and does not fly on its back to the left. The first shot of a kind takes up to about 10 ms to make (on an Apple M5 Max that had other work), and it is kept.
 
-The tests, from the root of the repository. The CI runs the first two, and has no graphics card for the others:
+![Each shot in the flat field, and under it with depth, from a window of 3840×2160](pictures/shots.jpg)
+
+The tests, from the root of the repository. The CI runs the first three, and has no graphics card for the others:
 
 ```
 godot --headless --path godot --script depth/body_test.gd
 godot --headless --path godot --script depth/growth_test.gd
+godot --headless --path godot --script depth/shots_test.gd                # each weapon has its model
 godot --path godot --script depth/plane_test.gd --resolution 1280x720     # needs a graphics card
 godot --path godot --script depth/clouds_test.gd                          # and so does this
 godot --path godot --script depth/burnt_test.gd                           # and this: what Napalm has burnt, on slopes and walls
@@ -124,7 +127,7 @@ The pictures are from before the slopes in front.
 - **How it is to aim in it** has been looked at in pictures of played rounds, but only people who play it can tell.
 - **After a digger or a sandhog** the ground that has fallen in is ragged in the plane of play, and so there are still some spikes at the edge of the slope.
 - **A tank under the ground** is not seen, only its name and its energy.
-- **Only the Nukes have a shape of their own.** Other shots are a plain rocket or a ball. Napalm, beams, parachutes, traces and the weather are the flat ones, drawn over the picture.
+- **What is still flat**: Napalm on the ground, the flames of the shots, beams, parachutes, traces and the weather are the flat ones, drawn over the picture.
 - **Dirt that is poured, balls of dirt and tunnels** have been looked at in pictures of a field that was dug on purpose, and look right there. A tunnel is as deep as the land is, and dark.
 - **Under the Cavern sky** a fire deep in the cavern lights the ceiling and the slopes from behind, with no shadows, and the mushrooms shine a little.
 - **When a tank blows up** a frame took 14 to 20 ms, also when five did at once (one run of each at 1280×720, on the computer above). Five burning wrecks and their smoke took 0.2 to 0.3 ms more of the graphics chip than the same round without them, which took 2.0 ms.
