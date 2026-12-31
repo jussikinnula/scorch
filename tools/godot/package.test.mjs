@@ -13,6 +13,14 @@ describe("the package of the native game for Mac", () => {
     expect(readFileSync(".github/workflows/godot-packages.yml", "utf8")).toContain("options: macOS --shaders");
   });
 
+  it("gives the materials that the game makes in code to the engine, which finds only those in files", () => {
+    const script = readFileSync("tools/godot/package.mjs", "utf8");
+    const found = script.indexOf('new URL("materials.gd"');
+    expect(found).toBeGreaterThan(0);
+    expect(script.indexOf('"--export-release", "macOS"')).toBeGreaterThan(found);
+    expect(presets).not.toContain("baked");
+  });
+
   it("asks the engine to compile the shaders when they are needed, for a faster first start", () => {
     const added = presets.match(/^application\/additional_plist_content="(.*)"$/m)[1];
     expect(added).toBe(

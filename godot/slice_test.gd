@@ -61,7 +61,10 @@ func _play() -> void:
 	_check(_tells(waits), "it tells why the first start takes long")
 	await _until(func(): return main.field.visible, "the field is warmed up", 10)
 	_check(_tells(waits), "which it still tells then, whether the rules are ready or not")
+	_check(main.field.resting, "what is on it is made ready before it is drawn")
 	await _until(func(): return main.menu.waits == "", "the field is ready", 10)
+	_check(not main.field.resting, "and is drawn when the menu no longer tells of the wait")
+	_check(ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d") == root.msaa_3d, "the engine makes it ready with the smoothing it is drawn with")
 	await _until(func(): return not main.menu.hello.is_empty(), "the rules have started", 10)
 	# The menu was made anew, and its buttons have their places only when it has been laid out
 	await _wait(0.1)

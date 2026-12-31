@@ -67,6 +67,8 @@ var time := 0.0
 ## For how many frames more there are lamps too weak to be seen, so that their shadows are ready before the first fire.
 var warming := 0
 var warm: Node3D
+## Whether nothing in 3D is drawn though all of it is there, see rest.
+var resting := false
 
 
 func _ready() -> void:
@@ -124,6 +126,8 @@ func _smooth() -> void:
 	if "smooth" in without:
 		return
 	get_viewport().msaa_3d = given.smooth
+	# The engine makes ready what it draws with by what the project tells, and not by the viewport
+	ProjectSettings.set_setting("rendering/anti_aliasing/quality/msaa_3d", given.smooth)
 	# The edges of the dirt are found by its shader, where only this smooths them
 	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA
 
@@ -145,6 +149,18 @@ func _look_as(now: String) -> void:
 func _show_space() -> void:
 	space.visible = visible
 	get_viewport().disable_3d = not visible
+
+
+## While it rests, the engine makes ready on threads of its own what it needs to draw all that is there, and the picture goes
+## on. What is drawn before that is ready is waited for instead, in one long frame.
+func rest(now: bool) -> void:
+	resting = now
+	camera.cull_mask = 0 if now else 0xFFFFF
+	for light in [sunlight] + lamps:
+		light.shadow_caster_mask = 0 if now else 0xFFFFFFFF
+	# What is seen only for a moment may be gone by now
+	if not now and terrain != null:
+		_warm()
 
 
 func _exit_tree() -> void:

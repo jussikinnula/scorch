@@ -364,9 +364,20 @@ func _warm_up() -> void:
 		_warmed_up()
 		return
 	Tanks.prepare()
-	field.visible = true
-	field.start({"width": 1280, "height": 720, "wind": 0, "terrain": range(1280).map(func(_x): return [500, 720]),
+	var warmed: DepthField = field
+	warmed.visible = true
+	warmed.rest(true)
+	var began := Time.get_ticks_msec()
+	warmed.start({"width": 1280, "height": 720, "wind": 0, "terrain": range(1280).map(func(_x): return [500, 720]),
 		"tanks": [{"id": 0, "x": 640, "y": 500, "angle": 60, "energy": 100, "shield": 100, "shieldMax": 100}]})
+	for i in 3:
+		await get_tree().process_frame
+	# The engine does not tell when its threads are done. A computer that was slow until now gets more time for them, and a
+	# game that begins meanwhile does not wait
+	var until := 2 * Time.get_ticks_msec() - began
+	while Time.get_ticks_msec() < until and room.is_empty() and field == warmed:
+		await get_tree().process_frame
+	warmed.rest(false)
 	for i in 4:
 		await get_tree().process_frame
 	Settings.keep_this("drawn", _version())
