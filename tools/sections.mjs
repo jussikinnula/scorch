@@ -74,7 +74,8 @@ const CHECKED = {
   ],
   backend: ["server/", "shared/", "test/", "render.yaml"],
   // The files that tests of the web game write for the one in Godot are in godot/ and in client/fixtures
-  godot: [...PARTS.godot, "client/fixtures/", "client/components/fixtures/", "client/godotControls.test.ts"],
+  // Its online and hotseat games are tested on the real backend.
+  godot: [...PARTS.godot, "server/", "client/fixtures/", "client/components/fixtures/", "client/godotControls.test.ts"],
   site: PUBLISHED
 };
 

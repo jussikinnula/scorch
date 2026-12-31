@@ -80,11 +80,17 @@ jobs:
       # The frontend is tested against the real backend too
       - run: npm test -- server/ shared/ client/integration/
 
-  # The game itself is tested by hand (godot/README.md): here are its rules, and the files that it shares with the web game
+  # The rules of the native game, the files that it shares with the web game, and the game itself without a window. What
+  # needs a graphics card is tested by hand (godot/README.md)
   godot:
     needs: changes
     if: needs.changes.outputs.godot == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GODOT: Godot_v4.8-stable_linux.x86_64
+      # From SHA512-SUMS.txt of the release
+      GODOT_SHA512: 3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -93,6 +99,12 @@ jobs:
       - run: npm ci
       - run: node godot/rules.mjs
       - run: npm test -- odot nativeRules Fixtures
+      - name: Get Godot
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/godot.zip" "https://github.com/godotengine/godot/releases/download/4.8-stable/$GODOT.zip"
+          echo "$GODOT_SHA512  $RUNNER_TEMP/godot.zip" | sha512sum -c
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+      - run: node godot/all_test.mjs "$RUNNER_TEMP/godot/$GODOT"
 
   # The site is a package of its own (site/): its types, and the whole site as it is published, the web game with it
   site:
