@@ -69,6 +69,7 @@ func _init() -> void:
 		low = low and body.slices[i].columns[aside + 300][0] >= int(front.columns[300][0] - Body.STEP + Body.STEEP * Body.DEEP[i])
 	_check(low, "nothing stands high behind a crater")
 	_check(body.slices[-1].columns[aside + 1000][0] == far_off, "the ground far from it stays")
+	_test_ledge()
 	_test_overhang()
 	_test_liquid()
 	_test_tunnel()
@@ -163,6 +164,23 @@ func _test_liquid() -> void:
 	_check(front._ground_at(640) < 400, "the crater is filled")
 	_check(over == 0, "liquid dirt stands no higher behind than where it is played on, but in %d places" % over)
 	_check(hollow == 0, "and it fills the crater in front too, but for %d places" % hollow)
+
+
+## The ledge of a tank on a slope has upright sides in the plane of play. In front of it the ground slopes, or ragged walls
+## would stand there.
+func _test_ledge() -> void:
+	var front := Terrain.new()
+	front.height = 720
+	for x in 1280:
+		front.columns.append(PackedInt32Array([300 + x / 4 if x < 600 or x > 640 else 400, 720]))
+		front.burnt.append(PackedInt32Array())
+	var body := Body.new(front, 5)
+	_check(absi(front._ground_at(600) - front._ground_at(599)) > 40, "the ledge has an upright side")
+	for i in Body.IN_FRONT:
+		var steepest := 0
+		for x in range(500, 740):
+			steepest = maxi(steepest, absi(body.slices[i]._ground_at(Body.BESIDE + x) - body.slices[i]._ground_at(Body.BESIDE + x - 1)))
+		_check(steepest <= 24, "the ground slopes %d in front of a ledge, by %d at most" % [Body.DEEP[i], steepest])
 
 
 func _check(right: bool, what: String) -> void:

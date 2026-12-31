@@ -30,12 +30,13 @@ float aurora_noise(float x, int seed) {
 
 // Added to a sky, at a place of it in parts of the field
 vec3 aurora_at(vec2 p) {
-	vec3 seen = vec3(0.0);
-	if (aurora_bands == 0) return seen;
+	if (aurora_bands == 0) return vec3(0.0);
 	float t = TIME + aurora_from;
-	seen += aurora_haze * mix(0.03, 0.16, clamp(p.y, 0.0, 1.0));
+	// It glows a little over the whole sky, down to the land: only the bands fade out over it
+	vec3 haze = aurora_haze * mix(0.03, 0.16, clamp(p.y, 0.0, 1.0));
+	vec3 seen = vec3(0.0);
 	float y = p.y / AURORA_DEPTH;
-	if (y > 1.0) return seen;
+	if (y > 1.0) return haze;
 	float x = p.x;
 	for (int i = 0; i < aurora_bands; i++) {
 		vec4 shape = aurora_shapes[i];
@@ -59,5 +60,5 @@ vec3 aurora_at(vec2 p) {
 		vec2 strip = vec2((clamp(up, 0.0, 1.0) * 63.0 + 0.5) / 64.0, (float(i) + 0.5) / float(aurora_bands));
 		seen += texture(aurora_strips, strip).rgb * light * fades * 0.8;
 	}
-	return seen * (1.0 - smoothstep(0.75, 1.0, y));
+	return haze + seen * (1.0 - smoothstep(0.75, 1.0, y));
 }
