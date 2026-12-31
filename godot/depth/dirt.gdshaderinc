@@ -2,14 +2,14 @@
 // other (body.gd), and each is told as a flat field is: the runs of dirt of each column, one in a pixel. Of a run: its top,
 // its bottom, how far it is about to fall, and (in the first row) how high the column was when the round began.
 
-const int LAYERS = 19;
+const int LAYERS = 23;
 uniform sampler2D front : filter_nearest;
 // The slices without the plane of play
 uniform sampler2DArray back : filter_nearest;
 uniform vec2 size = vec2(1280.0, 720.0);
 // Where each layer is, from the viewer inwards, and which of them is the plane of play
 uniform float deep[LAYERS];
-uniform int plane = 4;
+uniform int plane = 8;
 // How many columns more the slices have at each side
 uniform float beside = 0.0;
 // How far the dirt has fallen that is falling
