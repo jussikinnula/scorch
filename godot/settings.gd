@@ -3,6 +3,8 @@ class_name Settings
 ## are those of the web game (client/sound/mixer.ts).
 
 const FILE := "user://settings.cfg"
+## The name of the game until 0.2.3. The engine names the folder of the user by it.
+const OLD_NAME := "SCORCH (Godot experiment)"
 const VOLUMES := {"quiet": ["Quiet", -6.0], "desktop": ["Desktop", 0.0], "tv": ["TV", 10.0], "loud": ["Loud", 15.0]}
 
 ## The flight sounds of the original: none, or a tone that follows how high or how fast a shot is (client/sound/sound.ts).
@@ -20,7 +22,16 @@ static var can_depth := true
 static var keep := true
 
 
+## What was kept under the old name of the game comes along, once: the settings, the presets, what is done of the tutorial.
+static func bring_old(from: String, to: String) -> void:
+	if FileAccess.file_exists(from) and not FileAccess.file_exists(to):
+		DirAccess.copy_absolute(from, to)
+
+
 static func restore() -> void:
+	if keep:
+		var folder := OS.get_user_data_dir()
+		bring_old(folder.get_base_dir().path_join(OLD_NAME).path_join(FILE.get_file()), folder.path_join(FILE.get_file()))
 	var file := ConfigFile.new()
 	if keep and file.load(FILE) == OK:
 		for each in values:

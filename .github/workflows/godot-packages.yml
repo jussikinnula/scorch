@@ -1,9 +1,23 @@
 name: Godot packages
 
 # The packages of the native game in Godot (godot/) for Windows and Mac, to be tried: they are in the artifacts of the
-# run. They are not signed with a certificate, and nothing is released. How they are made is in tools/godot, and the
-# same can be done on a computer at hand.
+# run, and nothing is released. How they are made is in tools/godot, and the same can be done on a computer at hand.
+#
+# Those of main are signed too, with the certificates of the application of the web game (release-desktop.yml), and are
+# in the artifacts whose names end with "signed". Those of a branch are never given the certificates.
 on:
+  # A new version of the game, or another way to make its packages
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/godot-packages.yml
+      - godot/addons/**
+      - godot/export_presets.cfg
+      - godot/project.godot
+      - godot/rules.mjs
+      - tools/godot/**
+
   # Only what decides how a package is made: the game itself is tested by ci.yml, without a package
   pull_request:
     paths:
@@ -14,12 +28,12 @@ on:
       - godot/rules.mjs
       - tools/godot/**
 
-  # By hand from the Actions tab: any branch
+  # By hand from the Actions tab: any branch, or main after a run that failed
   workflow_dispatch:
 
 concurrency:
   group: godot-packages-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -110,3 +124,136 @@ jobs:
           ditto -x -k package/SCORCH.zip application
           codesign --verify --deep --strict application/*.app
           node tools/godot/try.mjs application/*.app/Contents/MacOS/*
+
+  # The certificate is given only to the packages of main that have been tried above. Without a secret the job fails.
+  sign-mac:
+    needs: try
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: actions/download-artifact@v4
+        with:
+          name: SCORCH-Godot-mac
+          path: package
+      - run: ditto -x -k package/SCORCH.zip application
+
+      # A keychain of its own, which codesign may use without asking anybody
+      - name: Prepare the certificate
+        env:
+          CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+        run: |
+          for name in CERTIFICATE CERTIFICATE_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::A secret of the signing is not set ($name): see \"The application for Windows and Mac\" in README.md"
+              exit 1
+            fi
+          done
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(openssl rand -hex 24)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -t 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf '%s' "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+      - run: tools/godot/sign-mac.sh application/SCORCH.app "Developer ID Application"
+
+      # Apple looks the application through, and what it says is fastened to it, so that it opens without a network too
+      - name: Notarise the application
+        env:
+          API_KEY: ${{ secrets.APPLE_API_KEY }}
+          API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          printf '%s\n' "$API_KEY" > "$RUNNER_TEMP/api-key.p8"
+          trap 'rm -f "$RUNNER_TEMP/api-key.p8"' EXIT
+          key=(--key "$RUNNER_TEMP/api-key.p8" --key-id "$API_KEY_ID" --issuer "$API_ISSUER")
+          ditto -c -k --keepParent application/SCORCH.app "$RUNNER_TEMP/asked.zip"
+          # It ends well also when Apple refuses, so the answer is read
+          xcrun notarytool submit "$RUNNER_TEMP/asked.zip" "${key[@]}" --wait --timeout 45m --output-format json > answer.json
+          if [ "$(jq --raw-output .status answer.json)" != "Accepted" ]; then
+            cat answer.json
+            xcrun notarytool log "$(jq --raw-output .id answer.json)" "${key[@]}"
+            exit 1
+          fi
+          xcrun stapler staple application/SCORCH.app
+      - name: Check the signature and the notarisation
+        run: |
+          codesign --verify --deep --strict application/SCORCH.app
+          spctl --assess --type execute --verbose application/SCORCH.app
+          node tools/godot/try.mjs application/SCORCH.app/Contents/MacOS/SCORCH
+          mkdir signed
+          ditto -c -k --keepParent application/SCORCH.app signed/SCORCH.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SCORCH-Godot-mac-signed
+          path: signed/SCORCH.zip
+          if-no-files-found: error
+          retention-days: 7
+      - if: always()
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
+
+  sign-windows:
+    needs: try
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      # The same as in release-desktop.yml, where it is told why
+      COMMIT: 8c0fd11946d970771abbdbba8f8485fc49a8346d # 0.1.13
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: actions/download-artifact@v4
+        with:
+          name: SCORCH-Godot-windows
+          path: package
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: ssign/bin/ssign.exe
+          key: ssign-${{ env.COMMIT }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: cargo install --git https://github.com/Le-Syl21/ssign --rev "$COMMIT" --locked --root ssign ssign
+
+      # As in release-desktop.yml the secret is given to the tool alone, which leaves a session of 20 minutes, and what
+      # it lists is not for the log. A code is good once, and the application of the web game may be signed at the same
+      # time: then the next code is waited for.
+      - name: Sign in to the signing
+        env:
+          CERTUM_EMAIL: ${{ secrets.CERTUM_EMAIL }}
+          CERTUM_OTP: ${{ secrets.CERTUM_OTP }}
+          XDG_RUNTIME_DIR: ${{ runner.temp }}
+        run: |
+          if [ -z "$CERTUM_EMAIL" ] || [ -z "$CERTUM_OTP" ]; then
+            echo "::error::CERTUM_EMAIL or CERTUM_OTP is not set: see \"The application for Windows and Mac\" in README.md"
+            exit 1
+          fi
+          ssign/bin/ssign.exe --list-certs > /dev/null || { sleep 40; ssign/bin/ssign.exe --list-certs > /dev/null; }
+      - name: Sign the game and the program of its rules
+        env:
+          CERTUM_EMAIL: ${{ secrets.CERTUM_EMAIL }}
+          XDG_RUNTIME_DIR: ${{ runner.temp }}
+          SSIGN: ssign/bin/ssign.exe
+        run: node tools/godot/sign-windows.mjs package/quickjs/qjs-windows-x86_64.exe package/SCORCH.exe
+      - run: node desktop/check-signature.mjs package/quickjs/qjs-windows-x86_64.exe package/SCORCH.exe
+      - run: node tools/godot/try.mjs package/SCORCH.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SCORCH-Godot-windows-signed
+          path: package
+          if-no-files-found: error
+          retention-days: 7

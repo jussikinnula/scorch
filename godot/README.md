@@ -92,10 +92,17 @@ node tools/godot/try.mjs <the program in the package>      # a game begins in it
 
 They need the export templates of Godot 4.8 (`windows_release_x86_64.exe` and `macos.zip`). The programs of [QuickJS-ng 0.19.0](https://github.com/quickjs-ng/quickjs/releases/tag/v0.19.0) are fetched to `dist/quickjs` when they are not there, and their checksums are looked at each time. `addons/beside` puts them, the rules, the music, the fonts and the picture of the menu into the package.
 
-The workflow [Godot packages](../.github/workflows/godot-packages.yml) makes both by the same tools, from any branch by hand (`gh workflow run godot-packages.yml --ref <branch>`), and by itself for a pull request that changes how they are made. They are in the artifacts of the run for a week. It starts them on Windows and on both kinds of Macs, where a game has to begin by the rules of the package. It signs nothing with a certificate and releases nothing.
+The workflow [Godot packages](../.github/workflows/godot-packages.yml) makes both by the same tools, from any branch by hand (`gh workflow run godot-packages.yml --ref <branch>`), and by itself for a pull request that changes how they are made. They are in the artifacts of the run for a week. It starts them on Windows and on both kinds of Macs, where a game has to begin by the rules of the package.
+
+A new version in `main`, or another way to make the packages there, makes them too, and then they are also signed, in the artifacts whose names end with `signed`. Nothing is released. The secrets are those of the application of the web game ("The application for Windows and Mac" in the [README](../README.md) of the repository), and packages of a branch are never given them:
+
+- **Mac**: `tools/godot/sign-mac.sh` signs the two programs of QuickJS and then the application, with the hardened runtime, and Apple notarises it. No entitlements are needed. `tools/godot/sign-mac.sh <the application> -` does the same without a certificate, to see that the game works so: it did on 2026-12-31, also in a window.
+- **Windows**: `tools/godot/sign-windows.mjs` signs the program of QuickJS and the game.
+
+The name of the game is SCORCH, as that of the application of the web game, so the two cannot be in the same folder of a Mac. The system tells them apart by the identifier: `mobile.scorch.godot` here, `mobile.scorch.desktop` there. The settings are in the folder of the user that the engine names by the game, and those of the old name, SCORCH (Godot experiment), are copied there at the first start (`settings.gd`).
 
 - **Windows**: the exported program was copied to another folder and started with no Node on its path. It played with the rules and the QuickJS of the package.
-- **macOS**: exported as a ZIP with an app for both kinds of processors, on Windows and on a Mac. It was run on a Mac on 2026-12-30 (Apple M5 Max, macOS 27.3): a single player game was begun by the rules and the QuickJS of the package. On an Intel processor it has not been run. It has an ad hoc signature, which Godot makes itself (`codesign/codesign=1` in the preset): without it that of the engine is left in the app and does not fit it. It is not notarised, so macOS rejects a copy that was downloaded until the player allows it.
+- **macOS**: exported as a ZIP with an app for both kinds of processors, on Windows and on a Mac. It was run on a Mac on 2026-12-30 (Apple M5 Max, macOS 27.3): a single player game was begun by the rules and the QuickJS of the package. On an Intel processor only the CI has run it, without a window. It has an ad hoc signature, which Godot makes itself (`codesign/codesign=1` in the preset): without it that of the engine is left in the app and does not fit it. That one is not notarised, so macOS rejects a copy that was downloaded until the player allows it.
 - **The first start on a Mac is slow**: the shaders are compiled for its graphics chip, and are kept after that. With empty caches the package was ready in 14.4 to 14.9 s (four starts), and after that in 0.7 s. Of it some 9 s is the field with depth, so the menu is drawn first, after some 8 s instead of 13, and tells of the wait. The shader baker of Godot was tried and left out: ready in 11.2 to 14.2 s, with errors of its shader container, on a Mac without the Metal toolchain of Xcode.
 
 |                                               | Windows    | macOS                         |
@@ -138,6 +145,7 @@ godot --headless --path godot --script land_test.gd                             
 node godot/online_test.mjs <the Godot binary>                                      # starts a server of its own, hotseat too
 godot --headless --path godot --script rain_test.gd                                # against rainbow.json
 godot --headless --path godot --script controls_test.gd
+godot --headless --path godot --script settings_test.gd                            # what was kept under the old name
 ```
 
 With a window, leave the mouse alone while a part runs: when the window has the focus, moving the real mouse takes the clicks of the test elsewhere, and another check fails each time. Without a window the parts can all run at once. All of them, and those of [`depth/`](depth/README.md), pass on a Mac too.
@@ -146,7 +154,7 @@ With a window, leave the mouse alone while a part runs: when the window has the 
 
 ### Signing and the stores
 
-From the official pages, read on 2026-12-25. Nothing has been signed, bought or registered.
+From the official pages, read on 2026-12-25. Nothing has been bought or registered for a store. How the packages are signed is in "Packages" above.
 
 - **Mac, outside the stores too**: [Godot exports a universal app from Windows](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_macos.html) as a ZIP, and signs and notarises it there with `rcodesign`. It needs the Apple Developer Program ([99 USD a year](https://developer.apple.com/programs/whats-included/)), a Developer ID certificate, the hardened runtime and [notarisation](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution). The program of the rules [is signed first, with entitlements of its own](https://developer.apple.com/documentation/xcode/creating-distribution-signed-code-for-the-mac), and Node would need [the one for a JIT](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.cs.allow-jit). Without notarisation the player has to [allow the game in the settings of the system](https://support.apple.com/en-us/102445).
 - **Windows**: a program that is not signed works, but [SmartScreen warns of it](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation), and of a new signed one too until it is known.

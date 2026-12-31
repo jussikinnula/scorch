@@ -4,6 +4,12 @@ What changed in each version of the native game, the newest first, written for p
 
 The version is `config/version` in `project.godot`. The game is a trial that is not released, so the versions tell only what is in `main`. What was made before 0.1.0 is told in the changelog of the web game as work under the hood.
 
+## 0.3.0 – 2026-12-31
+
+### Changed
+
+- The game is called SCORCH, without the words "Godot experiment". The settings, the presets and what is done of the tutorial come along from the old name.
+
 ## 0.2.3 – 2026-12-30
 
 ### Fixed
