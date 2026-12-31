@@ -234,7 +234,7 @@ func _draw() -> void:
 	var picture := studio.get_texture()
 	for i in all.size():
 		var one := all[i]
-		var lit := Color.WHITE + Color(1.0, 0.45, 0.15, 0.0) * minf(1.5, field._fire_at(Vector2(one.tree.x, one.base)))
+		var lit: Color = Color.WHITE + field.shine_at(Vector2(one.tree.x, one.base)) * 0.7
 		if one.state != "gone":
 			var top: float = STUMP * one.high if one.state == "snapped" else CELL.y - 2.0
 			var under := minf(one.buried, top)

@@ -15,6 +15,8 @@ const SLIDE_SPEED := 160.0
 ## How bright the flames behind the wrecks are here: what is much brighter than the land turns white.
 const FLAT_FIRE := 0.35
 const MAX_LIGHTS := 8
+## What stands in the light gets no brighter than this, however strong that is, so that it keeps its colour.
+const MOST_LIT := 3.0
 const FIRE_LIGHT := Color(1.0, 0.45, 0.14)
 ## How far past the field the sky and the dirt are drawn, as the picture shakes.
 const MARGIN := 30.0
@@ -95,6 +97,8 @@ var lens := ColorRect.new()
 ## told apart, and in the flat field the flames.
 var labels := Node2D.new()
 var toned: Array[Node2D] = []
+## The strongest lights of this moment: where each is, how far it reaches and how strong it is, and its colour.
+var lit_by: Array[Dictionary] = []
 ## Whether the sun of this round shines past the hills, and which quality of the settings this field is shown in.
 var sunny := false
 var quality := ""
@@ -597,10 +601,11 @@ func _light() -> void:
 	lights.append_array(dust.lights())
 	lights.append_array(fires.lights())
 	lights.sort_custom(func(a, b): return a.at.w * a.at.z > b.at.w * b.at.z)
-	var count := mini(lights.size(), MAX_LIGHTS)
+	lit_by = lights.slice(0, MAX_LIGHTS)
+	var count := lit_by.size()
 	var places := PackedVector4Array()
 	var colors := PackedVector3Array()
-	for each in lights.slice(0, count):
+	for each in lit_by:
 		var color: Color = each.color.srgb_to_linear()
 		places.append(each.at)
 		colors.append(Vector3(color.r, color.g, color.b))
@@ -619,12 +624,19 @@ func _light() -> void:
 	lens.material.set_shader_parameter("wave_count", wave_count)
 
 
-## How much light of the fires comes to a point of the field.
-func _fire_at(at: Vector2) -> float:
-	var light := 0.0
-	for blast in blasts.get_children():
-		light += blast.brightness() * pow(maxf(0.0, 1.0 - at.distance_to(blast.position) / blast.reach()), 2.0)
+## The light that comes to a point of the field from the fires, the beams and the shots, in their colours.
+func light_at(at: Vector2) -> Color:
+	var light := Color(0, 0, 0, 0)
+	for each in lit_by:
+		light += each.color * each.at.w * pow(maxf(0.0, 1.0 - at.distance_to(Vector2(each.at.x, each.at.y)) / each.at.z), 2.0)
+	light.a = 0.0
 	return light
+
+
+## The same on what stands there.
+func shine_at(at: Vector2) -> Color:
+	var light := light_at(at)
+	return light / (1.0 + maxf(light.r, maxf(light.g, light.b)) / MOST_LIT)
 
 
 func _draw() -> void:
@@ -655,9 +667,8 @@ func _draw_tank(tank: Dictionary) -> void:
 	var foot := shown_at(tank)
 	# It stands as it was until it blows up
 	var whole := not wrecks.is_wreck(id)
-	var fire := _fire_at(foot)
 	var lit := _lit()
-	var light := Color(lit.r * 1.25 + fire, lit.g * 1.25 + fire * 0.45, lit.b * 1.25 + fire * 0.15)
+	var light := Color(lit.r * 1.25, lit.g * 1.25, lit.b * 1.25) + shine_at(foot)
 	if not whole:
 		wrecks.draw_wreck(tank, type, foot, light)
 		_show_shield(id, foot, tank)

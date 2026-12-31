@@ -371,8 +371,8 @@ func _draw_puffs() -> void:
 		if each.hot > 0.0:
 			# The fire under it is seen through it at first
 			color += Color(0.75, 0.2, 0.03) * each.hot * exp(-each.age * 2.2)
-		var fire: float = minf(1.2, field._fire_at(at) * 0.12)
-		color = Color(color.r * (1.0 + fire), color.g * (1.0 + fire * 0.5), color.b * (1.0 + fire * 0.2), minf(0.94, alpha))
+		color *= Color.WHITE + field.shine_at(at) * 0.35
+		color.a = minf(0.94, alpha)
 		var half := Vector2(large * each.wide, large)
 		var number_at := Vector2(each.number * 2, floorf(each.age * 10.0) * 2)
 		clouds.draw_polygon(PackedVector2Array([at - half, at + Vector2(half.x, -half.y), at + half, at + Vector2(-half.x, half.y)]), PackedColorArray([color]),
