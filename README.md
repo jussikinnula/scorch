@@ -203,6 +203,8 @@ node desktop/check-signature.mjs desktop/out/SCORCH-Setup.exe desktop/out/win-un
 
 Windows can still warn of a new version until enough players have installed it.
 
+The native game in Godot is signed with the same secrets, by `.github/workflows/godot-packages.yml`, and is not released (see "Packages" in [godot/README.md](godot/README.md)).
+
 ## Frontend and backend
 
 The frontend and the backend are deployed separately: the frontend is a static site in GitHub Pages ([scorch.mobile](https://scorch.mobile)) and the backend is a web service in [Render.com](https://render.com). The frontend keeps a connection to the WebSocket API open, and the light in the top right corner tells whether there is one.
