@@ -4,6 +4,12 @@ What changed in each version of the native game, the newest first, written for p
 
 The version is `config/version` in `project.godot`. The game is a trial that is not released, so the versions tell only what is in `main`. What was made before 0.1.0 is told in the changelog of the web game as work under the hood.
 
+## 0.12.7 – 2026-12-31
+
+### Fixed
+
+- The round and the wind are read on a bright sky too: the text has a dark edge, as the names of the tanks have.
+
 ## 0.12.6 – 2026-12-31
 
 ### Fixed
