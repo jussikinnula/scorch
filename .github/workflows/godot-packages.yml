@@ -1,0 +1,111 @@
+name: Godot packages
+
+# The packages of the native game in Godot (godot/) for Windows and Mac, to be tried: they are in the artifacts of the
+# run. They are not signed with a certificate, and nothing is released. How they are made is in tools/godot, and the
+# same can be done on a computer at hand.
+on:
+  # Only what decides how a package is made: the game itself is tested by ci.yml, without a package
+  pull_request:
+    paths:
+      - .github/workflows/godot-packages.yml
+      - godot/addons/**
+      - godot/beside.gd
+      - godot/export_presets.cfg
+      - godot/rules.mjs
+      - tools/godot/**
+
+  # By hand from the Actions tab: any branch
+  workflow_dispatch:
+
+concurrency:
+  group: godot-packages-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Godot exports for every system from Linux, and gives the application of the Mac its ad hoc signature there too
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GODOT: Godot_v4.8-stable_linux.x86_64
+      RELEASE: https://github.com/godotengine/godot/releases/download/4.8-stable
+      # From SHA512-SUMS.txt of the release
+      GODOT_SHA512: 3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b
+      TEMPLATES_SHA512: 1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - run: npm ci
+      - name: Get Godot
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/godot.zip" "$RELEASE/$GODOT.zip"
+          echo "$GODOT_SHA512  $RUNNER_TEMP/godot.zip" | sha512sum -c
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+      # They come in one file of 1.4 GB for every system there is, of which these are kept
+      - id: templates
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates/4.8.stable
+          key: godot-templates-${{ env.TEMPLATES_SHA512 }}
+      - name: Get the export templates
+        if: steps.templates.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/templates.zip" "$RELEASE/Godot_v4.8-stable_export_templates.tpz"
+          echo "$TEMPLATES_SHA512  $RUNNER_TEMP/templates.zip" | sha512sum -c
+          unzip -q -j "$RUNNER_TEMP/templates.zip" \
+            templates/version.txt templates/macos.zip templates/windows_release_x86_64.exe \
+            -d ~/.local/share/godot/export_templates/4.8.stable
+          rm "$RUNNER_TEMP/templates.zip"
+      - run: node tools/godot/package.mjs "$RUNNER_TEMP/godot/$GODOT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SCORCH-Godot-windows
+          path: dist/windows
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SCORCH-Godot-mac
+          path: dist/macos/SCORCH.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  # Each is started where it belongs. There is no graphics card, so this tells nothing of how it looks
+  try:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: windows
+            runner: windows-latest
+          - package: mac
+            runner: macos-latest
+          - package: mac
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: actions/download-artifact@v4
+        with:
+          name: SCORCH-Godot-${{ matrix.package }}
+          path: package
+      - if: matrix.package == 'windows'
+        run: node tools/godot/try.mjs package/SCORCH.exe
+      - if: matrix.package == 'mac'
+        run: |
+          ditto -x -k package/SCORCH.zip application
+          codesign --verify --deep --strict application/*.app
+          node tools/godot/try.mjs application/*.app/Contents/MacOS/*
