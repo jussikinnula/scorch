@@ -27,6 +27,8 @@ func _initialize() -> void:
 		part = argument.trim_prefix("--part=") if argument.begins_with("--part=") else part
 		pictures = argument.trim_prefix("--pictures=") if argument.begins_with("--pictures=") else pictures
 		measures = measures or argument == "--measure=1"
+	# The mouse of whoever sits at the computer goes through the window, or it would spoil the clicks of the test
+	root.mouse_passthrough = true
 	Settings.keep = false
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)

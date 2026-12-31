@@ -4,6 +4,12 @@ What changed in each version of the native game, the newest first, written for p
 
 The version is `config/version` in `project.godot`. The game is a trial that is not released, so the versions tell only what is in `main`. What was made before 0.1.0 is told in the changelog of the web game as work under the hood.
 
+## 0.10.0 – 2026-12-31
+
+### Changed
+
+- Napalm and Hot Napalm burn with real flames, which run down the slopes, die down and leave smoke behind.
+
 ## 0.9.0 – 2026-12-31
 
 ### Changed

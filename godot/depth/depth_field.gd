@@ -762,8 +762,6 @@ func _draw() -> void:
 	for each in trails:
 		var old: float = each.age / TRAIL_TIME
 		draw_circle(each.at + Vector2(0, -5.0 * old), 0.8 + 3.0 * old, Color(0.75, 0.68, 0.66, 0.13 * (1.0 - old)), true, -1.0, true)
-	for each in burns.values():
-		_draw_burn(each)
 	projectiles.draw_fire(self)
 	for tank in tanks:
 		var id := int(tank.id)
