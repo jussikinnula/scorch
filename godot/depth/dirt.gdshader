@@ -91,6 +91,18 @@ bool burnt_beside(vec3 at, float over, float upward) {
 	return false;
 }
 
+// Where it still runs, from one x to another, and how far it has come
+uniform vec3 running = vec3(-1000.0, -1000.0, 0.0);
+
+// Napalm runs down the slopes in front in streams, by the same numbers as its flames (streams.gd)
+bool burnt_in_stream(vec3 at) {
+	float x = at.x + (texture(noise, at.xz / 90.0).r - 0.5) * 22.0;
+	float far = 0.5 + 0.3 * sin(x * 0.19) + 0.2 * sin(x * 0.083 + 1.3);
+	if (at.z < 14.0 || at.z > 26.0 + 120.0 * far * far) return false;
+	if (at.x > running.x - 12.0 && at.x < running.y + 12.0 && at.z > running.z) return false;
+	return burnt(vec2(x, run_at(plane, column_at(plane, x), 0).x));
+}
+
 // How wet the mud is beside the plane of play. It thins out to its ends, where there is little of it.
 float mud_beside(float x) {
 	float wet_mud = 0.0;
@@ -274,7 +286,7 @@ void fragment() {
 	float share;
 	int near = layer_at(at.z, share);
 	float over = mix(run_at(near, column_at(near, at.x), 0).x, run_at(near + 1, column_at(near + 1, at.x), 0).x, share) - run_at(plane, column_at(plane, at.x), 0).x;
-	bool black = abs(at.z) < 26.0 + 12.0 * patchy && burnt_beside(at, over, upward);
+	bool black = abs(at.z) < 26.0 + 12.0 * patchy && burnt_beside(at, over, upward) || !cut && burnt_in_stream(at);
 	if (black) rock *= 0.12;
 	// What was dug behind the plane of play is much darker than the cut in it, so that a crater is seen as open as it is
 	float dug = cut ? 0.0 : smoothstep(5.0, 16.0, under) * smoothstep(20.0, -10.0, at.z);

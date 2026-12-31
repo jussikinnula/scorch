@@ -18,8 +18,6 @@ const STONES := 70
 const HOLDS := 14.0
 ## So far to the sides of its crater an explosion throws what goes with the ground.
 const THROWS := 60.0
-## Napalm lights what is this near to the plane of play.
-const LIT := 70.0
 ## So many flames burn at once at most.
 const FLAMES := 32
 ## No tree stands where the ground goes more than this up or down for each pixel to a side.
@@ -182,7 +180,7 @@ func explode(at: Vector2, radius: float, weapon: String, kind: String) -> void:
 func burn(x: int, depths: Array) -> void:
 	for one in all:
 		var i := roundi(one.at.x) - x
-		if one.at.y < LIT and i >= 0 and i < depths.size() and depths[i] > 0:
+		if one.at.y < Streams.reach(one.at.x) + 8.0 and i >= 0 and i < depths.size() and depths[i] > 0:
 			_light(one)
 
 

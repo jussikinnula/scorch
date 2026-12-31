@@ -57,6 +57,8 @@ var bodies := {}
 var plants: Array[MeshInstance3D] = []
 ## What grows on the slopes in front of the plane of play.
 var growth: Growth
+## The Napalm that runs down there.
+var streams: Streams
 var splinters: Array[MeshInstance3D] = []
 var scraps := {}
 var flames: Array[MeshInstance3D] = []
@@ -290,8 +292,13 @@ func start(field: Dictionary) -> void:
 	var ground: Array = ground_of(field.get("scenery", {}))
 	if growth == null:
 		growth = Growth.new()
-		growth.make_flame = _flame
+		growth.make_flame = _flame_before_ground
 		space.add_child(growth)
+	if streams == null:
+		streams = Streams.new()
+		streams.material_override = _flame_before_ground().material_override
+		space.add_child(streams)
+	streams.start(size, _eye())
 	growth.start(body, terrain, field.get("scenery", {}), size, _eye(), Color(ground[0]).lerp(Color(ground[1]), 0.3), noise)
 	pane.mesh.size = (size + Vector2(BESIDES, OVER) * 2) * PIXEL
 	pane.position = place(size / 2)
@@ -460,6 +467,7 @@ func _process(delta: float) -> void:
 	if body != null and body.finished():
 		_show_body()
 		growth.settle(body, terrain)
+		streams.settle()
 		body._begin()
 	crater.w = maxf(0.0, crater.w - delta / 4.5)
 	pane.material_override.set_shader_parameter("heat", crater)
@@ -468,6 +476,8 @@ func _process(delta: float) -> void:
 	_show_tanks()
 	_show_plants()
 	growth.go_on(delta)
+	streams.follow(burns, body, terrain)
+	pane.material_override.set_shader_parameter("running", streams.running(burns))
 	growth.show_trees(Settings.values.trees)
 	growth.follow(FALL_GRAVITY / 2.0 * falling_for * falling_for if falling_for >= 0.0 else INF)
 	_show_scraps()
@@ -722,6 +732,12 @@ func _flame() -> MeshInstance3D:
 	flame.material_override.shader = load("res://depth/flame.gdshader")
 	flame.material_override.set_shader_parameter("volume", volume)
 	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return flame
+
+
+func _flame_before_ground() -> MeshInstance3D:
+	var flame := _flame()
+	flame.material_override.set_shader_parameter("dims", Vector3(0.62, 0.42, 0.22))
 	return flame
 
 
