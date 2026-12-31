@@ -1,5 +1,7 @@
 shader_type spatial;
-render_mode fog_disabled;
+// The rows of the mesh go away from the viewer, and so its sides are the other way round than the engine takes them to be:
+// with those left out that it takes to be behind, only the far slopes were seen, and the sky through the hills.
+render_mode fog_disabled, cull_front;
 // The land behind the dirt that can be dug. It goes on from the last slice of it, as body.gd tells, and becomes ranges of
 // hills that go down into the haze. Those are told by where they are seen, so that they stand under the same sky as the
 // hills of the flat field, though the eye is higher.
