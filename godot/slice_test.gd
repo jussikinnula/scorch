@@ -124,6 +124,8 @@ func _round() -> void:
 		await _until(func(): return main.field.quality == each, "the graphics are " + each, 2)
 		var deep := main.field as DepthField
 		_check(deep == null or (root.scaling_3d_scale == DepthField.QUALITIES[each].scale and deep.sunlight.shadow_enabled == (each != "low")), "and the field is drawn so")
+		var steps: int = main.field.sky.material.get_shader_parameter("cloud_steps")
+		_check(steps == Field.CLOUD_STEPS[each] and (deep == null or deep.backdrop.material_override.get_shader_parameter("cloud_steps") == steps), "with as many steps through the clouds in both skies")
 	_check(Settings.values.quality == "auto", "and are chosen by it again after the last one")
 	Settings.auto.level = "medium"
 	await _until(func(): return main.field.quality == "medium", "the graphics that the computer gets lower are those of the field", 2)

@@ -134,6 +134,7 @@ func _smooth() -> void:
 
 func _look_as(now: String) -> void:
 	super._look_as(now)
+	backdrop.material_override.set_shader_parameter("cloud_steps", CLOUD_STEPS[quality])
 	_smooth()
 	var given: Dictionary = QUALITIES[quality]
 	environment.volumetric_fog_enabled = given.fog and not "fog" in without
@@ -148,6 +149,9 @@ func _look_as(now: String) -> void:
 
 func _show_space() -> void:
 	space.visible = visible
+	# The field that is not used is out of the window
+	if not is_inside_tree():
+		return
 	get_viewport().disable_3d = not visible
 
 
