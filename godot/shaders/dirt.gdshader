@@ -12,6 +12,8 @@ uniform vec3 dark : source_color;
 uniform vec3 sun_color : source_color;
 uniform vec3 ambient : source_color;
 uniform vec2 sun = vec2(600.0, 520.0);
+// Shows only where there is dirt, in white, for depth/plane_test.gd
+uniform bool mask = false;
 
 varying vec2 at;
 
@@ -35,8 +37,12 @@ float relief(vec2 p) {
 }
 
 void fragment() {
-	float depth = depth_in(runs, at);
-	if (depth < 0.0) discard;
+	vec3 edge = edge_at(at);
+	// How much of the pixel of the window is dirt
+	float cover = clamp(0.5 - edge.x / sqrt(1.0 + edge.z * edge.z) / fwidth(at.y), 0.0, 1.0);
+	if (mask) cover = step(0.5, cover);
+	if (cover <= 0.0) discard;
+	float depth = max(edge.y, 0.0);
 	float h = relief(at);
 	vec2 slope = vec2(relief(at + vec2(1.5, 0.0)) - h, relief(at + vec2(0.0, 1.5)) - h);
 	vec3 normal = normalize(vec3(-slope * 7.0, 1.0));
@@ -83,5 +89,5 @@ void fragment() {
 	}
 	// The sky is mirrored on what is wet
 	lit += ambient * (2.4 * mud + 1.6 * damp) * exp(-depth / 1.3) * (0.4 + fine) / max(rock, vec3(0.08));
-	COLOR = vec4(rock * lit, 1.0);
+	COLOR = vec4(mask ? vec3(1.0) : rock * lit, cover);
 }

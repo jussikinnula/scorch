@@ -43,7 +43,7 @@ All the options of the flat screen work. These are its own:
 The camera looks straight at the plane of play, and its picture is cut from beside the middle of what it sees. So the eye can be high, and see the ground from above, while the plane itself fills the window exactly as the flat field does. Above, the eye is 720 pixels further to the right in the second picture: the tanks, the shield and the crater have not moved.
 
 - **The land reaches 60 pixels in front of the plane of play**, where it is cut open, and the tanks stand in the middle of the plane. Where the plane has no dirt, what is in front of it is left out of the picture, and an explosion digs through to the cut. So nothing hides what is played on.
-- `plane_test.gd` compares every pixel of the plane of play with the dirt of the game, before, during and after the Nuke, from three places of the eye. In 18 pictures no pixel differs. Between the middles of the pixels the edge goes straight, so that it has no steps in a larger window.
+- `plane_test.gd` compares every pixel of the plane of play with the dirt of the game, before, during and after the Nuke, from three places of the eye. In 18 pictures no pixel differs. Between the middles of the pixels the edge goes straight, so that it has no steps in a larger window. The flat field is checked by the same test.
 - **What is behind the plane of play curves down and goes into haze**, as on the back of a hill. In the first trial it went on level in the same colours, and in a real game a pit that a shot flies through then looked like solid ground.
 - A ball seen from the side is drawn out long, so the fire and the shield are drawn as seen straight ahead. They cover what they reach in the plane of play.
 

@@ -24,6 +24,36 @@ float depth_in(sampler2D pairs, vec2 p) {
 	return -1.0;
 }
 
+// In a column: how far up or down it is to the nearest edge of dirt, which is less than nothing inside, and how deep under
+// the top of its run a point is, or the same as the first when it is in none
+vec2 edge_in(int column, float y) {
+	ivec2 cells = textureSize(runs, 0);
+	float nearest = 1e4;
+	for (int i = 0; i < cells.y; i++) {
+		vec2 run = texelFetch(runs, ivec2(clamp(column, 0, cells.x - 1), i), 0).rg;
+		if (run.y <= run.x) break;
+		// The ground goes on under the field, and the ceiling of a cavern over it
+		if (y >= run.x && y < run.y) return vec2(max(run.x <= 0.0 ? -1e4 : run.x - y, run.y >= size.y ? -1e4 : y - run.y), y - run.x);
+		nearest = min(nearest, y < run.x ? run.x - y : y - run.y);
+	}
+	return vec2(nearest, -nearest);
+}
+
+// The same between the middles of the columns, from which the edge goes straight to the next: so it has no steps, and in the
+// middle of each pixel of the field it is exactly where the game has it (depth/plane_test.gd). The last is how much
+// the edge rises to the side: when none is between the two columns, no more than a steep slope does.
+vec3 edge_at(vec2 p) {
+	p.y = clamp(p.y, 0.5, size.y - 0.5);
+	float x = p.x - 0.5;
+	// The last digits of a place are not sure, and beside a deep hole a little of the next column is much
+	float share = smoothstep(0.02, 0.98, fract(x));
+	vec2 left = edge_in(int(floor(x)), p.y);
+	vec2 right = edge_in(int(floor(x)) + 1, p.y);
+	float rises = right.x - left.x;
+	if (left.x * right.x > 0.0) rises = clamp(rises, -4.0, 4.0);
+	return vec3(mix(left, right, share), rises);
+}
+
 // A different number for each pixel, which hides the steps of a march
 float dither(vec2 pixel) {
 	return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))));
