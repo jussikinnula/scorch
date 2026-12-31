@@ -45,12 +45,13 @@ func _burn(steep: float) -> void:
 	# From the edge of the plane of play inwards each row is black to where it ends, and not black again after a gap
 	var gaps := 0
 	var black := 0
-	for y in range(350, 540):
+	# From under what is black on the level ground above the slope, which has an end of its own
+	for y in range(360, 540):
 		var inside := int((560 + (y - 330) / steep) * LARGER)
 		var row := range(6, 60).map(func(i): return _is_black(before, after, inside - i, y * LARGER))
 		black += row.count(true)
 		gaps += row.slice(0, maxi(row.rfind(true), 0)).count(false)
-	_check("a slope of %.1f that has burnt is black: %d pixels, and %d gaps" % [steep, black, gaps], black > 190 * 10 and gaps < 10)
+	_check("a slope of %.1f that has burnt is black: %d pixels, and %d gaps" % [steep, black, gaps], black > 180 * 10 and gaps < 10)
 	var stripes := 0
 	for y in range(450 * LARGER, 530 * LARGER):
 		for x in range((WALL + 1) * LARGER, (WALL + 25) * LARGER):

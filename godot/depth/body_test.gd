@@ -38,7 +38,8 @@ func _init() -> void:
 		var far := absi(Body.DEEP[i])
 		var column := body.slices[i].columns[aside + 640]
 		if i < Body.IN_FRONT:
-			whole = whole and column.size() == 4 and column[1] <= 525 and column[2] >= 676
+			for k in range(0, column.size(), 2):
+				whole = whole and (column[k + 1] <= 525 or column[k] >= 676)
 			continue
 		if far >= 75:
 			whole = whole and column.size() == 2
@@ -70,6 +71,9 @@ func _init() -> void:
 	_check(low, "nothing stands high behind a crater")
 	_check(body.slices[-1].columns[aside + 1000][0] == far_off, "the ground far from it stays")
 	_test_ledge()
+	_test_foot()
+	_test_sinks()
+	_test_splinters()
 	_test_cliff()
 	_test_overhang()
 	_test_liquid()
@@ -159,9 +163,11 @@ func _test_liquid() -> void:
 				# What was there before, with its slope away from a crater, may stand higher than the liquid
 				if body.slices[k]._ground_at(Body.BESIDE + x) < mini(front._ground_at(x), int(body.first[k][Body.BESIDE + x])) - 1:
 					over += 1
-	for x in range(560, 721, 4):
-		if body.slices[0]._ground_at(Body.BESIDE + x) > front._ground_at(x) + 45:
-			hollow += 1
+	for i in Body.IN_FRONT:
+		for x in range(560, 721, 4):
+			# It is as it was before the crater, or higher
+			if body.slices[i]._ground_at(Body.BESIDE + x) > body.first[i][Body.BESIDE + x] + 4:
+				hollow += 1
 	_check(front._ground_at(640) < 400, "the crater is filled")
 	_check(over == 0, "liquid dirt stands no higher behind than where it is played on, but in %d places" % over)
 	_check(hollow == 0, "and it fills the crater in front too, but for %d places" % hollow)
@@ -182,6 +188,66 @@ func _test_ledge() -> void:
 		for x in range(500, 740):
 			steepest = maxi(steepest, absi(body.slices[i]._ground_at(Body.BESIDE + x) - body.slices[i]._ground_at(Body.BESIDE + x - 1)))
 		_check(steepest <= 24, "the ground slopes %d in front of a ledge, by %d at most" % [Body.DEEP[i], steepest])
+
+
+## The slopes in front go out of the picture at its bottom before the last slice, however high the land is, or it would be
+## seen cut off there.
+func _test_foot() -> void:
+	var eye := DepthField.EYE
+	for land in [60, 300, 500, 700]:
+		var front := Terrain.new()
+		front.height = 720
+		for x in 1280:
+			front.columns.append(PackedInt32Array([land, 720]))
+			front.burnt.append(PackedInt32Array())
+		var body := Body.new(front, 5)
+		var highest: int = Array(Body.tops(body.slices[0])).min()
+		var seen := eye.y + (highest - eye.y) * eye.z / (eye.z - Body.DEEP[0])
+		_check(seen > 720, "land at %d goes out of the picture before it ends, which is at %d" % [land, seen])
+
+
+## While dirt falls in the plane of play the slope in front sinks with it, and comes to where it lies then.
+func _test_sinks() -> void:
+	var front := Terrain.new()
+	front.height = 720
+	for x in 1280:
+		front.columns.append(PackedInt32Array([300, 720]))
+		front.burnt.append(PackedInt32Array())
+	var body := Body.new(front, 5)
+	var stood := body.slices[Body.IN_FRONT - 1]._ground_at(Body.BESIDE + 640)
+	var dig := {"op": "carve", "x": 640, "y": 500, "r": 80}
+	front.apply(dig)
+	body.change([dig], front)
+	body.stop()
+	front.falling.clear()
+	front.apply({"op": "settle"})
+	body.change([{"op": "settle"}], front)
+	body.stop()
+	# The last of them is the foot, which stays
+	for i in range(1, Body.IN_FRONT):
+		var slice := body.slices[i]
+		var right := slice.falling.has(Body.BESIDE + 640)
+		if right:
+			var run: Dictionary = slice.falling[Body.BESIDE + 640].runs[0]
+			right = run.falls > 0 and run.top + run.falls == slice._ground_at(Body.BESIDE + 640)
+			if i == Body.IN_FRONT - 1:
+				right = right and absi(run.top - stood) <= 1
+		_check(right, "the slope %d in front sinks with the dirt that falls" % Body.DEEP[i])
+
+
+## Many narrow tunnels that fall in leave the plane of play ragged. The slopes in front are not: they were a row of splinters.
+func _test_splinters() -> void:
+	var front := Terrain.new()
+	front.height = 720
+	for x in 1280:
+		front.columns.append(PackedInt32Array([300 + (90 if x > 500 and x < 700 and x % 20 < 14 else 0), 720]))
+		front.burnt.append(PackedInt32Array())
+	var body := Body.new(front, 5)
+	for i in Body.IN_FRONT - 2:
+		var steepest := 0
+		for x in range(400, 800):
+			steepest = maxi(steepest, absi(body.slices[i]._ground_at(Body.BESIDE + x) - body.slices[i]._ground_at(Body.BESIDE + x - 1)))
+		_check(steepest <= 12, "no splinters stand %d in front of ragged ground, where it goes %d at most" % [Body.DEEP[i], steepest])
 
 
 ## In front of a cliff the slope begins at the cliff itself. Where it begins further in, a flat strip of the plane of play is

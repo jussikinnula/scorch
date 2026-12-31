@@ -71,6 +71,15 @@ bool burnt(vec2 p) {
 // The same for what is beside the plane of play. Level ground is higher or lower there, and a cliff stands a little to the
 // side of where it is in the plane: the further away it is the more, by half of that at most (body.gd).
 bool burnt_beside(vec3 at, float over, float upward) {
+	if (at.z > 0.0) {
+		// In front the ground is as low as the lowest near it in the plane (body.gd): it is that which has burnt, or not
+		for (int i = -5; i <= 5; i++) {
+			float there = at.x + float(i) / 5.0 * (2.0 + at.z * 0.6);
+			float ground = run_at(plane, column_at(plane, there), 0).x;
+			if (abs(at.y - ground) < 5.0 + at.z * 0.4 && burnt(vec2(there, ground))) return true;
+		}
+		return burnt(at.xy);
+	}
 	// On a wall, or where it is more than what a slope makes, it is the edge of a cliff
 	if (upward > 0.3 && abs(over) < 4.0 + abs(at.z) * 1.2 && burnt(vec2(at.x, at.y - over))) return true;
 	if (burnt(at.xy)) return true;
@@ -225,7 +234,7 @@ void fragment() {
 	vec3 normal = vec3(0.0, 0.0, 1.0);
 	if (!cut) {
 		vec2 e = vec2(4.0, 0.0);
-		float far_in = max(8.0, -at.z * 0.12);
+		float far_in = max(8.0, abs(at.z) * 0.12);
 		normal = vec3(edge(at + e.xyy) - edge(at - e.xyy), edge(at + e.yxy) - edge(at - e.yxy),
 			(edge(at + vec3(0.0, 0.0, far_in)) - edge(at - vec3(0.0, 0.0, far_in))) * 4.0 / far_in);
 		normal = normalize(clamp(normal, vec3(-FAR), vec3(FAR)) + vec3(0.0, 0.0, 0.05));
@@ -243,9 +252,14 @@ void fragment() {
 	// The old ground is paler and smoother than what has been dug
 	float soil = cut ? 0.0 : smoothstep(7.0, 1.0, abs(under)) * smoothstep(0.35, 0.8, upward);
 	float patchy = texture(noise, at.xz / 210.0).r;
+	// On the slopes that come down to the viewer the rock shows here and there, most of all where they are steep
+	float ahead = cut ? 0.0 : smoothstep(4.0, 40.0, at.z);
+	float bare = ahead * smoothstep(0.52, 0.64, texture(noise, vec2(at.x, at.z * 1.4 + at.y * 0.5) / 760.0 + 0.37).r + 0.35 * smoothstep(0.75, 0.35, upward));
+	float grit = texture(noise, vec2(at.x + at.y * 0.4, at.z * 1.2 + at.y * 0.6) / 41.0).r;
 	// Bare slopes have the layers more faintly than the cut
-	if (!cut) rock = mix(rock, mix(dark, light, 0.55) * (0.6 + 0.6 * patchy), 0.55 * (1.0 - smoothstep(5.0, 16.0, under)));
-	rock = mix(rock, light * (0.62 + 0.6 * patchy), soil * 0.75);
+	if (!cut) rock = mix(rock, mix(dark, light, 0.55) * (0.6 + 0.6 * patchy), 0.55 * (1.0 - smoothstep(5.0, 16.0, under)) * (1.0 - 0.9 * bare));
+	rock = mix(rock, light * (0.62 + 0.6 * patchy), soil * 0.75 * (1.0 - 0.8 * bare));
+	rock *= mix(1.0, 0.72 + 0.56 * grit, ahead);
 	// Grass on the old ground, and down over the lip of the cut
 	vec4 told = soil_at(at.x);
 	// What lies behind the plane of play has a ragged edge, not that of the columns
@@ -254,17 +268,19 @@ void fragment() {
 	float fine = texture(noise, vec2(at.x + at.z * 0.7, at.y + at.z * 1.1) / 23.0).r;
 	float grass = turfed * (cut ? (1.0 - smoothstep(1.4, 3.4, depth + (fine - 0.5) * 3.0)) * (1.0 - smoothstep(1.0, 3.0, abs(under - depth)))
 		: smoothstep(6.0, 2.0, abs(under)) * smoothstep(0.2, 0.6, upward));
+	grass *= 1.0 - 0.85 * bare;
 	rock = mix(rock, turf * (0.5 + 0.5 * patchy + 0.7 * fine), grass);
 	// What is burnt is told for the plane of play, and reaches a little to both sides of it
 	float share;
 	int near = layer_at(at.z, share);
 	float over = mix(run_at(near, column_at(near, at.x), 0).x, run_at(near + 1, column_at(near + 1, at.x), 0).x, share) - run_at(plane, column_at(plane, at.x), 0).x;
-	if (abs(at.z) < 26.0 + 12.0 * patchy && burnt_beside(at, over, upward)) rock *= 0.12;
+	bool black = abs(at.z) < 26.0 + 12.0 * patchy && burnt_beside(at, over, upward);
+	if (black) rock *= 0.12;
 	// What was dug behind the plane of play is much darker than the cut in it, so that a crater is seen as open as it is
 	float dug = cut ? 0.0 : smoothstep(5.0, 16.0, under) * smoothstep(20.0, -10.0, at.z);
 	float mud = 0.0;
 	if (soil_time - poured < MUD_DRY + 2.0) {
-		if (!cut) mud = mud_beside(at.x + ragged * 8.0) * smoothstep(200.0, 60.0, abs(at.z)) * smoothstep(0.1, 0.5, upward);
+		if (!cut) mud = mud_beside(at.x + ragged * 8.0) * (at.z > 0.0 ? smoothstep(170.0, 20.0, at.z + (patchy - 0.5) * 160.0) : smoothstep(200.0, 60.0, -at.z)) * smoothstep(0.1, 0.5, upward);
 		else if (at.y < told.b) mud = mud_in(told) * mix(1.0, 0.4, smoothstep(4.0, 24.0, depth));
 	}
 	rock *= mix(1.0, 0.5, dug * (1.0 - mud));
@@ -281,7 +297,7 @@ void fragment() {
 	rock = mix(rock, NEW_SNOW, white);
 	vec3 bumpy = normal;
 	// Liquid is smooth
-	bumpy.xy -= slope * (cut ? 6.0 : mix(2.2, 1.4, soil) * (1.0 - 0.8 * mud));
+	bumpy.xy -= slope * (cut ? 6.0 : mix(mix(2.2, 1.4, soil), 5.0, bare) * (1.0 - 0.8 * mud));
 	bumpy = normalize(bumpy);
 	ALBEDO = rock;
 	ROUGHNESS = mix(0.94, 0.4, max(mud * 0.9, damp * smoothstep(0.3, 0.6, fine) * 0.8) * on_top);
@@ -297,6 +313,8 @@ void fragment() {
 		float lip = exp(-depth / 1.8);
 		EMISSION += light * sun_color * (0.34 * near_sun + 0.16) * lip;
 	}
+	// So does the edge of the ground that slopes down to the viewer from there
+	else if (at.z >= 0.0 && !black) EMISSION += light * sun_color * (0.34 * near_sun + 0.16) * exp(-at.z / 3.0) * smoothstep(0.2, 0.6, upward);
 	if (heat.w > 0.0) {
 		float shell = length(vec3(at.xy - heat.xy, min(at.z, 0.0))) - heat.z;
 		float ember = exp(-abs(shell) / 9.0) * smoothstep(0.35, 0.8, texture(noise, painted / 240.0 + TIME * 0.004).r + heat.w * 0.25);

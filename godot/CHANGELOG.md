@@ -4,6 +4,13 @@ What changed in each version of the native game, the newest first, written for p
 
 The version is `config/version` in `project.godot`. The game is a trial that is not released, so the versions tell only what is in `main`. What was made before 0.1.0 is told in the changelog of the web game as work under the hood.
 
+## 0.13.0 – 2026-12-31
+
+### Changed
+
+- In the field with depth the land is no longer cut open in front: the hills come down to you as slopes, with grass, bare rock and snow, and the ceiling of a cavern rises over you in the same way.
+- Craters run down the slopes as hollows, balls of dirt are mounds, and the slopes sink with the ground that falls.
+
 ## 0.12.8 – 2026-12-31
 
 ### Fixed

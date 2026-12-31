@@ -42,7 +42,8 @@ All the options of the flat screen work. These are its own:
 
 The camera looks straight at the plane of play, and its picture is cut from beside the middle of what it sees. So the eye can be high, and see the ground from above, while the plane itself fills the window exactly as the flat field does. Above, the eye is 720 pixels further to the right in the second picture: the tanks, the shield and the crater have not moved.
 
-- **The land reaches 60 pixels in front of the plane of play**, where it is cut open, and the tanks stand in the middle of the plane. Where the plane has no dirt, what is in front of it is left out of the picture, and an explosion digs through to the cut. So nothing hides what is played on.
+- **In front of the plane of play the land comes down to the viewer** in slopes, which go out at the bottom of the picture 320 pixels in front, so the land is not seen cut. The tanks stand in the middle of the plane. Where the plane has no dirt, what is in front of it is left out of the picture, and the slopes are never higher than the ground that is played on. So nothing hides it. A lighter edge shows where the plane is, as it is that which a shot hits.
+- The picture above is from when the land was cut open 60 pixels in front of the plane ([issue 616](https://github.com/jussikinnula/scorch/issues/616)).
 - `plane_test.gd` compares every pixel of the plane of play with the dirt of the game, before, during and after the Nuke, from three places of the eye. In 18 pictures no pixel differs. Between the middles of the pixels the edge goes straight, so that it has no steps in a larger window. The flat field is checked by the same test.
 - **What is behind the plane of play curves down and goes into haze**, as on the back of a hill. In the first trial it went on level in the same colours, and in a real game a pit that a shot flies through then looked like solid ground.
 - A ball seen from the side is drawn out long, so the fire and the shield are drawn as seen straight ahead. They cover what they reach in the plane of play.
@@ -50,8 +51,9 @@ The camera looks straight at the plane of play, and its picture is cut from besi
 ## How it is made
 
 - **`depth_field.gd`** takes the place of the flat field under `main.gd`. It is the flat field (`Field`) with another look: the messages, the dirt, the falling and the times are the same code, and nothing of them was changed.
-- **The dirt** (`body.gd`, `dirt.gdshader`) has 4 slices in front of the plane of play and 14 behind it, to 250 pixels, each a `Terrain` of its own. They get the same changes, but an explosion is a ball, and digs a smaller circle the further behind a slice is. A shader looks in from slice to slice until it meets dirt, so there are no models of the land to make again when it is dug.
-- **Liquid Dirt** is not poured into each slice, whose hollows are of other sizes: the slices rise as much as the plane of play does, and no higher than it.
+- **The dirt** (`body.gd`, `dirt.gdshader`) has 8 slices in front of the plane of play and 14 behind it, to 250 pixels, each a `Terrain` of its own. Those behind get the same changes, but an explosion is a ball, and digs a smaller circle the further behind a slice is. A shader looks in from slice to slice until it meets dirt, so there are no models of the land to make again when it is dug.
+- **The slopes in front** are laid anew from the plane of play at each change, and not dug: a crater runs down the slope as a hollow, a ball of dirt is a mound, and what has slid leaves no wall of splinters. What is open under the ground, as a tunnel, is open to the viewer. While dirt falls in the plane, the slope sinks with it. Rock shows here and there on them, most of all where they are steep.
+- **Liquid Dirt** is not poured into each slice behind, whose hollows are of other sizes: the slices rise as much as the plane of play does, and no higher than it.
 - **The land goes on behind.** It starts as the ground of the plane of play, and the further away it is the more it is a land of its own: cliffs wear down to slopes, and ridges rise. After the last slice it is a model that cannot be dug (`hills.gdshader`), and becomes the far hills. It sinks as it goes, or the high eye would see it cover the sky.
 - **Behind a crater the ground slides down**, and what has been dug there is dark. Without that a hill that was left standing behind a crater looked like ground that can be hit. Behind a narrow tunnel or shaft it stands, or the sky would be seen through the hill.
 - **Light**: the sun casts shadows, and the lights of the flat field are lamps, the strongest with shadows. There is haze in the air, and the edges of a new crater glow for a while.
@@ -104,6 +106,7 @@ RTX 4060 Ti, Core Ultra 9 285K, Windows 11, without waiting for the screen. Two 
 | Fire and smoke (to 6.8 s)     | 0.9 ms         | 1.8 ms     | 4.3 ms          | 7.1 ms     | 8.0 ms                         |
 | The dirt falls (to 7.4 s)     | 0.8 ms         | 1.8 ms     | 4.2 ms          | 7.0 ms     | 8.5 ms                         |
 
+- **The slopes in front**, drawn at 1920×1080 by turns with the land that was cut, on an Apple M5 Max on 2026-12-31 while it had other work, the medians of three turns of each: 4.9 ms by day where the cut took 4.4 ms, and 5.4 ms in a cavern where it took 3.5 ms. A change of the land takes the threads about 22 ms, twice what it did, and the frame about as long as before. The tables above are from before the slopes.
 - **Digging does not hold up a frame.** The plane of play is dug at once, and the slices beside it by other threads: they are a few frames late, behind the fire.
 - **The first start took about 3 seconds longer**, when the programs of the graphics chip were made. After that the first second had one frame of about 45 ms, and once of 0.9 s.
 - **The slices are the first thing to save on**, and then shadows and smooth edges: `--without` shows what the last two cost.
@@ -114,8 +117,11 @@ RTX 4060 Ti, Core Ultra 9 285K, Windows 11, without waiting for the screen. Two 
 
 ![Other rounds of the same recording](pictures/rounds.jpg)
 
+The pictures are from before the slopes in front.
+
 - **How it is to aim in it** has been looked at in pictures of played rounds, but only people who play it can tell.
-- **The land beside a tall and narrow peak** is a thin wall in front of it, as in the third picture.
+- **After a digger or a sandhog** the ground that has fallen in is ragged in the plane of play, and so there are still some spikes at the edge of the slope.
+- **A tank under the ground** is not seen, only its name and its energy.
 - **Only the Nukes have a shape of their own.** Other shots are a plain rocket or a ball. Napalm, beams, parachutes, traces and the weather are the flat ones, drawn over the picture.
 - **Dirt that is poured, balls of dirt and tunnels** have been looked at in pictures of a field that was dug on purpose, and look right there. A tunnel is as deep as the land is, and dark.
 - **Under the Cavern sky** a fire deep in the cavern lights the ceiling and the slopes from behind, with no shadows, and the mushrooms shine a little.
