@@ -4,6 +4,14 @@ What changed in each version of the native game, the newest first, written for p
 
 The version is `config/version` in `project.godot`. The game is a trial that is not released, so the versions tell only what is in `main`. What was made before 0.1.0 is told in the changelog of the web game as work under the hood.
 
+## 0.12.3 – 2026-12-31
+
+### Fixed
+
+- The edges of the land, the craters and the tunnels are smooth in the flat field too.
+- The tanks of the flat field have a dark line around them that follows their shape, and no longer a grey patch behind the turret.
+- The edge of the ground is no longer seen as a line through a fireball in the flat field.
+
 ## 0.12.2 – 2026-12-31
 
 ### Fixed

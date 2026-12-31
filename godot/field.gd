@@ -50,6 +50,8 @@ const GROUNDS := {
 
 ## The body of each type of tank: how high it starts and ends, how wide its top is against its bottom, how wide its turret
 ## is against it, and how high the turret is. What it stands on is drawn in _draw_wheels.
+## Around a tank. In linear light this hides as much of a bright sky as 55 % does in a browser, see Look.cover.
+const OUTLINE := Color(0.02, 0.02, 0.03, 0.83)
 const TYPES := {
 	"tank": [4.8, 8.4, 0.72, 0.46, 4.6], "heavy": [4.8, 9.4, 0.84, 0.5, 5.4], "car": [4.4, 9.0, 0.6, 0.34, 3.6],
 	"halftrack": [4.6, 8.6, 0.8, 0.36, 3.8], "hover": [3.4, 7.8, 0.55, 0.42, 4.2], "bunker": [3.0, 5.0, 0.95, 0.85, 7.4],
@@ -670,11 +672,12 @@ func _draw_tank(tank: Dictionary) -> void:
 
 	if whole:
 		# A dark edge all around it, against bright dirt and a bright sky
-		var dark := Color(0.02, 0.02, 0.03, 0.55)
-		draw_colored_polygon(PackedVector2Array([foot + Vector2(-half - 1.2, 0.6), foot + Vector2(-half - 1.2, -body[0] - 1),
-			foot + Vector2(-half * body[2] - 1, -body[1] - 1.2), foot + Vector2(-half * body[3], -body[1] - body[4] - 1.2),
-			foot + Vector2(half * body[3], -body[1] - body[4] - 1.2), foot + Vector2(half * body[2] + 1, -body[1] - 1.2),
-			foot + Vector2(half + 1.2, -body[0] - 1), foot + Vector2(half + 1.2, 0.6)]), dark)
+		var around := PackedVector2Array([foot + Vector2(half + 1.2, 0.6), foot + Vector2(-half - 1.2, 0.6),
+			foot + Vector2(-half - 1.2, -body[0] - 0.8), foot + Vector2(-half * body[2] - 0.6, -body[1] - 1.1)])
+		for i in 13:
+			around.append(foot + Vector2(0, -body[1] - 0.2) + Vector2.from_angle(PI + PI * i / 12.0) * Vector2(half * body[3] + 1.2, body[4] + 1.2))
+		around.append_array([foot + Vector2(half * body[2] + 0.6, -body[1] - 1.1), foot + Vector2(half + 1.2, -body[0] - 0.8)])
+		draw_colored_polygon(around, OUTLINE)
 		for turn in ([-9.0, 0.0, 9.0] if type == "triple" else [0.0]):
 			_draw_gun(turret, tank.angle + turn, 2.3 if type == "heavy" else 1.7, color, light)
 	_draw_wheels(type, foot, half, light)
@@ -719,7 +722,7 @@ func _draw_parachute(at: Vector2, color: Color, light: Color) -> void:
 func _draw_gun(from: Vector2, angle: float, thick: float, color: Color, light: Color) -> void:
 	var way := Vector2.from_angle(-deg_to_rad(angle))
 	var out := way.orthogonal()
-	draw_line(from, from + way * (TURRET_LENGTH + 1.2), Color(0.02, 0.02, 0.03, 0.55), thick * 2.0 + 2.2, true)
+	draw_line(from, from + way * (TURRET_LENGTH + 1.2), OUTLINE, thick * 2.0 + 2.2, true)
 	_shape([from - out * thick, from + out * thick, from + way * TURRET_LENGTH + out * thick * 0.7, from + way * TURRET_LENGTH - out * thick * 0.7],
 		[color.darkened(0.35), color, color.lightened(0.3), color.darkened(0.25)], light)
 	draw_line(from + way * (TURRET_LENGTH - 3.0), from + way * (TURRET_LENGTH + 0.5), Color(0.2, 0.2, 0.22) * light, thick * 2.1, true)
