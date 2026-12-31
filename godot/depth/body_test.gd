@@ -69,8 +69,41 @@ func _init() -> void:
 		low = low and body.slices[i].columns[aside + 300][0] >= int(front.columns[300][0] - Body.STEP + Body.STEEP * Body.DEEP[i])
 	_check(low, "nothing stands high behind a crater")
 	_check(body.slices[-1].columns[aside + 1000][0] == far_off, "the ground far from it stays")
+	_test_overhang()
 	print("%d of the checks of the body failed" % failed if failed > 0 else "The body is dug as it should")
 	quit(1 if failed > 0 else 0)
+
+
+## A crater in the side of a high cliff: what hung over it falls, and slides down behind the plane of play as well. It stood
+## there as needles.
+func _test_overhang() -> void:
+	var front := Terrain.new()
+	front.height = 720
+	for x in 1280:
+		front.columns.append(PackedInt32Array([200 if x < 600 else 640, 720]))
+		front.burnt.append(PackedInt32Array())
+	var body := Body.new(front, 5)
+	var changes := [{"op": "carve", "x": 600, "y": 600, "r": 80}, {"op": "settle"}]
+	for each in changes:
+		front.apply(each)
+	body.change(changes, front)
+	body.stop()
+	var needles := 0
+	var apart := 0
+	var fell := 0
+	for i in range(Body.IN_FRONT, Body.DEEP.size()):
+		var slice := body.slices[i]
+		for x in range(Body.BESIDE, Body.BESIDE + 1280):
+			var top := slice._ground_at(x)
+			if top < int(body.now[x - Body.BESIDE] - Body.STEP + Body.STEEP * Body.DEEP[i]):
+				needles += 1
+			if slice.falling.has(x):
+				fell += 1
+				var run: Dictionary = slice.falling[x].runs[0]
+				if run.top + run.falls != top:
+					apart += 1
+	_check(needles == 0, "no needles stand behind a crater under a cliff, but %d columns do" % needles)
+	_check(fell > 0 and apart == 0, "what is seen falling lands where the ground is, but in %d of %d columns" % [apart, fell])
 
 
 func _check(right: bool, what: String) -> void:

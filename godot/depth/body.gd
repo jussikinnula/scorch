@@ -219,8 +219,24 @@ func _slide(i: int) -> void:
 	for x in range(BESIDE, BESIDE + now.size()):
 		var limit := int(now[x - BESIDE] - high)
 		var from := slice._ceiling_of(slice.columns[x])
-		if slice.columns[x].size() > from and slice.columns[x][from] < limit and not slice.falling.has(x):
-			slice.columns[x] = slice.columns[x].slice(0, from) + Terrain._cut(slice.columns[x].slice(from), 0, limit)
+		if slice.columns[x].size() <= from or slice.columns[x][from] >= limit:
+			continue
+		if slice.falling.has(x):
+			_slide_falling(slice, x, limit - slice.columns[x][from])
+		slice.columns[x] = slice.columns[x].slice(0, from) + Terrain._cut(slice.columns[x].slice(from), 0, limit)
+
+
+## The column is as it will lie, and what is seen of it is still on its way: as much is taken from the top of that.
+static func _slide_falling(slice: Terrain, x: int, much: int) -> void:
+	var runs: Array = slice.falling[x].runs
+	while much > 0 and not runs.is_empty():
+		var taken := mini(much, runs[0].bottom - runs[0].top)
+		runs[0].top += taken
+		much -= taken
+		if runs[0].top >= runs[0].bottom:
+			runs.pop_front()
+	if runs.is_empty():
+		slice.falling.erase(x)
 
 
 func _paint(i: int) -> void:
