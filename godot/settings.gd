@@ -11,9 +11,11 @@ const VOLUMES := {"quiet": ["Quiet", -6.0], "desktop": ["Desktop", 0.0], "tv": [
 const FLIGHTS := ["off", "height", "speed"]
 
 ## How much the graphics chip is given to do, see depth/depth_field.gd.
-const QUALITIES := ["high", "medium", "low"]
+const QUALITIES := ["auto", "high", "medium", "low"]
 
-static var values := {"volume": "desktop", "muted": false, "music": true, "effects": true, "flight": "off", "full_screen": false, "depth": true, "trees": true, "quality": "high"}
+static var values := {"volume": "desktop", "muted": false, "music": true, "effects": true, "flight": "off", "full_screen": false, "depth": true, "trees": true, "quality": "auto"}
+## What the choice auto gives now. It is not kept, for a computer may be slow only once.
+static var auto := AutoQuality.new()
 ## Whether this computer can show the field with depth.
 static var can_depth := true
 
@@ -34,10 +36,16 @@ static func restore() -> void:
 		bring_old(folder.get_base_dir().path_join(OLD_NAME).path_join(FILE.get_file()), folder.path_join(FILE.get_file()))
 	var file := ConfigFile.new()
 	if keep and file.load(FILE) == OK:
+		if file.has_section("settings"):
+			var written := {}
+			for each in file.get_section_keys("settings"):
+				written[each] = file.get_value("settings", each)
+			values.quality = kept_quality(written)
 		for each in values:
+			if each == "quality":
+				continue
 			var kept = file.get_value("settings", each, values[each])
-			if typeof(kept) == typeof(values[each]) and (each != "volume" or VOLUMES.has(kept)) and (each != "flight" or FLIGHTS.has(kept)) \
-					and (each != "quality" or QUALITIES.has(kept)):
+			if typeof(kept) == typeof(values[each]) and (each != "volume" or VOLUMES.has(kept)) and (each != "flight" or FLIGHTS.has(kept)):
 				values[each] = kept
 	if values.muted:
 		AudioServer.set_bus_mute(0, true)
@@ -62,8 +70,25 @@ static func restore() -> void:
 	_apply()
 
 
+## The graphics that were chosen. Until 0.6.0 they were kept by another name, and high was written there although nobody had
+## chosen it.
+static func kept_quality(written: Dictionary) -> String:
+	var kept = written.get("graphics", written.get("quality", "auto"))
+	if not kept is String or not QUALITIES.has(kept) or (kept == "high" and not written.has("graphics")):
+		return "auto"
+	return kept
+
+
+## The graphics to draw with now: high, medium or low.
+static func level() -> String:
+	return auto.level if values.quality == "auto" else values.quality
+
+
 static func change(setting: String, value: Variant) -> void:
 	values[setting] = value
+	# When it is chosen again, it begins again
+	if setting == "quality":
+		auto = AutoQuality.new()
 	# Only when it is asked for: the option --sound=0 and the tests are silent whatever else changes
 	if setting == "muted":
 		AudioServer.set_bus_mute(0, value)
@@ -73,7 +98,7 @@ static func change(setting: String, value: Variant) -> void:
 	var file := ConfigFile.new()
 	file.load(FILE)
 	for each in values:
-		file.set_value("settings", each, values[each])
+		file.set_value("settings", "graphics" if each == "quality" else each, values[each])
 	file.save(FILE)
 
 
@@ -148,7 +173,7 @@ static func rows(list: Container, again: Callable, help: Callable) -> void:
 			switch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			beside.add_child(switch)
 		if pair[0][0] == "full_screen":
-			var graphics := Look.button("Graphics: " + values.quality, set_to.bind("quality", QUALITIES[(QUALITIES.find(values.quality) + 1) % QUALITIES.size()]))
+			var graphics := Look.button("Graphics: " + (values.quality if values.quality != "auto" else "auto (%s)" % level()), set_to.bind("quality", QUALITIES[(QUALITIES.find(values.quality) + 1) % QUALITIES.size()]))
 			graphics.name = "quality"
 			graphics.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			beside.add_child(graphics)

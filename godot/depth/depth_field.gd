@@ -109,7 +109,7 @@ func _ready() -> void:
 	# What is in 3D does not hear that the field is not shown, and would be drawn behind the menu
 	visibility_changed.connect(_show_space)
 	_show_space()
-	_look_as(Settings.values.quality)
+	_look_as(Settings.level())
 
 
 ## What it asks of the window: it is asked again each time the field comes back into it.

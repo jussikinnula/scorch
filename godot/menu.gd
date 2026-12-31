@@ -134,7 +134,7 @@ func _ready() -> void:
 
 ## The film goes on only while the menu is seen, and not with the low graphics, which are for a slow computer.
 func _play_film() -> void:
-	var plays: bool = is_visible_in_tree() and Settings.values.quality != "low"
+	var plays: bool = is_visible_in_tree() and Settings.level() != "low"
 	if plays and not film.is_playing():
 		film.play()
 	film.paused = not plays

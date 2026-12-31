@@ -4,6 +4,12 @@ What changed in each version of the native game, the newest first, written for p
 
 The version is `config/version` in `project.godot`. The game is a trial that is not released, so the versions tell only what is in `main`. What was made before 0.1.0 is told in the changelog of the web game as work under the hood.
 
+## 0.7.0 – 2026-12-31
+
+### Added
+
+- Graphics in the settings has Auto, which it is at first: on a slow computer the graphics get lighter by themselves after some seconds.
+
 ## 0.6.0 – 2026-12-31
 
 ### Added

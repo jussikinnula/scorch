@@ -93,7 +93,7 @@ func _round() -> void:
 	Settings.values.quality = "low"
 	main.menu.make()
 	_check(film.paused and main.menu.picture.texture == main.menu.still, "it is a still picture with the low graphics")
-	Settings.values.quality = "high"
+	Settings.values.quality = "auto"
 	main.menu.make()
 	_check(not film.paused and main.menu.picture.texture != main.menu.still, "and goes on with the others")
 	await _wait(0.1)
@@ -118,11 +118,19 @@ func _round() -> void:
 	for i in 2:
 		await _click(_button("flight"))
 	_check(Settings.values.flight == "height", "or the height, after they were off")
-	for each in ["medium", "low", "high"]:
+	_check(_button("quality").text == "Graphics: auto (high)", "the graphics are chosen by the computer at first")
+	for each in ["high", "medium", "low", "high"]:
 		await _click(_button("quality"))
 		await _until(func(): return main.field.quality == each, "the graphics are " + each, 2)
 		var deep := main.field as DepthField
 		_check(deep == null or (root.scaling_3d_scale == DepthField.QUALITIES[each].scale and deep.sunlight.shadow_enabled == (each != "low")), "and the field is drawn so")
+	_check(Settings.values.quality == "auto", "and are chosen by it again after the last one")
+	Settings.auto.level = "medium"
+	await _until(func(): return main.field.quality == "medium", "the graphics that the computer gets lower are those of the field", 2)
+	main.menu.make()
+	_check(_button("quality").text == "Graphics: auto (medium)", "and the settings tell so")
+	Settings.auto.level = "high"
+	await _wait(0.1)
 	await _click(_button("keys"))
 	await _picture("keys")
 	_check(main.menu.page == "help" and _on_screen(main.menu.list.get_parent()) and _on_screen(_button("Back")), "the page of the keys fits on the screen")

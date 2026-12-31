@@ -457,8 +457,8 @@ func _process(delta: float) -> void:
 		_let_fall(tank, delta)
 	_let_dirt_fall(delta)
 	_let_burn(delta)
-	if quality != Settings.values.quality:
-		_look_as(Settings.values.quality)
+	if quality != Settings.level():
+		_look_as(Settings.level())
 	shake = maxf(0.0, shake - delta * (4.0 + shake * 2.5))
 	position = corner() + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * minf(shake, MARGIN * 0.6)
 	_light()
