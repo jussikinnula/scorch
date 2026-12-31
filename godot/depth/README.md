@@ -59,7 +59,7 @@ The camera looks straight at the plane of play, and its picture is cut from besi
 - **The tanks** (`tanks.gd`) are made by code after real ones: a T-34/85, a Tiger I (heavy), a Puma (car), an Sd.Kfz. 251 (half-track), the turret of a Panther on concrete (bunker) and an anti-aircraft tank on the hull of a Panzer IV (triple). The hovercraft is of our own. They are in dull paint with darker patches, and a band on the turret and the name have the colour of the player. They are as wide as in the game, and the gun turns around the same point and is as long.
 - **The shots** (`models.gd`) are made by code too: nothing was downloaded.
 
-The tests, from the root of the repository. The CI does not run them:
+The tests, from the root of the repository. The CI runs the first, and has no graphics card for the second:
 
 ```
 godot --headless --path godot --script depth/body_test.gd
