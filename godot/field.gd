@@ -12,6 +12,8 @@ const SHOTS_INTERVAL := 0.05
 const TRAIL_TIME := 0.7
 ## How fast a tank that drives is shown to go, in pixels a second.
 const SLIDE_SPEED := 160.0
+## How bright the flames behind the wrecks are here: what is much brighter than the land turns white.
+const FLAT_FIRE := 0.35
 const MAX_LIGHTS := 8
 const FIRE_LIGHT := Color(1.0, 0.45, 0.14)
 ## How far past the field the sky and the dirt are drawn, as the picture shakes.
@@ -76,8 +78,6 @@ var trails: Array[Dictionary] = []
 var bomb_icon := "big"
 var burns := {}
 var shake := 0.0
-## How near white the names of the players are.
-var name_light := 0.7
 var sun := Vector2(600, 520)
 var palette: Dictionary = SKIES.sunset
 var noise := _noise(FastNoiseLite.TYPE_SIMPLEX_SMOOTH, 512, 0.012)
@@ -89,6 +89,10 @@ var blasts := Node2D.new()
 var dust := Dust.new()
 var air := Polygon2D.new()
 var lens := ColorRect.new()
+## What is drawn over the tones of the land, which would make bright colours pale: the names, by which the players are
+## told apart, and in the flat field the flames.
+var labels := Node2D.new()
+var toned: Array[Node2D] = []
 ## Whether the sun of this round shines past the hills, and which quality of the settings this field is shown in.
 var sunny := false
 var quality := ""
@@ -116,7 +120,11 @@ func _ready() -> void:
 	_add_land()
 	for each in [dust, projectiles, blasts, air, beams, weather, marks, sounds]:
 		add_child(each)
+	fires.back.material.set_shader_parameter("tone", FLAT_FIRE)
+	fires.remove_child(fires.front)
+	toned.append(fires.front)
 	_add_lens()
+	labels.draw.connect(_draw_names)
 
 	# What is brighter than white glows
 	var world := WorldEnvironment.new()
@@ -170,8 +178,15 @@ func _add_lens() -> void:
 	lens.set_anchors_preset(Control.PRESET_FULL_RECT)
 	# The mouse goes through it, to the field
 	lens.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toned.append(labels)
+	for each in toned:
+		over.add_child(each)
 	over.add_child(lens)
 	add_child(over)
+	# What is in a layer does not hear that the field is not shown
+	visibility_changed.connect(func():
+		for each in toned:
+			each.visible = is_visible_in_tree())
 
 
 ## Goes on with a round that is on its way: from how it began, and what has changed in its dirt since. It is quiet.
@@ -469,6 +484,9 @@ func _process(delta: float) -> void:
 	_light()
 	if not weather.shower.is_empty():
 		_tell_shower()
+	for each in toned:
+		each.transform = get_global_transform()
+	labels.queue_redraw()
 	queue_redraw()
 
 
@@ -628,7 +646,6 @@ func _draw_tank(tank: Dictionary) -> void:
 	var id := int(tank.id)
 	var type: String = types.get(id, "tank")
 	var foot := shown_at(tank)
-	var alive: bool = tank.energy > 0
 	# It stands as it was until it blows up
 	var whole := not wrecks.is_wreck(id)
 	var fire := _fire_at(foot)
@@ -674,9 +691,6 @@ func _draw_tank(tank: Dictionary) -> void:
 	_show_shield(id, foot, tank)
 	if falls.has(id) and falls[id].has("parachute"):
 		_draw_parachute(foot + Vector2(0, -TANK_HEIGHT), COLORS[id % COLORS.size()], light)
-	if alive:
-		# Over the parachute, when there is one
-		_draw_label(foot + Vector2(0, -44 if falls.get(id, {}).has("parachute") else -34), names.get(id, ""), tank.energy, COLORS[id % COLORS.size()], teams.get(id, -1))
 
 
 ## A canopy of six gores, every other in the colour of the player, 34 by 20 pixels as in the web game.
@@ -752,19 +766,35 @@ func _shape(corners: Array[Vector2], colors: Array[Color], light: Color) -> void
 	draw_polygon(PackedVector2Array(corners), shades)
 
 
-func _draw_label(at: Vector2, text: String, energy: float, color: Color, team := -1) -> void:
+## The name and the energy of each tank that is left, over its parachute when it has one. They are not told as long as a
+## ball of fire is in front of them.
+func _draw_names() -> void:
+	if terrain == null:
+		return
+	for tank in tanks:
+		var id := int(tank.id)
+		if tank.energy > 0 and not _in_fire(shown_at(tank)):
+			_draw_label(labels, shown_at(tank) + Vector2(0, -44 if falls.get(id, {}).has("parachute") else -34), names.get(id, ""), tank.energy, COLORS[id % COLORS.size()], teams.get(id, -1))
+
+
+## Whether a ball of fire is in front of a place: what is written there would be seen through it.
+func _in_fire(at: Vector2) -> bool:
+	return blasts.get_children().any(func(blast): return blast.age < blast.life * 0.8 and blast.position.distance_to(at) < blast.radius)
+
+
+func _draw_label(on: Node2D, at: Vector2, text: String, energy: float, color: Color, team := -1) -> void:
 	var font := ThemeDB.fallback_font
 	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 	# On a huge field it is as large on the screen as on a large one
-	draw_set_transform(at, 0.0, Vector2.ONE * maxf(1.0, 1.0 / scale.x))
+	on.draw_set_transform(at, 0.0, Vector2.ONE * maxf(1.0, 1.0 / scale.x))
 	at = Vector2.ZERO
-	draw_string_outline(font, at + Vector2(-wide / 2, -5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 5, Color(0, 0, 0, 0.9))
-	draw_string(font, at + Vector2(-wide / 2, -5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, color.lightened(name_light) * 1.4)
+	on.draw_string_outline(font, at + Vector2(-wide / 2, -5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 5, Color(0, 0, 0, 0.9))
+	on.draw_string(font, at + Vector2(-wide / 2, -5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, color.lightened(0.35) * 1.4)
 	if team >= 0:
-		draw_texture_rect(EMBLEMS[team], Rect2(at + Vector2(-wide / 2 - 17, -17), Vector2(14, 14)), false)
-	draw_rect(Rect2(at + Vector2(-17, 0), Vector2(34, 4)), Color(0, 0, 0, 0.55))
-	draw_rect(Rect2(at + Vector2(-16, 1), Vector2(32 * energy / 100.0, 2)), Color(0.9, 0.2, 0.15).lerp(Color(0.35, 1.0, 0.5), energy / 100.0))
-	draw_set_transform(Vector2.ZERO)
+		on.draw_texture_rect(EMBLEMS[team], Rect2(at + Vector2(-wide / 2 - 17, -17), Vector2(14, 14)), false)
+	on.draw_rect(Rect2(at + Vector2(-17, 0), Vector2(34, 4)), Color(0, 0, 0, 0.55))
+	on.draw_rect(Rect2(at + Vector2(-16, 1), Vector2(32 * energy / 100.0, 2)), Color(0.9, 0.2, 0.15).lerp(Color(0.35, 1.0, 0.5), energy / 100.0))
+	on.draw_set_transform(Vector2.ZERO)
 
 
 func _show_shield(id: int, foot: Vector2, tank: Dictionary) -> void:
