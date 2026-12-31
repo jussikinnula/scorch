@@ -93,7 +93,8 @@ godot --headless --path godot --export-release macOS       # dist/macos/SCORCH.z
 They need the folders `dist/windows` and `dist/macos`, the export templates of Godot 4.8 (`windows_release_x86_64.exe` and `macos.zip`), and in `dist/quickjs` the programs `qjs-windows-x86_64.exe`, `qjs-darwin-arm64` and `qjs-darwin-x86_64` of [QuickJS-ng 0.19.0](https://github.com/quickjs-ng/quickjs/releases/tag/v0.19.0). `addons/beside` puts them, the rules, the music, the fonts and the picture of the menu into the package.
 
 - **Windows**: the exported program was copied to another folder and started with no Node on its path. It played with the rules and the QuickJS of the package.
-- **macOS**: exported on Windows as a ZIP with an app for both kinds of processors, with the programs marked as such and in the places Apple tells. **It has not been run on a Mac**, and it is not signed: Apple silicon asks for at least an ad hoc signature, which Godot can make on Windows too (`codesign/codesign` in the preset).
+- **macOS**: exported as a ZIP with an app for both kinds of processors, on Windows and on a Mac. It was run on a Mac on 2026-12-30 (Apple M5 Max, macOS 27.3): a single player game was begun by the rules and the QuickJS of the package. On an Intel processor it has not been run. It has an ad hoc signature, which Godot makes itself (`codesign/codesign=1` in the preset): without it that of the engine is left in the app and does not fit it. It is not notarised, so macOS rejects a copy that was downloaded until the player allows it.
+- **The first start on a Mac is slow**: the shaders are compiled for its graphics chip, and are kept after that. With empty caches the package was ready in 14.4 to 14.9 s (four starts), and after that in 0.7 s. Of it some 9 s is the field with depth, so the menu is drawn first, after some 8 s instead of 13, and tells of the wait. The shader baker of Godot was tried and left out: ready in 11.2 to 14.2 s, with errors of its shader container, on a Mac without the Metal toolchain of Xcode.
 
 |                                               | Windows    | macOS                         |
 | --------------------------------------------- | ---------- | ----------------------------- |
@@ -136,6 +137,8 @@ node godot/online_test.mjs <the Godot binary>                                   
 godot --headless --path godot --script rain_test.gd                                # against rainbow.json
 godot --headless --path godot --script controls_test.gd
 ```
+
+With a window, leave the mouse alone while a part runs: when the window has the focus, moving the real mouse takes the clicks of the test elsewhere, and another check fails each time. Without a window the parts can all run at once. All of them, and those of [`depth/`](depth/README.md), pass on a Mac too.
 
 `slice_test.gd` plays with the keyboard, the mouse and a controller as the engine gets them, from the menu to the results and back. `controls_test.gd` checks the keys and the buttons against those of the web game, and `client/solo/nativeRules.test.ts` the program of the rules.
 
