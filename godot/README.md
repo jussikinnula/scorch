@@ -47,7 +47,7 @@ godot --path godot
 
 - **What's new** shows the releases of this game, [CHANGELOG.md](CHANGELOG.md), which are packed with the rules: `node godot/rules.mjs` after a change.
 - **Flight sounds** in the settings is the tone of the original that follows how high or how fast a shot is. It is off at first.
-- **The clouds are in three layers** (`shaders/clouds.gdshaderinc`), seen in perspective over the land in both fields: thin streaks very high, small tufts under them, and heaps with a flat base nearest. They get smaller and paler towards the horizon, and are lit by how much cloud the light has to come through. The clouds are our own, and other ones come over the land in other rounds. In 2560×1440 a sky takes about 1.7 ms on the graphics chip of an M5 Max, and took about 0.8 ms before: 16 steps are taken through the heaps with high graphics, 10 with medium and 6 with low.
+- **The clouds are in three layers** (`shaders/clouds.gdshaderinc`), seen in perspective over the land in both fields: thin streaks very high, small tufts under them, and heaps with a flat base nearest. They get smaller and paler towards the horizon, and are lit by how much cloud the light has to come through. The clouds are our own, and other ones come over the land in other rounds. On the graphics chip of an M5 Max a sky takes one and a half to two times what it took before they were made: 0.7 ms and 0.5 ms in 2560×1440 when the chip runs fast. 16 steps are taken through the heaps with high graphics, 12 with medium and 10 with low; fewer save little, and a pattern is seen. `depth/clouds_test.gd`, which needs a graphics card, checks that they go with the wind.
 
   ![The skies Plain, Sunset, Stars and Stormy](pictures/skies.jpg)
 

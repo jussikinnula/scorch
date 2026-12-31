@@ -43,7 +43,8 @@ void fragment() {
 	color += aurora_at(at / size);
 	float far = length((at - sun) * vec2(1.0, 1.25));
 	color += sun_color * (0.55 * exp(-far / 210.0) + 0.9 * exp(-far / 60.0)) * sun_glow;
-	color = mix(color, sun_color * 5.0, smoothstep(sun_size + 1.5, sun_size - 1.5, length(at - sun)));
+	// A sun of no size is not seen at all
+	if (sun_size > 0.0) color = mix(color, sun_color * 5.0, smoothstep(sun_size + 1.5, sun_size - 1.5, length(at - sun)));
 
 	color = with_clouds(color, at, size, fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))));
 	color = with_shower(color, at, size, noise);

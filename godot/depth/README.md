@@ -64,6 +64,7 @@ The tests, from the root of the repository. The CI runs the first, and has no gr
 ```
 godot --headless --path godot --script depth/body_test.gd
 godot --path godot --script depth/plane_test.gd --resolution 1280x720     # needs a graphics card
+godot --path godot --script depth/clouds_test.gd                          # and so does this
 ```
 
 `skies.gd` plays a few shots under each sky and saves pictures of the same moments with depth and flat.

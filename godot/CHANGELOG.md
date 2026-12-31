@@ -4,6 +4,18 @@ What changed in each version of the native game, the newest first, written for p
 
 The version is `config/version` in `project.godot`. The game is a trial that is not released, so the versions tell only what is in `main`. What was made before 0.1.0 is told in the changelog of the web game as work under the hood.
 
+## 0.8.1 – 2026-12-31
+
+### Changed
+
+- The small rain cloud looks like the other clouds: ragged at its edges, and dark where it is thick.
+- With low and medium graphics the edges of the clouds are smoother.
+
+### Fixed
+
+- The clouds go with the wind again. In 0.8.0 they went against it.
+- No white dot is left in the sky where the sun is hidden, in a round with a rain cloud.
+
 ## 0.8.0 – 2026-12-31
 
 ### Changed

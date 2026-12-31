@@ -38,8 +38,9 @@ const SKIES := {
 	"cavern": {"top": "0a0706", "middle": "1c1210", "low": "4a2616", "sun": "ff8a40", "ambient": "8c7468", "height": 0.8, "clouds": 0.0, "stars": 0.0},
 	"black": {"top": "000000", "middle": "010103", "low": "04050a", "sun": "90a0c8", "ambient": "7078a0", "height": 0.25, "clouds": 0.0, "stars": 0.0}
 }
-## How many steps are taken through the nearest clouds in each quality of the settings.
-const CLOUD_STEPS := {"high": 16, "medium": 10, "low": 6}
+## How many steps are taken through the nearest clouds in each quality of the settings. With fewer than ten a pattern is seen
+## in their edges, and little is saved.
+const CLOUD_STEPS := {"high": 16, "medium": 12, "low": 10}
 const GROUNDS := {
 	"earth": ["a8744c", "6a4430"], "sand": ["e6b47c", "8a5434"], "grass": ["9c7a50", "5c4430"],
 	"limestone": ["d8c8a0", "80684c"], "moss": ["8c7a58", "544636"], "meadow": ["b08a5c", "6e5238"],

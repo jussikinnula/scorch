@@ -58,7 +58,8 @@ vec3 with_clouds(vec3 color, vec2 at, vec2 field, float grain) {
 	// Light goes on nearly straight through thin clouds, so their edges shine around the sun
 	float facing = max(0.0, dot(normalize(ray), to_sun));
 	float through = 0.25 + 0.5 * pow(facing, 6.0) + 1.6 * pow(facing, 60.0);
-	float blow = TIME * wind * 0.00001;
+	// What is over the land comes from where the wind blows from, so the clouds go with it
+	float blow = -TIME * wind * 0.00001;
 	// The sun is in a place of its own in each round, and so other clouds come over the land
 	vec2 place = vec2(sun.x * 0.047, sun.x * 0.031);
 	vec3 air = mix(middle, low, 0.7);
