@@ -47,6 +47,8 @@ export interface ShopRow {
   /** Whether the player can buy it and sell it now. */
   buys: boolean;
   sells: boolean;
+  /** With Free Market: the list price of a bundle, and whether that of the day is above it (1), below it (-1) or the same. */
+  market?: { list: number; way: number };
 }
 
 export type HostMessage =
@@ -137,7 +139,8 @@ export function shopRows(
         paid: sellPrice(item, sold, price),
         buys:
           !ready && offer !== null && me.money >= offer.price && isForSale(item, settings.armsLevel) && !hidden(item),
-        sells: !ready && owned > 0
+        sells: !ready && owned > 0,
+        ...(shop.prices ? { market: { list: item.price, way: Math.sign(price - item.price) } } : {})
       };
     });
 }

@@ -13,12 +13,21 @@ signal muting(id: int)
 ## In a mission of the tutorial: it is played "again", the "next" one is opened, or "missions", the list of them.
 signal learning(what: String)
 
+## The narrowest place in the bar that whose turn it is, and the time that is left, are told in. A bar with everything in it
+## has less in a window of 16:9: then they are under the bar.
+const TURN_WIDTH := 230.0
+## How many buttons of a list are over each other before there is another column, for the lists fit in a low window.
+const COLUMN := 11
+## The damage of a fall that a parachute can be set to open above, as in shared/protocol.ts.
+const THRESHOLDS := [1, 100]
 ## The lists that the game waits for: the menu and what it asks, but not the weapons and the accessories of a round.
 const PAUSE := ["menu", "retreat", "massKill", "leave", "reassign", "help"]
 
 const AIM_INTERVAL := 0.05
 const AFTER_DONE := 0.5
 const NOTICE_TIME := 3.0
+## What is told in the place of the turn while there is no connection.
+const LOST := "Connection lost. Reconnecting…"
 const MAX_ENERGY := 100
 ## A held button of the bar goes on, as in client/components/AimBar.tsx, and after a while in bigger steps.
 const HOLD_DELAY := 0.35
@@ -70,6 +79,10 @@ var notice_left := 0.0
 var bar := PanelContainer.new()
 var parts := {}
 var notice := Look.label("", 20)
+## Whose turn it is, when the bar has no room for it.
+var under := Look.label("", 18)
+## The time that is left, in a list that covers where it is told.
+var clock: Label
 var veil := ColorRect.new()
 var sheet := PanelContainer.new()
 var sheet_list := VBoxContainer.new()
@@ -94,8 +107,15 @@ func _ready() -> void:
 	notice.add_theme_stylebox_override("normal", Look.box(Color(0.03, 0.04, 0.09, 0.85), Color(0.64, 0.64, 1.0, 0.3), 8, 8))
 	notice.grow_horizontal = GROW_DIRECTION_BOTH
 	add_child(notice)
+	under.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
+	under.offset_top = 64
+	under.offset_right = -14
+	under.grow_horizontal = GROW_DIRECTION_BEGIN
+	under.add_theme_stylebox_override("normal", notice.get_theme_stylebox("normal"))
+	under.visible = false
+	add_child(under)
 	var middle := CenterContainer.new()
-	middle.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	Look.fill(middle)
 	middle.mouse_filter = MOUSE_FILTER_IGNORE
 	shop.wanted.connect(func(message): wanted.emit(message))
 	shop.visible = false
@@ -108,7 +128,7 @@ func _ready() -> void:
 	veil.gui_input.connect(func(event): if event is InputEventMouseButton and event.pressed and sheet_kind != "mission": close())
 	add_child(veil)
 	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	Look.fill(center)
 	center.mouse_filter = MOUSE_FILTER_IGNORE
 	sheet_list.add_theme_constant_override("separation", 9)
 	sheet_list.custom_minimum_size.x = 480
@@ -124,14 +144,14 @@ func _make_bar() -> void:
 	bar.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
 	bar.add_theme_stylebox_override("panel", Look.box(Color(0.03, 0.04, 0.09, 0.8), Color(0.64, 0.64, 1.0, 0.3), 8, 0))
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 7)
+	row.add_theme_constant_override("separation", 6)
 	bar.add_child(row)
 	var square := ColorRect.new()
 	square.custom_minimum_size = Vector2(16, 16)
 	square.size_flags_vertical = SIZE_SHRINK_CENTER
 	parts.color = square
 	row.add_child(square)
-	for each in [["max", 108], ["less", "−"], ["power", 116], ["more", "+"], ["left", "↺"], ["angle", 74], ["right", "↻"]]:
+	for each in [["max", 94], ["less", "−"], ["power", 104], ["more", "+"], ["left", "↺"], ["angle", 64], ["right", "↻"]]:
 		if each[1] is int:
 			parts[each[0]] = Look.label("", 18)
 			parts[each[0]].custom_minimum_size.x = each[1]
@@ -155,6 +175,9 @@ func _make_bar() -> void:
 	parts.turn.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	parts.turn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	row.add_child(parts.turn)
+	# In a part of its own: only the text is cut when it is long
+	parts.clock = Look.label("", 18)
+	row.add_child(parts.clock)
 	parts.menu = Look.button("Menu", _open.bind("menu"), false)
 	row.add_child(parts.menu)
 	add_child(bar)
@@ -168,7 +191,8 @@ func start(told: Dictionary, only_watches := false, is_host := false) -> void:
 	if watches:
 		self_id = -1
 	for each in parts:
-		parts[each].visible = not watches or each in ["turn", "menu"]
+		parts[each].visible = not watches or each in ["turn", "clock", "menu"]
+	under.visible = false
 	mission = {}
 	room = {}
 	weapons = {}
@@ -490,6 +514,7 @@ func _look_at_defense() -> void:
 
 func close() -> void:
 	sheet_kind = ""
+	shop.focus_behavior_recursive = FOCUS_BEHAVIOR_INHERITED
 	pausing.emit(false)
 	sheet.visible = false
 	veil.visible = false
@@ -509,6 +534,9 @@ func _open(kind: String) -> void:
 	var opens := kind != sheet_kind
 	sheet_kind = kind
 	shop.listen(false)
+	# Or the arrows and a controller would go to what is behind the list, and buy it
+	shop.focus_behavior_recursive = FOCUS_BEHAVIOR_DISABLED
+	clock = null
 	pausing.emit(kind in PAUSE)
 	listed = _listed()
 	sheet.visible = true
@@ -521,19 +549,59 @@ func _open(kind: String) -> void:
 		"leave": _leave, "end": _end, "mute": _mute, "reassign": _reassign, "say": _say, "mission": _mission}[kind])
 
 
-func _head(text: String) -> void:
-	sheet_list.add_child(Look.label(text, 26))
+## The heading of a list, and for one that covers where the time of the turn is told, that time.
+func _head(text: String, timed := false) -> void:
+	var heading := Look.label(text, 26)
+	if not timed:
+		sheet_list.add_child(heading)
+		return
+	var row := HBoxContainer.new()
+	heading.size_flags_horizontal = SIZE_EXPAND_FILL
+	row.add_child(heading)
+	clock = Look.label("", 26, Look.GOLD)
+	row.add_child(clock)
+	sheet_list.add_child(row)
 
 
-func _row(text: String, does: Callable, can := true, id := "") -> Button:
+func _tell_words(text: String, color := Look.SOFT) -> void:
+	var words := Look.label(text, 18, color)
+	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sheet_list.add_child(words)
+
+
+## A row of buttons beside each other, all as wide.
+func _beside() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	sheet_list.add_child(row)
+	return row
+
+
+## As many columns as it takes for the buttons to fit in a low window.
+func _columns(count: int, least_for_two: int) -> GridContainer:
+	var grid := GridContainer.new()
+	grid.columns = 1 if count < least_for_two else maxi(2, ceili(count / float(COLUMN)))
+	sheet_list.add_child(grid)
+	return grid
+
+
+func _row(text: String, does: Callable, can := true, id := "", to: Container = sheet_list) -> Button:
 	var row := Look.button(text, does)
 	row.disabled = not can
 	row.name = id if id != "" else text.validate_node_name()
 	if Arsenal.items.has(id):
 		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		Arsenal.put(row, id)
-	sheet_list.add_child(row)
+	row.size_flags_horizontal = SIZE_EXPAND_FILL
+	to.add_child(row)
 	return row
+
+
+## Clear Screen of the original.
+func _clear_traces() -> void:
+	field.traces.traces.clear()
+	field.traces.queue_redraw()
+	close()
 
 
 func _menu() -> void:
@@ -541,8 +609,11 @@ func _menu() -> void:
 	sheet_list.add_child(Look.label("The others play on while this is open." if online or watches else "The game is paused.", 18, Look.SOFT))
 	_row("Continue", close)
 	if watches:
-		if hosts and room.phase == "playing":
-			_row("Mass kill", _open.bind("massKill"))
+		if room.phase == "playing":
+			var both := _beside()
+			if hosts:
+				_row("Mass kill", _open.bind("massKill"), true, "", both)
+			_row("Clear the traces", _clear_traces, true, "", both)
 		Settings.rows(sheet_list, _open.bind("menu"), _open.bind("help"))
 		if hosts:
 			_row("End the game", _open.bind("end"), true, "end")
@@ -552,16 +623,22 @@ func _menu() -> void:
 	if not mission.is_empty():
 		_row("Restart the mission", _learn.bind("again"))
 		_row("All missions", _learn.bind("missions"))
+		if room.phase == "playing":
+			_row("Clear the traces", _clear_traces)
 		Settings.rows(sheet_list, _open.bind("menu"), _open.bind("help"))
 		return
 	if room.phase == "playing":
-		_row("Retreat from the round", _open.bind("retreat"), can_use() and room.defense == null)
-		if not online or room.host != null and int(room.host) == self_id:
-			_row("Mass kill", _open.bind("massKill"), not over)
+		var ends := _beside()
+		_row("Retreat from the round", _open.bind("retreat"), can_use() and room.defense == null, "", ends)
+		if not online or _is_host():
+			_row("Mass kill", _open.bind("massKill"), not over, "", ends)
+	var others := _beside()
 	if online:
-		_row("Mute players", _open.bind("mute"))
+		_row("Mute players", _open.bind("mute"), true, "", others)
 	else:
-		_row("Reassign players", func(): wishes = {}; _open("reassign"))
+		_row("Reassign players", func(): wishes = {}; _open("reassign"), true, "", others)
+	if room.phase == "playing":
+		_row("Clear the traces", _clear_traces, true, "", others)
 	Settings.rows(sheet_list, _open.bind("menu"), _open.bind("help"))
 	_row("Leave the game", _open.bind("leave"))
 
@@ -655,8 +732,14 @@ func _take_wishes() -> void:
 	close()
 
 
+func _is_host() -> bool:
+	return room.get("host") != null and int(room.host) == self_id
+
+
 func _mute() -> void:
 	_head("Mute players")
+	_tell_words("A player you mute is muted for everyone in the game: its name and what it says are hidden. It still plays." if _is_host()
+		else "A player you mute has its name and what it says hidden on this computer only. Nobody is told.")
 	for player in room.players:
 		if int(player.id) != self_id:
 			_row("%s %s" % ["Unmute" if player.get("muted", false) else "Mute", player.name], func(): muting.emit(int(player.id)), true, "mute %d" % player.id)
@@ -685,10 +768,8 @@ func _say() -> void:
 
 
 func _weapon_list() -> void:
-	_head("Weapons")
-	var grid := GridContainer.new()
-	grid.columns = 2 if owned_weapons().size() > 9 else 1
-	sheet_list.add_child(grid)
+	_head("Weapons", true)
+	var grid := _columns(owned_weapons().size(), 10)
 	for weapon in owned_weapons():
 		var row := Look.button("%s  %s" % [weapon.name, _left(weapon)], func(): _choose_weapon(weapon.id); close())
 		row.name = weapon.id
@@ -703,38 +784,52 @@ func _weapon_list() -> void:
 
 
 func _inventory() -> void:
-	_head("Inventory")
-	var nothing := true
-	for item in hello.accessories:
-		if count(item.id) <= 0:
-			continue
-		nothing = false
+	_head("Inventory", true)
+	var owned: Array = hello.accessories.filter(func(item): return count(item.id) > 0)
+	if _defending():
+		_tell_words("Raise your shields now, then press Done.", Look.GOLD)
+		# They are what the turn is for, and it is short
+		owned = owned.filter(func(item): return item.kind == "shield") + owned.filter(func(item): return item.kind != "shield")
+	var grid := _columns(owned.size(), 7)
+	for item in owned:
 		var text := "%s × %d" % [item.name, count(item.id)]
 		match item.kind:
 			"battery":
-				_row(text + ": use one", func(): wanted.emit({"type": "use", "item": item.id}), can_use() and energy < MAX_ENERGY, item.id)
+				_row(text + ": use one", func(): wanted.emit({"type": "use", "item": item.id}), can_use() and energy < MAX_ENERGY, item.id, grid)
 			"shield":
-				_row(text + ": engage", func(): wanted.emit({"type": "use", "item": item.id}), can_use(), item.id)
+				_row(text + ": engage", func(): wanted.emit({"type": "use", "item": item.id}), can_use(), item.id, grid)
 			"parachute":
-				_row("%s: %s" % [text, "Deployed" if weapons.parachutes.deployed else "Passive"], _turn_parachutes, can_use(), item.id)
+				_row("%s: %s" % [text, "Deployed" if weapons.parachutes.deployed else "Passive"], _turn_parachutes, can_use(), item.id, grid)
 			"trigger":
-				_row("%s: %s" % [text, "armed" if contact else "not armed"], func(): contact = not contact; _open("inventory"), _triggers(), item.id)
+				_row("%s: %s" % [text, "armed" if contact else "not armed"], func(): contact = not contact; _open("inventory"), _triggers(), item.id, grid)
 			"guidance":
-				_row(text + (": armed" if guidance == item.id else ""), func(): _arm(item), can_aim(), item.id)
+				_row(text + (": armed" if guidance == item.id else ""), func(): _arm(item), can_aim(), item.id, grid)
 			_:
 				var row := HBoxContainer.new()
 				row.alignment = BoxContainer.ALIGNMENT_CENTER
+				row.size_flags_horizontal = SIZE_EXPAND_FILL
 				row.add_theme_constant_override("separation", 9)
 				row.add_child(Arsenal.picture(item.id))
 				row.add_child(Look.label(text, 18, Look.SOFT))
-				sheet_list.add_child(row)
-	if shield > 0:
-		_row("Lower the shield", func(): wanted.emit({"type": "lower"}), can_use())
-	if nothing:
+				grid.add_child(row)
+	if count("parachute") > 0:
+		var above := int(weapons.parachutes.threshold)
+		var threshold := Look.stepper("Parachutes open above a damage of", str(above), _set_threshold.bind(above - 1), _set_threshold.bind(above + 1),
+			can_use() and above > THRESHOLDS[0], can_use() and above < THRESHOLDS[1])
+		Look.along(threshold)
+		sheet_list.add_child(threshold)
+	if owned.is_empty():
 		sheet_list.add_child(Look.label("You have no accessories. The shop between the rounds sells them.", 18, Look.SOFT))
+	var below := _beside()
 	if _defending():
-		_row("Done", func(): wanted.emit({"type": "done"}))
-	_row("Close", close)
+		_row("Done", func(): wanted.emit({"type": "done"}), true, "", below)
+	if shield > 0:
+		_row("Lower the shield", func(): wanted.emit({"type": "lower"}), can_use(), "", below)
+	_row("Close", close, true, "", below)
+
+
+func _set_threshold(to: int) -> void:
+	wanted.emit({"type": "parachutes", "threshold": to})
 
 
 func _arm(item: Dictionary) -> void:
@@ -787,7 +882,7 @@ func _process(delta: float) -> void:
 		shop.show_player(_me(), room, seconds)
 	elif room.phase != "shop":
 		shop.forget()
-	if room.phase != "playing" and sheet_kind not in ["", "menu", "leave", "end", "mute", "reassign", "mission"]:
+	if room.phase != "playing" and sheet_kind not in ["", "menu", "leave", "end", "mute", "reassign", "mission", "help"]:
 		close()
 	field.marks.target = null if not can_aim() else target if target != null else mission.get("spot")
 	_show_bar()
@@ -796,9 +891,10 @@ func _process(delta: float) -> void:
 func _show_bar() -> void:
 	bar.visible = room.phase == "playing" or watches
 	if watches:
-		parts.turn.text = "Reconnecting…" if offline else ""
+		parts.turn.text = LOST if offline else ""
 		return
 	if not bar.visible or weapons.is_empty():
+		under.visible = false
 		return
 	var able := can_aim()
 	parts.color.color = Field.COLORS[self_id]
@@ -815,42 +911,62 @@ func _show_bar() -> void:
 				Arsenal.put(parts.weapon, weapon.id)
 	var guided := _armed()
 	parts.guidance.visible = hello.accessories.any(func(item): return item.kind == "guidance" and count(item.id) > 0)
-	parts.guidance.text = guided.get("name", "Guidance")
+	parts.guidance.text = guided.get("name", "Guidance").trim_suffix(" Guidance")
+	parts.guidance.add_theme_color_override("font_color", Look.TEXT if guided.is_empty() else Look.GOLD)
 	parts.inventory.visible = hello.accessories.any(func(item): return count(item.id) > 0) or shield > 0
 	parts.say.visible = online
 	var why := waiting()
 	parts.fire.text = "Done" if _defending() else why if why != "" else "Fire"
 	parts.fire.disabled = why != ""
-	parts.turn.text = _turn_text()
-	parts.turn.add_theme_color_override("font_color", Look.GOLD if can_use() and not _reloading() else Look.TEXT)
+	var turn := _turn_text()
+	var time := " · %d" % seconds if seconds > 0 and _turn_is_timed() else ""
+	var place: float = parts.turn.size.x + parts.clock.size.x
+	under.visible = turn != "" and place < TURN_WIDTH
+	under.text = turn + time
+	under.reset_size()
+	parts.turn.text = "" if under.visible else turn
+	parts.clock.text = "" if under.visible else time
+	for each in [parts.turn, parts.clock, under]:
+		each.add_theme_color_override("font_color", Look.GOLD if can_use() and not _reloading() else Look.TEXT)
+	if is_instance_valid(clock):
+		clock.text = str(seconds) if seconds > 0 and can_use() else ""
 
 
 func _turn_text() -> String:
 	if offline:
-		return "Reconnecting…"
+		return LOST
 	if over:
 		return ""
 	if energy <= 0:
 		return "Your tank was destroyed." + (" Fast-forwarding the rest of the round." if Engine.time_scale > 1.0 else "")
 	if _given():
 		return "A computer plays your tank"
-	var clock := " · %d" % seconds if seconds > 0 else ""
 	if room.defense != null:
-		return "Auto Defense" + clock
+		if _defending():
+			return "Auto Defense"
+		var others: Array = room.defense.owners.filter(func(id): return not room.defense.done.has(id) and room.alive.has(id))
+		return "%s defends" % Board._name(room, others[0]) if others.size() == 1 else "%d players defend" % others.size()
 	if moving:
-		return "Moving · %d fuel" % count("fuel") + clock
+		return "Moving · %d fuel" % count("fuel")
 	if room.settings.turns == "synchronous":
 		if room.volley == null:
 			return "The shots are on their way"
 		var left: int = room.alive.filter(func(id): return not room.volley.ready.has(id)).size()
-		return ("Ready: waiting for %d" % left if _is_set() else "Set your shot and fire") + clock
+		return "Ready: waiting for %d" % left if _is_set() else "Set your shot and fire"
 	if room.turn == null:
 		return "Reloading" if _reloading() else "Fire when you like" if room.settings.turns == "live" else ""
 	if _my_turn():
-		return "Your turn" + clock
+		return "Your turn"
 	if int(room.turn.player) == self_id:
 		return "Your shot is on its way"
 	return "%s is aiming" % Board._name(room, room.turn.player)
+
+
+## Whether what is told of the turn has the time after it: not while the shots fly, or while another aims.
+func _turn_is_timed() -> bool:
+	if offline or over or energy <= 0 or _given():
+		return false
+	return room.defense != null or room.volley != null or _my_turn()
 
 
 func _read_pads() -> void:

@@ -207,4 +207,5 @@ static func rows(list: Container, again: Callable, help: Callable) -> void:
 			choice.add_theme_color_override("font_focus_color", Look.GOLD)
 			choice.add_theme_stylebox_override("normal", Look.theme().get_stylebox("pressed", "Button"))
 		row.add_child(choice)
+	Look.along(row)
 	list.add_child(row)

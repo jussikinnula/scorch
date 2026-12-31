@@ -116,7 +116,10 @@ func _make() -> void:
 func _add_row(id: String, text: String) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
-	var parts := {"own": Look.label("", 20), "icon": Arsenal.picture(id), "name": Look.button(text, tell_of.bind(id)), "price": Look.label("", 20)}
+	var parts := {"own": Look.label("", 20), "icon": Arsenal.picture(id), "name": Look.button(text, tell_of.bind(id)), "sells": Look.label("", 16, Look.SOFT),
+		"trend": Look.label("", 16), "price": Look.label("", 20)}
+	parts.trend.mouse_filter = MOUSE_FILTER_STOP
+	parts.trend.custom_minimum_size.x = 16
 	parts.own.custom_minimum_size.x = 44
 	parts.own.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	# The name tells what the item does
@@ -143,6 +146,13 @@ func _fill() -> void:
 		parts.own.text = str(int(item.owned))
 		parts.own.add_theme_color_override("font_color", Look.GOLD if item.owned > 0 else Look.SOFT)
 		parts.price.text = "$%d/%d" % [item.price, item.count]
+		# With Free Market: where the price is against the list price, and what the shop pays for the item
+		var market: Dictionary = item.get("market", {})
+		var way := int(market.get("way", 0))
+		parts.trend.text = {1: "▲", -1: "▼"}.get(way, "")
+		parts.trend.tooltip_text = "List price " + Look.dollars(int(market["list"])) if way != 0 else ""
+		parts.trend.add_theme_color_override("font_color", Color("ff9a8a") if way > 0 else Color("8fe08f"))
+		parts.sells.text = "sells $%d/%d" % [item.paid, item.sold] if not market.is_empty() and item.owned > 0 else ""
 		parts.sell.disabled = not item.sells
 		parts.sell.tooltip_text = "%d for %s" % [item.sold, Look.dollars(int(item.paid))] if item.owned > 0 else ""
 		parts.buy.disabled = not item.buys

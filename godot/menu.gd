@@ -100,7 +100,7 @@ func _ready() -> void:
 	name_of_game.add_theme_color_override("font_outline_color", Color("1a0c04"))
 	name_of_game.add_theme_constant_override("outline_size", 18)
 	var column := VBoxContainer.new()
-	column.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	Look.fill(column)
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_theme_constant_override("separation", 22)
 	name_of_game.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -183,6 +183,7 @@ func _home() -> void:
 			["What's new", "The changes of each version.", "news", hello.is_empty() or broken]]:
 		var column := VBoxContainer.new()
 		column.size_flags_horizontal = SIZE_EXPAND_FILL
+		column.custom_minimum_size.x = 313
 		column.add_theme_constant_override("separation", 5)
 		more.add_child(column)
 		_entry(each[0], each[1], open.bind(each[2]), each[3], column, 21, 15)
@@ -273,6 +274,9 @@ func _solo() -> void:
 		below.add_child(back)
 		below.move_child(back, 1)
 	list.add_child(below)
+	# A low window has no room for more lines under or over the settings: they take it from the list, which scrolls
+	var lines := [preset_problem != "", why != "", page != "solo"].count(true)
+	scroll.custom_minimum_size.y -= maxi(0, lines * 34 - 26)
 	# Enter starts at once with the settings as they are
 	if get_viewport().gui_get_focus_owner() == null and not start.disabled and asking.is_empty():
 		Look.focus_later(start)
