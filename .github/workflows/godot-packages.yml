@@ -57,6 +57,7 @@ jobs:
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/templates.zip" "$RELEASE/Godot_v4.8-stable_export_templates.tpz"
           echo "$TEMPLATES_SHA512  $RUNNER_TEMP/templates.zip" | sha512sum -c
+          mkdir -p ~/.local/share/godot/export_templates/4.8.stable
           unzip -q -j "$RUNNER_TEMP/templates.zip" \
             templates/version.txt templates/macos.zip templates/windows_release_x86_64.exe \
             -d ~/.local/share/godot/export_templates/4.8.stable
