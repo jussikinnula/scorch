@@ -86,21 +86,30 @@ class Shape:
 
 ## A tree with its foot at 0, whole. It is told by show_burnt and show_part what of it is left.
 static func make(tree: Dictionary, noise: Texture2D) -> MeshInstance3D:
+	var plant := MeshInstance3D.new()
+	plant.mesh = mesh_of(tree)
+	for i in plant.mesh.get_surface_count():
+		plant.set_surface_override_material(i, paint_of(tree, i, noise))
+	plant.basis = Basis.from_scale(Vector3(tree.flip, 1, tree.flip) * tree.size)
+	return plant
+
+
+static func mesh_of(tree: Dictionary) -> ArrayMesh:
 	var key := "%s %d" % [tree.kind, int(tree.seed) % 3]
 	if not made.has(key):
 		made[key] = _shape(tree.kind, int(tree.seed) % 3)
-	var plant := MeshInstance3D.new()
-	plant.mesh = made[key]
-	for i in plant.mesh.get_surface_count():
-		var paint := ShaderMaterial.new()
-		paint.shader = load("res://depth/tree.gdshader")
-		paint.set_shader_parameter("noise", noise)
-		paint.set_shader_parameter("leaves", i == 1)
-		paint.set_shader_parameter("glows", tree.kind == "mushroom")
-		paint.set_shader_parameter("own", (int(tree.seed) % 997) / 97.0)
-		plant.set_surface_override_material(i, paint)
-	plant.basis = Basis.from_scale(Vector3(tree.flip, 1, tree.flip) * tree.size)
-	return plant
+	return made[key]
+
+
+## The paint of its wood, 0, or of its leaves, 1.
+static func paint_of(tree: Dictionary, surface: int, noise: Texture2D) -> ShaderMaterial:
+	var paint := ShaderMaterial.new()
+	paint.shader = load("res://depth/tree.gdshader")
+	paint.set_shader_parameter("noise", noise)
+	paint.set_shader_parameter("leaves", surface == 1)
+	paint.set_shader_parameter("glows", tree.kind == "mushroom")
+	paint.set_shader_parameter("own", (int(tree.seed) % 997) / 97.0)
+	return paint
 
 
 ## Takes one away. Its paints go first: a field can be started twice before it is drawn, as in a scene of a weapon, and the

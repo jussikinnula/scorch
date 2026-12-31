@@ -55,6 +55,8 @@ var models := {}
 var bodies := {}
 ## The trees, what flies from them, what flew from the tanks that blew up, and the panes of the flames behind the wrecks.
 var plants: Array[MeshInstance3D] = []
+## What grows on the slopes in front of the plane of play.
+var growth: Growth
 var splinters: Array[MeshInstance3D] = []
 var scraps := {}
 var flames: Array[MeshInstance3D] = []
@@ -286,6 +288,10 @@ func start(field: Dictionary) -> void:
 	crater = Vector4.ZERO
 
 	var ground: Array = ground_of(field.get("scenery", {}))
+	if growth == null:
+		growth = Growth.new()
+		space.add_child(growth)
+	growth.start(body, terrain, field.get("scenery", {}), size, _eye(), Color(ground[0]).lerp(Color(ground[1]), 0.3), noise)
 	pane.mesh.size = (size + Vector2(BESIDES, OVER) * 2) * PIXEL
 	pane.position = place(size / 2)
 	var lights: Array = LIGHTS.get(field.get("scenery", {}).get("sky", "plain"), LIGHTS.plain)
@@ -446,6 +452,7 @@ func _process(delta: float) -> void:
 		return
 	if body != null and body.finished():
 		_show_body()
+		growth.settle(body, terrain)
 		body._begin()
 	crater.w = maxf(0.0, crater.w - delta / 4.5)
 	pane.material_override.set_shader_parameter("heat", crater)
@@ -453,6 +460,8 @@ func _process(delta: float) -> void:
 	_shade()
 	_show_tanks()
 	_show_plants()
+	growth.show_trees(Settings.values.trees)
+	growth.follow(FALL_GRAVITY / 2.0 * falling_for * falling_for if falling_for >= 0.0 else INF)
 	_show_scraps()
 	_show_flames()
 	_tell_shades()

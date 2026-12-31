@@ -53,6 +53,7 @@ The camera looks straight at the plane of play, and its picture is cut from besi
 - **`depth_field.gd`** takes the place of the flat field under `main.gd`. It is the flat field (`Field`) with another look: the messages, the dirt, the falling and the times are the same code, and nothing of them was changed.
 - **The dirt** (`body.gd`, `dirt.gdshader`) has 8 slices in front of the plane of play and 14 behind it, to 250 pixels, each a `Terrain` of its own. Those behind get the same changes, but an explosion is a ball, and digs a smaller circle the further behind a slice is. A shader looks in from slice to slice until it meets dirt, so there are no models of the land to make again when it is dug.
 - **The slopes in front** are laid anew from the plane of play at each change, and not dug: a crater runs down the slope as a hollow, a ball of dirt is a mound, and what has slid leaves no wall of splinters. What is open under the ground, as a tunnel, is open to the viewer. While dirt falls in the plane, the slope sinks with it. Rock shows here and there on them, most of all where they are steep.
+- **Trees and stones grow on the slopes in front** (`growth.gd`), of the kinds of the land and in the same places in each round of the same seed. They are only seen: nothing hits them, and they are not the trees of the game. None stands where it would be seen before the sky, a tank or a crater. They sink with the ground, and go when it is dug away. The switch for the trees hides the trees, and the stones stay. On an Apple M5 Max they take about 0.2 ms of the graphics chip at 1920×1080.
 - **Liquid Dirt** is not poured into each slice behind, whose hollows are of other sizes: the slices rise as much as the plane of play does, and no higher than it.
 - **The land goes on behind.** It starts as the ground of the plane of play, and the further away it is the more it is a land of its own: cliffs wear down to slopes, and ridges rise. After the last slice it is a model that cannot be dug (`hills.gdshader`), and becomes the far hills. It sinks as it goes, or the high eye would see it cover the sky.
 - **Behind a crater the ground slides down**, and what has been dug there is dark. Without that a hill that was left standing behind a crater looked like ground that can be hit. Behind a narrow tunnel or shaft it stands, or the sky would be seen through the hill.
@@ -62,10 +63,11 @@ The camera looks straight at the plane of play, and its picture is cut from besi
 - **The tanks** (`tanks.gd`) are made by code after real ones: a T-34/85, a Tiger I (heavy), a Puma (car), an Sd.Kfz. 251 (half-track), the turret of a Panther on concrete (bunker) and an anti-aircraft tank on the hull of a Panzer IV (triple). The hovercraft is of our own. They are in dull paint with darker patches, and a band on the turret and the name have the colour of the player. They are as wide as in the game, and the gun turns around the same point and is as long.
 - **The shots** (`models.gd`) are made by code too: nothing was downloaded.
 
-The tests, from the root of the repository. The CI runs the first, and has no graphics card for the second:
+The tests, from the root of the repository. The CI runs the first two, and has no graphics card for the others:
 
 ```
 godot --headless --path godot --script depth/body_test.gd
+godot --headless --path godot --script depth/growth_test.gd
 godot --path godot --script depth/plane_test.gd --resolution 1280x720     # needs a graphics card
 godot --path godot --script depth/clouds_test.gd                          # and so does this
 godot --path godot --script depth/burnt_test.gd                           # and this: what Napalm has burnt, on slopes and walls
