@@ -28,9 +28,6 @@ func _initialize() -> void:
 		pictures = argument.trim_prefix("--pictures=") if argument.begins_with("--pictures=") else pictures
 		measures = measures or argument == "--measure=1"
 	Settings.keep = false
-	# Without a screen the window is a small square, and the game would fill that shape
-	if DisplayServer.get_name() == "headless":
-		root.size = Vector2i(1280, 720)
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	if measures:
@@ -59,7 +56,11 @@ func _tell_measured() -> void:
 
 func _play() -> void:
 	AudioServer.set_bus_mute(0, true)
+	# Without a screen the window is a small square, and the game would fill that shape
+	if DisplayServer.get_name() == "headless":
+		root.size = Vector2i(1280, 720)
 	_check(main.menu.visible and not main.field.visible, "the menu is drawn before the field is warmed up")
+	_check(root.get_visible_rect().size.is_equal_approx(Vector2(1280, 720)) or DisplayServer.get_name() != "headless", "the window is of the shape of the field")
 	var waits: String = main.menu.waits
 	_check(_tells(waits), "it tells why the first start takes long")
 	await _until(func(): return main.field.visible, "the field is warmed up", 10)
