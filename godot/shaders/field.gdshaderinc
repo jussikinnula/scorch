@@ -13,8 +13,8 @@ uniform vec3 light_colors[8];
 // How deep under the top of its run a point is, or -1 when it is in none
 float depth_in(sampler2D pairs, vec2 p) {
 	ivec2 cells = textureSize(pairs, 0);
-	// Past its edges the field goes on as it is there: the picture shakes
-	p.y = min(p.y, size.y - 0.5);
+	// Past its edges the field goes on as it is there: the picture shakes, and a window can show more than the field
+	p.y = clamp(p.y, 0.5, size.y - 0.5);
 	int column = clamp(int(p.x), 0, cells.x - 1);
 	for (int i = 0; i < cells.y; i++) {
 		vec2 run = texelFetch(pairs, ivec2(column, i), 0).rg;

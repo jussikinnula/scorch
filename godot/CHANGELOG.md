@@ -4,6 +4,12 @@ What changed in each version of the native game, the newest first, written for p
 
 The version is `config/version` in `project.godot`. The game is a trial that is not released, so the versions tell only what is in `main`. What was made before 0.1.0 is told in the changelog of the web game as work under the hood.
 
+## 0.5.0 – 2026-12-31
+
+### Added
+
+- The game fills a screen of any shape, with no black bars: the land and the sky go on beside the field on a wide screen, and over it on the screen of a Mac. A thin line shows where the field ends.
+
 ## 0.4.1 – 2026-12-31
 
 ### Fixed

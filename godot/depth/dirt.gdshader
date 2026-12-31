@@ -43,7 +43,7 @@ void vertex() {
 
 // How deep under the top of its run a point of the plane of play is, or -1 when it is in none
 float depth_in(vec2 p) {
-	p.y = min(p.y, size.y - 0.5);
+	p.y = clamp(p.y, 0.5, size.y - 0.5);
 	int column = column_at(plane, p.x);
 	for (int i = 0; i < textureSize(front, 0).y; i++) {
 		vec4 run = run_at(plane, column, i);
@@ -87,6 +87,8 @@ float edge_in(int layer, int column, float y) {
 	for (int i = 0; i < rows; i++) {
 		vec4 run = run_at(layer, column, i);
 		if (run.y <= run.x) break;
+		// The ceiling of a cavern goes on over the field
+		if (run.x <= 0.0 && y < run.y) return y - run.y;
 		if (y >= run.x && y < run.y) return run.y >= size.y ? run.x - y : max(run.x - y, y - run.y);
 		nearest = min(nearest, y < run.x ? run.x - y : y - run.y);
 	}
@@ -95,7 +97,7 @@ float edge_in(int layer, int column, float y) {
 
 // Between columns that are a little apart, which rounds off the steps of single pixels
 float edge_at(int layer, vec2 p) {
-	p.y = min(p.y, size.y - 0.5);
+	p.y = clamp(p.y, 0.5, size.y - 0.5);
 	float x = p.x / 3.0 - 0.5;
 	float left = (floor(x) + 0.5) * 3.0;
 	return mix(edge_in(layer, column_at(layer, left), p.y), edge_in(layer, column_at(layer, left + 3.0), p.y), fract(x));

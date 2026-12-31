@@ -40,7 +40,11 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, field.size), WALLS.get(walls, WALLS.none), false, 2.0 if walls == "none" else 4.0)
+	var edges: Color = WALLS.get(walls, WALLS.none)
+	# Where the window shows more than the field, open edges do not stand in the sky as if they were walls
+	if walls == "none" and field.seen().get_area() > field.size.x * field.size.y * 1.001:
+		edges.a = 0.35
+	draw_rect(Rect2(Vector2.ZERO, field.size), edges, false, 2.0 if walls == "none" else 4.0)
 	for shot in field.shots.values():
 		_draw_outside(field.shot_at(shot))
 	for tank in field.tanks:
@@ -54,7 +58,7 @@ func _draw() -> void:
 
 ## An arrow at the edge, towards a shot that is outside.
 func _draw_outside(at: Vector2) -> void:
-	if at.x >= 0 and at.x <= field.size.x and at.y >= 0:
+	if at.x >= 0 and at.x <= field.size.x and at.y >= 0 or field.seen().has_point(at):
 		return
 	var edge := at.clamp(Vector2(4, 4), field.size - Vector2(4, 4))
 	var way := (at - edge).normalized()
