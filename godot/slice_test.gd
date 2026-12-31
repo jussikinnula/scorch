@@ -28,6 +28,9 @@ func _initialize() -> void:
 		pictures = argument.trim_prefix("--pictures=") if argument.begins_with("--pictures=") else pictures
 		measures = measures or argument == "--measure=1"
 	Settings.keep = false
+	# Without a screen the window is a small square, and the game would fill that shape
+	if DisplayServer.get_name() == "headless":
+		root.size = Vector2i(1280, 720)
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	if measures:
