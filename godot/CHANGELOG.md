@@ -4,6 +4,13 @@ What changed in each version of the native game, the newest first, written for p
 
 The version is `config/version` in `project.godot`. The game is a trial that is not released, so the versions tell only what is in `main`. What was made before 0.1.0 is told in the changelog of the web game as work under the hood.
 
+## 0.12.0 – 2026-12-31
+
+### Changed
+
+- The Laser is a thin white-hot beam in a soft red glow, as in the web game: the dirt it goes through glows as hot rock that cools, and a tank it strikes throws sparks.
+- The blue beam that a destroyed tank goes up in is a soft tube of flowing gas, and no longer a flat band.
+
 ## 0.11.2 – 2026-12-31
 
 ### Fixed
