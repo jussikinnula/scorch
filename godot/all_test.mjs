@@ -14,7 +14,13 @@ import { fileURLToPath } from "node:url";
 /** The longest takes about a minute. One that waits for something that never comes would not end by itself. */
 const LIMIT = 240_000;
 /** These have parts of their own, below, or need a graphics card. */
-const APART = ["slice_test.gd", "depth/plane_test.gd", "depth/clouds_test.gd", "colours_test.gd"];
+const APART = [
+  "slice_test.gd",
+  "depth/plane_test.gd",
+  "depth/clouds_test.gd",
+  "depth/burnt_test.gd",
+  "colours_test.gd"
+];
 
 const godot = process.argv[2];
 if (!godot) throw new Error("Where is the Godot binary?");

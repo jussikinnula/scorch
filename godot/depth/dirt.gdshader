@@ -80,6 +80,20 @@ bool burnt(vec2 p) {
 	return false;
 }
 
+// The same for what is beside the plane of play. Level ground is higher or lower there, and a cliff stands a little to the
+// side of where it is in the plane: the further away it is the more, by half of that at most (body.gd).
+bool burnt_beside(vec3 at, float over, float upward) {
+	// On a wall, or where it is more than what a slope makes, it is the edge of a cliff
+	if (upward > 0.3 && abs(over) < 4.0 + abs(at.z) * 1.2 && burnt(vec2(at.x, at.y - over))) return true;
+	if (burnt(at.xy)) return true;
+	if (upward > 0.5) return false;
+	for (int i = 1; i <= 3; i++) {
+		float aside = float(i) / 3.0 * (2.0 + abs(at.z) * 0.5);
+		if (burnt(vec2(at.x - aside, at.y)) || burnt(vec2(at.x + aside, at.y))) return true;
+	}
+	return false;
+}
+
 // How far up or down it is to the nearest edge of dirt in a column: less than nothing inside
 float edge_in(int layer, int column, float y) {
 	float nearest = 1e4;
@@ -232,7 +246,7 @@ void fragment() {
 	float share;
 	int near = layer_at(at.z, share);
 	float over = mix(run_at(near, column_at(near, at.x), 0).x, run_at(near + 1, column_at(near + 1, at.x), 0).x, share) - run_at(plane, column_at(plane, at.x), 0).x;
-	if (abs(at.z) < 26.0 + 12.0 * patchy && burnt(vec2(at.x, at.y - over))) rock *= 0.12;
+	if (abs(at.z) < 26.0 + 12.0 * patchy && burnt_beside(at, over, upward)) rock *= 0.12;
 	// What was dug behind the plane of play is much darker than the cut in it, so that a crater is seen as open as it is
 	float dug = cut ? 0.0 : smoothstep(5.0, 16.0, under) * smoothstep(20.0, -10.0, at.z);
 	rock *= mix(1.0, 0.5, dug);
