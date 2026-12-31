@@ -103,6 +103,14 @@ static func make(tree: Dictionary, noise: Texture2D) -> MeshInstance3D:
 	return plant
 
 
+## Takes one away. Its paints go first: a field can be started twice before it is drawn, as in a scene of a weapon, and the
+## engine would then look for the paints of a tree that is gone, and tell of an error.
+static func fell(plant: MeshInstance3D) -> void:
+	for i in plant.get_surface_override_material_count():
+		plant.set_surface_override_material(i, null)
+	plant.queue_free()
+
+
 static func _tell(plant: MeshInstance3D, what: String, value: Variant) -> void:
 	for i in plant.mesh.get_surface_count():
 		plant.get_surface_override_material(i).set_shader_parameter(what, value)

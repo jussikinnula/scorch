@@ -582,7 +582,9 @@ func _show_tanks() -> void:
 
 
 func _plant() -> void:
-	for each in plants + splinters + scraps.values():
+	for each in plants + splinters:
+		Plants.fell(each)
+	for each in scraps.values():
 		each.queue_free()
 	plants.clear()
 	splinters.clear()
