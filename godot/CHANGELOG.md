@@ -14,6 +14,7 @@ The version is `config/version` in `project.godot`. The game is a trial that is 
 ### Fixed
 
 - The clouds go with the wind again. In 0.8.0 they went against it.
+- No white dot is left in the sky where the sun is hidden, in a round with a rain cloud.
 
 ## 0.8.0 – 2026-12-31
 
