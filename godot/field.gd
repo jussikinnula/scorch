@@ -106,6 +106,7 @@ var trees := Trees.new()
 var wrecks := Wrecks.new()
 var fires := Fires.new()
 var soil := Soil.new()
+var shielding := Shields.new()
 
 
 func _ready() -> void:
@@ -226,6 +227,7 @@ func start(field: Dictionary) -> void:
 	for each in [trails, beams.beams, marks.bubbles]:
 		each.clear()
 	traces.start(field)
+	shielding.start()
 	projectiles.clear()
 	sounds.start(size)
 	marks.walls = field.get("walls", "none")
@@ -392,6 +394,7 @@ func show_shots(told: Array) -> void:
 	shots = next
 	shots_age = 0.0
 	sounds.tell_shots(told, tanks, traces.thrown_from)
+	shielding.tell_shots(told, tanks)
 	traces.follow(told, sounds.weapons)
 
 
@@ -418,6 +421,7 @@ func explode(at: Vector2, radius: float, weapon: String, part: int) -> void:
 		traces.drop_thrown()
 	traces.erase(at, radius, part >= 0)
 	sounds.explode(at, radius, weapon, last, tanks)
+	shielding.explode(at, radius, tanks)
 
 
 func _blast(at: Vector2, radius: float, weapon: String, part: int, last: bool) -> void:
@@ -475,6 +479,7 @@ func _process(delta: float) -> void:
 			trails.append({"at": shot_at(each) + Vector2.from_angle(projectiles.heading(id)) * behind, "age": TRAIL_TIME * 0.25})
 	for tank in tanks:
 		_let_fall(tank, delta)
+	shielding.follow(delta, tanks)
 	_let_dirt_fall(delta)
 	_let_burn(delta)
 	if quality != Settings.level():
@@ -801,17 +806,12 @@ func _show_shield(id: int, foot: Vector2, tank: Dictionary) -> void:
 	if not shields.has(id):
 		var bubble := ColorRect.new()
 		bubble.material = _paint(load("res://shaders/shield.gdshader"))
-		bubble.size = Vector2.ONE * SHIELD_RADIUS * 2.3
+		bubble.size = Vector2.ONE * SHIELD_RADIUS * 2.0 * Shields.ROOM
+		bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(bubble)
 		shields[id] = bubble
 	shields[id].position = foot - shields[id].size / 2
-	shields[id].visible = tank.energy > 0 and tank.shield > 0
-	# As in the original: white, purple when it throws back, yellow when it pushes away and orange for a Super Mag
-	var color := Color("ffd786") if tank.get("laserproof", false) else Color("ffff5d") if tank.get("repels", 0) > 0 \
-		else Color("ff5dff") if tank.get("deflects", false) else Color("bfe4ff")
-	shields[id].material.set_shader_parameter("color", color)
-	shields[id].material.set_shader_parameter("thick", tank.get("laserproof", false) or tank.shieldMax >= 200)
-	shields[id].material.set_shader_parameter("strength", tank.shield / maxf(1.0, tank.shieldMax))
+	shields[id].visible = shielding.show_on(shields[id].material, tank)
 
 
 func _upload() -> void:

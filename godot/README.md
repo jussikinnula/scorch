@@ -256,6 +256,8 @@ The bombs that a Funky Bomb throws are told at one or two places each, so `funky
 
 The shots, the beams, the shields, the traces, the parachutes, the speech bubbles and the edges of the field follow the rules and the colours of the web game, and it rains and snows in the same rounds. The snow, the shields and the death beam are from a recording made by hand, to have them all in one picture. The lobby, the results and the shop are shown as on the big screen of the web game, but simpler.
 
+What happens to a shield is worked out from the shots, the explosions and the tanks in `shields.gd`, as the rules do not tell it, and `shaders/shield.gdshaderinc` draws it in both fields. The bubble is larger than in the web game: as large as the shield is in the rules.
+
 ### In the renderer of the browser
 
 ![Forward+ beside Compatibility](pictures/renderers.jpg)
