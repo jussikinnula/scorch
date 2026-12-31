@@ -1,11 +1,14 @@
 /**
  * Makes the packages of the native game (godot/), on this computer as in the CI:
  *
- *   node tools/godot/package.mjs <the Godot binary> [Windows] [macOS]
+ *   node tools/godot/package.mjs <the Godot binary> [Windows] [macOS] [--shaders]
  *
  * They come to dist/windows and dist/macos. The export templates of the same version of Godot have to be installed. The
  * program that runs the rules beside the game (QuickJS) is fetched to dist/quickjs when it is not there. Nothing is
  * signed with a certificate, and nothing is released.
+ *
+ * With --shaders the package for Mac has its shaders compiled, for a faster first start. It needs a Mac with a screen
+ * and the compiler of Metal, which comes with Xcode, and takes some five minutes.
  */
 import { Buffer } from "node:buffer";
 import { spawnSync } from "node:child_process";
@@ -30,17 +33,22 @@ const PACKAGES = {
   }
 };
 
-const [godot, ...asked] = process.argv.slice(2);
+const [godot, ...options] = process.argv.slice(2);
+const shaders = options.includes("--shaders");
+const asked = options.filter((each) => each !== "--shaders");
 if (!godot) throw new Error("Where is the Godot binary?");
 const wanted = asked.length > 0 ? asked : Object.keys(PACKAGES);
 for (const name of wanted) if (!PACKAGES[name]) throw new Error(`There is no package for ${name}`);
 process.chdir(fileURLToPath(new URL("../..", import.meta.url)));
 
-/** Runs a program to its end and stops everything when it fails. The export tells of some errors only in its words. */
+/**
+ * Runs a program to its end and stops everything when it fails. The export tells of some errors only in its words.
+ * Gives what it told.
+ */
 function run(command, ...args) {
   const { status, error, stdout, stderr } = spawnSync(command, args, { encoding: "utf8", maxBuffer: 1 << 28 });
   const told = `${stdout ?? ""}${stderr ?? ""}`;
-  if (!error && status === 0 && !/^(SCRIPT )?ERROR:/m.test(told)) return;
+  if (!error && status === 0 && !/^(SCRIPT )?ERROR:/m.test(told)) return told;
   console.error(told);
   throw error ?? new Error(`Failed: ${[command, ...args].join(" ")}`);
 }
@@ -63,6 +71,32 @@ async function fetchQuickjs(name, sha256) {
   if (!there) writeFileSync(file, program, { mode: 0o755 });
 }
 
+/**
+ * Exports the package for Mac with its shaders compiled. The engine leaves them out without a word when it has no window,
+ * and has only their source when it finds no compiler, so what came out is looked at.
+ */
+function exportWithShaders(made) {
+  run("/usr/bin/xcrun", "-sdk", "macosx", "metal", "--version");
+  const told = run(godot, "--path", "godot", "--export-release", "macOS");
+  if (told.includes("Metal shader baking limited")) throw new Error("The engine found no compiler of Metal");
+  // The names of the files are as they are in the package of the engine
+  const pack = spawnSync("unzip", ["-p", made, "*.pck"], { maxBuffer: 1 << 28 }).stdout;
+  const count = pack.toString("latin1").split(".metal.cache").length - 1;
+  if (count < 50) throw new Error(`The package has only ${count} files of compiled shaders`);
+  console.log(`macOS: ${count} files of compiled shaders`);
+}
+
+/** The engine fails now and then as it compiles many shaders at the same time (Godot issue 126040). */
+function again(times, what) {
+  try {
+    what();
+  } catch (error) {
+    if (times <= 1) throw error;
+    console.error(`${error.message}\nOnce more`);
+    again(times - 1, what);
+  }
+}
+
 mkdirSync("dist/quickjs", { recursive: true });
 for (const name of wanted) {
   for (const [file, sha256] of Object.entries(PACKAGES[name].quickjs)) await fetchQuickjs(file, sha256);
@@ -74,7 +108,8 @@ for (const name of wanted) {
   mkdirSync(made.slice(0, made.lastIndexOf("/")), { recursive: true });
   // Without it an older package would pass for the new one
   rmSync(made, { force: true });
-  run(godot, "--headless", "--path", "godot", "--export-release", name);
+  if (shaders && name === "macOS") again(3, () => exportWithShaders(made));
+  else run(godot, "--headless", "--path", "godot", "--export-release", name);
   if (!existsSync(made)) throw new Error(`The export made no ${made}`);
   console.log(`${name}: ${made}`);
 }
