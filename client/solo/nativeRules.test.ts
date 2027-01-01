@@ -314,4 +314,18 @@ describe("the rules beside the native game", () => {
     expect(names).toContain("nuke");
     for (const id of ["baby-missile", "earth-disrupter", "fuel"]) expect(names).not.toContain(id);
   });
+
+  it("tells with Free Market how the prices of the day are against those of the list", () => {
+    const me = { id: 0, money: 100000, tank: "tank" };
+    const rows = (prices?: Record<string, number>) => {
+      const state = { settings: soloDefaults(), players: [me], round: 1, shop: { time: 1, ready: [], prices } };
+      return shopRows(WEAPONS, state as unknown as RoomState, 0, {});
+    };
+    const list = WEAPONS.find(({ id }) => id === "nuke")!.price;
+    const market = (price: number) => rows({ nuke: price }).find(({ id }) => id === "nuke")!.market;
+    expect(market(list + 1)).toEqual({ list, way: 1 });
+    expect(market(list - 1)).toEqual({ list, way: -1 });
+    expect(market(list)).toEqual({ list, way: 0 });
+    expect(rows().some(({ market }) => market)).toBe(false);
+  });
 });

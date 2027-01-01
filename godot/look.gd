@@ -92,6 +92,21 @@ static func stepper(text: String, value: String, less: Callable, more: Callable,
 	return row
 
 
+## Fills the window, and goes on doing so.
+static func fill(control: Control) -> void:
+	control.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	control.add_child(Fit.new())
+
+
+## The arrows go along a row, from each button to the one beside it. By itself the engine goes from a narrow button to a
+## wide one of the row over it.
+static func along(row: Container) -> void:
+	var buttons := row.get_children().filter(func(each): return each is Button)
+	for i in buttons.size():
+		buttons[i].focus_neighbor_left = NodePath("../" + String(buttons[maxi(0, i - 1)].name))
+		buttons[i].focus_neighbor_right = NodePath("../" + String(buttons[mini(i + 1, buttons.size() - 1)].name))
+
+
 ## A field to write in, which tells each change.
 static func field(text: String, hint: String, most: int, changed: Callable) -> LineEdit:
 	var made := LineEdit.new()
@@ -141,9 +156,12 @@ static func focus(to: Control) -> void:
 
 ## Gives the focus to a button of a page that is being made, unless the page has been made again meanwhile.
 static func focus_later(to: Control) -> void:
+	# By its number: the button itself may be gone by then
+	var id := to.get_instance_id()
 	(func():
-		if to.is_inside_tree():
-			to.grab_focus()).call_deferred()
+		var still := instance_from_id(id) as Control
+		if still != null and still.is_inside_tree():
+			still.grab_focus()).call_deferred()
 
 
 static func dollars(sum: int) -> String:
@@ -156,3 +174,19 @@ static func seen(of: Viewport) -> Image:
 	if of.use_hdr_2d:
 		image.linear_to_srgb()
 	return image
+
+
+## Keeps what it is in as large as the window. A text that is wrapped is for a moment as high as if it had one letter on a
+## line. When the window changes at the same moment, the engine leaves what is around it that high, with the page far below.
+class Fit extends Node:
+	func _ready() -> void:
+		get_parent().resized.connect(_fit)
+
+	func _fit() -> void:
+		var around: Control = get_parent()
+		if not around.is_inside_tree() or around.size.is_equal_approx(around.get_parent_area_size()):
+			return
+		# When the texts have their places
+		await get_tree().process_frame
+		around.reset_size()
+		around.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

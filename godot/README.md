@@ -171,12 +171,13 @@ godot --headless --path godot --script land_test.gd                             
 node godot/online_test.mjs <the Godot binary>                                      # starts a server of its own, hotseat too
 godot --headless --path godot --script rain_test.gd                                # against rainbow.json
 godot --headless --path godot --script controls_test.gd
+godot --headless --path godot --script pages_test.gd                               # every page at its fullest, in three shapes of window
 godot --headless --path godot --script settings_test.gd                            # what was kept under the old name
 ```
 
 With a window, run one part at a time. The real mouse goes through the window of the test, or moving it would take the clicks of the test elsewhere. Without a window the parts can all run at once. All of them, and those of [`depth/`](depth/README.md), pass on a Mac too.
 
-`slice_test.gd` plays with the keyboard, the mouse and a controller as the engine gets them, from the menu to the results and back. `controls_test.gd` checks the keys and the buttons against those of the web game, and `client/solo/nativeRules.test.ts` the program of the rules.
+`slice_test.gd` plays with the keyboard, the mouse and a controller as the engine gets them, from the menu to the results and back. `pages_test.gd` checks that everything of the pages, the shop, the lists of a round and the results is on the screen with ten players, long names and everything bought, and that the arrows reach all of it and nothing behind it. `controls_test.gd` checks the keys and the buttons against those of the web game, and `client/solo/nativeRules.test.ts` the program of the rules.
 
 ### Signing and the stores
 

@@ -20,6 +20,11 @@ var shown := ""
 var panel := PanelContainer.new()
 ## The buttons under what is told, if there are any.
 var choices_row: HBoxContainer
+## How the players were when the round began, for what it gave each, or nothing when that is not known.
+var before := {}
+## Whether something of the game may have been missed since it was told last (client/hooks/useRoundChange.ts).
+var gap := true
+var round_seen := 0
 var list := VBoxContainer.new()
 
 
@@ -27,7 +32,7 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var middle := CenterContainer.new()
-	middle.set_anchors_preset(Control.PRESET_FULL_RECT)
+	Look.fill(middle)
 	add_child(middle)
 	panel.add_theme_stylebox_override("panel", Look.box(Color(0.03, 0.04, 0.09, 0.86), Color(0.64, 0.64, 1.0, 0.45), 28, 12))
 	list.add_theme_constant_override("separation", 12)
@@ -39,6 +44,7 @@ func _ready() -> void:
 ## Shows what the room is at now. It is made again only when something in it has changed.
 func tell(room: Dictionary, code: String, page: String, watches: bool, result: Dictionary, seconds: int) -> void:
 	var phase: String = room.get("phase", "")
+	_look_at_round(room)
 	# The player at the computer has a shop of its own
 	visible = phase in (["finished"] if me >= 0 else ["lobby", "shop", "finished"]) or (phase == "playing" and not result.is_empty())
 	if not visible:
@@ -51,6 +57,7 @@ func tell(room: Dictionary, code: String, page: String, watches: bool, result: D
 	for each in list.get_children():
 		list.remove_child(each)
 		each.queue_free()
+	list.add_theme_constant_override("separation", 7 if _is_long(room) and phase != "lobby" else 12)
 	match phase:
 		"lobby":
 			_lobby(room, code, page, watches)
@@ -78,7 +85,7 @@ func tell(room: Dictionary, code: String, page: String, watches: bool, result: D
 				var names: Array = room.again.chosen.map(func(id): return _name(room, id))
 				_write("The next game starts %s with those who choose Play again on their phones." %
 					("in %d s" % seconds if seconds > 0 else "now"), 18, Color("c8c8dc"))
-				_write("In it: %s." % ", ".join(names) if names.size() > 0 else "Nobody has chosen yet.", 18, Color("c8c8dc"))
+				_write("In it: %s." % ", ".join(names) if names.size() > 0 else "Nobody has chosen yet.", 18, Color("c8c8dc"), list, 1000.0)
 			if online and room.get("host") != null:
 				_write("%s can start another game. This screen follows the room into it." % _name(room, room.host), 18, Color("c8c8dc"))
 			if hosts:
@@ -87,12 +94,32 @@ func tell(room: Dictionary, code: String, page: String, watches: bool, result: D
 				_write("Enter goes back to the lobby", 18, Color("a2a2ff"))
 
 
+## Whether there are so many players that a low window has just room for them.
+static func _is_long(room: Dictionary) -> bool:
+	return room.players.size() > 8
+
+
+## Keeps how the players were when a round began: the first that is told of it. When something was missed, only the first
+## round has a beginning that is known, for then nobody has anything. The net worth is not known so.
+func _look_at_round(room: Dictionary) -> void:
+	if room.get("phase", "") != "playing":
+		round_seen = 0
+	elif int(room.round) != round_seen:
+		round_seen = int(room.round)
+		before = {}
+		if not gap or (round_seen == 1 and room.settings.scoring != "greedy"):
+			for each in room.players:
+				before[int(each.id)] = 0 if gap else int(each.score)
+	if not room.is_empty():
+		gap = false
+
+
 ## The tank of the winner or the emblem of the team. A draw has none.
 func _portray(room: Dictionary, winner: String) -> void:
 	if winner == "":
 		return
 	# There is less room for it over many players
-	var high := 150.0 if room.players.size() <= 6 else 96.0
+	var high := 150.0 if room.players.size() <= 6 else 96.0 if not _is_long(room) else 80.0
 	var first: Dictionary = ranked(room)[0]
 	list.add_child(Portrait.of_team(TEAMS.find(winner), high) if by_team(room)
 		else Portrait.of_tank(first.get("tank", "tank"), Field.COLORS[int(first.id) % Field.COLORS.size()], high))
@@ -226,9 +253,13 @@ func _qr(text: String) -> TextureRect:
 	return picture
 
 
-func _write(text: String, text_size: int, color := Color.WHITE, to: Container = list) -> void:
+## A line in the middle. With a width it goes on to the next line when it is longer.
+func _write(text: String, text_size: int, color := Color.WHITE, to: Container = list, wide := 0.0) -> void:
 	var label := Label.new()
 	label.text = text
+	if wide > 0.0:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size.x = wide
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.add_theme_font_size_override("font_size", text_size)
 	label.add_theme_color_override("font_color", color)
@@ -237,7 +268,8 @@ func _write(text: String, text_size: int, color := Color.WHITE, to: Container = 
 
 func _standings(room: Dictionary, money: bool, ready: Array = []) -> void:
 	var table := GridContainer.new()
-	table.columns = 4
+	var gains: bool = room.phase == "playing" and not before.is_empty()
+	table.columns = 5 if gains else 4
 	table.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	table.add_theme_constant_override("h_separation", 34)
 	var place := 0
@@ -249,22 +281,29 @@ func _standings(room: Dictionary, money: bool, ready: Array = []) -> void:
 		var wins := "%d won" % player.wins
 		if ready.has(player.id):
 			wins += "  ready"
-		for each in [["%d." % place, Color("a2a2ff")], [player.name + team, color], [_dollars(sum), Color.WHITE], [wins, Color("c8c8dc")]]:
+		# In single player the name is "You" already
+		var you := " (you)" if int(player.id) == me and player.name != "You" else ""
+		var cells := [["%d." % place, Color("a2a2ff")], [player.name + you + team, color], [_dollars(sum), Color.WHITE], [wins, Color("c8c8dc")]]
+		if gains:
+			var gain: int = sum - before.get(int(player.id), sum)
+			cells.insert(2, ["" if gain == 0 else ("+" if gain > 0 else "") + _dollars(gain), Color("8fe08f") if gain > 0 else Color("ff9a8a")])
+		for each in cells:
 			var label := Label.new()
 			label.text = each[0]
-			label.add_theme_font_size_override("font_size", 24)
+			label.add_theme_font_size_override("font_size", 21 if _is_long(room) else 24)
 			label.add_theme_color_override("font_color", each[1])
-			if each[0] == _dollars(sum):
+			if "$" in each[0] and each != cells[1]:
 				label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			table.add_child(label)
 	list.add_child(table)
 
 
+## A sum as the web game and the original write it: $12,000 or $-1,500.
 static func _dollars(sum: int) -> String:
 	var digits := str(absi(sum))
 	for at in range(digits.length() - 3, 0, -3):
 		digits = digits.insert(at, ",")
-	return ("-$" if sum < 0 else "$") + digits
+	return ("$-" if sum < 0 else "$") + digits
 
 
 static func _name(room: Dictionary, id) -> String:
