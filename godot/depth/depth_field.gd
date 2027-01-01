@@ -57,6 +57,10 @@ var bodies := {}
 var plants: Array[MeshInstance3D] = []
 ## What grows on the slopes in front of the plane of play.
 var growth: Growth
+## The Napalm that runs down there.
+var streams: Streams
+## The light and the smoke of what burns there.
+var slope_fires: SlopeFires
 var splinters: Array[MeshInstance3D] = []
 var scraps := {}
 var flames: Array[MeshInstance3D] = []
@@ -290,8 +294,18 @@ func start(field: Dictionary) -> void:
 	var ground: Array = ground_of(field.get("scenery", {}))
 	if growth == null:
 		growth = Growth.new()
-		growth.make_flame = _flame
+		growth.make_flame = _flame_before_ground
 		space.add_child(growth)
+	if streams == null:
+		streams = Streams.new()
+		streams.material_override = _flame_before_ground().material_override
+		space.add_child(streams)
+		slope_fires = SlopeFires.new()
+		slope_fires.material_override.set_shader_parameter("volume", volume)
+		space.add_child(slope_fires)
+	slope_fires.start(size, palette, 1.0 if sun.x > size.x / 2.0 else -1.0, pane.material_override)
+	streams.start(size, _eye())
+	_change_streams()
 	growth.start(body, terrain, field.get("scenery", {}), size, _eye(), Color(ground[0]).lerp(Color(ground[1]), 0.3), noise)
 	pane.mesh.size = (size + Vector2(BESIDES, OVER) * 2) * PIXEL
 	pane.position = place(size / 2)
@@ -311,7 +325,7 @@ func start(field: Dictionary) -> void:
 	hills.material_override.set_shader_parameter("furthest", Body.BEYOND)
 	var deep := PackedFloat32Array(Body.DEEP)
 	deep.insert(Body.IN_FRONT, 0.0)
-	for each in [pane, cloth, backdrop, hills]:
+	for each in [pane, cloth, backdrop, hills, slope_fires]:
 		var paint: ShaderMaterial = each.material_override
 		paint.set_shader_parameter("size", size)
 		paint.set_shader_parameter("deep", deep)
@@ -426,12 +440,19 @@ func _warm() -> void:
 func restore(field: Dictionary, changes: Array, now: Array) -> void:
 	super.restore(field, changes, now)
 	body.change(changes, terrain, true)
+	_change_streams()
 
 
 func change(changes: Array, now: Array, parachutes: Array) -> void:
 	super.change(changes, now, parachutes)
 	if body != null and not changes.is_empty():
 		body.change(changes, terrain)
+		_change_streams()
+
+
+func _change_streams() -> void:
+	streams.change(terrain, burns)
+	pane.material_override.set_shader_parameter("come", streams.told_come)
 
 
 func _blast(at: Vector2, radius: float, weapon: String, part: int, last: bool) -> void:
@@ -460,6 +481,7 @@ func _process(delta: float) -> void:
 	if body != null and body.finished():
 		_show_body()
 		growth.settle(body, terrain)
+		streams.settle()
 		body._begin()
 	crater.w = maxf(0.0, crater.w - delta / 4.5)
 	pane.material_override.set_shader_parameter("heat", crater)
@@ -468,6 +490,11 @@ func _process(delta: float) -> void:
 	_show_tanks()
 	_show_plants()
 	growth.go_on(delta)
+	slope_fires.begin(weather.wind)
+	streams.follow(burns, body, terrain, slope_fires)
+	if Settings.values.trees:
+		growth.tell_fires(slope_fires)
+	slope_fires.finish(pane.material_override)
 	growth.show_trees(Settings.values.trees)
 	growth.follow(FALL_GRAVITY / 2.0 * falling_for * falling_for if falling_for >= 0.0 else INF)
 	_show_scraps()
@@ -487,12 +514,12 @@ func _upload() -> void:
 	if body == null:
 		return
 	var down := FALL_GRAVITY / 2.0 * falling_for * falling_for if falling_for >= 0.0 else 1e6
-	for each in [pane, cloth]:
+	for each in [pane, cloth, slope_fires]:
 		each.material_override.set_shader_parameter("down", floorf(down))
 	if falling_for > 0.0:
 		return
 	var told := ImageTexture.create_from_image(Body.picture(terrain, body.level))
-	for each in [pane, cloth]:
+	for each in [pane, cloth, slope_fires]:
 		each.material_override.set_shader_parameter("front", told)
 	pane.material_override.set_shader_parameter("marks", _texture_of(terrain.burnt))
 
@@ -722,6 +749,12 @@ func _flame() -> MeshInstance3D:
 	flame.material_override.shader = load("res://depth/flame.gdshader")
 	flame.material_override.set_shader_parameter("volume", volume)
 	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return flame
+
+
+func _flame_before_ground() -> MeshInstance3D:
+	var flame := _flame()
+	flame.material_override.set_shader_parameter("dims", Vector3(0.62, 0.42, 0.22))
 	return flame
 
 

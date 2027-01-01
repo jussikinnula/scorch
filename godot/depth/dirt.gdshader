@@ -91,6 +91,49 @@ bool burnt_beside(vec3 at, float over, float upward) {
 	return false;
 }
 
+// How far Napalm has run down from each column, in a row of pixels
+uniform sampler2D come : filter_nearest;
+
+// Napalm runs down the slopes in front in streams, by the same numbers as its flames (streams.gd)
+bool burnt_in_stream(vec3 at) {
+	float x = at.x + (texture(noise, at.xz / 90.0).r - 0.5) * 22.0;
+	float far = 0.5 + 0.3 * sin(x * 0.19) + 0.2 * sin(x * 0.083 + 1.3);
+	if (at.z < 14.0 || at.z > 26.0 + 120.0 * far * far) return false;
+	int column = column_at(plane, x);
+	return at.z <= texelFetch(come, ivec2(column, 0), 0).r && burnt(vec2(x, run_at(plane, column, 0).x));
+}
+
+// How bright it is around the fires on the slopes in front: a coarse map of them from above, by x and z (slope_fires.gd)
+uniform sampler2D glow_map : filter_linear, repeat_disable;
+uniform vec2 glow_from;
+uniform float glow_cell = 32.0;
+uniform bool glow_shown = false;
+
+// Between the cells it goes smoothly: a cubic curve over 4 by 4 of them, in 4 looks
+float glow_at(vec2 p) {
+	vec2 cell = (p - glow_from) / glow_cell - 0.5;
+	vec2 f = fract(cell);
+	cell -= f;
+	vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0;
+	vec2 w1 = 2.0 / 3.0 - f * f * (1.0 - f * 0.5);
+	vec2 w3 = f * f * f / 6.0;
+	vec2 w2 = 1.0 - w0 - w1 - w3;
+	vec2 low_share = w0 + w1;
+	vec2 many = vec2(textureSize(glow_map, 0));
+	vec2 a = (cell - 0.5 + w1 / low_share) / many;
+	vec2 b = (cell + 1.5 + w3 / (w2 + w3)) / many;
+	return mix(mix(texture(glow_map, b).r, texture(glow_map, vec2(a.x, b.y)).r, low_share.x),
+		mix(texture(glow_map, vec2(b.x, a.y)).r, texture(glow_map, a).r, low_share.x), low_share.y);
+}
+
+// Their light on the ground, which comes from where it is brighter, and from a little over the ground
+vec3 glow_light(vec3 at, vec3 facing) {
+	float here = glow_at(at.xz);
+	vec2 rises = vec2(glow_at(at.xz + vec2(12.0, 0.0)), glow_at(at.xz + vec2(0.0, 12.0))) - here;
+	vec3 from = normalize(vec3(rises.x, -0.35 * here - 1e-4, rises.y));
+	return vec3(1.0, 0.25, 0.045) * here * (0.35 + 0.65 * max(dot(facing, from), 0.0)) * smoothstep(0.0, 16.0, at.z);
+}
+
 // How wet the mud is beside the plane of play. It thins out to its ends, where there is little of it.
 float mud_beside(float x) {
 	float wet_mud = 0.0;
@@ -274,7 +317,7 @@ void fragment() {
 	float share;
 	int near = layer_at(at.z, share);
 	float over = mix(run_at(near, column_at(near, at.x), 0).x, run_at(near + 1, column_at(near + 1, at.x), 0).x, share) - run_at(plane, column_at(plane, at.x), 0).x;
-	bool black = abs(at.z) < 26.0 + 12.0 * patchy && burnt_beside(at, over, upward);
+	bool black = abs(at.z) < 26.0 + 12.0 * patchy && burnt_beside(at, over, upward) || !cut && burnt_in_stream(at);
 	if (black) rock *= 0.12;
 	// What was dug behind the plane of play is much darker than the cut in it, so that a crater is seen as open as it is
 	float dug = cut ? 0.0 : smoothstep(5.0, 16.0, under) * smoothstep(20.0, -10.0, at.z);
@@ -324,6 +367,7 @@ void fragment() {
 	float mist = mist_at(-at.z, at.y - (at.y - eye.y) * -at.z / (eye.z - at.z), size.y);
 	ALBEDO = faded(rock, mist, top, low);
 	EMISSION += haze_at(eye.xy + (at.xy - eye.xy) * eye.z / (eye.z - at.z), sun, low, middle, sun_color, flash) * mist;
+	if (glow_shown && at.z > 0.0) EMISSION += ALBEDO * glow_light(at, bumpy);
 	// Into the cut it fades
 	float shadow = mix(1.0, light_left(at), cut ? exp(-depth / 30.0) : 1.0);
 	ALBEDO *= shadow;

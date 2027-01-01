@@ -54,6 +54,10 @@ The camera looks straight at the plane of play, and its picture is cut from besi
 - **The dirt** (`body.gd`, `dirt.gdshader`) has 8 slices in front of the plane of play and 14 behind it, to 250 pixels, each a `Terrain` of its own. Those behind get the same changes, but an explosion is a ball, and digs a smaller circle the further behind a slice is. A shader looks in from slice to slice until it meets dirt, so there are no models of the land to make again when it is dug.
 - **The slopes in front** are laid anew from the plane of play at each change, and not dug: a crater runs down the slope as a hollow, a ball of dirt is a mound, and what has slid leaves no wall of splinters. What is open under the ground, as a tunnel, is open to the viewer. While dirt falls in the plane, the slope sinks with it. Rock shows here and there on them, most of all where they are steep.
 - **Trees and stones grow on the slopes in front** (`growth.gd`), of the kinds of the land and in the same places in each round of the same seed. They are only seen: no shot stops at them, and they are not the trees of the game. An explosion throws those that are in it, or go with its crater, nukes and Napalm light the trees near them, and those stand charred when the fire has gone out. None stands where it would be seen before the sky, a tank or a crater. They sink with the ground, and go when it is dug away. The switch for the trees hides the trees, and the stones stay. On an Apple M5 Max they take about 0.2 ms of the graphics chip at 1920×1080.
+- **Napalm runs down the slopes in front** (`streams.gd`), in streams of their own length, up to 146 pixels from the plane of play, with small flames and black ground after them. It is only seen: what burns in the game is the pool in the plane. It lights the trees that it comes to. No flame comes up over the ground that is played on. On an Apple M5 Max the time it takes of the graphics chip could not be told from the measuring, with 123 flames at 2560×1440, and the script takes about 0.2 ms of a frame.
+- **What burns on the slopes lights the ground around it, and smokes** (`slope_fires.gd`). The fires are too many for a lamp each, so how bright it is around them is told to `dirt.gdshader` as a coarse map of the slopes from above, with cells of 32 pixels, and the shader works out the light from it. Only the ground is lit so, not the trees and the stones. The smoke is made as that of the trees of the game, but paler, as black smoke cannot be seen before the ground. `smoke.gdshader` thins it out towards the edges of the ground of the plane of play, so that it is nowhere before the sky, a tank or an open tunnel.
+- **Burnt slopes stay black** when a second pool comes to them: how far the Napalm has run down is kept for each column, until its ground is dug or covered.
+- **A tree or a stone that an explosion throws can be before the sky** for a moment, as those of the game. It flies for 1.4 seconds at most, among the sparks and the stones of the explosion, and was left so.
 - **Liquid Dirt** is not poured into each slice behind, whose hollows are of other sizes: the slices rise as much as the plane of play does, and no higher than it.
 - **The land goes on behind.** It starts as the ground of the plane of play, and the further away it is the more it is a land of its own: cliffs wear down to slopes, and ridges rise. After the last slice it is a model that cannot be dug (`hills.gdshader`), and becomes the far hills. It sinks as it goes, or the high eye would see it cover the sky.
 - **Behind a crater the ground slides down**, and what has been dug there is dark. Without that a hill that was left standing behind a crater looked like ground that can be hit. Behind a narrow tunnel or shaft it stands, or the sky would be seen through the hill.
@@ -63,14 +67,15 @@ The camera looks straight at the plane of play, and its picture is cut from besi
 - **The tanks** (`tanks.gd`) are made by code after real ones: a T-34/85, a Tiger I (heavy), a Puma (car), an Sd.Kfz. 251 (half-track), the turret of a Panther on concrete (bunker) and an anti-aircraft tank on the hull of a Panzer IV (triple). The hovercraft is of our own. They are in dull paint with darker patches, and a band on the turret and the name have the colour of the player. They are as wide as in the game, and the gun turns around the same point and is as long.
 - **The shots** (`models.gd`) are made by code too: nothing was downloaded.
 
-The tests, from the root of the repository. The CI runs the first two, and has no graphics card for the others:
+The tests, from the root of the repository. The CI runs the first three, and has no graphics card for the others:
 
 ```
 godot --headless --path godot --script depth/body_test.gd
 godot --headless --path godot --script depth/growth_test.gd
+godot --headless --path godot --script depth/streams_test.gd
 godot --path godot --script depth/plane_test.gd --resolution 1280x720     # needs a graphics card
 godot --path godot --script depth/clouds_test.gd                          # and so does this
-godot --path godot --script depth/burnt_test.gd                           # and this: what Napalm has burnt, on slopes and walls
+godot --path godot --script depth/burnt_test.gd                           # and this: what Napalm has burnt, on slopes and walls, and the smoke
 ```
 
 `skies.gd` plays a few shots under each sky and saves pictures of the same moments with depth and flat.
@@ -109,6 +114,7 @@ RTX 4060 Ti, Core Ultra 9 285K, Windows 11, without waiting for the screen. Two 
 | The dirt falls (to 7.4 s)     | 0.8 ms         | 1.8 ms     | 4.2 ms          | 7.0 ms     | 8.5 ms                         |
 
 - **The slopes in front**, drawn at 1920×1080 by turns with the land that was cut, on an Apple M5 Max on 2026-12-31 while it had other work, the medians of three turns of each: 4.9 ms by day where the cut took 4.4 ms, and 5.4 ms in a cavern where it took 3.5 ms. A change of the land takes the threads about 22 ms, twice what it did, and the frame about as long as before. The tables above are from before the slopes.
+- **The light and the smoke of the fires on the slopes**, by turns with and without them at 2560×1440 on an Apple M5 Max on 2026-12-31, while it had other work: with 359 flames, 32 burning trees and 374 puffs at once, which is many, the difference on the graphics chip was smaller than that between two measurements, and the script took about 0.9 ms more of a frame.
 - **Digging does not hold up a frame.** The plane of play is dug at once, and the slices beside it by other threads: they are a few frames late, behind the fire.
 - **The first start took about 3 seconds longer**, when the programs of the graphics chip were made. After that the first second had one frame of about 45 ms, and once of 0.9 s.
 - **The slices are the first thing to save on**, and then shadows and smooth edges: `--without` shows what the last two cost.
