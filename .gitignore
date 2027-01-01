@@ -14,6 +14,8 @@ desktop/out
 dist
 dist-ssr
 dist-web
+# What is made of the game in Godot, and the engine if it is kept there (godot/README.md)
+godot-dist
 .astro
 coverage
 *.local

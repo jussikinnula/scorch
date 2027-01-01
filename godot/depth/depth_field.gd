@@ -307,7 +307,7 @@ func start(field: Dictionary) -> void:
 		space.add_child(growth)
 	if streams == null:
 		streams = Streams.new()
-		streams.material_override = _flame_before_ground().material_override
+		streams.material_override = _paint_before_ground()
 		space.add_child(streams)
 		slope_fires = SlopeFires.new()
 		slope_fires.material_override.set_shader_parameter("volume", volume)
@@ -759,17 +759,28 @@ func _show_flames() -> void:
 func _flame() -> MeshInstance3D:
 	var flame := MeshInstance3D.new()
 	flame.mesh = QuadMesh.new()
-	flame.material_override = ShaderMaterial.new()
-	flame.material_override.shader = load("res://depth/flame.gdshader")
-	flame.material_override.set_shader_parameter("volume", volume)
+	flame.material_override = _flame_paint()
 	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return flame
 
 
+func _flame_paint() -> ShaderMaterial:
+	var paint := ShaderMaterial.new()
+	paint.shader = load("res://depth/flame.gdshader")
+	paint.set_shader_parameter("volume", volume)
+	return paint
+
+
 func _flame_before_ground() -> MeshInstance3D:
 	var flame := _flame()
-	flame.material_override.set_shader_parameter("dims", Vector3(0.62, 0.42, 0.22))
+	flame.material_override = _paint_before_ground()
 	return flame
+
+
+func _paint_before_ground() -> ShaderMaterial:
+	var paint := _flame_paint()
+	paint.set_shader_parameter("dims", Vector3(0.62, 0.42, 0.22))
+	return paint
 
 
 static func _tell_flame(flame: MeshInstance3D, number: int) -> void:

@@ -6,7 +6,9 @@ import pluginReact from "eslint-plugin-react";
 export default [
   { files: ["**/*.{js,mjs,cjs,ts,jsx,tsx}"] },
   // .claude has the working copies of the coding agents, with builds of their own
-  { ignores: ["dist/*", "dist-web/**", "site/.astro/**", "desktop/out/**", "coverage/*", ".claude/**"] },
+  {
+    ignores: ["dist/*", "dist-web/**", "godot-dist/**", "site/.astro/**", "desktop/out/**", "coverage/*", ".claude/**"]
+  },
   { languageOptions: { globals: globals.browser } },
   pluginJs.configs.recommended,
   ...tseslint.configs.recommended,

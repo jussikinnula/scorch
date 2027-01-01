@@ -10,8 +10,17 @@ The trial of a native game for Windows and Mac in Godot 4.8. Godot was chosen fo
 ![The menu, a new game, the settings, the shop, a round, a shot, the weapons, the System menu and the results](pictures/slice.jpg)
 
 ```
-npm ci                       # once
+npm ci                                # once
+npm run godot                         # packs the rules, imports what has changed, and starts the game
+npm run godot -- --screen 1           # with options of the engine
+npm run godot -- -- --field=flat      # and with those of the game, after a second --
+```
+
+It uses the Godot that `GODOT` tells (`GODOT=<the program> npm run godot`), or else the one in `godot-dist/engine`, `/Applications` or the path. What is made of this game is in `godot-dist`, which is not in the repository and which `npm run clean` leaves alone. The same by hand, with the Godot binary as `godot`:
+
+```
 node godot/rules.mjs         # packs the rules, again when they change
+godot --headless --path godot --import   # after a fresh checkout, and when there are new files
 godot --path godot
 ```
 
@@ -92,18 +101,18 @@ Measured in the same game, at the same time: how long the computers that try the
 | A computer thinks, at most                | 1172 ms           | 148 ms  |
 | Between two messages of a shot, 99 of 100 | 64 ms             | 64 ms   |
 
-In the repository the game uses QuickJS if it is in `dist/quickjs`, and otherwise the Node of the computer.
+In the repository the game uses QuickJS if it is in `godot-dist/quickjs`, and otherwise the Node of the computer.
 
 ### Packages
 
 ```
-node tools/godot/package.mjs <the Godot binary>            # dist/windows and dist/macos/SCORCH.zip
+node tools/godot/package.mjs <the Godot binary>            # godot-dist/windows and godot-dist/macos/SCORCH.zip
 node tools/godot/package.mjs <the Godot binary> macOS      # one of them
 node tools/godot/package.mjs <the Godot binary> macOS --shaders    # with its shaders compiled, on a Mac with Xcode
 node tools/godot/try.mjs <the program in the package>      # a game begins in it, without a window
 ```
 
-They need the export templates of Godot 4.8 (`windows_release_x86_64.exe` and `macos.zip`). The programs of [QuickJS-ng 0.19.0](https://github.com/quickjs-ng/quickjs/releases/tag/v0.19.0) are fetched to `dist/quickjs` when they are not there, and their checksums are looked at each time. `addons/beside` puts them, the rules, the music, the fonts and the picture of the menu into the package.
+They need the export templates of Godot 4.8 (`windows_release_x86_64.exe` and `macos.zip`). The programs of [QuickJS-ng 0.19.0](https://github.com/quickjs-ng/quickjs/releases/tag/v0.19.0) are fetched to `godot-dist/quickjs` when they are not there, and their checksums are looked at each time. `addons/beside` puts them, the rules, the music, the fonts and the picture of the menu into the package.
 
 The workflow [Godot packages](../.github/workflows/godot-packages.yml) makes both by the same tools, from any branch by hand (`gh workflow run godot-packages.yml --ref <branch>`), and by itself for a pull request that changes how they are made. They are in the artifacts of the run for a week. It starts them on Windows and on both kinds of Macs, where a game has to begin by the rules of the package.
 
@@ -151,7 +160,7 @@ The exported program has its menu and its rules ready 1.0 to 1.3 s after the eng
 
 ### Its tests
 
-All that need no window, at the same time, in about a minute. The CI runs them too, on Linux and with the rules in Node, when a change concerns this game or the backend. A new `*_test.gd` is found by itself:
+All that need no window, at the same time, in about a minute. The CI runs them too, on Linux and with the rules in Node, when a change concerns this game or the backend. A new `*_test.gd` is found by itself. `npm run godot:test` does both of these, with the Godot that `npm run godot` finds:
 
 ```
 node godot/rules.mjs
@@ -282,7 +291,7 @@ The most is without the first second, when the programs of the graphics chip are
 It needs the export templates of Godot 4.8 (only `web_nothreads_*` of them):
 
 ```
-mkdir -p dist/godot
+mkdir -p godot-dist/web
 godot --headless --path godot --export-release Web
 node godot/record.mjs play godot/example.jsonl
 ```

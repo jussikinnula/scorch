@@ -5,7 +5,7 @@
  *   node godot/record.mjs record game.jsonl abc123 40 [ws://localhost:4101]   (the code of the game, seconds)
  *   node godot/record.mjs play game.jsonl [port] [from second]                (4198; watch any code, e.g. aaaaaa)
  *
- * While it plays, the web export of this screen (dist/godot, see README.md) is at the same port, so that a phone or a
+ * While it plays, the web export of this screen (godot-dist/web, see README.md) is at the same port, so that a phone or a
  * TV in the same network can be tried with one address. The music of the web game is there too.
  *
  * Each line of a recording is the milliseconds since the start of the field, and the message.
@@ -41,7 +41,11 @@ if (task === "record") {
   const server = createServer((request, response) => {
     // Only the files of the export itself, and the pieces of music: each is in one folder
     const name = basename(new URL(request.url, "http://localhost").pathname) || "index.html";
-    const path = join(import.meta.dirname, name.endsWith(".mp3") ? "../client/assets/music" : "../dist/godot", name);
+    const path = join(
+      import.meta.dirname,
+      name.endsWith(".mp3") ? "../client/assets/music" : "../godot-dist/web",
+      name
+    );
     if (!existsSync(path)) return response.writeHead(404).end();
     const types = {
       ".html": "text/html",

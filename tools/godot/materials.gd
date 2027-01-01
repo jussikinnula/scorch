@@ -26,11 +26,9 @@ func _initialize() -> void:
 		"tanks": [{"id": 0, "x": 640, "y": 500, "angle": 60, "energy": 100, "shield": 100, "shieldMax": 100}]})
 	for type in Field.TYPES:
 		field.space.add_child(Tanks.make(type, Tanks.WIDTHS[type], Color.RED, true, 1.0))
-	for weapon in field.projectiles.shapes:
-		if not field.projectiles.shapes[weapon] is Dictionary:
-			continue
-		for warhead in [false, true]:
-			field.space.add_child(Models.shot(weapon, field.projectiles.shapes[weapon], warhead))
+	for shape in field.projectiles.shapes:
+		if field.projectiles.shapes[shape] is Dictionary:
+			field.space.add_child(Shots.make(shape, field.projectiles.shapes[shape].get("light"), field.projectiles.glow))
 	await process_frame
 	_materials_of(field)
 	for i in kinds.size():

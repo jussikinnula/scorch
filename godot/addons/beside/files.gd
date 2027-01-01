@@ -21,9 +21,9 @@ func _export_begin(features: PackedStringArray, _debug: bool, _path: String, _fl
 		for file in DirAccess.get_files_at(assets.path_join(folder)):
 			add_shared_object(assets.path_join(folder).path_join(file), [], place.path_join(folder))
 	for file in ["qjs.mjs", "qjsRead.mjs"]:
-		add_shared_object(root.path_join("dist/rules").path_join(file), [], place.path_join("rules"))
+		add_shared_object(root.path_join("godot-dist/rules").path_join(file), [], place.path_join("rules"))
 	for file in ["qjs-darwin-arm64", "qjs-darwin-x86_64"] if mac else ["qjs-windows-x86_64.exe"]:
-		var runtime := root.path_join("dist/quickjs").path_join(file)
+		var runtime := root.path_join("godot-dist/quickjs").path_join(file)
 		if FileAccess.file_exists(runtime):
 			add_shared_object(runtime, [], "Contents/Helpers/quickjs" if mac else "quickjs")
 		else:
