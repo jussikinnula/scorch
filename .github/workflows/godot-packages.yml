@@ -54,7 +54,7 @@ jobs:
             templates: ~/.local/share/godot/export_templates/4.8.stable
             template: windows_release_x86_64.exe
             options: Windows
-            made: dist/windows
+            made: godot-dist/windows
           - package: mac
             runner: macos-latest
             godot: Godot_v4.8-stable_macos.arm64
@@ -63,7 +63,7 @@ jobs:
             templates: ~/Library/Application Support/Godot/export_templates/4.8.stable
             template: macos.zip
             options: macOS --shaders
-            made: dist/macos/SCORCH.zip
+            made: godot-dist/macos/SCORCH.zip
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     env:

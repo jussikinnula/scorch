@@ -3,7 +3,7 @@ class_name Beside
 ## the picture of the menu. In the editor they are where the repository has them, and addons/beside puts them into an export.
 
 const IN_REPOSITORY := {"music": "../client/assets/music", "hero.jpg": "../client/front/hero.jpg", "fonts": "../client/assets/fonts",
-	"rules": "../dist/rules", "quickjs": "../dist/quickjs"}
+	"rules": "../godot-dist/rules", "quickjs": "../godot-dist/quickjs"}
 
 
 ## The whole path of a file, e.g. "music/title.mp3".

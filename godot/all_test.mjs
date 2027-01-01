@@ -27,8 +27,8 @@ const godot = process.argv[2];
 if (!godot) throw new Error("Where is the Godot binary?");
 const here = fileURLToPath(new URL(".", import.meta.url));
 
-/** Runs a program to its end, and tells what is wrong with how it went, or nothing. */
-function run(name, command, args) {
+/** Runs a program to its end, and tells what is wrong with how it went, or nothing. It must not tell what is forbidden. */
+function run(name, command, args, forbidden = /SCRIPT ERROR/) {
   return new Promise((resolve) => {
     const began = Date.now();
     let told = "";
@@ -49,8 +49,8 @@ function run(name, command, args) {
         ? "did not end"
         : code !== 0
           ? `ended with ${code}`
-          : told.includes("SCRIPT ERROR")
-            ? "had an error in a script"
+          : forbidden.test(told)
+            ? "told of an error"
             : "";
       console.log(`${problem ? "FAILED" : "passed"}  ${name}, ${Math.round((Date.now() - began) / 1000)} s`);
       resolve({ name, problem, told });
@@ -72,6 +72,10 @@ const results = imported.problem
       ...["round", "game", "turns", "lessons"].map((part) =>
         run(`slice_test.gd, ${part}`, godot, engine("--script", "slice_test.gd", "--", `--part=${part}`))
       ),
+      // What tries the packages (tools/godot/try.mjs) takes any error of the engine, also of what is left when it ends
+      run("a game that ends", godot, engine("--quit-after", "600", "--", "--solo={}"), /^(SCRIPT )?ERROR:/m),
+      // Only the packages for Mac are made with it, and not for each change
+      run("materials.gd", godot, engine("--check-only", "--script", `${here}../tools/godot/materials.gd`)),
       run("online_test.mjs", process.execPath, [`${here}online_test.mjs`, godot])
     ]);
 

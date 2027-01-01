@@ -3,9 +3,9 @@
  *
  *   node tools/godot/package.mjs <the Godot binary> [Windows] [macOS] [--shaders]
  *
- * They come to dist/windows and dist/macos. The export templates of the same version of Godot have to be installed. The
- * program that runs the rules beside the game (QuickJS) is fetched to dist/quickjs when it is not there. Nothing is
- * signed with a certificate, and nothing is released.
+ * They come to godot-dist/windows and godot-dist/macos. The export templates of the same version of Godot have to be
+ * installed. The program that runs the rules beside the game (QuickJS) is fetched to godot-dist/quickjs when it is not
+ * there. Nothing is signed with a certificate, and nothing is released.
  *
  * With --shaders the package for Mac has its shaders compiled, for a faster first start. It needs a Mac with a screen
  * and the compiler of Metal, which comes with Xcode, and takes some five minutes.
@@ -21,11 +21,11 @@ const QUICKJS = "https://github.com/quickjs-ng/quickjs/releases/download/v0.19.0
 /** What each package has, and the SHA-256 of the programs, from the page of the release. */
 const PACKAGES = {
   Windows: {
-    made: "dist/windows/SCORCH.exe",
+    made: "godot-dist/windows/SCORCH.exe",
     quickjs: { "qjs-windows-x86_64.exe": "b1315b129faab4fd7fa466946289f33446917476e86cbb5ad523124318e6628c" }
   },
   macOS: {
-    made: "dist/macos/SCORCH.zip",
+    made: "godot-dist/macos/SCORCH.zip",
     quickjs: {
       "qjs-darwin-arm64": "7d5cb645b74e3c3f69b5b3b1c0467851d8d6e597c6edff12f60492a5af09e662",
       "qjs-darwin-x86_64": "e1238931b00aa6957cd47d87708d01004c316be42e35bc973e54b519f75ea0a1"
@@ -55,7 +55,7 @@ function run(command, ...args) {
 
 /** A program that goes into a package is always the one that was read about, also when it was there already. */
 async function fetchQuickjs(name, sha256) {
-  const file = `dist/quickjs/${name}`;
+  const file = `godot-dist/quickjs/${name}`;
   const there = existsSync(file);
   let program;
   if (there) {
@@ -104,7 +104,7 @@ function again(times, what) {
   }
 }
 
-mkdirSync("dist/quickjs", { recursive: true });
+mkdirSync("godot-dist/quickjs", { recursive: true });
 for (const name of wanted) {
   for (const [file, sha256] of Object.entries(PACKAGES[name].quickjs)) await fetchQuickjs(file, sha256);
 }

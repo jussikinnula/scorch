@@ -24,6 +24,8 @@
     "format:fix": "prettier -w .",
     "test": "vitest --run",
     "test:watch": "vitest --watch",
+    "godot": "node tools/godot/run.mjs play",
+    "godot:test": "node tools/godot/run.mjs test",
     "check:version": "node tools/check-version.mjs",
     "prepare": "husky"
   },
