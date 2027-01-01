@@ -70,6 +70,14 @@ The camera looks straight at the plane of play, and its picture is cut from besi
 
 ![Each shot in the flat field, and under it with depth, from a window of 3840×2160](pictures/shots.jpg)
 
+- **The parachutes** (`parachutes.gd`) are canopies of twelve gores, every other in the colour of the player, as large as the flat ones and lit as the tanks are. They unfold as the tank begins to fall, and sink behind it when it has landed.
+- **Rain and snow** (`drops.gd`) fall in the room, from 420 pixels in front of the plane of play to 800 behind it. The land hides those behind it, those further away are smaller and fainter, and fires light them. They come in the same rounds and at the same times as the flat ones, whose clock they go by (`weather.gd`). The small rain cloud of a day sky is a part of the sky, far behind.
+- **Beams and traces are the flat ones**, drawn over the picture, and are meant to stay so. They lie in the plane of play, where a shape in 3D would be seen at the same pixels, and nothing may hide where a beam hits or where a shot went. The beams are lamps too, so they light the land and what falls.
+
+![Before and after: a parachute and rain, and snow at night](pictures/air.jpg)
+
+Above, the flat parachutes, rain and snow over the picture, and below those in the room.
+
 The tests, from the root of the repository. The CI runs those with `--headless`, and has no graphics card for the others:
 
 ```
@@ -78,6 +86,7 @@ godot --headless --path godot --script depth/growth_test.gd
 godot --headless --path godot --script depth/streams_test.gd
 godot --headless --path godot --script depth/tanks_test.gd                # when a tank is shown through the dirt
 godot --headless --path godot --script depth/shots_test.gd                # each weapon has its model
+godot --headless --path godot --script depth/air_test.gd                  # the parachutes, the rain and the snow
 godot --path godot --script depth/plane_test.gd --resolution 1280x720     # needs a graphics card
 godot --path godot --script depth/clouds_test.gd                          # and so does this
 godot --path godot --script depth/burnt_test.gd                           # and this: what Napalm has burnt, on slopes and walls, and the smoke
@@ -121,6 +130,7 @@ RTX 4060 Ti, Core Ultra 9 285K, Windows 11, without waiting for the screen. Two 
 
 - **The slopes in front**, drawn at 1920×1080 by turns with the land that was cut, on an Apple M5 Max on 2026-12-31 while it had other work, the medians of three turns of each: 4.9 ms by day where the cut took 4.4 ms, and 5.4 ms in a cavern where it took 3.5 ms. A change of the land takes the threads about 22 ms, twice what it did, and the frame about as long as before. The tables above are from before the slopes.
 - **The light and the smoke of the fires on the slopes**, by turns with and without them at 2560×1440 on an Apple M5 Max on 2026-12-31, while it had other work: with 359 flames, 32 burning trees and 374 puffs at once, which is many, the difference on the graphics chip was smaller than that between two measurements, and the script took about 0.9 ms more of a frame.
+- **Rain and snow** cost no more than the flat ones: at 1280×720 on an Apple M5 Max, by turns in one run while the computer had other work, the difference was smaller than that of the measuring. Medium draws 70 % of the drops and low 30 %.
 - **Digging does not hold up a frame.** The plane of play is dug at once, and the slices beside it by other threads: they are a few frames late, behind the fire.
 - **The first start took about 3 seconds longer**, when the programs of the graphics chip were made. After that the first second had one frame of about 45 ms, and once of 0.9 s.
 - **The slices are the first thing to save on**, and then shadows and smooth edges: `--without` shows what the last two cost.
@@ -136,7 +146,7 @@ The pictures are from before the slopes in front.
 - **How it is to aim in it** has been looked at in pictures of played rounds, but only people who play it can tell.
 - **After a digger or a sandhog** the plane of play itself is ragged, with teeth and slits a few pixels wide: that is the dirt of the game, the same as in the flat field, and stays. A thin tooth that stands alone in a wide hollow still looks like a post.
 - **A wreck under the ground** is not seen. Only the tanks that are still played are shown through the dirt.
-- **What is still flat**: Napalm on the ground, the flames of the shots, beams, parachutes, traces and the weather are the flat ones, drawn over the picture.
+- **What is still flat**: Napalm on the ground, the flames and the smoke of the shots, the dust, beams and traces, drawn over the picture: rain and snow in front of them are seen behind them.
 - **Dirt that is poured, balls of dirt and tunnels** have been looked at in pictures of a field that was dug on purpose, and look right there. A tunnel is as deep as the land is, and dark.
 - **Under the Cavern sky** a fire deep in the cavern lights the ceiling and the slopes from behind, with no shadows, and the mushrooms shine a little.
 - **When a tank blows up** a frame took 14 to 20 ms, also when five did at once (one run of each at 1280×720, on the computer above). Five burning wrecks and their smoke took 0.2 to 0.3 ms more of the graphics chip than the same round without them, which took 2.0 ms.

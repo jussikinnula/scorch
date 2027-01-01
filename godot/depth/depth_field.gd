@@ -63,6 +63,8 @@ var growth: Growth
 var streams: Streams
 ## The light and the smoke of what burns there.
 var slope_fires: SlopeFires
+var parachutes := Parachutes.new()
+var drops := Drops.new()
 var splinters: Array[MeshInstance3D] = []
 var scraps := {}
 var flames: Array[MeshInstance3D] = []
@@ -192,7 +194,8 @@ func _notification(what: int) -> void:
 
 func _build() -> void:
 	add_child(space)
-	space.add_child(camera)
+	for each in [camera, parachutes, drops]:
+		space.add_child(each)
 	for each in [[pane, "dirt"], [cloth, "caster"], [backdrop, "sky"], [hills, "hills"]]:
 		each[0].material_override = _paint(load("res://depth/%s.gdshader" % each[1]))
 		each[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -290,6 +293,10 @@ func start(field: Dictionary) -> void:
 		each.queue_free()
 	models.clear()
 	bodies.clear()
+	parachutes.clear()
+	# The flat rain and snow are never drawn, but tell how much falls
+	weather.visible = false
+	drops.start(weather)
 	_plant()
 	crater = Vector4.ZERO
 
@@ -433,6 +440,7 @@ func _warm() -> void:
 	Tanks.snow_on(warm.get_child(2), 0.5)
 	warm.add_child(_flame())
 	warm.add_child(Shots.make("missile"))
+	warm.add_child(Parachutes.make(COLORS[0]))
 	space.add_child(warm)
 	warm.position = place(Vector2(6, 6))
 	warm.scale = Vector3.ONE * 0.01
@@ -502,6 +510,8 @@ func _process(delta: float) -> void:
 	growth.follow(FALL_GRAVITY / 2.0 * falling_for * falling_for if falling_for >= 0.0 else INF)
 	_show_scraps()
 	_show_flames()
+	parachutes.follow(self, delta)
+	drops.follow(self, delta)
 	_tell_shades()
 	_show_flying()
 
@@ -820,8 +830,3 @@ func _draw() -> void:
 		var old: float = each.age / TRAIL_TIME
 		draw_circle(each.at + Vector2(0, -5.0 * old), 0.8 + 3.0 * old, Color(0.75, 0.68, 0.66, 0.13 * (1.0 - old)), true, -1.0, true)
 	projectiles.draw_fire(self, false)
-	for tank in tanks:
-		var id := int(tank.id)
-		var parachute: bool = falls.get(id, {}).has("parachute")
-		if parachute:
-			_draw_parachute(shown_at(tank) + Vector2(0, -TANK_HEIGHT), COLORS[id % COLORS.size()], _lit())
