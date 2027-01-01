@@ -4,6 +4,34 @@ What changed in each version of the native game, the newest first, written for p
 
 The version is `config/version` in `project.godot`. The game is a trial that is not released, so the versions tell only what is in `main`. What was made before 0.1.0 is told in the changelog of the web game as work under the hood.
 
+## 0.16.0 – 2027-01-01
+
+### Added
+
+- In the field with depth Napalm runs down the slopes in front in burning streams, blackens the ground under them and lights the trees that it comes to.
+- Burning trees and Napalm on the slopes in front light the ground around them, and smoke.
+- Every weapon has its own shape in flight in the field with depth, as in the flat field: the frog, the skull, the drills, the spiral balls and the rest.
+- With depth, a tank under the ground is seen through the dirt, with the way its gun points.
+- The results of a round tell what it gave each player, and which of them you are.
+- The inventory sets the damage above which your parachutes open.
+- Clear the traces is in the System menu.
+- With Free Market the shop tells whether a price is above or below the list, and what an item sells for.
+- The lists of weapons and accessories tell how much time there is, and what to do in the Auto Defense turn.
+
+### Changed
+
+- In the field with depth parachutes have a shape and light of their own, and rain and snow fall in front of the land and behind it.
+
+### Fixed
+
+- With depth, the ground that a digger or a sandhog has made fall in no longer leaves loose walls in front of it and ribs behind it.
+- The System menu over the shop and the results works with the arrows and a controller, and Keys and controller stays open there.
+- The inventory and the list of weapons fit on the screen however much you have.
+- The bar always tells whose turn it is and how long there is, and its Menu button stays on the screen.
+- The results of a hotseat game with ten players fit on the screen.
+- The volume can be chosen with the arrows and a controller.
+- A page no longer vanishes when the window changes its size at the same moment.
+
 ## 0.15.0 – 2026-12-31
 
 ### Added

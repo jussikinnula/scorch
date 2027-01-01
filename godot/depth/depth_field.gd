@@ -53,10 +53,18 @@ var body: Body
 ## By the id of the player its tank, and by that of the shot its shape.
 var models := {}
 var bodies := {}
+## The halves of the cases of the MIRVs that have opened.
+var cases: Array[Node3D] = []
 ## The trees, what flies from them, what flew from the tanks that blew up, and the panes of the flames behind the wrecks.
 var plants: Array[MeshInstance3D] = []
 ## What grows on the slopes in front of the plane of play.
 var growth: Growth
+## The Napalm that runs down there.
+var streams: Streams
+## The light and the smoke of what burns there.
+var slope_fires: SlopeFires
+var parachutes := Parachutes.new()
+var drops := Drops.new()
 var splinters: Array[MeshInstance3D] = []
 var scraps := {}
 var flames: Array[MeshInstance3D] = []
@@ -186,7 +194,8 @@ func _notification(what: int) -> void:
 
 func _build() -> void:
 	add_child(space)
-	space.add_child(camera)
+	for each in [camera, parachutes, drops]:
+		space.add_child(each)
 	for each in [[pane, "dirt"], [cloth, "caster"], [backdrop, "sky"], [hills, "hills"]]:
 		each[0].material_override = _paint(load("res://depth/%s.gdshader" % each[1]))
 		each[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -284,14 +293,28 @@ func start(field: Dictionary) -> void:
 		each.queue_free()
 	models.clear()
 	bodies.clear()
+	parachutes.clear()
+	# The flat rain and snow are never drawn, but tell how much falls
+	weather.visible = false
+	drops.start(weather)
 	_plant()
 	crater = Vector4.ZERO
 
 	var ground: Array = ground_of(field.get("scenery", {}))
 	if growth == null:
 		growth = Growth.new()
-		growth.make_flame = _flame
+		growth.make_flame = _flame_before_ground
 		space.add_child(growth)
+	if streams == null:
+		streams = Streams.new()
+		streams.material_override = _flame_before_ground().material_override
+		space.add_child(streams)
+		slope_fires = SlopeFires.new()
+		slope_fires.material_override.set_shader_parameter("volume", volume)
+		space.add_child(slope_fires)
+	slope_fires.start(size, palette, 1.0 if sun.x > size.x / 2.0 else -1.0, pane.material_override)
+	streams.start(size, _eye())
+	_change_streams()
 	growth.start(body, terrain, field.get("scenery", {}), size, _eye(), Color(ground[0]).lerp(Color(ground[1]), 0.3), noise)
 	pane.mesh.size = (size + Vector2(BESIDES, OVER) * 2) * PIXEL
 	pane.position = place(size / 2)
@@ -311,7 +334,7 @@ func start(field: Dictionary) -> void:
 	hills.material_override.set_shader_parameter("furthest", Body.BEYOND)
 	var deep := PackedFloat32Array(Body.DEEP)
 	deep.insert(Body.IN_FRONT, 0.0)
-	for each in [pane, cloth, backdrop, hills]:
+	for each in [pane, cloth, backdrop, hills, slope_fires]:
 		var paint: ShaderMaterial = each.material_override
 		paint.set_shader_parameter("size", size)
 		paint.set_shader_parameter("deep", deep)
@@ -416,6 +439,8 @@ func _warm() -> void:
 		warm.add_child(each)
 	Tanks.snow_on(warm.get_child(2), 0.5)
 	warm.add_child(_flame())
+	warm.add_child(Shots.make("missile"))
+	warm.add_child(Parachutes.make(COLORS[0]))
 	space.add_child(warm)
 	warm.position = place(Vector2(6, 6))
 	warm.scale = Vector3.ONE * 0.01
@@ -426,12 +451,19 @@ func _warm() -> void:
 func restore(field: Dictionary, changes: Array, now: Array) -> void:
 	super.restore(field, changes, now)
 	body.change(changes, terrain, true)
+	_change_streams()
 
 
 func change(changes: Array, now: Array, parachutes: Array) -> void:
 	super.change(changes, now, parachutes)
 	if body != null and not changes.is_empty():
 		body.change(changes, terrain)
+		_change_streams()
+
+
+func _change_streams() -> void:
+	streams.change(terrain, burns)
+	pane.material_override.set_shader_parameter("come", streams.told_come)
 
 
 func _blast(at: Vector2, radius: float, weapon: String, part: int, last: bool) -> void:
@@ -460,6 +492,7 @@ func _process(delta: float) -> void:
 	if body != null and body.finished():
 		_show_body()
 		growth.settle(body, terrain)
+		streams.settle()
 		body._begin()
 	crater.w = maxf(0.0, crater.w - delta / 4.5)
 	pane.material_override.set_shader_parameter("heat", crater)
@@ -468,10 +501,17 @@ func _process(delta: float) -> void:
 	_show_tanks()
 	_show_plants()
 	growth.go_on(delta)
+	slope_fires.begin(weather.wind)
+	streams.follow(burns, body, terrain, slope_fires)
+	if Settings.values.trees:
+		growth.tell_fires(slope_fires)
+	slope_fires.finish(pane.material_override)
 	growth.show_trees(Settings.values.trees)
 	growth.follow(FALL_GRAVITY / 2.0 * falling_for * falling_for if falling_for >= 0.0 else INF)
 	_show_scraps()
 	_show_flames()
+	parachutes.follow(self, delta)
+	drops.follow(self, delta)
 	_tell_shades()
 	_show_flying()
 
@@ -487,12 +527,12 @@ func _upload() -> void:
 	if body == null:
 		return
 	var down := FALL_GRAVITY / 2.0 * falling_for * falling_for if falling_for >= 0.0 else 1e6
-	for each in [pane, cloth]:
+	for each in [pane, cloth, slope_fires]:
 		each.material_override.set_shader_parameter("down", floorf(down))
 	if falling_for > 0.0:
 		return
 	var told := ImageTexture.create_from_image(Body.picture(terrain, body.level))
-	for each in [pane, cloth]:
+	for each in [pane, cloth, slope_fires]:
 		each.material_override.set_shader_parameter("front", told)
 	pane.material_override.set_shader_parameter("marks", _texture_of(terrain.burnt))
 
@@ -613,6 +653,7 @@ func _show_tanks() -> void:
 		Models.shade(models[id], light_left(shown_at(tank) - Vector2(0, TANK_HEIGHT / 2.0)))
 		if whole:
 			Tanks.aim(models[id], tank.angle)
+			Tanks.show_through(models[id], Tanks.is_covered(terrain, shown_at(tank), type, tank.get("width", TANK_WIDTH), tank.angle), COLORS[id % COLORS.size()])
 		elif wrecks.dead[id].snow > 0.0:
 			Tanks.snow_on(models[id], wrecks.dead[id].snow)
 		_show_bubble(id, tank)
@@ -725,6 +766,12 @@ func _flame() -> MeshInstance3D:
 	return flame
 
 
+func _flame_before_ground() -> MeshInstance3D:
+	var flame := _flame()
+	flame.material_override.set_shader_parameter("dims", Vector3(0.62, 0.42, 0.22))
+	return flame
+
+
 static func _tell_flame(flame: MeshInstance3D, number: int) -> void:
 	if flame.get_meta("number", -1) != number:
 		flame.set_meta("number", number)
@@ -751,18 +798,28 @@ func _show_flying() -> void:
 			bodies.erase(id)
 	for id in shots:
 		var shot: Dictionary = shots[id]
-		var shape := projectiles.shape_of(id, shot)
 		var warhead: bool = projectiles.flights.get(id, {}).get("warhead", false)
-		if bodies.has(id) and bodies[id].get_meta("warhead") != warhead:
+		var name_of := Shots.name_of(shot.weapon, shot.part, warhead)
+		if bodies.has(id) and bodies[id].get_meta("name") != name_of:
 			bodies[id].queue_free()
 			bodies.erase(id)
 		if not bodies.has(id):
-			bodies[id] = Models.shot(shot.weapon, shape, warhead)
-			bodies[id].set_meta("warhead", warhead)
+			bodies[id] = Shots.make(name_of, projectiles.shape_of(id, shot).get("light"), projectiles.glow)
 			space.add_child(bodies[id])
-		bodies[id].visible = bomb_icon == "big" and not shape.is_empty()
-		bodies[id].position = place(shot_at(shot))
-		bodies[id].rotation.z = -projectiles.heading(id)
+		var now := projectiles.place_of(id, shot)
+		bodies[id].visible = not now.is_empty()
+		if bodies[id].visible:
+			bodies[id].position = place(now.at)
+			Shots.turn(bodies[id], now.angle, now.size, time)
+	var halves := projectiles.falling_cases()
+	while cases.size() < halves.size():
+		cases.append(Shots.make("case"))
+		space.add_child(cases[-1])
+	for i in cases.size():
+		cases[i].visible = i < halves.size()
+		if cases[i].visible:
+			cases[i].position = place(halves[i].at)
+			Shots.turn(cases[i], halves[i].angle, Projectiles.SIZE * maxf(0.01, halves[i].left), time)
 
 
 ## What is written and drawn over the picture is in the plane of play, and so at the same pixels as in the flat field.
@@ -772,9 +829,4 @@ func _draw() -> void:
 	for each in trails:
 		var old: float = each.age / TRAIL_TIME
 		draw_circle(each.at + Vector2(0, -5.0 * old), 0.8 + 3.0 * old, Color(0.75, 0.68, 0.66, 0.13 * (1.0 - old)), true, -1.0, true)
-	projectiles.draw_fire(self)
-	for tank in tanks:
-		var id := int(tank.id)
-		var parachute: bool = falls.get(id, {}).has("parachute")
-		if parachute:
-			_draw_parachute(shown_at(tank) + Vector2(0, -TANK_HEIGHT), COLORS[id % COLORS.size()], _lit())
+	projectiles.draw_fire(self, false)

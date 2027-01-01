@@ -19,6 +19,7 @@ const APART = [
   "depth/plane_test.gd",
   "depth/clouds_test.gd",
   "depth/burnt_test.gd",
+  "depth/buried_test.gd",
   "colours_test.gd"
 ];
 

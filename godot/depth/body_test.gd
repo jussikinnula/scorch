@@ -74,6 +74,7 @@ func _init() -> void:
 	_test_foot()
 	_test_sinks()
 	_test_splinters()
+	_test_ragged()
 	_test_cliff()
 	_test_overhang()
 	_test_liquid()
@@ -248,6 +249,53 @@ func _test_splinters() -> void:
 		for x in range(400, 800):
 			steepest = maxi(steepest, absi(body.slices[i]._ground_at(Body.BESIDE + x) - body.slices[i]._ground_at(Body.BESIDE + x - 1)))
 		_check(steepest <= 12, "no splinters stand %d in front of ragged ground, where it goes %d at most" % [Body.DEEP[i], steepest])
+
+
+## The tunnels of a digger or a sandhog fall in, and leave teeth with narrow slits between them, which are the dirt of the
+## game. The slope in front goes on over the slits: from their bottoms it left each tooth standing alone before it. The
+## ground behind slides without ribs.
+func _test_ragged() -> void:
+	var front := Terrain.new()
+	front.height = 720
+	for x in 1280:
+		front.columns.append(PackedInt32Array([300, 720]))
+		front.burnt.append(PackedInt32Array())
+	var body := Body.new(front, 5)
+	# Tunnels straight down, some deeper than others, whose dirt has fallen in
+	var changes: Array = []
+	for i in 14:
+		for y in range(320, 390 + i * 37 % 50, 4):
+			changes.append({"op": "carve", "x": 500 + i * 15, "y": y, "r": 4})
+	changes.append({"op": "settle"})
+	for each in changes:
+		front.apply(each)
+	body.change(changes, front)
+	body.stop()
+	var tooth := front._ground_at(507)
+	_check(tooth == 300 and front._ground_at(500) > 360, "the plane of play is ragged, as the game has it")
+	var nearest := body.slices[Body.IN_FRONT - 1]
+	var lowest := 0
+	for i in range(1, 13):
+		lowest = maxi(lowest, nearest._ground_at(Body.BESIDE + 507 + i * 15 - 15))
+	_check(lowest - tooth <= 12, "the slope in front begins at the teeth, and not %d under them" % (lowest - tooth))
+	# A crater is wider than a slit, and the slope goes down into it as before
+	var crater := {"op": "carve", "x": 1000, "y": 300, "r": 60}
+	front.falling.clear()
+	front.apply(crater)
+	body.change([crater], front)
+	body.stop()
+	_check(nearest._ground_at(Body.BESIDE + 1000) >= 350, "a crater is still a hollow in the slope")
+	# Where so much has fallen in that all of the ground is lower, by more here and by less there
+	for x in range(200, 440):
+		front.columns[x] = PackedInt32Array([365 if x % 40 < 26 else 340, 720])
+	front.falling.clear()
+	body.change([{"op": "settle"}], front)
+	body.stop()
+	var behind := body.slices[Body.IN_FRONT]
+	var ribs := 0
+	for x in range(230, 400):
+		ribs = maxi(ribs, absi(behind._ground_at(Body.BESIDE + x + 12) - 2 * behind._ground_at(Body.BESIDE + x) + behind._ground_at(Body.BESIDE + x - 12)))
+	_check(ribs <= 6, "the ground behind has no ribs, but some of %d" % ribs)
 
 
 ## In front of a cliff the slope begins at the cliff itself. Where it begins further in, a flat strip of the plane of play is

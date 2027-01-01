@@ -236,6 +236,50 @@ static func snow_on(model: Node3D, lies: float) -> void:
 	over.set_shader_parameter("lies", lies)
 
 
+## Whether some of a tank or of its gun is in the dirt of the plane of play.
+static func is_covered(terrain: Terrain, foot: Vector2, type: String, wide: float, angle: float) -> bool:
+	var places: Array[Vector2] = []
+	# Its feet are in the ground on any slope, so it is asked from over them
+	for x in [-0.5, -0.25, 0.0, 0.25, 0.5]:
+		places.append(foot + Vector2(wide * x, -DECK / 2.0))
+	places.append(foot + Vector2(0, -Field.TANK_HEIGHT))
+	for part in [0.5, 0.75, 1.0]:
+		places.append(foot + Vector2(0, -pivot(type)) + Vector2.from_angle(-deg_to_rad(angle)) * Field.TURRET_LENGTH * part)
+	for each in places:
+		var x := floori(each.x)
+		if x < 0 or x >= terrain.columns.size():
+			continue
+		var column := terrain.columns[x]
+		for i in range(0, column.size() - 1, 2):
+			if each.y >= column[i] and each.y < column[i + 1]:
+				return true
+	return false
+
+
+## The original and the flat field draw a tank that is buried over the dirt, as any other. Here what the dirt hides of it is
+## drawn faintly through that, in the colour of its player: it is found, but it is plain that it is buried.
+static func show_through(tank: Node3D, covered: bool, color: Color) -> void:
+	if tank.get_meta("covered", false) == covered:
+		return
+	tank.set_meta("covered", covered)
+	var through: ShaderMaterial = null
+	if covered:
+		through = ShaderMaterial.new()
+		through.shader = load("res://depth/buried.gdshader")
+		# After all else that is seen through: smoke, flames and shields
+		through.render_priority = Material.RENDER_PRIORITY_MAX - 2
+		var last := through
+		for edge in [true, false]:
+			last.next_pass = ShaderMaterial.new()
+			last.next_pass.shader = load("res://depth/buried_seen.gdshader")
+			last.next_pass.render_priority = last.render_priority + 1
+			last = last.next_pass
+			last.set_shader_parameter("edge_only", edge)
+			last.set_shader_parameter("color", color)
+	for each in tank.find_children("*", "MeshInstance3D", true, false):
+		each.material_overlay = through
+
+
 ## How high the gun turns, as in the flat field.
 static func pivot(type: String) -> float:
 	var body: Array = Field.TYPES.get(type, Field.TYPES.tank)

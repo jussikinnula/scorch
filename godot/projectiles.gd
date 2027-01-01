@@ -101,8 +101,15 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-## The fire of the engines, what shines around a shot, and the dots: drawn by the field, under the shapes.
-func draw_fire(on: Node2D) -> void:
+## The colour of the light that a shape throws around itself, and how strong it is.
+static func hue_of(light: Dictionary) -> Color:
+	var tint := Color8(int(light.color[0]), int(light.color[1]), int(light.color[2]))
+	return Color(tint.r * 1.6, tint.g * 1.6, tint.b * 1.6, light.strength)
+
+
+## The fire of the engines, what shines around a shot, and the dots: drawn by the field, under the shapes. The field with
+## depth puts what shines behind its models by itself.
+func draw_fire(on: Node2D, halos := true) -> void:
 	if field.bomb_icon == "invisible":
 		return
 	for id in field.shots:
@@ -116,9 +123,8 @@ func draw_fire(on: Node2D) -> void:
 			continue
 		var at := field.shot_at(shot)
 		var way := Vector2.from_angle(heading(id))
-		if shape.has("light"):
-			var tint: Color = Color8(int(shape.light.color[0]), int(shape.light.color[1]), int(shape.light.color[2]))
-			_shine(on, at + way * shape.light.x * SIZE, shape.light.reach * SIZE * 1.3, Color(tint.r * 1.6, tint.g * 1.6, tint.b * 1.6, shape.light.strength))
+		if halos and shape.has("light"):
+			_shine(on, at + way * shape.light.x * SIZE, shape.light.reach * SIZE * 1.3, hue_of(shape.light))
 		if shape.has("flame"):
 			var root: Vector2 = at + way * shape.flame.x * SIZE
 			var long: float = shape.flame.length * SIZE * randf_range(0.85, 1.25)
@@ -140,31 +146,46 @@ func _shine(on: Node2D, at: Vector2, reach: float, color: Color) -> void:
 
 func _draw() -> void:
 	material.set_shader_parameter("field_scale", field.scale.x)
-	var past := minf(1.0, field.shots_age / INTERVAL)
 	for id in field.shots:
-		var shot: Dictionary = field.shots[id]
-		var shape := shape_of(id, shot)
-		if field.bomb_icon != "big" or shape.is_empty():
-			continue
-		var kind: String = field.sounds.weapons.get(shot.weapon, {}).get("kind", "")
-		# What has spilled or pours out is seen by itself
-		if shot.landed and kind in ["napalm", "liquid"]:
-			continue
-		var size := SIZE * (0.6 if shot.landed and kind in ["digger", "sandhog"] else 1.0)
-		var at := field.shot_at(shot)
-		var angle := heading(id)
-		if shape.tumbles:
-			angle = (flights[id].turned + flights[id].turning * past) / (shape.half * size if shot.landed else 45.0)
-		if shot.landed and kind == "roller":
-			# A ball that is larger than the server knows rolls on the ground, not in it
-			at.y -= shape.half * size - 3.0
-		_place(shape, at, angle, size, 1.0)
+		var place := place_of(id, field.shots[id])
+		if not place.is_empty():
+			_place(place.shape, place.at, place.angle, place.size, 1.0)
+	for each in falling_cases():
+		_place(shapes["case"], each.at, each.angle, SIZE, each.left)
+
+
+## Where the shape of a shot is now, how it is turned and its size, or nothing when it is not seen. The field with depth
+## asks it too.
+func place_of(id, shot: Dictionary) -> Dictionary:
+	var shape := shape_of(id, shot)
+	if field.bomb_icon != "big" or shape.is_empty():
+		return {}
+	var kind: String = field.sounds.weapons.get(shot.weapon, {}).get("kind", "")
+	# What has spilled or pours out is seen by itself
+	if shot.landed and kind in ["napalm", "liquid"]:
+		return {}
+	var size := SIZE * (0.6 if shot.landed and kind in ["digger", "sandhog"] else 1.0)
+	var at := field.shot_at(shot)
+	var angle := heading(id)
+	if shape.tumbles:
+		var past := minf(1.0, field.shots_age / INTERVAL)
+		angle = (flights[id].turned + flights[id].turning * past) / (shape.half * size if shot.landed else 45.0)
+	if shot.landed and kind == "roller":
+		# A ball that is larger than the server knows rolls on the ground, not in it
+		at.y -= shape.half * size - 3.0
+	return {"shape": shape, "at": at, "angle": angle, "size": size}
+
+
+## The two halves of the case of each MIRV that has just opened, and how much of them is left to be seen.
+func falling_cases() -> Array[Dictionary]:
+	var halves: Array[Dictionary] = []
 	for each in cases:
 		for side in [-1.0, 1.0]:
 			var t: float = each.age
 			var out: Vector2 = Vector2.from_angle(each.angle).orthogonal() * -side
 			var at: Vector2 = each.at + each.speed * t * 0.55 + out * (2.0 + 42.0 * t) + Vector2(0, 130.0 * t * t)
-			_place(shapes["case"], at, each.angle + (PI if side > 0.0 else 0.0) + side * t * 7.0, SIZE, minf(1.0, 2.0 - 2.0 * t / CASE_TIME))
+			halves.append({"at": at, "angle": each.angle + (PI if side > 0.0 else 0.0) + side * t * 7.0, "left": minf(1.0, 2.0 - 2.0 * t / CASE_TIME)})
+	return halves
 
 
 func _place(shape: Dictionary, at: Vector2, angle: float, size: float, alpha: float) -> void:

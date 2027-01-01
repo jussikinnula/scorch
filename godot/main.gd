@@ -214,6 +214,7 @@ func _start_solo(chosen: Dictionary) -> void:
 	menu.problem = ""
 	setup = chosen.duplicate(true)
 	online = false
+	board.gap = false
 	_tell_kind()
 	room = {}
 	result = {}
@@ -284,6 +285,8 @@ func _look_at_mission(delta: float) -> void:
 
 ## The game stands still while its menu is open: the rules stop their clock, and what is seen and heard stops with it.
 func _pause(on: bool) -> void:
+	# The arrows and a controller stay in the list that is open over the results
+	board.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED if player.is_open() else Control.FOCUS_BEHAVIOR_INHERITED
 	if not on:
 		# The list that was closed had the focus
 		board.refocus.call_deferred()
@@ -496,12 +499,14 @@ func _play(delta: float) -> void:
 		_look_at_rules()
 	field.sounds.play_music(_track() if not room.is_empty() else "title")
 	if room.is_empty() or (room.phase == "lobby" and not _only_shows()):
+		board.gap = board.gap and room.is_empty()
 		status.text = ""
 		board.visible = false
 		return
 	player.seconds = _seconds()
 	player.over = not result.is_empty()
 	_look_at_mission(delta)
+	mission_told.offset_top = 112.0 if player.under.visible else 74.0
 	board.me = player.self_id
 	# As in the web game the round and the wind are told on the field, here under the bar
 	status.offset_top = 66.0
@@ -596,6 +601,7 @@ func _hear(message: Dictionary) -> void:
 			elif watched != "":
 				link.send({"type": "watch", "token": watched})
 		"online:lost":
+			board.gap = true
 			player.offline = online or _only_shows()
 		"rooms":
 			menu.show_games(message.rooms)
@@ -650,6 +656,7 @@ func _watch() -> void:
 	if watched != "":
 		return
 	watched = watching
+	board.gap = true
 	room = {}
 	result = {}
 	_tell_kind()
@@ -675,6 +682,7 @@ func _host(message: Dictionary) -> void:
 	if hosting.get("room") == message.room:
 		return
 	hosting = {"room": message.room, "hostKey": message.hostKey}
+	board.gap = true
 	_keep_hosting(hosting)
 	# A game that is returned to after another start of the program has its settings
 	if not returns:
@@ -710,6 +718,7 @@ func _take_seat(message: Dictionary) -> void:
 	if not online or seat.get("room") != message.room:
 		muted = {}
 	if not online:
+		board.gap = true
 		followed = {}
 		online = true
 		setup = {"online": true}
